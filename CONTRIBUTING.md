@@ -70,7 +70,7 @@ local, ignored settings rather than tracked project guidance. The ignore rules c
 | `tools/ci/ci-metrics.mjs` | no | CI's own numbers for later optimizations, report only: each browser shard's build cache and setup times (`job-metrics.json`), and in the *CI metrics* job the run's shard balance, setup and test time per shard, slowest tests and files, retried tests and every job's step times (`ci-metrics.json`) ([`docs/TESTING.md`](docs/TESTING.md), *CI metrics*) |
 | `tools/ci/wait-for-job.mjs` | no | waits, bounded, for another job of the same run, found by its name through GitHub's API, and goes on only when it succeeded, in this attempt or in an earlier one this attempt did not re-run; it backs off (3 s to 15 s), stops after 60 requests and waits out a rate limit's reset rather than polling: the browser shards' wait for *Importmap packages* |
 | `tools/ci/background.mjs` | no | starts a command in the background of a CI job and waits for it in a later step, bounded, failing with the command's own error: the browser jobs' Playwright image pull ([`docs/TESTING.md`](docs/TESTING.md), *CI metrics*) |
-| `tools/agent-status` | no | the read-only status an agent runs first, and that a maintainer may install as a session-start hook (*Setup*) |
+| `tools/agent-status` | no | the read-only status an agent runs first, and that a contributor may install as a session-start hook (*Setup*) |
 | `.agents/skills/contributing-*/`, `.claude/skills/` | no | the contributor skills, one procedure each that links into this guide, and Claude Code's links to them |
 | `tools/ci/shard-plan.mjs`, `tests/shard-timings.json` | no | splits each browser's CI shards by recorded test time (`--test-list`), checks that the shards hold every test once, falls back to `--shard` without usable timings, and refreshes the timings from a run ([`docs/TESTING.md`](docs/TESTING.md), *Shard balance*) |
 | `tools/ci/release-timings.mjs` | no | the release checks' timings against `tests/perf/baseline.json`, report only, and a new baseline from a run ([`docs/TESTING.md`](docs/TESTING.md), *Release checks*) |
@@ -162,23 +162,25 @@ cp tools/hooks/commit-msg "$(git rev-parse --git-path hooks)/commit-msg"   # onc
 
 An agent starts each session by running `tools/agent-status` ([`AGENTS.md`](AGENTS.md)). It prints the checkout,
 the Git identity, the commit hook, Docker and the Mago images, the test host's dependencies, a stale compile and the
-ports. It changes nothing, uses no network and runs no tracked code, so a copy of it is safe to run when a session
-starts. To have it run then, the maintainer installs a copy once per clone, after reading it, as with the commit hook
-(a clone's linked worktrees share it), and again after reading a change to it; the status says when the copy
-differs. Then they add the hook below to their own user settings. Nothing tracked runs it, and an agent never
+ports. It changes nothing, uses no network and runs no tracked code, so a reviewed copy of it is safe to run when a
+session starts. To have it run then, you, the contributor an agent works for, install one copy at a fixed path in
+your home, outside every repository, after reading it, and again after reading a change to it; the status says when
+the copy differs. Then add the hook below to your own user settings. Nothing tracked runs it, and an agent never
 installs the copy or the hook.
 
 ```bash
-cp tools/agent-status "$(git rev-parse --git-path hooks)/agent-status"   # once per clone, after reading it
+mkdir -p ~/.local/libexec && cp tools/agent-status ~/.local/libexec/uxor-agent-status   # after reading it
 ```
 
-The hook runs that copy only where the current repository has one, and does nothing elsewhere: a user-level hook
-loads in every project, trusted or not. Claude Code reads it from `~/.claude/settings.json` and Codex from
-`~/.codex/hooks.json`, in the same form; Codex skips a new or changed hook until you review it (`/hooks`) and adds at
-most about 2,500 tokens of its output to the context, so the status stays short.
+The hook runs nothing taken from the directory it starts in, and no Git setting can choose what it runs: it runs that
+one copy, and only when a plain file test finds UXor's `AGENTS.md`, `tools/agent-status` and
+`packages/uxor/bin/uxor-mago` in that directory. Anywhere else it runs nothing; a user-level hook loads in every
+project, trusted or not. Claude Code reads it from `~/.claude/settings.json` and Codex from `~/.codex/hooks.json`,
+in the same form; Codex skips a new or changed hook until you review it (`/hooks`) and adds at most about 2,500
+tokens of its output to the context, so the status stays short.
 
 ```json
-{"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "sh -c 'h=$(git rev-parse --path-format=absolute --git-path hooks 2>/dev/null)/agent-status && [ -x \"$h\" ] && exec \"$h\"; exit 0'"}]}]}}
+{"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "sh -c '[ -f AGENTS.md ] && [ -f tools/agent-status ] && [ -f packages/uxor/bin/uxor-mago ] && exec \"$HOME/.local/libexec/uxor-agent-status\"; exit 0'"}]}]}}
 ```
 
 Playwright's browser runs in Docker in the `mcr.microsoft.com/playwright` image pinned by digest in
@@ -255,9 +257,10 @@ Claude Code reads `.mcp.json` and prompts for project-server approval. Review th
 the Mago configuration above before granting trust in Codex or approving the server in Claude Code.
 The checked-in client bindings omit execution permission, so Serena refuses to start through those definitions.
 
-To connect Serena, the maintainer runs these commands once per checkout path, from that checkout, after reviewing it.
-They save execution permission in the client's local configuration, never in shared repository settings. An agent
-must not run them: it says that Serena is missing and asks the maintainer ([`AGENTS.md`](AGENTS.md)).
+To connect Serena, the contributor runs these commands once per checkout path, from that checkout, after reviewing
+it. They save execution permission in the client's local configuration, never in shared repository settings. An
+agent must not run them: it says that Serena is missing, asks the contributor and carries on without it
+([`AGENTS.md`](AGENTS.md)).
 
 ```bash
 tools/mago pull serena   # once per machine and launcher version; tools/agent-status says whether the image is prepared
@@ -331,7 +334,9 @@ as a change to both paths.
 every run, the other two when selected. *Toolkit browser verification* runs the Toolkit's Chromium shards when selected
 with no reusable result. *Demo app browser checks* runs the example app in one Chromium job. Firefox and WebKit run on `dev`'s daily run, on
 `main`, in a manual run with *engines* and before a release, a trial set by `ENGINES_ON` in `ci.yml`
-(`docs/TESTING.md`, *Browsers*).
+(`docs/TESTING.md`, *Browsers*). This staging is deliberate: a pull request runs the lanes its paths select, and the
+other engines, the daily jobs and the release checks follow on `dev`, on `main` and before a release, so a check
+that runs later than the change is not a defect.
 
 To see which jobs a path selects, run the classifier from the repository root:
 
@@ -501,7 +506,8 @@ choose a free `DEMO_PORT`. Every port a local run takes comes from a variable, w
 reads it: `DEMO_PORT` and `PW_BROWSER_PORT` (the Playwright browser server) in `playwright.config.ts`,
 `WEBSITE_PORT` in `website/playwright.config.ts`, `HTTP_PORT`, `HTTPS_PORT` and `HTTP3_PORT` for the Docker demo,
 and `UXOR_DEV_HTTP_PORT` in `packages/uxor/dev/run.py`. On a shared machine, choose free values
-(`tools/agent-status` shows which defaults are taken) and stop only the servers you started.
+(`tools/agent-status` shows whether `DEMO_PORT`, `PW_BROWSER_PORT` and `WEBSITE_PORT` are taken) and stop only the
+servers you started.
 [The Playwright configuration](playwright.config.ts) defines how the tests connect to
 the browser server. Before tests run, `tools/prepare-tests.mjs` checks the source digest for each stylesheet
 in `demo/var/tailwind/<entrypoint>.sources.sha256`. The example app uses `demo-app`. Labs, forms and recipe
@@ -915,8 +921,9 @@ whose whole name is an AI assistant's or tool's (a product, with a qualifier or 
 address is a listed no-reply address or that of a bot named for a product, and a "Generated with" footer whose
 credited name is one. [`.github/ai-credits`](.github/ai-credits) lists the products, vendors and
 addresses, for the check and the hook alike. It reads the title, the description and each commit that neither `dev` nor `main` holds yet,
-so older commits keep the text they were merged with. Prose that names a product or its files passes, and so does
-every person, whatever their name.
+so older commits keep the text they were merged with. Prose that names a product or its files passes, and so does a
+person whatever words their name holds, unless their whole recorded name is one listed product word (just
+"Devin"): such a person adds a surname.
 
 For a local preflight, install the reviewed, self-contained `tools/hooks/commit-msg` copy described in *Setup*; it
 applies both rules. Do not point `core.hooksPath` at unreviewed tracked code. The check covers syntax only. Review

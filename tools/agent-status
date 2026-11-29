@@ -1,10 +1,11 @@
 #!/bin/sh
 # Prints what a contributing agent needs to know about this checkout before it starts: where it is, who commits,
-# whether the commit hook is installed, what Docker has prepared, and what the maintainer must connect. It reports
+# whether the commit hook is installed, what Docker has prepared, and what the contributor must connect. It reports
 # only. It writes no file, runs no container, starts no server, passes no trust flag and uses no network: Docker is
 # only asked to list the images it holds, and ports are read from the local socket table. It runs no tracked code
-# either, tools/mago and the launcher included; it reads tracked files as text only. So the copy a maintainer installs once per clone, after reading it, as a
-# session-start hook in local settings (CONTRIBUTING.md, *Setup*), cannot be changed by a branch checked out later.
+# either, tools/mago and the launcher included; it reads tracked files as text only. So the one copy a contributor
+# installs in their home, after reading it, and runs as a session-start hook from their own settings
+# (CONTRIBUTING.md, *Setup*), cannot be changed by a branch checked out later.
 set -u
 
 # This file's own path, taken before the cd below: a copy run by a relative path is still found
@@ -21,7 +22,7 @@ say "UXor contributor status (tools/agent-status, read-only)"
 if [ ! -f tools/agent-status ]; then
     say "- This checkout has no tools/agent-status: this copy may not describe it."
 elif ! cmp -s "$self" tools/agent-status; then
-    say "- This copy differs from tools/agent-status. The maintainer refreshes it after reading the change."
+    say "- This copy differs from tools/agent-status. The contributor refreshes it after reading the change."
 fi
 
 branch=$(git symbolic-ref --short -q HEAD) || branch="detached at $(git rev-parse --short HEAD)"
@@ -38,16 +39,16 @@ email=$(git config user.email) || email=
 if [ -n "$name" ] && [ -n "$email" ]; then
     say "- Commits carry: $name <$email>. Use the identity the contributor authorised for this checkout."
 else
-    say "- Commits carry: no Git identity is set here. Ask the maintainer which one to use."
+    say "- Commits carry: no Git identity is set here. Ask the contributor which one to use."
 fi
 
 hook="$(git rev-parse --path-format=absolute --git-path hooks)/commit-msg"
 if [ ! -f "$hook" ]; then
-    say "- Commit hook: not installed. The maintainer installs it once per clone (CONTRIBUTING.md, *Setup*)."
+    say "- Commit hook: not installed. The contributor installs it once per clone (CONTRIBUTING.md, *Setup*)."
 elif cmp -s "$hook" tools/hooks/commit-msg; then
     say "- Commit hook: installed, the same as tools/hooks/commit-msg."
 else
-    say "- Commit hook: installed, but it differs from tools/hooks/commit-msg. Tell the maintainer."
+    say "- Commit hook: installed, but it differs from tools/hooks/commit-msg. Tell the contributor."
 fi
 
 # Only a Docker endpoint on this machine is asked; a remote one, set by DOCKER_HOST or by the current context, would be
@@ -67,11 +68,11 @@ else
                     # The launcher holds the image names; read them there, without running it.
                     image=${UXOR_MAGO_IMAGE:-$(sed -n "s/^${provider}_image=\${UXOR_MAGO_IMAGE:-\(.*\)}$/\1/p" packages/uxor/bin/uxor-mago 2>/dev/null)}
                     if [ -z "$image" ]; then
-                        say "  Mago $provider image: not found in packages/uxor/bin/uxor-mago. Tell the maintainer."
+                        say "  Mago $provider image: not found in packages/uxor/bin/uxor-mago. Tell the contributor."
                     elif [ -n "$(docker image ls --quiet "$image" 2>/dev/null)" ]; then
                         say "  Mago $provider image $image: prepared."
                     else
-                        say "  Mago $provider image $image: not prepared. Ask the maintainer to run tools/mago pull $provider."
+                        say "  Mago $provider image $image: not prepared. Ask the contributor to run tools/mago pull $provider."
                     fi
                 done
             else
@@ -128,5 +129,5 @@ for entry in DEMO_PORT:playwright.config.ts PW_BROWSER_PORT:playwright.config.ts
 done
 say "- Ports:${ports%;}. A taken port may be another session's server: choose another value, do not stop it."
 
-say "- Serena: if your tools include none from uxor-mago, say so before you start work."
-say "  Ask the maintainer to connect Serena (CONTRIBUTING.md, *Mago and Serena*); do not save execution permission yourself."
+say "- Serena: if your tools include none from uxor-mago, say so before you start work and carry on without it."
+say "  Ask the contributor to connect Serena (CONTRIBUTING.md, *Mago and Serena*); never save execution permission yourself."
