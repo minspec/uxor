@@ -111,9 +111,9 @@ function trailerCredit(value, credits, isProduct) {
     return Boolean((who && isProduct(who)) || credits.address.includes(address) || (bot && isProduct(bot[1])));
 }
 
-// A footer line saying how the work was produced, with an emoji or emphasis around it allowed. Read in the last
-// paragraph only, where a footer stands: in the body, "made with cursor: col-resize" is prose about a UI kit.
-const CREDIT_FOOTER = /^[^\p{L}\p{N}\n]*((?:generated|created|made|written|built|assisted)[ \t]+(?:with|by|using)[ \t]+)(.*)$/gimu;
+// A footer line saying how the work was produced, with an emoji or emphasis around it allowed. Read only where a
+// footer stands (footerStarts): in the body, the same words are prose about a UI kit.
+const CREDIT_FOOTER = /^[^\p{L}\p{N}\n]*((?:generated|created|made|written|built|assisted)[ \t]+(?:with|by|using)[ \t]+)(.*)/iu;
 
 // The name a footer credits: a link's text (also when the link breaks onto the next line), or the words up to the
 // next clause ("Built by A, tested by B"), without the emphasis around them
@@ -121,6 +121,22 @@ function footerName(rest) {
     const link = rest.match(/^[\s*_"']*\[([^\]]*)/);
     const words = (link ? link[1] : rest).split(/[,;:!?()]|\.(?:\s|$)|\s(?:and|by|for|from|in|on|via|with|using)\s/i)[0];
     return words.replace(/^[\s*_"'[]+|[\s*_"'\]]+$/g, '');
+}
+
+// A line of a trailer block (Key: value), or the continuation of one
+const TRAILER_LINE = /^(?:[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*:[ \t]*\S|[ \t]+\S)/;
+
+// Where a footer stands: the first line holding letters (so past a `---` rule) of the last paragraph, or of the one
+// before it when the last is all trailers. A credit on a later line of a paragraph, such as wrapped prose, is not
+// read: this is a net, not a complete detector. Paragraphs split on blank lines with either line ending, as a
+// description edited on the web has CRLF.
+function footerStarts(text, end = text.trimEnd().length) {
+    const starts = [0, ...[...text.slice(0, end).matchAll(/\r?\n(?:[ \t]*\r?\n)+/g)].map((gap) => gap.index + gap[0].length)];
+    const last = starts.at(-1);
+    const trailers = text.slice(last, end).split(/\r?\n/).every((line) => TRAILER_LINE.test(line));
+    const start = trailers && starts.length > 1 ? starts.at(-2) : last;
+    const lettered = text.slice(start, end).match(/^(?:[^\p{L}\n]*\n)*/u)[0].length;
+    return [start + lettered];
 }
 
 export function findAttribution(text, credits = readCredits()) {
@@ -133,10 +149,9 @@ export function findAttribution(text, credits = readCredits()) {
         const offset = match.index + match[0].indexOf(match[1]);
         findings.push({ kind: `${match[1]} trailer`, offset, ...locationAt(text, offset) });
     }
-    const end = text.trimEnd().length;
-    const start = Math.max(0, ...[...text.slice(0, end).matchAll(/\n[ \t]*\n/g)].map((gap) => gap.index + gap[0].length));
-    for (const match of text.slice(start, end).matchAll(CREDIT_FOOTER)) {
-        if (!isProduct(footerName(match[2]))) continue;
+    for (const start of footerStarts(text)) {
+        const match = text.slice(start).match(CREDIT_FOOTER);
+        if (!match || !isProduct(footerName(match[2]))) continue;
         const offset = start + match.index + match[0].indexOf(match[1]);
         findings.push({ kind: 'footer', offset, ...locationAt(text, offset) });
     }

@@ -58,14 +58,19 @@ if (credits.product.length) {
         process.stderr.write(`commit message:${at(match.index + match[0].indexOf(match[1]))}: disallowed AI attribution\n`);
         found += 1;
     }
-    // A footer is read in the last paragraph only, where it stands; in the body the words are prose. The comment
-    // lines of the git template after the message are not a paragraph of it.
+    // A footer is read where it stands: the first line holding letters (so past a --- rule) of the last paragraph,
+    // or of the one before it when the last is all trailers; a later line, such as wrapped prose, is not read.
+    // Paragraphs split on blank lines with either line ending, and the comment lines of the git template after the
+    // message are not a paragraph of it.
     const lines = text.split("\n");
-    while (lines.length && /^[ \t]*(?:#.*)?$/.test(lines.at(-1))) lines.pop();
-    const end = lines.join("\n").length;
-    const start = Math.max(0, ...[...text.slice(0, end).matchAll(/\n[ \t]*\n/g)].map((gap) => gap.index + gap[0].length));
-    for (const match of text.slice(start, end).matchAll(/^[^\p{L}\p{N}\n]*((?:generated|created|made|written|built|assisted)[ \t]+(?:with|by|using)[ \t]+)(.*)$/gimu)) {
-        if (!isProduct(footerName(match[2]))) continue;
+    while (lines.length && /^[ \t]*(?:#[^\n]*)?\r?$/.test(lines.at(-1))) lines.pop();
+    const end = lines.join("\n").trimEnd().length;
+    const starts = [0, ...[...text.slice(0, end).matchAll(/\r?\n(?:[ \t]*\r?\n)+/g)].map((gap) => gap.index + gap[0].length)];
+    const trailers = text.slice(starts.at(-1), end).split(/\r?\n/).every((line) => /^(?:[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*:[ \t]*\S|[ \t]+\S)/.test(line));
+    const opening = trailers && starts.length > 1 ? starts.at(-2) : starts.at(-1);
+    const start = opening + text.slice(opening, end).match(/^(?:[^\p{L}\n]*\n)*/u)[0].length;
+    for (const match of [text.slice(start).match(/^[^\p{L}\p{N}\n]*((?:generated|created|made|written|built|assisted)[ \t]+(?:with|by|using)[ \t]+)(.*)/iu)]) {
+        if (!match || !isProduct(footerName(match[2]))) continue;
         process.stderr.write(`commit message:${at(start + match.index + match[0].indexOf(match[1]))}: disallowed AI attribution\n`);
         found += 1;
     }

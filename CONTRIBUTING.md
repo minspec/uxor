@@ -174,13 +174,15 @@ mkdir -p ~/.local/libexec && cp tools/agent-status ~/.local/libexec/uxor-agent-s
 
 The hook runs nothing taken from the directory it starts in, and no Git setting can choose what it runs: it runs that
 one copy, and only when a plain file test finds UXor's `AGENTS.md`, `tools/agent-status` and
-`packages/uxor/bin/uxor-mago` in that directory. Anywhere else it runs nothing; a user-level hook loads in every
+`packages/uxor/bin/uxor-mago` in that directory and the copy is installed. Anywhere else it runs nothing; a user-level hook loads in every
 project, trusted or not. Claude Code reads it from `~/.claude/settings.json` and Codex from `~/.codex/hooks.json`,
 in the same form; Codex skips a new or changed hook until you review it (`/hooks`) and adds at most about 2,500
-tokens of its output to the context, so the status stays short.
+tokens of its output to the context, so the status stays short. The file tests are relative to the directory the
+session starts in, so a session started in a subdirectory such as `demo/` gets no status from the hook; the first
+line of `AGENTS.md` still has the agent run the script itself.
 
 ```json
-{"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "sh -c '[ -f AGENTS.md ] && [ -f tools/agent-status ] && [ -f packages/uxor/bin/uxor-mago ] && exec \"$HOME/.local/libexec/uxor-agent-status\"; exit 0'"}]}]}}
+{"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "sh -c '[ -f AGENTS.md ] && [ -f tools/agent-status ] && [ -f packages/uxor/bin/uxor-mago ] && [ -x \"$HOME/.local/libexec/uxor-agent-status\" ] && exec \"$HOME/.local/libexec/uxor-agent-status\"; exit 0'"}]}]}}
 ```
 
 Playwright's browser runs in Docker in the `mcr.microsoft.com/playwright` image pinned by digest in
@@ -278,7 +280,10 @@ It does not expire with a commit. To revoke it, stop the provider and remove the
 (`claude mcp remove --scope local uxor-mago`, or the Codex table) before reconnecting. A linked worktree is another
 path and needs its own entry. The checkout's launcher must itself be trusted before it runs. Open the chosen checkout
 or a directory inside it so the repository binding resolves that worktree's Git root. The server uses stdio and
-defaults to read-only PHP navigation.
+defaults to read-only PHP navigation. One session per checkout holds it: the provider locks its state, which is kept
+per application root, user and image, so a second session started in the same checkout is refused at once ("Another
+Serena session is using this application's provider state"); start a further session in its own worktree. The
+server offers two tools: an agent calls `initial_instructions` first and makes its queries through `serena_repl`.
 
 To check the integration locally, run `uv run --script packages/uxor/dev/check-mago.py --repository`.
 It looks up package, recipe and demo symbols and compares the analyzer's diagnostics with Serena's.
@@ -919,9 +924,11 @@ The release's own title and description are always checked.
 The same check refuses AI attribution in its two usual forms: a `<Word>-by:` trailer (such as `Co-authored-by:`)
 whose whole name is an AI assistant's or tool's (a product, with a qualifier or a version after it), or whose
 address is a listed no-reply address or that of a bot named for a product, and a "Generated with" footer whose
-credited name is one. [`.github/ai-credits`](.github/ai-credits) lists the products, vendors and
-addresses, for the check and the hook alike. It reads the title, the description and each commit that neither `dev` nor `main` holds yet,
-so older commits keep the text they were merged with. Prose that names a product or its files passes, and so does a
+credited name is one. The footer is read on the first line holding letters (so past a `---` rule) of the last
+paragraph, or of the paragraph before it when the last paragraph is all trailers, with either line ending; a credit
+on a later line of a paragraph is not read. [`.github/ai-credits`](.github/ai-credits) lists the products, vendors
+and addresses, for the check and the hook alike. It reads the title, the description and each commit that neither
+`dev` nor `main` holds yet, so older commits keep the text they were merged with. Prose that names a product or its files passes, and so does a
 person whatever words their name holds, unless their whole recorded name is one listed product word (just
 "Devin"): such a person adds a surname.
 

@@ -18,7 +18,8 @@ you are working on. UXor's contribution and publication policies do not govern a
    literally. Generated files are never edited.
 5. On GitHub, never approve or merge your own change, and leave marking a pull request ready to a person.
 6. For a procedure, use the `contributing-*` skills: running checks, writing the test first, committing, changing a
-   recipe or route, and preparing a release.
+   recipe or route, and preparing a release. When you hand work to a subagent, give it the rules that apply and name
+   the skill to use; a search or planning worker has not read this file.
 
 ## Scope and architecture
 

@@ -1,7 +1,8 @@
 # The AI assistants and tools that a credit line must not name, read by tools/check-github-mentions.mjs and
 # tools/hooks/commit-msg. AGENTS.md (*UXor publication*) is the rule; this check is a net for the credit forms
-# harnesses write by default, not a complete detector. A `<Word>-by:` trailer, or a "Generated with" footer in the
-# message's last paragraph, is refused when the whole name it credits is a product, alone or after its vendor and
+# harnesses write by default, not a complete detector. A `<Word>-by:` trailer, or a "Generated with" footer (read
+# on the first line holding letters of the last paragraph, or of the one before it when the last is all trailers),
+# is refused when the whole name it credits is a product, alone or after its vendor and
 # before a qualifier (Claude Code, GitHub Copilot, Cursor Agent) or before any words that hold a version. A trailer
 # is also refused when its address is one of the no-reply or agent addresses below, or the GitHub noreply address
 # of a bot named for a product (`<product>[bot]@users.noreply.github.com`). A person is never matched by a word of
