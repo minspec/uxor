@@ -1,8 +1,8 @@
 name: Pages
 
-# Publish the project documentation, the visual copy of the example app and the live recipe previews.
-# website/bin/build reads the tagged kit and Composer package sources. The example app exports /demo/, /preview/
-# and their runtime assets. tools/build-static.sh assembles and checks both outputs. release.yml requests
+# Publish the project documentation and the live recipe previews.
+# website/bin/build reads the tagged kit and Composer package sources. The test host exports /preview/
+# and its runtime assets. tools/build-static.sh assembles and checks both outputs. release.yml requests
 # publication after a release. A manual run on main rebuilds the latest release for repair.
 #
 # One release identity throughout: *Published release selection* reads GitHub's latest published stable Release and
@@ -108,7 +108,7 @@ jobs:
                   extensions: intl # the calendar formats dates with twig/intl-extra
                   tools: composer
                   coverage: none
-            # The tag's build composes the documentation website with its matching runtime previews and visual demo.
+            # The tag's build composes the documentation website with its matching runtime previews.
             # The combined check validates every documented preview link before the artifact is uploaded.
             - name: Build and check the site
               id: build
@@ -239,8 +239,6 @@ jobs:
                           grep -qF "<link rel=\"canonical\" href=\"$site/$page\">" <<<"$html" \
                               || { problem="/$page does not name $site/$page as its canonical URL"; return 1; }
                       done
-                      demo=$(get demo/) || { problem='/demo/ does not answer'; return 1; }
-                      grep -qF 'Back to the gallery' <<<"$demo" || { problem='/demo/ is missing its static-demo notice'; return 1; }
                       preview=$(get preview/button/default/light/) || { problem='the button preview does not answer'; return 1; }
                       grep -qF '<meta name="robots" content="noindex">' <<<"$preview" || { problem='the preview URL does not serve a runtime preview'; return 1; }
                       get sitemap.xml | grep -qF "<loc>$site/r/button/</loc>" || { problem="sitemap.xml does not list $site/r/button/"; return 1; }

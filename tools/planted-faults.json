@@ -208,8 +208,8 @@
         "edits": [
             {
                 "path": "demo/templates/base.html.twig",
-                "search": "<a href=\"{{ path('app_lab') }}\" class=",
-                "replace": "<a href=\"{{ path('app_lab') }}\" data-turbo=\"false\" class="
+                "search": "<a href=\"{{ path('app_lab') }}\" class=\"text-sm font-medium",
+                "replace": "<a href=\"{{ path('app_lab') }}\" data-turbo=\"false\" class=\"text-sm font-medium"
             }
         ],
         "confirm": {

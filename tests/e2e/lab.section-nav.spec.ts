@@ -318,29 +318,6 @@ test('on a desktop the section nav is a column', async ({ page }) => {
     expect(new Set(tops).size).toBe(sections.length);
 });
 
-test('the demo\'s settings pages mark their section on the server and visit each other', { tag: '@demo-app' }, async ({ page }) => {
-    await page.goto('/demo/settings/profile');
-    const settings = page.getByRole('navigation', { name: 'Settings' });
-    const sameDocument = await markDocument(page);
-    await expect(settings.getByRole('link', { name: 'Profile' })).toHaveAttribute('aria-current', 'page');
-    for (const [name, heading] of [['Notifications', 'Notifications'], ['Billing', 'Billing']]) {
-        await settings.getByRole('link', { name }).click();
-        await expect(page.getByRole('heading', { level: 2, name: heading })).toBeVisible();
-        await turboVisitDone(page);
-        await expect(settings.locator('[aria-current="page"]')).toHaveText([name]);
-    }
-    await page.goBack();
-    await turboVisitDone(page);
-    await expect(settings.locator('[aria-current="page"]')).toHaveText(['Notifications']);
-    await sameDocument.expectKept();
-
-    // the notification preferences save through Turbo (303)
-    await page.getByRole('checkbox', { name: 'Product news' }).check();
-    await page.getByRole('button', { name: 'Save preferences' }).click();
-    await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Preferences saved.')).toBeVisible();
-    await expect(settings.locator('[aria-current="page"]')).toHaveText(['Notifications']);
-});
-
 test('the layout fixture\'s settings pages mark their section on the server and visit each other', async ({ page }) => {
     expect((await page.goto(layoutPages['settings-profile']))?.status()).toBe(200);
     const settings = page.getByRole('navigation', { name: 'Settings' });
@@ -357,11 +334,14 @@ test('the layout fixture\'s settings pages mark their section on the server and 
     await expect(settings.locator('[aria-current="page"]')).toHaveText(['Second section']);
     await sameDocument.expectKept();
 
-    // the second section's form saves through Turbo (303)
+    // the second section's form saves through Turbo (303), in the same document
     await page.getByRole('checkbox', { name: 'Option' }).check();
+    const saved = page.waitForResponse((response) => response.url().endsWith(layoutPages['settings-two']) && 'POST' === response.request().method());
     await page.getByRole('button', { name: 'Save preferences' }).click();
+    expect((await saved).status(), 'the save').toBe(303);
     await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Preferences saved.')).toBeVisible();
     await expect(settings.locator('[aria-current="page"]')).toHaveText(['Second section']);
+    await sameDocument.expectKept();
 });
 
 for (const system of ['light', 'dark'] as const) {

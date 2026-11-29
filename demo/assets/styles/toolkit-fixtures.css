@@ -4,7 +4,6 @@
 @source "../../templates/{base.html.twig,preview.html.twig,_toolkit_stylesheets.html.twig,forms/**/*,lab/**/*,oauth/**/*}";
 @source "../../src/{Demo,Kit,OAuth}/**/*.php";
 @source "../../src/Controller/{Forms,Lab,OAuthDemo,Preview}Controller.php";
-@source not "../controllers/revenue_assistant_controller.js";
 
 /* PreviewController renders the annotated Twig examples in recipe READMEs. */
 @source "../../../*/README.md";

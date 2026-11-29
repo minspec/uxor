@@ -27,7 +27,7 @@
 ![a-z0-9]*/src
 ![a-z0-9]*/config
 
-# the demo app, as an allow-list too: only what its build and its pages use, so a new file in a developer's demo/
+# the test host, as an allow-list too: only what its build and its pages use, so a new file in a developer's demo/
 # (a secrets key, a local env or PHPUnit file, an editor's or an agent's folder) stays out by default
 !demo/bin
 !demo/config
@@ -65,7 +65,6 @@ demo/src/UXor/**
 demo/assets/controllers/**
 !demo/assets/controllers/csrf_protection_controller.js
 !demo/assets/controllers/dropzone_echo_controller.js
-!demo/assets/controllers/revenue_assistant_controller.js
 demo/assets/styles/uxor*.css
 demo/assets/lib/uxor-*.js
 demo/assets/images/uxor-oauth-*

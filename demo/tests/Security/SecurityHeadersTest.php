@@ -19,9 +19,9 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class SecurityHeadersTest extends WebTestCase
 {
-    /** A page of each kind and of each recipe with a controller of its own: demo app, forms, lab, layout fixture and recipe previews. */
+    /** A page of each kind and of each recipe with a controller of its own: forms, lab, layout fixture and recipe previews. */
     private const PAGES = [
-        '/lab', '/preview/button/default?theme=light', '/preview/dropdown/default?theme=light', '/demo', '/demo/login',
+        '/lab', '/preview/button/default?theme=light', '/preview/dropdown/default?theme=light',
         '/lab/live-table', '/lab/popover-turbo', '/preview/popover/default?theme=light', '/lab/calendar-turbo',
         '/preview/calendar/default?theme=light', '/lab/date-picker-turbo', '/preview/date-picker/default?theme=light',
         '/lab/chart-turbo', '/preview/chart/default?theme=light', '/lab/dropzone-turbo', '/preview/dropzone/default?theme=light',
@@ -29,7 +29,7 @@ final class SecurityHeadersTest extends WebTestCase
         '/lab/markdown-turbo', '/preview/markdown-editor/default?theme=light', '/lab/side-nav', '/preview/side-nav/default?theme=light',
         '/lab/mobile-nav', '/preview/mobile-nav/default?theme=light', '/lab/nav-menu', '/preview/nav-menu/default?theme=light',
         '/lab/dropdown-turbo', '/lab/modal-turbo', '/lab/drawer-turbo', '/lab/section-nav', '/preview/section-nav/default?theme=light',
-        '/preview/tabs/vertical?theme=light', '/demo/settings/notifications',
+        '/preview/tabs/vertical?theme=light',
         // the layout fixture: the app layout, the auth layout and a settings page with a form
         '/lab/layouts/app', '/lab/layouts/auth/login', '/lab/layouts/settings/two',
     ];

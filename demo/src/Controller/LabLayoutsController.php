@@ -99,7 +99,7 @@ final class LabLayoutsController extends AbstractController
     /**
      * A flash message for the login page (the auth layout), after the firewall has invalidated the session.
      */
-    #[AsEventListener(event: LogoutEvent::class, dispatcher: 'security.event_dispatcher.lab_layouts', priority: -100)]
+    #[AsEventListener(event: LogoutEvent::class, dispatcher: 'security.event_dispatcher.main', priority: -100)]
     public function onLogout(LogoutEvent $event): void
     {
         $event->getRequest()->getSession()->getFlashBag()->add('info', 'You are signed out.');

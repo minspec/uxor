@@ -2,7 +2,7 @@
     "name": "uxor-e2e",
     "private": true,
     "type": "module",
-    "description": "Playwright tests of the UXor demo app (not part of the kit).",
+    "description": "Playwright tests of the UXor test host (not part of the kit).",
     "license": "MIT",
     "scripts": {
         "test:e2e": "playwright test",

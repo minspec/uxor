@@ -2,7 +2,7 @@
 <?php
 
 /*
- * Copies every recipe of the kit into the demo app, the way `ux:install --force` would:
+ * Copies every recipe of the kit into the test host (demo/), the way `ux:install --force` would:
  * each "<recipe>/manifest.json" found at depth 1 of the kit root, each "copy-files"
  * entry "<source dir>/" => "<destination dir>/", every file below the source directory
  * (dot files and dot directories skipped, like the toolkit's Finder) copied to the same

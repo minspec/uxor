@@ -15,7 +15,7 @@ const browserPolicy = 'tools/ci/browser-checkout.patterns';
 const browserPatterns = () => readFileSync(new URL('../ci/browser-checkout.patterns', import.meta.url), 'utf8');
 const REPO = 'example/project';
 const NOW = '2026-11-16T12:00:00Z';
-const LANES = ['lint-kit', 'php', 'static-site', 'runtime-export', 'fresh-install', 'contrast', 'demo', 'demo-app', 'workflows', 'package-docs', 'package', 'prod-image'];
+const LANES = ['lint-kit', 'php', 'static-site', 'runtime-export', 'fresh-install', 'contrast', 'demo', 'workflows', 'package-docs', 'package', 'prod-image'];
 const REUSABLE = ['demo', 'engines', 'php', 'prod-image', 'fresh-install', 'lint-kit', 'package'];
 const LANES_ALL = [...LANES, 'engines'];
 const EXCLUDED = ['CHANGELOG.md', 'CONTRIBUTING.md', 'AGENTS.md', 'SECURITY.md', '.github/pull_request_template.md'];
@@ -126,7 +126,7 @@ const selection = (fx, lanes) => {
     return file;
 };
 
-// The browser matrix runs CHROMIUM_SHARDS (6) Toolkit Chromium jobs, one Demo app Chromium job and three jobs per
+// The browser matrix runs CHROMIUM_SHARDS (6) Toolkit Chromium jobs and three jobs per
 // cross-browser engine when selected (four per engine on the dedicated dispatch).
 const demoJobs = (base = 500, attempt = 1, shards = 6) => Array.from({ length: shards }, (_, i) => `chromium ${i + 1}/${shards}`)
     .map((label, i) => ({ id: base + i, name: `Toolkit browser verification (${label})`, conclusion: 'success', status: 'completed', run_attempt: attempt, completed_at: '2026-11-15T12:00:00Z' }));
@@ -559,23 +559,22 @@ test('on a branch push the engines lane is deferred, never reported as not appli
     assert.equal(enginesPlan(fx, {}, { lanes: ['php'] }).outputs.engines, 'skip', 'no browser lane selected: neither');
 });
 
-test('a Demo app change plans one Chromium job without Toolkit Chromium or cross-browser engines', (t) => {
+test('the plan holds the selector\'s lanes and the engines, and its browser rows run Toolkit Chromium and the engines alone', async (t) => {
+    const { LANES: planned } = await import('../ci/lane-evidence.mjs');
+    assert.deepEqual(planned, LANES_ALL, "the tool's lanes: the selector's, then the engines");
     const fx = scratch(t);
-    const selected = { lanes: ['demo-app'], enginesOn: 'every-push', shards: '8' };
-    const standalone = enginesPlan(fx, {}, selected);
-    assert.equal(standalone.outputs['demo-app'], 'run');
-    assert.equal(standalone.plan.lanes['demo-app'].reason, 'not_reusable');
-    assert.equal(standalone.outputs.demo, 'skip');
-    assert.equal(standalone.outputs.engines, 'skip');
-    assert.equal(standalone.outputs.importmap, 'run');
-    assert.deepEqual(standalone.browserRows, [{
-        browser: 'chromium', suite: 'Demo app browser checks', shard: 1, shards: 1,
-        projects: '--project=demo-app', 'artifact-browser': 'demo-app-chromium',
-    }]);
+    const all = enginesPlan(fx, {}, { lanes: LANES, enginesOn: 'every-push', shards: '8' });
+    assert.deepEqual(Object.keys(all.plan.lanes), LANES_ALL);
+    assert.deepEqual(all.browserRows.map(({ suite, browser, projects }) => `${suite}, ${browser}: ${projects}`), [
+        ...Array(8).fill('Toolkit browser verification, chromium: --project=smoke --project=examples'),
+        ...['firefox', 'webkit'].flatMap((browser) => Array(3).fill(`Cross-browser verification, ${browser}: --project=smoke-${browser} --project=examples-${browser}`)),
+    ]);
+});
 
-    const website = enginesPlan(fx, {}, { ...selected, lanes: ['static-site'] });
+test('a website change plans no browser job and no importmap packages', (t) => {
+    const fx = scratch(t);
+    const website = enginesPlan(fx, {}, { lanes: ['static-site'], enginesOn: 'every-push', shards: '8' });
     assert.equal(website.outputs['static-site'], 'run');
-    assert.equal(website.outputs['demo-app'], 'skip');
     assert.equal(website.outputs.browsers, 'skip');
     assert.equal(website.outputs.importmap, 'skip');
     assert.deepEqual(website.browserRows, []);
@@ -591,7 +590,7 @@ test('the engines lane runs when asked, on main, with every push, and on the dai
     assert.equal(browsers(asked).length, 12);
     for (const browser of ['firefox', 'webkit']) {
         assert.deepEqual(asked.browserRows.filter((e) => e.browser === browser).map((e) => [e.suite, e.shard, e.shards, e.projects]),
-            [1, 2, 3].map((shard) => ['Cross-browser verification', shard, 3, `--project=smoke-${browser} --project=examples-${browser} --project=demo-app-${browser}`]));
+            [1, 2, 3].map((shard) => ['Cross-browser verification', shard, 3, `--project=smoke-${browser} --project=examples-${browser}`]));
     }
     const main = enginesPlan(fx, engineRoutes(fx, fx.head(), fp.engines), { ref: 'refs/heads/main' });
     assert.equal(main.outputs.engines, 'run', 'main runs fresh, evidence or not');
@@ -600,7 +599,6 @@ test('the engines lane runs when asked, on main, with every push, and on the dai
     const daily = enginesPlan(fx, {}, { event: 'daily', lanes: ['fresh-install', 'package'], extra: 'engines=true\n' });
     assert.equal(daily.outputs.engines, 'run');
     assert.equal(daily.outputs.demo, 'skip');
-    assert.equal(daily.outputs['demo-app'], 'skip');
     assert.deepEqual([...new Set(browsers(daily))], ['firefox', 'webkit']);
     assert.equal(daily.outputs.importmap, 'run', 'the engines need the importmap packages too');
     const passed = enginesPlan(fx, engineRoutes(fx, fx.head(), fp.engines), { event: 'daily', lanes: ['fresh-install', 'package'], extra: 'engines=true\n' });
@@ -1019,7 +1017,7 @@ test('the browser checkout and evidence agree on absent and present inputs', (t)
         'demo/composer.lock', 'packages/.gitattributes', 'packages/uxor/.gitattributes', 'packages/uxor/resources/.gitattributes',
         'packages/uxor/resources/browser/diagnostics.mjs', 'packages/uxor/resources/browser/nested/recorder.mjs',
         'packages/another-package/manifest.json', 'new-recipe/templates/components/Example.html.twig',
-        'tests/e2e/demo-app.spec.ts', 'tools/tests/sync-demo.sh', 'tools/tests/fixtures/sync-kit/widget/manifest.json',
+        'tests/e2e/smoke.spec.ts', 'tools/tests/sync-demo.sh', 'tools/tests/fixtures/sync-kit/widget/manifest.json',
         'button/README.md', '.github/workflows/ci.yml', 'tools/ci-changes.sh',
         '.github/actions/jev-diagnosis/action.yml', 'tests/e2e/examples/release.widget.spec.ts', browserPolicy, 'new-input/unknown.txt',
     ];
@@ -1087,8 +1085,8 @@ test("ci.yml runs each lane on the plan's decision, from one browser job whose m
     // CI result: the required name, every lane's jobs, the plan by name, record and verdict by the tool
     const result = job('result');
     assert.equal(evaluate(result.name, push), 'CI result', 'the rulesets require this exact name, from the push');
-    // Demo app Chromium and the engines run in `demo`; Contrast, Workflows and Tool tests run in `quick`.
-    for (const id of [...lanes.filter((id) => !['demo-app', 'engines', 'contrast', 'workflows'].includes(id)), 'docker-install', 'importmap', 'quick', 'changes']) assert.ok(result.needs.includes(id), `CI result needs ${id}`);
+    // The engines run in `demo`; Contrast, Workflows and Tool tests run in `quick`.
+    for (const id of [...lanes.filter((id) => !['engines', 'contrast', 'workflows'].includes(id)), 'docker-install', 'importmap', 'quick', 'changes']) assert.ok(result.needs.includes(id), `CI result needs ${id}`);
     assert.match(result.text, /artifact-ids: \$\{\{ needs\.changes\.outputs\.lane-plan-id \}\}/, 'the plan artifact by the id Changes gave it, whatever the attempt');
     assert.match(job('changes').text, /lane-plan: \$\{\{ steps\.plan\.outputs\.artifact \}\}/);
     assert.match(result.text, /set -o pipefail[\s\S]*lane-evidence\.mjs finish/);
@@ -1426,7 +1424,7 @@ test('a website-only push above a verified release runs website checks with a co
         [[releasePr, otherRelease], verified, pass],
         [[{ ...releasePr, author_association: 'CONTRIBUTOR' }], verified, pass],
     ]) {
-        assert.equal(exercise(prs, proof, result, dev).browserRows.length, 9, 'an unverified inherited recorder change selects both Chromium suites');
+        assert.equal(exercise(prs, proof, result, dev).browserRows.length, 8, 'an unverified inherited recorder change selects Toolkit Chromium');
     }
     for (const [ref, headRepo, expected] of [
         ['release-0.3.5', REPO, green],
@@ -1441,9 +1439,9 @@ test('a website-only push above a verified release runs website checks with a co
         exercise([candidate], { ...verified, head_branch: ref }, pass, expected, { target: ref });
     }
     const partial = exercise([releasePr], verified, pass, dev, { partialPulls: true });
-    assert.equal(partial.browserRows.length, 9, 'a truncated list of active release targets never narrows validation');
+    assert.equal(partial.browserRows.length, 8, 'a truncated list of active release targets never narrows validation');
     fx.commit('packages/uxor/resources/browser/diagnostics.mjs', '// changed recorder\n');
-    assert.equal(exercise([releasePr], verified, pass, green).browserRows.length, 9, 'a new recorder change selects both Chromium suites');
+    assert.equal(exercise([releasePr], verified, pass, green).browserRows.length, 8, 'a new recorder change selects Toolkit Chromium');
 
     const site = job('static-site');
     assert.equal(site.needs, 'changes');
@@ -1490,7 +1488,7 @@ test('an engines-only run selects the engines lane alone', (t) => {
     assert.equal(plan.plan.lanes.engines.jobs_expected, 8);
     assert.deepEqual(plan.browserRows.map(({ browser, shard, shards, projects }) => [browser, shard, shards, projects]),
         ['firefox', 'webkit'].flatMap((browser) => [1, 2, 3, 4].map((shard) => [browser, shard, 4,
-            `--project=smoke-${browser} --project=examples-${browser} --project=demo-app-${browser}`])));
+            `--project=smoke-${browser} --project=examples-${browser}`])));
     assert.equal(plan.outputs.importmap, 'run');
     const fp = fingerprints(fx, fx.head()).lanes;
     assert.equal(enginesPlan(fx, engineRoutes(fx, fx.head(), fp.engines), { event: 'engines', lanes: [], extra: 'engines=true\n' }).outputs.browsers, 'skip', 'already passed: nothing to run');

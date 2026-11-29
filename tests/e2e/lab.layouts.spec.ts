@@ -255,13 +255,11 @@ test('signing out works after a full reload of a signed-in page', async ({ page 
     await page.getByRole('button', { name: 'Sign in' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
 
+    // a sign-out sent at once after the reload, before any lazy CSRF module could load: the reloaded page gets the
+    // module without its behavior (the same default export, no listeners), so the sign-out must work without it
+    await page.route(/\/csrf_protection_controller-[^/]*\.js$/, (route) => route.fulfill({ contentType: 'text/javascript', body: "export default 'csrf-protection-controller';" }));
     await page.reload();
     await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
-    // the sign-out form double-submits its token through the lazy CSRF module, which the reloaded page loads again:
-    // a sign-out before it arrived posts no double-submitted token
-    await expect
-        .poll(() => page.evaluate(() => performance.getEntriesByType('resource').some((entry) => entry.name.includes('/csrf_protection_controller-'))))
-        .toBe(true);
     const logout = page.waitForResponse((response) => response.url().endsWith('/lab/layouts/logout') && 'POST' === response.request().method());
     await page.getByRole('button', { name: 'Sign out' }).click();
     expect((await logout).status(), 'the sign-out request').toBe(302);

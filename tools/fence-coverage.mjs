@@ -14,8 +14,8 @@
 //   node tools/fence-coverage.mjs              # the README examples are well formed
 //   node tools/fence-coverage.mjs --site _site # and the saved site has exactly their pages
 //   node tools/fence-coverage.mjs --list       # prints <recipe>/<example> for each example
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative, resolve, sep } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -167,41 +167,6 @@ if (site) {
                 problems.push(`${site}/preview/${recipe}/${id}: a page no example of ${recipe}/README.md names (its heading's slug differs, or the example is gone).`);
             }
         }
-    }
-    // The website and the demo can each add navigation without changing the exporter's route
-    // list. Follow both producers' links on the combined release as a browser would under Pages.
-    if (website && runtime) {
-        const sitemap = join(dir, 'sitemap.xml');
-        const canonical = existsSync(sitemap) ? readFileSync(sitemap, 'utf8').match(/<loc>([^<]+)<\/loc>/)?.[1] : undefined;
-        const rootUrl = new URL(canonical ?? `https://uxor.invalid${basePath ?? ''}/`);
-        const mount = rootUrl.pathname.replace(/\/$/, '');
-        const route = `${mount}/demo`;
-        function checkLinks(folder) {
-            for (const entry of readdirSync(folder, { withFileTypes: true })) {
-                if (entry.name.startsWith('.')) continue;
-                const file = join(folder, entry.name);
-                if (entry.isDirectory()) {
-                    if (folder !== dir || !['assets', 'website-assets', 'preview'].includes(entry.name)) checkLinks(file);
-                    continue;
-                }
-                if (!entry.name.endsWith('.html')) continue;
-                const page = new URL(relative(dir, file).split(sep).join('/').replace(/(^|\/)index\.html$/, '$1'), rootUrl);
-                for (const [, href] of readFileSync(file, 'utf8').matchAll(/<a\b[^>]*?\shref=["']([^"']*)["']/gi)) {
-                    if (!URL.canParse(href, page)) continue;
-                    const link = new URL(href, page);
-                    if (link.origin !== rootUrl.origin) continue;
-                    if (mount && (link.pathname === '/demo' || link.pathname.startsWith('/demo/'))) {
-                        problems.push(`${file}: demo link "${href}" falls outside the public base ${mount}.`);
-                    }
-                    if (link.pathname !== route && !link.pathname.startsWith(route + '/')) continue;
-                    const target = join(dir, link.pathname.slice(mount.length));
-                    if (!(existsSync(target) && statSync(target).isFile()) && !existsSync(join(target, 'index.html'))) {
-                        problems.push(`${file}: demo link "${href}" has no exported page at ${link.pathname}.`);
-                    }
-                }
-            }
-        }
-        checkLinks(dir);
     }
 }
 
