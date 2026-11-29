@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Build and qualify the two GitHub Pages producers. The default publishes the documentation,
-# runtime previews and visual demo together. Each can be built into its own directory for CI:
+# Build and qualify the two GitHub Pages producers. The default publishes the documentation
+# and the runtime previews together. Each can be built into its own directory for CI:
 #   tools/build-static.sh _site --website-only --base-path=/uxor
 #   tools/build-static.sh _runtime --runtime-only --base-path=/uxor
 # PHP and COMPOSER_BIN override the executable paths. Runtime builds compile demo/public/assets.
@@ -54,7 +54,7 @@ if [ "$scope" != runtime-only ]; then
     args=(--base-path="$base_path" --branch="$branch" --commit="$commit" --release="$release" --latest-release="$latest_release")
     if [ -n "$site_url" ]; then args+=(--site-url="$site_url"); fi
     "$php" "$root/website/bin/build" "$stage" "${args[@]}"
-    for reserved in assets demo preview; do
+    for reserved in assets preview; do
         if [ -e "$stage/$reserved" ]; then
             echo "::error::the website wrote into a runtime export path: $reserved" >&2
             exit 1
@@ -87,12 +87,12 @@ if [ "$scope" != website-only ]; then
     for entry in "$work/runtime-export"/*; do
         name=${entry##*/}
         case "$name" in
-            assets|demo|preview) mv -- "$entry" "$stage/" ;;
+            assets|preview) mv -- "$entry" "$stage/" ;;
             *) echo "::error::the runtime wrote outside its export paths: $name" >&2; exit 1 ;;
         esac
         echo "$name"
     done > "$work/runtime"
-    for file in assets/manifest.json demo/index.html demo/not-found/index.html; do
+    for file in assets/manifest.json; do
         [ -s "$stage/$file" ] || { echo "::error::the runtime export is missing $file"; exit 1; }
     done
 
@@ -140,29 +140,25 @@ if [ "$scope" != runtime-only ]; then
     fi
 fi
 
-# Recognize a site from before the producers kept inventories. A migration retains the
+# Recognize a website from before the producers kept inventories. A migration retains the
 # old trees in a private backup, since readers may have added their own files inside them.
-legacy_entries() {
-    local producer=$1 name file
-    if [ "$producer" = runtime ]; then
-        [ -f "$dir/assets/manifest.json" ] && grep -qF 'Back to the gallery' "$dir/demo/index.html" 2>/dev/null \
-            && grep -qF 'content="noindex"' "$dir/preview/button/default/light/index.html" 2>/dev/null || return 0
-        echo assets; echo demo; echo preview
-    else
-        [ -f "$dir/index.html" ] && [ -f "$dir/r/button/index.html" ] && [ -f "$dir/r/button.md" ] \
-            && grep -qF '/r/button/</loc>' "$dir/sitemap.xml" 2>/dev/null \
-            && grep -qF '/r/button.md)' "$dir/llms.txt" 2>/dev/null || return 0
-        for name in index.html 404.html llms.txt sitemap.xml r; do
-            if [ -e "$dir/$name" ]; then echo "$name"; fi
-        done
-        if [ -d "$dir/website-assets" ] && grep -qF '/website-assets/' "$dir/index.html"; then echo website-assets; fi
-        for file in "$dir"/*.md; do
-            name=${file##*/}; name=${name%.md}
-            if [[ "$name" =~ ^[a-z0-9][a-z0-9-]*$ ]] && [ -f "$dir/$name/index.html" ] && grep -qF "/$name/</loc>" "$dir/sitemap.xml"; then
-                echo "$name"; echo "$name.md"
-            fi
-        done
-    fi
+# A runtime output from before the inventories is not recognized: its trees stop the build
+# below, before anything moves, with a request for a fresh output directory.
+legacy_website_entries() {
+    local name file
+    [ -f "$dir/index.html" ] && [ -f "$dir/r/button/index.html" ] && [ -f "$dir/r/button.md" ] \
+        && grep -qF '/r/button/</loc>' "$dir/sitemap.xml" 2>/dev/null \
+        && grep -qF '/r/button.md)' "$dir/llms.txt" 2>/dev/null || return 0
+    for name in index.html 404.html llms.txt sitemap.xml r; do
+        if [ -e "$dir/$name" ]; then echo "$name"; fi
+    done
+    if [ -d "$dir/website-assets" ] && grep -qF '/website-assets/' "$dir/index.html"; then echo website-assets; fi
+    for file in "$dir"/*.md; do
+        name=${file##*/}; name=${name%.md}
+        if [[ "$name" =~ ^[a-z0-9][a-z0-9-]*$ ]] && [ -f "$dir/$name/index.html" ] && grep -qF "/$name/</loc>" "$dir/sitemap.xml"; then
+            echo "$name"; echo "$name.md"
+        fi
+    done
 }
 
 # The inventories identify the trees this build may replace on a subsequent run. They are
@@ -172,14 +168,14 @@ for producer in "${producers[@]}"; do
     previous="$dir/.uxor-output-$producer"
     if [ ! -e "$previous" ]; then
         previous="$work/legacy-$producer"
-        legacy_entries "$producer" > "$previous"
+        if [ "$producer" = website ]; then legacy_website_entries; fi > "$previous"
     fi
     while IFS= read -r name; do
         [[ "$name" =~ ^[a-z0-9][a-z0-9._-]*$ ]] || { echo "::error::invalid name in $previous"; exit 1; }
         case "$producer:$name" in
-            website:assets|website:demo|website:preview) echo "::error::invalid website inventory"; exit 1 ;;
-            runtime:assets|runtime:demo|runtime:preview|website:*) ;;
-            *) echo "::error::invalid runtime inventory"; exit 1 ;;
+            website:assets|website:preview) echo "::error::invalid website inventory"; exit 1 ;;
+            runtime:assets|runtime:preview|website:*) ;;
+            *) echo "::error::$dir was made by an older build ($previous lists $name). Choose a fresh output directory." >&2; exit 1 ;;
         esac
     done < "$previous"
     while IFS= read -r name; do

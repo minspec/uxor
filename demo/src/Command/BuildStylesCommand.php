@@ -9,7 +9,7 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
-#[AsCommand('app:build-styles', description: 'Build the example app and Toolkit fixture stylesheets')]
+#[AsCommand('app:build-styles', description: 'Build the Toolkit fixture stylesheet')]
 final class BuildStylesCommand extends Command
 {
     protected function configure(): void
@@ -19,18 +19,9 @@ final class BuildStylesCommand extends Command
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $build = $this->getApplication()->find('tailwind:build');
-        foreach (['toolkit-fixtures', 'demo-app'] as $entrypoint) {
-            $status = $build->run(new ArrayInput([
-                'input_css' => "assets/styles/$entrypoint.css",
-                '--minify' => $input->getOption('minify'),
-            ]), $output);
-
-            if (self::SUCCESS !== $status) {
-                return $status;
-            }
-        }
-
-        return self::SUCCESS;
+        return $this->getApplication()->find('tailwind:build')->run(new ArrayInput([
+            'input_css' => 'assets/styles/toolkit-fixtures.css',
+            '--minify' => $input->getOption('minify'),
+        ]), $output);
     }
 }

@@ -12,6 +12,7 @@ final class LabPageInventoryTest extends KernelTestCase
     private const INVENTORY = 'tests/e2e/lab-pages.json';
     private const NON_PAGE_ROUTES = [
         'app_lab_turbo_nav_save' => 'POST only: the form on the Turbo navigation page submits here',
+        'app_lab_layouts_logout' => 'POST only: the layout fixture\'s sign-out form submits here, and the firewall signs out',
     ];
 
     public function testEveryRegisteredLabPageIsScanned(): void

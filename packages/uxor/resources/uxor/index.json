@@ -3,7 +3,7 @@
     "source": {
         "repository": "https://github.com/xormania/uxor",
         "ref": "0.3.5",
-        "inputs_sha256": "391c908f6495f49cd04b224c414dfda2787a0fb2c03d77f78677bda08500ca7a",
+        "inputs_sha256": "0e7526b7a65e58234390f6772bddbb3a882a82d70011050b2b640bb2d4472485",
         "manifest_sha256": "fd1dae52de106631279c0793f21a0d88fab2e4c2eab457cbf3c7543e9c8c00fe",
         "guide_catalog_sha256": "92b083ca3a1cb43236e66a9bf903458f9aa676bed7552cdfe6a52a8f79e302fd",
         "license": "MIT"
@@ -1710,8 +1710,8 @@
         },
         "README.md": {
             "path": "docs/README.md",
-            "sha256": "faddb7eb526cbb0e4a7c5bed88f4276670dc7eb71d39d6edfa81ffd54fbf901f",
-            "source_sha256": "2ca3cf55a853943ce3a70e31c39cbdd8b3fd26f8d26ab769bc5b26bab0014776",
+            "sha256": "5acdd7276d22fda066a23f60c823b1b14d6e902f99b9befa133536a58e6c4647",
+            "source_sha256": "eedadccaee28048786b220777e7e0ee5c671b08ae6c96b65d85dd0c25f007b3b",
             "source_url": "https://github.com/xormania/uxor/blob/0.3.5/README.md"
         },
         "alert/README.md": {
@@ -1848,8 +1848,8 @@
         },
         "docs/TESTING.md": {
             "path": "docs/docs/TESTING.md",
-            "sha256": "ea2771dbccc6a2ea2ace8fea958ac2e6f8f70215e4152d0ebd2b4918af3ba610",
-            "source_sha256": "5fac601cdd3ccc01aa470e4fdca5a2e0ccd8f634c6d693b62d8bb624dd5a2ca9",
+            "sha256": "967aebc09e3cc0773270eea7a4b59c36d8e7cc89c4cd3672c55c54d5cffbead1",
+            "source_sha256": "ba5b83fead10028d5bfdf09cc8034aa3e3b9d7fd221249d41856894824a8e59a",
             "source_url": "https://github.com/xormania/uxor/blob/0.3.5/docs/TESTING.md"
         },
         "drawer/README.md": {

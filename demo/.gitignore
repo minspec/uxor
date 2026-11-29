@@ -19,7 +19,6 @@
 /assets/controllers/*
 !/assets/controllers/csrf_protection_controller.js
 !/assets/controllers/dropzone_echo_controller.js
-!/assets/controllers/revenue_assistant_controller.js
 /assets/styles/uxor.css
 /assets/styles/uxor-autocomplete.css
 /assets/styles/uxor-dropzone.css

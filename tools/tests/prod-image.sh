@@ -12,8 +12,9 @@
 #            (its HEALTHCHECK), PID 1 runs as www-data, PHP has the extensions the image installs and the demo requires,
 #            the production kernel registers no UXToolkitBundle and its console has no ux:install or ux:toolkit:* command
 #            (live previews use the Toolkit library). No development-only Composer packages, opt-in or secret are baked
-#            in. The app starts at /demo, serves forms and lab scenarios, and renders a live example from each recipe
-#            with examples. The final image contains the kit reader and excludes the website and development tools.
+#            in. The app starts at the lab index and serves forms, lab scenarios and the layout fixture's pages. It renders a
+#            live example from each recipe with examples. The final image contains the kit reader and excludes the website
+#            and development tools.
 #
 #   context  a throwaway stage copies the build context and checks the files sent to BuildKit. The allowed tools are
 #            sync-demo and the shared kit reader. Website sources, package guides, .git, .github, node_modules and test
@@ -259,9 +260,9 @@ else
         }
         base="http://127.0.0.1:$port"
         redirect="$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 30 "$base/" || true)"
-        check runtime 'the root redirects to the example dashboard' test "$redirect" = "302 $base/demo"
-        page /demo 'Dashboard — xor'
-        page /demo/login 'Demo account:'
+        check runtime "the root redirects to the lab index (got: $redirect)" test "$redirect" = "302 $base/lab"
+        page /lab/layouts/app 'Dashboard — Lab'
+        page /lab/layouts/auth/login 'Sign in — Lab'
         page /forms 'Form theme —'
         page /lab 'data-testid="scenario-list"'
         page '/preview/button/default?theme=light' '<title>button / default</title>'

@@ -199,7 +199,7 @@
             }
         ],
         "confirm": {
-            "page": "/demo/login",
+            "page": "/lab/layouts/auth/login",
             "contains": "addEventListener('DOMContentLoaded', () => document.documentElement"
         }
     },
@@ -208,13 +208,55 @@
         "edits": [
             {
                 "path": "demo/templates/base.html.twig",
-                "search": "<a href=\"{{ path('app_lab') }}\" class=",
-                "replace": "<a href=\"{{ path('app_lab') }}\" data-turbo=\"false\" class="
+                "search": "<a href=\"{{ path('app_lab') }}\" class=\"text-sm font-medium",
+                "replace": "<a href=\"{{ path('app_lab') }}\" data-turbo=\"false\" class=\"text-sm font-medium"
             }
         ],
         "confirm": {
             "page": "/forms",
             "contains": "href=\"/lab\" data-turbo=\"false\""
+        }
+    },
+    "sidebar-not-permanent": {
+        "description": "The app layout's sidebar loses data-turbo-permanent: each Turbo visit replaces it, losing its tree's state.",
+        "edits": [
+            {
+                "path": "layouts/templates/layouts/app.html.twig",
+                "search": "<twig:Sidebar id=\"sidebar\" data-turbo-permanent class=",
+                "replace": "<twig:Sidebar id=\"sidebar\" data-planted-not-permanent class="
+            }
+        ],
+        "confirm": {
+            "page": "/lab/layouts/app",
+            "contains": "data-planted-not-permanent"
+        }
+    },
+    "toast-region-not-permanent": {
+        "description": "The toast region loses data-turbo-permanent: each Turbo visit replaces it, and a toast closed on one page comes back on Back.",
+        "edits": [
+            {
+                "path": "toast/templates/components/ToastRegion.html.twig",
+                "search": "    aria-live=\"polite\"\n    data-turbo-permanent\n",
+                "replace": "    aria-live=\"polite\"\n    data-planted-not-permanent\n"
+            }
+        ],
+        "confirm": {
+            "page": "/lab/layouts/app",
+            "contains": "data-planted-not-permanent"
+        }
+    },
+    "importmap-not-reload-tracked": {
+        "description": "The layouts track their importmap as dynamic instead of reload, so a page from a new deploy runs beside the old scripts. Removing the attribute changes nothing: UX Turbo's bundle sets the same reload default on every importmap.",
+        "edits": [
+            {
+                "path": "layouts/templates/layouts/base.html.twig",
+                "search": "{'data-turbo-track': 'reload'}",
+                "replace": "{'data-turbo-track': 'dynamic'}"
+            }
+        ],
+        "confirm": {
+            "page": "/lab/layouts/app",
+            "contains": "type=\"importmap\" data-turbo-track=\"dynamic\""
         }
     }
 }

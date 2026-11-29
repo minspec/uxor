@@ -31,7 +31,7 @@ that install UXor: those applications keep their own instructions, ownership, re
 | Toolkit contribution | Root `manifest.json` and top-level recipe directories | This guide and [root agent guidance](AGENTS.md); edit recipe sources here |
 | Composer dev package development | Root `composer.json`; implementation in `packages/uxor/` | Root Composer dependencies and tests; packaged instructions and skills are product content for consuming applications |
 | Project documentation website | `website/` | Builds release guides, recipe pages, portable Markdown and discovery files from the kit and Composer package sources. See [Docs](#docs). |
-| Symfony example application and Toolkit test host | `demo/` | [Local Docker setup](#setup) and [demo guidance](demo/AGENTS.md). Pages uses the exported example app at `/demo/` and recipe previews at `/preview/`. The host also runs the local lab and form fixtures. |
+| Toolkit test host | `demo/` | [Local Docker setup](#setup) and [demo guidance](demo/AGENTS.md). Pages uses its exported recipe previews at `/preview/`. The host also runs the local lab, layout and form fixtures. The public demo app is a separate project, linked from the kit's site. |
 | Package consumer fixture | `packages/uxor/dev/app/` | [Fixture guide](packages/uxor/dev/README.md); independent Composer application, runner and browser suite; installs the package and recipes through consumer workflows |
 | Application using UXor | The application's own root | [FOR-AGENTS.md](FOR-AGENTS.md) for kit use; the installed package's instructions and skills for its tools; the application owner's governance and runtime |
 
@@ -55,7 +55,7 @@ local, ignored settings rather than tracked project guidance. The ignore rules c
 | `composer.lock`, `packages/uxor/tests/`, `packages/uxor/phpunit.xml.dist`, `packages/uxor/tools/` | no | the package's development: its locked dependencies (consumers resolve their own), its PHPUnit tests (`composer test`), the archive payload check (`check-package.py`) and the reference generator (`ReferenceGenerator.php`, `generate-reference.php`) |
 | `packages/uxor/dev/` | no | the package seen from an application that uses it ([`packages/uxor/dev/README.md`](packages/uxor/dev/README.md)): `app/`, an independent Symfony consumer with its own `composer.json` and lock file, which installs the package from the repository root (a path repository, `../../../..`); `run.py`, which prepares, serves and checks it natively or in UXor’s locally built image (`compose.yaml`, `Caddyfile` and the image recipe); `install-uxor.py`, which installs the workflow's recipes from this commit; the consumer's own browser check (`e2e/`, `playwright.config.mjs`, `package.json`); and the harness tests (`tests/`) |
 | `website/` | no | Static project website. It renders release documentation, including the Composer package guides, from the checkout. |
-| `demo/` | no | Symfony example app, browser fixtures and recipe previews. Its exporter saves a visual copy of the example app under `/demo/` and renders preview frames under `/preview/`. |
+| `demo/` | no | Symfony test host: browser fixtures, the layout fixture under `/lab/layouts` and recipe previews. Its exporter renders preview frames under `/preview/`. |
 | `tools/sync-demo` | no | copies every recipe into `demo/` the way `ux:install --force` does |
 | `tools/demo-php` | no | runs PHP in the demo's container, for the Playwright specs (`DEMO_URL`) |
 | `tools/contrast/` | no | WCAG contrast check of the theme's color roles |
@@ -84,7 +84,7 @@ local, ignored settings rather than tracked project guidance. The ignore rules c
 | `tools/tests/` | no | the cases of `tools/ci-changes.sh`, `tools/ci/lane-evidence.mjs`, `tools/ci/playwright-summary.mjs`, `tools/ci/ci-metrics.mjs`, `tools/ci/shard-plan.mjs`, `tools/ci/background.mjs`, `tools/ci/wait-for-job.mjs`, `tools/ci/jev-diagnosis.mjs`, `tools/ci/junit-attempts.mjs`, `tools/ci/step-attempts.mjs`, `tools/ci/release-timings.mjs`, `tools/ci/release-evidence.mjs`, `tools/prepare-tests.mjs`, `tools/icon-lint.mjs`, `tools/readme-versions.mjs`, `tools/readme-pairing.mjs`, `tools/recipe-imports.mjs` and `tools/js-duplication.mjs` (both also on the kit itself), `tools/security-policy.mjs`, `tools/check-github-mentions.mjs` and `tools/release-plan.sh`; `release.yml`'s check and release jobs, with `gh`, `git push` and the install check stubbed; that every workflow reads only build caches some build writes; `sync-demo` parity with `ux:install`; install of the kit on a fresh Symfony skeleton (exported kit, Symfony 7.4) and in a fresh Symfony Docker project (GitHub's archive, Symfony 8.1) |
 | `tests/e2e/`, `playwright.config.ts`, `<recipe>/tests/` | no | Playwright tests against the demo; screenshot baselines |
 | `tests/perf/baseline.json` | no | the release checks' timing baseline: per step and metric, the median and spread, with the commit and date ([`docs/TESTING.md`](docs/TESTING.md), *Release checks*) |
-| `tools/build-static.sh` | no | builds the documentation website and the static example app, separately in CI and together for Pages (*Releases*) |
+| `tools/build-static.sh` | no | builds the documentation website and the static recipe previews, separately in CI and together for Pages (*Releases*) |
 | `tools/prepare-tests.mjs` | no | what the browser tests need, safe with several Playwright processes in one checkout: the recipe specs' runnable copies and the demo's CSS (*Checks*) |
 | `FOR-AGENTS.md`, `llms.txt` | no | the page for coding agents given the repository's URL, and the list of every page for them ([llms.txt](https://llmstxt.org/)) |
 | `docs/`, `.github/` | no | notes on the toolkit and platform behavior this repository works around ([`docs/NOTES.md`](docs/NOTES.md)), the demo's deployment boundary and route inventory ([`docs/DEMO-SECURITY.md`](docs/DEMO-SECURITY.md)), agent assurance and adversarial evaluations ([`docs/AGENT-ASSURANCE.md`](docs/AGENT-ASSURANCE.md)), a snippet that projects using the kit paste into their own `AGENTS.md` ([`docs/PROJECT-AGENTS-SNIPPET.md`](docs/PROJECT-AGENTS-SNIPPET.md)), the testing patterns ([`docs/TESTING.md`](docs/TESTING.md)), CODEOWNERS, CI, the gallery on GitHub Pages (`pages.yml`), CodeQL code scanning, the weekly npm, Composer and importmap dependency audits (`audit.yml`; all tracked npm and Composer lockfiles and the demo's and the consumer's `importmap.php`, also on relevant pull requests), the monthly coverage, mutation, cross-browser and timings reports (`monthly.yml`), the release checks (`release-checks.yml`: on the release pull request, daily on `dev` and by hand), Dependabot's update pull requests, the pull request template |
@@ -99,9 +99,9 @@ same way unless users of the kit or of the package need it.
 
 The demo runs in [Symfony Docker](https://github.com/dunglas/symfony-docker) with FrankenPHP in worker mode,
 PHP 8.5 and HTTPS. Docker is enough to serve it locally. Symfony AssetMapper fetches browser packages and
-TailwindBundle builds CSS with the standalone Tailwind binary. The [example app stylesheet](demo/assets/styles/demo-app.css)
-scans the example app's templates. The [Toolkit fixture stylesheet](demo/assets/styles/toolkit-fixtures.css) scans labs,
-forms, OAuth fixtures, and the recipe README examples. Both import [the installed Toolkit and shared host styles](demo/assets/styles/shared.css).
+TailwindBundle builds CSS with the standalone Tailwind binary. The host has one stylesheet entry, the
+[Toolkit fixture stylesheet](demo/assets/styles/toolkit-fixtures.css). It scans labs (the layout fixture among them),
+forms, OAuth fixtures, and the recipe README examples, and imports [the installed Toolkit and shared host styles](demo/assets/styles/shared.css).
 When adding utility sources, include each source in the stylesheet that uses it and in the
 [CSS rebuild check](tools/prepare-tests.mjs).
 
@@ -121,7 +121,7 @@ The demo starts with Xdebug off. To debug with it, set a mode on the `up` comman
 `XDEBUG_MODE=debug docker compose up --wait` (or `develop`); Compose recreates the container with the new setting.
 Do not run the browser tests with `develop` on ([`docs/TESTING.md`](docs/TESTING.md), *Browsers*).
 
-Open https://localhost to enter the example app (the demo listens on this machine only) and accept the certificate of Caddy's local
+Open https://localhost to reach the lab index (the demo listens on this machine only) and accept the certificate of Caddy's local
 authority. The container sees the whole repository in `/app` and runs the demo from `/app/demo`, as on disk;
 FrankenPHP restarts its workers when a file changes. After changing a recipe, run `tools/sync-demo` and
 `app:build-styles` again. `tools/sync-demo` never deletes: remove a renamed or deleted recipe file from `demo/`
@@ -337,7 +337,7 @@ as a change to both paths.
 
 *Tool tests*, *Contrast* and *Workflows* below are checks, run as the steps of one job, *Quick checks*: Tool tests on
 every run, the other two when selected. *Toolkit browser verification* runs the Toolkit's Chromium shards when selected
-with no reusable result. *Demo app browser checks* runs the example app in one Chromium job. Firefox and WebKit run on `dev`'s daily run, on
+with no reusable result. Firefox and WebKit run on `dev`'s daily run, on
 `main`, in a manual run with *engines* and before a release, a trial set by `ENGINES_ON` in `ci.yml`
 (`docs/TESTING.md`, *Browsers*). This staging is deliberate: a pull request runs the lanes its paths select, and the
 other engines, the daily jobs and the release checks follow on `dev`, on `main` and before a release, so a check
@@ -396,7 +396,7 @@ node tools/llms-txt.mjs --check                     # website categories, llms.t
 node tools/name-check.mjs                           # no file names a former repository of the kit (tools/kit-former-names.json) by its github.com, raw or gallery URL (see Renaming the kit)
 node tools/docs-lint.mjs                            # no markdown example teaches Flowbite JS, palette colors, dark: overrides, inline handlers or styles; no recipe template uses a palette color (see Docs)
 node tools/icon-lint.mjs                            # every icon in the recipes' templates and the markdown is a flowbite: name written in full; lists the names chosen by a Twig expression (see Docs)
-node tools/fence-coverage.mjs                       # every README example is one the demo reads; after tools/build-static.sh _site, --site _site checks every recipe, example and linked demo destination
+node tools/fence-coverage.mjs                       # every README example is one the demo reads; after tools/build-static.sh _site, --site _site checks every recipe and example
 node tools/test-inventory.mjs                       # docs/TEST-INVENTORY.md has a matrix row per recipe with a controller, a row per rule of FOR-AGENTS.md's Working well, names existing tests and cites every tests/e2e spec and demo PHPUnit class
 node tools/readme-versions.mjs                      # each recipe README renders its manifest.json with ::: installation and has no version table (see Docs)
 node tools/readme-pairing.mjs [--base <ref>]        # each recipe whose code your commits change has its README changed, or a Docs-waiver trailer; base: where HEAD left origin/dev (see Docs)
@@ -413,16 +413,15 @@ tools/tests/fresh-install.sh                        # a new Symfony app installs
 KIT_REF=<pushed commit SHA or tag> tools/tests/docker-install.sh   # the same in a new Symfony Docker project (Symfony 8.1), kit downloaded from GitHub
 KIT_REF=<pushed commit SHA or tag> tools/tests/docker-install.sh --smoke   # Docker CI: representative installed pages, assets and a Live action over HTTPS
 npx playwright test                                 # every browser test, in Chromium, Firefox and WebKit: see below
-npx playwright test --project=smoke --project=examples   # Toolkit on Chromium, including screenshots
-npx playwright test --project=demo-app                   # example app on Chromium, including layout screenshots
+npx playwright test --project=smoke --project=examples   # Toolkit on Chromium, including screenshots and the layout fixture
 RELEASE_CHECKS=1 npx playwright test --project=release --project=release-dark --project=release-harsh --workers=1   # the three release browser projects (docs/TESTING.md also lists PHP properties and the production image)
 node --test 'tools/monthly/*.test.mjs'              # the cases of the monthly job's report tools (tools/monthly/)
 php tools/monthly/php-scope.php coverage/php        # the monthly job's PHP scope: coverage/php/phpunit.xml and infection.json5 (the recipes' src/)
 (cd demo && bin/phpunit -c ../coverage/php/phpunit.xml --coverage-clover ../coverage/php/clover.xml) && node tools/monthly/php-coverage.mjs --out coverage/php coverage/php/clover.xml   # PHP coverage per recipe class (needs PCOV, or Xdebug with XDEBUG_MODE=coverage)
 (cd demo && php infection.phar -c ../coverage/php/infection.json5) && node tools/monthly/infection.mjs --out coverage/php coverage/php/infection/infection.json   # Infection's MSI and surviving mutants (the PHAR CI pins in monthly.yml)
-JS_COVERAGE=$PWD/coverage/js/raw npx playwright test --project=smoke --project=examples --project=demo-app && node tools/monthly/js-coverage.mjs --out coverage/js coverage/js/raw   # the controllers' JS coverage and the methods no test runs (Chromium)
+JS_COVERAGE=$PWD/coverage/js/raw npx playwright test --project=smoke --project=examples && node tools/monthly/js-coverage.mjs --out coverage/js coverage/js/raw   # the controllers' JS coverage and the methods no test runs (Chromium)
 PW_TIMINGS=1 PLAYWRIGHT_JSON_OUTPUT_NAME=coverage/timings.json npx playwright test tests/e2e/counts.spec.ts --project=smoke --repeat-each=5 --workers=1 --reporter=json && node tools/monthly/timings.mjs --out coverage/timings coverage/timings.json   # the interaction timings, report only (Chromium)
-PW_SCREENSHOTS=all PLAYWRIGHT_JSON_OUTPUT_NAME=coverage/screens.json npx playwright test --project=smoke-firefox --project=examples-firefox --project=demo-app-firefox --retries=0 --reporter=json; node tools/monthly/screenshots.mjs --browser firefox --shard 1/1 --out coverage/screens coverage/screens.json   # Firefox's screenshots against the Chromium baselines (fails on any difference; the report reads it)
+PW_SCREENSHOTS=all PLAYWRIGHT_JSON_OUTPUT_NAME=coverage/screens.json npx playwright test --project=smoke-firefox --project=examples-firefox --retries=0 --reporter=json; node tools/monthly/screenshots.mjs --browser firefox --shard 1/1 --out coverage/screens coverage/screens.json   # Firefox's screenshots against the Chromium baselines (fails on any difference; the report reads it)
 node tools/monthly/trends.mjs --out coverage/trends --php coverage/php/php-coverage.json --infection coverage/php/infection-summary.json --js coverage/js/js-coverage.json --timings coverage/timings/timings.json   # the numbers in one monthly.json, against --previous <monthly.json>
 actionlint                                          # every workflow, with ShellCheck on its run steps (CI pins actionlint 1.7.12 and ShellCheck 0.11.0)
 
@@ -444,15 +443,15 @@ Use `CREATE_SNAPSHOTS=true bin/phpunit` to create intentionally added snapshots.
 runs them with `CREATE_SNAPSHOTS=false`, so a missing snapshot fails there. The patterns are in
 [`docs/TESTING.md`](docs/TESTING.md) (*PHP tests*).
 
-`npx playwright test` runs nine projects by default. Chromium uses `smoke`, `examples` and `demo-app`.
+`npx playwright test` runs six projects by default. Chromium uses `smoke` and `examples`.
 Firefox appends `-firefox` to each name and WebKit appends `-webkit`. Use `--project` to select one or
 more projects. The standard Firefox and WebKit projects skip `@screenshot` comparisons and the broad axe
 scans of `a11y.spec.ts`. See [Browsers](docs/TESTING.md#browsers) for the cross-browser screenshot report.
 A project can leave a spec's tagged cases out, so before reading a red or a green, list what runs:
 `npx playwright test --list <spec>` prints each test with its project.
 
-The [CI workflow](.github/workflows/ci.yml) uses eight Chromium shards for the Toolkit and one Chromium job
-for the example app. Firefox and WebKit normally use three shards each. The dedicated `engines_only` dispatch
+The [CI workflow](.github/workflows/ci.yml) uses eight Chromium shards for the Toolkit.
+Firefox and WebKit normally use three shards each. The dedicated `engines_only` dispatch
 uses four per engine. Each shard has its own demo and browser. Each shard retries a failed test once and ends with its summary: the counts, every failed test and every
 flaky one (passed only on its retry) with its error, on the run's *Summary* page, as annotations at the failing lines
 and as the last step of the job log; a shard whose tests did not run says which step failed. A flaky test keeps the run
@@ -480,13 +479,11 @@ appear in that separate run, as `jev-run-<source run>-<source attempt>`. It beco
 the default branch through a release. See *Jev diagnosis* in the same section for rollout and the environment setting
 needed to protect a repository secret from a malicious branch writer.
 
-- `smoke` checks Toolkit behavior, including forms, Turbo and Live Component labs, hostile props, CSP and
-  interaction counts. Its Chromium accessibility scans cover forms, labs and actual light and dark recipe
+- `smoke` checks Toolkit behavior, including forms, Turbo and Live Component labs, the layout fixture's layouts and
+  block flows (`/lab/layouts`), hostile props, CSP and interaction counts. Its Chromium accessibility scans cover forms, labs and actual light and dark recipe
   previews. See [Interaction counts](docs/TESTING.md#interaction-counts).
-- `examples` compares the README example screenshots and runs each recipe's own specs
-  (`<recipe>/tests/*.spec.ts`, prepared under `tests/e2e/examples/recipes/`).
-- `demo-app` checks the example application's `/demo` routes, including behavior, accessibility and layout
-  screenshots. Shared specs use `@demo-app` to select the cases owned by that project.
+- `examples` compares the README example screenshots and the layout fixture's page screenshots, and runs each
+  recipe's own specs (`<recipe>/tests/*.spec.ts`, prepared under `tests/e2e/examples/recipes/`).
 - The separate [website browser suite](website/tests/browser/website.spec.ts) scans the generated index, guides
   and recipe pages. It checks the preview iframe URLs and excludes iframe contents from its axe scan.
 
@@ -514,10 +511,9 @@ and `UXOR_DEV_HTTP_PORT` in `packages/uxor/dev/run.py`. On a shared machine, cho
 (`tools/agent-status` shows whether `DEMO_PORT`, `PW_BROWSER_PORT` and `WEBSITE_PORT` are taken) and stop only the
 servers you started.
 [The Playwright configuration](playwright.config.ts) defines how the tests connect to
-the browser server. Before tests run, `tools/prepare-tests.mjs` checks the source digest for each stylesheet
-in `demo/var/tailwind/<entrypoint>.sources.sha256`. The example app uses `demo-app`. Labs, forms and recipe
-previews use `toolkit-fixtures`, whose inputs include the README examples. Both use the shared recipe and host
-styles. Playwright prepares runnable copies of the recipe specs in `tests/e2e/examples/recipes/` when it loads
+the browser server. Before tests run, `tools/prepare-tests.mjs` checks the stylesheet's source digest in
+`demo/var/tailwind/toolkit-fixtures.sources.sha256`. Labs, the layout fixture, forms and recipe previews share that
+one entry, whose inputs include the README examples and the shared recipe and host styles. Playwright prepares runnable copies of the recipe specs in `tests/e2e/examples/recipes/` when it loads
 its configuration and rebuilds changed CSS before running tests. Each step holds a lock so concurrent test
 processes can share a checkout. When the server uses compiled assets in `demo/public/assets/`, rerun
 `bin/console asset-map:compile` from `demo/` after rebuilding CSS. A compile left there by the native setup or a
@@ -718,9 +714,9 @@ tools/build-static.sh _site --website-only --base-path=/uxor
 The website reads the package's guide catalog, the Markdown it references and the kit's recipe
 sources. Edit a guide at its source. The same tagged content reaches GitHub, the published
 website and the installed agent references. Website templates, styles and navigation live in
-`website/`. This build works without installing the example application.
+`website/`. This build works without installing the test host.
 
-A complete release adds the example app and rendered recipe previews from a second build.
+A complete release adds the rendered recipe previews from a second build.
 To inspect the combined site locally, serve both outputs under the same base path:
 
 ```sh
@@ -728,7 +724,8 @@ tools/build-static.sh _site/uxor --base-path=/uxor
 python3 -m http.server 8001 --bind 127.0.0.1 --directory _site
 ```
 
-Open `http://127.0.0.1:8001/uxor/` for the documentation or `/uxor/demo/` for the visual example app.
+Open `http://127.0.0.1:8001/uxor/` for the documentation; its recipe pages embed the previews. The public demo app
+is a separate project, linked from the kit's site.
 Run the [Symfony host](#setup)
 to exercise features that need a Symfony server.
 
@@ -838,7 +835,7 @@ the code names (`App\UXor`, `uxor-*.js`, `uxor*.css`) are renamed by hand, with 
 `<recipe>/tests/screenshots/*.png` are the baselines Playwright compares screenshots with. Never update them as a
 side effect. A visual change is a commit of its own:
 
-1. Run `npx playwright test --project=examples --project=demo-app --update-snapshots`. It rewrites every baseline that differs.
+1. Run `npx playwright test --project=examples --update-snapshots`. It rewrites every baseline that differs.
 2. Keep only the files you meant to change (check `git status`), and review them.
 
 ## Commits and pull requests
@@ -1051,6 +1048,6 @@ Release exists, run `pages.yml` by hand on `main`: it rebuilds the latest releas
 full re-run finds the release done and skips the gallery). Only tagged releases reach the public website. From that tag the workflow runs
 `tools/build-static.sh <dir> --base-path=/<repository> --release-from-tags --branch=main`.
 The website build publishes the guides, catalog and discovery metadata. The demo export supplies
-the static application and example frames. Both use the release's version, commit and public base path.
+the recipe preview pages and their compiled assets. Both use the release's version, commit and public base path.
 Documentation corrections reach Pages through an ordinary release. Locally, delete
 `demo/public/assets/` after building the runtime export to resume serving development assets.

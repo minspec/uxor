@@ -11,6 +11,6 @@ final class HomeController extends AbstractController
     #[Route('/', name: 'app_home', methods: ['GET'], options: ['uxor_security' => 'public-read'])]
     public function __invoke(): RedirectResponse
     {
-        return $this->redirectToRoute('app_demo');
+        return $this->redirectToRoute('app_lab');
     }
 }

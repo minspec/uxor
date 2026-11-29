@@ -7,7 +7,7 @@
 @import "../../../dropzone/assets/styles/uxor-dropzone.css";
 @import "../../../editor/assets/styles/uxor-editor.css";
 @import "./xor.css";
-/* Installed Toolkit recipes and shared host fragments. Each entrypoint adds its own templates. */
+/* Installed Toolkit recipes and shared host fragments. The entrypoint adds its own templates. */
 @source "../../templates/{components,form,layouts,shared}/**/*";
 @source "../../src/{Form,UXor}/**/*.php";
 @source "../{controllers,lib}/**/*.js";

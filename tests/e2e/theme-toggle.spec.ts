@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect, markDocument, recordDarkAtFirstBody } from './fixtures';
+import { layoutPages } from './inventory';
 
 /*
  * The theme on screen for every system preference and saved choice, and how it moves: the toggle, the system
@@ -118,13 +119,15 @@ test.describe('storage blocked', () => {
     });
 });
 
-test.describe('a switch', { tag: '@demo-app' }, () => {
+// On the layout fixture's app layout (/lab/layouts/app): the dashboard-home block's table rows, the collapsible
+// sidebar and the navbar's toggle
+test.describe('a switch', () => {
     test.use({ colorScheme: 'light' });
 
     // colors change at once: a transition meant for hover (table rows) must not fade the page into the new theme
     for (const cause of ['the toggle', 'the system'] as const) {
         test(`by ${cause} runs no color transition`, async ({ page }) => {
-            await page.goto('/demo');
+            expect((await page.goto(layoutPages.app))?.status()).toBe(200);
             await expect(page.locator('tbody tr').first()).toBeVisible();
             // the transitions running in the frame the class changes in (they exist once styles are computed)
             await page.evaluate(() => {
@@ -152,7 +155,7 @@ test.describe('a switch', { tag: '@demo-app' }, () => {
     }
 
     test('leaves a transition already running to finish on its own', async ({ page }) => {
-        await page.goto('/demo');
+        expect((await page.goto(layoutPages.app))?.status()).toBe(200);
         await expect(page.getByRole('button', { name: 'Collapse sidebar' })).toBeVisible();
         // the sidebar starts collapsing (a 200 ms width transition), then the theme switches in the same task
         const running = await page.evaluate(() => {

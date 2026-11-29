@@ -81,7 +81,7 @@ for (const path of pages) {
     });
 }
 
-test('the index offers Composer first, the recipe catalog, and the visual demo', async ({ page }) => {
+test('the index offers Composer first, the recipe catalog, and a link to the demo app\'s own site', async ({ page }) => {
     await page.goto('./');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(kit.name);
     const catalog = page.getByTestId('recipe-list');
@@ -93,7 +93,15 @@ test('the index offers Composer first, the recipe catalog, and the visual demo',
     const browse = hero.getByRole('link', { name: 'Browse the recipes' });
     const demo = hero.getByRole('link', { name: 'Open the demo app' });
     await expect(browse).toHaveAttribute('href', /#recipes$/);
-    await expect(demo).toHaveAttribute('href', '/uxor/demo/');
+    // The demo app is its own site and the kit's site holds no copy of it. Its address has one home
+    // (website/src/Website.php), so this checks what the links do with it, not the address itself. In production
+    // both sites share an origin and differ only by path; the demo app's path also begins with /uxor.
+    const demoSite = await demo.getAttribute('href');
+    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Demo app', exact: true })).toHaveAttribute('href', demoSite ?? '');
+    expect(demoSite, 'the demo app link is an absolute https address').toMatch(/^https:\/\/[^/]/);
+    expect(new URL(demoSite!).pathname, 'the demo app link points into the kit\'s own site').not.toMatch(/^\/uxor(\/|$)/);
+    const paths = await page.locator('a[href]').evaluateAll((links) => links.map((link) => new URL((link as HTMLAnchorElement).href).pathname));
+    expect(paths.filter((path) => /^\/uxor\/demo(?:\/|$)/.test(path)), 'links into a page the built site no longer holds').toEqual([]);
     const secondary = await browse.getAttribute('class');
     expect(secondary).toBeTruthy();
     expect(await demo.getAttribute('class')).toBe(secondary);

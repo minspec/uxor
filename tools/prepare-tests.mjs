@@ -8,8 +8,8 @@
  *   The copies are built in a temporary directory, then each new or changed one is renamed into place and each one
  *   no recipe has any more is deleted: a process listing the tests meanwhile sees every file whole, old or new, and
  *   nothing is written when nothing changed.
- * - The Toolkit fixtures' and demo app's Tailwind CSS. Each build records a SHA-256 of its source paths and
- *   contents next to its output, so a change rebuilds only the entrypoints it can affect and no screenshot is taken
+ * - The Toolkit fixtures' Tailwind CSS. The build records a SHA-256 of its source paths and
+ *   contents next to its output, so only a change to them rebuilds it and no screenshot is taken
  *   against stale CSS, whoever runs the tests, and nothing is rebuilt when nothing changed. The record is read and
  *   written by PHP_BINARY's PHP: in the Docker demo, demo/var/ lives in the container.
  *
@@ -38,13 +38,7 @@ const CSS_ENTRYPOINTS = {
             'demo/src/Controller/FormsController.php', 'demo/src/Controller/LabController.php',
             'demo/src/Controller/OAuthDemoController.php', 'demo/src/Controller/PreviewController.php',
         ],
-        otherController: 'demo/assets/controllers/revenue_assistant_controller.js',
         readsExamples: true,
-    },
-    'demo-app': {
-        sources: ['demo/templates/demo_app', 'demo/src/Controller/DemoAppController.php', 'demo/src/Controller/RevenueAssistantController.php'],
-        otherController: 'demo/assets/controllers/dropzone_echo_controller.js',
-        readsExamples: false,
     },
 };
 const COPIED_RECIPE_INPUTS = [
@@ -108,7 +102,7 @@ export function syncRecipeSpecs(root = repository) {
 
 /** Hash the entrypoint's CSS inputs, including local edits and copies written by tools/sync-demo. */
 export function cssSourcesDigest(entrypoint, root = repository) {
-    const { sources, otherController, readsExamples } = CSS_ENTRYPOINTS[entrypoint];
+    const { sources, readsExamples } = CSS_ENTRYPOINTS[entrypoint];
     const controls = ['.gitignore', '.gitattributes', '.ignore'];
     const paths = [
         ...controls, 'kit.css', 'tools/sync-demo', 'tools/prepare-tests.mjs',
@@ -141,7 +135,6 @@ export function cssSourcesDigest(entrypoint, root = repository) {
         ...listFiles(['--others', '--ignored'], COPIED_RECIPE_INPUTS),
         ...INSTALLED_CSS_INPUTS,
     ]);
-    files.delete(otherController);
     files.delete('demo/README.md');
     const digest = createHash('sha256');
     for (const file of [...files].sort()) {

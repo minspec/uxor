@@ -74,14 +74,14 @@ pre { max-width: 100%; overflow: auto; padding: 1rem; border-radius: var(--radiu
 .guide-directory, .examples-overview { display: grid; gap: 1.5rem clamp(2rem, 5vw, 4rem); grid-template-columns: repeat(auto-fit, minmax(min(26rem, 100%), 1fr)); }
 .guide-directory { margin-top: 1.25rem; }
 .guide-directory > section { border-top: 2px solid var(--link); padding-top: 1rem; }
-.guide-directory ul, .category-links, .demo-links, .guide-toc ul, .footer-nav ul { padding: 0; margin: 0; list-style: none; }
+.guide-directory ul, .category-links, .guide-toc ul, .footer-nav ul { padding: 0; margin: 0; list-style: none; }
 .guide-directory li { padding: .85rem 0; }
 .guide-directory li + li { border-top: 1px solid var(--line); }
 .guide-directory li a { font-weight: 650; }
 .guide-directory li p { margin-top: .2rem; }
 .examples-overview > section { min-width: 0; }
-.category-links, .demo-links { display: flex; flex-wrap: wrap; gap: .5rem 1.3rem; margin-top: 1rem; }
-.category-links a, .demo-links a { display: inline-block; padding-block: .2rem; }
+.category-links { display: flex; flex-wrap: wrap; gap: .5rem 1.3rem; margin-top: 1rem; }
+.category-links a { display: inline-block; padding-block: .2rem; }
 #recipes h3 { margin-top: 1.7rem; }
 .recipe-layout { display: grid; gap: 2.2rem; grid-template-columns: minmax(0,1fr); }
 .recipe-nav { display: none; }
