@@ -1,9 +1,11 @@
 <twig:ThemeToggle />
 {%- if app.user %}
     {#- a POST form, not a link (Turbo prefetches links on hover), with the `logout` token in a field that
-        csrf_protection_controller.js double-submits, like the login form's -#}
+        csrf_protection_controller.js double-submits. The field loads that controller itself, as a Symfony form's
+        CSRF field does (framework.form.csrf_protection.field_attr): once the login form has double-submitted, the
+        session expects it, also on a signed-in page loaded in full. -#}
     <form method="post" action="{{ path('app_lab_layouts_logout') }}" data-turbo="false">
-        <input type="hidden" name="_csrf_token" value="{{ csrf_token('logout') }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('logout') }}" data-controller="csrf-protection">
         <twig:Button type="submit" variant="outline" size="sm">Sign out</twig:Button>
     </form>
 {%- endif %}
