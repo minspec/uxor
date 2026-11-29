@@ -7,10 +7,13 @@
 // branch and whether it is a linked worktree; the Git identity commits will carry; whether the commit hook is
 // installed; whether Docker answers and the Mago and Serena images are prepared; whether the test host's dependencies
 // are installed; whether a stale demo/public/assets compile is there; which of the ports are taken; and, last, what
-// to ask the maintainer for when the session has no Serena tools.
+// to ask the maintainer for when the session has no Serena tools. A Docker endpoint off this machine, named by
+// DOCKER_HOST or by the current context, is never asked; a copy of the script run from anywhere in the checkout
+// compares itself with the tracked script correctly.
 // Run: node --test tools/tests/*.test.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -29,9 +32,15 @@ const LAUNCHERS = [
     'docker-compose', 'podman', 'nerdctl', 'buildah', 'composer', 'npm', 'npx', 'pnpm', 'yarn', 'pip', 'pip3', 'uv',
     'gh', 'ssh', 'scp', 'sftp', 'rsync', 'socat', 'telnet', 'curl', 'wget', 'nc', 'ncat',
 ];
-// What the status may ask Docker: whether it answers, and which images it holds
-const DOCKER_READS = ['info', 'version', 'images', 'inspect', 'image inspect', 'image ls', 'image list', 'system info', 'context show', 'context ls'];
+// What the status may ask Docker: whether it answers, which images it holds, and which endpoint its context names
+const DOCKER_READS = [
+    'info', 'version', 'images', 'inspect', 'image inspect', 'image ls', 'image list', 'system info',
+    'context show', 'context ls', 'context list', 'context inspect',
+];
+const CONTEXT_READS = ['context show', 'context ls', 'context list', 'context inspect'];
 const LOCAL = /^(?:localhost|127\.0\.0\.1|::1|\[::1\])$/;
+const LOCAL_SOCKET = 'unix:///var/run/docker.sock';
+const REMOTE_CONTEXT = 'ssh://builder@build.example.org';
 
 // Every file and directory under dir, with what a write would change
 function snapshot(dir) {
@@ -74,16 +83,56 @@ function words(line, valued = []) {
     return out;
 }
 
+const DOCKER_VALUED = ['--context', '-c', '--host', '-H', '--config', '--log-level', '-l'];
+
+// The endpoint a Docker call reaches, as the Docker CLI chooses it: --host, then --context, then DOCKER_HOST, then
+// DOCKER_CONTEXT, then the current context of the configuration
+function endpoint(line, { host, context }, docker) {
+    const [, ...tokens] = line.split(/\s+/).filter(Boolean);
+    const flag = (names) => {
+        for (const [index, token] of tokens.entries()) {
+            if (names.includes(token)) {
+                return tokens[index + 1] ?? '';
+            }
+            const name = names.find((candidate) => candidate.startsWith('--') && token.startsWith(`${candidate}=`));
+            if (name) {
+                return token.slice(name.length + 1);
+            }
+        }
+        return undefined;
+    };
+    const named = flag(['--host', '-H']);
+    if (named !== undefined) {
+        return named;
+    }
+    const chosen = flag(['--context', '-c']);
+    if (chosen === undefined && host) {
+        return host;
+    }
+    const name = chosen ?? (context || docker.context);
+    return name === 'default' ? LOCAL_SOCKET : docker.contexts[name] ?? LOCAL_SOCKET;
+}
+
 // The recorded calls that start something, reach the network, or run the Mago wrapper or launcher
-function forbidden(calls) {
+function forbidden(calls, envs, docker) {
+    let dockerCall = 0;
     return calls.filter((line) => {
         const [name] = line.split(' ');
         if (name === 'executed') {
             return true;
         }
         if (name === 'docker') {
-            const [first = '', second = ''] = words(line, ['--context', '-c', '--host', '-H', '--config', '--log-level', '-l']);
-            return !DOCKER_READS.includes(first) && !DOCKER_READS.includes(`${first} ${second}`);
+            const env = envs[dockerCall] ?? {};
+            dockerCall += 1;
+            const [first = '', second = ''] = words(line, DOCKER_VALUED);
+            const read = `${first} ${second}`;
+            if (CONTEXT_READS.includes(read)) {
+                return false;
+            }
+            if (!/^(?:unix|npipe):\/\//.test(endpoint(line, env, docker))) {
+                return true; // a Docker endpoint off this machine is network
+            }
+            return !DOCKER_READS.includes(first) && !DOCKER_READS.includes(read);
         }
         if (name === 'git') {
             const [first = '', second = ''] = words(line, ['-C', '-c']);
@@ -103,7 +152,9 @@ function forbidden(calls) {
     });
 }
 
-test('tools/agent-status reports on a checkout, starting nothing, changing nothing and reaching no network', (t) => {
+// A scratch checkout with the script, the Mago files as recording text, the stand-ins and a home directory; run()
+// runs the status once against a given Docker and reports what it printed, ran and changed
+function scratchCheckout(t) {
     assert.ok(fs.existsSync(script), 'tools/agent-status exists');
     const launcher = fs.readFileSync(path.join(root, MAGO[1]), 'utf8');
     const images = ['cli', 'serena'].map((kind) => launcher.match(new RegExp(`^${kind}_image=\\$\\{UXOR_MAGO_IMAGE:-(.+)\\}$`, 'm'))?.[1]);
@@ -111,17 +162,18 @@ test('tools/agent-status reports on a checkout, starting nothing, changing nothi
 
     const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-status-'));
     t.after(() => fs.rmSync(scratch, { recursive: true, force: true }));
-    const [checkout, home, bin] = ['checkout', 'home', 'bin'].map((name) => path.join(scratch, name));
+    const [checkout, home, bin, state] = ['checkout', 'home', 'bin', 'state'].map((name) => path.join(scratch, name));
     const calls = path.join(scratch, 'calls.log');
-    const dockerState = path.join(scratch, 'docker-state');
-    for (const dir of [checkout, home, bin]) {
+    const dockerEnv = path.join(scratch, 'docker-env.log');
+    for (const dir of [checkout, home, bin, state]) {
         fs.mkdirSync(dir);
     }
 
     // The scratch checkout: the script, the launcher's build files, and the Mago wrapper, launcher and build script
     // (each records a run of it and stops), committed on a branch of its own, with its own identity
     const realGit = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
-    const clean = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_') && !PORTS.includes(name) && name !== 'UXOR_MAGO_IMAGE'));
+    const clean = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_') && !name.startsWith('DOCKER_')
+        && !PORTS.includes(name) && name !== 'UXOR_MAGO_IMAGE'));
     const env = { ...clean, HOME: home, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: path.join(home, '.gitconfig') };
     const git = (...args) => {
         const run = spawnSync(realGit, args, { cwd: checkout, env, encoding: 'utf8' });
@@ -145,16 +197,37 @@ test('tools/agent-status reports on a checkout, starting nothing, changing nothi
     git('add', '--all');
     git('commit', '--quiet', '--message', 'test: a scratch checkout');
 
-    // Stand-ins that record each call: Docker answers by the state file; the others fail; git records and runs
+    // Stand-ins that record each call. Docker also records DOCKER_HOST and DOCKER_CONTEXT, answers a context read
+    // from the state files whatever the daemon does, and answers by the state file; the others fail; git records
+    // and runs.
     const record = (name) => `#!/bin/sh\nprintf '%s %s\\n' ${name} "$*" >> ${quoted(calls)}\n`;
-    executable(path.join(bin, 'docker'), `${record('docker')}state=$(cat ${quoted(dockerState)})
-if [ "$state" = down ]; then echo 'Cannot connect to the Docker daemon. Is the docker daemon running?' >&2; exit 1; fi
+    const read = (name) => `"$(cat ${quoted(path.join(state, name))})"`;
+    executable(path.join(bin, 'docker'), `${record('docker')}printf '%s\\t%s\\n' "\${DOCKER_HOST-}" "\${DOCKER_CONTEXT-}" >> ${quoted(dockerEnv)}
+case " $* " in
+    *" context show "*) printf '%s\\n' ${read('context')}; exit 0 ;;
+    *" context ls "*|*" context list "*)
+        # one line a context, the default first; with DockerEndpoint, only the current one's is printed
+        for name in default $([ ${read('context')} = default ] || printf '%s' ${read('context')}); do
+            case " $* " in
+                *DockerEndpoint*) if [ "$name" = ${read('context')} ]; then printf '%s\\n' ${read('context-host')}; else echo; fi ;;
+                *) printf '%s\\n' "$name" ;;
+            esac
+        done
+        exit 0 ;;
+    *" context inspect "*)
+        case " $* " in
+            *Endpoints*) printf '%s\\n' ${read('context-host')} ;;
+            *) printf '[{"Name":"%s","Endpoints":{"docker":{"Host":"%s"}}}]\\n' ${read('context')} ${read('context-host')} ;;
+        esac
+        exit 0 ;;
+esac
+if [ ${read('daemon')} = down ]; then echo 'Cannot connect to the Docker daemon. Is the docker daemon running?' >&2; exit 1; fi
 case " $* " in
     *" image inspect "*|" inspect "*)
-        if [ "$state" = ready ]; then echo 'sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'; exit 0; fi
+        if [ ${read('daemon')} = ready ]; then echo 'sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'; exit 0; fi
         echo 'Error: No such image' >&2; exit 1 ;;
     *" images "*|*" image ls "*|*" image list "*)
-        if [ "$state" = ready ]; then printf '%s\\n' ${images.map(quoted).join(' ')}; fi; exit 0 ;;
+        if [ ${read('daemon')} = ready ]; then printf '%s\\n' ${images.map(quoted).join(' ')}; fi; exit 0 ;;
     *" info "*|*" version "*) echo 'Server Version: 29.0.0'; exit 0 ;;
 esac
 exit 1
@@ -164,25 +237,55 @@ exit 1
     }
     executable(path.join(bin, 'git'), `${record('git')}exec ${quoted(realGit)} "$@"\n`);
 
-    const outputs = {};
-    for (const state of ['down', 'empty', 'ready']) {
-        fs.writeFileSync(dockerState, state);
-        fs.rmSync(calls, { force: true });
+    // One run: the daemon's state, the Docker endpoint by DOCKER_HOST or the current context, and the command
+    const run = ({ daemon = 'ready', host, context = 'default', command = path.join(checkout, 'tools/agent-status'), cwd = checkout } = {}) => {
+        const docker = { context, contexts: { remote: REMOTE_CONTEXT } };
+        fs.writeFileSync(path.join(state, 'daemon'), daemon);
+        fs.writeFileSync(path.join(state, 'context'), context);
+        fs.writeFileSync(path.join(state, 'context-host'), context === 'default' ? LOCAL_SOCKET : docker.contexts[context]);
+        fs.rmSync(path.join(home, '.docker'), { recursive: true, force: true });
+        if (context !== 'default') {
+            const meta = path.join(home, '.docker/contexts/meta', createHash('sha256').update(context).digest('hex'));
+            fs.mkdirSync(meta, { recursive: true });
+            fs.writeFileSync(path.join(meta, 'meta.json'), JSON.stringify({ Name: context, Metadata: {}, Endpoints: { docker: { Host: docker.contexts[context], SkipTLSVerify: false } } }));
+            fs.writeFileSync(path.join(home, '.docker/config.json'), JSON.stringify({ currentContext: context }));
+        }
+        for (const log of [calls, dockerEnv]) {
+            fs.rmSync(log, { force: true });
+        }
         const before = { checkout: snapshot(checkout), home: snapshot(home) };
-        const run = spawnSync(path.join(checkout, 'tools/agent-status'), [], {
-            cwd: checkout,
-            env: { ...env, PATH: `${bin}${path.delimiter}${process.env.PATH}` },
+        const ran = spawnSync(command, [], {
+            cwd,
+            env: { ...env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, ...(host ? { DOCKER_HOST: host } : {}) },
             encoding: 'utf8',
             timeout: 60_000,
         });
-        assert.equal(run.error, undefined, state);
-        assert.equal(run.status, 0, `${state}: ${run.stderr}`);
-        const ran = fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').split('\n').filter(Boolean) : [];
-        assert.deepEqual(forbidden(ran), [], `${state}: starts nothing, reaches no network, runs no Mago file`);
-        assert.deepEqual({ checkout: snapshot(checkout), home: snapshot(home) }, before, `${state}: writes nothing`);
+        const lines = (file) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean) : []);
+        const envs = lines(dockerEnv).map((line) => {
+            const [dockerHost = '', dockerContext = ''] = line.split('\t');
+            return { host: dockerHost, context: dockerContext };
+        });
+        return {
+            ...ran,
+            forbidden: forbidden(lines(calls), envs, docker),
+            changed: JSON.stringify({ checkout: snapshot(checkout), home: snapshot(home) }) !== JSON.stringify(before),
+        };
+    };
+    return { checkout, run };
+}
 
-        const out = run.stdout;
-        outputs[state] = out;
+test('tools/agent-status reports on a checkout, starting nothing, changing nothing and reaching no network', (t) => {
+    const { checkout, run } = scratchCheckout(t);
+    const outputs = {};
+    for (const daemon of ['down', 'empty', 'ready']) {
+        const ran = run({ daemon });
+        assert.equal(ran.error, undefined, daemon);
+        assert.equal(ran.status, 0, `${daemon}: ${ran.stderr}`);
+        assert.deepEqual(ran.forbidden, [], `${daemon}: starts nothing, reaches no network, runs no Mago file`);
+        assert.equal(ran.changed, false, `${daemon}: writes nothing`);
+
+        const out = ran.stdout;
+        outputs[daemon] = out;
         const lines = out.split('\n').filter((line) => line.trim());
         for (const [what, expected] of [
             ['the checkout path', fs.realpathSync(checkout)],
@@ -192,7 +295,7 @@ exit 1
             ['the test host dependencies', 'demo/vendor'],
             ...PORTS.map((port) => [`the port ${port}`, port]),
         ]) {
-            assert.ok(out.includes(expected), `${state}: prints ${what}: ${expected}\n${out}`);
+            assert.ok(out.includes(expected), `${daemon}: prints ${what}: ${expected}\n${out}`);
         }
         for (const [what, pattern] of [
             ['whether it is a linked worktree', /worktree/i],
@@ -201,11 +304,42 @@ exit 1
             ['the Mago image', /mago/i],
             ['the Serena image', /serena/i],
         ]) {
-            assert.match(out, pattern, `${state}: prints ${what}`);
+            assert.match(out, pattern, `${daemon}: prints ${what}`);
         }
-        assert.match(lines.at(-1) ?? '', /maintainer/i, `${state}: ends with what to ask the maintainer for`);
-        assert.match(lines.at(-1) ?? '', /serena/i, `${state}: ends with what to ask the maintainer for`);
+        assert.match(lines.at(-1) ?? '', /maintainer/i, `${daemon}: ends with what to ask the maintainer for`);
+        assert.match(lines.at(-1) ?? '', /serena/i, `${daemon}: ends with what to ask the maintainer for`);
     }
     assert.notEqual(outputs.down, outputs.empty, 'reports whether Docker answers');
     assert.notEqual(outputs.empty, outputs.ready, 'reports whether the Mago and Serena images are prepared');
+});
+
+test('tools/agent-status asks no Docker endpoint off this machine, by DOCKER_HOST or by the current context', (t) => {
+    const { run } = scratchCheckout(t);
+    for (const [name, docker] of [
+        ['DOCKER_HOST at tcp://', { host: 'tcp://build.example.org:2376' }],
+        ['DOCKER_HOST at ssh://', { host: 'ssh://builder@build.example.org' }],
+        [`a current context at ${REMOTE_CONTEXT}, DOCKER_HOST unset`, { context: 'remote' }],
+        ['DOCKER_HOST at a unix:// socket', { host: LOCAL_SOCKET }],
+    ]) {
+        const ran = run(docker);
+        assert.equal(ran.error, undefined, name);
+        assert.equal(ran.status, 0, `${name}: ${ran.stderr}`);
+        assert.deepEqual(ran.forbidden, [], `${name}: asks no Docker endpoint off this machine`);
+        assert.equal(ran.changed, false, `${name}: writes nothing`);
+        assert.match(ran.stdout, /docker/i, `${name}: prints a Docker line`);
+    }
+});
+
+test('a copy of tools/agent-status run by a relative path from a subdirectory compares itself with the tracked script', (t) => {
+    const { checkout, run } = scratchCheckout(t);
+    const tracked = fs.readFileSync(path.join(checkout, 'tools/agent-status'), 'utf8');
+    executable(path.join(checkout, 'local/agent-status'), tracked);
+    executable(path.join(checkout, 'local/agent-status-changed'), tracked.replace(/^(#![^\n]*\n)/, '$1# a local change\n'));
+    fs.mkdirSync(path.join(checkout, 'sub'));
+    const own = run().stdout;
+    const same = run({ command: '../local/agent-status', cwd: path.join(checkout, 'sub') });
+    const changed = run({ command: '../local/agent-status-changed', cwd: path.join(checkout, 'sub') });
+    assert.equal(same.status, 0, same.stderr);
+    assert.equal(same.stdout, own, 'an identical copy reports what the tracked script reports');
+    assert.notEqual(changed.stdout, own, 'a changed copy reports that it differs');
 });
