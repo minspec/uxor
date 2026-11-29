@@ -13,7 +13,7 @@ can describe a package version that is still awaiting publication.
 
 | What do you want to do? | Start here |
 | --- | --- |
-| See what UXor looks like | [Open the demo app](https://xormania.github.io/uxor-demo-app/) or [browse the recipe gallery](https://xormania.github.io/uxor/#recipes) for the latest release. |
+| See what UXor looks like | [Open the UXor site](https://xormania.github.io/uxor/) for the demo app and the recipe gallery of the latest release. |
 | Add a component to a configured app | [Find a recipe in this version](docs/RECIPES.md) or [render your first component](packages/uxor/README.md#use). |
 | Install the kit directly or configure the tools yourself | [Direct Toolkit installation](INSTALL.md) · [Advanced configuration](packages/uxor/OPERATIONS.md) |
 | Work on UXor itself | Open `CONTRIBUTING.md` on your branch. For the default branch, [read the contributor guide on GitHub](https://github.com/xormania/uxor/blob/HEAD/CONTRIBUTING.md). |
