@@ -334,11 +334,14 @@ test('the layout fixture\'s settings pages mark their section on the server and 
     await expect(settings.locator('[aria-current="page"]')).toHaveText(['Second section']);
     await sameDocument.expectKept();
 
-    // the second section's form saves through Turbo (303)
+    // the second section's form saves through Turbo (303), in the same document
     await page.getByRole('checkbox', { name: 'Option' }).check();
+    const saved = page.waitForResponse((response) => response.url().endsWith(layoutPages['settings-two']) && 'POST' === response.request().method());
     await page.getByRole('button', { name: 'Save preferences' }).click();
+    expect((await saved).status(), 'the save').toBe(303);
     await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Preferences saved.')).toBeVisible();
     await expect(settings.locator('[aria-current="page"]')).toHaveText(['Second section']);
+    await sameDocument.expectKept();
 });
 
 for (const system of ['light', 'dark'] as const) {
