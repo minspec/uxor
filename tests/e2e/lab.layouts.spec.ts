@@ -25,6 +25,10 @@ async function open(page: Page, path: string): Promise<void> {
     }
 }
 
+test('the fixture\'s page names cover exactly the routes lab-pages.json lists under /lab/layouts', () => {
+    expect(Object.values(layoutPages).sort()).toEqual([...layoutRoutePaths].sort());
+});
+
 test('the login block signs in through form_login and shows the authentication error', async ({ page }) => {
     await open(page, layoutPages.login);
     await page.getByRole('textbox', { name: 'Email' }).fill('demo@example.com');

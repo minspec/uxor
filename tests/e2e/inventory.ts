@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import labPages from './lab-pages.json' with { type: 'json' };
 
 export const root = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -45,7 +46,10 @@ export const demoRoutePaths = [...Object.values(demoPages), '/demo/revenue-assis
 export const demoAppScreenshots = ['tests', 'e2e', 'examples', 'demo-app-screenshots'];
 
 // The layout fixture (/lab/layouts): each of the kit's five page layouts as a minimal page holding the blocks it is
-// made for (lab.layouts.spec.ts). The error page answers 404 on purpose.
+// made for (lab.layouts.spec.ts). The error page answers 404 on purpose. Its routes are the ones lab-pages.json lists
+// (LabPageInventoryTest, the axe scan); `layoutPages` names them for the specs, and lab.layouts.spec.ts checks that the
+// names cover exactly those routes.
+export const layoutRoutePaths: string[] = labPages.filter((path) => path.startsWith('/lab/layouts/'));
 export const layoutPages = {
     app: '/lab/layouts/app',
     'settings-profile': '/lab/layouts/settings/profile',
@@ -57,5 +61,4 @@ export const layoutPages = {
     blank: '/lab/layouts/blank',
     error: '/lab/layouts/error',
 } as const;
-export const layoutRoutePaths: string[] = Object.values(layoutPages);
 export const viewports = { desktop: { width: 1280, height: 800 }, mobile: { width: 390, height: 844 } };
