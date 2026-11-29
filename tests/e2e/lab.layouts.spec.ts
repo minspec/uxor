@@ -242,6 +242,24 @@ test('signing out requires POST: a direct GET to the logout URL does not sign th
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
 });
 
+// The logout form double-submits its CSRF token like the login form. A page loaded in full must load that form's
+// controller itself, not only the document the login happened in
+test('signing out works after a full reload of a signed-in page', async ({ page }) => {
+    await open(page, layoutPages.login);
+    await page.getByRole('textbox', { name: 'Email' }).fill('demo@example.com');
+    await page.getByLabel('Password').fill('demo');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
+    const logout = page.waitForResponse((response) => response.url().endsWith('/lab/layouts/logout') && 'POST' === response.request().method());
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    expect((await logout).status(), 'the sign-out request').toBe(302);
+    await expect(page).toHaveURL(/\/lab\/layouts\/auth\/login$/);
+    await expect(page.getByRole('region', { name: 'Notifications' }).getByText('You are signed out.')).toBeVisible();
+});
+
 type MainWithEntrance = HTMLElement & { observedEntrance?: string[] };
 
 async function observePageEntrance(page: Page) {
