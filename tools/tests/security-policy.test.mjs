@@ -340,8 +340,10 @@ test('component ownership may differ while the final trust-control block retains
         '/.agents/',
         '/.claude/',
         '/.codex/',
+        '/.mcp.json',
         '/tools/agent-status',
         '/tools/hooks/',
+        '/tools/mago',
         '/.github/',
         '/AGENTS.md',
         '/SECURITY.md',
@@ -391,7 +393,7 @@ test('component ownership may differ while the final trust-control block retains
 test('the agent setup is a trust control like AGENTS.md: requiredOwners and CODEOWNERS protect it', () => {
     const source = readFileSync(new URL('../../.github/CODEOWNERS', import.meta.url), 'utf8');
     const rule = (line, path) => line.replace(/\s+#.*$/, '').trim().split(/\s+/)[0] === path;
-    const agentSetup = ['/AGENTS.md', '/.agents/', '/.claude/', '/.codex/', '/tools/hooks/', '/tools/agent-status'];
+    const agentSetup = ['/AGENTS.md', '/.agents/', '/.claude/', '/.codex/', '/.mcp.json', '/tools/hooks/', '/tools/agent-status', '/tools/mago'];
     // CODEOWNERS has the rule, and requiredOwners lists the path: without the rule, the policy reports it missing.
     const unprotected = agentSetup.filter((path) => !source.split('\n').some((line) => rule(line, path)));
     const unrequired = agentSetup.filter((path) => {
