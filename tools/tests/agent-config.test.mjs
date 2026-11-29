@@ -190,9 +190,14 @@ function anchors(file) {
     const prose = fs.readFileSync(file, 'utf8').replace(/^(```|~~~)[\s\S]*?^\1[ \t]*$/gm, '');
     const seen = new Map();
     return new Set([...prose.matchAll(/^#{1,6}[ \t]+(.+?)[ \t]*#*[ \t]*$/gm)].map(([, heading]) => {
-        const id = heading
-            .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-            .replace(/<[^>]+>/g, '')
+        // a link's text, then no HTML tag: removed until none is left, so that removing one cannot leave another
+        let text = heading.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
+        let previous;
+        do {
+            previous = text;
+            text = text.replace(/<[^>]+>/g, '');
+        } while (text !== previous);
+        const id = text
             .replace(/[`*]/g, '')
             .trim()
             .toLowerCase()
