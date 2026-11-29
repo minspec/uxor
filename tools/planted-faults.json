@@ -230,5 +230,19 @@
             "page": "/lab/layouts/app",
             "contains": "ux-live-component/live.min"
         }
+    },
+    "side-nav-closed-branch-stays-shut": {
+        "description": "ArrowRight on a closed branch of the side navigation no longer opens it, so the keyboard cannot reach the pages inside.",
+        "edits": [
+            {
+                "path": "side-nav/assets/controllers/side_nav_controller.js",
+                "search": "} else if (isBranch) {",
+                "replace": "} else if (isBranch && isOpen) {"
+            }
+        ],
+        "confirm": {
+            "asset": "/assets/controllers/side_nav_controller.js",
+            "contains": "} else if (isBranch && isOpen) {"
+        }
     }
 }

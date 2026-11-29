@@ -17,6 +17,7 @@ const ids = [
     'popover-escape-focus', 'data-table-status-short', 'data-table-live-selection', 'data-table-live-status-short',
     'data-table-page-link-next', 'dropdown-disconnect-leak', 'dropdown-close-leak', 'modal-not-modal',
     'drawer-not-modal', 'theme-after-first-paint', 'lab-link-full-load', 'live-stylesheet-everywhere',
+    'side-nav-closed-branch-stays-shut',
 ];
 
 test('all named faults still match their sources exactly once, including the two layout edits', () => {
