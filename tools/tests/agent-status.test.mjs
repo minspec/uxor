@@ -41,6 +41,7 @@ const CONTEXT_READS = ['context show', 'context ls', 'context list', 'context in
 const LOCAL = /^(?:localhost|127\.0\.0\.1|::1|\[::1\])$/;
 const LOCAL_SOCKET = 'unix:///var/run/docker.sock';
 const REMOTE_CONTEXT = 'ssh://builder@build.example.org';
+const OTHER_LOCAL_SOCKET = 'unix:///run/user/1000/docker.sock';
 
 // Every file and directory under dir, with what a write would change
 function snapshot(dir) {
@@ -197,27 +198,48 @@ function scratchCheckout(t) {
     git('add', '--all');
     git('commit', '--quiet', '--message', 'test: a scratch checkout');
 
-    // Stand-ins that record each call. Docker also records DOCKER_HOST and DOCKER_CONTEXT, answers a context read
-    // from the state files whatever the daemon does, and answers by the state file; the others fail; git records
-    // and runs.
+    // Stand-ins that record each call. Docker also records DOCKER_HOST and DOCKER_CONTEXT, answers a context read as the
+    // CLI does whatever the daemon does (measured on Docker CLI 29.7.2: DOCKER_HOST makes `default` current, with
+    // DOCKER_HOST as its endpoint, and `context ls` warns that it overrides the active context; else DOCKER_CONTEXT;
+    // else the configuration's current context), and answers by the state file; the others fail; git records and runs.
     const record = (name) => `#!/bin/sh\nprintf '%s %s\\n' ${name} "$*" >> ${quoted(calls)}\n`;
     const read = (name) => `"$(cat ${quoted(path.join(state, name))})"`;
+    const contexts = quoted(path.join(state, 'contexts'));
     executable(path.join(bin, 'docker'), `${record('docker')}printf '%s\\t%s\\n' "\${DOCKER_HOST-}" "\${DOCKER_CONTEXT-}" >> ${quoted(dockerEnv)}
+host_of() { while read -r name host; do if [ "$name" = "$1" ]; then printf '%s' "$host"; return; fi; done < ${contexts}; }
+endpoint() { if [ default = "$1" ] && [ -n "\${DOCKER_HOST-}" ]; then printf '%s' "$DOCKER_HOST"; else host_of "$1"; fi; }
+if [ -n "\${DOCKER_HOST-}" ]; then current=default; elif [ -n "\${DOCKER_CONTEXT-}" ]; then current=$DOCKER_CONTEXT; else current=${read('context')}; fi
 case " $* " in
-    *" context show "*) printf '%s\\n' ${read('context')}; exit 0 ;;
+    *" context show "*) printf '%s\\n' "$current"; exit 0 ;;
     *" context ls "*|*" context list "*)
+        if [ -n "\${DOCKER_HOST-}" ] && { [ -n "\${DOCKER_CONTEXT-}" ] || [ ${read('context')} != default ]; }; then
+            echo 'Warning: DOCKER_HOST environment variable overrides the active context. To use a context, either set the global --context flag, or unset DOCKER_HOST environment variable.' >&2
+        fi
         # one line a context, the default first; with DockerEndpoint, only the current one's is printed
-        for name in default $([ ${read('context')} = default ] || printf '%s' ${read('context')}); do
+        while read -r name host; do
             case " $* " in
-                *DockerEndpoint*) if [ "$name" = ${read('context')} ]; then printf '%s\\n' ${read('context-host')}; else echo; fi ;;
+                *DockerEndpoint*) if [ "$name" = "$current" ]; then endpoint "$name"; fi; echo ;;
                 *) printf '%s\\n' "$name" ;;
             esac
-        done
+        done < ${contexts}
         exit 0 ;;
     *" context inspect "*)
+        name=; seen=; skip=
+        for word in "$@"; do
+            if [ -n "$skip" ]; then skip=; continue; fi
+            case "$word" in
+                inspect) seen=1 ;;
+                --format|-f) skip=1 ;;
+                -*) ;;
+                *) if [ -n "$seen" ] && [ -z "$name" ]; then name=$word; fi ;;
+            esac
+        done
+        [ -n "$name" ] || name=$current
+        host=$(endpoint "$name")
+        if [ -z "$host" ]; then echo "context \"$name\" does not exist" >&2; exit 1; fi
         case " $* " in
-            *Endpoints*) printf '%s\\n' ${read('context-host')} ;;
-            *) printf '[{"Name":"%s","Endpoints":{"docker":{"Host":"%s"}}}]\\n' ${read('context')} ${read('context-host')} ;;
+            *Endpoints*) printf '%s\\n' "$host" ;;
+            *) printf '[{"Name":"%s","Endpoints":{"docker":{"Host":"%s"}}}]\\n' "$name" "$host" ;;
         esac
         exit 0 ;;
 esac
@@ -237,17 +259,20 @@ exit 1
     }
     executable(path.join(bin, 'git'), `${record('git')}exec ${quoted(realGit)} "$@"\n`);
 
-    // One run: the daemon's state, the Docker endpoint by DOCKER_HOST or the current context, and the command
-    const run = ({ daemon = 'ready', host, context = 'default', command = path.join(checkout, 'tools/agent-status'), cwd = checkout } = {}) => {
-        const docker = { context, contexts: { remote: REMOTE_CONTEXT } };
+    // One run: the daemon's state; the Docker endpoint by DOCKER_HOST, DOCKER_CONTEXT or the configuration's current
+    // context, among three contexts (the default and another local socket, and a remote one); and the command
+    const run = ({ daemon = 'ready', host, dockerContext, context = 'default', command = path.join(checkout, 'tools/agent-status'), cwd = checkout } = {}) => {
+        const docker = { context, contexts: { remote: REMOTE_CONTEXT, local: OTHER_LOCAL_SOCKET } };
         fs.writeFileSync(path.join(state, 'daemon'), daemon);
         fs.writeFileSync(path.join(state, 'context'), context);
-        fs.writeFileSync(path.join(state, 'context-host'), context === 'default' ? LOCAL_SOCKET : docker.contexts[context]);
+        fs.writeFileSync(path.join(state, 'contexts'), [`default ${LOCAL_SOCKET}`, ...Object.entries(docker.contexts).map(([name, endpoint]) => `${name} ${endpoint}`)].join('\n') + '\n');
         fs.rmSync(path.join(home, '.docker'), { recursive: true, force: true });
-        if (context !== 'default') {
-            const meta = path.join(home, '.docker/contexts/meta', createHash('sha256').update(context).digest('hex'));
+        for (const [name, endpoint] of Object.entries(docker.contexts)) {
+            const meta = path.join(home, '.docker/contexts/meta', createHash('sha256').update(name).digest('hex'));
             fs.mkdirSync(meta, { recursive: true });
-            fs.writeFileSync(path.join(meta, 'meta.json'), JSON.stringify({ Name: context, Metadata: {}, Endpoints: { docker: { Host: docker.contexts[context], SkipTLSVerify: false } } }));
+            fs.writeFileSync(path.join(meta, 'meta.json'), JSON.stringify({ Name: name, Metadata: {}, Endpoints: { docker: { Host: endpoint, SkipTLSVerify: false } } }));
+        }
+        if (context !== 'default') {
             fs.writeFileSync(path.join(home, '.docker/config.json'), JSON.stringify({ currentContext: context }));
         }
         for (const log of [calls, dockerEnv]) {
@@ -256,7 +281,7 @@ exit 1
         const before = { checkout: snapshot(checkout), home: snapshot(home) };
         const ran = spawnSync(command, [], {
             cwd,
-            env: { ...env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, ...(host ? { DOCKER_HOST: host } : {}) },
+            env: { ...env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, ...(host ? { DOCKER_HOST: host } : {}), ...(dockerContext ? { DOCKER_CONTEXT: dockerContext } : {}) },
             encoding: 'utf8',
             timeout: 60_000,
         });
@@ -268,6 +293,7 @@ exit 1
         return {
             ...ran,
             forbidden: forbidden(lines(calls), envs, docker),
+            dockerCalls: lines(calls).filter((line) => line.startsWith('docker ')),
             changed: JSON.stringify({ checkout: snapshot(checkout), home: snapshot(home) }) !== JSON.stringify(before),
         };
     };
@@ -344,4 +370,25 @@ test('a copy of tools/agent-status run by a relative path from a subdirectory co
     assert.equal(same.status, 0, same.stderr);
     assert.equal(same.stdout, own, 'an identical copy reports what the tracked script reports');
     assert.notEqual(changed.stdout, own, 'a changed copy reports that it differs');
+});
+
+test('tools/agent-status asks a Docker daemon only when every endpoint that could be chosen is local', (t) => {
+    const { run } = scratchCheckout(t);
+    // reading a context's endpoint is allowed; every other Docker call reaches a daemon
+    const daemonCalls = (ran) => ran.dockerCalls.filter((line) => !CONTEXT_READS.includes(words(line, DOCKER_VALUED).slice(0, 2).join(' ')));
+    for (const [name, docker, mayAsk] of [
+        [`DOCKER_CONTEXT at ${REMOTE_CONTEXT}, DOCKER_HOST unset`, { dockerContext: 'remote' }, false],
+        [`DOCKER_HOST at the local socket, DOCKER_CONTEXT at ${REMOTE_CONTEXT}`, { host: LOCAL_SOCKET, dockerContext: 'remote' }, false],
+        ['DOCKER_HOST at tcp://, DOCKER_CONTEXT at another local socket', { host: 'tcp://build.example.org:2376', dockerContext: 'local' }, false],
+        ['DOCKER_HOST at the local socket, DOCKER_CONTEXT at another local socket', { host: LOCAL_SOCKET, dockerContext: 'local' }, true],
+    ]) {
+        const ran = run(docker);
+        assert.equal(ran.error, undefined, name);
+        assert.equal(ran.status, 0, `${name}: ${ran.stderr}`);
+        assert.deepEqual(ran.forbidden, [], `${name}: starts nothing, reaches no network`);
+        assert.equal(ran.changed, false, `${name}: writes nothing`);
+        if (!mayAsk) {
+            assert.deepEqual(daemonCalls(ran), [], `${name}: asks no Docker daemon, since one endpoint that could be chosen is not local`);
+        }
+    }
 });

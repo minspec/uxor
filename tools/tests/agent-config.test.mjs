@@ -538,3 +538,25 @@ test('no product word of the AI list appears in AGENTS.md, tools/agent-status or
     }
     assert.deepEqual(found, []);
 });
+
+// The status an agent runs at the start is the reviewed copy installed in the contributor's home, never the checkout's
+// tools/agent-status: in a checkout of an unreviewed branch, that script is the branch's (as the commit hook is installed
+// once, never run from the checkout).
+const INSTALLED_STATUS = '~/.local/libexec/uxor-agent-status';
+
+test("AGENTS.md's start block runs the installed status copy, never the checkout's tools/agent-status", () => {
+    const text = fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf8');
+    const block = text.match(/^## Start here\n([\s\S]*?)(?=^## )/m)?.[1];
+    assert.ok(block, 'AGENTS.md has a "Start here" block');
+    const items = block.split(/^(?=\d+\. )/m).filter((item) => /^\d+\. /.test(item)).map((item) => item.replace(/\s+/g, ' ').trim());
+    const sentences = (item) => item.split(/(?<=[.!?])\s+(?=[A-Z`(])/);
+    const run = /\b(?:run|execute|start)\b/i;
+    const negated = /\b(?:not|never|don't)\b/i;
+
+    const runsTracked = items.flatMap(sentences).filter((sentence) => run.test(sentence) && /(?:^|[\s`(])(?:\.\/)?tools\/agent-status\b/.test(sentence) && !negated.test(sentence));
+    assert.deepEqual(runsTracked, [], 'no sentence of the start block tells an agent to run the checkout\'s tools/agent-status');
+
+    const installed = items.find((item) => sentences(item).some((sentence) => run.test(sentence) && sentence.includes(INSTALLED_STATUS) && !negated.test(sentence)));
+    assert.ok(installed, `the start block tells an agent to run ${INSTALLED_STATUS}`);
+    assert.match(installed, /\b(?:absent|missing|not installed|does not exist|is not there)\b/i, 'the same item says what to do when the installed copy is absent');
+});
