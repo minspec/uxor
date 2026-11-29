@@ -97,7 +97,7 @@ test('the index offers Composer first, the recipe catalog, and the visual demo',
     await expect(demo).toHaveAttribute('href', 'https://xormania.github.io/uxor-demo-app/');
     await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Demo app', exact: true })).toHaveAttribute('href', 'https://xormania.github.io/uxor-demo-app/');
     const paths = await page.locator('a[href]').evaluateAll((links) => links.map((link) => new URL((link as HTMLAnchorElement).href).pathname));
-    expect(paths.filter((path) => /^\/uxor\/demo(?:\/|$)/.test(path)), 'links into the removed example app').toEqual([]);
+    expect(paths.filter((path) => /^\/uxor\/demo(?:\/|$)/.test(path)), 'links into a page the built site no longer holds').toEqual([]);
     const secondary = await browse.getAttribute('class');
     expect(secondary).toBeTruthy();
     expect(await demo.getAttribute('class')).toBe(secondary);
