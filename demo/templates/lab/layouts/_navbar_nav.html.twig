@@ -1,0 +1,14 @@
+<twig:NavMenu:Submenu label="Account">
+    <twig:NavMenu:Link href="{{ path('app_lab_layouts_settings_profile') }}" route="app_lab_layouts_settings_profile">Profile</twig:NavMenu:Link>
+    <twig:NavMenu:Submenu label="Sign-in pages">
+        <twig:NavMenu:Link href="{{ path('app_lab_layouts_login') }}">Sign in</twig:NavMenu:Link>
+        <twig:NavMenu:Link href="{{ path('app_lab_layouts_signup') }}">Sign up</twig:NavMenu:Link>
+        <twig:NavMenu:Link href="{{ path('app_lab_layouts_forgot_password') }}">Forgot password</twig:NavMenu:Link>
+    </twig:NavMenu:Submenu>
+</twig:NavMenu:Submenu>
+<twig:NavMenu:Submenu label="Showcase">
+    <twig:NavMenu:Link href="{{ path('app_forms') }}">Forms</twig:NavMenu:Link>
+    <twig:NavMenu:Submenu label="Lab">
+        <twig:NavMenu:Link href="{{ path('app_lab_nav_menu') }}">Navbar menus</twig:NavMenu:Link>
+    </twig:NavMenu:Submenu>
+</twig:NavMenu:Submenu>
