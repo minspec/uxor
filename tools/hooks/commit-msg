@@ -1,9 +1,10 @@
 #!/bin/sh
-# Refuses a commit message that names a GitHub account or team not in .github/mention-allowlist (CONTRIBUTING.md,
-# *Commits and pull requests*). Install a copy once per clone, after reading it:
+# Refuses a commit message that names a GitHub account or team not in .github/mention-allowlist, or that credits an AI
+# assistant or tool in a `<Word>-by:` trailer or a "Generated with" footer (CONTRIBUTING.md, *Commits and pull
+# requests*). Install a copy once per clone, after reading it:
 #   cp tools/hooks/commit-msg "$(git rev-parse --git-path hooks)/commit-msg"
 # The copy is self-contained: it runs no tracked code, so a branch checked out later cannot change what it executes
-# (the pull request check, .github/workflows/metadata.yml, runs tools/check-github-mentions.mjs; the pattern below is
+# (the pull request check, .github/workflows/metadata.yml, runs tools/check-github-mentions.mjs; the patterns below are
 # the same, tools/tests/check-github-mentions.test.mjs). The whole message is checked, comment lines included: git
 # keeps a line starting with # when the message is not edited (git commit -m). Only the diff of git commit -v, below
 # the scissors line, is left out: git always drops it.
@@ -16,13 +17,22 @@ const MENTION = new RegExp(`(^|[^A-Za-z0-9_])@(${LOGIN})(?:\\/(${LOGIN}))?(?![A-
 const allowed = new Set((fs.existsSync(allowFile) ? fs.readFileSync(allowFile, "utf8") : "").split(/\r?\n/)
     .map((line) => line.trim()).filter((line) => line && !line.startsWith("#")).map((line) => line.replace(/^@/, "").toLowerCase()));
 const text = fs.readFileSync(message, "utf8").split(/^# -{24} >8 -{24}$/m)[0];
+const at = (offset) => { const before = text.slice(0, offset).split("\n"); return `${before.length}:${before.at(-1).length + 1}`; };
 let found = 0;
 for (const match of text.matchAll(MENTION)) {
     const name = match[3] ? `${match[2]}/${match[3]}` : match[2];
     if (allowed.has(name.toLowerCase())) continue;
-    const before = text.slice(0, match.index + match[1].length).split("\n");
-    process.stderr.write(`commit message:${before.length}:${before.at(-1).length + 1}: disallowed GitHub mention @${name}\n`);
+    process.stderr.write(`commit message:${at(match.index + match[1].length)}: disallowed GitHub mention @${name}\n`);
     found += 1;
+}
+const ASSISTANT = /(?<![A-Za-z0-9])(?:claude|anthropic|chatgpt|openai|gpt-?\d|codex|copilot|gemini|cursor|devin|windsurf|codeium|aider|tabnine|codewhisperer)(?![A-Za-z])/i;
+const CREDITS = [/^[ \t]*([A-Za-z]+(?:-[A-Za-z]+)*-by)[ \t]*:(.*)$/gim, /^[^\p{L}\p{N}\n]*((?:generated|created|made|written|built|assisted)[ \t]+(?:with|by|using)\b.*)$/gimu];
+for (const pattern of CREDITS) {
+    for (const match of text.matchAll(pattern)) {
+        if (!ASSISTANT.test(match[0])) continue;
+        process.stderr.write(`commit message:${at(match.index + match[0].indexOf(match[1]))}: disallowed AI attribution\n`);
+        found += 1;
+    }
 }
 process.exit(found ? 1 : 0);
 ' "$1" "$allow"
