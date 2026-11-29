@@ -77,7 +77,7 @@ local, ignored settings rather than tracked project guidance. The ignore rules c
 | `tools/ci/release-evidence.mjs` | no | the release checks' structural evidence: each release project ran a test, each release spec ran and skipped none ([`docs/TESTING.md`](docs/TESTING.md), *Release checks*) |
 | `tools/release-plan.sh` | no | what `release.yml` tags and publishes for each version: the commit, the tag's state, the notes; refuses a tag on another commit (*Releases*) |
 | `tools/monthly/` | no | the monthly job's scope and reports: PHP coverage of the recipes' `src/` and Infection's surviving mutants, the controllers' JS coverage, the Firefox and WebKit screenshots against the Chromium baselines, the interaction timings, and the trends against the previous run ([`docs/TESTING.md`](docs/TESTING.md), *Monthly job*) |
-| `tools/check-github-mentions.mjs`, `tools/hooks/commit-msg`, `.github/mention-allowlist` | no | the required account-reference and AI-credit check on pull request metadata and commit messages, plus a self-contained local hook (*Commits and pull requests*); this is not a complete public-attribution check |
+| `tools/check-github-mentions.mjs`, `tools/hooks/commit-msg`, `.github/mention-allowlist`, `.github/ai-credits` | no | the required account-reference and AI-credit check on pull request metadata and commit messages, plus a self-contained local hook (*Commits and pull requests*); this is not a complete public-attribution check |
 | `tools/security-policy.mjs`, `tools/security-sinks.json` | no | the repository trust gate: immutable Actions, read-only workflow defaults, reviewed executable rendering sinks, no tracked generated output, current release support and protected agent instructions ([`docs/AGENT-ASSURANCE.md`](docs/AGENT-ASSURANCE.md)) |
 | `tools/phpstan.neon` | no | PHPStan's level and extensions (Symfony, PHPUnit) for the recipes' PHP and the demo's tables and tests |
 | `mago.toml`, `tools/mago`, `.codex/config.toml`, `.mcp.json` | no | local PHP checks and Serena navigation in the checkout ([Mago and Serena](#mago-and-serena)) |
@@ -911,9 +911,12 @@ pull request in this repository; a human commit in it is still checked, and unav
 The release's own title and description are always checked.
 
 The same check refuses AI attribution in its two usual forms: a `<Word>-by:` trailer (such as `Co-authored-by:`)
-that credits an AI assistant or tool, and a "Generated with" footer naming one. It reads the title, the description
-and each commit that neither `dev` nor `main` holds yet, so older commits keep the text they were merged with.
-Prose that names a product or its files passes, and so does a person's credit.
+whose whole name is an AI assistant's or tool's (a product, with a qualifier or a version after it), or whose
+address is a listed no-reply address or a bot's, and a
+"Generated with" footer naming one. [`.github/ai-credits`](.github/ai-credits) lists the products, vendors and
+addresses, for the check and the hook alike. It reads the title, the description and each commit that neither `dev` nor `main` holds yet,
+so older commits keep the text they were merged with. Prose that names a product or its files passes, and so does
+every person, whatever their name.
 
 For a local preflight, install the reviewed, self-contained `tools/hooks/commit-msg` copy described in *Setup*; it
 applies both rules. Do not point `core.hooksPath` at unreviewed tracked code. The check covers syntax only. Review

@@ -1,17 +1,19 @@
 #!/bin/sh
 # Refuses a commit message that names a GitHub account or team not in .github/mention-allowlist, or that credits an AI
-# assistant or tool in a `<Word>-by:` trailer or a "Generated with" footer (CONTRIBUTING.md, *Commits and pull
-# requests*). Install a copy once per clone, after reading it:
+# assistant or tool listed in .github/ai-credits in a `<Word>-by:` trailer or a "Generated with" footer
+# (CONTRIBUTING.md, *Commits and pull requests*). Install a copy once per clone, after reading it:
 #   cp tools/hooks/commit-msg "$(git rev-parse --git-path hooks)/commit-msg"
 # The copy is self-contained: it runs no tracked code, so a branch checked out later cannot change what it executes
 # (the pull request check, .github/workflows/metadata.yml, runs tools/check-github-mentions.mjs; the patterns below are
 # the same, tools/tests/check-github-mentions.test.mjs). The whole message is checked, comment lines included: git
 # keeps a line starting with # when the message is not edited (git commit -m). Only the diff of git commit -v, below
 # the scissors line, is left out: git always drops it.
-allow="$(git rev-parse --show-toplevel 2>/dev/null)/.github/mention-allowlist"
+top=$(git rev-parse --show-toplevel 2>/dev/null)
+allow="$top/.github/mention-allowlist"
+credits="$top/.github/ai-credits"
 exec node -e '
 const fs = require("node:fs");
-const [message, allowFile] = process.argv.slice(1);
+const [message, allowFile, creditsFile] = process.argv.slice(1);
 const LOGIN = "[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?";
 const MENTION = new RegExp(`(^|[^A-Za-z0-9_])@(${LOGIN})(?:\\/(${LOGIN}))?(?![A-Za-z0-9-])`, "gm");
 const allowed = new Set((fs.existsSync(allowFile) ? fs.readFileSync(allowFile, "utf8") : "").split(/\r?\n/)
@@ -25,14 +27,36 @@ for (const match of text.matchAll(MENTION)) {
     process.stderr.write(`commit message:${at(match.index + match[1].length)}: disallowed GitHub mention @${name}\n`);
     found += 1;
 }
-const ASSISTANT = /(?<![A-Za-z0-9])(?:claude|anthropic|chatgpt|openai|gpt-?\d|codex|copilot|gemini|cursor|devin|windsurf|codeium|aider|tabnine|codewhisperer)(?![A-Za-z])/i;
-const CREDITS = [/^[ \t]*([A-Za-z]+(?:-[A-Za-z]+)*-by)[ \t]*:(.*)$/gim, /^[^\p{L}\p{N}\n]*((?:generated|created|made|written|built|assisted)[ \t]+(?:with|by|using)\b.*)$/gimu];
-for (const pattern of CREDITS) {
-    for (const match of text.matchAll(pattern)) {
-        if (!ASSISTANT.test(match[0])) continue;
+const credits = { product: [], vendor: [], qualifier: [], address: [] };
+if (!fs.existsSync(creditsFile)) {
+    process.stderr.write("commit-msg: .github/ai-credits is not on this branch, so only the mention rule applies\n");
+}
+for (const line of (fs.existsSync(creditsFile) ? fs.readFileSync(creditsFile, "utf8") : "").split(/\r?\n/)) {
+    const [kind, value] = line.trim().split(/\s+/);
+    if (kind && !kind.startsWith("#") && value && Object.hasOwn(credits, kind)) credits[kind].push(value.toLowerCase());
+}
+if (credits.product.length) {
+    const any = (values) => values.map((value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+    const identity = `(?:(?:${any(credits.vendor)})[ \\t]+)?(?:${any(credits.product)})(?:[ \\t-]+(?:${any(credits.qualifier)}))?`;
+    // or the product followed by any words that hold a version: a person, a product word and a surname, holds none
+    const name = new RegExp(`^(?:(?:${any(credits.vendor)})[ \\t]+)?(?:${any(credits.product)})(?:[ \\t-]+(?:${any(credits.qualifier)})|(?:[ \\t-]+\\S+)*?[ \\t-]+v?\\d\\S*(?:[ \\t-]+\\S+)*)?(?:\\[bot\\])?$`, "i");
+    const product = (value) => {
+        const parts = value.match(/^(.*?)[ \t]*<([^<>]*)>$/);
+        const who = (parts ? parts[1] : value).trim().replace(/^["\x27]|["\x27]$/g, "");
+        const address = (parts ? parts[2] : /^\S+@\S+$/.test(value) ? value : "").trim().toLowerCase();
+        return Boolean((who && name.test(who)) || credits.address.includes(address)
+            || /\[bot\]@users\.noreply\.github\.com$/.test(address));
+    };
+    for (const match of text.matchAll(/^[ \t]*([A-Za-z]+(?:-[A-Za-z]+)*-by)[ \t]*:[ \t]*(.*?)[ \t]*$/gim)) {
+        if (!product(match[2])) continue;
+        process.stderr.write(`commit message:${at(match.index + match[0].indexOf(match[1]))}: disallowed AI attribution\n`);
+        found += 1;
+    }
+    const footer = new RegExp(`^[^\\p{L}\\p{N}\\n]*((?:generated|created|made|written|built|assisted)[ \\t]+(?:with|by|using)[ \\t]+[\\[*_"\x27(]*${identity}(?![\\p{L}\\p{N}]))`, "gimu");
+    for (const match of text.matchAll(footer)) {
         process.stderr.write(`commit message:${at(match.index + match[0].indexOf(match[1]))}: disallowed AI attribution\n`);
         found += 1;
     }
 }
 process.exit(found ? 1 : 0);
-' "$1" "$allow"
+' "$1" "$allow" "$credits"

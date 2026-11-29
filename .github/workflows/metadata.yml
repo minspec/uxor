@@ -43,8 +43,8 @@ jobs:
                   set -o pipefail
                   {
                       status=0
-                      printf '%s\n' "$TITLE" | node tools/check-github-mentions.mjs --redact --allow-file .github/mention-allowlist --surface pull-request-title || status=1
-                      printf '%s\n' "$BODY" | node tools/check-github-mentions.mjs --redact --allow-file .github/mention-allowlist --surface pull-request-description || status=1
+                      printf '%s\n' "$TITLE" | node tools/check-github-mentions.mjs --redact --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits --surface pull-request-title || status=1
+                      printf '%s\n' "$BODY" | node tools/check-github-mentions.mjs --redact --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits --surface pull-request-description || status=1
                       exit $status
                   } 2>&1 | tee "$RUNNER_TEMP/jev-title.log"
             - name: Commit messages
@@ -76,7 +76,8 @@ jobs:
                       commits=$(git rev-list "$BASE..$HEAD") || exit 1
                       for commit in $commits; do
                           checked=0
-                          node tools/check-github-mentions.mjs --redact --allow-file .github/mention-allowlist --surface "commit $commit" \
+                          node tools/check-github-mentions.mjs --redact --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits \
+                              --surface "commit $commit" \
                               --commit "$commit" > "$RUNNER_TEMP/metadata-diagnostics" 2>&1 || checked=$?
                           [ "$checked" != 0 ] || continue
                           if [ "$checked" = 1 ] && dependency_update "$commit"; then

@@ -8,13 +8,15 @@
 // glued to a word (an address, a package path) are not references and pass. CONTRIBUTING.md, *Commits and pull
 // requests*; .github/workflows/metadata.yml runs it on every pull request, tools/hooks/commit-msg before a commit.
 //
-// It also fails on AI attribution (AGENTS.md, *UXor publication*): a `<Word>-by:` trailer, or a "Generated with"
-// footer line, that credits an AI assistant or a tool. Only those two forms are read, so prose that names a product
-// or its files passes, and so does a person's credit. With --commit, the message comes from the repository in the
+// It also fails on AI attribution (AGENTS.md, *UXor publication*): a `<Word>-by:` trailer whose name or address is
+// an AI assistant's or a tool's, or a "Generated with" footer naming one, as the list names them (--ai-credits-file,
+// or else .github/ai-credits beside this tool; a copy of the tool alone, with neither, applies the mention rule). Only
+// those two forms are read, and a trailer is matched by its whole identity, so prose that names a product or its
+// files passes, and so does a person whose name holds a product's word. With --commit, the message comes from the repository in the
 // working directory, and the attribution rule applies only to a commit that neither origin/dev nor origin/main
 // holds yet: older commits keep the text they were merged with. The mention rule applies to every commit.
 //
-// Usage: node tools/check-github-mentions.mjs [--allow NAME] [--allow-file FILE] [--surface NAME] [--json] [--redact] [--commit REV ...] [file ...]
+// Usage: node tools/check-github-mentions.mjs [--allow NAME] [--allow-file FILE] [--ai-credits-file FILE] [--surface NAME] [--json] [--redact] [--commit REV ...] [file ...]
 // Exit status 0 when nothing undeclared is found, 1 naming each finding, 2 on bad usage.
 // Test: node --test tools/tests/*.test.mjs
 
@@ -30,13 +32,10 @@ const MENTION = new RegExp(
   'gm',
 );
 
-// An AI assistant or tool, by product, provider or mail domain, as a credit names it. Read in credits only.
-// (letters and digits bound a name, so emphasis such as _Cursor_ still counts)
-const ASSISTANT = /(?<![A-Za-z0-9])(?:claude|anthropic|chatgpt|openai|gpt-?\d|codex|copilot|gemini|cursor|devin|windsurf|codeium|aider|tabnine|codewhisperer)(?![A-Za-z])/i;
+// The products, vendors, qualifiers and no-reply addresses of the AI assistants and tools a credit must not name
+const CREDITS_FILE = fileURLToPath(new URL('../.github/ai-credits', import.meta.url));
 // A trailer of the `<Word>-by:` family (Co-authored-by, Assisted-by, Generated-by), a line of its own
-const CREDIT_TRAILER = /^[ \t]*([A-Za-z]+(?:-[A-Za-z]+)*-by)[ \t]*:(.*)$/gim;
-// A footer line saying how the work was produced, with an emoji or emphasis around it allowed
-const CREDIT_FOOTER = /^[^\p{L}\p{N}\n]*((?:generated|created|made|written|built|assisted)[ \t]+(?:with|by|using)\b.*)$/gimu;
+const CREDIT_TRAILER = /^[ \t]*([A-Za-z]+(?:-[A-Za-z]+)*-by)[ \t]*:[ \t]*(.*?)[ \t]*$/gim;
 
 function normalize(value) {
   return value.replace(/^@/, '').toLowerCase();
@@ -69,15 +68,67 @@ export function findDisallowedMentions(text, allowed = []) {
   return findings;
 }
 
-export function findAttribution(text) {
+// The lists of an AI credits file. A named file must be there; the default one, beside this tool, may be absent, and
+// then there are no lists and only the mention rule applies.
+export function readCredits(filename = CREDITS_FILE, { required = filename !== CREDITS_FILE } = {}) {
+    const credits = { product: [], vendor: [], qualifier: [], address: [] };
+    if (!required && !fs.existsSync(filename)) return credits;
+    let text;
+    try {
+        text = fs.readFileSync(filename, 'utf8');
+    } catch (error) {
+        throw new Error(`cannot read the AI credits file ${filename}: ${error.code ?? error.message}`);
+    }
+    for (const line of text.split(/\r?\n/)) {
+        const entry = line.trim();
+        if (!entry || entry.startsWith('#')) continue;
+        const [kind, value, ...rest] = entry.split(/\s+/);
+        if (!Object.hasOwn(credits, kind) || !value || rest.length) throw new Error(`${filename}: not an entry: ${entry}`);
+        credits[kind].push(value.toLowerCase());
+    }
+    return credits;
+}
+
+const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const any = (values) => values.map(escape).join('|');
+
+// A product, its vendor first if any, then a qualifier if any (GitHub Copilot, Claude Code): as a footer names it
+function identity(credits) {
+    return `(?:(?:${any(credits.vendor)})[ \\t]+)?(?:${any(credits.product)})(?:[ \\t-]+(?:${any(credits.qualifier)}))?`;
+}
+
+// A trailer's whole name that is a product: as a footer names it, or the product followed by any words that hold a
+// version (a model's name and number). A person's name, a product's word and then a surname, holds no version.
+function productName(credits) {
+    const product = `(?:(?:${any(credits.vendor)})[ \\t]+)?(?:${any(credits.product)})`;
+    return new RegExp(`^${product}(?:[ \\t-]+(?:${any(credits.qualifier)})|(?:[ \\t-]+\\S+)*?[ \\t-]+v?\\d\\S*(?:[ \\t-]+\\S+)*)?(?:\\[bot\\])?$`, 'i');
+}
+
+// A trailer's value, "Name <address>", a name or an address alone, credits a product by its whole name, by a listed
+// no-reply or agent address, or by a bot's GitHub noreply address. A person's name or address never matches.
+function creditsProduct(value, credits, name) {
+    const parts = value.match(/^(.*?)[ \t]*<([^<>]*)>$/);
+    const who = (parts ? parts[1] : value).trim().replace(/^["']|["']$/g, '');
+    const address = (parts ? parts[2] : /^\S+@\S+$/.test(value) ? value : '').trim().toLowerCase();
+    return Boolean((who && name.test(who)) || credits.address.includes(address)
+        || /\[bot\]@users\.noreply\.github\.com$/.test(address));
+}
+
+export function findAttribution(text, credits = readCredits()) {
+    if (credits.product.length === 0) return [];
+    const name = productName(credits);
+    // A footer line saying how the work was produced, the product right after it; emoji or emphasis around it allowed
+    const footer = new RegExp(`^[^\\p{L}\\p{N}\\n]*((?:generated|created|made|written|built|assisted)[ \\t]+(?:with|by|using)[ \\t]+[\\[*_"'(]*${identity(credits)}(?![\\p{L}\\p{N}]))`, 'gimu');
     const findings = [];
-    for (const [pattern, kind] of [[CREDIT_TRAILER, 'trailer'], [CREDIT_FOOTER, 'footer']]) {
-        pattern.lastIndex = 0;
-        for (const match of text.matchAll(pattern)) {
-            if (!ASSISTANT.test(match[0])) continue;
-            const offset = match.index + match[0].indexOf(match[1]);
-            findings.push({ kind: kind === 'trailer' ? `${match[1]} trailer` : 'footer', offset, ...locationAt(text, offset) });
-        }
+    for (const match of text.matchAll(CREDIT_TRAILER)) {
+        if (!creditsProduct(match[2], credits, name)) continue;
+        const offset = match.index + match[0].indexOf(match[1]);
+        findings.push({ kind: `${match[1]} trailer`, offset, ...locationAt(text, offset) });
+    }
+    for (const match of text.matchAll(footer)) {
+        const offset = match.index + match[0].indexOf(match[1]);
+        findings.push({ kind: 'footer', offset, ...locationAt(text, offset) });
     }
     return findings.sort((a, b) => a.offset - b.offset);
 }
@@ -99,6 +150,9 @@ read standard input.
 Options:
   --allow NAME       Allow one account or org/team (repeatable)
   --allow-file FILE  Read allowed names, one per line (# comments permitted)
+  --ai-credits-file FILE
+                     Read the AI credits list (default: .github/ai-credits
+                     beside this tool, if there)
   --surface NAME     Label findings with the destination surface
   --commit REV       Check that commit's message (repeatable); attribution only if
                      neither origin/dev nor origin/main holds it
@@ -134,7 +188,7 @@ function parseArguments(argv) {
       options.json = true;
     } else if (argument === '--redact') {
       options.redact = true;
-    } else if (['--allow', '--allow-file', '--surface', '--commit'].includes(argument)) {
+    } else if (['--allow', '--allow-file', '--ai-credits-file', '--surface', '--commit'].includes(argument)) {
       const value = argv[index + 1];
       if (!value) throw new Error(`${argument} requires a value`);
       index += 1;
@@ -142,6 +196,7 @@ function parseArguments(argv) {
       if (argument === '--allow-file') options.allowed.push(...readAllowFile(value));
       if (argument === '--surface') options.surface = value;
       if (argument === '--commit') options.commits.push(value);
+      if (argument === '--ai-credits-file') options.creditsFile = value;
     } else if (argument.startsWith('-') && argument !== '-') {
       throw new Error(`unknown option: ${argument}`);
     } else {
@@ -168,7 +223,7 @@ function checkInput(label, text, options, { attribution = true } = {}) {
       ? `${JSON.stringify({ surface: options.surface, source: label, ...finding })}\n`
       : `${label}:${finding.line}:${finding.column}: disallowed GitHub mention ${finding.token} on ${options.surface}\n`, options);
   }
-  const credits = attribution ? findAttribution(text) : [];
+  const credits = attribution ? findAttribution(text, options.credits) : [];
   for (const credit of credits) {
     report(options.json
       ? `${JSON.stringify({ surface: options.surface, source: label, rule: 'attribution', ...credit })}\n`
@@ -207,6 +262,13 @@ export function main(argv = process.argv.slice(2)) {
   if (options.help) {
     process.stdout.write(usage());
     return 0;
+  }
+
+  try {
+    options.credits = options.creditsFile ? readCredits(options.creditsFile, { required: true }) : readCredits();
+  } catch (error) {
+    process.stderr.write(`${error.message}\n`);
+    return 2;
   }
 
   let count = 0;
