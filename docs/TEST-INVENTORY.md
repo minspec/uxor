@@ -82,7 +82,7 @@ its own URL over the one the Live table wrote, two owners of one URL that no rec
 | Recipe | Back | Back, slow | Forward | N visits | Permanent | Frame reload | Frame, advance | Stream replace/update | Live re-render | Theme switch | System theme |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | theme-toggle | theme-toggle | · | lab.value-matrix | T2 | · | · | · | · | · | theme-toggle | theme-toggle |
-| layouts | demo-app, lab.form-back, lab.data-table-back, lab.value-matrix | · | lab.value-matrix | · | lab.turbo-nav, demo-app | · | · | lab.turbo-nav | · | csp (first paint) | css |
+| layouts | demo-app, lab.layouts, lab.form-back, lab.data-table-back, lab.value-matrix | · | lab.value-matrix | · | lab.turbo-nav, demo-app, lab.layouts | · | · | lab.turbo-nav | · | csp (first paint) | css |
 | oauth-provider-button, social-login, connected-accounts | · | · | · | · | · | · | · | · | · | css | css |
 | sidebar, navbar | lab.turbo-nav | · | lab.turbo-nav | T2 | lab.turbo-nav | · | · | · | · | css | · |
 | side-nav | lab.side-nav | · | lab.side-nav | lab.side-nav | lab.side-nav | · | · | · | · | lab.side-nav (on load) | css |

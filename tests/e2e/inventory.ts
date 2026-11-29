@@ -43,4 +43,20 @@ export const demoPages = {
 // The shell, accessibility and favicon checks also exercise routes without a screenshot baseline.
 export const demoRoutePaths = [...Object.values(demoPages), '/demo/revenue-assistant'];
 export const demoAppScreenshots = ['tests', 'e2e', 'examples', 'demo-app-screenshots'];
+
+// The layout fixture (/lab/layouts): each of the kit's five page layouts as a minimal page holding the blocks it is
+// made for (lab.layouts.spec.ts). The error page answers 404 on purpose.
+export const layoutPages = {
+    app: '/lab/layouts/app',
+    'app-two': '/lab/layouts/app/two',
+    'settings-profile': '/lab/layouts/settings/profile',
+    'settings-two': '/lab/layouts/settings/two',
+    'settings-three': '/lab/layouts/settings/three',
+    login: '/lab/layouts/auth/login',
+    signup: '/lab/layouts/auth/signup',
+    'forgot-password': '/lab/layouts/auth/forgot-password',
+    blank: '/lab/layouts/blank',
+    error: '/lab/layouts/error',
+} as const;
+export const layoutRoutePaths: string[] = Object.values(layoutPages);
 export const viewports = { desktop: { width: 1280, height: 800 }, mobile: { width: 390, height: 844 } };
