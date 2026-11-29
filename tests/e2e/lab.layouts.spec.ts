@@ -76,6 +76,7 @@ test('the dashboard does not load unused autocomplete assets', async ({ page }) 
     await open(page, layoutPages.app);
     await controllersConnected(page);
     expect(vendorRequests, 'autocomplete assets requested on the dashboard').toEqual([]);
+    await expect(page.locator('link[rel=stylesheet][href*="/ux-live-component/"]')).toHaveCount(0);
 });
 
 test('on a desktop the app layout hides the menu button, and its pages use no id twice', async ({ page }) => {

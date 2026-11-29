@@ -216,5 +216,19 @@
             "page": "/forms",
             "contains": "href=\"/lab\" data-turbo=\"false\""
         }
+    },
+    "live-stylesheet-everywhere": {
+        "description": "UX Live Component's stylesheet is auto-imported again, as its Flex recipe sets it, so every page loads it, with Live components or without.",
+        "edits": [
+            {
+                "path": "demo/assets/controllers.json",
+                "search": "\"@symfony/ux-live-component/dist/live.min.css\": false",
+                "replace": "\"@symfony/ux-live-component/dist/live.min.css\": true"
+            }
+        ],
+        "confirm": {
+            "page": "/lab/layouts/app",
+            "contains": "ux-live-component/live.min"
+        }
     }
 }
