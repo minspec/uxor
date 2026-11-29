@@ -238,12 +238,16 @@ function pointerProblems(file, { headings = false } = {}) {
     return { pointers, problems };
 }
 
-function scratchCheckout(t, files) {
+function scratchCheckout(t, files, links = {}) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-config-'));
     t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
     for (const [file, text] of Object.entries(files)) {
         fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
         fs.writeFileSync(path.join(dir, file), text);
+    }
+    for (const [file, target] of Object.entries(links)) {
+        fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+        fs.symlinkSync(target, path.join(dir, file));
     }
     for (const args of [['init', '--quiet'], ['add', '--all']]) {
         const run = spawnSync('git', args, { cwd: dir, encoding: 'utf8' });
@@ -503,6 +507,35 @@ test('.agents/ holds the contributing skills and nothing else', (t) => {
     }
 });
 
+// `.claude/` and `.codex/` are reviewed entries as well, and a client loads more from its own folder than what is tracked
+// there now (agents, commands, settings and hooks beside it): `.claude/` holds only the links to the contributing
+// skills, and `.codex/` only config.toml, so nothing else arrives there unreviewed. What those files say is checked above.
+function clientFolderProblems(dir) {
+    const run = spawnSync('git', ['ls-files', '-s', '-z', '--', '.claude', '.codex'], { cwd: dir, encoding: 'utf8' });
+    assert.equal(run.status, 0, run.stderr);
+    return run.stdout.split('\0').filter(Boolean).flatMap((entry) => {
+        const [mode, file] = [entry.split(' ')[0], entry.split('\t')[1]];
+        if (/^\.claude\/skills\/contributing-[^/]+$/.test(file)) {
+            return mode === '120000' ? [] : [`${file}: not a link to a contributing skill`];
+        }
+        return file === '.codex/config.toml' ? [] : [`${file}: not a reviewed client file`];
+    });
+}
+
+test('.claude/ holds only the links to the contributing skills, and .codex/ only config.toml', (t) => {
+    assert.deepEqual(clientFolderProblems(root), []);
+
+    const reviewed = [{ '.agents/skills/contributing-x/SKILL.md': '---\nname: contributing-x\ndescription: A planted skill.\n---\n', '.codex/config.toml': '' },
+        { '.claude/skills/contributing-x': '../../.agents/skills/contributing-x' }];
+    assert.deepEqual(clientFolderProblems(scratchCheckout(t, ...reviewed)), [], 'a skill link and config.toml alone pass');
+    for (const file of ['.claude/agents/x.md', '.claude/commands/x.md', '.claude/settings.json', '.codex/other.toml']) {
+        assert.deepEqual(clientFolderProblems(scratchCheckout(t, { ...reviewed[0], [file]: '{}\n' }, reviewed[1])),
+            [`${file}: not a reviewed client file`], `a planted ${file}`);
+    }
+    assert.deepEqual(clientFolderProblems(scratchCheckout(t, { ...reviewed[0], '.claude/skills/contributing-y': '---\n' }, reviewed[1])),
+        ['.claude/skills/contributing-y: not a link to a contributing skill'], 'a plain file where a skill link goes');
+});
+
 test('AGENTS.md names the folder of the contributing skills, and each skill there is a plain file', () => {
     const skills = tracked(root, ['*/contributing-*/SKILL.md']);
     assert.ok(skills.length > 0, 'contributing skills are tracked');
@@ -539,24 +572,50 @@ test('no product word of the AI list appears in AGENTS.md, tools/agent-status or
     assert.deepEqual(found, []);
 });
 
-// The status an agent runs at the start is the reviewed copy installed in the contributor's home, never the checkout's
-// tools/agent-status: in a checkout of an unreviewed branch, that script is the branch's (as the commit hook is installed
-// once, never run from the checkout).
-const INSTALLED_STATUS = '~/.local/libexec/uxor-agent-status';
-
-test("AGENTS.md's start block runs the installed status copy, never the checkout's tools/agent-status", () => {
+// AGENTS.md's start block urges a fresh agent to the contributor tools, so it names each of them; how strongly is
+// its own wording.
+test("AGENTS.md's start block names Serena, the skills' folder, the status script and the commit hook", () => {
     const text = fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf8');
     const block = text.match(/^## Start here\n([\s\S]*?)(?=^## )/m)?.[1];
     assert.ok(block, 'AGENTS.md has a "Start here" block');
-    const items = block.split(/^(?=\d+\. )/m).filter((item) => /^\d+\. /.test(item)).map((item) => item.replace(/\s+/g, ' ').trim());
-    const sentences = (item) => item.split(/(?<=[.!?])\s+(?=[A-Z`(])/);
-    const run = /\b(?:run|execute|start)\b/i;
-    const negated = /\b(?:not|never|don't)\b/i;
+    const missing = Object.entries({
+        Serena: /\bSerena\b/,
+        '.agents/skills/': /\.agents\/skills\b/,
+        'the status script': /agent-status\b/,
+        'the commit hook': /commit hook|commit-msg/i,
+    }).filter(([, named]) => !named.test(block)).map(([tool]) => tool);
+    assert.deepEqual(missing, [], 'the start block names every contributor tool');
+});
 
-    const runsTracked = items.flatMap(sentences).filter((sentence) => run.test(sentence) && /(?:^|[\s`(])(?:\.\/)?tools\/agent-status\b/.test(sentence) && !negated.test(sentence));
-    assert.deepEqual(runsTracked, [], 'no sentence of the start block tells an agent to run the checkout\'s tools/agent-status');
+// The status to run is the reviewed copy in the contributor's home: in a checkout of an unreviewed branch, the
+// checkout's tools/agent-status is that branch's. So wherever an instruction to run names the status, it names that
+// copy, unless the instruction is a "never" or a "not".
+const INSTALLED_STATUS = '~/.local/libexec/uxor-agent-status';
+function statusRunProblems(text) {
+    const flat = text.replace(/\s+/g, ' ');
+    const clause = '(?:(?![.;!?](?: |$)).)*?';
+    const runs = new RegExp(`\\b(?:run|runs|running|execute|executes|executing|invoke|invokes)\\b${clause}\`?((?:~\\/\\.local\\/libexec\\/|\\.\\/)?(?:uxor-agent-status|tools\\/agent-status|agent-status))\\b`, 'gi');
+    return [...flat.matchAll(runs)]
+        .filter((match) => !/\b(?:never|not|don't)\s+(?:\S+\s+){0,2}$/i.test(flat.slice(Math.max(0, match.index - 40), match.index)))
+        .filter((match) => match[1] !== INSTALLED_STATUS)
+        .map((match) => match[0]);
+}
 
-    const installed = items.find((item) => sentences(item).some((sentence) => run.test(sentence) && sentence.includes(INSTALLED_STATUS) && !negated.test(sentence)));
-    assert.ok(installed, `the start block tells an agent to run ${INSTALLED_STATUS}`);
-    assert.match(installed, /\b(?:absent|missing|not installed|does not exist|is not there)\b/i, 'the same item says what to do when the installed copy is absent');
+test('where AGENTS.md, a skill or the status script says what to run for the status, it is the installed copy', () => {
+    const files = ['AGENTS.md', 'tools/agent-status', ...tracked(root, ['.agents/skills']).filter((file) => file.endsWith('/SKILL.md'))];
+    const found = files.flatMap((file) => statusRunProblems(fs.readFileSync(path.join(root, file), 'utf8')).map((run) => `${file}: ${run}`));
+    assert.deepEqual(found, [], `every instruction to run the status names ${INSTALLED_STATUS}`);
+
+    for (const [planted, problems] of [
+        ['Run `tools/agent-status` at the start of a session.', 1],
+        ['Then run ./tools/agent-status and read it.', 1],
+        ['Execute the status, `uxor-agent-status`, first.', 1],
+        ['If you can, run\n   `tools/agent-status`.', 1],
+        [`Run \`${INSTALLED_STATUS}\` at the start of a session.`, 0],
+        [`Run \`${INSTALLED_STATUS}\`; never run the checkout's \`tools/agent-status\`.`, 0],
+        ["Do not run `tools/agent-status` from the checkout.", 0],
+        ['The status, `tools/agent-status`, is read-only.', 0],
+    ]) {
+        assert.equal(statusRunProblems(planted).length, problems, planted);
+    }
 });
