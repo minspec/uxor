@@ -909,7 +909,7 @@ jobs:
               working-directory: demo
               run: |
                   php vendor/bin/mate discover --no-interaction
-                  git diff --exit-code HEAD -- AGENTS.md CLAUDE.md mate/AGENT_INSTRUCTIONS.md
+                  git diff --exit-code HEAD -- AGENTS.md CLAUDE.md mate/AGENT_INSTRUCTIONS.md mate/extensions.php
                   test -f ../AGENTS.md
                   grep -Fqx '@../AGENTS.md' CLAUDE.md
                   grep -Eq '^@([.]/)?AGENTS[.]md$' CLAUDE.md
