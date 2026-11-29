@@ -81,7 +81,7 @@ for (const path of pages) {
     });
 }
 
-test('the index offers Composer first, the recipe catalog, and the visual demo', async ({ page }) => {
+test('the index offers Composer first, the recipe catalog, and a link to the demo app\'s own site', async ({ page }) => {
     await page.goto('./');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(kit.name);
     const catalog = page.getByTestId('recipe-list');
