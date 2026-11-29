@@ -12,9 +12,8 @@ lists published versions. See the [release policy](CONTRIBUTING.md#releases) for
 ### Removed
 
 - The example app has left UXor, and `https://xormania.github.io/uxor/demo/` is no longer published. The demo app
-  is now its own application, at [xormania.github.io/uxor-demo-app](https://xormania.github.io/uxor-demo-app/); the
-  kit's site and README link to it. The kit's page layouts and blocks keep their tests, on a layout fixture in the
-  test host.
+  is now its own application with its own site; the kit's site links to it. The kit's page layouts and blocks keep
+  their tests, on a layout fixture in the test host.
 
 ## [0.3.5] - 2026-11-24
 

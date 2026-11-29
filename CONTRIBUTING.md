@@ -31,7 +31,7 @@ that install UXor: those applications keep their own instructions, ownership, re
 | Toolkit contribution | Root `manifest.json` and top-level recipe directories | This guide and [root agent guidance](AGENTS.md); edit recipe sources here |
 | Composer dev package development | Root `composer.json`; implementation in `packages/uxor/` | Root Composer dependencies and tests; packaged instructions and skills are product content for consuming applications |
 | Project documentation website | `website/` | Builds release guides, recipe pages, portable Markdown and discovery files from the kit and Composer package sources. See [Docs](#docs). |
-| Toolkit test host | `demo/` | [Local Docker setup](#setup) and [demo guidance](demo/AGENTS.md). Pages uses its exported recipe previews at `/preview/`. The host also runs the local lab, layout and form fixtures. The public demo app is a separate project, https://xormania.github.io/uxor-demo-app/. |
+| Toolkit test host | `demo/` | [Local Docker setup](#setup) and [demo guidance](demo/AGENTS.md). Pages uses its exported recipe previews at `/preview/`. The host also runs the local lab, layout and form fixtures. The public demo app is a separate project, linked from the kit's site. |
 | Package consumer fixture | `packages/uxor/dev/app/` | [Fixture guide](packages/uxor/dev/README.md); independent Composer application, runner and browser suite; installs the package and recipes through consumer workflows |
 | Application using UXor | The application's own root | [FOR-AGENTS.md](FOR-AGENTS.md) for kit use; the installed package's instructions and skills for its tools; the application owner's governance and runtime |
 
@@ -654,7 +654,7 @@ python3 -m http.server 8001 --bind 127.0.0.1 --directory _site
 ```
 
 Open `http://127.0.0.1:8001/uxor/` for the documentation; its recipe pages embed the previews. The public demo app
-is a separate project, https://xormania.github.io/uxor-demo-app/.
+is a separate project, linked from the kit's site.
 Run the [Symfony host](#setup)
 to exercise features that need a Symfony server.
 
@@ -951,6 +951,6 @@ Release exists, run `pages.yml` by hand on `main`: it rebuilds the latest releas
 full re-run finds the release done and skips the gallery). Only tagged releases reach the public website. From that tag the workflow runs
 `tools/build-static.sh <dir> --base-path=/<repository> --release-from-tags --branch=main`.
 The website build publishes the guides, catalog and discovery metadata. The demo export supplies
-the static application and example frames. Both use the release's version, commit and public base path.
+the recipe preview pages and their compiled assets. Both use the release's version, commit and public base path.
 Documentation corrections reach Pages through an ordinary release. Locally, delete
 `demo/public/assets/` after building the runtime export to resume serving development assets.
