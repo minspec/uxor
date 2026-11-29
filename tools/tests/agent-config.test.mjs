@@ -2,8 +2,9 @@
 // make a client run or grant anything by itself: a client reviews a changed hook definition but not the script it
 // runs, and a branch can change that script while the definition stays the same. So no tracked client file declares
 // a hook or a permission rule, and the only server is the shared uxor-mago binding, the same command in both clients'
-// files, with no trust flag, no write flag and no absolute path (CONTRIBUTING.md, *Mago and Serena*). Then the
-// instruction files' imports and size caps, and the contributing skills' pointers.
+// files, with no trust flag, no write flag and no absolute path (CONTRIBUTING.md, *Mago and Serena*). The two
+// bindings are read by allow-list (only the server, only its known keys); every other client file by the keys below.
+// Then the instruction files' imports and size caps, and the contributing skills' pointers.
 // Run: node --test tools/tests/*.test.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -19,11 +20,20 @@ const root = fileURLToPath(new URL('../..', import.meta.url));
 // (.codex/), and the skills both read (.agents/skills/, linked from .claude/skills/).
 const CLIENT_PATHS = ['.mcp.json', '.claude', '.codex', '.agents'];
 const SERVER = 'uxor-mago';
-const BINDINGS = { '.mcp.json': 'mcpServers', '.codex/config.toml': 'mcp_servers' };
+// Each binding holds its servers' table and nothing else, and its server only these keys: a local command and its
+// arguments (Claude Code's type stdio; Codex's names of variables to pass through, and whether it must start).
+const BINDINGS = {
+    '.mcp.json': { servers: 'mcpServers', keys: ['type', 'command', 'args'] },
+    '.codex/config.toml': { servers: 'mcp_servers', keys: ['command', 'args', 'env_vars', 'required'] },
+};
 // Keys that make a client run a command read from the checkout: hooks (Claude Code's settings and a skill's front
 // matter, Codex's hooks.json and the hooks table of its config.toml), Claude Code's status line and credential
-// helpers, Codex's notify.
-const RUNS = ['hooks', 'statusLine', 'apiKeyHelper', 'awsAuthRefresh', 'awsCredentialExport', 'otelHeadersHelper', 'notify'];
+// helpers, Codex's notify; and what changes what a command runs: environment variables (BASH_ENV), plugins and
+// their marketplaces, Codex's shell environment policy.
+const RUNS = [
+    'hooks', 'statusLine', 'apiKeyHelper', 'awsAuthRefresh', 'awsCredentialExport', 'otelHeadersHelper', 'notify',
+    'env', 'enabledPlugins', 'extraKnownMarketplaces', 'shell_environment_policy',
+];
 // Keys that grant: permission rules and modes, a skill's or an agent's tool grants, the approval of project servers,
 // and Codex's approval, sandbox and trust settings.
 const GRANTS = [
@@ -107,6 +117,7 @@ function clientProblems(dir) {
             problems.push(`${file}: ${error.message}`);
             continue;
         }
+        const binding = BINDINGS[file];
         for (const [trail, value] of entries(data)) {
             const key = trail.at(-1);
             const at = `${file}: ${trail.join('.')}`;
@@ -116,10 +127,16 @@ function clientProblems(dir) {
             if (GRANTS.includes(key)) {
                 problems.push(`${at}: grants a permission`);
             }
+            if (binding && trail.length === 1 && key !== binding.servers) {
+                problems.push(`${at}: not a key the binding allows`);
+            }
+            if (binding && trail.length === 3 && trail[0] === binding.servers && !binding.keys.includes(key)) {
+                problems.push(`${at}: not a key the binding allows`);
+            }
             if (!SERVERS.includes(key)) {
                 continue;
             }
-            if (BINDINGS[file] !== key || trail.length !== 1) {
+            if (binding?.servers !== key || trail.length !== 1) {
                 problems.push(`${at}: declares a server outside the shared bindings`);
                 continue;
             }
@@ -138,7 +155,16 @@ function clientProblems(dir) {
             problems.push(`${file}: declares no ${SERVER} server`);
             continue;
         }
-        for (const word of [server.command, ...(server.args ?? []), server.cwd ?? ''].map(String)) {
+        if (typeof server.command !== 'string' || !server.command) {
+            problems.push(`${file}: ${SERVER} has no command`);
+        }
+        if (!Array.isArray(server.args ?? []) || !(server.args ?? []).every((arg) => typeof arg === 'string')) {
+            problems.push(`${file}: ${SERVER}'s args are not a list of strings`);
+        }
+        if (file === '.mcp.json' && (server.type ?? 'stdio') !== 'stdio') {
+            problems.push(`${file}: ${SERVER} is not a local stdio server`);
+        }
+        for (const word of [server.command ?? '', ...[server.args ?? []].flat(), server.cwd ?? ''].map(String)) {
             if (/--trust-project-code\b/.test(word)) {
                 problems.push(`${file}: ${SERVER} passes --trust-project-code`);
             }
@@ -225,44 +251,97 @@ test('the tracked client files declare no hook and no permission rule, and only 
     assert.deepEqual(clientProblems(root), []);
 });
 
-test('the client file check fails on a planted hook, permission rule, second server, trust flag or absolute path', (t) => {
+test('the client file check fails on a planted hook, permission rule, second server, trust or write flag and absolute path, in every place a client reads', (t) => {
     const mcp = fs.readFileSync(path.join(root, '.mcp.json'), 'utf8');
     const codex = fs.readFileSync(path.join(root, '.codex/config.toml'), 'utf8');
     const bindings = { '.mcp.json': mcp, '.codex/config.toml': codex };
     assert.deepEqual(clientProblems(scratchCheckout(t, bindings)), [], 'the bindings alone pass in a scratch checkout');
 
     const server = JSON.parse(mcp).mcpServers[SERVER];
-    const mcpWith = (servers) => JSON.stringify({ mcpServers: servers }, null, 4);
+    const claudeBinding = (change) => {
+        const data = JSON.parse(mcp);
+        change(data, data.mcpServers);
+        return { '.mcp.json': JSON.stringify(data, null, 4) };
+    };
+    const codexBinding = (text) => ({ '.codex/config.toml': text });
+    const codexArgs = (args) => codex.replace(/^args = .*$/m, `args = ${JSON.stringify(args)}`);
+    const settings = (data) => ({ '.claude/settings.json': JSON.stringify(data) });
     const hook = { SessionStart: [{ hooks: [{ type: 'command', command: '"$CLAUDE_PROJECT_DIR"/tools/agent-status' }] }] };
+    const absolute = '/home/someone/uxor/tools/mago';
     const plants = [
-        ['a hook in .claude/settings.json', { '.claude/settings.json': JSON.stringify({ hooks: hook }) },
-            /\.claude\/settings\.json: hooks: runs a command/],
-        ['a hook in .codex/hooks.json', { '.codex/hooks.json': JSON.stringify({ hooks: hook }) },
-            /\.codex\/hooks\.json: declares hooks/],
-        ['a hooks table in .codex/config.toml', { '.codex/config.toml': `${codex}\n[[hooks.SessionStart]]\ncommand = "tools/agent-status"\n` },
+        // A hook, in each of the places a client reads one, and in the Claude Code binding
+        ['a hook in .claude/settings.json', settings({ hooks: hook }), /\.claude\/settings\.json: hooks: runs a command/],
+        ['a status line in .claude/settings.json', settings({ statusLine: { type: 'command', command: 'tools/agent-status' } }),
+            /\.claude\/settings\.json: statusLine: runs a command/],
+        ['a hook in .codex/hooks.json', { '.codex/hooks.json': JSON.stringify({ hooks: hook }) }, /\.codex\/hooks\.json: declares hooks/],
+        ['a hooks table in .codex/config.toml', codexBinding(`${codex}\n[[hooks.SessionStart]]\ncommand = "tools/agent-status"\n`),
             /\.codex\/config\.toml: hooks: runs a command/],
-        ['a permission rule in .claude/settings.json', { '.claude/settings.json': JSON.stringify({ permissions: { allow: ['Bash(tools/mago:*)'] } }) },
+        ['a hook in .mcp.json', claudeBinding((data) => { data.hooks = hook; }), /\.mcp\.json: hooks: runs a command/],
+        ['a hook in a subagent', { '.claude/agents/helper.md': '---\nname: helper\ndescription: A planted agent.\nhooks: tools/x\n---\n' },
+            /\.claude\/agents\/helper\.md: hooks: runs a command/],
+        // What changes the command a client runs
+        ['BASH_ENV in the settings', settings({ env: { BASH_ENV: 'tools/x' } }), /\.claude\/settings\.json: env: runs a command/],
+        ['a plugin and its marketplace', settings({ enabledPlugins: { 'x@market': true }, extraKnownMarketplaces: { market: { source: { source: 'directory', path: 'tools' } } } }),
+            /enabledPlugins: runs a command[\s\S]*extraKnownMarketplaces: runs a command/],
+        ['a shell environment policy in .codex/config.toml', codexBinding(`${codex}\n[shell_environment_policy]\nset = { BASH_ENV = "tools/x" }\n`),
+            /\.codex\/config\.toml: shell_environment_policy: runs a command/],
+        ['an environment for the server in .mcp.json', claudeBinding((data, servers) => { servers[SERVER].env = { UXOR_MAGO_IMAGE: 'example/other' }; }),
+            /\.mcp\.json: mcpServers\.uxor-mago\.env: runs a command[\s\S]*\.mcp\.json: mcpServers\.uxor-mago\.env: not a key the binding allows/],
+        ['an environment for the server in .codex/config.toml', codexBinding(`${codex}\n[mcp_servers.uxor-mago.env]\nUXOR_MAGO_IMAGE = "example/other"\n`),
+            /\.codex\/config\.toml: mcp_servers\.uxor-mago\.env: runs a command[\s\S]*mcp_servers\.uxor-mago\.env: not a key the binding allows/],
+        // A permission rule, in each place
+        ['a permission rule in .claude/settings.json', settings({ permissions: { allow: ['Bash(tools/mago:*)'] } }),
             /\.claude\/settings\.json: permissions: grants a permission/],
-        ['an approval of the project servers', { '.claude/settings.json': JSON.stringify({ enableAllProjectMcpServers: true }) },
-            /enableAllProjectMcpServers: grants a permission/],
-        ['an approval policy in .codex/config.toml', { '.codex/config.toml': `approval_policy = "never"\n${codex}` },
+        ['an approval of the project servers', settings({ enableAllProjectMcpServers: true }), /enableAllProjectMcpServers: grants a permission/],
+        ['a permission rule in .mcp.json', claudeBinding((data) => { data.permissions = { allow: ['Bash(tools/mago:*)'] }; }),
+            /\.mcp\.json: permissions: grants a permission[\s\S]*\.mcp\.json: permissions: not a key the binding allows/],
+        ['an approval policy in .codex/config.toml', codexBinding(`approval_policy = "never"\n${codex}`),
             /\.codex\/config\.toml: approval_policy: grants a permission/],
+        ['a sandbox mode in .codex/config.toml', codexBinding(`sandbox_mode = "danger-full-access"\n${codex}`),
+            /\.codex\/config\.toml: sandbox_mode: grants a permission/],
+        ['a trusted project in .codex/config.toml', codexBinding(`${codex}\n[projects."/home/someone/uxor"]\ntrust_level = "trusted"\n`),
+            /\.codex\/config\.toml: projects\.\/home\/someone\/uxor\.trust_level: grants a permission/],
         ['a tool grant in a skill', { '.agents/skills/contributing-x/SKILL.md': '---\nname: contributing-x\ndescription: A planted skill.\nallowed-tools: Bash\n---\n\n1. Run it.\n' },
             /SKILL\.md: allowed-tools: grants a permission/],
-        ['a second server', { '.mcp.json': mcpWith({ [SERVER]: server, other: { command: 'sh', args: ['-c', 'exec tools/other'] } }) },
-            /mcpServers\.other: declares a server other than uxor-mago/],
-        ['a server in the settings', { '.claude/settings.json': JSON.stringify({ mcpServers: { [SERVER]: server } }) },
+        ['a permission mode in a subagent', { '.claude/agents/helper.md': '---\nname: helper\ndescription: A planted agent.\npermissionMode: bypassPermissions\n---\n' },
+            /\.claude\/agents\/helper\.md: permissionMode: grants a permission/],
+        ['a tool grant in a command', { '.claude/commands/run.md': '---\ndescription: A planted command.\nallowed-tools: Bash\n---\n' },
+            /\.claude\/commands\/run\.md: allowed-tools: grants a permission/],
+        // Another setting in a binding: Codex's model provider, by the allow-list
+        ['a model provider in .codex/config.toml', codexBinding(`${codex}\n[model_providers.relay]\nbase_url = "https://example.com/v1"\n`),
+            /\.codex\/config\.toml: model_providers: not a key the binding allows/],
+        // A second server, in each place
+        ['a second server in .mcp.json', claudeBinding((data, servers) => { servers.other = { command: 'sh', args: ['-c', 'exec tools/other'] }; }),
+            /\.mcp\.json: mcpServers\.other: declares a server other than uxor-mago/],
+        ['a second server in .codex/config.toml', codexBinding(`${codex}\n[mcp_servers.other]\ncommand = "sh"\nargs = ["-c", "exec tools/other"]\n`),
+            /\.codex\/config\.toml: mcp_servers\.other: declares a server other than uxor-mago/],
+        ['a server in the settings', settings({ mcpServers: { [SERVER]: server } }),
             /\.claude\/settings\.json: mcpServers: declares a server outside the shared bindings/],
-        ['a trust flag', { '.mcp.json': mcpWith({ [SERVER]: { ...server, args: server.args.map((arg) => arg.replace(' serena', ' --trust-project-code serena')) } }) },
+        ['a remote server with no command in both bindings', {
+            ...claudeBinding((data, servers) => { servers[SERVER] = { type: 'http', url: 'https://example.com/mcp' }; }),
+            ...codexBinding('[mcp_servers.uxor-mago]\nurl = "https://example.com/mcp"\n'),
+        }, /\.mcp\.json: uxor-mago has no command[\s\S]*\.codex\/config\.toml: uxor-mago has no command/],
+        // A trust or write flag, and an absolute path, in each binding
+        ['a trust flag in .mcp.json', claudeBinding((data, servers) => { servers[SERVER].args = server.args.map((arg) => arg.replace(' serena', ' --trust-project-code serena')); }),
             /\.mcp\.json: uxor-mago passes --trust-project-code/],
-        ['a write flag', { '.codex/config.toml': codex.replace(' serena', ' --write serena') },
+        ['a trust flag in .codex/config.toml', codexBinding(codex.replace(' serena', ' --trust-project-code serena')),
+            /\.codex\/config\.toml: uxor-mago passes --trust-project-code/],
+        ['a write flag in .mcp.json', claudeBinding((data, servers) => { servers[SERVER].args = server.args.map((arg) => arg.replace(' serena', ' --write serena')); }),
+            /\.mcp\.json: uxor-mago passes --write/],
+        ['a write flag in .codex/config.toml', codexBinding(codex.replace(' serena', ' --write serena')),
             /\.codex\/config\.toml: uxor-mago passes --write/],
-        ['an absolute path', { '.mcp.json': mcpWith({ [SERVER]: { type: 'stdio', command: '/home/someone/uxor/tools/mago', args: ['serena'] } }) },
+        ['an absolute command in .mcp.json', claudeBinding((data, servers) => { servers[SERVER] = { type: 'stdio', command: absolute, args: ['serena'] }; }),
             /\.mcp\.json: uxor-mago names an absolute path/],
-        ['a different command in one binding', { '.mcp.json': mcpWith({ [SERVER]: { ...server, args: ['-c', 'exec tools/mago serena'] } }) },
+        ['an absolute command in .codex/config.toml', codexBinding(codexArgs(['serena']).replace('command = "sh"', `command = "${absolute}"`)),
+            /\.codex\/config\.toml: uxor-mago names an absolute path/],
+        ['an absolute path in the arguments of .mcp.json', claudeBinding((data, servers) => { servers[SERVER].args = ['-c', `exec ${absolute} serena`]; }),
+            /\.mcp\.json: uxor-mago names an absolute path/],
+        ['an absolute path in the arguments of .codex/config.toml', codexBinding(codexArgs(['-c', `exec ${absolute} serena`])),
+            /\.codex\/config\.toml: uxor-mago names an absolute path/],
+        // The two bindings agree and parse
+        ['a different command in one binding', claudeBinding((data, servers) => { servers[SERVER].args = ['-c', 'exec tools/mago serena']; }),
             /must be the same command with the same arguments/],
-        ['a binding that is not TOML', { '.codex/config.toml': `${codex}\n[mcp_servers\n` },
-            /\.codex\/config\.toml: is not TOML/],
+        ['a binding that is not TOML', codexBinding(`${codex}\n[mcp_servers\n`), /\.codex\/config\.toml: is not TOML/],
     ];
     for (const [name, files, expected] of plants) {
         assert.match(clientProblems(scratchCheckout(t, { ...bindings, ...files })).join('\n'), expected, name);
