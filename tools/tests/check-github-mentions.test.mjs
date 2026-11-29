@@ -220,6 +220,50 @@ test('the commit-msg hook passes a footer that credits a person, whatever produc
     }
 });
 
+// The owner's four agent clients, each by product name in a trailer (at a person's address, so the name is what refuses
+// it) and in a "Generated with" footer. Two of them write no credit by default: a credit a person or an agent adds is
+// refused all the same. A person named with one of their words passes.
+const OTHER_CLIENT_CREDITS = ['Claude', 'Codex', 'Grok', 'Antigravity'].flatMap((product) => [
+    `Co-authored-by: ${product} <${product.toLowerCase()}@example.org>`,
+    `Generated with ${product}`,
+]);
+const OTHER_CLIENT_PEOPLE = [
+    'Co-authored-by: Grok Hansen <grok.hansen@example.org>',
+    'Written by Grok Hansen',
+    'Co-authored-by: Dana Reyes <dana@antigravity.example.org>',
+];
+
+test('refuses a credit naming each of the four agent clients, and passes a person named with their words', (t) => {
+    const dir = scratch(t, 'other-clients-');
+    const refused = messages(dir, OTHER_CLIENT_CREDITS.map(credited));
+    const run = spawnSync(process.execPath, [tool, ...refused], { encoding: 'utf8' });
+    assert.equal(run.status, 1, run.stderr);
+    for (const [index, file] of refused.entries()) {
+        assert.match(run.stderr, new RegExp(`^${escaped(file)}:5:\\d+: .*attribution`, 'mi'), OTHER_CLIENT_CREDITS[index]);
+    }
+    const people = spawnSync(process.execPath, [tool, ...OTHER_CLIENT_PEOPLE.map((line, index) => {
+        const file = path.join(dir, `person${index}`);
+        fs.writeFileSync(file, credited(line));
+        return file;
+    })], { encoding: 'utf8' });
+    assert.equal(people.status, 0, people.stderr);
+});
+
+test('the commit-msg hook refuses a credit naming each of the four agent clients, and passes a person named with their words', (t) => {
+    const dir = scratch(t, 'other-clients-');
+    for (const [index, file] of messages(dir, OTHER_CLIENT_CREDITS.map(credited)).entries()) {
+        const run = spawnSync('sh', [hook, file], { encoding: 'utf8' });
+        assert.equal(run.status, 1, OTHER_CLIENT_CREDITS[index]);
+        assert.match(run.stderr, /^commit message:5:\d+: .*attribution/mi, OTHER_CLIENT_CREDITS[index]);
+    }
+    for (const line of OTHER_CLIENT_PEOPLE) {
+        const file = path.join(dir, 'person');
+        fs.writeFileSync(file, credited(line));
+        const run = spawnSync('sh', [hook, file], { encoding: 'utf8' });
+        assert.equal(run.status, 0, `${line}\n${run.stderr}`);
+    }
+});
+
 // A footer is read in a message's last paragraph only: body prose that happens to begin with "made with" and a
 // product's word passes, and a footer in the last paragraph is refused, before git's comment template too.
 const BODY_PROSE = 'fix(table): keep the resize handle visible\n\nThe column handle keeps its pointer while dragging, because it is\n'

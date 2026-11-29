@@ -465,13 +465,41 @@ test('the root holds exactly the reviewed dot-entries, so no client folder arriv
     assert.deepEqual(rootDotEntries(root), [...ROOT_DOT_ENTRIES].sort());
 
     const unreviewed = (dir) => rootDotEntries(dir).filter((entry) => !ROOT_DOT_ENTRIES.includes(entry));
+    // what agent clients load from a project, when tracked: each fails until reviewed
     for (const [file, entry] of [
+        ['.grok/hooks/session.json', '.grok'],
         ['.grok/config.toml', '.grok'],
-        ['.agy/settings.json', '.agy'],
         ['.cursor/hooks.json', '.cursor'],
+        ['.cursor/mcp.json', '.cursor'],
         ['.gemini/settings.json', '.gemini'],
     ]) {
         assert.deepEqual(unreviewed(scratchCheckout(t, { [file]: '{}\n' })), [entry], `a planted ${file}`);
+    }
+});
+
+// `.agents/` is a reviewed entry, and a client also reads its own files there (hooks, rules and workflows beside the
+// skills): it holds the contributing skills and nothing else, so no instruction or hook arrives there unreviewed.
+function agentsFolderProblems(dir) {
+    return tracked(dir, ['.agents'])
+        .filter((file) => !/^\.agents\/skills\/contributing-[^/]+\/SKILL\.md$/.test(file))
+        .map((file) => `${file}: not a contributing skill`);
+}
+
+test('.agents/ holds the contributing skills and nothing else', (t) => {
+    assert.deepEqual(agentsFolderProblems(root), []);
+
+    const skill = { '.agents/skills/contributing-x/SKILL.md': '---\nname: contributing-x\ndescription: A planted skill.\n---\n' };
+    assert.deepEqual(agentsFolderProblems(scratchCheckout(t, skill)), [], 'a contributing skill alone passes');
+    for (const file of [
+        '.agents/hooks.json',
+        '.agents/rules/x.md',
+        '.agents/workflows/x.md',
+        '.agents/config.toml',
+        '.agents/skills/hooks.json',
+        '.agents/skills/contributing-x/notes.md',
+        '.agents/skills/other/SKILL.md',
+    ]) {
+        assert.deepEqual(agentsFolderProblems(scratchCheckout(t, { ...skill, [file]: '{}\n' })), [`${file}: not a contributing skill`], `a planted ${file}`);
     }
 });
 
