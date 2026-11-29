@@ -80,5 +80,15 @@
     "/lab/section-nav",
     "/lab/section-nav/integrations",
     "/lab/value-matrix",
-    "/lab/live-values"
+    "/lab/live-values",
+    "/lab/layouts/app",
+    "/lab/layouts/app/two",
+    "/lab/layouts/settings/profile",
+    "/lab/layouts/settings/two",
+    "/lab/layouts/settings/three",
+    "/lab/layouts/auth/login",
+    "/lab/layouts/auth/signup",
+    "/lab/layouts/auth/forgot-password",
+    "/lab/layouts/blank",
+    "/lab/layouts/error"
 ]
