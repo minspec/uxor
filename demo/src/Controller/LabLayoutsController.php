@@ -29,12 +29,6 @@ final class LabLayoutsController extends AbstractController
         return $this->render('lab/layouts/app.html.twig');
     }
 
-    #[Route('/app/two', name: 'app_lab_layouts_app_two', methods: ['GET'])]
-    public function appTwo(): Response
-    {
-        return $this->render('lab/layouts/app_two.html.twig');
-    }
-
     #[Route('/settings/profile', name: 'app_lab_layouts_settings_profile', methods: ['GET', 'POST'], options: ['uxor_csrf' => 'symfony-form'])]
     public function settingsProfile(Request $request): Response
     {
