@@ -9,6 +9,7 @@
 # their name or address, nor by their employer's domain; one recorded by a single product word alone is.
 # One entry per line: product, vendor, qualifier or address, then its value; case does not matter.
 product aider
+product antigravity
 product chatgpt
 product claude
 product codeium
@@ -18,6 +19,7 @@ product copilot
 product cursor
 product devin
 product gemini
+product grok
 product tabnine
 product windsurf
 vendor amazon
@@ -25,6 +27,7 @@ vendor anthropic
 vendor github
 vendor google
 vendor openai
+vendor xai
 qualifier agent
 qualifier bot
 qualifier cli

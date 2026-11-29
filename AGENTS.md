@@ -7,8 +7,10 @@ you are working on. UXor's contribution and publication policies do not govern a
 
 ## Start here
 
-1. Run `tools/agent-status` at the start of a session and read what it prints; it changes nothing. If Serena is not
-   among your tools, say so first, as the Serena rule below says.
+1. Run `~/.local/libexec/uxor-agent-status`, the contributor's reviewed copy of the status script, at the start of a
+   session and read what it prints; it changes nothing. If that copy is not installed, tell the contributor and carry
+   on: never run the checkout's `tools/agent-status`, which is whatever the checked-out branch holds. If Serena is
+   not among your tools, say so first, as the Serena rule below says.
 2. Work only in the checkout you were started in. Leave other checkouts and worktrees alone: they share one stash,
    and their servers are not yours to stop.
 3. CI coverage is staged on purpose: lighter while work is in progress, fuller toward a release
@@ -19,7 +21,8 @@ you are working on. UXor's contribution and publication policies do not govern a
 5. On GitHub, never approve or merge your own change, and leave marking a pull request ready to a person.
 6. For a procedure, use the `contributing-*` skills: running checks, writing the test first, committing, changing a
    recipe or route, and preparing a release. When you hand work to a subagent, give it the rules that apply and name
-   the skill to use; a search or planning worker has not read this file.
+   the skill to use; a search or planning worker has not read this file. The skills are plain files in
+   `.agents/skills/`, one folder each; if your client does not list them, read the one that fits.
 
 ## Scope and architecture
 
