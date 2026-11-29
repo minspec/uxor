@@ -248,6 +248,53 @@ test('the commit-msg hook reads a footer in the last paragraph only, before git\
     }
 });
 
+// A trailer block may end the message: then the footer is read in the paragraph before it as well. A footer is the
+// first line with letters in its paragraph, so a rule line such as "---" above it is skipped, and body prose whose
+// continuation line begins with a credit phrase passes. Paragraphs are split on blank lines with either line ending.
+const FOOTER_LINE = 'Generated with [Cursor](https://example.org/placeholder)';
+const BEFORE_TRAILERS = [
+    ['a footer, then a co-author trailer', `fix(tools): keep the summary short\n\nThe body explains why.\n\n${FOOTER_LINE}\n\nCo-authored-by: Jane Roe <jane@example.com>\n`, 5],
+    ['a footer, then a sign-off', `fix(tools): keep the summary short\n\nThe body explains why.\n\n${FOOTER_LINE}\n\nSigned-off-by: Jane Roe <jane@example.com>\n`, 5],
+    ['a rule line and a footer, then a trailer block', `fix(tools): keep the summary short\n\nThe body explains why.\n\n---\n_${FOOTER_LINE}_\n\nCo-authored-by: Jane Roe <jane@example.com>\nSigned-off-by: Jane Roe <jane@example.com>\n`, 6],
+    ['a rule line and a footer, last', `fix(tools): keep the summary short\n\nThe body explains why.\n\n---\n_${FOOTER_LINE}_\n`, 6],
+    ['a footer, then a co-author trailer, with CRLF', `fix(tools): keep the summary short\n\nThe body explains why.\n\n${FOOTER_LINE}\n\nCo-authored-by: Jane Roe <jane@example.com>\n`.replaceAll('\n', '\r\n'), 5],
+    ['a footer last, with CRLF', LAST_FOOTER.replaceAll('\n', '\r\n'), 6],
+];
+const PROSE_BEFORE_TRAILERS = [
+    ['body prose, then a trailer block', BODY_PROSE.replace('Signed-off-by: A Person <a.person@example.com>\n', 'Co-authored-by: Jane Roe <jane@example.com>\nSigned-off-by: A Person <a.person@example.com>\n')],
+    ['body prose, then a sign-off, with CRLF', BODY_PROSE.replaceAll('\n', '\r\n')],
+    ['body prose as the last paragraph, no trailer', BODY_PROSE.replace('\n\nSigned-off-by: A Person <a.person@example.com>\n', '\n')],
+];
+
+test('reads a footer before a closing trailer block too, after a rule line, with either line ending; body prose still passes', (t) => {
+    const files = messages(scratch(t, 'paragraphs-'), BEFORE_TRAILERS.map(([, text]) => text));
+    for (const [index, [name, , line]] of BEFORE_TRAILERS.entries()) {
+        const run = spawnSync(process.execPath, [tool, files[index]], { encoding: 'utf8' });
+        assert.equal(run.status, 1, `${name}: ${run.stderr}`);
+        assert.match(run.stderr, new RegExp(`:${line}:\\d+: [^\\n]*attribution`, 'i'), name);
+    }
+    for (const [name, text] of PROSE_BEFORE_TRAILERS) {
+        const run = spawnSync(process.execPath, [tool, '--surface', 'pull-request-description'], { input: text, encoding: 'utf8' });
+        assert.equal(run.status, 0, `${name}: ${run.stderr}`);
+    }
+    const crlf = spawnSync(process.execPath, [tool, '--surface', 'pull-request-description'], { input: BEFORE_TRAILERS[5][1], encoding: 'utf8' });
+    assert.equal(crlf.status, 1, `a description with CRLF and a footer last: ${crlf.stderr}`);
+});
+
+test('the commit-msg hook reads a footer before a closing trailer block too, after a rule line, with either line ending; body prose still passes', (t) => {
+    const dir = scratch(t, 'paragraphs-');
+    const files = messages(dir, [...BEFORE_TRAILERS.map(([, text]) => text), ...PROSE_BEFORE_TRAILERS.map(([, text]) => text)]);
+    for (const [index, [name, , line]] of BEFORE_TRAILERS.entries()) {
+        const run = spawnSync('sh', [hook, files[index]], { encoding: 'utf8' });
+        assert.equal(run.status, 1, `${name}: ${run.stderr}`);
+        assert.match(run.stderr, new RegExp(`^commit message:${line}:\\d+: [^\\n]*attribution`, 'mi'), name);
+    }
+    for (const [index, [name]] of PROSE_BEFORE_TRAILERS.entries()) {
+        const run = spawnSync('sh', [hook, files[BEFORE_TRAILERS.length + index]], { encoding: 'utf8' });
+        assert.equal(run.status, 0, `${name}: ${run.stderr}`);
+    }
+});
+
 // Bots that are not AI assistants: a bot's GitHub no-reply address is refused only when the bot's name is a listed
 // product, so a dependency or workflow bot and Dependabot's sign-off pass
 const NOT_AI_BOTS = [
