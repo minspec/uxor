@@ -1435,8 +1435,16 @@ Chromium: the tests failing on each fault, the same before (the specs of `dev`) 
 | `dropdown-close-leak`: closing keeps the outside click listener | the listener tracker's two views (`trackCounts`, `trackGlobalListeners`) | 4 of 27: counts "dropdown: opening and closing…", lab.overlays 3 |
 | `modal-not-modal`: the modal opens with `show()` | `dialogState` | 3 of 13: lab.live-modal 1, lab.turbo-restore 2; lab.value-matrix "a modal left open" 10 of 10 |
 | `drawer-not-modal`: a modal drawer opens with `show()` | `dialogState` | 3 of 14: lab.live-drawer 1, lab.turbo-restore 2 |
-| `theme-after-first-paint`: the layouts set the theme on `DOMContentLoaded` | `recordDarkAtFirstBody` | 7 of 67: csp 1, theme-toggle 6 |
+| `theme-after-first-paint`: the layouts set the theme on `DOMContentLoaded` | `recordDarkAtFirstBody` | 8 of 38: csp 2, theme-toggle 6 |
 | `lab-link-full-load`: the Main navigation's Lab link loads in full | `markDocument` | 14 of 36: smoke 7, theme-toggle 7 |
+| `sidebar-not-permanent`: the app layout's sidebar is replaced on each Turbo visit | the layout fixture's twin | 2 of 2: lab.side-nav 2 |
+| `toast-region-not-permanent`: the toast region is replaced on each Turbo visit | the layout fixture's twin | 2 of 2: lab.layouts 1, and the example app's test |
+| `importmap-not-reload-tracked`: the layouts track the importmap as `dynamic`, not `reload` | the layout fixture's twin | 2 of 2: lab.layouts 1, and the example app's test |
+
+The last three rows, and the theme row's count, prove the layout fixture's tests (`/lab/layouts`): each fault
+fails a test of the example app and its twin on the fixture alike. They run in both projects that hold those tests.
+Removing the importmap's `data-turbo-track` instead of changing it fails nothing: UX Turbo's bundle sets the same
+`reload` on every importmap.
 
 Not proven by a fault yet: the `dropzone:change` counts of dropzone and lab.dropzone (`countEvents`: the event is UX
 Dropzone's, no kit edit doubles it), the files of forms and csp (`png`), the frame reloads and Streams of lab.chart,
