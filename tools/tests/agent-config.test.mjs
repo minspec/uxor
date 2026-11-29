@@ -451,3 +451,62 @@ test('each contributing skill has a name and a description, stays short, is link
     }
     assert.deepEqual(problems, []);
 });
+
+// AGENTS.md is the standard every agent client follows: what a contributing agent needs is reachable from it alone,
+// and no client gets a folder or a file of its own unreviewed. The root's tracked dot-entries are an allow-list (it
+// names no client: a new client's folder fails until someone reviews it, and the per-file checks above then apply).
+const ROOT_DOT_ENTRIES = ['.agents', '.claude', '.codex', '.editorconfig', '.gitattributes', '.github', '.gitignore', '.mcp.json'];
+
+function rootDotEntries(dir) {
+    return [...new Set(tracked(dir, ['.']).map((file) => file.split('/')[0]).filter((entry) => entry.startsWith('.')))].sort();
+}
+
+test('the root holds exactly the reviewed dot-entries, so no client folder arrives unreviewed', (t) => {
+    assert.deepEqual(rootDotEntries(root), [...ROOT_DOT_ENTRIES].sort());
+
+    const unreviewed = (dir) => rootDotEntries(dir).filter((entry) => !ROOT_DOT_ENTRIES.includes(entry));
+    for (const [file, entry] of [
+        ['.grok/config.toml', '.grok'],
+        ['.agy/settings.json', '.agy'],
+        ['.cursor/hooks.json', '.cursor'],
+        ['.gemini/settings.json', '.gemini'],
+    ]) {
+        assert.deepEqual(unreviewed(scratchCheckout(t, { [file]: '{}\n' })), [entry], `a planted ${file}`);
+    }
+});
+
+test('AGENTS.md names the folder of the contributing skills, and each skill there is a plain file', () => {
+    const skills = tracked(root, ['*/contributing-*/SKILL.md']);
+    assert.ok(skills.length > 0, 'contributing skills are tracked');
+    const folders = [...new Set(skills.map((file) => path.dirname(path.dirname(file))))];
+    assert.equal(folders.length, 1, `the contributing skills live in one folder: ${folders.join(', ')}`);
+    const [folder] = folders;
+    for (const file of skills) {
+        const full = path.join(root, file);
+        assert.ok(fs.lstatSync(full).isFile() && fs.realpathSync(full) === full, `${file} is a plain file`);
+    }
+
+    // the paths AGENTS.md writes: code spans and link targets, without a leading ./ or a trailing /
+    const text = fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf8');
+    const named = [...text.matchAll(/`([^`\n]+)`/g), ...text.matchAll(/\]\(([^)\s#]+)/g)]
+        .map(([, written]) => written.replace(/^\.\//, '').replace(/\/+$/, ''));
+    assert.ok(named.includes(folder) && fs.statSync(path.join(root, folder)).isDirectory(), `AGENTS.md names ${folder}/, the folder of the contributing skills`);
+});
+
+test('no product word of the AI list appears in AGENTS.md, tools/agent-status or a contributing skill', () => {
+    const products = fs.readFileSync(path.join(root, '.github/ai-credits'), 'utf8').split(/\r?\n/)
+        .map((line) => line.trim().match(/^product\s+(.+)$/)?.[1]).filter(Boolean);
+    assert.ok(products.length > 0, '.github/ai-credits lists products');
+    const files = ['AGENTS.md', 'tools/agent-status', ...tracked(root, ['.agents/skills']).filter((file) => file.endsWith('/SKILL.md'))];
+    const found = [];
+    for (const file of files) {
+        const text = fs.readFileSync(path.join(root, file), 'utf8');
+        for (const product of products) {
+            const word = product.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+');
+            if (new RegExp(`(?<![\\p{L}\\p{N}])${word}(?![\\p{L}\\p{N}])`, 'iu').test(text)) {
+                found.push(`${file}: ${product}`);
+            }
+        }
+    }
+    assert.deepEqual(found, []);
+});
