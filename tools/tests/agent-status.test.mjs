@@ -7,7 +7,7 @@
 // branch and whether it is a linked worktree; the Git identity commits will carry; whether the commit hook is
 // installed; whether Docker answers and the Mago and Serena images are prepared; whether the test host's dependencies
 // are installed; whether a stale demo/public/assets compile is there; which of the ports are taken; and, last, what
-// to ask the maintainer for when the session has no Serena tools. A Docker endpoint off this machine, named by
+// to ask the contributor for when the session has no Serena tools, never to save execution permission oneself. A Docker endpoint off this machine, named by
 // DOCKER_HOST or by the current context, is never asked; a copy of the script run from anywhere in the checkout
 // compares itself with the tracked script correctly.
 // Run: node --test tools/tests/*.test.mjs
@@ -306,8 +306,10 @@ test('tools/agent-status reports on a checkout, starting nothing, changing nothi
         ]) {
             assert.match(out, pattern, `${daemon}: prints ${what}`);
         }
-        assert.match(lines.at(-1) ?? '', /maintainer/i, `${daemon}: ends with what to ask the maintainer for`);
-        assert.match(lines.at(-1) ?? '', /serena/i, `${daemon}: ends with what to ask the maintainer for`);
+        const closing = lines.slice(-2).join('\n'); // the Serena block, last
+        assert.match(closing, /contributor/i, `${daemon}: ends with what to ask the contributor for`);
+        assert.match(closing, /serena/i, `${daemon}: ends with what to ask the contributor for`);
+        assert.match(closing, /(?:do not|never) save execution permission yourself/i, `${daemon}: says not to save execution permission yourself`);
     }
     assert.notEqual(outputs.down, outputs.empty, 'reports whether Docker answers');
     assert.notEqual(outputs.empty, outputs.ready, 'reports whether the Mago and Serena images are prepared');
