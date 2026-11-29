@@ -48,7 +48,6 @@ export const demoAppScreenshots = ['tests', 'e2e', 'examples', 'demo-app-screens
 // made for (lab.layouts.spec.ts). The error page answers 404 on purpose.
 export const layoutPages = {
     app: '/lab/layouts/app',
-    'app-two': '/lab/layouts/app/two',
     'settings-profile': '/lab/layouts/settings/profile',
     'settings-two': '/lab/layouts/settings/two',
     'settings-three': '/lab/layouts/settings/three',
