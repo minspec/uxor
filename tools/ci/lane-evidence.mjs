@@ -19,8 +19,8 @@
  *   finish  record's and verdict's options: record, then verdict (CI result's one step)
  *   require --lane <reusable lane> --repo <o/r> --sha <sha> [--chromium-shards <n>]   (exit 0: a pass that verifies; 1: none)
  *
- * One CI matrix runs Toolkit Chromium (`demo`, CHROMIUM_SHARDS jobs), the example app's Chromium project
- * (`demo-app`, one job), and both suites in Firefox and WebKit (`engines`, three shards per engine or four on its dedicated dispatch).
+ * One CI matrix runs Toolkit Chromium (`demo`, CHROMIUM_SHARDS jobs) and the same suite in Firefox and WebKit
+ * (`engines`, three shards per engine or four on its dedicated dispatch).
  * With ENGINES_ON=daily the engines run
  * on dev's daily run (unless they already passed on its inputs), on main, when a manual run asks for them, and when the
  * release pull request's Release checks finds no pass for its head and starts one; on any other push they are deferred
@@ -40,12 +40,10 @@ import { fileURLToPath } from 'node:url';
 import { inflateRawSync } from 'node:zlib';
 
 /** every lane of ci.yml's Changes job, in its order: the selector's, then the engines, which follow the browser tests */
-export const LANES = ['lint-kit', 'php', 'static-site', 'runtime-export', 'fresh-install', 'contrast', 'demo', 'demo-app', 'workflows', 'package-docs', 'package', 'prod-image', 'engines'];
+export const LANES = ['lint-kit', 'php', 'static-site', 'runtime-export', 'fresh-install', 'contrast', 'demo', 'workflows', 'package-docs', 'package', 'prod-image', 'engines'];
 const TOOLKIT_BROWSER_JOB = 'Toolkit browser verification';
 const CROSS_BROWSER_JOB = 'Cross-browser verification';
-const DEMO_APP_BROWSER_JOB = 'Demo app browser checks';
-const BROWSER_LANE_NAMES = { demo: TOOLKIT_BROWSER_JOB, 'demo-app': DEMO_APP_BROWSER_JOB, engines: CROSS_BROWSER_JOB };
-const DEMO_APP_BROWSER = { name: `${DEMO_APP_BROWSER_JOB} (chromium 1/1)`, count: 1 };
+const BROWSER_LANE_NAMES = { demo: TOOLKIT_BROWSER_JOB, engines: CROSS_BROWSER_JOB };
 
 /**
  * The reusable lanes, their job names in ci.yml and the job count for a full pass. The website and runtime exports
@@ -64,7 +62,7 @@ export const REUSABLE = {
 export const DEFAULT_CHROMIUM_SHARDS = 6;
 /** the browser lanes share one job (`demo` in `needs`): the verdict reads them from the run's jobs */
 const BROWSER_LANES = ['demo', 'engines'];
-const BROWSER_MATRIX_LANES = [...BROWSER_LANES, 'demo-app'];
+const BROWSER_MATRIX_LANES = BROWSER_LANES;
 const ENGINE_BROWSERS = ['firefox', 'webkit'];
 const ENGINE_SHARDS = 3;
 const ENGINE_DISPATCH_SHARDS = 4;
@@ -98,7 +96,7 @@ const NEEDS = { 'fresh-install': ['fresh-install', 'docker-install'], engines: [
 const SETUP_NEEDS = ['changes', 'tools', 'importmap'];
 /** the checks that are steps of the Quick checks job (`quick` in `needs`): their outcomes are its outputs */
 const QUICK_CHECKS = ['tools', 'contrast', 'workflows'];
-const IMPORTMAP_USERS = ['php', 'runtime-export', 'demo', 'demo-app', 'engines'];
+const IMPORTMAP_USERS = ['php', 'runtime-export', 'demo', 'engines'];
 const MARKER_LIMIT = 65536;
 const RERUN_NOTE = 'only "Re-run all jobs" plans the lanes again; re-running failed jobs reuses this plan';
 
@@ -348,7 +346,7 @@ function canonicalBrowserJobName(name) {
 }
 
 export function laneJobs(lane, jobs) {
-    const rule = lane === 'demo-app' ? DEMO_APP_BROWSER : REUSABLE[lane];
+    const rule = REUSABLE[lane];
     const prefixes = rule.prefixes ?? (rule.prefix !== undefined ? [rule.prefix] : []);
     const names = rule.names ?? (rule.name !== undefined ? [rule.name] : null);
     const browserLane = BROWSER_MATRIX_LANES.includes(lane);
@@ -363,7 +361,7 @@ export function laneJobs(lane, jobs) {
 function expected(lane, chromiumShards, enginesOnly) {
     if (lane === 'demo') return chromiumShards;
     if (lane === 'engines') return ENGINE_BROWSERS.length * (enginesOnly ? ENGINE_DISPATCH_SHARDS : ENGINE_SHARDS);
-    return (REUSABLE[lane] ?? DEMO_APP_BROWSER).count;
+    return REUSABLE[lane].count;
 }
 
 const isEngineDispatch = (run) => run.event === 'workflow_dispatch' && run.display_title === ENGINE_DISPATCH_TITLE;
@@ -655,7 +653,7 @@ async function planCommand(opts) {
     const lanes = {};
     for (const lane of LANES) {
         const entry = { selected: selected[lane] ?? true, decision: 'run', fingerprint: own?.[lane] ?? null, reason: '', detail: '', evidence: null };
-        if (REUSABLE[lane] || lane === 'demo-app') entry.jobs_expected = expected(lane, ctx.chromiumShards, event === 'engines');
+        if (REUSABLE[lane]) entry.jobs_expected = expected(lane, ctx.chromiumShards, event === 'engines');
         lanes[lane] = entry;
         if (!entry.selected) Object.assign(entry, { decision: 'skip', reason: 'not_selected', detail: 'the change cannot affect it' });
         else if (!REUSABLE[lane]) Object.assign(entry, { reason: 'not_reusable', detail: 'it always runs when selected' });
@@ -691,19 +689,13 @@ async function planCommand(opts) {
             });
         }
     }
-    if (lanes['demo-app'].decision === 'run') {
-        browserRows.push({
-            suite: DEMO_APP_BROWSER_JOB, browser: 'chromium', 'artifact-browser': 'demo-app-chromium', shard: 1, shards: 1,
-            projects: '--project=demo-app',
-        });
-    }
     if (lanes.engines.decision === 'run') {
         const shards = event === 'engines' ? ENGINE_DISPATCH_SHARDS : ENGINE_SHARDS;
         for (const browser of ENGINE_BROWSERS) {
             for (let shard = 1; shard <= shards; shard++) {
                 browserRows.push({
                     suite: CROSS_BROWSER_JOB, browser, 'artifact-browser': browser, shard, shards,
-                    projects: `--project=smoke-${browser} --project=examples-${browser} --project=demo-app-${browser}`,
+                    projects: `--project=smoke-${browser} --project=examples-${browser}`,
                 });
             }
         }

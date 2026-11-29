@@ -315,7 +315,7 @@ jobs:
                   SHARD: ${{ matrix.shard }}
               run: |
                   case "$KIND" in
-                      coverage) JS_COVERAGE="$GITHUB_WORKSPACE/coverage/js/raw" npx playwright test --project=smoke --project=examples --project=demo-app --shard="$SHARD/3" --workers=2 ;;
+                      coverage) JS_COVERAGE="$GITHUB_WORKSPACE/coverage/js/raw" npx playwright test --project=smoke --project=examples --shard="$SHARD/3" --workers=2 ;;
                       timings) PW_TIMINGS=1 npx playwright test tests/e2e/counts.spec.ts --project=smoke --repeat-each=5 --workers=1 ;;
                   esac
 
@@ -373,7 +373,7 @@ jobs:
               env:
                   DEMO_URL: https://localhost
                   PW_SCREENSHOTS: all
-              run: npx playwright test --project=smoke-${{ matrix.browser }} --project=examples-${{ matrix.browser }} --project=demo-app-${{ matrix.browser }} --shard=${{ matrix.shard }}/3 --workers=2 --retries=0
+              run: npx playwright test --project=smoke-${{ matrix.browser }} --project=examples-${{ matrix.browser }} --shard=${{ matrix.shard }}/3 --workers=2 --retries=0
 
             - name: Read the screenshots
               if: ${{ !cancelled() && matrix.kind == 'engines' && steps.screenshots.outcome != 'skipped' }}

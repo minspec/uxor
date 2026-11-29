@@ -104,7 +104,6 @@ jobs:
             fresh-install: ${{ steps.plan.outputs.fresh-install }}
             contrast: ${{ steps.plan.outputs.contrast }}
             demo: ${{ steps.plan.outputs.demo }}
-            demo-app: ${{ steps.plan.outputs.demo-app }}
             workflows: ${{ steps.plan.outputs.workflows }}
             package-docs: ${{ steps.plan.outputs.package-docs }}
             package: ${{ steps.plan.outputs.package }}
@@ -213,13 +212,13 @@ jobs:
                       # Firefox and WebKit only, for the release pull request's head (Release checks) or by hand: every
                       # other lane already has its result on this head's push run
                       echo "Firefox and WebKit only"
-                      for job in lint-kit php static-site runtime-export fresh-install contrast demo demo-app workflows package-docs package prod-image; do
+                      for job in lint-kit php static-site runtime-export fresh-install contrast demo workflows package-docs package prod-image; do
                           echo "$job=false"
                       done > "$RUNNER_TEMP/jobs"
                       echo "engines=true" >> "$RUNNER_TEMP/jobs"
                   elif [ "$EVENT" = workflow_dispatch ] && [ "$DAILY" = true ] && [ "$REF" = refs/heads/dev ]; then
                       echo "The daily run: install checks with fresh consumer dependency resolution"
-                      for job in lint-kit php static-site runtime-export fresh-install contrast demo demo-app workflows package-docs package prod-image; do
+                      for job in lint-kit php static-site runtime-export fresh-install contrast demo workflows package-docs package prod-image; do
                           case "$job" in fresh-install | package) echo "$job=true" ;; *) echo "$job=false" ;; esac
                       done > "$RUNNER_TEMP/jobs"
                       # and Firefox and WebKit, unless they already passed on dev's inputs (the plan)
@@ -232,7 +231,7 @@ jobs:
                       : > "$RUNNER_TEMP/jobs"
                   fi
                   # a job the base's classifier does not know (one this branch adds) runs
-                  for job in lint-kit php static-site runtime-export fresh-install contrast demo demo-app workflows package-docs package prod-image; do
+                  for job in lint-kit php static-site runtime-export fresh-install contrast demo workflows package-docs package prod-image; do
                       grep -q "^$job=" "$RUNNER_TEMP/jobs" || echo "$job=true" >> "$RUNNER_TEMP/jobs"
                   done
                   cat "$RUNNER_TEMP/jobs"
@@ -251,7 +250,7 @@ jobs:
                       echo 'decision=run' >> "$GITHUB_OUTPUT"
                   fi
 
-            # One browser matrix runs Toolkit Chromium (demo), example-app Chromium (demo-app) and
+            # One browser matrix runs Toolkit Chromium (demo) and
             # Firefox and WebKit (engines), which with ENGINES_ON=daily wait on a push and run on the daily run
             # (unless they passed on these inputs), on main and when a manual run asks; the plan writes the job's matrix.
             # Each selected lane runs, or reuses an earlier pass with the same inputs (tools/ci/lane-evidence.mjs,
@@ -1391,7 +1390,7 @@ jobs:
         name: Build cache
         needs: changes
         # A reused browser lane builds no image, so write its cache all the same. Serena has its own build inputs.
-        if: (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && (needs.changes.outputs.demo == 'run' || needs.changes.outputs.demo == 'reuse' || needs.changes.outputs.demo-app == 'run' || needs.changes.outputs.mago-serena-cache == 'run')
+        if: (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && (needs.changes.outputs.demo == 'run' || needs.changes.outputs.demo == 'reuse' || needs.changes.outputs.mago-serena-cache == 'run')
         runs-on: ubuntu-latest
         timeout-minutes: 30
         # a cache that cannot be written fails no run: the run's conclusion, which release.yml waits for on main, stays
@@ -1422,7 +1421,7 @@ jobs:
               run: printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
 
             - name: Build the demo image into the cache
-              if: needs.changes.outputs.demo == 'run' || needs.changes.outputs.demo == 'reuse' || needs.changes.outputs.demo-app == 'run'
+              if: needs.changes.outputs.demo == 'run' || needs.changes.outputs.demo == 'reuse'
               uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
               env:
                   DOCKER_BUILD_SUMMARY: 'false' # no build summary and no .dockerbuild record artifact per build

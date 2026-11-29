@@ -19,7 +19,7 @@ or server behavior. Include a minimal reproduction when possible; omit credentia
 Symfony UX Toolkit copies the files listed in each selected recipe's manifest into the application.
 The kit archive also contains `kit.css` and `kit.js` for previews. The Composer development package
 `xormania/uxor` installs agent guidance and development tools under `vendor/xormania/uxor/`; its operations,
-reference handling and execution boundaries are also in scope for vulnerability reports. The demo application,
+reference handling and execution boundaries are also in scope for vulnerability reports. The test host in `demo/`,
 repository tests and maintainer tooling are development infrastructure and are not shipped in that package.
 Report repository or release-workflow vulnerabilities through the same private channel.
 

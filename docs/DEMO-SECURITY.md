@@ -1,6 +1,6 @@
 # Demo security contract
 
-GitHub Pages serves the documentation website and the static example app. The website embeds the recipe examples
+GitHub Pages serves the documentation website and the static recipe previews. The website embeds the recipe examples
 marked for preview. In the running Symfony fixture, the preview route can load any catalogued README example and
 compile its Twig. The fixture also exposes routes for Live Components and uploads, and uses a known demonstration
 login. Run it only from a trusted checkout and keep its Compose ports on loopback.
@@ -24,10 +24,10 @@ other than GET, or when a public reference route accepts POST without a named CS
 
 | Category | Paths | Contract |
 |---|---|---|
-| `public-read` | `/` | Opens the example application. GET only. |
-| `public-reference` | `/demo/*`, `/forms*`, `/oauth-demo/*` | Reference forms and layouts. POST is handled by a Symfony form or by the firewall, with CSRF enabled; effects stay in the demo session. |
+| `public-read` | `/` | Redirects to the lab index. GET only. |
+| `public-reference` | `/forms*`, `/oauth-demo/*` | Reference forms. POST is handled by a Symfony form or by the firewall, with CSRF enabled; effects stay in the demo session. |
 | `trusted-code-preview` | `/preview/{recipe}/{example}` | GET only. Compiles Twig from the checked-out repository; the repository is trusted code, not user content. |
-| `development-only` | `/lab/*` | Test scenarios, including uploads, Live actions and Turbo Stream endpoints. Never a public application surface. |
+| `development-only` | `/lab/*` | Test scenarios, including uploads, Live actions, Turbo Stream endpoints and the layout fixture (`/lab/layouts/*`), whose sign-in and POST-only sign-out go through the `main` firewall with CSRF enabled. Never a public application surface. |
 
 Framework routes such as `/_components` and `/autocomplete` are owned by their Symfony UX packages. Their access and
 authorization follow the application route that renders the component; an application using UXor must enforce its
@@ -41,14 +41,14 @@ own object-level authorization in every Live action and autocomplete endpoint.
   are checked as the router sees them.
 - `tests/e2e/csp.spec.ts` requests the running application and checks its production-style browser headers and nonce
   policy.
-- `tools/build-static.sh` exports the public copy and checks every saved page, link and form.
+- `tools/build-static.sh` exports the public previews and checks every saved page and the previews' links and forms.
 
 ## OAuth reference fixture
 
 The `/oauth-demo` consent pages replace remote providers with session-bound, expiring, one-use grants. A dedicated
 `oauth_demo` firewall covers `/oauth` and `/oauth-demo`; its callback uses the installed kit authenticator. The account
 and private-content routes require ROLE_USER, and later requests reload the local fixture user through the user
-provider. These protected routes prove authentication rather than relying on the existing public dashboard.
+provider. These protected routes prove authentication.
 
 Consent POSTs use Symfony forms. Core connection and disconnection POSTs require full authentication and their named
 CSRF tokens; identity ownership and remaining-sign-in rules are enforced by the example store. The fixture's records
