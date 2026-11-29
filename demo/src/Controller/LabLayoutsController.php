@@ -23,6 +23,20 @@ use Symfony\Component\Security\Http\Event\LogoutEvent;
 #[Route('/lab/layouts', options: ['uxor_security' => 'development-only'])]
 final class LabLayoutsController extends AbstractController
 {
+    /**
+     * The settings layout's sections, by route: the section navigation lists them, and each section page shows its name.
+     */
+    private const SETTINGS_SECTIONS = [
+        'app_lab_layouts_settings_profile' => 'Profile',
+        'app_lab_layouts_settings_two' => 'Second section',
+        'app_lab_layouts_settings_three' => 'Third section',
+    ];
+
+    /**
+     * The profile the settings-profile block edits and shows (the block's README example).
+     */
+    private const PROFILE = ['name' => 'Bonnie Green', 'email' => 'bonnie@example.com'];
+
     #[Route('/app', name: 'app_lab_layouts_app', methods: ['GET'])]
     public function app(): Response
     {
@@ -32,7 +46,7 @@ final class LabLayoutsController extends AbstractController
     #[Route('/settings/profile', name: 'app_lab_layouts_settings_profile', methods: ['GET', 'POST'], options: ['uxor_csrf' => 'symfony-form'])]
     public function settingsProfile(Request $request): Response
     {
-        $form = $this->createForm(ProfileType::class, ['name' => 'Bonnie Green', 'email' => 'bonnie@example.com']);
+        $form = $this->createForm(ProfileType::class, self::PROFILE);
         $form->handleRequest($request);
         if ($form->isSubmitted() && $form->isValid()) {
             $this->addFlash('success', 'Profile saved.');
@@ -40,14 +54,14 @@ final class LabLayoutsController extends AbstractController
             return $this->redirectToRoute('app_lab_layouts_settings_profile', [], Response::HTTP_SEE_OTHER);
         }
 
-        return $this->render('lab/layouts/settings_profile.html.twig', ['form' => $form], new Response(null, $form->isSubmitted() ? 422 : 200));
+        return $this->renderSettings('lab/layouts/settings_profile.html.twig', ['form' => $form, 'profile' => self::PROFILE], $form->isSubmitted() ? 422 : 200);
     }
 
     /**
      * A section other than the first that saves: its form posts through Turbo (303) and comes back to this section.
      */
     #[Route('/settings/two', name: 'app_lab_layouts_settings_two', methods: ['GET', 'POST'], options: ['uxor_csrf' => 'symfony-form'])]
-    public function settingsTwo(Request $request): Response
+    public function settingsTwo(Request $request, string $_route): Response
     {
         $form = $this->createFormBuilder()
             ->add('option', CheckboxType::class, ['label' => 'Option', 'required' => false])
@@ -59,13 +73,13 @@ final class LabLayoutsController extends AbstractController
             return $this->redirectToRoute('app_lab_layouts_settings_two', [], Response::HTTP_SEE_OTHER);
         }
 
-        return $this->render('lab/layouts/settings_section.html.twig', ['section' => 'Second section', 'form' => $form], new Response(null, $form->isSubmitted() ? 422 : 200));
+        return $this->renderSettings('lab/layouts/settings_section.html.twig', ['section' => self::SETTINGS_SECTIONS[$_route], 'form' => $form], $form->isSubmitted() ? 422 : 200);
     }
 
     #[Route('/settings/three', name: 'app_lab_layouts_settings_three', methods: ['GET'])]
-    public function settingsThree(): Response
+    public function settingsThree(string $_route): Response
     {
-        return $this->render('lab/layouts/settings_section.html.twig', ['section' => 'Third section', 'form' => null]);
+        return $this->renderSettings('lab/layouts/settings_section.html.twig', ['section' => self::SETTINGS_SECTIONS[$_route], 'form' => null]);
     }
 
     #[Route('/auth/login', name: 'app_lab_layouts_login', methods: ['GET', 'POST'], options: ['uxor_csrf' => 'firewall-form'])]
@@ -128,5 +142,13 @@ final class LabLayoutsController extends AbstractController
     public function error(): Response
     {
         return $this->render('lab/layouts/error.html.twig', [], new Response(null, Response::HTTP_NOT_FOUND));
+    }
+
+    /**
+     * @param array<string, mixed> $parameters
+     */
+    private function renderSettings(string $template, array $parameters, int $status = 200): Response
+    {
+        return $this->render($template, ['sections' => self::SETTINGS_SECTIONS, ...$parameters], new Response(null, $status));
     }
 }

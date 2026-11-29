@@ -14,5 +14,5 @@
 {% block settings_nav %}{{ include('lab/layouts/_settings_nav.html.twig') }}{% endblock %}
 
 {% block settings_content %}
-    <twig:SettingsProfile :form="form" name="Bonnie Green" email="bonnie@example.com" />
+    <twig:SettingsProfile :form="form" :name="profile.name" :email="profile.email" />
 {% endblock %}
