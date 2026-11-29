@@ -210,7 +210,6 @@ function liveSite(overrides = {}) {
         'r/button/': page('r/button/'),
         'install/': page('install/'),
         'guide/': page('guide/'),
-        'demo/': '<a href="/project/">Back to the gallery</a>',
         'preview/button/default/light/': '<meta name="robots" content="noindex">',
         'sitemap.xml': `<urlset><url><loc>${url}/</loc></url><url><loc>${url}/r/button/</loc></url></urlset>`,
         'llms.txt': `# Project\n\n- [button](${url}/r/button.md): a button\n`,
@@ -219,13 +218,24 @@ function liveSite(overrides = {}) {
     };
 }
 
+// the deploy's live check against a deployed site holding these files
+function liveCheck(t, files, env = {}) {
+    const { dir, site } = deployedSite(t, files);
+    const result = shell(stepIn(workflow, 'deploy', 'live').run, dir, { SITE_DIR: site, PAGE_URL: 'https://example.github.io/project/', VERSION: '0.4.0', COMMIT: sha('a'), ATTEMPTS: '1', WAIT: '0', ...env });
+    return { status: result.status, log: result.stdout + result.stderr };
+}
+
+test('the deploy passes a site that publishes the documentation and the runtime previews, and no other tree', (t) => {
+    const site = liveSite();
+    assert.deepEqual([...new Set(Object.keys(site).filter((path) => path.includes('/')).map((path) => path.slice(0, path.indexOf('/'))))],
+        ['r', 'install', 'guide', 'preview'], 'the documentation pages and the previews');
+    const { status, log } = liveCheck(t, site);
+    assert.equal(status, 0, log);
+    assert.match(log, /shows release 0\.4\.0/);
+});
+
 test('the deploy checks the site where readers get it: the release it shows, its pages, sitemap, llms.txt and Markdown', (t) => {
-    const check = stepIn(workflow, 'deploy', 'live').run;
-    const run = (files, env = {}) => {
-        const { dir, site } = deployedSite(t, files);
-        const result = shell(check, dir, { SITE_DIR: site, PAGE_URL: 'https://example.github.io/project/', VERSION: '0.4.0', COMMIT: sha('a'), ATTEMPTS: '1', WAIT: '0', ...env });
-        return { status: result.status, log: result.stdout + result.stderr };
-    };
+    const run = (files, env = {}) => liveCheck(t, files, env);
 
     const ok = run(liveSite());
     assert.equal(ok.status, 0, ok.log);
@@ -235,7 +245,6 @@ test('the deploy checks the site where readers get it: the release it shows, its
         ['an older release still served', liveSite({ 'release.json': JSON.stringify({ version: '0.3.0', commit: sha('b') }) }), /release\.json is .*0\.3\.0.*not 0\.4\.0/],
         ['a page naming another host as canonical', liveSite({ 'r/button/': '<link rel="canonical" href="https://elsewhere.example/r/button/">' }), /\/r\/button\/ does not name https:\/\/example\.github\.io\/project\/r\/button\/ as its canonical URL/],
         ['a guide missing', liveSite({ 'guide/': undefined }), /\/guide\/ does not answer/],
-        ['a missing static demo', liveSite({ 'demo/': undefined }), /demo\/ does not answer/],
         ['a preview falling back to the site homepage', liveSite({ 'preview/button/default/light/': '<h1>UXor</h1>' }), /does not serve a runtime preview/],
         ['a sitemap under another base path', liveSite({ 'sitemap.xml': '<loc>https://example.github.io/r/button/</loc>' }), /sitemap\.xml does not list/],
         ["llms.txt linking the repository's README", liveSite({ 'llms.txt': '- [button](https://raw.githubusercontent.com/example/project/0.4.0/button/README.md)' }), /llms\.txt does not link/],

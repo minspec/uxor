@@ -121,11 +121,11 @@ test('a process reading the copies while others rewrite them sees every file, wh
     assert.match(read.output, /^[1-9]\d* reads$/m);
 });
 
-test('each CSS entrypoint builds when its inputs change, once for processes that ask together', async (t) => {
+// A checkout whose PHP_BINARY stands in for PHP: the record's read and write, and a slow tailwind:build that logs each build
+function tailwindCheckout(t) {
     const dir = checkout();
     t.after(() => rmSync(dir, { recursive: true, force: true }));
     execFileSync('git', ['init', '-q', dir]);
-    // a stand-in for PHP_BINARY: the record's read and write, and a slow tailwind:build that logs each build
     const php = join(dir, 'fake-php');
     writeFileSync(
         php,
@@ -144,32 +144,41 @@ esac
     chmodSync(php, 0o755);
     writeFileSync(join(dir, '.gitignore'), '/fake-php\n/builds.log\n/tests/\n/demo/var/\n');
     const builds = () => readFileSync(join(dir, 'builds.log'), 'utf8').trim().split('\n');
-    const env = { PHP_BINARY: php };
-    const build = () => inProcess(`console.log('built=' + p.buildCssIfStale(${JSON.stringify(dir)}));`, env);
+    const build = () => inProcess(`console.log('built=' + p.buildCssIfStale(${JSON.stringify(dir)}));`, { PHP_BINARY: php });
     const write = (path, contents) => {
         mkdirSync(dirname(join(dir, path)), { recursive: true });
         writeFileSync(join(dir, path), contents);
     };
+    return { dir, builds, build, write };
+}
+
+test('the tests build one stylesheet entrypoint, the Toolkit fixtures\', and keep one build record', async (t) => {
+    const { dir, builds, build } = tailwindCheckout(t);
+    const built = await build();
+    assert.equal(built.code, 0, built.output);
+    assert.deepEqual(builds(), ['toolkit-fixtures']);
+    assert.deepEqual(readdirSync(join(dir, 'demo/var/tailwind')).sort(), ['toolkit-fixtures.built.css', 'toolkit-fixtures.sources.sha256']);
+});
+
+test('the CSS entrypoint builds when its inputs change, once for processes that ask together', async (t) => {
+    const { dir, builds, build, write } = tailwindCheckout(t);
+    const entrypoint = 'toolkit-fixtures';
 
     const together = await Promise.all([build(), build(), build()]);
     assert.deepEqual(together.map(({ code }) => code), [0, 0, 0], together.map(({ output }) => output).join('\n'));
-    const both = ['toolkit-fixtures', 'demo-app'];
-    assert.deepEqual(builds(), both, 'one build per entrypoint for three processes');
+    assert.deepEqual(builds(), [entrypoint], 'one build for three processes');
     assert.equal(together.filter(({ output }) => output.includes('built=true')).length, 1);
 
     assert.match((await build()).output, /built=false/);
-    write('demo/templates/demo_app/dashboard.html.twig', '<div class="mt-1">');
-    assert.match((await build()).output, /built=true/);
-    assert.deepEqual(builds(), [...both, 'demo-app']);
     write('demo/templates/lab/index.html.twig', '<div class="mt-2">');
     assert.match((await build()).output, /built=true/);
-    assert.deepEqual(builds(), [...both, 'demo-app', 'toolkit-fixtures']);
-    rmSync(join(dir, 'demo/var/tailwind/demo-app.built.css'));
+    assert.deepEqual(builds(), [entrypoint, entrypoint]);
+    rmSync(join(dir, `demo/var/tailwind/${entrypoint}.built.css`));
     assert.match((await build()).output, /built=true/);
-    assert.deepEqual(builds(), [...both, 'demo-app', 'toolkit-fixtures', 'demo-app']);
+    assert.deepEqual(builds(), [entrypoint, entrypoint, entrypoint]);
     write('kit.css', '.new { color: red }');
     assert.match((await build()).output, /built=true/);
-    assert.deepEqual(builds().slice(5), both);
+    assert.deepEqual(builds().slice(3), [entrypoint]);
     write('ignored.log', 'scanned? no: ignored');
     write('.gitignore', `${readFileSync(join(dir, '.gitignore'), 'utf8')}/ignored.log\n`);
     assert.match((await build()).output, /built=true/, '.gitignore itself is a source');
@@ -177,25 +186,24 @@ esac
     assert.match((await build()).output, /built=false/);
 });
 
-test('each Tailwind build record tracks its entrypoint, scanned content and inputs that install or compile it', (t) => {
+test('the Tailwind build record tracks its entrypoint, scanned content and inputs that install or compile it', (t) => {
     const dir = checkout();
     t.after(() => rmSync(dir, { recursive: true, force: true }));
     execFileSync('git', ['init', '-q', dir]);
     const styles = join(root, 'demo/assets/styles');
     const toolkit = 'toolkit-fixtures';
-    const app = 'demo-app';
-    const both = [toolkit, app];
+    const entrypoints = [toolkit];
     writeFileSync(join(dir, '.gitignore'), '/demo/vendor/\n/demo/assets/vendor/\n/demo/templates/components/\n/node_modules/\n');
     const shared = readFileSync(join(styles, 'shared.css'), 'utf8');
     assert.match(shared, /@import "tailwindcss" source\(none\);/, 'only explicit sources contribute candidates');
-    const sources = Object.fromEntries(both.map((entrypoint) => {
+    const sources = Object.fromEntries(entrypoints.map((entrypoint) => {
         const content = readFileSync(join(styles, `${entrypoint}.css`), 'utf8');
         assert.match(content, /@import "\.\/shared\.css";/);
         return [entrypoint, [...(shared + '\n' + content).matchAll(/^@source (not )?"([^"]+)";/gm)].map(([, excluded, path]) => ({
             excluded: !!excluded, pattern: relative(root, resolve(styles, path)),
         }))];
     }));
-    const scannedByBoth = ['demo/templates/shared/_brand.html.twig', 'demo/templates/components/Button.html.twig',
+    const scannedShared = ['demo/templates/shared/_brand.html.twig', 'demo/templates/components/Button.html.twig',
         'demo/templates/layouts/base.html.twig', 'demo/src/UXor/Controller.php', 'demo/assets/controllers/csrf_protection_controller.js',
         'demo/src/Form/ProfileType.php',
         'demo/vendor/symfony/twig-bridge/Resources/views/Form/tailwind_2_layout.html.twig',
@@ -204,9 +212,7 @@ test('each Tailwind build record tracks its entrypoint, scanned content and inpu
         'demo/templates/lab/index.html.twig', 'demo/templates/oauth/login.html.twig',
         'demo/src/Controller/LabController.php', 'demo/src/Controller/PreviewController.php',
         'demo/assets/controllers/dropzone_echo_controller.js', 'alert/README.md', 'other/README.md', 'kit.js'];
-    const scannedByApp = ['demo/templates/demo_app/dashboard.html.twig', 'demo/src/Controller/DemoAppController.php',
-        'demo/src/Controller/RevenueAssistantController.php', 'demo/assets/controllers/revenue_assistant_controller.js'];
-    const bothBuildInputs = ['alert/templates/button.html.twig', 'demo/config/packages/symfonycasts_tailwind.yaml', 'demo/composer.lock',
+    const buildInputs = ['alert/templates/button.html.twig', 'demo/config/packages/symfonycasts_tailwind.yaml', 'demo/composer.lock',
         'demo/assets/styles/shared.css', 'demo/assets/styles/xor.css', 'kit.css',
         'demo/assets/vendor/flowbite/dist/flowbite.min.css', 'demo/vendor/symfony/ux-live-component/assets/dist/live.min.css'];
     const omitted = ['README.md', 'demo/README.md', 'docs/GUIDE.md', 'INSTALL.md', 'website/templates/recipe.html.twig',
@@ -218,26 +224,24 @@ test('each Tailwind build record tracks its entrypoint, scanned content and inpu
         'demo/vendor/symfony/twig-bridge/Resources/views/Form/unrelated.html.twig',
         'CHANGELOG.md', 'CONTRIBUTING.md', 'AGENTS.md', 'SECURITY.md', '.github/pull_request_template.md'];
     const cases = [
-        ...scannedByBoth.map((path) => [path, both, both]),
+        ...scannedShared.map((path) => [path, [toolkit], [toolkit]]),
         ...scannedByToolkit.map((path) => [path, [toolkit], [toolkit]]),
-        ...scannedByApp.map((path) => [path, [app], [app]]),
-        ['new-recipe/manifest.json', [toolkit], both],
-        ...bothBuildInputs.map((path) => [path, [], both]),
+        ['new-recipe/manifest.json', [toolkit], [toolkit]],
+        ...buildInputs.map((path) => [path, [], [toolkit]]),
         [`demo/assets/styles/${toolkit}.css`, [], [toolkit]],
-        [`demo/assets/styles/${app}.css`, [], [app]],
         ...omitted.map((path) => [path, [], []]),
     ];
-    const digests = () => Object.fromEntries(both.map((entrypoint) => [entrypoint, cssSourcesDigest(entrypoint, dir)]));
+    const digests = () => Object.fromEntries(entrypoints.map((entrypoint) => [entrypoint, cssSourcesDigest(entrypoint, dir)]));
     let before = digests();
     for (const [path, scanning, hashing] of cases) {
-        for (const entrypoint of both) {
+        for (const entrypoint of entrypoints) {
             const matching = sources[entrypoint].filter(({ pattern }) => matchesGlob(path, pattern) || matchesGlob(path, `${pattern}/**`));
             assert.equal(matching.some((s) => !s.excluded) && !matching.some((s) => s.excluded), scanning.includes(entrypoint), `CSS scan (${entrypoint}): ${path}`);
         }
         mkdirSync(dirname(join(dir, path)), { recursive: true });
         writeFileSync(join(dir, path), '<div class="mt-80">');
         const after = digests();
-        for (const entrypoint of both) {
+        for (const entrypoint of entrypoints) {
             assert.equal(after[entrypoint] !== before[entrypoint], hashing.includes(entrypoint), `CSS build record (${entrypoint}): ${path}`);
         }
         before = after;
