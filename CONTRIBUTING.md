@@ -638,8 +638,9 @@ are on the default branch.
   the required full verdict. Use distinct names for partial and skipped verdicts so they cannot satisfy that check.
 - **A CI lane's name**, an output of `tools/ci-changes.sh`, is read by that classifier and its cases
   (`tools/tests/ci-changes.sh`), by `LANES` in `tools/ci/lane-evidence.mjs` and by the jobs in
-  `.github/workflows/ci.yml`; a browser lane also by `tools/ci/ci-metrics.mjs`, `tools/monthly/trends.mjs` and
-  `.github/workflows/monthly.yml`. Add, rename or remove a lane in all of them, with their tests, in one change.
+  `.github/workflows/ci.yml`. A browser lane's names are read further: its job names by `tools/ci/ci-metrics.mjs`,
+  its test keys by `tools/monthly/trends.mjs`, and its Playwright projects by `.github/workflows/monthly.yml`. Add,
+  rename or remove a lane in all of them, with their tests, in one change.
 
 ## Adding a recipe
 
