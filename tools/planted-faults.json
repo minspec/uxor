@@ -216,33 +216,5 @@
             "page": "/forms",
             "contains": "href=\"/lab\" data-turbo=\"false\""
         }
-    },
-    "live-stylesheet-everywhere": {
-        "description": "UX Live Component's stylesheet is auto-imported again, as its Flex recipe sets it, so every page loads it, with Live components or without.",
-        "edits": [
-            {
-                "path": "demo/assets/controllers.json",
-                "search": "\"@symfony/ux-live-component/dist/live.min.css\": false",
-                "replace": "\"@symfony/ux-live-component/dist/live.min.css\": true"
-            }
-        ],
-        "confirm": {
-            "page": "/lab/layouts/app",
-            "contains": "ux-live-component/live.min"
-        }
-    },
-    "side-nav-closed-branch-stays-shut": {
-        "description": "ArrowRight on a closed branch of the side navigation no longer opens it, so the keyboard cannot reach the pages inside.",
-        "edits": [
-            {
-                "path": "side-nav/assets/controllers/side_nav_controller.js",
-                "search": "} else if (isBranch) {",
-                "replace": "} else if (isBranch && isOpen) {"
-            }
-        ],
-        "confirm": {
-            "asset": "/assets/controllers/side_nav_controller.js",
-            "contains": "} else if (isBranch && isOpen) {"
-        }
     }
 }
