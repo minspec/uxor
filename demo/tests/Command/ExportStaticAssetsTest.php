@@ -49,4 +49,34 @@ final class ExportStaticAssetsTest extends TestCase
             $files->remove($root);
         }
     }
+
+    public function testTheExportWritesOnlyTheAssetsAndThePreviews(): void
+    {
+        $files = new Filesystem();
+        $root = sys_get_temp_dir().'/uxor-export-'.bin2hex(random_bytes(8));
+        $output = $root.'/output';
+        try {
+            $source = \dirname(__DIR__, 3);
+            $files->copy($source.'/manifest.json', $root.'/kit/manifest.json');
+            $files->copy($source.'/button/manifest.json', $root.'/kit/button/manifest.json');
+            // the README's examples are the previews the export renders
+            $files->copy($source.'/button/README.md', $root.'/kit/button/README.md');
+            $files->dumpFile($root.'/app/public/assets/manifest.json', '{"styles/app.css":"/assets/styles/app-current.css"}');
+            foreach (['styles/app-current.css', 'entrypoint.app.json', 'importmap.json'] as $file) {
+                $files->dumpFile($root.'/app/public/assets/'.$file, 'fixture');
+            }
+            $imports = self::createStub(ImportMapGenerator::class);
+            $imports->method('getEntrypointNames')->willReturn(['app']);
+            $kernel = self::createStub(HttpKernelInterface::class);
+            $kernel->method('handle')->willReturn(new Response('<html><body></body></html>'));
+            $export = new ExportStaticCommand(new KitReader($root.'/kit'), $imports, $kernel, self::createStub(ResetInterface::class), $root.'/app');
+
+            self::assertSame(Command::SUCCESS, $export(new SymfonyStyle(new ArrayInput([]), new NullOutput()), $output));
+            $written = array_values(array_diff(scandir($output) ?: [], ['.', '..']));
+            sort($written);
+            self::assertSame(['assets', 'preview'], $written, 'the trees the export writes');
+        } finally {
+            $files->remove($root);
+        }
+    }
 }

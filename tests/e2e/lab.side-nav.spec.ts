@@ -4,7 +4,8 @@ import { back, forward, shown, visit } from './transitions';
 import { layoutPages } from './inventory';
 
 /*
- * The SideNav tree on /lab/side-nav/<page> (rendered by every page) and in the demo's data-turbo-permanent Sidebar.
+ * The SideNav tree on /lab/side-nav/<page> (rendered by every page) and in the layout fixture's data-turbo-permanent
+ * Sidebar (/lab/layouts).
  * The state checked after each transition (a click, a key, a Turbo visit, Back, Forward, a reload) is the whole tree:
  * which branches are open, which item is the current page, which treeitem holds the Tab stop, and where the focus is.
  */
@@ -185,56 +186,6 @@ test('repeated Turbo visits leave one controller on the tree', async ({ page }) 
     await page.keyboard.press('ArrowLeft');
     await expect(treeitem(page, 'Reference')).toHaveAttribute('aria-expanded', 'false');
     await expect(treeitem(page, 'Reference')).toBeFocused();
-});
-
-test('in the demo\'s data-turbo-permanent sidebar, the tree follows the current page across visits', { tag: '@demo-app' }, async ({ page }) => {
-    await page.goto('/demo');
-    const nav = page.getByRole('tree', { name: 'xor' });
-    await page.evaluate(() => ((window as any).__sidebar = document.getElementById('sidebar')));
-    await expect(nav.getByRole('treeitem', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page');
-    await expect(nav.getByRole('treeitem', { name: 'Settings' })).toHaveAttribute('aria-expanded', 'false');
-
-    const settings = nav.getByRole('treeitem', { name: 'Settings' });
-    await settings.locator(':scope > [data-side-nav-toggle]').click();
-    await nav.getByRole('treeitem', { name: 'Profile' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
-    await turboVisitDone(page);
-    expect(await page.evaluate(() => (window as any).__sidebar === document.getElementById('sidebar'))).toBe(true);
-    await expect(nav.getByRole('treeitem', { name: 'Profile' })).toHaveAttribute('aria-current', 'page');
-    await expect(nav.getByRole('treeitem', { name: 'Dashboard' })).not.toHaveAttribute('aria-current');
-    await expect(nav.getByRole('treeitem', { name: 'Profile' })).toHaveAttribute('tabindex', '0');
-
-    await settings.locator(':scope > [data-side-nav-toggle]').click();
-    await expect(settings).toHaveAttribute('aria-expanded', 'false');
-    await nav.getByRole('treeitem', { name: 'Dashboard' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
-    await turboVisitDone(page);
-    await expect(nav.getByRole('treeitem', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page');
-    await expect(nav.getByRole('treeitem', { name: 'Settings' })).toHaveAttribute('aria-expanded', 'false');
-    await page.goBack();
-    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
-    await turboVisitDone(page);
-    await expect(nav.getByRole('treeitem', { name: 'Profile' })).toHaveAttribute('aria-current', 'page');
-    await expect(nav.getByRole('treeitem', { name: 'Settings' })).toHaveAttribute('aria-expanded', 'true');
-});
-
-test('collapsing the demo\'s sidebar moves the Tab stop off a hidden current item to its shown branch', { tag: '@demo-app' }, async ({ page }) => {
-    const html = await (await page.request.get('/demo/settings/profile')).text();
-    expect(html).toMatch(/aria-expanded="true" tabindex="-1"\s+data-side-nav-target="branch" data-side-nav-name="Settings"/); // `route` marks it on the server
-    await page.goto('/demo/settings/profile');
-    const nav = page.getByRole('tree', { name: 'xor' });
-    await expect(nav.getByRole('treeitem', { name: 'Profile' })).toHaveAttribute('tabindex', '0');
-
-    await page.getByRole('button', { name: 'Collapse sidebar' }).click();
-    await expect(nav.getByRole('treeitem', { name: 'Profile' })).toBeHidden();
-    await expect(nav.getByRole('treeitem', { name: 'Settings' })).toHaveAttribute('tabindex', '0');
-    await expect(nav.locator('[role="treeitem"][tabindex="0"]')).toHaveCount(1);
-    await nav.getByRole('treeitem', { name: 'Settings' }).focus();
-    await expect(nav.getByRole('treeitem', { name: 'Settings' })).toBeFocused();
-
-    await page.getByRole('button', { name: 'Expand sidebar' }).click();
-    await expect(nav.getByRole('treeitem', { name: 'Profile' })).toBeVisible();
-    await expect(nav.locator('[role="treeitem"][tabindex="0"]')).toHaveCount(1);
 });
 
 test('in the layout fixture\'s data-turbo-permanent sidebar, the tree follows the current page across visits', async ({ page }) => {

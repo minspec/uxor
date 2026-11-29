@@ -104,7 +104,7 @@ await sameDocument.expectKept();      // or, after a full load: await sameDocume
 ```
 
 Here: [`tests/e2e/fixtures.ts`](https://github.com/xormania/uxor/blob/0.3.5/tests/e2e/fixtures.ts) (`markDocument`), [`smoke.spec.ts`](https://github.com/xormania/uxor/blob/0.3.5/tests/e2e/smoke.spec.ts),
-[`lab.turbo-nav.spec.ts`](https://github.com/xormania/uxor/blob/0.3.5/tests/e2e/lab.turbo-nav.spec.ts), [`demo-app.spec.ts`](https://github.com/xormania/uxor/blob/0.3.5/tests/e2e/demo-app.spec.ts) (replaced).
+[`lab.turbo-nav.spec.ts`](https://github.com/xormania/uxor/blob/0.3.5/tests/e2e/lab.turbo-nav.spec.ts), [`lab.layouts.spec.ts`](https://github.com/xormania/uxor/blob/0.3.5/tests/e2e/lab.layouts.spec.ts) (replaced).
 
 ### Wait for the operation to complete, not for content
 
@@ -1435,16 +1435,15 @@ Chromium: the tests failing on each fault, the same before (the specs of `dev`) 
 | `dropdown-close-leak`: closing keeps the outside click listener | the listener tracker's two views (`trackCounts`, `trackGlobalListeners`) | 4 of 27: counts "dropdown: opening and closing…", lab.overlays 3 |
 | `modal-not-modal`: the modal opens with `show()` | `dialogState` | 3 of 13: lab.live-modal 1, lab.turbo-restore 2; lab.value-matrix "a modal left open" 10 of 10 |
 | `drawer-not-modal`: a modal drawer opens with `show()` | `dialogState` | 3 of 14: lab.live-drawer 1, lab.turbo-restore 2 |
-| `theme-after-first-paint`: the layouts set the theme on `DOMContentLoaded` | `recordDarkAtFirstBody` | 8 of 38: csp 2, theme-toggle 6 |
+| `theme-after-first-paint`: the layouts set the theme on `DOMContentLoaded` | `recordDarkAtFirstBody` | 7 of 31: csp 1, theme-toggle 6 |
 | `lab-link-full-load`: the Main navigation's Lab link loads in full | `markDocument` | 14 of 36: smoke 7, theme-toggle 7 |
-| `sidebar-not-permanent`: the app layout's sidebar is replaced on each Turbo visit | the layout fixture's twin | 2 of 2: lab.side-nav 2 |
-| `toast-region-not-permanent`: the toast region is replaced on each Turbo visit | the layout fixture's twin | 2 of 2: lab.layouts 1, and the example app's test |
-| `importmap-not-reload-tracked`: the layouts track the importmap as `dynamic`, not `reload` | the layout fixture's twin | 2 of 2: lab.layouts 1, and the example app's test |
+| `sidebar-not-permanent`: the app layout's sidebar is replaced on each Turbo visit | the layout fixture's tests | 1 of 1: lab.side-nav 1 |
+| `toast-region-not-permanent`: the toast region is replaced on each Turbo visit | the layout fixture's tests | 1 of 1: lab.layouts 1 |
+| `importmap-not-reload-tracked`: the layouts track the importmap as `dynamic`, not `reload` | the layout fixture's tests | 1 of 1: lab.layouts 1 |
 
-The last three rows, and the theme row's count, prove the layout fixture's tests (`/lab/layouts`): each fault
-fails a test of the example app and its twin on the fixture alike. They run in both projects that hold those tests.
-Removing the importmap's `data-turbo-track` instead of changing it fails nothing: UX Turbo's bundle sets the same
-`reload` on every importmap.
+The last three rows, and the theme row's count, prove the tests of the layout fixture (`/lab/layouts`), the kit's
+layouts as they ship. Removing the importmap's `data-turbo-track` instead of changing it fails nothing: UX Turbo's
+bundle sets the same `reload` on every importmap.
 
 Not proven by a fault yet: the `dropzone:change` counts of dropzone and lab.dropzone (`countEvents`: the event is UX
 Dropzone's, no kit edit doubles it), the files of forms and csp (`png`), the frame reloads and Streams of lab.chart,
@@ -1545,7 +1544,7 @@ What differs between the engines, met so far, and how the kit and the suite stay
   connects closed (`lab.live-modal.spec.ts`).
 - **The scroll event of a Turbo visit** comes with the next frame; WebKit can dispatch it after a Back sent at once,
   and Turbo then records 0 as the restored page's position. A test that goes Back to check the restored scroll waits
-  two frames after the visit first (`demo-app.spec.ts`).
+  two frames after the visit first (`lab.layouts.spec.ts`).
 - **A full load (reload, `goto`) while the document still runs a fetch:** WebKit rejects the fetch (`TypeError: Load
   failed`, *due to access control checks*); Turbo's prefetch of a link under the pointer rethrows it, unhandled.
   Chromium drops the document without rejecting; Firefox rejects Turbo's prefetch its own way (next item).
@@ -1583,12 +1582,12 @@ What differs between the engines, met so far, and how the kit and the suite stay
   still for that exact request only.
 - **A response rewritten by the test** (`route.fetch()`, then `route.fulfill()` with a changed body): Firefox asks for
   `zstd`, which Playwright does not decode, so `response.text()` is the compressed bytes and the page renders them.
-  Fetch it with `accept-encoding: identity` (`demo-app.spec.ts`, the tracked importmap test).
+  Fetch it with `accept-encoding: identity` (`lab.layouts.spec.ts`, the tracked importmap test).
 - **A constructed `ClipboardEvent`** gets an empty `clipboardData` of Firefox's own, whatever its init passes: a paste
   sets the data as the event's own property (`editor.spec.ts`, `paste()`).
 - **Leaving a page while it loads a lazy controller** cancels the module's request; Firefox also rejects the import,
   which the Stimulus loader logs as a console error. A test that leaves a page right after an assertion waits for what
-  the page loads first (`demo-app.spec.ts`, the flash messages test: the login form's `csrf-protection` module, read
+  the page loads first (`lab.layouts.spec.ts`, the flash messages test: the login form's `csrf-protection` module, read
   from Resource Timing).
 
 - **An axe scan takes longer in Firefox and WebKit** (2-5 s for a recipe's page, 13-18 s for `/lab/value-matrix` in

@@ -124,29 +124,6 @@ test.describe('release timings', () => {
         ]);
     });
 
-    test('dashboard: a Turbo visit to the settings and Back', async ({ page }) => {
-        await page.setViewportSize({ width: 1280, height: 800 });
-        const main = page.getByRole('navigation', { name: 'Main' });
-        await timeRuns(page, () => page.goto('/demo').then(() => undefined), [
-            ['dashboard visit', async () => {
-                await turboOperation(page, { url: '/demo/settings/profile' }, async () => {
-                    // The branch wrapper intentionally rejects pointer clicks. ArrowRight opens it when closed,
-                    // or moves into it when already open after a warm-up or a restored Turbo snapshot.
-                    await main.getByRole('treeitem', { name: 'Settings' }).focus();
-                    await page.keyboard.press('ArrowRight');
-                    await expect(main.getByRole('treeitem', { name: 'Settings' })).toHaveAttribute('aria-expanded', 'true');
-                    await main.getByRole('treeitem', { name: 'Profile' }).focus();
-                    await page.keyboard.press('Enter');
-                });
-                await expect(page.getByRole('button', { name: 'Save changes' })).toBeVisible();
-            }],
-            ['dashboard back', async () => {
-                await turboOperation(page, { url: '/demo' }, () => page.goBack());
-                await expect(page.getByRole('button', { name: 'Save changes' })).toBeHidden();
-            }],
-        ]);
-    });
-
     test('layout fixture: a Turbo visit from the app layout to the settings and Back', async ({ page }) => {
         await page.setViewportSize({ width: 1280, height: 800 });
         const main = page.getByRole('navigation', { name: 'Main' });

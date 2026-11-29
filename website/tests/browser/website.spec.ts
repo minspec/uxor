@@ -93,7 +93,11 @@ test('the index offers Composer first, the recipe catalog, and the visual demo',
     const browse = hero.getByRole('link', { name: 'Browse the recipes' });
     const demo = hero.getByRole('link', { name: 'Open the demo app' });
     await expect(browse).toHaveAttribute('href', /#recipes$/);
-    await expect(demo).toHaveAttribute('href', '/uxor/demo/');
+    // the demo app is its own site; the kit's site holds no copy of it
+    await expect(demo).toHaveAttribute('href', 'https://xormania.github.io/uxor-demo-app/');
+    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Demo app', exact: true })).toHaveAttribute('href', 'https://xormania.github.io/uxor-demo-app/');
+    const paths = await page.locator('a[href]').evaluateAll((links) => links.map((link) => new URL((link as HTMLAnchorElement).href).pathname));
+    expect(paths.filter((path) => /^\/uxor\/demo(?:\/|$)/.test(path)), 'links into the removed example app').toEqual([]);
     const secondary = await browse.getAttribute('class');
     expect(secondary).toBeTruthy();
     expect(await demo.getAttribute('class')).toBe(secondary);
