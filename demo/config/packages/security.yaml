@@ -28,6 +28,22 @@ security:
                 path: app_oauth_demo_logout
                 target: app_oauth_demo_login
                 enable_csrf: true
+        # the layout fixture (/lab/layouts, LabLayoutsController): the auth layout's blocks sign in and out here, in
+        # a security context of their own
+        lab_layouts:
+            pattern: ^/lab/layouts(/|$)
+            lazy: true
+            provider: users_in_memory
+            form_login:
+                login_path: app_lab_layouts_login
+                check_path: app_lab_layouts_login
+                enable_csrf: true
+                default_target_path: app_lab_layouts_app
+            logout:
+                path: app_lab_layouts_logout
+                target: app_lab_layouts_login
+                # POST only, with the stateless `logout` token (csrf.yaml), like the main firewall's
+                enable_csrf: true
         main:
             lazy: true
             provider: users_in_memory

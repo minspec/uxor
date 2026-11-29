@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect, expectA11y, stimulusControllers, turboVisitDone, markDocument } from './fixtures';
-import { previewUrl, viewports } from './inventory';
+import { layoutPages, previewUrl, viewports } from './inventory';
 
 /*
  * /lab/section-nav/<section>: a SectionNav rendered by every page (marked by the server), one inside a
@@ -339,6 +339,29 @@ test('the demo\'s settings pages mark their section on the server and visit each
     await page.getByRole('button', { name: 'Save preferences' }).click();
     await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Preferences saved.')).toBeVisible();
     await expect(settings.locator('[aria-current="page"]')).toHaveText(['Notifications']);
+});
+
+test('the layout fixture\'s settings pages mark their section on the server and visit each other', async ({ page }) => {
+    expect((await page.goto(layoutPages['settings-profile']))?.status()).toBe(200);
+    const settings = page.getByRole('navigation', { name: 'Settings' });
+    const sameDocument = await markDocument(page);
+    await expect(settings.getByRole('link', { name: 'Profile' })).toHaveAttribute('aria-current', 'page');
+    for (const [name, heading] of [['Second section', 'Second section'], ['Third section', 'Third section']]) {
+        await settings.getByRole('link', { name }).click();
+        await expect(page.getByRole('heading', { level: 2, name: heading })).toBeVisible();
+        await turboVisitDone(page);
+        await expect(settings.locator('[aria-current="page"]')).toHaveText([name]);
+    }
+    await page.goBack();
+    await turboVisitDone(page);
+    await expect(settings.locator('[aria-current="page"]')).toHaveText(['Second section']);
+    await sameDocument.expectKept();
+
+    // the second section's form saves through Turbo (303)
+    await page.getByRole('checkbox', { name: 'Option' }).check();
+    await page.getByRole('button', { name: 'Save preferences' }).click();
+    await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Preferences saved.')).toBeVisible();
+    await expect(settings.locator('[aria-current="page"]')).toHaveText(['Second section']);
 });
 
 for (const system of ['light', 'dark'] as const) {

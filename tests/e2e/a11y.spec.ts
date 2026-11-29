@@ -1,5 +1,5 @@
 import { test, expect, expectA11y, controllersConnected } from './fixtures';
-import { demoRoutePaths, examples } from './inventory';
+import { demoRoutePaths, examples, layoutPages } from './inventory';
 import { lowContrastText } from './contrast';
 import labPages from './lab-pages.json' with { type: 'json' };
 
@@ -8,7 +8,7 @@ const pages = [
     '/forms',
     '/forms/parity',
     ...demoRoutePaths.filter((path) => path !== '/demo/not-found'), // demo-app.spec.ts checks the 404 page with axe
-    ...labPages,
+    ...labPages.filter((path) => path !== layoutPages.error), // lab.layouts.spec.ts checks the layout fixture's 404 page with axe
     ...examples.flatMap(({ recipe, id }) => ['light', 'dark'].map((theme) => `/preview/${recipe}/${id}?theme=${theme}`)),
 ];
 

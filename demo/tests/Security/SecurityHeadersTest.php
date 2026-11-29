@@ -19,7 +19,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class SecurityHeadersTest extends WebTestCase
 {
-    /** A page of each kind and of each recipe with a controller of its own: demo app, forms, lab and recipe previews. */
+    /** A page of each kind and of each recipe with a controller of its own: demo app, forms, lab, layout fixture and recipe previews. */
     private const PAGES = [
         '/lab', '/preview/button/default?theme=light', '/preview/dropdown/default?theme=light', '/demo', '/demo/login',
         '/lab/live-table', '/lab/popover-turbo', '/preview/popover/default?theme=light', '/lab/calendar-turbo',
@@ -30,6 +30,8 @@ final class SecurityHeadersTest extends WebTestCase
         '/lab/mobile-nav', '/preview/mobile-nav/default?theme=light', '/lab/nav-menu', '/preview/nav-menu/default?theme=light',
         '/lab/dropdown-turbo', '/lab/modal-turbo', '/lab/drawer-turbo', '/lab/section-nav', '/preview/section-nav/default?theme=light',
         '/preview/tabs/vertical?theme=light', '/demo/settings/notifications',
+        // the layout fixture: the app layout, the auth layout and a settings page with a form
+        '/lab/layouts/app', '/lab/layouts/auth/login', '/lab/layouts/settings/two',
     ];
 
     /** @return iterable<string, array{string}> */
