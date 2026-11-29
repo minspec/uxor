@@ -12,9 +12,10 @@ Follow `AGENTS.md` and the authorized task. This skill gives the order; each ste
 1. Check the identity your commits will carry. Use only the one the contributor authorized for this checkout
    ([AGENTS.md, *UXor publication*](../../../AGENTS.md#uxor-publication); "Authorship and credit" in
    [CONTRIBUTING.md, *Commits and pull requests*](../../../CONTRIBUTING.md#commits-and-pull-requests)).
-2. Check that the commit hook is installed (the status, `~/.local/libexec/uxor-agent-status`); if not, ask the
-   contributor you work for
-   ([*Setup*](../../../CONTRIBUTING.md#setup)).
+2. Check whether the commit hook is installed:
+   `cmp "$(git rev-parse --git-path hooks)/commit-msg" tools/hooks/commit-msg` succeeds when it is, and the
+   contributor's installed status copy says the same. If it is not, the contributor can install it
+   ([*Setup*](../../../CONTRIBUTING.md#setup)); step 5's check covers every message meanwhile.
 3. Name the branch and choose its base as "Branches" describes in
    [*Commits and pull requests*](../../../CONTRIBUTING.md#commits-and-pull-requests).
 4. Write each commit title and body as "Commit titles" in the same section describes.

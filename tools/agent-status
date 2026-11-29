@@ -1,10 +1,10 @@
 #!/bin/sh
 # Prints what a contributing agent needs to know about this checkout before it starts: where it is, who commits,
-# whether the commit hook is installed, what Docker has prepared, and what the contributor must connect. It reports
+# whether the commit hook is installed, what Docker has prepared, and what is not yet connected. It reports
 # only. It writes no file, runs no container, starts no server, passes no trust flag and uses no network: Docker is
 # only asked to list the images it holds, and ports are read from the local socket table. It runs no tracked code
 # either, tools/mago and the launcher included; it reads tracked files as text only. So the one copy a contributor
-# installs in their home, after reading it, and runs as a session-start hook from their own settings
+# may install in their home, after reading it, and may run as a session-start hook from their own settings
 # (CONTRIBUTING.md, *Setup*), cannot be changed by a branch checked out later.
 set -u
 
@@ -22,7 +22,7 @@ say "UXor contributor status (tools/agent-status, read-only)"
 if [ ! -f tools/agent-status ]; then
     say "- This checkout has no tools/agent-status: this copy may not describe it."
 elif ! cmp -s "$self" tools/agent-status; then
-    say "- This copy differs from tools/agent-status. The contributor refreshes it after reading the change."
+    say "- This copy differs from tools/agent-status; the contributor may refresh it after reading the change."
 fi
 
 branch=$(git symbolic-ref --short -q HEAD) || branch="detached at $(git rev-parse --short HEAD)"
@@ -44,7 +44,7 @@ fi
 
 hook="$(git rev-parse --path-format=absolute --git-path hooks)/commit-msg"
 if [ ! -f "$hook" ]; then
-    say "- Commit hook: not installed. The contributor installs it once per clone (CONTRIBUTING.md, *Setup*)."
+    say "- Commit hook: not installed; the contributor can install it once per clone (CONTRIBUTING.md, *Setup*)."
 elif cmp -s "$hook" tools/hooks/commit-msg; then
     say "- Commit hook: installed, the same as tools/hooks/commit-msg."
 else
@@ -91,7 +91,7 @@ else
                     elif [ -n "$(docker image ls --quiet "$image" 2>/dev/null)" ]; then
                         say "  Mago $provider image $image: prepared."
                     else
-                        say "  Mago $provider image $image: not prepared. Ask the contributor to run tools/mago pull $provider."
+                        say "  Mago $provider image $image: not prepared; the contributor prepares it with tools/mago pull $provider."
                     fi
                 done
             else

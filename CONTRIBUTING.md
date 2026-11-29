@@ -70,7 +70,7 @@ local, ignored settings rather than tracked project guidance. The ignore rules c
 | `tools/ci/ci-metrics.mjs` | no | CI's own numbers for later optimizations, report only: each browser shard's build cache and setup times (`job-metrics.json`), and in the *CI metrics* job the run's shard balance, setup and test time per shard, slowest tests and files, retried tests and every job's step times (`ci-metrics.json`) ([`docs/TESTING.md`](docs/TESTING.md), *CI metrics*) |
 | `tools/ci/wait-for-job.mjs` | no | waits, bounded, for another job of the same run, found by its name through GitHub's API, and goes on only when it succeeded, in this attempt or in an earlier one this attempt did not re-run; it backs off (3 s to 15 s), stops after 60 requests and waits out a rate limit's reset rather than polling: the browser shards' wait for *Importmap packages* |
 | `tools/ci/background.mjs` | no | starts a command in the background of a CI job and waits for it in a later step, bounded, failing with the command's own error: the browser jobs' Playwright image pull ([`docs/TESTING.md`](docs/TESTING.md), *CI metrics*) |
-| `tools/agent-status` | no | the read-only status: a contributor installs a reviewed copy, which an agent runs first and a session-start hook may run (*Setup*) |
+| `tools/agent-status` | no | the read-only status, recommended and never required: a contributor installs a reviewed copy, which an agent runs first and a session-start hook may run (*Setup*) |
 | `.agents/skills/contributing-*/`, `.claude/skills/` | no | the contributor skills, one procedure each that links into this guide, and Claude Code's links to them |
 | `tools/ci/shard-plan.mjs`, `tests/shard-timings.json` | no | splits each browser's CI shards by recorded test time (`--test-list`), checks that the shards hold every test once, falls back to `--shard` without usable timings, and refreshes the timings from a run ([`docs/TESTING.md`](docs/TESTING.md), *Shard balance*) |
 | `tools/ci/release-timings.mjs` | no | the release checks' timings against `tests/perf/baseline.json`, report only, and a new baseline from a run ([`docs/TESTING.md`](docs/TESTING.md), *Release checks*) |
@@ -160,17 +160,17 @@ npm ci
 cp tools/hooks/commit-msg "$(git rev-parse --git-path hooks)/commit-msg"   # once per clone, after reading it
 ```
 
-An agent starts each session by running the contributor's installed copy of `tools/agent-status`,
-`~/.local/libexec/uxor-agent-status` ([`AGENTS.md`](AGENTS.md)). Without the copy it says the status is not
-installed and carries on; it never runs the checkout's own script, which is whatever the checked-out branch holds.
-The status prints the checkout, the Git identity, the commit hook, Docker and the Mago images, the test host's
-dependencies, a stale compile and the ports. It changes nothing, uses no network and runs no tracked code, so a
-reviewed copy of it is safe to run. Installing that copy is what makes the status available: you, the contributor an
-agent works for, install it once at a fixed path in your home, outside every repository, after reading it, and again
-after reading a change to it. The copy says when it differs from the checkout's script, which it reads and never
-runs. One copy serves every client through the first line of `AGENTS.md`; the session-start hook below is optional on
-top, and runs the same copy when a session starts. Nothing tracked runs either, and an agent never installs the copy
-or the hook.
+The contributor tools are strongly recommended and required by nothing: Serena (*Mago and Serena*), the contributing
+skills, the commit hook above, Mago's checks (*Checks*) and the status script. [`AGENTS.md`](AGENTS.md) urges each
+on an agent from its first turn, and no check fails without one. The status script, `tools/agent-status`, prints the
+checkout, the Git identity, the commit hook, Docker and the Mago images, the test host's dependencies, a stale compile
+and the ports. It changes nothing, uses no network and runs no tracked code, so a reviewed copy of it is safe to run.
+Nothing in the checkout runs it: you, the contributor an agent works for, install a copy once at a fixed path in your
+home, outside every repository, after reading it, and again after reading a change to it. An agent that finds the
+copy runs it first, in any client, and never runs the checkout's own script, which is whatever the checked-out branch
+holds. The copy says when it differs from that script, which it reads and never runs. The session-start hook below is
+optional on top, and runs the same copy when a session starts. Nothing tracked runs either, and an agent never
+installs the copy or the hook.
 
 ```bash
 mkdir -p ~/.local/libexec && cp tools/agent-status ~/.local/libexec/uxor-agent-status   # after reading it
@@ -180,8 +180,8 @@ The hook runs nothing taken from the directory it starts in, and no Git setting 
 one copy, and only when a plain file test finds UXor's `AGENTS.md`, `tools/agent-status` and
 `packages/uxor/bin/uxor-mago` in that directory and the copy is installed. Anywhere else it runs nothing; a
 user-level hook loads in every project, trusted or not. The file tests are relative to the directory the session
-starts in, so a session started in a subdirectory such as `demo/` gets no status from the hook; the first line of
-`AGENTS.md` still has the agent run the script itself.
+starts in, so a session started in a subdirectory such as `demo/` gets no status from the hook; an agent there runs
+the installed copy itself, as `AGENTS.md` urges.
 
 | Client | Where the hook goes |
 |---|---|
@@ -228,7 +228,7 @@ trusted-code preview routes. See [`docs/DEMO-SECURITY.md`](docs/DEMO-SECURITY.md
 The *Mago providers* workflow checks provider changes in pull requests against their base and on pushes to `dev`
 and `main`.
 
-Before running `tools/mago` or enabling the `uxor-mago` server in Codex or Claude Code, review the checkout's
+Before running `tools/mago` or enabling the `uxor-mago` server in any client, review the checkout's
 launcher and `mago.toml`, including any configuration it inherits through `extends`. Use a checkout only if you
 trust those files and the programs they select. The launcher runs on your host. Inside the provider container,
 Mago can start worker programs declared under `[extension-hosts]` during analysis or language-server startup.
@@ -272,21 +272,28 @@ To connect Serena, the contributor adds one entry of their own, once per checkou
 a stdio server named `uxor-mago` that runs this checkout's `tools/mago` by its absolute path with the arguments
 `--trust-project-code serena`, saved in the contributor's own client settings, never in shared repository settings.
 A checkout serves one session at a time. An agent must not add the entry: it says that Serena is missing, asks the
-contributor and carries on without it ([`AGENTS.md`](AGENTS.md)). Each command below runs from the checkout.
+contributor and carries on without it ([`AGENTS.md`](AGENTS.md)). Each command below runs from the checkout. The
+first says whether the Serena image is prepared, as the installed status copy also does.
 
 ```bash
-tools/mago pull serena   # once per machine and launcher version; tools/agent-status says whether the image is prepared
+docker image inspect "$(tools/mago image serena)" >/dev/null && echo prepared
+tools/mago pull serena   # once per machine and launcher version
 ```
 
 | Client | The contributor's entry | What is live |
 |---|---|---|
 | Claude Code | `claude mcp add --transport stdio uxor-mago -- "$(git rev-parse --show-toplevel)/tools/mago" --trust-project-code serena`. Without `--scope` it saves local scope, private to you and kept per project path, and that entry takes precedence over the root `.mcp.json` entry of the same name. If you declined the project's server before, also remove `uxor-mago` from `disabledMcpjsonServers` in `.claude/settings.local.json`. | `claude mcp list`, which starts approved servers to check them |
 | Codex | `codex mcp add uxor-mago -- "$(git rev-parse --show-toplevel)/tools/mago" --trust-project-code serena` writes `[mcp_servers.uxor-mago]` in `~/.codex/config.toml`. Which of it and the project's entry wins is not documented. | `codex mcp list` |
-| Grok | Until the folder is trusted, Grok loads no project instructions, skills or servers, so nothing in the repository reaches it; `grok inspect` shows the state. `grok mcp add uxor-mago -- "$(git rev-parse --show-toplevel)/tools/mago" --trust-project-code serena` writes the same table in `~/.grok/config.toml`, user scope by default. | `grok mcp list` |
+| Grok | Until the folder is trusted, Grok loads no project instructions, skills or servers, so nothing in the repository reaches it; `grok inspect` shows the state. `grok mcp add uxor-mago -- "$(git rev-parse --show-toplevel)/tools/mago" --trust-project-code serena` writes the same table in `~/.grok/config.toml`, user scope by default, and that entry takes precedence over the root `.mcp.json` entry of the same name. | `grok mcp list` |
 | Antigravity (`agy`) | `agy mcp add uxor-mago -- "$(git rev-parse --show-toplevel)/tools/mago" --trust-project-code serena` writes `~/.gemini/config/mcp_config.json`. | `agy mcp list` |
 
-The Codex, Grok and Antigravity entries are user scope and global, so each serves one checkout. No tracked file is
-added for any client.
+The Codex, Grok and Antigravity entries are user scope and global, so each serves one checkout. Grok's help says a
+user-scope entry is available in all your projects. Codex and Antigravity save theirs in the client's user-level
+configuration, so treat it as active in every project too. Wherever the entry starts, it runs that one checkout's
+launcher with the trust flag and takes that checkout's one-session lock, so a session started in the checkout meanwhile
+is refused. If you use the same client for other projects, disable the entry while you are not working on UXor
+(`grok mcp disable uxor-mago`, `agy mcp disable uxor-mago`) or remove it (`codex mcp remove uxor-mago`; Codex has no
+disable command). No tracked file is added for any client.
 
 A saved flag authorizes every later connection at that path, including after branch changes, until it is removed.
 It does not expire with a commit. To revoke it, stop the provider and remove the entry
@@ -522,8 +529,8 @@ choose a free `DEMO_PORT`. Every port a local run takes comes from a variable, w
 reads it: `DEMO_PORT` and `PW_BROWSER_PORT` (the Playwright browser server) in `playwright.config.ts`,
 `WEBSITE_PORT` in `website/playwright.config.ts`, `HTTP_PORT`, `HTTPS_PORT` and `HTTP3_PORT` for the Docker demo,
 and `UXOR_DEV_HTTP_PORT` in `packages/uxor/dev/run.py`. On a shared machine, choose free values
-(`tools/agent-status` shows whether `DEMO_PORT`, `PW_BROWSER_PORT` and `WEBSITE_PORT` are taken) and stop only the
-servers you started.
+(`ss -ltn` on Linux or `lsof -nP -iTCP -sTCP:LISTEN` on macOS lists the ports in use; the installed status copy shows
+whether `DEMO_PORT`, `PW_BROWSER_PORT` and `WEBSITE_PORT` are taken) and stop only the servers you started.
 [The Playwright configuration](playwright.config.ts) defines how the tests connect to
 the browser server. Before tests run, `tools/prepare-tests.mjs` checks the stylesheet's source digest in
 `demo/var/tailwind/toolkit-fixtures.sources.sha256`. Labs, the layout fixture, forms and recipe previews share that
