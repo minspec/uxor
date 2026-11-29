@@ -184,7 +184,7 @@ navigation's scroll; the current item.
 | The app layout at phone width: the sidebar hidden, its navigation in the MobileNav drawer, focused on the current page in its open branch (the drawer's own behavior: mobile-nav below) | E2E demo | lab.layouts "on a phone the drawer holds the sidebar navigation, then the navbar menu" |
 | A data table on a middle page keeps its Previous and Next links inside a 320px viewport | E2E demo | `tests/e2e/examples/fit.spec.ts` "the data table pager fits with both Previous and Next" |
 | The navbar at 320px: no part outside the bar, no sideways scroll, the search on a row of its own wide enough to type in | E2E demo | `tests/e2e/examples/fit.spec.ts` "the navbar keeps its brand, search and actions inside the bar" (found a bug, fixed: the search crushed, the actions past the bar) |
-| Collapsed side-nav moves the Tab stop | E2E demo | lab.side-nav "collapsing the demo's sidebar moves the Tab stop off a hidden current item to its shown branch" |
+| Collapsed side-nav moves the Tab stop | E2E demo | lab.side-nav "collapsing the layout fixture's sidebar moves the Tab stop off a hidden current item to its shown branch" |
 | Current item after Back and Forward, one controller | E2E lab | lab.turbo-nav "Back and Forward mark the current item of the page shown in the permanent sidebar" (failed with the marking skipped on a restoration visit) |
 | Storage blocked: the collapse holds across visits, Back and Forward, a reload expands it | E2E lab | lab.turbo-nav "with localStorage blocked, the sidebar stays collapsed across Turbo visits, Back and Forward, until a reload" (found a bug, fixed: a visit expanded it, the failed read taken for "expanded") |
 | Open over the page, then Back and Forward: closed, the menu button collapsed on the copy of the page left open too | E2E lab | lab.turbo-nav "on a small screen, the sidebar open over the page is closed after Back, and after Forward to its page" (found a bug, fixed: Forward showed the button expanded on a closed sidebar) |
@@ -202,7 +202,7 @@ States: open branches (saved in `sessionStorage`), the current item, the roving 
 | Visits, Back, Forward, reload, state saved after the snapshot | E2E lab | lab.side-nav "the open branches hold across Turbo visits, Back, Forward and a reload, over the cached copy of the page" |
 | Fragment links never current | E2E lab | lab.side-nav "a link to a fragment of the page is never the current page" |
 | N visits | E2E lab | lab.side-nav "repeated Turbo visits leave one controller on the tree" |
-| In a permanent sidebar | E2E demo | lab.side-nav "in the demo's data-turbo-permanent sidebar, the tree follows the current page across visits" |
+| In a permanent sidebar | E2E demo | lab.side-nav "in the layout fixture's data-turbo-permanent sidebar, the tree follows the current page across visits" |
 | Both themes under both systems | E2E lab | lab.side-nav "the tree passes axe, its current item and focus ring in the theme's colors" (4) |
 | `sessionStorage` blocked | | G10 |
 
@@ -282,7 +282,7 @@ States: the current section (`aria-current="page"`, from the server or the URL),
 | Disconnected: the rendered current state is back | E2E lab | lab.section-nav "a controller disconnected from a navigation that stays…" |
 | Plain links in the Tab order, Enter visits | E2E lab | lab.section-nav "the section nav is plain links in the Tab order…" |
 | A strip that scrolls to the current section on phones, a column on desktops | E2E lab | lab.section-nav (2) |
-| The demo's settings pages | E2E demo | lab.section-nav "the demo's settings pages mark their section on the server and visit each other" |
+| The layout fixture's settings pages | E2E demo | lab.section-nav "the layout fixture's settings pages mark their section on the server and visit each other" |
 | axe, both themes × systems × viewports | E2E lab | lab.section-nav (8) |
 
 ### dropdown, modal, drawer (overlays)
