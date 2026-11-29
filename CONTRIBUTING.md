@@ -912,8 +912,8 @@ The release's own title and description are always checked.
 
 The same check refuses AI attribution in its two usual forms: a `<Word>-by:` trailer (such as `Co-authored-by:`)
 whose whole name is an AI assistant's or tool's (a product, with a qualifier or a version after it), or whose
-address is a listed no-reply address or a bot's, and a
-"Generated with" footer naming one. [`.github/ai-credits`](.github/ai-credits) lists the products, vendors and
+address is a listed no-reply address or that of a bot named for a product, and a "Generated with" footer whose
+credited name is one. [`.github/ai-credits`](.github/ai-credits) lists the products, vendors and
 addresses, for the check and the hook alike. It reads the title, the description and each commit that neither `dev` nor `main` holds yet,
 so older commits keep the text they were merged with. Prose that names a product or its files passes, and so does
 every person, whatever their name.

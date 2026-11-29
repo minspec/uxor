@@ -36,25 +36,37 @@ for (const line of (fs.existsSync(creditsFile) ? fs.readFileSync(creditsFile, "u
     if (kind && !kind.startsWith("#") && value && Object.hasOwn(credits, kind)) credits[kind].push(value.toLowerCase());
 }
 if (credits.product.length) {
+    // One test for every credit, trailer or footer: the whole name credited is a product, alone or with its vendor
+    // before it and a listed qualifier or any words holding a version after it. A person holds no version.
     const any = (values) => values.map((value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
-    const identity = `(?:(?:${any(credits.vendor)})[ \\t]+)?(?:${any(credits.product)})(?:[ \\t-]+(?:${any(credits.qualifier)}))?`;
-    // or the product followed by any words that hold a version: a person, a product word and a surname, holds none
-    const name = new RegExp(`^(?:(?:${any(credits.vendor)})[ \\t]+)?(?:${any(credits.product)})(?:[ \\t-]+(?:${any(credits.qualifier)})|(?:[ \\t-]+\\S+)*?[ \\t-]+v?\\d\\S*(?:[ \\t-]+\\S+)*)?(?:\\[bot\\])?$`, "i");
-    const product = (value) => {
+    const pattern = new RegExp(`^(?:(?:${any(credits.vendor)})[ \\t]+)?(?:${any(credits.product)})(?:[ \\t-]+(?:${any(credits.qualifier)})|(?:[ \\t-]+\\S+)*?[ \\t-]+v?\\d\\S*(?:[ \\t-]+\\S+)*)?$`, "i");
+    const isProduct = (name) => pattern.test(name.trim());
+    const trailerCredit = (value) => {
         const parts = value.match(/^(.*?)[ \t]*<([^<>]*)>$/);
-        const who = (parts ? parts[1] : value).trim().replace(/^["\x27]|["\x27]$/g, "");
+        const who = (parts ? parts[1] : value).trim().replace(/^["\x27]|["\x27]$/g, "").replace(/\[bot\]$/i, "");
         const address = (parts ? parts[2] : /^\S+@\S+$/.test(value) ? value : "").trim().toLowerCase();
-        return Boolean((who && name.test(who)) || credits.address.includes(address)
-            || /\[bot\]@users\.noreply\.github\.com$/.test(address));
+        const bot = address.match(/^(?:\d+\+)?(.+)\[bot\]@users\.noreply\.github\.com$/);
+        return Boolean((who && isProduct(who)) || credits.address.includes(address) || (bot && isProduct(bot[1])));
+    };
+    const footerName = (rest) => {
+        const link = rest.match(/^[\s*_"\x27]*\[([^\]]*)/);
+        const words = (link ? link[1] : rest).split(/[,;:!?()]|\.(?:\s|$)|\s(?:and|by|for|from|in|on|via|with|using)\s/i)[0];
+        return words.replace(/^[\s*_"\x27[]+|[\s*_"\x27\]]+$/g, "");
     };
     for (const match of text.matchAll(/^[ \t]*([A-Za-z]+(?:-[A-Za-z]+)*-by)[ \t]*:[ \t]*(.*?)[ \t]*$/gim)) {
-        if (!product(match[2])) continue;
+        if (!trailerCredit(match[2])) continue;
         process.stderr.write(`commit message:${at(match.index + match[0].indexOf(match[1]))}: disallowed AI attribution\n`);
         found += 1;
     }
-    const footer = new RegExp(`^[^\\p{L}\\p{N}\\n]*((?:generated|created|made|written|built|assisted)[ \\t]+(?:with|by|using)[ \\t]+[\\[*_"\x27(]*${identity}(?![\\p{L}\\p{N}]))`, "gimu");
-    for (const match of text.matchAll(footer)) {
-        process.stderr.write(`commit message:${at(match.index + match[0].indexOf(match[1]))}: disallowed AI attribution\n`);
+    // A footer is read in the last paragraph only, where it stands; in the body the words are prose. The comment
+    // lines of the git template after the message are not a paragraph of it.
+    const lines = text.split("\n");
+    while (lines.length && /^[ \t]*(?:#.*)?$/.test(lines.at(-1))) lines.pop();
+    const end = lines.join("\n").length;
+    const start = Math.max(0, ...[...text.slice(0, end).matchAll(/\n[ \t]*\n/g)].map((gap) => gap.index + gap[0].length));
+    for (const match of text.slice(start, end).matchAll(/^[^\p{L}\p{N}\n]*((?:generated|created|made|written|built|assisted)[ \t]+(?:with|by|using)[ \t]+)(.*)$/gimu)) {
+        if (!isProduct(footerName(match[2]))) continue;
+        process.stderr.write(`commit message:${at(start + match.index + match[0].indexOf(match[1]))}: disallowed AI attribution\n`);
         found += 1;
     }
 }

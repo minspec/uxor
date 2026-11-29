@@ -1,10 +1,11 @@
-# The AI assistants and tools that a credit line must not name (AGENTS.md, *UXor publication*), read by
-# tools/check-github-mentions.mjs and tools/hooks/commit-msg. A `<Word>-by:` trailer is refused when its whole name
-# is a product, optionally after its vendor and before a qualifier (Claude Code, GitHub Copilot, Cursor Agent) or
-# before any words that hold a version, or when its address is one of the no-reply or agent addresses below or a
-# bot's GitHub noreply address
-# (`…[bot]@users.noreply.github.com`). A "Generated with" footer is refused when the product comes right after it.
-# A person is never matched by a word of their name or address, nor by their employer's domain.
+# The AI assistants and tools that a credit line must not name, read by tools/check-github-mentions.mjs and
+# tools/hooks/commit-msg. AGENTS.md (*UXor publication*) is the rule; this check is a net for the credit forms
+# harnesses write by default, not a complete detector. A `<Word>-by:` trailer, or a "Generated with" footer in the
+# message's last paragraph, is refused when the whole name it credits is a product, alone or after its vendor and
+# before a qualifier (Claude Code, GitHub Copilot, Cursor Agent) or before any words that hold a version. A trailer
+# is also refused when its address is one of the no-reply or agent addresses below, or the GitHub noreply address
+# of a bot named for a product (`<product>[bot]@users.noreply.github.com`). A person is never matched by a word of
+# their name or address, nor by their employer's domain; one recorded by a single product word alone is.
 # One entry per line: product, vendor, qualifier or address, then its value; case does not matter.
 product aider
 product chatgpt
@@ -28,5 +29,6 @@ qualifier bot
 qualifier cli
 qualifier code
 address cursoragent@cursor.com
+address noreply@aider.chat
 address noreply@anthropic.com
 address noreply@openai.com

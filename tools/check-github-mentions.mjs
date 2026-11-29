@@ -9,7 +9,7 @@
 // requests*; .github/workflows/metadata.yml runs it on every pull request, tools/hooks/commit-msg before a commit.
 //
 // It also fails on AI attribution (AGENTS.md, *UXor publication*): a `<Word>-by:` trailer whose name or address is
-// an AI assistant's or a tool's, or a "Generated with" footer naming one, as the list names them (--ai-credits-file,
+// an AI assistant's or a tool's, or a "Generated with" footer crediting one, as the list names them (--ai-credits-file,
 // or else .github/ai-credits beside this tool; a copy of the tool alone, with neither, applies the mention rule). Only
 // those two forms are read, and a trailer is matched by its whole identity, so prose that names a product or its
 // files passes, and so does a person whose name holds a product's word. With --commit, the message comes from the repository in the
@@ -93,41 +93,51 @@ const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const any = (values) => values.map(escape).join('|');
 
-// A product, its vendor first if any, then a qualifier if any (GitHub Copilot, Claude Code): as a footer names it
-function identity(credits) {
-    return `(?:(?:${any(credits.vendor)})[ \\t]+)?(?:${any(credits.product)})(?:[ \\t-]+(?:${any(credits.qualifier)}))?`;
-}
-
-// A trailer's whole name that is a product: as a footer names it, or the product followed by any words that hold a
-// version (a model's name and number). A person's name, a product's word and then a surname, holds no version.
+// One test for every credit, in a trailer or a footer: the whole name credited is a product, alone or with its
+// vendor before it and a listed qualifier or any words holding a version after it (Claude Code, GitHub Copilot,
+// Cursor Agent, a model's name and number). A person, a product's word and then a surname, holds no version.
 function productName(credits) {
     const product = `(?:(?:${any(credits.vendor)})[ \\t]+)?(?:${any(credits.product)})`;
-    return new RegExp(`^${product}(?:[ \\t-]+(?:${any(credits.qualifier)})|(?:[ \\t-]+\\S+)*?[ \\t-]+v?\\d\\S*(?:[ \\t-]+\\S+)*)?(?:\\[bot\\])?$`, 'i');
+    return new RegExp(`^${product}(?:[ \\t-]+(?:${any(credits.qualifier)})|(?:[ \\t-]+\\S+)*?[ \\t-]+v?\\d\\S*(?:[ \\t-]+\\S+)*)?$`, 'i');
 }
 
 // A trailer's value, "Name <address>", a name or an address alone, credits a product by its whole name, by a listed
-// no-reply or agent address, or by a bot's GitHub noreply address. A person's name or address never matches.
-function creditsProduct(value, credits, name) {
+// no-reply or agent address, or by the GitHub noreply address of a bot named for a product. A person never matches.
+function trailerCredit(value, credits, isProduct) {
     const parts = value.match(/^(.*?)[ \t]*<([^<>]*)>$/);
-    const who = (parts ? parts[1] : value).trim().replace(/^["']|["']$/g, '');
+    const who = (parts ? parts[1] : value).trim().replace(/^["']|["']$/g, '').replace(/\[bot\]$/i, '');
     const address = (parts ? parts[2] : /^\S+@\S+$/.test(value) ? value : '').trim().toLowerCase();
-    return Boolean((who && name.test(who)) || credits.address.includes(address)
-        || /\[bot\]@users\.noreply\.github\.com$/.test(address));
+    const bot = address.match(/^(?:\d+\+)?(.+)\[bot\]@users\.noreply\.github\.com$/);
+    return Boolean((who && isProduct(who)) || credits.address.includes(address) || (bot && isProduct(bot[1])));
+}
+
+// A footer line saying how the work was produced, with an emoji or emphasis around it allowed. Read in the last
+// paragraph only, where a footer stands: in the body, "made with cursor: col-resize" is prose about a UI kit.
+const CREDIT_FOOTER = /^[^\p{L}\p{N}\n]*((?:generated|created|made|written|built|assisted)[ \t]+(?:with|by|using)[ \t]+)(.*)$/gimu;
+
+// The name a footer credits: a link's text (also when the link breaks onto the next line), or the words up to the
+// next clause ("Built by A, tested by B"), without the emphasis around them
+function footerName(rest) {
+    const link = rest.match(/^[\s*_"']*\[([^\]]*)/);
+    const words = (link ? link[1] : rest).split(/[,;:!?()]|\.(?:\s|$)|\s(?:and|by|for|from|in|on|via|with|using)\s/i)[0];
+    return words.replace(/^[\s*_"'[]+|[\s*_"'\]]+$/g, '');
 }
 
 export function findAttribution(text, credits = readCredits()) {
     if (credits.product.length === 0) return [];
-    const name = productName(credits);
-    // A footer line saying how the work was produced, the product right after it; emoji or emphasis around it allowed
-    const footer = new RegExp(`^[^\\p{L}\\p{N}\\n]*((?:generated|created|made|written|built|assisted)[ \\t]+(?:with|by|using)[ \\t]+[\\[*_"'(]*${identity(credits)}(?![\\p{L}\\p{N}]))`, 'gimu');
+    const pattern = productName(credits);
+    const isProduct = (name) => pattern.test(name.trim());
     const findings = [];
     for (const match of text.matchAll(CREDIT_TRAILER)) {
-        if (!creditsProduct(match[2], credits, name)) continue;
+        if (!trailerCredit(match[2], credits, isProduct)) continue;
         const offset = match.index + match[0].indexOf(match[1]);
         findings.push({ kind: `${match[1]} trailer`, offset, ...locationAt(text, offset) });
     }
-    for (const match of text.matchAll(footer)) {
-        const offset = match.index + match[0].indexOf(match[1]);
+    const end = text.trimEnd().length;
+    const start = Math.max(0, ...[...text.slice(0, end).matchAll(/\n[ \t]*\n/g)].map((gap) => gap.index + gap[0].length));
+    for (const match of text.slice(start, end).matchAll(CREDIT_FOOTER)) {
+        if (!isProduct(footerName(match[2]))) continue;
+        const offset = start + match.index + match[0].indexOf(match[1]);
         findings.push({ kind: 'footer', offset, ...locationAt(text, offset) });
     }
     return findings.sort((a, b) => a.offset - b.offset);
