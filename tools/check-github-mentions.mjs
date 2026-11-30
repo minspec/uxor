@@ -6,7 +6,7 @@
 // default: it never asks GitHub whether a name exists, and it stays strict inside Markdown code spans and fences,
 // which a later copy (a pull request description becoming a merge commit) need not keep. E-mail-like text and a token
 // glued to a word (an address, a package path) are not references and pass. CONTRIBUTING.md, *Commits and pull
-// requests*; .github/workflows/metadata.yml runs it on every pull request, tools/hooks/commit-msg before a commit.
+// requests*; .github/workflows/metadata.yml runs it on every pull request.
 //
 // It also fails on AI attribution (AGENTS.md, *UXor publication*): a `<Word>-by:` trailer whose name or address is
 // an AI assistant's or a tool's, or a "Generated with" footer crediting one, as the list names them (--ai-credits-file,

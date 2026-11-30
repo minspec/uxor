@@ -221,7 +221,7 @@ while IFS= read -r path; do
         # release.yml's plan: Workflows runs its cases and its dry run
         tools/release-plan.sh | tools/tests/release-plan.sh) on workflows ;;
         # Tool tests runs each of these against the real kit or its own config, on every run, and nothing else does
-        tools/check-github-mentions.mjs | tools/hooks/* | tools/js-duplication.mjs | tools/kit-former-names.json) ;;
+        tools/check-github-mentions.mjs | tools/js-duplication.mjs | tools/kit-former-names.json) ;;
         tools/recipe-imports.mjs | tools/security-policy.mjs | tools/security-sinks.json | tools/tests/fixtures/release-checks/*) ;;
         # the PHP binary of the browser tests against a Docker demo (playwright.config.ts, PHP_BINARY)
         tools/demo-php) on demo ;;

@@ -59,10 +59,10 @@ maintainer's review, which the ruleset for `main` requires on its pull requests.
 required to have that review, and no active ruleset covers release branches, so there the maintainer's own merging is
 what holds. Besides `.github/`, `AGENTS.md`, `SECURITY.md` and the policy's own files, they are the agent setup,
 protected since 0.3.6: the contributing skills in `.agents/`, the client folders `.claude/` and `.codex/`, the Serena
-binding `.mcp.json`, the commit hook in `tools/hooks/`, and the Mago launcher `packages/uxor/bin/uxor-mago` with its
-wrapper `tools/mago`. The list lives in two places that change together, the final block of `.github/CODEOWNERS` and
-`requiredOwners` in `tools/security-policy.mjs`: the policy check fails unless `.github/CODEOWNERS` ends with exactly
-the paths `requiredOwners` lists, each owned by the maintainers. While the maintainer owns every path (the `*` rule
+binding `.mcp.json`, and the Mago launcher `packages/uxor/bin/uxor-mago` with its wrapper `tools/mago`. The list lives
+in two places that change together, the final block of `.github/CODEOWNERS` and `requiredOwners` in
+`tools/security-policy.mjs`: the policy check fails unless `.github/CODEOWNERS` ends with exactly the paths
+`requiredOwners` lists, each owned by the maintainers. While the maintainer owns every path (the `*` rule
 `.github/CODEOWNERS` starts with), the block changes nothing in practice; it keeps these paths with the maintainer once
 a component owner is added.
 

@@ -76,7 +76,7 @@ local, ignored settings rather than tracked project guidance. The ignore rules c
 | `tools/ci/release-evidence.mjs` | no | the release checks' structural evidence: each release project ran a test, each release spec ran and skipped none ([`docs/TESTING.md`](docs/TESTING.md), *Release checks*) |
 | `tools/release-plan.sh` | no | what `release.yml` tags and publishes for each version: the commit, the tag's state, the notes; refuses a tag on another commit (*Releases*) |
 | `tools/monthly/` | no | the monthly job's scope and reports: PHP coverage of the recipes' `src/` and Infection's surviving mutants, the controllers' JS coverage, the Firefox and WebKit screenshots against the Chromium baselines, the interaction timings, and the trends against the previous run ([`docs/TESTING.md`](docs/TESTING.md), *Monthly job*) |
-| `tools/check-github-mentions.mjs`, `tools/hooks/commit-msg`, `.github/mention-allowlist`, `.github/ai-credits` | no | the required account-reference and AI-credit check on pull request metadata and commit messages, plus a self-contained local hook (*Commits and pull requests*); this is not a complete public-attribution check |
+| `tools/check-github-mentions.mjs`, `.github/mention-allowlist`, `.github/ai-credits` | no | the required account-reference and AI-credit check on pull request metadata and commit messages (*Commits and pull requests*); this is not a complete public-attribution check |
 | `tools/security-policy.mjs`, `tools/security-sinks.json` | no | the repository trust gate: immutable Actions, read-only workflow defaults, reviewed executable rendering sinks, no tracked generated output, current release support and protected agent instructions ([`docs/AGENT-ASSURANCE.md`](docs/AGENT-ASSURANCE.md)) |
 | `tools/phpstan.neon` | no | PHPStan's level and extensions (Symfony, PHPUnit) for the recipes' PHP and the demo's tables and tests |
 | `mago.toml`, `tools/mago`, `.codex/config.toml`, `.mcp.json` | no | local PHP checks and Serena navigation in the checkout ([Mago and Serena](#mago-and-serena)) |
@@ -156,12 +156,11 @@ from the checkout root:
 
 ```bash
 npm ci
-cp tools/hooks/commit-msg "$(git rev-parse --git-path hooks)/commit-msg"   # once per clone, after reading it
 ```
 
 The contributor tools are strongly recommended and required by nothing: Serena (*Mago and Serena*), the contributing
-skills, the commit hook above and Mago's checks (*Checks*). [`AGENTS.md`](AGENTS.md) points an agent to the guides
-that describe them, and no check fails without one.
+skills and Mago's checks (*Checks*). [`AGENTS.md`](AGENTS.md) points an agent to the guides that describe them, and
+no check fails without one.
 
 Playwright's browser runs in Docker in the `mcr.microsoft.com/playwright` image pinned by digest in
 `tools/playwright-image.json` so screenshots match the committed baselines. After bumping `@playwright/test`, run
@@ -883,15 +882,15 @@ address is a listed no-reply address or that of a bot named for a product, and a
 credited name is one. The footer is read on the first line holding letters (so past a `---` rule) of the last
 paragraph, or of the paragraph before it when the last paragraph is all trailers, with either line ending; a credit
 on a later line of a paragraph is not read. [`.github/ai-credits`](.github/ai-credits) lists the products, vendors
-and addresses, for the check and the hook alike. It reads the title, the description and each commit that neither
+and addresses for the check. It reads the title, the description and each commit that neither
 `dev` nor `main` holds yet, so older commits keep the text they were merged with. Prose that names a product or its files passes, and so does a
 person whatever words their name holds, unless their whole recorded name is one listed product word (just
 "Claude"): such a person adds a surname.
 
-For a local preflight, install the reviewed, self-contained `tools/hooks/commit-msg` copy described in *Setup*; it
-applies both rules. Do not point `core.hooksPath` at unreviewed tracked code. The check covers syntax only. Review
-public text and attachments for AI execution attribution separately; passing it does not prove compliance with the
-public work attribution rule.
+To run the same check by hand before pushing, pass a message file to
+`node tools/check-github-mentions.mjs --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits`.
+The check covers syntax only. Review public text and attachments for AI execution attribution separately; passing it
+does not prove compliance with the public work attribution rule.
 
 Use plain words throughout. Pull requests are merged with a merge commit (no squash, no rebase), preserving the
 branch's commits and their authorship.

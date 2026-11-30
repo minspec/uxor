@@ -13,7 +13,6 @@
 /AGENTS.md @xormania
 /SECURITY.md @xormania
 /packages/uxor/bin/uxor-mago @xormania
-/tools/hooks/ @xormania
 /tools/mago @xormania
 /tools/security-policy.mjs @xormania
 /tools/security-sinks.json @xormania
