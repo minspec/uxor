@@ -44,7 +44,7 @@ import sys
 
 text = sys.stdin.read().replace("\r\n", "\n").replace("\r", "\n")
 number = r"(?:0|[1-9][0-9]*)"
-heading = re.search(rf"^## \[{number}\.{number}\.{number}\] - \d{{4}}-\d{{2}}-\d{{2}}$", text, re.MULTILINE)
+heading = re.search(rf"^## \[{number}\.{number}\.{number}\](?: - \d{{4}}-\d{{2}}-\d{{2}})?$", text, re.MULTILINE)
 if heading:
     print(heading.group(0))
 '

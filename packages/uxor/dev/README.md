@@ -94,8 +94,8 @@ python3 "$harness" watch "$upgrade"
 ```
 
 The starting package is the commit tagged `0.3.2` with Mate 0.14. A shallow checkout fetches that exact commit.
-The candidate is the unmodified distribution from the selected commit. An upcoming release with a dated
-changelog heading uses that number, including when the tag has yet to be published. Development after a
+The candidate is the unmodified distribution from the selected commit. An upcoming release's changelog
+heading, with or without a date, gives that number, including when the tag has yet to be published. Development after a
 published release can use `dev-candidate` until the maintainer chooses the next number.
 The test verifies the before and after versions in the consumer's Composer lock and through its installed UXor CLI.
 The baseline applies through **0.9.9 inclusive**. The other install, update and removal checks continue beyond it.

@@ -91,6 +91,20 @@ jobs:
                   persist-credentials: false
                   fetch-depth: 0
 
+            # The plan release.yml will make once the merge reaches main, on the pull request's merge commit
+            # (GITHUB_SHA). From a release/X.Y.Z branch, --expect requires X.Y.Z first, untagged, its heading added by
+            # this merge commit, with notes; any other pull request's plan expects no number.
+            - name: Plan the release on the merge commit
+              id: release-plan
+              if: github.event_name == 'pull_request'
+              env:
+                  HEAD_REF: ${{ github.head_ref }}
+              run: |
+                  case "$HEAD_REF" in
+                      release/*) tools/release-plan.sh --dry-run --ref "$GITHUB_SHA" --expect "${HEAD_REF#release/}" ;;
+                      *) tools/release-plan.sh --dry-run --ref "$GITHUB_SHA" ;;
+                  esac
+
             - id: compare
               env:
                   # daily: the run the schedule starts on dev (a workflow_dispatch with `daily`, on dev only)

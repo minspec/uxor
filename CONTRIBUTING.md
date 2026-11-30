@@ -987,9 +987,10 @@ branch, add it to that release's numbered section so it appears in the published
 ## Releases
 
 Versions are git tags `X.Y.Z` without a `v`, for compatibility with supported Toolkit versions
-(see [`docs/NOTES.md`](docs/NOTES.md)). The version is declared in one place: a
-`## [X.Y.Z] - YYYY-MM-DD` heading in `CHANGELOG.md`. The root `composer.json` has no `version` field:
-Composer reads the version from the tag. The kit and the Composer development package share this version sequence.
+(see [`docs/NOTES.md`](docs/NOTES.md)). The version is declared in one place: a `## [X.Y.Z]` heading in
+`CHANGELOG.md`, the number alone. The date a version was published is its tag's and its GitHub Release's. The root
+`composer.json` has no `version` field: Composer reads the version from the tag. The kit and the Composer
+development package share this version sequence.
 
 The release workflow pushes the tag to GitHub. Packagist automatically indexes that tag as a version of
 [`xormania/uxor`](https://packagist.org/packages/xormania/uxor). To verify publication, select the version on
@@ -1007,10 +1008,13 @@ version parsing, generated references and release publication before this workfl
 The public gallery currently follows the latest non-prerelease.
 
 When the maintainer decides to release, create `release/X.Y.Z` from `dev` and open its pull request
-to `main` as a draft. Its release commit moves the entries under `## [Unreleased]` to the chosen version's dated
+to `main` as a draft. Its release commit moves the entries under `## [Unreleased]` to the chosen version's
 section, leaves an empty `## [Unreleased]` section, and updates the compare links at the bottom. Compare with the
 previous actual release: a release of `0.3.5` after `0.3.2` links `0.3.2...0.3.5`; skipped numbers need no headings
-or tags. Date the heading when preparing the release. GitHub records when it is published.
+or tags. The heading carries no date: `release.yml` tags and publishes the version after CI passes on `main`, and
+the tag and the GitHub Release record when. On the release pull request, *Release checks* plans the version on the
+pull request's merge commit (`tools/release-plan.sh --expect X.Y.Z`) and fails unless X.Y.Z is the first version
+planned, untagged, its heading added by that merge commit, with notes.
 
 Run `node tools/llms-txt.mjs` and `php packages/uxor/tools/generate-reference.php` in that commit. Both take the
 version from the new changelog heading, so the commit that release.yml tags already contains references linking

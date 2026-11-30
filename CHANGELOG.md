@@ -4,8 +4,9 @@ All notable changes to UXor. The format follows [Keep a Changelog](https://keepa
 Versions use [Semantic Versioning](https://semver.org/)'s `X.Y.Z` format as git tags, without a `v`.
 UXor is in `0.x` development: its public interfaces are not yet stable, and changes may be incompatible.
 The maintainer chooses each release number and may skip numbers; the entries describe changes and migration needs.
-On a release branch, a dated entry can describe a version being prepared. [GitHub Releases](https://github.com/xormania/uxor/releases)
-lists published versions. See the [release policy](CONTRIBUTING.md#releases) for how UXor publishes a tag.
+A new version's heading is its number alone, without the date older headings carry; on a release branch, it can
+describe a version being prepared. [GitHub Releases](https://github.com/xormania/uxor/releases) lists published
+versions and when each was published. See the [release policy](CONTRIBUTING.md#releases) for how UXor publishes a tag.
 
 ## [Unreleased]
 
