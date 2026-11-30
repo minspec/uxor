@@ -152,6 +152,49 @@ run 0 0.2.0
 expect_out "0.2.0 $rel2_dev untagged"
 teardown
 
+# A version's notes end at the next heading. When its section is short and the changelog long, the notes are read
+# while git show is still writing the rest of the changelog into the pipe: a reader that stops there leaves git to die
+# of a broken pipe (SIGPIPE), and the plan with it (exit 141, under pipefail). The old sections here, about 590 kB, are
+# nine times what a pipe holds, so git is always still writing when the section ends.
+setup 'a short newest section above long old ones: the plan reads the notes without a broken pipe'
+g checkout -q dev && g merge -q main
+old='- an old entry, line %d, long enough that the changelog outgrows a pipe\n'
+awk -v old="$old" '{ print } /^## \[0\.1\.0\]/ { for (i = 1; i <= 8000; i++) printf old, i }' CHANGELOG.md > c.tmp
+mv c.tmp CHANGELOG.md
+g commit -qam 'docs: a long history'
+entry third && g commit -qam 'feat: third'
+heading 0.3.0 && g commit -qam 'chore: release 0.3.0'
+g checkout -q main && g merge -q --no-ff dev -m 'Merge pull request #3: release 0.3.0'
+rel3=$(git rev-parse HEAD)
+size=$(wc -c < CHANGELOG.md)
+[ "$size" -gt 500000 ] || fail "the changelog is $size bytes: too short to fill a pipe"
+# whole <args...>: like `run 0`, naming a broken pipe for what it is; succeeds only when the plan exits 0, so the
+# output is checked only when the plan ran to its end
+whole() {
+    local status=0
+    out=$("$plan" "$@" 2> "$repo.err") || status=$?
+    err=$(cat "$repo.err") && rm -f "$repo.err"
+    case "$status" in
+        0) return 0 ;;
+        141) fail "the plan dies of a broken pipe (exit 141) when the version's section ends early ($*)" ;;
+        *) fail "exit $status, expected 0 (stdout: $out; stderr: $err)" ;;
+    esac
+    return 1
+}
+if whole --dry-run 0.3.0; then
+    case "$out" in *"- third"*) ;; *) fail "the dry run does not print 0.3.0's notes: $out" ;; esac
+    case "$out" in *'an old entry'*) fail "the dry run prints older sections as 0.3.0's notes" ;; esac
+fi
+if whole --notes-dir "$repo/notes" 0.3.0; then
+    expect_out "0.3.0 $rel3 untagged"
+    grep -qx -- '- third' "$repo/notes/0.3.0.md" || fail "0.3.0's notes miss '- third'"
+    if grep -q 'an old entry\|## \[' "$repo/notes/0.3.0.md"; then fail "0.3.0's notes hold older sections"; fi
+fi
+if whole --dry-run; then
+    case "$out" in *"tag:            0.1.0"*) ;; *) fail "the dry run of every version stops before 0.1.0" ;; esac
+fi
+teardown
+
 if [ "$failures" -gt 0 ]; then
     exit 1
 fi
