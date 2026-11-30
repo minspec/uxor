@@ -9,8 +9,8 @@ Follow `AGENTS.md` and the authorized task. This skill gives the order; each ste
 
 ## Procedure
 
-1. Stay in the checkout you were started in, and leave other checkouts, their servers and their stash alone
-   ([AGENTS.md, *Start here*](../../../AGENTS.md#start-here)).
+1. On a shared machine, choose free ports and stop only the servers you started
+   ([CONTRIBUTING.md, *Checks*](../../../CONTRIBUTING.md#checks)).
 2. Prepare the checkout for the runtime you have, Docker or native PHP, then the Node tooling:
    [CONTRIBUTING.md, *Setup*](../../../CONTRIBUTING.md#setup).
 3. Choose the checks from what the change touches. [*Checks*](../../../CONTRIBUTING.md#checks) lists each check with

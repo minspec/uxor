@@ -25,11 +25,9 @@ Follow `AGENTS.md` and the authorized task. This skill gives the order; each ste
 6. A shipped name is a compatibility interface. Give it a changelog entry with its migration:
    [*Conventions*](../../../CONTRIBUTING.md#conventions) and "Changelog" in
    [*Commits and pull requests*](../../../CONTRIBUTING.md#commits-and-pull-requests).
-7. Write each value once and read it from its home everywhere else
-   ([AGENTS.md, *Start here*](../../../AGENTS.md#start-here)).
-8. Regenerate the indexes and the bundled references the change reaches: [*Docs*](../../../CONTRIBUTING.md#docs) and
+7. Regenerate the indexes and the bundled references the change reaches: [*Docs*](../../../CONTRIBUTING.md#docs) and
    [*Repository layout*](../../../CONTRIBUTING.md#repository-layout).
-9. Record new screenshots as *Adding a recipe* says, and remove a removed page's baselines in the same change
+8. Record new screenshots as *Adding a recipe* says, and remove a removed page's baselines in the same change
    ([*Screenshots*](../../../CONTRIBUTING.md#screenshots)).
-10. Run the checks the classifier selects for the touched paths, the inventory checks among them
-    (`contributing-run-tests`), then commit (`contributing-commit`).
+9. Run the checks the classifier selects for the touched paths, the inventory checks among them
+   (`contributing-run-tests`), then commit (`contributing-commit`).

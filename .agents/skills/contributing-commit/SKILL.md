@@ -33,4 +33,5 @@ Follow `AGENTS.md` and the authorized task. This skill gives the order; each ste
    evidence that "Pull request titles" describes.
 10. For a pull request stacked on another, or a commit already reviewed, follow the stacking paragraph of
     [*Commits and pull requests*](../../../CONTRIBUTING.md#commits-and-pull-requests).
-11. On GitHub, follow [AGENTS.md, *Start here*](../../../AGENTS.md#start-here).
+11. On GitHub, never approve or merge your own change
+    ([AGENTS.md, *Verification and safety*](../../../AGENTS.md#verification-and-safety)).

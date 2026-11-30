@@ -160,8 +160,8 @@ cp tools/hooks/commit-msg "$(git rev-parse --git-path hooks)/commit-msg"   # onc
 ```
 
 The contributor tools are strongly recommended and required by nothing: Serena (*Mago and Serena*), the contributing
-skills, the commit hook above and Mago's checks (*Checks*). [`AGENTS.md`](AGENTS.md) urges each on an agent from its
-first turn, and no check fails without one.
+skills, the commit hook above and Mago's checks (*Checks*). [`AGENTS.md`](AGENTS.md) points an agent to the guides
+that describe them, and no check fails without one.
 
 Playwright's browser runs in Docker in the `mcr.microsoft.com/playwright` image pinned by digest in
 `tools/playwright-image.json` so screenshots match the committed baselines. After bumping `@playwright/test`, run
