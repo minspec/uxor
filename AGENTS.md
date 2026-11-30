@@ -12,13 +12,11 @@ goes wrong without them:
 
 - **Serena**, for PHP. Navigate and read PHP code (symbols, references, definitions) through the `uxor-mago` server,
   not by text search. If it is not among your tools, say so first and ask the contributor you work for to connect
-  it; never save execution permission yourself, and carry on without it meanwhile.
+  it; never save execution permission yourself, and carry on without it meanwhile. It serves the one checkout it was
+  connected for: in any other checkout or worktree, treat it as not connected.
 - **The skills**, one procedure each as plain files in `.agents/skills/`: running checks, writing the test first,
   committing, changing a recipe or route, and preparing a release. Read the one that fits before that kind of work,
   whether or not your client lists them.
-- **The status.** If the contributor has installed it, run `~/.local/libexec/uxor-agent-status` first and read what
-  it prints: the branch and worktree, the commit identity, the commit hook, the prepared images and the taken ports.
-  It changes nothing. Never run the checkout's `tools/agent-status`, which is whatever the checked-out branch holds.
 - **The commit hook**, which checks each commit message for account references and AI credits as you commit.
 - **Mago's checks** of the PHP, as [*Checks*](CONTRIBUTING.md#checks) lists them, under the trust rule below.
 

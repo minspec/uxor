@@ -275,15 +275,15 @@ test('the client file check fails on a planted hook, permission rule, second ser
     const codexBinding = (text) => ({ '.codex/config.toml': text });
     const codexArgs = (args) => codex.replace(/^args = .*$/m, `args = ${JSON.stringify(args)}`);
     const settings = (data) => ({ '.claude/settings.json': JSON.stringify(data) });
-    const hook = { SessionStart: [{ hooks: [{ type: 'command', command: '"$CLAUDE_PROJECT_DIR"/tools/agent-status' }] }] };
+    const hook = { SessionStart: [{ hooks: [{ type: 'command', command: '"$CLAUDE_PROJECT_DIR"/planted-command' }] }] };
     const absolute = '/home/someone/uxor/tools/mago';
     const plants = [
         // A hook, in each of the places a client reads one, and in the Claude Code binding
         ['a hook in .claude/settings.json', settings({ hooks: hook }), /\.claude\/settings\.json: hooks: runs a command/],
-        ['a status line in .claude/settings.json', settings({ statusLine: { type: 'command', command: 'tools/agent-status' } }),
+        ['a status line in .claude/settings.json', settings({ statusLine: { type: 'command', command: 'planted-command' } }),
             /\.claude\/settings\.json: statusLine: runs a command/],
         ['a hook in .codex/hooks.json', { '.codex/hooks.json': JSON.stringify({ hooks: hook }) }, /\.codex\/hooks\.json: declares hooks/],
-        ['a hooks table in .codex/config.toml', codexBinding(`${codex}\n[[hooks.SessionStart]]\ncommand = "tools/agent-status"\n`),
+        ['a hooks table in .codex/config.toml', codexBinding(`${codex}\n[[hooks.SessionStart]]\ncommand = "planted-command"\n`),
             /\.codex\/config\.toml: hooks: runs a command/],
         ['a hook in .mcp.json', claudeBinding((data) => { data.hooks = hook; }), /\.mcp\.json: hooks: runs a command/],
         ['a hook in a subagent', { '.claude/agents/helper.md': '---\nname: helper\ndescription: A planted agent.\nhooks: tools/x\n---\n' },
@@ -554,11 +554,11 @@ test('AGENTS.md names the folder of the contributing skills, and each skill ther
     assert.ok(named.includes(folder) && fs.statSync(path.join(root, folder)).isDirectory(), `AGENTS.md names ${folder}/, the folder of the contributing skills`);
 });
 
-test('no product word of the AI list appears in AGENTS.md, tools/agent-status or a contributing skill', () => {
+test('no product word of the AI list appears in AGENTS.md or a contributing skill', () => {
     const products = fs.readFileSync(path.join(root, '.github/ai-credits'), 'utf8').split(/\r?\n/)
         .map((line) => line.trim().match(/^product\s+(.+)$/)?.[1]).filter(Boolean);
     assert.ok(products.length > 0, '.github/ai-credits lists products');
-    const files = ['AGENTS.md', 'tools/agent-status', ...tracked(root, ['.agents/skills']).filter((file) => file.endsWith('/SKILL.md'))];
+    const files = ['AGENTS.md', ...tracked(root, ['.agents/skills']).filter((file) => file.endsWith('/SKILL.md'))];
     const found = [];
     for (const file of files) {
         const text = fs.readFileSync(path.join(root, file), 'utf8');
@@ -573,49 +573,18 @@ test('no product word of the AI list appears in AGENTS.md, tools/agent-status or
 });
 
 // AGENTS.md's start block urges a fresh agent to the contributor tools, so it names each of them; how strongly is
-// its own wording.
-test("AGENTS.md's start block names Serena, the skills' folder, the status script and the commit hook", () => {
+// its own wording. The status script is no longer one of them: it is not part of UXor, so the block lists no status.
+test("AGENTS.md's start block names Serena, the skills' folder and the commit hook, and lists no status", () => {
     const text = fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf8');
     const block = text.match(/^## Start here\n([\s\S]*?)(?=^## )/m)?.[1];
     assert.ok(block, 'AGENTS.md has a "Start here" block');
     const missing = Object.entries({
         Serena: /\bSerena\b/,
         '.agents/skills/': /\.agents\/skills\b/,
-        'the status script': /agent-status\b/,
         'the commit hook': /commit hook|commit-msg/i,
     }).filter(([, named]) => !named.test(block)).map(([tool]) => tool);
     assert.deepEqual(missing, [], 'the start block names every contributor tool');
-});
-
-// The status to run is the reviewed copy in the contributor's home: in a checkout of an unreviewed branch, the
-// checkout's tools/agent-status is that branch's. So wherever an instruction to run names the status, it names that
-// copy, unless the instruction is a "never" or a "not".
-const INSTALLED_STATUS = '~/.local/libexec/uxor-agent-status';
-function statusRunProblems(text) {
-    const flat = text.replace(/\s+/g, ' ');
-    const clause = '(?:(?![.;!?](?: |$)).)*?';
-    const runs = new RegExp(`\\b(?:run|runs|running|execute|executes|executing|invoke|invokes)\\b${clause}\`?((?:~\\/\\.local\\/libexec\\/|\\.\\/)?(?:uxor-agent-status|tools\\/agent-status|agent-status))\\b`, 'gi');
-    return [...flat.matchAll(runs)]
-        .filter((match) => !/\b(?:never|not|don't)\s+(?:\S+\s+){0,2}$/i.test(flat.slice(Math.max(0, match.index - 40), match.index)))
-        .filter((match) => match[1] !== INSTALLED_STATUS)
-        .map((match) => match[0]);
-}
-
-test('where AGENTS.md, a skill or the status script says what to run for the status, it is the installed copy', () => {
-    const files = ['AGENTS.md', 'tools/agent-status', ...tracked(root, ['.agents/skills']).filter((file) => file.endsWith('/SKILL.md'))];
-    const found = files.flatMap((file) => statusRunProblems(fs.readFileSync(path.join(root, file), 'utf8')).map((run) => `${file}: ${run}`));
-    assert.deepEqual(found, [], `every instruction to run the status names ${INSTALLED_STATUS}`);
-
-    for (const [planted, problems] of [
-        ['Run `tools/agent-status` at the start of a session.', 1],
-        ['Then run ./tools/agent-status and read it.', 1],
-        ['Execute the status, `uxor-agent-status`, first.', 1],
-        ['If you can, run\n   `tools/agent-status`.', 1],
-        [`Run \`${INSTALLED_STATUS}\` at the start of a session.`, 0],
-        [`Run \`${INSTALLED_STATUS}\`; never run the checkout's \`tools/agent-status\`.`, 0],
-        ["Do not run `tools/agent-status` from the checkout.", 0],
-        ['The status, `tools/agent-status`, is read-only.', 0],
-    ]) {
-        assert.equal(statusRunProblems(planted).length, problems, planted);
-    }
+    const tools = [...block.matchAll(/^- \*\*([^*]+)\*\*/gm)].map(([, tool]) => tool.replace(/[.,]$/, '').trim());
+    assert.ok(!tools.some((tool) => /\bstatus\b/i.test(tool)), `the start block lists no status among the tools: ${tools.join(', ')}`);
+    assert.ok(!/agent-status\b/.test(block), 'the start block names no status script, the checkout\'s or an installed copy');
 });
