@@ -344,6 +344,13 @@ check_package_comparison 'contrast package-docs' CHANGELOG.md $'## [0.3.5] - 202
 check_package_comparison 'contrast package' CHANGELOG.md '## [0.3.5] - 2026-11-24' '## [0.3.6] - 2026-11-24'
 check_package_comparison 'contrast package' CHANGELOG.md '## [0.3.5] - 2026-11-24' $'## [0.3.6] - 2026-11-24\r\n## [0.3.5] - 2026-11-24'
 check_package_comparison 'contrast package' CHANGELOG.md '## [0.3.5] - 2026-11-24' '## [Unreleased]'
+# A release heading is its number: the release commit adds "## [X.Y.Z]" with no date (the tag and the GitHub Release
+# carry it), above the dated headings of older releases. That is a new release, for the Package lane, and a correction
+# under it, its heading unchanged, is documentation.
+check_package_comparison 'contrast package' CHANGELOG.md $'## [Unreleased]\n\n- A fix.\n\n## [0.3.5] - 2026-11-24' \
+    $'## [Unreleased]\n\n## [0.3.6]\n\n- A fix.\n\n## [0.3.5] - 2026-11-24'
+check_package_comparison 'contrast package-docs' CHANGELOG.md $'## [0.3.6]\n\nA correction.\n\n## [0.3.5] - 2026-11-24' \
+    $'## [0.3.6]\n\nA different correction.\n\n## [0.3.5] - 2026-11-24'
 check 'package'                   composer.lock
 check 'package'                   packages/uxor/src/Operations.php
 check 'static-site contrast package-docs' packages/uxor/resources/guides.json
