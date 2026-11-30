@@ -280,7 +280,7 @@ check ''                          tools/tests/fixtures/junit/phpunit.xml tools/t
 check ''                          tools/tests/ci-metrics.test.mjs tools/tests/fixtures/ci-metrics/jobs.jsonl
 check 'php runtime-export demo prod-image' tools/sync-demo
 # tools Tool tests runs against the real kit or its own config, on every run
-check ''                          tools/security-policy.mjs tools/security-sinks.json tools/check-github-mentions.mjs tools/hooks/commit-msg
+check ''                          tools/security-policy.mjs tools/security-sinks.json tools/check-github-mentions.mjs
 check ''                          tools/js-duplication.mjs tools/recipe-imports.mjs tools/kit-former-names.json
 check ''                          tools/tests/fixtures/release-checks/run.json
 check 'demo'                      tools/demo-php
