@@ -1149,9 +1149,10 @@ fixture's pages and the recipe previews.
 
 CI and the release checks build the `frankenphp_prod` target for linux/amd64. The
 [image harness](../tools/tests/prod-image.sh) checks the opt-in and secret, health, PHP extensions,
-server root, locked runtime dependencies and public demo responses in a running container. It also
-checks the image excludes the website source and package development files. The website's own tests
-exercise its guides, catalog, HTML, Markdown and discovery metadata against the generated static files.
+server root and locked runtime dependencies, and in a running container the lab index, the forms page, the
+layout fixture's pages and the recipe previews. It also checks the image excludes the website source and
+package development files. The website's own tests exercise its guides, catalog, HTML, Markdown and discovery
+metadata against the generated static files.
 
 The build context is the repository, read through `demo/Dockerfile.dockerignore` alone, an allow-list at every level:
 the recipes' sources and READMEs, the shared kit reader, `tools/sync-demo`, and from `demo/`
@@ -1191,9 +1192,9 @@ recipe's tests, the docs or the tools, and that the dev image's bake steps read 
 
 ## Accessibility
 
-The runtime accessibility suite checks serious and critical axe violations on the forms, lab and example-app
-routes and in each recipe preview in both themes. Component specs also check states reached by opening,
-focusing, invalidating or selecting a widget.
+The runtime accessibility suite checks serious and critical axe violations on the forms and lab routes (the layout
+fixture's pages among them) and in each recipe preview in both themes. Component specs also check states reached
+by opening, focusing, invalidating or selecting a widget.
 
 One helper owns the scan, the policy and the report; the spec drives the state and keeps its own expectations of it.
 The policy is explicit at each call: `serious` fails on serious and critical violations, `all` on any, and `include`
@@ -1764,8 +1765,9 @@ branch and `main`, so a new branch rebuilt from main's stale cache). CI's *Build
 test a run executes, holds a token that can write a package. A failed write never fails CI. `monthly.yml` and
 `release-checks.yml` read the same tags and write none; a workflow that reads a cache no build writes fails
 `tools/tests/workflow-cache.test.mjs`. Only CI writes it: a local build reads it, never pushes, since a local checkout can hold
-`.env.local` (`demo/.dockerignore` keeps it out of the image anyway). The package holds the public demo's layers; make it
-public once, in the package's settings, so it does not count against private package storage.
+`.env.local` (`demo/Dockerfile.dockerignore` keeps it out of the image anyway). The package holds the test host's and
+the Mago Serena image's build-cache layers; make it public once, in the package's settings, so it does not count
+against private package storage.
 
 CI records its own numbers, report only, so a later change to the shards, workers, caches or setup can be measured
 instead of guessed. Nothing here has a threshold or changes a verdict: each step is `continue-on-error`, and the tool

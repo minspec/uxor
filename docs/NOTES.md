@@ -44,13 +44,14 @@ pinned tag must be the version `package-lock.json` locks (`tools/tests/playwrigh
 
 ## Symfony Docker (demo only)
 
-`demo/Dockerfile`, `demo/compose.yaml`, `demo/compose.override.yaml`, `demo/.dockerignore` and `demo/frankenphp/`
+`demo/Dockerfile`, `demo/compose.yaml`, `demo/compose.override.yaml` and `demo/frankenphp/`
 come from [`dunglas/symfony-docker`](https://github.com/dunglas/symfony-docker) `main` at
 [`4227566`](https://github.com/dunglas/symfony-docker/tree/422756611d61e0108600ed7ec1370ec677d0e8d0), with the
 FrankenPHP 1.13 (Mercure 1.0) changes of its open pull request
 [#969](https://github.com/dunglas/symfony-docker/pull/969): `frankenphp/Caddyfile` (an `issuer` block,
 `protocol_version_compatibility 8`) and `MERCURE_EXTRA_DIRECTIVES: playground`. Without them, current FrankenPHP
 images refuse the template's Mercure configuration. Update with the template's own tool (`template-sync`).
+The template's `.dockerignore` is not kept: the build reads UXor's own allow-list, `demo/Dockerfile.dockerignore`.
 
 | File | Change | Reason |
 |------|--------|--------|

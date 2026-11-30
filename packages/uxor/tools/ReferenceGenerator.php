@@ -32,7 +32,6 @@ final class ReferenceGenerator
         'docs/APPLICATION-TESTING.md',
         'docs/RECIPES.md',
         'docs/PROJECT-AGENTS-SNIPPET.md',
-        'docs/TESTING.md',
         'LICENSE',
         'NOTICE',
     ];

@@ -3,7 +3,7 @@
     "source": {
         "repository": "https://github.com/xormania/uxor",
         "ref": "0.3.5",
-        "inputs_sha256": "e814c83b8b110d51de61fc43f63841e1934f80e22c45912eaa2f7ea59d659008",
+        "inputs_sha256": "b99d0afd2bb3e5561df7dd90b01d154c0f79cbd5687beea85e5a566b0f4d1cc0",
         "manifest_sha256": "fd1dae52de106631279c0793f21a0d88fab2e4c2eab457cbf3c7543e9c8c00fe",
         "guide_catalog_sha256": "92b083ca3a1cb43236e66a9bf903458f9aa676bed7552cdfe6a52a8f79e302fd",
         "license": "MIT"
@@ -1686,7 +1686,7 @@
     "documents": {
         "FOR-AGENTS.md": {
             "path": "docs/FOR-AGENTS.md",
-            "sha256": "60fce0ed3faa85cdadf2b0a4901c4f2a8fdc68099175b9d3a2761ae96173f98d",
+            "sha256": "d73bfe4caacd615f3ff95c1e8d218ebca364b8c9efc8156adbe6c8359738f112",
             "source_sha256": "8d50f8eac159ec395f9a3bc6bc13734ac762935033793bdfe3c96355bdd0658a",
             "source_url": "https://github.com/xormania/uxor/blob/0.3.5/FOR-AGENTS.md"
         },
@@ -1818,8 +1818,8 @@
         },
         "docs/APPLICATION-TESTING.md": {
             "path": "docs/docs/APPLICATION-TESTING.md",
-            "sha256": "7ee14adc347f0b59c7354fea9656f47544af5aee3c0e86a3328a09e18b149404",
-            "source_sha256": "7ee14adc347f0b59c7354fea9656f47544af5aee3c0e86a3328a09e18b149404",
+            "sha256": "c4905992bb19b536cdb4691e6186233c22b4769b7a724fb5a59e9841090f3c8f",
+            "source_sha256": "bd5d0332d64062ff4cbb324e7322246184251cee41f6edda691991271ed00486",
             "source_url": "https://github.com/xormania/uxor/blob/0.3.5/docs/APPLICATION-TESTING.md"
         },
         "docs/COMPOSER-CONFIGURATION.md": {
@@ -1845,12 +1845,6 @@
             "sha256": "222c696edfcc83d70fc441a7dfb1de5c9fa2a01bf088072d55ed3790e3155a86",
             "source_sha256": "222c696edfcc83d70fc441a7dfb1de5c9fa2a01bf088072d55ed3790e3155a86",
             "source_url": "https://github.com/xormania/uxor/blob/0.3.5/docs/RECIPES.md"
-        },
-        "docs/TESTING.md": {
-            "path": "docs/docs/TESTING.md",
-            "sha256": "d9c307e4a12e7e1e164117707ad50cbcdc5aeedf5feed7212c6611aa1a67c7a4",
-            "source_sha256": "e7a241f76c2040d3c420a812235d26e3d535f5f34c9a40f5021b70cf56b14ad3",
-            "source_url": "https://github.com/xormania/uxor/blob/0.3.5/docs/TESTING.md"
         },
         "drawer/README.md": {
             "path": "docs/drawer/README.md",
@@ -1992,8 +1986,8 @@
         },
         "oauth/README.md": {
             "path": "docs/oauth/README.md",
-            "sha256": "cf89c38a8e2be9136459fce7723f1621426381aedc7573e9ef2e892e3a80e311",
-            "source_sha256": "cf89c38a8e2be9136459fce7723f1621426381aedc7573e9ef2e892e3a80e311",
+            "sha256": "425c589673faf71f0f2d936ec9aa1a2749551a0fba79978e130e3cc3d9815d21",
+            "source_sha256": "425c589673faf71f0f2d936ec9aa1a2749551a0fba79978e130e3cc3d9815d21",
             "source_url": "https://github.com/xormania/uxor/blob/0.3.5/oauth/README.md"
         },
         "packages/uxor/OPERATIONS.md": {

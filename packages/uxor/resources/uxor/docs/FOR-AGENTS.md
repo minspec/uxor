@@ -261,4 +261,4 @@ unreleased test. Check the changed integration using [application testing](docs/
 | Turbo, Live Components, security | [`docs/GUIDE.md`](docs/GUIDE.md#turbo-and-live-components) |
 | Every example rendered, light and dark | <https://xormania.github.io/uxor/> |
 | Testing UXor in your application | [`docs/APPLICATION-TESTING.md`](docs/APPLICATION-TESTING.md) |
-| Developing UXor's kit, package or demo fixtures | [`CONTRIBUTING.md`](https://github.com/xormania/uxor/blob/0.3.5/CONTRIBUTING.md), [`AGENTS.md`](https://github.com/xormania/uxor/blob/0.3.5/AGENTS.md), [`docs/TESTING.md`](docs/TESTING.md) |
+| Developing UXor's kit, package or demo fixtures | [`CONTRIBUTING.md`](https://github.com/xormania/uxor/blob/0.3.5/CONTRIBUTING.md), [`AGENTS.md`](https://github.com/xormania/uxor/blob/0.3.5/AGENTS.md), [`docs/TESTING.md`](https://github.com/xormania/uxor/blob/0.3.5/docs/TESTING.md) |
