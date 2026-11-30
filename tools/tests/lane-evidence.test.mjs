@@ -15,6 +15,9 @@ const browserPolicy = 'tools/ci/browser-checkout.patterns';
 const browserPatterns = () => readFileSync(new URL('../ci/browser-checkout.patterns', import.meta.url), 'utf8');
 const REPO = 'example/project';
 const NOW = '2026-11-16T12:00:00Z';
+// The workflows' own steps run the tool without --now, on the real clock: the evidence a test gives a step completed an
+// hour before the test runs, inside every lane's limit (the shortest is 24 hours) on any date.
+const anHourAgo = () => new Date(Date.now() - 3600000).toISOString().replace(/\.\d{3}Z$/, 'Z');
 const LANES = ['lint-kit', 'php', 'static-site', 'runtime-export', 'fresh-install', 'contrast', 'demo', 'workflows', 'package-docs', 'package', 'prod-image'];
 const REUSABLE = ['demo', 'engines', 'php', 'prod-image', 'fresh-install', 'lint-kit', 'package'];
 const LANES_ALL = [...LANES, 'engines'];
@@ -1673,14 +1676,14 @@ test("What to check's engines step: pass, missing or another tree, from the merg
         return readFileSync(output, 'utf8');
     };
     assert.match(runStep(merge, head, {}), /^engines=missing: engines: no_evidence/m);
-    assert.match(runStep(merge, head, engineRoutes(fx, head, fp)), /^engines=pass$/m);
+    assert.match(runStep(merge, head, engineRoutes(fx, head, fp, { created: anHourAgo() })), /^engines=pass$/m);
     assert.doesNotMatch(readFileSync(join(fx.dir, 'gh-api.log'), 'utf8'), /workflow/, 'this step never starts a workflow');
     // main moved on: the merge tests another tree than the head, which no pass on the head can stand for
     fx.git('checkout', '-q', base);
     fx.git('checkout', '-qb', 'main2');
     fx.commit('README.md', 'main moved\n');
     fx.git('merge', '-q', '--no-ff', '--no-edit', 'release');
-    assert.match(runStep(fx.head(), head, engineRoutes(fx, head, fp)), /^engines=tree: /m);
+    assert.match(runStep(fx.head(), head, engineRoutes(fx, head, fp, { created: anHourAgo() })), /^engines=tree: /m);
 });
 
 test('only the release pull request publishes Release checks, and its verdict says what to do', (t) => {
@@ -2168,7 +2171,7 @@ test("Release checks' verdict looks the engines evidence up itself when What to 
     const decide = (engines) => spawnSync('bash', ['-eo', 'pipefail', '-c', stepIn(workflow, 'verdict', 'decide').run], { encoding: 'utf8',
         env: { PATH: process.env.PATH, EVENT: 'pull_request', CHANGED: 'success', RUN: 'false', SUITE: 'skipped', COMPLETE: 'skipped', PROD_IMAGE: 'skipped', START: 'dispatched', BRANCH: 'release', ENGINES: engines } });
     // attempt 1 said missing; the engines run has passed since: the verdict's own lookup finds it, and the check passes
-    const found = step(recheck, merge, engineRoutes(fx, head, fp));
+    const found = step(recheck, merge, engineRoutes(fx, head, fp, { created: anHourAgo() }));
     assert.equal(found, 'pass');
     assert.equal(decide(found).status, 0, 'Re-run failed jobs recovers once the engines passed');
     // still missing: the same message as before
@@ -2182,7 +2185,7 @@ test("Release checks' verdict looks the engines evidence up itself when What to 
     fx.git('checkout', '-qb', 'main2');
     fx.commit('README.md', 'main moved\n');
     fx.git('merge', '-q', '--no-ff', '--no-edit', 'release');
-    const tree = step(recheck, fx.head(), engineRoutes(fx, head, fp));
+    const tree = step(recheck, fx.head(), engineRoutes(fx, head, fp, { created: anHourAgo() }));
     assert.match(tree, /^tree: /);
     assert.match(decide(tree).stdout + decide(tree).stderr, /[Bb]ring main into release/);
 });
