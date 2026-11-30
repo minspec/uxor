@@ -30,7 +30,8 @@ def analyze(launcher: Path, cwd: Path, *sources: str) -> tuple[int, dict[str, se
         for annotation in issue["annotations"]:
             if annotation["kind"] == "Primary":
                 span = annotation["span"]
-                diagnostics.setdefault(span["file_id"]["name"], set()).add((issue["code"], span["start"]["line"]))
+                # Since Mago 1.61.0 the JSON report numbers lines from 1; keep the language server's count from 0.
+                diagnostics.setdefault(span["file_id"]["name"], set()).add((issue["code"], span["start"]["line"] - 1))
     return report.returncode, diagnostics
 
 
