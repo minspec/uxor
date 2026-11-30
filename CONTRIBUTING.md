@@ -237,48 +237,12 @@ from `demo/vendor/` for all three code areas. The checks run offline against a r
 at the first failure. Run them individually to see every report while the existing diagnostics
 are being addressed. PHPStan and the checks below still apply.
 
-The checked-in bindings declare the optional `uxor-mago` server without execution permission, so Serena refuses to
-start through them: the root `.mcp.json`, which Claude Code reads after you approve the server and Grok reads too,
-and `.codex/config.toml`, which Codex reads once you trust the checkout. Antigravity reads neither. Review the server
-command and the Mago configuration above before approving or trusting either.
-
-To connect Serena, the contributor adds one entry of their own, once per checkout path, after reviewing the checkout:
-a stdio server named `uxor-mago` that runs this checkout's `tools/mago` by its absolute path with the arguments
-`--trust-project-code serena`, saved in the contributor's own client settings, never in shared repository settings.
-A checkout serves one session at a time. An agent must not add the entry: it says that Serena is missing, asks the
-contributor and carries on without it ([`AGENTS.md`](AGENTS.md)). Each command below runs from the checkout. The
-first says whether the Serena image is prepared.
-
-```bash
-docker image inspect "$(tools/mago image serena)" >/dev/null && echo prepared
-tools/mago pull serena   # once per machine and launcher version
-```
-
-| Client | The contributor's entry | What is live |
-|---|---|---|
-| Claude Code | `claude mcp add --transport stdio uxor-mago -- "$(git rev-parse --show-toplevel)/tools/mago" --trust-project-code serena`. Without `--scope` it saves local scope, private to you and kept per project path, and that entry takes precedence over the root `.mcp.json` entry of the same name. If you declined the project's server before, also remove `uxor-mago` from `disabledMcpjsonServers` in `.claude/settings.local.json`. | `claude mcp list`, which starts approved servers to check them |
-| Codex | `codex mcp add uxor-mago -- "$(git rev-parse --show-toplevel)/tools/mago" --trust-project-code serena` writes `[mcp_servers.uxor-mago]` in `~/.codex/config.toml`. Which of it and the project's entry wins is not documented. | `codex mcp list` |
-| Grok | Until the folder is trusted, Grok loads no project instructions, skills or servers, so nothing in the repository reaches it; `grok inspect` shows the state. `grok mcp add uxor-mago -- "$(git rev-parse --show-toplevel)/tools/mago" --trust-project-code serena` writes the same table in `~/.grok/config.toml`, user scope by default, and that entry takes precedence over the root `.mcp.json` entry of the same name. | `grok mcp list` |
-| Antigravity (`agy`) | `agy mcp add uxor-mago -- "$(git rev-parse --show-toplevel)/tools/mago" --trust-project-code serena` writes `~/.gemini/config/mcp_config.json`. | `agy mcp list` |
-
-The Codex, Grok and Antigravity entries are user scope and global, so each serves one checkout. Grok's help says a
-user-scope entry is available in all your projects. Codex and Antigravity save theirs in the client's user-level
-configuration, so treat it as active in every project too. Wherever the entry starts, it runs that one checkout's
-launcher with the trust flag and takes that checkout's one-session lock, so a session started in the checkout meanwhile
-is refused. If you use the same client for other projects, disable the entry while you are not working on UXor
-(`grok mcp disable uxor-mago`, `agy mcp disable uxor-mago`) or remove it (`codex mcp remove uxor-mago`; Codex has no
-disable command). No tracked file is added for any client.
-
-A saved flag authorizes every later connection at that path, including after branch changes, until it is removed.
-It does not expire with a commit. To revoke it, stop the provider and remove the entry
-(`claude mcp remove --scope local uxor-mago`, `codex mcp remove uxor-mago`, `grok mcp remove uxor-mago` or
-`agy mcp remove uxor-mago`) before reconnecting. A linked worktree is another
-path and needs its own entry. The checkout's launcher must itself be trusted before it runs. Open the chosen checkout
-or a directory inside it so the repository binding resolves that worktree's Git root. The server uses stdio and
-defaults to read-only PHP navigation. One session per checkout holds it: the provider locks its state, which is kept
-per application root, user and image, so a second session started in the same checkout is refused at once ("Another
-Serena session is using this application's provider state"); start a further session in its own worktree. The
-server offers two tools: an agent calls `initial_instructions` first and makes its queries through `serena_repl`.
+Serena is optional. The repository's `.mcp.json` and `.codex/config.toml` name the `uxor-mago` server but do not let
+it run project code, so it does not start from them alone. To use it, add a server of your own in your client that
+runs this checkout's `tools/mago` with `--trust-project-code serena`. That entry keeps working after you switch
+branches, so remove it before you check out code you have not reviewed. The image is prepared once with
+`tools/mago pull serena`. One session per checkout can use it at a time. The server offers two tools: call
+`initial_instructions` first, then make queries through `serena_repl`.
 
 To check the integration locally, run `uv run --script packages/uxor/dev/check-mago.py --repository`.
 It looks up package, recipe and demo symbols and compares the analyzer's diagnostics with Serena's.
