@@ -175,7 +175,7 @@ sys.exit(23 if sys.argv[1] == os.environ.get("FAIL_STEP") else 0)
         stages = re.findall(r"(?im)^\s*FROM\s+(?:--platform=\S+\s+)?(\S+)", build["stdin"])
         self.assertTrue(stages, "The CLI Dockerfile has no FROM instruction")
         self.assertRegex(
-            stages[-1], r"^(?:docker\.io/)?(?:library/)?php:8\.4\.[0-9]+-cli(?:-[a-z0-9.-]+)?@sha256:[0-9a-f]{64}$"
+            stages[-1], r"^(?:docker\.io/)?(?:library/)?php:8\.6\.[0-9]+-cli(?:-[a-z0-9.-]+)?@sha256:[0-9a-f]{64}$"
         )
         result = self.invoke("version", cwd=self.directory)
         self.assertEqual(0, result.returncode, result.stderr)
