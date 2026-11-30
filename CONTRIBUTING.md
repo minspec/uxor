@@ -76,7 +76,7 @@ local, ignored settings rather than tracked project guidance. The ignore rules c
 | `tools/ci/release-evidence.mjs` | no | the release checks' structural evidence: each release project ran a test, each release spec ran and skipped none ([`docs/TESTING.md`](docs/TESTING.md), *Release checks*) |
 | `tools/release-plan.sh` | no | what `release.yml` tags and publishes for each version: the commit, the tag's state, the notes; refuses a tag on another commit (*Releases*) |
 | `tools/monthly/` | no | the monthly job's scope and reports: PHP coverage of the recipes' `src/` and Infection's surviving mutants, the controllers' JS coverage, the Firefox and WebKit screenshots against the Chromium baselines, the interaction timings, and the trends against the previous run ([`docs/TESTING.md`](docs/TESTING.md), *Monthly job*) |
-| `tools/check-github-mentions.mjs`, `tools/hooks/commit-msg`, `.github/mention-allowlist`, `.github/ai-credits` | no | the required account-reference and AI-credit check on pull request metadata and commit messages, plus a self-contained local hook (*Commits and pull requests*); this is not a complete public-attribution check |
+| `tools/check-github-mentions.mjs`, `.github/mention-allowlist`, `.github/ai-credits` | no | the required account-reference and AI-credit check on pull request metadata and commit messages (*Commits and pull requests*); this is not a complete public-attribution check |
 | `tools/security-policy.mjs`, `tools/security-sinks.json` | no | the repository trust gate: immutable Actions, read-only workflow defaults, reviewed executable rendering sinks, no tracked generated output, current release support and protected agent instructions ([`docs/AGENT-ASSURANCE.md`](docs/AGENT-ASSURANCE.md)) |
 | `tools/phpstan.neon` | no | PHPStan's level and extensions (Symfony, PHPUnit) for the recipes' PHP and the demo's tables and tests |
 | `mago.toml`, `tools/mago`, `.codex/config.toml`, `.mcp.json` | no | local PHP checks and Serena navigation in the checkout ([Mago and Serena](#mago-and-serena)) |
@@ -156,12 +156,11 @@ from the checkout root:
 
 ```bash
 npm ci
-cp tools/hooks/commit-msg "$(git rev-parse --git-path hooks)/commit-msg"   # once per clone, after reading it
 ```
 
 The contributor tools are strongly recommended and required by nothing: Serena (*Mago and Serena*), the contributing
-skills, the commit hook above and Mago's checks (*Checks*). [`AGENTS.md`](AGENTS.md) urges each on an agent from its
-first turn, and no check fails without one.
+skills and Mago's checks (*Checks*). [`AGENTS.md`](AGENTS.md) points an agent to the guides that describe them, and
+no check fails without one.
 
 Playwright's browser runs in Docker in the `mcr.microsoft.com/playwright` image pinned by digest in
 `tools/playwright-image.json` so screenshots match the committed baselines. After bumping `@playwright/test`, run
@@ -237,48 +236,13 @@ from `demo/vendor/` for all three code areas. The checks run offline against a r
 at the first failure. Run them individually to see every report while the existing diagnostics
 are being addressed. PHPStan and the checks below still apply.
 
-The checked-in bindings declare the optional `uxor-mago` server without execution permission, so Serena refuses to
-start through them: the root `.mcp.json`, which Claude Code reads after you approve the server and Grok reads too,
-and `.codex/config.toml`, which Codex reads once you trust the checkout. Antigravity reads neither. Review the server
-command and the Mago configuration above before approving or trusting either.
-
-To connect Serena, the contributor adds one entry of their own, once per checkout path, after reviewing the checkout:
-a stdio server named `uxor-mago` that runs this checkout's `tools/mago` by its absolute path with the arguments
-`--trust-project-code serena`, saved in the contributor's own client settings, never in shared repository settings.
-A checkout serves one session at a time. An agent must not add the entry: it says that Serena is missing, asks the
-contributor and carries on without it ([`AGENTS.md`](AGENTS.md)). Each command below runs from the checkout. The
-first says whether the Serena image is prepared.
-
-```bash
-docker image inspect "$(tools/mago image serena)" >/dev/null && echo prepared
-tools/mago pull serena   # once per machine and launcher version
-```
-
-| Client | The contributor's entry | What is live |
-|---|---|---|
-| Claude Code | `claude mcp add --transport stdio uxor-mago -- "$(git rev-parse --show-toplevel)/tools/mago" --trust-project-code serena`. Without `--scope` it saves local scope, private to you and kept per project path, and that entry takes precedence over the root `.mcp.json` entry of the same name. If you declined the project's server before, also remove `uxor-mago` from `disabledMcpjsonServers` in `.claude/settings.local.json`. | `claude mcp list`, which starts approved servers to check them |
-| Codex | `codex mcp add uxor-mago -- "$(git rev-parse --show-toplevel)/tools/mago" --trust-project-code serena` writes `[mcp_servers.uxor-mago]` in `~/.codex/config.toml`. Which of it and the project's entry wins is not documented. | `codex mcp list` |
-| Grok | Until the folder is trusted, Grok loads no project instructions, skills or servers, so nothing in the repository reaches it; `grok inspect` shows the state. `grok mcp add uxor-mago -- "$(git rev-parse --show-toplevel)/tools/mago" --trust-project-code serena` writes the same table in `~/.grok/config.toml`, user scope by default, and that entry takes precedence over the root `.mcp.json` entry of the same name. | `grok mcp list` |
-| Antigravity (`agy`) | `agy mcp add uxor-mago -- "$(git rev-parse --show-toplevel)/tools/mago" --trust-project-code serena` writes `~/.gemini/config/mcp_config.json`. | `agy mcp list` |
-
-The Codex, Grok and Antigravity entries are user scope and global, so each serves one checkout. Grok's help says a
-user-scope entry is available in all your projects. Codex and Antigravity save theirs in the client's user-level
-configuration, so treat it as active in every project too. Wherever the entry starts, it runs that one checkout's
-launcher with the trust flag and takes that checkout's one-session lock, so a session started in the checkout meanwhile
-is refused. If you use the same client for other projects, disable the entry while you are not working on UXor
-(`grok mcp disable uxor-mago`, `agy mcp disable uxor-mago`) or remove it (`codex mcp remove uxor-mago`; Codex has no
-disable command). No tracked file is added for any client.
-
-A saved flag authorizes every later connection at that path, including after branch changes, until it is removed.
-It does not expire with a commit. To revoke it, stop the provider and remove the entry
-(`claude mcp remove --scope local uxor-mago`, `codex mcp remove uxor-mago`, `grok mcp remove uxor-mago` or
-`agy mcp remove uxor-mago`) before reconnecting. A linked worktree is another
-path and needs its own entry. The checkout's launcher must itself be trusted before it runs. Open the chosen checkout
-or a directory inside it so the repository binding resolves that worktree's Git root. The server uses stdio and
-defaults to read-only PHP navigation. One session per checkout holds it: the provider locks its state, which is kept
-per application root, user and image, so a second session started in the same checkout is refused at once ("Another
-Serena session is using this application's provider state"); start a further session in its own worktree. The
-server offers two tools: an agent calls `initial_instructions` first and makes its queries through `serena_repl`.
+Serena is optional. The repository's `.mcp.json` and `.codex/config.toml` name the `uxor-mago` server but do not let
+it run project code, so it does not start from them alone. To use it, add a server of your own in your client that
+runs this checkout's `tools/mago` by its absolute path with `--trust-project-code serena`. From then on your client
+runs whatever `tools/mago` that checkout holds, without asking again, so remove the entry before you check out code
+you have not reviewed. The image is prepared once per launcher version with `tools/mago pull serena`. One session
+per checkout can use it at a time. The server offers two tools: call `initial_instructions` first, then make queries
+through `serena_repl`.
 
 To check the integration locally, run `uv run --script packages/uxor/dev/check-mago.py --repository`.
 It looks up package, recipe and demo symbols and compares the analyzer's diagnostics with Serena's.
@@ -919,28 +883,30 @@ address is a listed no-reply address or that of a bot named for a product, and a
 credited name is one. The footer is read on the first line holding letters (so past a `---` rule) of the last
 paragraph, or of the paragraph before it when the last paragraph is all trailers, with either line ending; a credit
 on a later line of a paragraph is not read. [`.github/ai-credits`](.github/ai-credits) lists the products, vendors
-and addresses, for the check and the hook alike. It reads the title, the description and each commit that neither
+and addresses for the check. It reads the title, the description and each commit that neither
 `dev` nor `main` holds yet, so older commits keep the text they were merged with. Prose that names a product or its files passes, and so does a
 person whatever words their name holds, unless their whole recorded name is one listed product word (just
-"Devin"): such a person adds a surname.
+"Claude"): such a person adds a surname.
 
-For a local preflight, install the reviewed, self-contained `tools/hooks/commit-msg` copy described in *Setup*; it
-applies both rules. Do not point `core.hooksPath` at unreviewed tracked code. The check covers syntax only. Review
-public text and attachments for AI execution attribution separately; passing it does not prove compliance with the
-public work attribution rule.
+The check that runs on every pull request can be run by hand on a message file before pushing:
+`node tools/check-github-mentions.mjs --allow-file .github/mention-allowlist <message-file>`.
+The check covers syntax only. Review public text and attachments for AI execution attribution separately; passing it
+does not prove compliance with the public work attribution rule.
 
 Use plain words throughout. Pull requests are merged with a merge commit (no squash, no rebase), preserving the
 branch's commits and their authorship.
 
-A pull request stacked on another is based on its parent's branch and retargeted when the parent merges. Once a
-commit has been reviewed or verified, add commits on top of it instead of rewriting it.
+A pull request can be stacked on another: based on its parent's branch, it is retargeted when the parent merges.
+Once a commit has been reviewed or verified, adding commits on top of it, rather than rewriting it, keeps that review
+valid.
 
 ### Test first
 
-A change to behavior comes with a test that fails without it. Commit the test before the code, so one commit shows
-the failure and the next the pass, and give both results in the pull request. A failure counts when it is the
-assertion that states the guarantee, with its expected and received values, not a timeout or a setup error. When a
-change gives the test nothing new to see (a refactor, a value moved to one home), plant a fault instead:
+Writing the test first is recommended, not required: it helps a pull request through review, because the test is
+seen to fail without the change and pass with it. Commit the test before the code, so one commit shows the failure
+and the next the pass, and give both results in the pull request. A failure shows the most when it is the assertion
+that states the guarantee, with its expected and received values, rather than a timeout or a setup error. When a
+change gives the test nothing new to see (a refactor, a value moved to one home), a planted fault can show it instead:
 `tools/plant-fault.py` applies one from `tools/planted-faults.json` in a private clone and runs Playwright against it
 ([`docs/TESTING.md`](docs/TESTING.md), *Fault catalog*); it plants Playwright faults only, so a PHPUnit or website
 fault needs a clone made by hand. A fault kept for later is added to `tools/planted-faults.json`, with its case in

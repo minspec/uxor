@@ -170,9 +170,9 @@ check 'demo'                      tests/perf/baseline.json
 check ''                          tools/tests/release-timings.test.mjs
 check 'contrast'                  tests/e2e/release.fuzz.spec.ts tests/e2e/release.long-session.spec.ts
 check ''                          tests/e2e/leak-detector.mjs tools/tests/leak-detector.test.mjs
-# jev.yml and metadata.yml run on their own events: actionlint; CODEOWNERS and the mentions' allowlist: Tool tests
+# jev.yml and metadata.yml run on their own events: actionlint; CODEOWNERS, the mentions' allowlist and the AI list: Tool tests
 check 'workflows'                 .github/workflows/jev.yml .github/workflows/metadata.yml
-check ''                          .github/CODEOWNERS .github/mention-allowlist
+check ''                          .github/CODEOWNERS .github/mention-allowlist .github/ai-credits
 check ''                          tools/monthly/js-coverage.mjs tools/monthly/php-scope.php tools/monthly/monthly.test.mjs
 check 'demo'                      tests/e2e/coverage.ts
 check "$all"                      .github/workflows/ci.yml
@@ -280,7 +280,7 @@ check ''                          tools/tests/fixtures/junit/phpunit.xml tools/t
 check ''                          tools/tests/ci-metrics.test.mjs tools/tests/fixtures/ci-metrics/jobs.jsonl
 check 'php runtime-export demo prod-image' tools/sync-demo
 # tools Tool tests runs against the real kit or its own config, on every run
-check ''                          tools/security-policy.mjs tools/security-sinks.json tools/check-github-mentions.mjs tools/hooks/commit-msg
+check ''                          tools/security-policy.mjs tools/security-sinks.json tools/check-github-mentions.mjs
 check ''                          tools/js-duplication.mjs tools/recipe-imports.mjs tools/kit-former-names.json
 check ''                          tools/tests/fixtures/release-checks/run.json
 check 'demo'                      tools/demo-php

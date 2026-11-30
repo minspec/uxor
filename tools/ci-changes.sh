@@ -149,10 +149,11 @@ while IFS= read -r path; do
         # release-checks.yml runs on the release pull request, daily on dev and by hand, never on a push, and no job
         # here runs it: actionlint only (it is required on the release pull request)
         .github/workflows/release-checks.yml) on workflows ;;
-        # jev.yml and metadata.yml run on their own events, never in CI: actionlint only. CODEOWNERS and the mentions'
-        # allowlist are read by Tool tests (the security policy, the mention check's cases), on every run
+        # jev.yml and metadata.yml run on their own events, never in CI: actionlint only. CODEOWNERS, the mentions'
+        # allowlist and the AI credit list are read by Tool tests (the security policy, the mention check's cases), on
+        # every run
         .github/workflows/jev.yml | .github/workflows/metadata.yml) on workflows ;;
-        .github/CODEOWNERS | .github/mention-allowlist) ;;
+        .github/CODEOWNERS | .github/mention-allowlist | .github/ai-credits) ;;
         .github/*) all ;;
 
         # The Composer package xormania/uxor: the root composer.json and the implementation under packages/uxor/. The
@@ -221,7 +222,7 @@ while IFS= read -r path; do
         # release.yml's plan: Workflows runs its cases and its dry run
         tools/release-plan.sh | tools/tests/release-plan.sh) on workflows ;;
         # Tool tests runs each of these against the real kit or its own config, on every run, and nothing else does
-        tools/check-github-mentions.mjs | tools/hooks/* | tools/js-duplication.mjs | tools/kit-former-names.json) ;;
+        tools/check-github-mentions.mjs | tools/js-duplication.mjs | tools/kit-former-names.json) ;;
         tools/recipe-imports.mjs | tools/security-policy.mjs | tools/security-sinks.json | tools/tests/fixtures/release-checks/*) ;;
         # the PHP binary of the browser tests against a Docker demo (playwright.config.ts, PHP_BINARY)
         tools/demo-php) on demo ;;

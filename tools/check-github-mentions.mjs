@@ -6,7 +6,7 @@
 // default: it never asks GitHub whether a name exists, and it stays strict inside Markdown code spans and fences,
 // which a later copy (a pull request description becoming a merge commit) need not keep. E-mail-like text and a token
 // glued to a word (an address, a package path) are not references and pass. CONTRIBUTING.md, *Commits and pull
-// requests*; .github/workflows/metadata.yml runs it on every pull request, tools/hooks/commit-msg before a commit.
+// requests*; .github/workflows/metadata.yml runs it on every pull request.
 //
 // It also fails on AI attribution (AGENTS.md, *UXor publication*): a `<Word>-by:` trailer whose name or address is
 // an AI assistant's or a tool's, or a "Generated with" footer crediting one, as the list names them (--ai-credits-file,
@@ -94,15 +94,15 @@ const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const any = (values) => values.map(escape).join('|');
 
 // One test for every credit, in a trailer or a footer: the whole name credited is a product, alone or with its
-// vendor before it and a listed qualifier or any words holding a version after it (Claude Code, GitHub Copilot,
-// Cursor Agent, a model's name and number). A person, a product's word and then a surname, holds no version.
+// vendor before it and a listed qualifier or any words holding a version after it (Claude Code, OpenAI Codex,
+// Codex CLI, a model's name and number). A person, a product's word and then a surname, holds no version.
 function productName(credits) {
     const product = `(?:(?:${any(credits.vendor)})[ \\t]+)?(?:${any(credits.product)})`;
     return new RegExp(`^${product}(?:[ \\t-]+(?:${any(credits.qualifier)})|(?:[ \\t-]+\\S+)*?[ \\t-]+v?\\d\\S*(?:[ \\t-]+\\S+)*)?$`, 'i');
 }
 
 // A trailer's value, "Name <address>", a name or an address alone, credits a product by its whole name, by a listed
-// no-reply or agent address, or by the GitHub noreply address of a bot named for a product. A person never matches.
+// no-reply address, or by the GitHub noreply address of a bot named for a product. A person never matches.
 function trailerCredit(value, credits, isProduct) {
     const parts = value.match(/^(.*?)[ \t]*<([^<>]*)>$/);
     const who = (parts ? parts[1] : value).trim().replace(/^["']|["']$/g, '').replace(/\[bot\]$/i, '');

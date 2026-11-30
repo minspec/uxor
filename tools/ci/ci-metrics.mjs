@@ -31,7 +31,7 @@ const SLOWEST_TESTS = 20;
 const SLOWEST_FILES = 15;
 const BROWSERS = ['chromium', 'firefox', 'webkit'];
 const TESTS_STEP = /^Playwright \(/;
-const BROWSER_JOB = /^(Demo \+ Playwright|Toolkit browser verification|Cross-browser verification) \((\S+) (\d+)\/(\d+)\)$/;
+const BROWSER_JOB = /^(Toolkit browser verification|Cross-browser verification) \((\S+) (\d+)\/(\d+)\)$/;
 const BROWSER_MATRIX_JOB = /^Browser checks \((Toolkit browser verification|Cross-browser verification), (\S+) (\d+)\/(\d+)\)$/;
 const env = process.env;
 

@@ -29,8 +29,8 @@ const generatedPrefixes = [
     '__pycache__',
 ];
 
-// What instructs or starts an agent (the agent folders, the shared server bindings and the launcher they run, the
-// commit hook) is protected with the agent rules: a change to it needs the maintainer.
+// What instructs or starts an agent (the agent folders, the shared server bindings and the launcher they run) is
+// protected with the agent rules: a change to it needs the maintainer.
 const requiredOwners = [
     '*',
     '/.agents/',
@@ -41,7 +41,6 @@ const requiredOwners = [
     '/AGENTS.md',
     '/SECURITY.md',
     '/packages/uxor/bin/uxor-mago',
-    '/tools/hooks/',
     '/tools/mago',
     '/tools/security-policy.mjs',
     '/tools/security-sinks.json',

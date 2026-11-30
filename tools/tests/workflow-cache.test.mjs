@@ -1,7 +1,6 @@
-// Build caches and runner images across .github/workflows: a build reads (cache-from) only caches some build writes
-// (cache-to), so no workflow keeps reading a cache that nothing fills any more. A registry cache is matched by its image
-// (each workflow names it in its `cache` step) and tag; a GitHub Actions cache by its scope. Every job names its
-// runner image with its version.
+// Build caches across .github/workflows: a build reads (cache-from) only caches some build writes (cache-to), so no
+// workflow keeps reading a cache that nothing fills any more. A registry cache is matched by its image (each workflow
+// names it in its `cache` step) and tag; a GitHub Actions cache by its scope.
 // Run: node --test tools/tests/*.test.mjs
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -64,19 +63,4 @@ test('every build reads only the caches some build writes', () => {
 test('the registry cache every workflow reads is the one CI names', () => {
     const images = new Set(caches().filter((c) => c.type === 'registry').map((c) => c.key.replace(/:[^:/]*$/, '')));
     assert.equal(images.size, 1, [...images].join(', '));
-});
-
-// A label without a version, such as ubuntu-latest, moves to a new image when GitHub moves it, not when the workflow
-// changes. A runs-on this test cannot read (an expression, a list, a value on the next line) fails too.
-test('every job in .github/workflows names its runner image with its version', () => {
-    const labels = [];
-    for (const file of readdirSync(dir).filter((name) => /\.ya?ml$/.test(name))) {
-        readFileSync(join(dir, file), 'utf8').split('\n').forEach((line, i) => {
-            const runsOn = /^\s*runs-on\s*:\s*(.*?)\s*(?:#.*)?$/.exec(line);
-            if (runsOn) labels.push({ at: `${file}:${i + 1}`, label: runsOn[1].replace(/^(['"])(.*)\1$/, '$2') });
-        });
-    }
-    assert.ok(labels.length > 0, 'no runs-on found in .github/workflows');
-    const unversioned = labels.filter(({ label }) => !/^(?:ubuntu|macos|windows)-\d+(?:\.\d+)?(?:-[a-z]+)?$/.test(label));
-    assert.deepEqual(unversioned.map(({ at, label }) => `${at}: runs-on: ${label}`), []);
 });

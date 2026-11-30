@@ -1,11 +1,13 @@
 ---
 name: contributing-test-first
-description: Use before writing or changing a test for a UXor change, so the test is seen to fail on the defect before the code that fixes it lands.
+description: Use when writing or changing a test for a UXor change, so the test is seen to fail on the defect before the code that fixes it lands. Recommended, not required.
 ---
 
 # Write the test first
 
-Follow `AGENTS.md` and the authorized task. This skill gives the order; each step's facts are in the section it links.
+Follow `AGENTS.md` and the authorized task. Writing the test first is recommended, not required: it helps a pull
+request through review ([*Test first*](../../../CONTRIBUTING.md#test-first)). This skill gives the order; each
+step's facts are in the section it links.
 
 ## Procedure
 
@@ -17,7 +19,8 @@ Follow `AGENTS.md` and the authorized task. This skill gives the order; each ste
    [*CI and test names*](../../../CONTRIBUTING.md#ci-and-test-names) requires. Which commit holds the test and which
    the code: [*Test first*](../../../CONTRIBUTING.md#test-first).
 4. Run it against the code as it stands (`contributing-run-tests`) and keep the output. Check that the failure is the
-   kind [*Test first*](../../../CONTRIBUTING.md#test-first) counts. A test that cannot fail that way is not finished.
+   kind [*Test first*](../../../CONTRIBUTING.md#test-first) describes. A test that cannot fail that way does not yet
+   show the defect.
 5. When the change gives the test nothing new to see, such as a refactor or a value moved to one home, prove the test
    with a planted fault instead: [*Test first*](../../../CONTRIBUTING.md#test-first) and
    [*Fault catalog*](../../../docs/TESTING.md#fault-catalog).

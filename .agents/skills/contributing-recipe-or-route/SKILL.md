@@ -9,7 +9,8 @@ Follow `AGENTS.md` and the authorized task. This skill gives the order; each ste
 
 ## Procedure
 
-1. Start with the test (`contributing-test-first`): the behavior the recipe or route must have, or what must be gone.
+1. Starting with the test is recommended (`contributing-test-first`): the behavior the recipe or route must have, or
+   what must be gone.
 2. To add a recipe, follow [CONTRIBUTING.md, *Adding a recipe*](../../../CONTRIBUTING.md#adding-a-recipe), step by
    step and in its order. Write its files by [*Conventions*](../../../CONTRIBUTING.md#conventions).
 3. To add a page or route to the test host, follow the route steps of
@@ -24,11 +25,9 @@ Follow `AGENTS.md` and the authorized task. This skill gives the order; each ste
 6. A shipped name is a compatibility interface. Give it a changelog entry with its migration:
    [*Conventions*](../../../CONTRIBUTING.md#conventions) and "Changelog" in
    [*Commits and pull requests*](../../../CONTRIBUTING.md#commits-and-pull-requests).
-7. Write each value once and read it from its home everywhere else
-   ([AGENTS.md, *Start here*](../../../AGENTS.md#start-here)).
-8. Regenerate the indexes and the bundled references the change reaches: [*Docs*](../../../CONTRIBUTING.md#docs) and
+7. Regenerate the indexes and the bundled references the change reaches: [*Docs*](../../../CONTRIBUTING.md#docs) and
    [*Repository layout*](../../../CONTRIBUTING.md#repository-layout).
-9. Record new screenshots as *Adding a recipe* says, and remove a removed page's baselines in the same change
+8. Record new screenshots as *Adding a recipe* says, and remove a removed page's baselines in the same change
    ([*Screenshots*](../../../CONTRIBUTING.md#screenshots)).
-10. Run the checks the classifier selects for the touched paths, the inventory checks among them
-    (`contributing-run-tests`), then commit (`contributing-commit`).
+9. Run the checks the classifier selects for the touched paths, the inventory checks among them
+   (`contributing-run-tests`), then commit (`contributing-commit`).

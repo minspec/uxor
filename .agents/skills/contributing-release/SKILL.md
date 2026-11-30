@@ -22,7 +22,8 @@ Follow `AGENTS.md` and the authorized task. This skill gives the order; each ste
    *Releases*; [docs/TESTING.md, *Release checks*](../../../docs/TESTING.md#release-checks), and
    [*Browsers*](../../../docs/TESTING.md#browsers).
 7. Show the maintainer the tag plan dry run that *Releases* describes before they merge.
-8. On GitHub, follow [AGENTS.md, *Start here*](../../../AGENTS.md#start-here). After the maintainer merges, follow the
-   workflows and check the publication as *Releases* describes. If a step fails, use the re-run and recovery paths
-   described there.
+8. On GitHub, never approve or merge your own change
+   ([AGENTS.md, *Verification and safety*](../../../AGENTS.md#verification-and-safety)). After the maintainer merges,
+   follow the workflows and check the publication as *Releases* describes. If a step fails, use the re-run and
+   recovery paths described there.
 9. Merge `main` back into `dev` in a pull request of its own, as *Releases* describes.
