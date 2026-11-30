@@ -400,7 +400,7 @@ jobs:
             - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
               id: setup-node
               with:
-                  node-version: 22
+                  node-version: 26
                   cache: npm
 
 
@@ -1006,7 +1006,7 @@ jobs:
 
             - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
               with:
-                  node-version: 22
+                  node-version: 26
                   cache: npm
 
             - name: Check website PHP syntax
@@ -1269,7 +1269,7 @@ jobs:
 
             - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
               with:
-                  node-version: 22
+                  node-version: 26
                   cache: npm
                   cache-dependency-path: packages/uxor/dev/package-lock.json
 
@@ -1491,7 +1491,7 @@ jobs:
             - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
               id: node # its cache-hit output, for the job's metrics
               with:
-                  node-version: 22
+                  node-version: 26
                   cache: npm
 
             # The demo runs in Symfony Docker (demo/compose.yaml): FrankenPHP in worker mode, PHP 8.5
@@ -2050,7 +2050,7 @@ jobs:
 
             - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
               with:
-                  node-version: 22
+                  node-version: 26
 
             - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
               if: ${{ needs.demo.result != 'skipped' }}
