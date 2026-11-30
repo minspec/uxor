@@ -23,13 +23,15 @@ FROM ${RUST_IMAGE} AS mago
 
 ARG MAGO_BUILD_JOBS=4
 WORKDIR /src
-COPY --from=poc-source /poc/patches/mago-language-server-cargo.patch /poc/patches/mago-lsp-extensions.patch /patches/
+COPY --from=poc-source /poc/patches/mago-lsp-extensions.patch /patches/
+COPY mago-language-server-cargo.patch /patches/
 
-# Apply the experimental server to the exact stable release. The Cargo patch
-# reconciles their dependency metadata while keeping the release's versions.
+# Apply the experimental server to the exact stable release. The Cargo patch,
+# made for this release, adds the server's dependencies to its manifest and lock
+# while keeping every version the release locks.
 RUN --mount=type=secret,id=proxy_ca <<'SH'
 set -eu
-mago=3de548f9607a8d8d071f6e0deb2a0023107b8848
+mago=08934a6e3925cc1c836041efc931505330911f6e
 lsp=53f32a871e5c226af855dc5579a48dba6bb13cbb
 base=40f23211f1dd5714b6cd878b9752903f7cfd154d
 if [ -s /run/secrets/proxy_ca ]; then export GIT_SSL_CAINFO=/run/secrets/proxy_ca; fi
@@ -39,9 +41,9 @@ git fetch --no-tags --depth=1 origin "$mago" "$lsp" "$base"
 git checkout --detach "$mago"
 git diff --binary "$base" "$lsp" -- . ':!Cargo.toml' ':!Cargo.lock' > /patches/mago-language-server.patch
 git apply /patches/mago-language-server.patch
-git apply --unidiff-zero /patches/mago-language-server-cargo.patch
+git apply /patches/mago-language-server-cargo.patch
 git apply /patches/mago-lsp-extensions.patch
-printf '%s  %s\n' 576b972b9641d825ea1eaed473b9f7071c289b1bd86f76d1040836f082456a20 Cargo.lock | sha256sum -c -
+printf '%s  %s\n' 6c2286f1a6c3d5062ca0021860936237cdb8936a980bbdf522d6d029fb5db117 Cargo.lock | sha256sum -c -
 mkdir /output
 printf '%s\n' "$mago" > /output/mago-source.sha
 printf '%s\n' "$lsp" > /output/mago-lsp-source.sha
@@ -55,7 +57,7 @@ set -eu
 if [ -s /run/secrets/proxy_ca ]; then export CARGO_HTTP_CAINFO=/run/secrets/proxy_ca; fi
 cargo build --locked --release -p mago --bin mago -j "$MAGO_BUILD_JOBS"
 install -m755 target/release/mago /output/mago
-test "$(/output/mago --version)" = 'mago 1.60.2'
+test "$(/output/mago --version)" = 'mago 1.61.0'
 rustc --version > /output/rust-version.txt
 mkdir -p /licenses/mago /licenses/cargo
 cp LICENSE-APACHE LICENSE-MIT crates/prelude/assets/extensions/rdkafka.NOTICE Cargo.lock /licenses/mago/
