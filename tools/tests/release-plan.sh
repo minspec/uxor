@@ -195,6 +195,55 @@ if whole --dry-run; then
 fi
 teardown
 
+# --expect X.Y.Z, as the release pull request runs the plan on its own merge commit: the release is its number, and the
+# plan must name it first, untagged, at the --ref commit, with notes. Anything else is refused (exit 1, not usage's 2),
+# with a message that names what the plan found.
+# names <what> <text…>: the refusal's message holds each text
+names() {
+    local what="$1" text
+    shift
+    for text in "$@"; do
+        case "$err" in *"$text"*) ;; *) fail "the refusal does not name $what ('$text'): $err" ;; esac
+    done
+}
+
+setup 'expect: the version is planned first, untagged, at the --ref commit, with notes'
+run 0 --ref "$rel2" --expect 0.2.0
+expect_out "0.2.0 $rel2 untagged
+0.1.0 $rel1 untagged"
+teardown
+
+setup 'expect: another number than the plan names first is refused'
+run 1 --ref "$rel2" --expect 0.3.0
+names 'the expected and the planned version' 0.3.0 0.2.0
+teardown
+
+setup 'expect: a version whose notes are empty is refused'
+g checkout -q dev && g merge -q main
+heading 0.3.0 && g commit -qam 'chore: release 0.3.0 with no entries'
+g checkout -q main && g merge -q --no-ff dev -m 'Merge pull request #3: release 0.3.0'
+run 1 --ref "$(git rev-parse HEAD)" --expect 0.3.0
+names 'the version and its empty notes' 0.3.0 notes
+teardown
+
+setup 'expect: a version already tagged is refused'
+g tag -a 0.2.0 "$rel2" -m 'UXor 0.2.0'
+run 1 --ref "$rel2" --expect 0.2.0
+names 'the version and its tag' 0.2.0 tagged
+teardown
+
+setup 'expect: a --ref later than the commit that adds the heading is refused'
+g commit -q --allow-empty -m 'chore: a commit after the release'
+run 1 --ref "$(git rev-parse HEAD)" --expect 0.2.0
+names 'the version and the commit that adds its heading' 0.2.0 "${rel2:0:7}"
+teardown
+
+setup 'expect: no CHANGELOG.md at the --ref is refused, not planned as nothing'
+g rm -q CHANGELOG.md && g commit -qm 'chore: no changelog'
+run 1 --ref "$(git rev-parse HEAD)" --expect 0.2.0
+names 'the missing file' CHANGELOG.md
+teardown
+
 if [ "$failures" -gt 0 ]; then
     exit 1
 fi
