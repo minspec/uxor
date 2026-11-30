@@ -277,8 +277,9 @@ the actual client. If source changed during an edit, query the symbol again befo
 [Provider limitations](https://github.com/xormania/mago-serena_v2-poc/blob/4e811e48ee9c934791695ebfc9622daa251534b4/docs/CAPABILITIES.md)
 
 The offline worker uses the provider's PHP 8.6.0 and the mounted application's dependencies. Its platform and
-extensions must satisfy those dependencies. A project using a newer PHP platform may need a compatible custom
-provider. Prepared facts, provider readiness and application health are reported separately.
+extensions must satisfy those dependencies. A project whose dependencies do not allow PHP 8.6, or that uses a newer
+PHP platform, may need a compatible custom provider. Prepared facts, provider readiness and application health are
+reported separately.
 
 ## Understand and build
 
