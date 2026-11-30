@@ -21,8 +21,8 @@ Follow `AGENTS.md` and the authorized task. This skill gives the order; each ste
 4. Write each commit title and body as "Commit titles" in the same section describes.
 5. Before each commit, remove any credit line your client adds by default: "Public work attribution". Check every
    message and every other text bound for GitHub as "Account references" describes.
-6. Keep one topic per pull request, and split it into commits: the test before the code
-   ([*Test first*](../../../CONTRIBUTING.md#test-first)), generated files with their source
+6. Keep one topic per pull request, and split it into commits: the test before the code when you write it first
+   (recommended: [*Test first*](../../../CONTRIBUTING.md#test-first)), generated files with their source
    ([*Repository layout*](../../../CONTRIBUTING.md#repository-layout)), baselines alone
    ([*Screenshots*](../../../CONTRIBUTING.md#screenshots)), and a recipe's README with its code
    ([*Docs*](../../../CONTRIBUTING.md#docs)).

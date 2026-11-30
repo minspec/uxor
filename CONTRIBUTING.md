@@ -932,15 +932,17 @@ public work attribution rule.
 Use plain words throughout. Pull requests are merged with a merge commit (no squash, no rebase), preserving the
 branch's commits and their authorship.
 
-A pull request stacked on another is based on its parent's branch and retargeted when the parent merges. Once a
-commit has been reviewed or verified, add commits on top of it instead of rewriting it.
+A pull request can be stacked on another: based on its parent's branch, it is retargeted when the parent merges.
+Once a commit has been reviewed or verified, adding commits on top of it, rather than rewriting it, keeps that review
+valid.
 
 ### Test first
 
-A change to behavior comes with a test that fails without it. Commit the test before the code, so one commit shows
-the failure and the next the pass, and give both results in the pull request. A failure counts when it is the
-assertion that states the guarantee, with its expected and received values, not a timeout or a setup error. When a
-change gives the test nothing new to see (a refactor, a value moved to one home), plant a fault instead:
+Writing the test first is recommended, not required: it helps a pull request through review, because the test is
+seen to fail without the change and pass with it. Commit the test before the code, so one commit shows the failure
+and the next the pass, and give both results in the pull request. A failure shows the most when it is the assertion
+that states the guarantee, with its expected and received values, rather than a timeout or a setup error. When a
+change gives the test nothing new to see (a refactor, a value moved to one home), a planted fault can show it instead:
 `tools/plant-fault.py` applies one from `tools/planted-faults.json` in a private clone and runs Playwright against it
 ([`docs/TESTING.md`](docs/TESTING.md), *Fault catalog*); it plants Playwright faults only, so a PHPUnit or website
 fault needs a clone made by hand. A fault kept for later is added to `tools/planted-faults.json`, with its case in

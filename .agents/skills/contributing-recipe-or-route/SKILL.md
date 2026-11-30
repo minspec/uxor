@@ -9,7 +9,8 @@ Follow `AGENTS.md` and the authorized task. This skill gives the order; each ste
 
 ## Procedure
 
-1. Start with the test (`contributing-test-first`): the behavior the recipe or route must have, or what must be gone.
+1. Starting with the test is recommended (`contributing-test-first`): the behavior the recipe or route must have, or
+   what must be gone.
 2. To add a recipe, follow [CONTRIBUTING.md, *Adding a recipe*](../../../CONTRIBUTING.md#adding-a-recipe), step by
    step and in its order. Write its files by [*Conventions*](../../../CONTRIBUTING.md#conventions).
 3. To add a page or route to the test host, follow the route steps of
