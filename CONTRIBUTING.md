@@ -213,7 +213,7 @@ application trust.
 [Mago extension hosts](https://mago.carthage.software/1.61.0/en/extensions/configuration/)
 
 The checkout and Composer package share the same Mago 1.61.0 pins. The CLI uses the official release binary
-in the official PHP 8.4.28 runtime. A separate UXor image builds language-server support from the same Mago
+in the official PHP 8.6.0 runtime. A separate UXor image builds language-server support from the same Mago
 release and pins upstream Serena at `7f7d6245`. Both recipes ship with the Composer package and build Linux
 containers for amd64 and arm64. Run `tools/mago pull` from Linux, macOS or a Windows WSL2 distribution
 with access to Docker and the checkout. See [provider host setup](packages/uxor/OPERATIONS.md#prepare-the-providers-on-the-docker-host).

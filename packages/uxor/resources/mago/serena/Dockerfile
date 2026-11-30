@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 ARG RUST_IMAGE=rust:1.100.0-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea
-ARG PHP_IMAGE=php:8.4.28-cli-trixie@sha256:1afd622efcdd7623feca3562344097fb60c8078926e9961679f0c54657fac603
+ARG PHP_IMAGE=php:8.6.0-cli-trixie@sha256:9bc69093cdff73d2dcf12bc34f4c308b8496a27dc3e6a4d0c332877289c6bf13
 ARG PYTHON_IMAGE=python:3.12.16-slim-trixie@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b
 ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.13.9@sha256:d3b601f0c7b118bc1753febf7c41cc80981df678445e0254284eecf84db79a7d
 ARG COMPOSER_IMAGE=composer:2.11.2@sha256:919efe8e62179c71dfd31fad035fd671fe7454211c6b2aa30a10af0ab4acedba
@@ -76,7 +76,7 @@ ARG UV_IMAGE
 ARG COMPOSER_IMAGE
 ARG RUST_IMAGE
 
-# Install the PHP 8.4 extensions and Python/Composer runtime libraries from
+# Install the PHP 8.6 extensions and Python/Composer runtime libraries from
 # the signed Trixie package snapshot, with PHP modules built from PHP's source.
 RUN <<'SH'
 set -eu

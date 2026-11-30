@@ -154,7 +154,7 @@ vendor/bin/uxor-mago version
 vendor/bin/uxor-mago version serena
 ```
 
-The CLI provider uses the official digest-pinned binary in PHP 8.4.28. The Serena provider builds language-server
+The CLI provider uses the official digest-pinned binary in PHP 8.6.0. The Serena provider builds language-server
 and extension support from Mago 1.61.0 and pins upstream Serena at `7f7d6245`. Both recipes and Serena's dependency
 lock ship in the package. `UXOR_MAGO_IMAGE` selects a compatible custom image.
 [Release binary](https://github.com/carthage-software/mago/releases/tag/1.61.0) ·
@@ -276,7 +276,7 @@ When your PHP process runs in a container and the client starts on the host, run
 the actual client. If source changed during an edit, query the symbol again before applying a range.
 [Provider limitations](https://github.com/xormania/mago-serena_v2-poc/blob/4e811e48ee9c934791695ebfc9622daa251534b4/docs/CAPABILITIES.md)
 
-The offline worker uses the provider's PHP 8.4.28 and the mounted application's dependencies. Its platform and
+The offline worker uses the provider's PHP 8.6.0 and the mounted application's dependencies. Its platform and
 extensions must satisfy those dependencies. A project using a newer PHP platform may need a compatible custom
 provider. Prepared facts, provider readiness and application health are reported separately.
 
