@@ -211,7 +211,12 @@ ships [Symfony AI Mate](https://symfony.com/doc/current/ai/components/mate.html)
 `PROFILER_COLLECT=1` in `demo/.env.dev.local` and use the runtime serving the demo: from `demo/`, run
 `docker compose exec php vendor/bin/mate tools:list` for the Compose stack, or `vendor/bin/mate tools:list` for a
 native setup ([`docs/TESTING.md`](docs/TESTING.md), *Counts from the profiler*). Coding agents read
-`demo/AGENTS.md`; Mate maintains the marked block, while repository guidance lives outside it.
+`demo/AGENTS.md`; Mate maintains the marked block, while repository guidance lives outside it. The root, the demo
+and the development application run one Mate version, the root lock's. At the root, Mate's install prints "run
+`vendor/bin/mate init`": that is expected, and nobody runs `mate init` at the root or in `demo/`, which already has
+its Mate files. Composer does not reinstall a path package whose reference is unchanged, so after a pull that changes
+`xormania/uxor`'s package type, run `composer reinstall xormania/uxor` in `packages/uxor/dev/app/` to activate UXor's
+own plugin there.
 
 The demo trusts the repository it serves. It compiles every `{"preview":true}` README example as a Twig template and
 runs it with the app's services, and shows the result in its own origin, where the previews' frames share the

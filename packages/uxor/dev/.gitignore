@@ -12,6 +12,10 @@
 /app/mate/AGENT_INSTRUCTIONS.md
 /app/mate/extensions.php
 /app/mate/src/
+# what UXor's own Composer plugin writes when it sets the application up (packages/uxor/src/SetupIntegration.php)
+/app/.uxor/
+/app/mago.toml
+/app/config/packages/dev/uxor.php
 **/__pycache__/
 # the consumer's browser check (package.json, playwright.config.mjs)
 /node_modules/
