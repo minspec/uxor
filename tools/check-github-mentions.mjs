@@ -94,8 +94,8 @@ const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const any = (values) => values.map(escape).join('|');
 
 // One test for every credit, in a trailer or a footer: the whole name credited is a product, alone or with its
-// vendor before it and a listed qualifier or any words holding a version after it (Claude Code, GitHub Copilot,
-// Cursor Agent, a model's name and number). A person, a product's word and then a surname, holds no version.
+// vendor before it and a listed qualifier or any words holding a version after it (Claude Code, OpenAI Codex,
+// Codex CLI, a model's name and number). A person, a product's word and then a surname, holds no version.
 function productName(credits) {
     const product = `(?:(?:${any(credits.vendor)})[ \\t]+)?(?:${any(credits.product)})`;
     return new RegExp(`^${product}(?:[ \\t-]+(?:${any(credits.qualifier)})|(?:[ \\t-]+\\S+)*?[ \\t-]+v?\\d\\S*(?:[ \\t-]+\\S+)*)?$`, 'i');

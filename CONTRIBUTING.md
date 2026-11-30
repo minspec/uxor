@@ -922,7 +922,7 @@ on a later line of a paragraph is not read. [`.github/ai-credits`](.github/ai-cr
 and addresses, for the check and the hook alike. It reads the title, the description and each commit that neither
 `dev` nor `main` holds yet, so older commits keep the text they were merged with. Prose that names a product or its files passes, and so does a
 person whatever words their name holds, unless their whole recorded name is one listed product word (just
-"Devin"): such a person adds a surname.
+"Claude"): such a person adds a surname.
 
 For a local preflight, install the reviewed, self-contained `tools/hooks/commit-msg` copy described in *Setup*; it
 applies both rules. Do not point `core.hooksPath` at unreviewed tracked code. The check covers syntax only. Review
