@@ -889,7 +889,7 @@ person whatever words their name holds, unless their whole recorded name is one 
 "Claude"): such a person adds a surname.
 
 The check that runs on every pull request can be run by hand on a message file before pushing:
-`node tools/check-github-mentions.mjs --allow-file .github/mention-allowlist`.
+`node tools/check-github-mentions.mjs --allow-file .github/mention-allowlist <message-file>`.
 The check covers syntax only. Review public text and attachments for AI execution attribution separately; passing it
 does not prove compliance with the public work attribution rule.
 
