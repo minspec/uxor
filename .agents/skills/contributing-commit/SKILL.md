@@ -13,9 +13,9 @@ Follow `AGENTS.md` and the authorized task. This skill gives the order; each ste
    ([AGENTS.md, *UXor publication*](../../../AGENTS.md#uxor-publication); "Authorship and credit" in
    [CONTRIBUTING.md, *Commits and pull requests*](../../../CONTRIBUTING.md#commits-and-pull-requests)).
 2. Check whether the commit hook is installed:
-   `cmp "$(git rev-parse --git-path hooks)/commit-msg" tools/hooks/commit-msg` succeeds when it is, and the
-   contributor's installed status copy says the same. If it is not, the contributor can install it
-   ([*Setup*](../../../CONTRIBUTING.md#setup)); step 5's check covers every message meanwhile.
+   `cmp "$(git rev-parse --git-path hooks)/commit-msg" tools/hooks/commit-msg` succeeds when it is. If it is not,
+   the contributor can install it ([*Setup*](../../../CONTRIBUTING.md#setup)); step 5's check covers every
+   message meanwhile.
 3. Name the branch and choose its base as "Branches" describes in
    [*Commits and pull requests*](../../../CONTRIBUTING.md#commits-and-pull-requests).
 4. Write each commit title and body as "Commit titles" in the same section describes.

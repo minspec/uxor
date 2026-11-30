@@ -13,7 +13,6 @@
 /AGENTS.md @xormania
 /SECURITY.md @xormania
 /packages/uxor/bin/uxor-mago @xormania
-/tools/agent-status @xormania
 /tools/hooks/ @xormania
 /tools/mago @xormania
 /tools/security-policy.mjs @xormania
