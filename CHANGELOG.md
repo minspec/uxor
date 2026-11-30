@@ -10,11 +10,45 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 
 ## [Unreleased]
 
+## [0.3.6]
+
+### Changed
+
+- To update an application, run `composer update xormania/uxor -w`. The package pins its tools exactly, such as
+  Mago, and `composer update xormania/uxor` without `-w` moves nothing: it leaves the application on 0.3.5, the
+  package and its tools, without an error. An application that requires `carthage-software/mago` itself names it
+  too, `composer update xormania/uxor carthage-software/mago -w`, and its own Mago constraint must admit 1.61.0.
+  `-W` works there too, but it also updates those of the application's own requirements that UXor depends on, such
+  as its Symfony components, within the application's constraints.
+- The Composer development package requires `carthage-software/mago` 1.61.0 exactly (it required 1.60.2). A
+  `mago.toml` that says `version = "1.60.2"` makes Mago warn that it is pinned to another version; set
+  `version = "1.61.0"` to clear it. A newly generated `mago.toml` says 1.61.0. An application that reads Mago's JSON
+  output itself now gets lines numbered from 1, where 1.60.2 counted from 0, and a column for each position: Mago
+  1.61.0's own change.
+- The Mago provider images are now `uxor-mago-cli:1.61.0-php8.6.0` and `uxor-mago-serena:1.61.0-46f5dca-7`; each is
+  built again on its first use; `uxor-mago pull` builds both. They run the analyzer workers and Serena's
+  preparation checks on PHP 8.6.0 (it was 8.4.28): an application whose dependencies do not allow PHP 8.6 may need a
+  compatible custom provider, which `UXOR_MAGO_IMAGE` selects. The update changes the application's dependency
+  metadata, so an earlier Symfony preparation reports stale until `uxor prepare` runs again in the application's PHP
+  environment. Serena moves to upstream `46f5dca7`: its instructions point the agent at `serena_repl`, and it asks
+  for its manual only when the manual is not already in the conversation.
+
 ### Removed
 
 - The example app has left UXor, and `https://xormania.github.io/uxor/demo/` is no longer published. The demo app
-  is now its own application with its own site; the kit's site links to it. The kit's page layouts and blocks keep
-  their tests, on a layout fixture in the test host.
+  is now its own application with its own site, `https://xormania.github.io/uxor-demo-app/`; the kit's site links to
+  it. The kit's page layouts and blocks keep their tests, on a layout fixture in the test host.
+- The Composer development package no longer bundles UXor's contributor testing reference: the resource
+  `uxor://reference/docs/TESTING.md` is gone. It describes UXor's own test host and checks, which an application
+  does not have. The bundled application testing guide links the four patterns it used to the reference on GitHub.
+
+### Fixed
+
+- The Composer development package's README gives update commands that update the tools UXor pins:
+  `composer update xormania/uxor -w`, and with `carthage-software/mago` named for an application that requires it.
+  The command it gave left them at their locked versions.
+- The OAuth recipe's README says that its mock sign-in at `/oauth-demo/login` and its example identity store are in
+  UXor's own repository, in its test host, not in the recipe.
 
 ## [0.3.5] - 2026-11-24
 
@@ -485,7 +519,8 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 - `layouts`: base, app (sidebar, navbar, page header, toasts), auth, settings, error and blank.
 - Blocks: `dashboard-home`, `login`, `signup`, `forgot-password`, `settings-profile`, `not-found`.
 
-[Unreleased]: https://github.com/xormania/uxor/compare/0.3.5...HEAD
+[Unreleased]: https://github.com/xormania/uxor/compare/0.3.6...HEAD
+[0.3.6]: https://github.com/xormania/uxor/compare/0.3.5...0.3.6
 [0.3.5]: https://github.com/xormania/uxor/compare/0.3.2...0.3.5
 [0.3.2]: https://github.com/xormania/uxor/compare/0.3.1...0.3.2
 [0.3.1]: https://github.com/xormania/uxor/compare/0.3.0...0.3.1
