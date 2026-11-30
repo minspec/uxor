@@ -102,7 +102,7 @@ function productName(credits) {
 }
 
 // A trailer's value, "Name <address>", a name or an address alone, credits a product by its whole name, by a listed
-// no-reply or agent address, or by the GitHub noreply address of a bot named for a product. A person never matches.
+// no-reply address, or by the GitHub noreply address of a bot named for a product. A person never matches.
 function trailerCredit(value, credits, isProduct) {
     const parts = value.match(/^(.*?)[ \t]*<([^<>]*)>$/);
     const who = (parts ? parts[1] : value).trim().replace(/^["']|["']$/g, '').replace(/\[bot\]$/i, '');
