@@ -170,9 +170,9 @@ check 'demo'                      tests/perf/baseline.json
 check ''                          tools/tests/release-timings.test.mjs
 check 'contrast'                  tests/e2e/release.fuzz.spec.ts tests/e2e/release.long-session.spec.ts
 check ''                          tests/e2e/leak-detector.mjs tools/tests/leak-detector.test.mjs
-# jev.yml and metadata.yml run on their own events: actionlint; CODEOWNERS and the mentions' allowlist: Tool tests
+# jev.yml and metadata.yml run on their own events: actionlint; CODEOWNERS, the mentions' allowlist and the AI list: Tool tests
 check 'workflows'                 .github/workflows/jev.yml .github/workflows/metadata.yml
-check ''                          .github/CODEOWNERS .github/mention-allowlist
+check ''                          .github/CODEOWNERS .github/mention-allowlist .github/ai-credits
 check ''                          tools/monthly/js-coverage.mjs tools/monthly/php-scope.php tools/monthly/monthly.test.mjs
 check 'demo'                      tests/e2e/coverage.ts
 check "$all"                      .github/workflows/ci.yml
