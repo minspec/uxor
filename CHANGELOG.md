@@ -10,6 +10,11 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 
 ## [Unreleased]
 
+### Fixed
+
+- The optional contributor-status hook now reports only categorical, bounded state. Branch names, paths, identity
+  text, provider image references, Docker endpoints, invalid ports and subprocess text no longer enter session context.
+
 ### Removed
 
 - The example app has left UXor, and `https://xormania.github.io/uxor/demo/` is no longer published. The demo app

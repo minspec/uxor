@@ -18,4 +18,5 @@
 /tools/mago @xormania
 /tools/security-policy.mjs @xormania
 /tools/security-sinks.json @xormania
+/tools/tests/agent-status.test.mjs @xormania
 /tools/tests/security-policy.test.mjs @xormania

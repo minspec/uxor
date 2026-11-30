@@ -1,51 +1,62 @@
 #!/bin/sh
-# Prints what a contributing agent needs to know about this checkout before it starts: where it is, who commits,
-# whether the commit hook is installed, what Docker has prepared, and what is not yet connected. It reports
-# only. It writes no file, runs no container, starts no server, passes no trust flag and uses no network: Docker is
-# only asked to list the images it holds, and ports are read from the local socket table. It runs no tracked code
-# either, tools/mago and the launcher included; it reads tracked files as text only. So the one copy a contributor
-# may install in their home, after reading it, and may run as a session-start hook from their own settings
-# (CONTRIBUTING.md, *Setup*), cannot be changed by a branch checked out later.
+# Prints the categorical state a contributing agent needs before it starts. Its output has a closed vocabulary:
+# checkout paths, branch names, identities, image references, endpoints, invalid ports and subprocess output are never
+# relayed into session context. It writes no file, runs no container, starts no server, passes no trust flag and uses no
+# network. Docker is asked only about a validated local endpoint, and ports are read from the local socket table. It
+# never invokes the tracked Mago wrapper, launcher or build script it inspects. The contributor controls the command
+# PATH; checkout directories do not belong there. The one copy a contributor may install in their home, after reading
+# it, and may run as a session-start hook from their own settings (CONTRIBUTING.md, *Setup*), cannot be changed by a
+# branch checked out later.
 set -u
+LC_ALL=C
+export LC_ALL
 
 # This file's own path, taken before the cd below: a copy run by a relative path is still found
 case $0 in
     /*) self=$0 ;;
-    *) self=$(pwd -P)/$0 ;;
+    *) base=$(pwd -P 2>/dev/null) || exit 0; self=$base/$0 ;;
 esac
 root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
-cd "$root" || exit 0
+cd "$root" 2>/dev/null || exit 0
 
-say() { printf '%s\n' "$*"; }
+say() { printf '%s\n' "$1"; }
 
 say "UXor contributor status (tools/agent-status, read-only)"
 if [ ! -f tools/agent-status ]; then
     say "- This checkout has no tools/agent-status: this copy may not describe it."
-elif ! cmp -s "$self" tools/agent-status; then
+elif [ -L tools/agent-status ] || ! cmp -s "$self" tools/agent-status 2>/dev/null; then
     say "- This copy differs from tools/agent-status; the contributor may refresh it after reading the change."
 fi
 
-branch=$(git symbolic-ref --short -q HEAD) || branch="detached at $(git rev-parse --short HEAD)"
-if [ "$(git rev-parse --path-format=absolute --git-dir)" = "$(git rev-parse --path-format=absolute --git-common-dir)" ]; then
-    say "- Checkout: $root, branch $branch (the main checkout, not a linked worktree)"
+if git symbolic-ref --short -q HEAD >/dev/null 2>&1; then
+    checkout_state="attached branch"
 else
-    main=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
-    say "- Checkout: $root, branch $branch (a linked worktree of $main)"
+    checkout_state="detached HEAD"
 fi
-say "  Work only here. A Serena entry serves the one checkout path it was saved for."
+git_dir=$(git rev-parse --path-format=absolute --git-dir 2>/dev/null) || git_dir=
+common_dir=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || common_dir=
+if [ -n "$git_dir" ] && [ "$git_dir" = "$common_dir" ]; then
+    checkout_kind="the main checkout, not a linked worktree"
+else
+    checkout_kind="a linked worktree"
+fi
+say "- Checkout: $checkout_state ($checkout_kind)."
+say "  Work only in the current checkout. A Serena entry serves the one checkout path it was saved for."
 
-name=$(git config user.name) || name=
-email=$(git config user.email) || email=
+name=$(git config user.name 2>/dev/null) || name=
+email=$(git config user.email 2>/dev/null) || email=
 if [ -n "$name" ] && [ -n "$email" ]; then
-    say "- Commits carry: $name <$email>. Use the identity the contributor authorised for this checkout."
+    say "- Commits carry: a Git identity is configured. Use the identity the contributor authorised for this checkout."
 else
     say "- Commits carry: no Git identity is set here. Ask the contributor which one to use."
 fi
 
-hook="$(git rev-parse --path-format=absolute --git-path hooks)/commit-msg"
+hook_dir=$(git rev-parse --path-format=absolute --git-path hooks 2>/dev/null) || hook_dir=
+hook=${hook_dir:+$hook_dir/commit-msg}
 if [ ! -f "$hook" ]; then
     say "- Commit hook: not installed; the contributor can install it once per clone (CONTRIBUTING.md, *Setup*)."
-elif cmp -s "$hook" tools/hooks/commit-msg; then
+elif [ ! -L "$hook" ] && [ -f tools/hooks/commit-msg ] && [ ! -L tools/hooks/commit-msg ] \
+    && cmp -s "$hook" tools/hooks/commit-msg 2>/dev/null; then
     say "- Commit hook: installed, the same as tools/hooks/commit-msg."
 else
     say "- Commit hook: installed, but it differs from tools/hooks/commit-msg. Tell the contributor."
@@ -56,24 +67,65 @@ fi
 # every endpoint that could be chosen is local: DOCKER_HOST when set, the context DOCKER_CONTEXT names when set, and
 # the current context when neither is. Reading a context's endpoint is local: the CLI answers it from its own
 # configuration.
-local_endpoint() {
+safe_context() {
+    [ -n "$1" ] && [ "${#1}" -le 128 ] || return 1
     case "$1" in
-        unix://*|npipe://*) return 0 ;;
+        [A-Za-z0-9]*) ;;
+        *) return 1 ;;
+    esac
+    case "$1" in
+        *[!A-Za-z0-9_.+-]*) return 1 ;;
+        *) return 0 ;;
+    esac
+}
+local_endpoint() {
+    [ -n "$1" ] && [ "${#1}" -le 512 ] || return 1
+    case "$1" in
+        *[!A-Za-z0-9._/:@+%=-]*) return 1 ;;
+        unix://*|npipe:////./pipe/*) return 0 ;;
         *) return 1 ;;
     esac
 }
+valid_image() {
+    [ -n "$1" ] && [ "${#1}" -le 255 ] || return 1
+    case "$1" in
+        [A-Za-z0-9]*) ;;
+        *) return 1 ;;
+    esac
+    case "$1" in
+        *[!A-Za-z0-9._/:@+-]*) return 1 ;;
+        *) return 0 ;;
+    esac
+}
 remote=
+docker_endpoint=
 if command -v docker >/dev/null 2>&1; then
-    if [ -n "${DOCKER_HOST:-}" ] && ! local_endpoint "$DOCKER_HOST"; then
-        remote=$DOCKER_HOST
+    if [ -n "${DOCKER_HOST:-}" ]; then
+        if local_endpoint "$DOCKER_HOST"; then
+            docker_endpoint=$DOCKER_HOST
+        else
+            remote=1
+        fi
     fi
     if [ -z "$remote" ] && [ -n "${DOCKER_CONTEXT:-}" ]; then
-        endpoint=$(docker context inspect "$DOCKER_CONTEXT" --format '{{.Endpoints.docker.Host}}' 2>/dev/null | head -n 1)
-        local_endpoint "$endpoint" || remote=${endpoint:-"the context $DOCKER_CONTEXT"}
+        if safe_context "$DOCKER_CONTEXT"; then
+            endpoint=$(docker context inspect "$DOCKER_CONTEXT" --format '{{.Endpoints.docker.Host}}' 2>/dev/null)
+            if local_endpoint "$endpoint"; then
+                [ -n "$docker_endpoint" ] || docker_endpoint=$endpoint
+            else
+                remote=1
+            fi
+        else
+            remote=1
+        fi
     fi
     if [ -z "$remote" ] && [ -z "${DOCKER_HOST:-}" ] && [ -z "${DOCKER_CONTEXT:-}" ]; then
-        endpoint=$(docker context ls --format '{{if .Current}}{{.DockerEndpoint}}{{end}}' 2>/dev/null | sed '/^$/d' | head -n 1)
-        [ -z "$endpoint" ] || local_endpoint "$endpoint" || remote=$endpoint
+        endpoint=$(docker context ls --format '{{if .Current}}{{.DockerEndpoint}}{{end}}' 2>/dev/null | sed '/^$/d' 2>/dev/null)
+        if local_endpoint "$endpoint"; then
+            docker_endpoint=$endpoint
+        else
+            remote=1
+        fi
     fi
 fi
 if ! command -v docker >/dev/null 2>&1; then
@@ -81,24 +133,30 @@ if ! command -v docker >/dev/null 2>&1; then
 else
     case "$remote" in
         '')
-            if docker image ls --quiet >/dev/null 2>&1; then
+            if docker --host "$docker_endpoint" image ls --quiet >/dev/null 2>&1; then
                 say "- Docker: answers."
                 for provider in cli serena; do
                     # The launcher holds the image names; read them there, without running it.
-                    image=${UXOR_MAGO_IMAGE:-$(sed -n "s/^${provider}_image=\${UXOR_MAGO_IMAGE:-\(.*\)}$/\1/p" packages/uxor/bin/uxor-mago 2>/dev/null)}
-                    if [ -z "$image" ]; then
-                        say "  Mago $provider image: not found in packages/uxor/bin/uxor-mago. Tell the contributor."
-                    elif [ -n "$(docker image ls --quiet "$image" 2>/dev/null)" ]; then
-                        say "  Mago $provider image $image: prepared."
+                    if [ -n "${UXOR_MAGO_IMAGE:-}" ]; then
+                        image=$UXOR_MAGO_IMAGE
+                    elif [ -f packages/uxor/bin/uxor-mago ] && [ ! -L packages/uxor/bin/uxor-mago ]; then
+                        image=$(sed -n "s/^${provider}_image=\${UXOR_MAGO_IMAGE:-\(.*\)}$/\1/p" packages/uxor/bin/uxor-mago 2>/dev/null)
                     else
-                        say "  Mago $provider image $image: not prepared; the contributor prepares it with tools/mago pull $provider."
+                        image=
+                    fi
+                    if ! valid_image "$image"; then
+                        say "  Mago $provider image: not checked; packages/uxor/bin/uxor-mago has no valid single image reference. Tell the contributor."
+                    elif docker --host "$docker_endpoint" image inspect "$image" >/dev/null 2>&1; then
+                        say "  Mago $provider image: prepared."
+                    else
+                        say "  Mago $provider image: not prepared; the contributor prepares it with tools/mago pull $provider."
                     fi
                 done
             else
                 say "- Docker: does not answer, so the Mago and Serena images are not checked. The test host needs it too."
             fi
             ;;
-        *) say "- Docker: an endpoint it could use is not on this machine ($remote); not asked." ;;
+        *) say "- Docker: a non-local or invalid endpoint is configured; not asked." ;;
     esac
 fi
 
@@ -119,8 +177,27 @@ else
     say "- Compiled assets: no demo/public/assets/, so the test host serves the sources."
 fi
 
-# The defaults live in the Playwright configurations; read them there.
-default_port() { sed -n "s/.*process\.env\.$1 ?? \([0-9][0-9]*\).*/\1/p" "$2" | head -n 1; }
+# The defaults live in the Playwright configurations; read regular checkout files as text only. Multiple matching
+# defaults stay multiple lines and therefore fail validation as ambiguous.
+default_port() {
+    [ -f "$2" ] && [ ! -L "$2" ] || return 0
+    sed -n "s/.*process\.env\.$1 ?? \([0-9][0-9]*\).*/\1/p" "$2"
+}
+environment_port() {
+    case "$1" in
+        DEMO_PORT) [ "${DEMO_PORT+x}" = x ] || return 1; printf '%s' "$DEMO_PORT" ;;
+        PW_BROWSER_PORT) [ "${PW_BROWSER_PORT+x}" = x ] || return 1; printf '%s' "$PW_BROWSER_PORT" ;;
+        WEBSITE_PORT) [ "${WEBSITE_PORT+x}" = x ] || return 1; printf '%s' "$WEBSITE_PORT" ;;
+        *) return 1 ;;
+    esac
+}
+valid_port() {
+    [ -n "$1" ] && [ "${#1}" -le 5 ] || return 1
+    case "$1" in
+        *[!0-9]*) return 1 ;;
+    esac
+    [ "$1" -ge 1 ] 2>/dev/null && [ "$1" -le 65535 ] 2>/dev/null
+}
 listening() {
     if command -v ss >/dev/null 2>&1; then
         [ -n "$(ss -Hltn "sport = :$1" 2>/dev/null)" ]
@@ -133,9 +210,13 @@ listening() {
 ports=
 for entry in DEMO_PORT:playwright.config.ts PW_BROWSER_PORT:playwright.config.ts WEBSITE_PORT:website/playwright.config.ts; do
     variable=${entry%%:*}
-    port=$(printenv "$variable") || port=$(default_port "$variable" "${entry#*:}" 2>/dev/null)
+    port=$(environment_port "$variable") || port=$(default_port "$variable" "${entry#*:}" 2>/dev/null)
     if [ -z "$port" ]; then
         ports="$ports $variable unknown;"
+        continue
+    fi
+    if ! valid_port "$port"; then
+        ports="$ports $variable invalid;"
         continue
     fi
     listening "$port"

@@ -30,7 +30,8 @@ const generatedPrefixes = [
 ];
 
 // What instructs or starts an agent (the agent folders, the shared server bindings and the launcher they run, the
-// status script, the commit hook) is protected with the agent rules: a change to it needs the maintainer.
+// status script and its behavioral regression, the commit hook) is protected with the agent rules: a change to it
+// needs the maintainer.
 const requiredOwners = [
     '*',
     '/.agents/',
@@ -46,6 +47,7 @@ const requiredOwners = [
     '/tools/mago',
     '/tools/security-policy.mjs',
     '/tools/security-sinks.json',
+    '/tools/tests/agent-status.test.mjs',
     '/tools/tests/security-policy.test.mjs',
 ];
 

@@ -163,21 +163,25 @@ cp tools/hooks/commit-msg "$(git rev-parse --git-path hooks)/commit-msg"   # onc
 The contributor tools are strongly recommended and required by nothing: Serena (*Mago and Serena*), the contributing
 skills, the commit hook above, Mago's checks (*Checks*) and the status script. [`AGENTS.md`](AGENTS.md) urges each
 on an agent from its first turn, and no check fails without one. The status script, `tools/agent-status`, prints the
-checkout, the Git identity, the commit hook, Docker and the Mago images, the test host's dependencies, a stale compile
-and the ports. It changes nothing, uses no network and runs no tracked code, so a reviewed copy of it is safe to run.
+categorical checkout, Git identity, commit hook, Docker, Mago image, dependency, stale compile and port states. Its
+closed, bounded output never repeats branch names, paths, identity text, image references, Docker endpoints, invalid
+port values or subprocess output into session context. It changes nothing, uses no network and never invokes the
+tracked Mago wrapper, launcher or build script it inspects, so a reviewed copy of it is safe to run. It uses the
+contributor-controlled command `PATH` for installed Git, Docker and system tools; never put a checkout directory on
+that path.
 Nothing in the checkout runs it: you, the contributor an agent works for, install a copy once at a fixed path in your
 home, outside every repository, after reading it, and again after reading a change to it. An agent that finds the
 copy runs it first, in any client, and never runs the checkout's own script, which is whatever the checked-out branch
 holds. The copy says when it differs from that script, which it reads and never runs. The session-start hook below is
-optional on top, and runs the same copy when a session starts. Nothing tracked runs either, and an agent never
-installs the copy or the hook.
+optional on top, and runs the same copy when a session starts. Neither entry selects a tracked executable, and an
+agent never installs the copy or the hook.
 
 ```bash
 mkdir -p ~/.local/libexec && cp tools/agent-status ~/.local/libexec/uxor-agent-status   # after reading it
 ```
 
-The hook runs nothing taken from the directory it starts in, and no Git setting can choose what it runs: it runs that
-one copy, and only when a plain file test finds UXor's `AGENTS.md`, `tools/agent-status` and
+The hook entry selects nothing from the directory it starts in, and no Git setting can choose its executable: it runs
+that one copy, and only when a plain file test finds UXor's `AGENTS.md`, `tools/agent-status` and
 `packages/uxor/bin/uxor-mago` in that directory and the copy is installed. Anywhere else it runs nothing; a
 user-level hook loads in every project, trusted or not. The file tests are relative to the directory the session
 starts in, so a session started in a subdirectory such as `demo/` gets no status from the hook; an agent there runs
