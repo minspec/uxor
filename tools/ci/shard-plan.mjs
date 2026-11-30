@@ -218,7 +218,7 @@ export function checkPartition(all, shardIds) {
 }
 
 /**
- * Whether a --test-list's lines select this test, read as Playwright 1.58 reads them (loadTestList: split on '›',
+ * Whether a --test-list's lines select this test, read as Playwright 1.65 reads them (loadTestList: split on '›',
  * trim, an optional [project], the file without its :line, then a title-path prefix). Its cases check the lines
  * plan writes; in CI, verify checks them against Playwright itself.
  */
