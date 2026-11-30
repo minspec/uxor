@@ -1,28 +1,79 @@
 #!/bin/sh
-# Refuses a commit message that names a GitHub account or team not in .github/mention-allowlist (CONTRIBUTING.md,
-# *Commits and pull requests*). Install a copy once per clone, after reading it:
+# Refuses a commit message that names a GitHub account or team not in .github/mention-allowlist, or that credits an AI
+# assistant or tool listed in .github/ai-credits in a `<Word>-by:` trailer or a "Generated with" footer
+# (CONTRIBUTING.md, *Commits and pull requests*). Install a copy once per clone, after reading it:
 #   cp tools/hooks/commit-msg "$(git rev-parse --git-path hooks)/commit-msg"
 # The copy is self-contained: it runs no tracked code, so a branch checked out later cannot change what it executes
-# (the pull request check, .github/workflows/metadata.yml, runs tools/check-github-mentions.mjs; the pattern below is
+# (the pull request check, .github/workflows/metadata.yml, runs tools/check-github-mentions.mjs; the patterns below are
 # the same, tools/tests/check-github-mentions.test.mjs). The whole message is checked, comment lines included: git
 # keeps a line starting with # when the message is not edited (git commit -m). Only the diff of git commit -v, below
 # the scissors line, is left out: git always drops it.
-allow="$(git rev-parse --show-toplevel 2>/dev/null)/.github/mention-allowlist"
+top=$(git rev-parse --show-toplevel 2>/dev/null)
+allow="$top/.github/mention-allowlist"
+credits="$top/.github/ai-credits"
 exec node -e '
 const fs = require("node:fs");
-const [message, allowFile] = process.argv.slice(1);
+const [message, allowFile, creditsFile] = process.argv.slice(1);
 const LOGIN = "[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?";
 const MENTION = new RegExp(`(^|[^A-Za-z0-9_])@(${LOGIN})(?:\\/(${LOGIN}))?(?![A-Za-z0-9-])`, "gm");
 const allowed = new Set((fs.existsSync(allowFile) ? fs.readFileSync(allowFile, "utf8") : "").split(/\r?\n/)
     .map((line) => line.trim()).filter((line) => line && !line.startsWith("#")).map((line) => line.replace(/^@/, "").toLowerCase()));
 const text = fs.readFileSync(message, "utf8").split(/^# -{24} >8 -{24}$/m)[0];
+const at = (offset) => { const before = text.slice(0, offset).split("\n"); return `${before.length}:${before.at(-1).length + 1}`; };
 let found = 0;
 for (const match of text.matchAll(MENTION)) {
     const name = match[3] ? `${match[2]}/${match[3]}` : match[2];
     if (allowed.has(name.toLowerCase())) continue;
-    const before = text.slice(0, match.index + match[1].length).split("\n");
-    process.stderr.write(`commit message:${before.length}:${before.at(-1).length + 1}: disallowed GitHub mention @${name}\n`);
+    process.stderr.write(`commit message:${at(match.index + match[1].length)}: disallowed GitHub mention @${name}\n`);
     found += 1;
 }
+const credits = { product: [], vendor: [], qualifier: [], address: [] };
+if (!fs.existsSync(creditsFile)) {
+    process.stderr.write("commit-msg: .github/ai-credits is not on this branch, so only the mention rule applies\n");
+}
+for (const line of (fs.existsSync(creditsFile) ? fs.readFileSync(creditsFile, "utf8") : "").split(/\r?\n/)) {
+    const [kind, value] = line.trim().split(/\s+/);
+    if (kind && !kind.startsWith("#") && value && Object.hasOwn(credits, kind)) credits[kind].push(value.toLowerCase());
+}
+if (credits.product.length) {
+    // One test for every credit, trailer or footer: the whole name credited is a product, alone or with its vendor
+    // before it and a listed qualifier or any words holding a version after it. A person holds no version.
+    const any = (values) => values.map((value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+    const pattern = new RegExp(`^(?:(?:${any(credits.vendor)})[ \\t]+)?(?:${any(credits.product)})(?:[ \\t-]+(?:${any(credits.qualifier)})|(?:[ \\t-]+\\S+)*?[ \\t-]+v?\\d\\S*(?:[ \\t-]+\\S+)*)?$`, "i");
+    const isProduct = (name) => pattern.test(name.trim());
+    const trailerCredit = (value) => {
+        const parts = value.match(/^(.*?)[ \t]*<([^<>]*)>$/);
+        const who = (parts ? parts[1] : value).trim().replace(/^["\x27]|["\x27]$/g, "").replace(/\[bot\]$/i, "");
+        const address = (parts ? parts[2] : /^\S+@\S+$/.test(value) ? value : "").trim().toLowerCase();
+        const bot = address.match(/^(?:\d+\+)?(.+)\[bot\]@users\.noreply\.github\.com$/);
+        return Boolean((who && isProduct(who)) || credits.address.includes(address) || (bot && isProduct(bot[1])));
+    };
+    const footerName = (rest) => {
+        const link = rest.match(/^[\s*_"\x27]*\[([^\]]*)/);
+        const words = (link ? link[1] : rest).split(/[,;:!?()]|\.(?:\s|$)|\s(?:and|by|for|from|in|on|via|with|using)\s/i)[0];
+        return words.replace(/^[\s*_"\x27[]+|[\s*_"\x27\]]+$/g, "");
+    };
+    for (const match of text.matchAll(/^[ \t]*([A-Za-z]+(?:-[A-Za-z]+)*-by)[ \t]*:[ \t]*(.*?)[ \t]*$/gim)) {
+        if (!trailerCredit(match[2])) continue;
+        process.stderr.write(`commit message:${at(match.index + match[0].indexOf(match[1]))}: disallowed AI attribution\n`);
+        found += 1;
+    }
+    // A footer is read where it stands: the first line holding letters (so past a --- rule) of the last paragraph,
+    // or of the one before it when the last is all trailers; a later line, such as wrapped prose, is not read.
+    // Paragraphs split on blank lines with either line ending, and the comment lines of the git template after the
+    // message are not a paragraph of it.
+    const lines = text.split("\n");
+    while (lines.length && /^[ \t]*(?:#[^\n]*)?\r?$/.test(lines.at(-1))) lines.pop();
+    const end = lines.join("\n").trimEnd().length;
+    const starts = [0, ...[...text.slice(0, end).matchAll(/\r?\n(?:[ \t]*\r?\n)+/g)].map((gap) => gap.index + gap[0].length)];
+    const trailers = text.slice(starts.at(-1), end).split(/\r?\n/).every((line) => /^(?:[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*:[ \t]*\S|[ \t]+\S)/.test(line));
+    const opening = trailers && starts.length > 1 ? starts.at(-2) : starts.at(-1);
+    const start = opening + text.slice(opening, end).match(/^(?:[^\p{L}\n]*\n)*/u)[0].length;
+    for (const match of [text.slice(start).match(/^[^\p{L}\p{N}\n]*((?:generated|created|made|written|built|assisted)[ \t]+(?:with|by|using)[ \t]+)(.*)/iu)]) {
+        if (!match || !isProduct(footerName(match[2]))) continue;
+        process.stderr.write(`commit message:${at(start + match.index + match[0].indexOf(match[1]))}: disallowed AI attribution\n`);
+        found += 1;
+    }
+}
 process.exit(found ? 1 : 0);
-' "$1" "$allow"
+' "$1" "$allow" "$credits"

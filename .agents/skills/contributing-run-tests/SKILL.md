@@ -1,0 +1,34 @@
+---
+name: contributing-run-tests
+description: Use before running any UXor suite or check locally, to choose the checks a change needs and run them on a machine other sessions may share.
+---
+
+# Run the checks a change needs
+
+Follow `AGENTS.md` and the authorized task. This skill gives the order; each step's facts are in the section it links.
+
+## Procedure
+
+1. Stay in the checkout you were started in, and leave other checkouts, their servers and their stash alone
+   ([AGENTS.md, *Start here*](../../../AGENTS.md#start-here)).
+2. Prepare the checkout for the runtime you have, Docker or native PHP, then the Node tooling:
+   [CONTRIBUTING.md, *Setup*](../../../CONTRIBUTING.md#setup).
+3. Choose the checks from what the change touches. [*Checks*](../../../CONTRIBUTING.md#checks) lists each check with
+   what it proves, and the classifier described there shows which CI jobs a path selects. Run at least those.
+4. Before a browser or PHP run, bring the demo's recipes and styles up to date and make sure the demo serves current
+   assets, not an earlier compile: [*Checks*](../../../CONTRIBUTING.md#checks), the paragraph on
+   `tools/prepare-tests.mjs`.
+5. Give every server you start a free port, using the port variables [*Checks*](../../../CONTRIBUTING.md#checks)
+   lists. Stop only the servers and containers you started.
+6. Run the browser projects against the demo you are serving as
+   [docs/TESTING.md, *Browsers*](../../../docs/TESTING.md#browsers) describes, with the worker count of
+   [*Worker budget*](../../../docs/TESTING.md#worker-budget).
+7. Run the website's tests as the opening of [docs/TESTING.md](../../../docs/TESTING.md#testing-patterns) describes.
+8. Run the PHP tests as [*PHP tests (PHPUnit)*](../../../docs/TESTING.md#php-tests-phpunit) describes.
+9. Checks that read the committed tree (the archive and package checks in *Checks*) need a commit first.
+10. Read a failure with [*Every test*](../../../docs/TESTING.md#every-test-fail-on-what-the-user-would-not-see) and
+    [*Browser request profiles*](../../../docs/TESTING.md#browser-request-profiles). A test that passes only on its
+    retry is a failure to fix ([*Reading CI results*](../../../docs/TESTING.md#reading-ci-results)).
+11. Never update a screenshot baseline to make a run pass ([*Screenshots*](../../../CONTRIBUTING.md#screenshots)).
+12. Report each check as passed, failed or not run, with the reason for each one not run
+    ([*Commits and pull requests*](../../../CONTRIBUTING.md#commits-and-pull-requests)).

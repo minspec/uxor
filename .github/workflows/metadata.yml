@@ -3,7 +3,9 @@ name: Metadata
 # Outbound text on GitHub names no account or team unless .github/mention-allowlist does (CONTRIBUTING.md, *Commits and
 # pull requests*; tools/check-github-mentions.mjs): a pull request's title, its description and every commit message it
 # brings. GitHub copies the title and the description into the merge commit, so checking them here checks the merge
-# commit before it exists. Dependabot's pull requests are left out: GitHub writes their text, and it names the npm
+# commit before it exists. The same tool refuses AI attribution (a credit trailer or a "Generated with" footer) in the
+# title, the description and each commit that neither origin/dev nor origin/main holds yet; the mention rule reads
+# every commit. Dependabot's pull requests are left out: GitHub writes their text, and it names the npm
 # packages it updates (a scope reads like an account). When a later release brings those messages again, GitHub's
 # merged pull request metadata proves which merge commits and bot-authored commits have that same exemption.
 on:
@@ -41,8 +43,8 @@ jobs:
                   set -o pipefail
                   {
                       status=0
-                      printf '%s\n' "$TITLE" | node tools/check-github-mentions.mjs --redact --allow-file .github/mention-allowlist --surface pull-request-title || status=1
-                      printf '%s\n' "$BODY" | node tools/check-github-mentions.mjs --redact --allow-file .github/mention-allowlist --surface pull-request-description || status=1
+                      printf '%s\n' "$TITLE" | node tools/check-github-mentions.mjs --redact --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits --surface pull-request-title || status=1
+                      printf '%s\n' "$BODY" | node tools/check-github-mentions.mjs --redact --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits --surface pull-request-description || status=1
                       exit $status
                   } 2>&1 | tee "$RUNNER_TEMP/jev-title.log"
             - name: Commit messages
@@ -73,10 +75,10 @@ jobs:
                       status=0
                       commits=$(git rev-list "$BASE..$HEAD") || exit 1
                       for commit in $commits; do
-                          git log -1 --format=%B "$commit" > "$RUNNER_TEMP/metadata-message" || exit 1
                           checked=0
-                          node tools/check-github-mentions.mjs --redact --allow-file .github/mention-allowlist --surface "commit $commit" \
-                              "$RUNNER_TEMP/metadata-message" > "$RUNNER_TEMP/metadata-diagnostics" 2>&1 || checked=$?
+                          node tools/check-github-mentions.mjs --redact --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits \
+                              --surface "commit $commit" \
+                              --commit "$commit" > "$RUNNER_TEMP/metadata-diagnostics" 2>&1 || checked=$?
                           [ "$checked" != 0 ] || continue
                           if [ "$checked" = 1 ] && dependency_update "$commit"; then
                               echo "Commit $commit belongs to a merged dependency update: the existing bot exemption applies"

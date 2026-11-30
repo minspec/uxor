@@ -5,9 +5,17 @@
 
 # Keep this protected block last: CODEOWNERS uses the last matching rule. These paths retain
 # the default maintainers even when component ownership is delegated above.
+/.agents/ @xormania
+/.claude/ @xormania
+/.codex/ @xormania
 /.github/ @xormania
+/.mcp.json @xormania
 /AGENTS.md @xormania
 /SECURITY.md @xormania
+/packages/uxor/bin/uxor-mago @xormania
+/tools/agent-status @xormania
+/tools/hooks/ @xormania
+/tools/mago @xormania
 /tools/security-policy.mjs @xormania
 /tools/security-sinks.json @xormania
 /tools/tests/security-policy.test.mjs @xormania

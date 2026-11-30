@@ -1,6 +1,6 @@
 // The repository security policy's red and green cases. Run: node --test tools/tests/*.test.mjs
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -337,6 +337,14 @@ test('requires SECURITY to support the latest released series', () => {
 
 test('component ownership may differ while the final trust-control block retains the root maintainers', () => {
     const protectedPaths = [
+        '/.agents/',
+        '/.claude/',
+        '/.codex/',
+        '/.mcp.json',
+        '/packages/uxor/bin/uxor-mago',
+        '/tools/agent-status',
+        '/tools/hooks/',
+        '/tools/mago',
         '/.github/',
         '/AGENTS.md',
         '/SECURITY.md',
@@ -381,6 +389,19 @@ test('component ownership may differ while the final trust-control block retains
     for (const [name, source, expected] of cases) {
         assert.match(codeownerProblems(source).join('\n'), expected, name);
     }
+});
+
+test('the agent setup is a trust control like AGENTS.md: requiredOwners and CODEOWNERS protect it', () => {
+    const source = readFileSync(new URL('../../.github/CODEOWNERS', import.meta.url), 'utf8');
+    const rule = (line, path) => line.replace(/\s+#.*$/, '').trim().split(/\s+/)[0] === path;
+    const agentSetup = ['/AGENTS.md', '/.agents/', '/.claude/', '/.codex/', '/.mcp.json', '/tools/hooks/', '/tools/agent-status', '/tools/mago', '/packages/uxor/bin/uxor-mago'];
+    // CODEOWNERS has the rule, and requiredOwners lists the path: without the rule, the policy reports it missing.
+    const unprotected = agentSetup.filter((path) => !source.split('\n').some((line) => rule(line, path)));
+    const unrequired = agentSetup.filter((path) => {
+        const without = source.split('\n').filter((line) => !rule(line, path)).join('\n');
+        return !codeownerProblems(without).some((problem) => problem.endsWith(`protected ownership rule for ${path}`));
+    });
+    assert.deepEqual({ unprotected, unrequired }, { unprotected: [], unrequired: [] });
 });
 
 test('keeps prompt-injection, credential and policy-check instructions in AGENTS', () => {
