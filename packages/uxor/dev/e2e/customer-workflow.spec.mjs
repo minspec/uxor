@@ -35,7 +35,22 @@ const test = diagnosticTest.extend({
 });
 
 async function openCustomerEditor(page, name) {
+    // The modal focuses Name as the editor arrives, and Turbo focuses it again one animation frame later, before it
+    // fires the frame's turbo:frame-load: typing in another field before that event can land in Name. Install the
+    // barrier before the click, on the document, because a save's stream replaces the frame element.
+    await page.evaluate(() => {
+        window.__customerEditorLoaded = false;
+        document.addEventListener('turbo:frame-load', function loaded(event) {
+            if (event.target.id !== 'customer-editor') return;
+            document.removeEventListener('turbo:frame-load', loaded);
+            window.__customerEditorLoaded = true;
+        });
+    });
     await page.getByRole('link', { name: `Edit ${name}`, exact: true }).click();
+    await expect.poll(
+        () => page.evaluate(() => window.__customerEditorLoaded),
+        { message: 'the customer editor frame loaded' },
+    ).toBe(true);
     const dialog = page.getByRole('dialog', { name: 'Edit customer', exact: true });
     await expect(dialog).toBeVisible();
     // Wait for the modal's initial focus before typing in another field.
