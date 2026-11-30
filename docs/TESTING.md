@@ -1874,7 +1874,7 @@ run's artifacts were not reachable from where it was written. The tool's cases: 
 
 Each CI shard runs two Playwright workers: `--workers=2` in `ci.yml` (*Playwright* step). Before that was set, CI
 ran Playwright's default, half the machine's CPUs (`'50%'` of `os.cpus().length`, `@playwright/test` 1.58.2's
-`resolveWorkers`), which is 2 on GitHub's 4-vCPU `ubuntu-latest` runners and matches the two workers the sampled CI
+`resolveWorkers`), which is 2 on GitHub's 4-vCPU `ubuntu-24.04` runners and matches the two workers the sampled CI
 runs reported. Stating it keeps the budget from changing with the runner, and makes a change to it a reviewed one.
 
 The local study behind it (October 2026, when Chromium ran three shards): shard 2/3 (392 smoke tests: the `lab.*` specs, CSP, theme, data table),

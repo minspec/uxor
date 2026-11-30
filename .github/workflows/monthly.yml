@@ -44,7 +44,7 @@ jobs:
     start:
         name: Start on dev
         if: github.event_name == 'schedule'
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         timeout-minutes: 5
         permissions:
             actions: write # start monthly.yml on dev
@@ -57,7 +57,7 @@ jobs:
     eligible:
         name: Select the Monthly run
         if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         timeout-minutes: 2
         permissions:
             contents: none
@@ -81,7 +81,7 @@ jobs:
         name: PHP coverage and mutants
         needs: eligible
         if: needs.eligible.outputs.run == 'true'
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         timeout-minutes: 48 # 45 for the job, plus 3 for the advisory collector and its upload
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -221,7 +221,7 @@ jobs:
         name: Browsers (${{ matrix.kind }}-${{ matrix.browser }}-${{ matrix.shard }})
         needs: eligible
         if: needs.eligible.outputs.run == 'true'
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         timeout-minutes: 45
         env:
             XDEBUG_MODE: 'off' # the demo starts with it off by default (compose.override.yaml); set here so CI does not depend on that default, and the tests do not use it
@@ -432,7 +432,7 @@ jobs:
         name: Monthly report
         needs: [eligible, php, browsers]
         if: ${{ !cancelled() && needs.eligible.outputs.run == 'true' }}
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         timeout-minutes: 10
         permissions:
             contents: read

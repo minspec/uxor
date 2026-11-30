@@ -22,7 +22,7 @@ concurrency:
 jobs:
     discover:
         name: Discover image updates
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         timeout-minutes: 15
         outputs:
             base: ${{ steps.plan.outputs.base }}
@@ -72,7 +72,7 @@ jobs:
             && (github.event_name == 'schedule' || inputs.propose)
             && needs.discover.outputs.changed == 'true'
             && vars.UXOR_IMAGE_REFRESH_APP_CLIENT_ID != '' }}
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         timeout-minutes: 8
         environment: image-refresh
         steps:
