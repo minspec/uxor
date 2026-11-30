@@ -19,7 +19,7 @@ jobs:
     mentions:
         name: Mentions
         if: github.event.pull_request.user.login != 'dependabot[bot]'
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         timeout-minutes: 8 # 5 for the job, plus 3 for the advisory collector and its upload
         permissions:
             contents: read
