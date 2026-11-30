@@ -135,8 +135,8 @@ sys.exit(23 if sys.argv[1] == os.environ.get("FAIL_STEP") else 0)
         inherited = self.project / "inherited.toml"
         inherited.write_text('[extension-hosts.project]\ncommand = ["php", "worker.php"]\n')
         for configuration in (
-            'version = "1.60.2"\n[extension-hosts.project]\ncommand = ["php", "worker.php"]\n',
-            'version = "1.60.2"\nextends = "inherited.toml"\n',
+            'version = "1.61.0"\n[extension-hosts.project]\ncommand = ["php", "worker.php"]\n',
+            'version = "1.61.0"\nextends = "inherited.toml"\n',
         ):
             (self.project / "mago.toml").write_text(configuration)
             for arguments in (
@@ -171,7 +171,7 @@ sys.exit(23 if sys.argv[1] == os.environ.get("FAIL_STEP") else 0)
         self.assertEqual(0, result.returncode, result.stderr)
         build = self.docker_call()
         self.assertEqual(["build", "--tag", image, "-"], build["args"])
-        self.assertRegex(build["stdin"], r"MAGO_RELEASE=ghcr.io/carthage-software/mago:1\.60\.2@sha256:[0-9a-f]{64}\n")
+        self.assertRegex(build["stdin"], r"MAGO_RELEASE=ghcr.io/carthage-software/mago:1\.61\.0@sha256:[0-9a-f]{64}\n")
         stages = re.findall(r"(?im)^\s*FROM\s+(?:--platform=\S+\s+)?(\S+)", build["stdin"])
         self.assertTrue(stages, "The CLI Dockerfile has no FROM instruction")
         self.assertRegex(
