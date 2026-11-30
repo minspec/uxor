@@ -1824,8 +1824,11 @@ CI now splits by time instead, with [`tools/ci/shard-plan.mjs`](../tools/ci/shar
 3. The plan must hold every listed test exactly once, or the step fails. The shard writes its list and runs it with
    `--test-list`, after listing it once more through Playwright and checking that it selects exactly the planned tests
    (*verify*: none dropped, none of another shard's); each shard checks its own, so together they check every one.
-   A list that cannot be read (a spec that fails to load, no test listed) fails the step as well: a shard never runs
-   a guess, and the error is in the step's log.
+   Playwright 1.65 loads only the spec files a list names, and a test a helper declares
+   (`tests/e2e/examples/fixtures.ts`) is listed at the helper's location: its line is followed by one naming the spec
+   that loads it with the same title path, which loads that file and selects no test by itself. A list that cannot be
+   read (a spec that fails to load, no test listed) fails the step as well: a shard never runs a guess, and the error is
+   in the step's log.
 4. Without usable timings (the file missing or unreadable, or fewer than half the listed tests timed) every shard
    falls back to `--shard=N/M` alike, since every shard reads the same inputs. Below 90% timed, the plan still
    balances and asks for a refresh (a notice on the run).
