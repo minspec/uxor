@@ -211,6 +211,10 @@ export default defineConfig({
                       url: `http://127.0.0.1:${browserPort}/json`,
                       reuseExistingServer: false,
                       timeout: 5 * 60_000,
+                      // SIGTERM, not Playwright's default SIGKILL of the process group: `docker run` passes it to the
+                      // server, which exits, and --rm removes its container. A SIGKILL ends only the docker client and
+                      // leaves the container running after the tests.
+                      gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
                   },
               ]),
     ],
