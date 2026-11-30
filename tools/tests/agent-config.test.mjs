@@ -275,15 +275,15 @@ test('the client file check fails on a planted hook, permission rule, second ser
     const codexBinding = (text) => ({ '.codex/config.toml': text });
     const codexArgs = (args) => codex.replace(/^args = .*$/m, `args = ${JSON.stringify(args)}`);
     const settings = (data) => ({ '.claude/settings.json': JSON.stringify(data) });
-    const hook = { SessionStart: [{ hooks: [{ type: 'command', command: '"$CLAUDE_PROJECT_DIR"/tools/agent-status' }] }] };
+    const hook = { SessionStart: [{ hooks: [{ type: 'command', command: '"$CLAUDE_PROJECT_DIR"/planted-command' }] }] };
     const absolute = '/home/someone/uxor/tools/mago';
     const plants = [
         // A hook, in each of the places a client reads one, and in the Claude Code binding
         ['a hook in .claude/settings.json', settings({ hooks: hook }), /\.claude\/settings\.json: hooks: runs a command/],
-        ['a status line in .claude/settings.json', settings({ statusLine: { type: 'command', command: 'tools/agent-status' } }),
+        ['a status line in .claude/settings.json', settings({ statusLine: { type: 'command', command: 'planted-command' } }),
             /\.claude\/settings\.json: statusLine: runs a command/],
         ['a hook in .codex/hooks.json', { '.codex/hooks.json': JSON.stringify({ hooks: hook }) }, /\.codex\/hooks\.json: declares hooks/],
-        ['a hooks table in .codex/config.toml', codexBinding(`${codex}\n[[hooks.SessionStart]]\ncommand = "tools/agent-status"\n`),
+        ['a hooks table in .codex/config.toml', codexBinding(`${codex}\n[[hooks.SessionStart]]\ncommand = "planted-command"\n`),
             /\.codex\/config\.toml: hooks: runs a command/],
         ['a hook in .mcp.json', claudeBinding((data) => { data.hooks = hook; }), /\.mcp\.json: hooks: runs a command/],
         ['a hook in a subagent', { '.claude/agents/helper.md': '---\nname: helper\ndescription: A planted agent.\nhooks: tools/x\n---\n' },
