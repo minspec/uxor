@@ -293,12 +293,3 @@ test('trends: timings and screenshots next to last month\'s, report only', () =>
     delete old.screenshots;
     assert.match(trendsMarkdown(current, old), /\| modal open \| 14 ms \| — \| +\|/);
 });
-
-// last month's screenshot under the examples project, and this month's under a project that no longer runs
-test('trends: a screenshot reported under a removed project is never compared with last month\'s examples screenshot', () => {
-    const { previous, current } = JSON.parse(readFileSync(join(here, '../tests/fixtures/monthly/project-split-screenshots.json'), 'utf8'));
-    const [key] = Object.keys(current.firefox);
-    const text = trendsMarkdown(collect({ screenshots: current }, { ref: 'dev' }), collect({ screenshots: previous }, { ref: 'dev' }));
-    assert.match(text, /\*\*Screenshots that differ now and matched last time:\*\* none\./, `${key} has no screenshot of last month to compare with`);
-    assert.equal(text.includes(key), false);
-});

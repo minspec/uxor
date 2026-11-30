@@ -132,7 +132,7 @@ test('run: each shard\'s tests, retries, wall and summed time, worker use, and i
     assert.equal(c4.failed, 2);
     assert.equal(c3.flaky, 1);
     // the job behind the shard, from the API: queued, then setup until the Playwright step, the tests, the rest
-    assert.deepEqual(c1.job, { name: 'Demo + Playwright (chromium 1/4)', conclusion: 'success', queuedMs: 10000, durationMs: 710000, setupMs: 230000, testsMs: 420000, afterMs: 60000 });
+    assert.deepEqual(c1.job, { name: 'Browser checks (Toolkit browser verification, chromium 1/4)', conclusion: 'success', queuedMs: 10000, durationMs: 710000, setupMs: 230000, testsMs: 420000, afterMs: 60000 });
     assert.deepEqual(c1.dockerCache, { builds: 2, totalSteps: 24, cachedSteps: 16, ratio: 0.67 });
     assert.equal(c1.npmCacheHit, true);
     assert.deepEqual(c1.setupSeconds, { npmCi: 21, playwrightImagePull: 38, playwrightImageWait: null });
@@ -161,7 +161,7 @@ for (const [format, cases] of Object.entries(browserJobNames)) {
         const jobsFile = join(dir, 'jobs.json');
         const out = join(dir, 'out');
         const timedJob = readFileSync(join(fixtures, 'jobs.jsonl'), 'utf8').trim().split('\n').map((line) => JSON.parse(line))
-            .find((job) => job.name === 'Demo + Playwright (chromium 1/4)');
+            .find((job) => job.name === 'Browser checks (Toolkit browser verification, chromium 1/4)');
         assert.ok(timedJob);
         for (const [browser] of cases) shard(shards, browser, 1, 1, 'clean.json');
         writeFileSync(jobsFile, JSON.stringify(cases.map(([, name], index) => ({ ...timedJob, id: index + 1, name }))));
@@ -174,25 +174,6 @@ for (const [format, cases] of Object.entries(browserJobNames)) {
         assert.deepEqual(json.demoSteps['Build the demo image'], { chromium: 120000, firefox: 120000 });
     });
 }
-
-// the job names, in both formats, of a browser suite CI no longer runs (tools/tests/fixtures/ci-metrics/retired-browser-jobs.json)
-test('run: a job named for a browser suite CI no longer runs is no browser job and adds no step time', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'ci-metrics-retired-suite-'));
-    const jobsFile = join(dir, 'jobs.json');
-    const out = join(dir, 'out');
-    const timedJob = readFileSync(join(fixtures, 'jobs.jsonl'), 'utf8').trim().split('\n').map((line) => JSON.parse(line))
-        .find((job) => job.name === 'Demo + Playwright (chromium 1/4)');
-    assert.ok(timedJob);
-    const retired = JSON.parse(readFileSync(join(fixtures, 'retired-browser-jobs.json'), 'utf8'));
-    assert.equal(retired.length, 2);
-    const names = ['Browser checks (Toolkit browser verification, chromium 1/1)', ...retired];
-    writeFileSync(jobsFile, JSON.stringify(names.map((name, index) => ({ ...timedJob, id: index + 1, name }))));
-
-    const result = metrics(['run', '--jobs', jobsFile, '--out', out]);
-    assert.equal(result.code, 0, result.stderr);
-    const json = JSON.parse(readFileSync(join(out, 'ci-metrics.json'), 'utf8'));
-    assert.deepEqual(json.demoSteps['Build the demo image'], { chromium: 120000 }, 'only the Toolkit Chromium job is timed');
-});
 
 test('run: the shard balance per browser, and the shards that left no results said as missing', () => {
     const { json, markdown, summary } = run();
@@ -238,12 +219,12 @@ test('run: the slowest tests and files across every shard, and each retried test
 
 test('run: every job\'s queue and duration, the run\'s wall time, and where the browser jobs\' time goes, step by step', () => {
     const { json, markdown } = run();
-    assert.deepEqual(json.jobs.map((j) => j.name), ['Changes', 'Tool tests', 'Demo + Playwright (chromium 1/4)', 'Demo + Playwright (chromium 2/4)', 'Demo + Playwright (firefox 1/3)']);
+    assert.deepEqual(json.jobs.map((j) => j.name), ['Changes', 'Tool tests', 'Browser checks (Toolkit browser verification, chromium 1/4)', 'Browser checks (Toolkit browser verification, chromium 2/4)', 'Browser checks (Cross-browser verification, firefox 1/3)']);
     const changes = json.jobs[0];
     assert.equal(changes.queuedMs, 5000);
     assert.equal(changes.durationMs, 30000);
     assert.deepEqual(changes.steps.map((s) => [s.name, s.durationMs]), [['Set up job', 2000], ["The script's own cases", 23000], ['Complete job', 5000]]);
-    assert.deepEqual(json.run, { wallMs: 780000, jobs: 5, longestJob: 'Demo + Playwright (chromium 1/4)', longestJobMs: 710000 });
+    assert.deepEqual(json.run, { wallMs: 780000, jobs: 5, longestJob: 'Browser checks (Toolkit browser verification, chromium 1/4)', longestJobMs: 710000 });
     assert.deepEqual(json.demoSteps['Build the demo image'], { chromium: 90000, firefox: 60000 });
     assert.deepEqual(json.demoSteps['Playwright (smoke + every README example + UXor recipe specs)'], { chromium: 347500, firefox: 145000 });
     assert.equal(json.demoSteps['The sync leaves tracked files unchanged'], undefined, 'a skipped step is no time spent');

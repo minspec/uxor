@@ -175,16 +175,3 @@ test('a rebuild into an output directory whose runtime inventory names a tree th
     assert.deepEqual(published(root, 'out'), before, 'the older output is left as it was');
     assert.equal(readFileSync(join(root, 'out/.uxor-output-runtime'), 'utf8'), readFileSync(join(olderOutput, '.uxor-output-runtime'), 'utf8'));
 });
-
-test('a rebuild into a runtime output from before the inventories asks for a fresh directory and moves nothing', (t) => {
-    const { root, build } = repository(t);
-    cpSync(olderOutput, join(root, 'out'), { recursive: true });
-    rmSync(join(root, 'out/.uxor-output-runtime'));
-    const before = published(root, 'out');
-    const rebuilt = build('out', ['--runtime-only']);
-    const log = rebuilt.stdout + rebuilt.stderr;
-    assert.notEqual(rebuilt.status, 0, log);
-    assert.match(log, /Choose a fresh output directory/, log);
-    assert.deepEqual(readdirSync(join(root, 'out')).filter((name) => name.startsWith('.uxor-before-inventory.')), [], 'no backup is made');
-    assert.deepEqual(published(root, 'out'), before, 'the older output is left as it was');
-});

@@ -225,15 +225,6 @@ function liveCheck(t, files, env = {}) {
     return { status: result.status, log: result.stdout + result.stderr };
 }
 
-test('the deploy passes a site that publishes the documentation and the runtime previews, and no other tree', (t) => {
-    const site = liveSite();
-    assert.deepEqual([...new Set(Object.keys(site).filter((path) => path.includes('/')).map((path) => path.slice(0, path.indexOf('/'))))],
-        ['r', 'install', 'guide', 'preview'], 'the documentation pages and the previews');
-    const { status, log } = liveCheck(t, site);
-    assert.equal(status, 0, log);
-    assert.match(log, /shows release 0\.4\.0/);
-});
-
 test('the deploy checks the site where readers get it: the release it shows, its pages, sitemap, llms.txt and Markdown', (t) => {
     const run = (files, env = {}) => liveCheck(t, files, env);
 

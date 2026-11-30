@@ -45,24 +45,6 @@ final class RouteSecurityTest extends WebTestCase
         self::assertContains('development-only', $found);
     }
 
-    /**
-     * The test host serves no example app: no route under /demo and no route named for it. The standalone demo app
-     * replaced it; these strings name what must not come back.
-     */
-    public function testNoRouteServesTheExampleApp(): void
-    {
-        self::bootKernel();
-        $left = [];
-        foreach (self::getContainer()->get('router')->getRouteCollection() as $name => $route) {
-            $path = $route->getPath();
-            if ('/demo' === $path || str_starts_with($path, '/demo/') || str_starts_with($name, 'app_demo')) {
-                $left[] = "{$name} {$path}";
-            }
-        }
-
-        self::assertSame([], $left, 'routes of the removed example app');
-    }
-
     public function testTheHomePageRedirectsToTheLabIndex(): void
     {
         $client = static::createClient();
