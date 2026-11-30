@@ -67,7 +67,7 @@ jobs:
     start:
         name: Start on dev
         if: github.event_name == 'schedule'
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         timeout-minutes: 5
         permissions:
             actions: write # start ci.yml on dev
@@ -88,7 +88,7 @@ jobs:
     changes:
         name: Changes
         if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         timeout-minutes: 8 # 5 for the job, plus 3 for the advisory collector and its upload
         permissions:
             contents: read
@@ -377,7 +377,7 @@ jobs:
         needs: changes
         # The dedicated engine dispatch publishes its own verdict. The push or full run still owns Tool tests.
         if: github.event_name != 'schedule' && !inputs.engines_only && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         timeout-minutes: 15 # the three checks' 5, 10 and 5 in a row, plus 3 for the advisory Jev steps
         env:
             ACTIONLINT_VERSION: '1.7.12'
@@ -692,7 +692,7 @@ jobs:
             fail-fast: false
             matrix:
                 toolkit: [locked, minimum]
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         timeout-minutes: 13 # 10, plus 3 for the advisory Jev step (.github/actions/jev-diagnosis): a diagnosis must never be what times the job out
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -786,7 +786,7 @@ jobs:
         name: Importmap packages
         needs: changes
         if: needs.changes.outputs.importmap == 'run'
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         timeout-minutes: 13 # 10, plus 3 for the advisory Jev step (.github/actions/jev-diagnosis): a diagnosis must never be what times the job out
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -850,7 +850,7 @@ jobs:
         name: Kit PHP
         needs: [changes, importmap]
         if: needs.changes.outputs.php == 'run'
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         timeout-minutes: 18 # 15, plus 3 for the advisory Jev step (.github/actions/jev-diagnosis): a diagnosis must never be what times the job out
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1054,7 +1054,7 @@ jobs:
         name: Runtime export
         needs: [changes, importmap]
         if: needs.changes.outputs.runtime-export == 'run'
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         timeout-minutes: 18 # 15, plus 3 for the advisory Jev step (.github/actions/jev-diagnosis): a diagnosis must never be what times the job out
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1096,7 +1096,7 @@ jobs:
         name: Fresh install
         needs: changes
         if: needs.changes.outputs.fresh-install == 'run'
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         timeout-minutes: 13 # 10, plus 3 for the advisory Jev step (.github/actions/jev-diagnosis): a diagnosis must never be what times the job out
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1135,7 +1135,7 @@ jobs:
         name: Fresh install (Symfony Docker, from GitHub)
         needs: changes
         if: needs.changes.outputs.fresh-install == 'run'
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         timeout-minutes: 23 # 20, plus 3 for the advisory Jev step (.github/actions/jev-diagnosis): a diagnosis must never be what times the job out
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1175,7 +1175,7 @@ jobs:
         name: Production image
         needs: changes
         if: needs.changes.outputs.prod-image == 'run'
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         timeout-minutes: 23 # 20, plus 3 for the advisory Jev step (.github/actions/jev-diagnosis): a diagnosis must never be what times the job out
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1217,7 +1217,7 @@ jobs:
         name: Package documentation
         needs: changes
         if: needs.changes.outputs.package-docs == 'run'
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         timeout-minutes: 5
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1391,7 +1391,7 @@ jobs:
         needs: changes
         # A reused browser lane builds no image, so write its cache all the same. Serena has its own build inputs.
         if: (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && (needs.changes.outputs.demo == 'run' || needs.changes.outputs.demo == 'reuse' || needs.changes.outputs.mago-serena-cache == 'run')
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         timeout-minutes: 30
         # a cache that cannot be written fails no run: the run's conclusion, which release.yml waits for on main, stays
         # what CI result decides
@@ -1458,7 +1458,7 @@ jobs:
         # plan runs Importmap packages whenever this job runs: its `importmap` output follows the browser lanes)
         needs: changes
         if: needs.changes.outputs.browsers == 'run'
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         permissions:
             contents: read # no packages: write: the build cache is written by the cache job alone, on dev and main
             actions: read # the run's jobs, to wait for Importmap packages
@@ -1824,7 +1824,7 @@ jobs:
         name: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && 'CI result (push runs separately)' || github.event_name == 'workflow_dispatch' && inputs.engines_only && 'CI result (engines only)' || github.event_name == 'workflow_dispatch' && inputs.daily && github.ref == 'refs/heads/dev' && 'CI result (daily)' || 'CI result' }}
         if: ${{ always() && github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository) }}
         needs: [changes, quick, importmap, lint-kit, php, static-site, runtime-export, fresh-install, docker-install, package-docs, package, demo, prod-image]
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         # the daily run's engines, for the Engines issue job: passed or failed, and what changed since their last pass
         outputs:
             engines-status: ${{ steps.finish.outputs.engines-status }}
@@ -2034,7 +2034,7 @@ jobs:
         name: CI metrics
         needs: [changes, demo, result]
         if: ${{ always() && github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository) }}
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         timeout-minutes: 5
         continue-on-error: true
         permissions:
@@ -2103,7 +2103,7 @@ jobs:
         name: Engines issue
         needs: result
         if: ${{ always() && inputs.daily && !inputs.engines_only && github.ref == 'refs/heads/dev' && needs.result.outputs.engines-status != '' }}
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         timeout-minutes: 5
         permissions:
             issues: write

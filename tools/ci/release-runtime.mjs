@@ -68,8 +68,8 @@ const IMAGE_STEPS = ['Build the production image', 'Run the production image'];
 // These are the audited workflow preambles and production jobs. When either contract changes, run the
 // release fallback until both implementations have been checked for equivalence and the expectations renewed.
 const PRODUCTION_CONTRACTS = {
-    ci: '6946940ead3f3dda0f231f859336127c2c8315d4b6469a526c7417448c93262f',
-    release: '104819955bcafaa355e918399f4fa54e5dbe1cff833a1a5aef2276e878fe5605',
+    ci: '781d5ff3f5c0032158b87665485fd211a81fde6758fd15f2b62af55a180c9e4c',
+    release: '1e5fd188a5512c5c5ee32344165f2ec8c892c33d27d16591ac15de191f039f5f',
 };
 
 export function productionContract(workflow) {
