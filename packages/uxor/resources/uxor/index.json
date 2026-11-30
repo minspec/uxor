@@ -3,7 +3,7 @@
     "source": {
         "repository": "https://github.com/xormania/uxor",
         "ref": "0.3.5",
-        "inputs_sha256": "b99d0afd2bb3e5561df7dd90b01d154c0f79cbd5687beea85e5a566b0f4d1cc0",
+        "inputs_sha256": "e1bbaea37e4be9eaf2d330f473e9da9e6b08cb582fe05ee6a695e881f2bd9427",
         "manifest_sha256": "fd1dae52de106631279c0793f21a0d88fab2e4c2eab457cbf3c7543e9c8c00fe",
         "guide_catalog_sha256": "92b083ca3a1cb43236e66a9bf903458f9aa676bed7552cdfe6a52a8f79e302fd",
         "license": "MIT"
@@ -1824,8 +1824,8 @@
         },
         "docs/COMPOSER-CONFIGURATION.md": {
             "path": "docs/docs/COMPOSER-CONFIGURATION.md",
-            "sha256": "72459076b1c16aea73acd316064e372893ddb8c3a6a686655a74785af5c83918",
-            "source_sha256": "72459076b1c16aea73acd316064e372893ddb8c3a6a686655a74785af5c83918",
+            "sha256": "05295b8a3d52b1c9e38697bee92a163edfffa8caa4088160fa7cef7878acb9f1",
+            "source_sha256": "05295b8a3d52b1c9e38697bee92a163edfffa8caa4088160fa7cef7878acb9f1",
             "source_url": "https://github.com/xormania/uxor/blob/0.3.5/docs/COMPOSER-CONFIGURATION.md"
         },
         "docs/GUIDE.md": {
@@ -1992,8 +1992,8 @@
         },
         "packages/uxor/OPERATIONS.md": {
             "path": "docs/packages/uxor/OPERATIONS.md",
-            "sha256": "f6617dc9d515e4c40c00f2c662bbc48593d9749a4637807811a6a9dce7da65f3",
-            "source_sha256": "5a81f605e692dcfe509fbdd1043b6d83f4104d3a3e565cc13b757f20ba046bb4",
+            "sha256": "a955c87e9fe4ea7e070d7d2e1294efb776303253456956b9800e3f2f664af9c4",
+            "source_sha256": "8e97b256f6d08702b5cafd6d1d9b0e93aa98c486f4e0064bd72edcca8b4a17cb",
             "source_url": "https://github.com/xormania/uxor/blob/0.3.5/packages/uxor/OPERATIONS.md"
         },
         "packages/uxor/README.md": {
