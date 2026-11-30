@@ -7,11 +7,11 @@
         "php": ">=8.4",
         "ext-ctype": "*",
         "ext-iconv": "*",
-        "firebase/php-jwt": "^7.2",
-        "guzzlehttp/guzzle": "^7.8.2",
-        "guzzlehttp/psr7": "^2.6.3",
-        "league/commonmark": "^2.8",
-        "league/oauth2-facebook": "^2.2",
+        "firebase/php-jwt": "^7.2.2",
+        "guzzlehttp/guzzle": "^7.17.0",
+        "guzzlehttp/psr7": "^2.13.6",
+        "league/commonmark": "^2.10.10",
+        "league/oauth2-facebook": "^2.3",
         "league/oauth2-github": "^3.1",
         "league/oauth2-google": "^5.0",
         "symfony/asset": "8.2.*",
@@ -39,9 +39,9 @@
         "symfony/yaml": "8.2.*",
         "symfonycasts/tailwind-bundle": "^1.0",
         "tales-from-a-dev/twig-tailwind-extra": "^1.5",
-        "twig/extra-bundle": "^3.29",
+        "twig/extra-bundle": "^3.31",
         "twig/html-extra": "^3.31.1",
-        "twig/intl-extra": "^3.24"
+        "twig/intl-extra": "^3.31"
     },
     "config": {
         "allow-plugins": {
@@ -117,7 +117,7 @@
     },
     "require-dev": {
         "composer/semver": "^3.6",
-        "phpunit/phpunit": "^13.4.6",
+        "phpunit/phpunit": "^13.4.8",
         "spatie/phpunit-snapshot-assertions": "^5.4",
         "symfony/ai-mate": "^1.0.0-BETA1",
         "symfony/ai-symfony-mate-extension": "^1.0.0-BETA1",
