@@ -895,9 +895,11 @@ def check_mate_upgrade(candidate: dict, application: Path, revision: str, previo
     """Use an initialized Mate 0.14 project, both with and without an existing UXor release."""
     if previous_release:
         manifest = create_consumer_fixture(application, revision)
-        # Before UXor owned the toolchain, the standalone application required these directly.
+        # Before UXor owned the toolchain, the standalone application required these directly; HttpClient on the
+        # fixture's own Symfony line, as its FrameworkBundle requirement gives it.
         manifest["require-dev"].update({PACKAGE_NAME: BASELINE_RELEASE, "symfony/maker-bundle": "^1.64",
-                                        "symfony/ux-toolkit": "^3.8", "symfony/http-client": "7.4.*"})
+                                        "symfony/ux-toolkit": "^3.8",
+                                        "symfony/http-client": manifest["require"]["symfony/framework-bundle"]})
         manifest["repositories"] = [previous_release]
     else:
         application.mkdir()
