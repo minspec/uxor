@@ -155,7 +155,7 @@ vendor/bin/uxor-mago version serena
 ```
 
 The CLI provider uses the official digest-pinned binary in PHP 8.6.0. The Serena provider builds language-server
-and extension support from Mago 1.61.0 and pins upstream Serena at `7f7d6245`. Both recipes and Serena's dependency
+and extension support from Mago 1.61.0 and pins upstream Serena at `46f5dca7`. Both recipes and Serena's dependency
 lock ship in the package. `UXOR_MAGO_IMAGE` selects a compatible custom image.
 [Release binary](https://github.com/carthage-software/mago/releases/tag/1.61.0) ·
 [Language-server recipe](resources/mago/serena/Dockerfile)

@@ -406,7 +406,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "serena-agent", git = "https://github.com/oraios/serena.git?rev=7f7d6245bf96b60fdf4e752a779917372fd1ee6e" },
+    { name = "serena-agent", git = "https://github.com/oraios/serena.git?rev=46f5dca7a0847be965bee988b4efa3ca14cedb3b" },
     { name = "serena-mago-adapter", directory = "../adapter" },
 ]
 
@@ -774,7 +774,7 @@ wheels = [
 [[package]]
 name = "serena-agent"
 version = "2.1.1.dev0"
-source = { git = "https://github.com/oraios/serena.git?rev=7f7d6245bf96b60fdf4e752a779917372fd1ee6e#7f7d6245bf96b60fdf4e752a779917372fd1ee6e" }
+source = { git = "https://github.com/oraios/serena.git?rev=46f5dca7a0847be965bee988b4efa3ca14cedb3b#46f5dca7a0847be965bee988b4efa3ca14cedb3b" }
 dependencies = [
     { name = "anthropic" },
     { name = "anyio" },

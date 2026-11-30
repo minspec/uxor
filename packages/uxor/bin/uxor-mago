@@ -70,7 +70,7 @@ if [ "$write" = true ]; then
 fi
 
 cli_image=${UXOR_MAGO_IMAGE:-uxor-mago-cli:1.61.0-php8.6.0}
-serena_image=${UXOR_MAGO_IMAGE:-uxor-mago-serena:1.61.0-7f7d624-7}
+serena_image=${UXOR_MAGO_IMAGE:-uxor-mago-serena:1.61.0-46f5dca-7}
 
 prepare_provider() {
     if [ -n "${UXOR_MAGO_IMAGE:-}" ]; then

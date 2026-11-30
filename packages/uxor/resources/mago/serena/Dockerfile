@@ -1,9 +1,9 @@
 # syntax=docker/dockerfile:1.7
-ARG RUST_IMAGE=rust:1.100.0-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea
+ARG RUST_IMAGE=rust:1.100.0-bookworm@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94
 ARG PHP_IMAGE=php:8.6.0-cli-trixie@sha256:9bc69093cdff73d2dcf12bc34f4c308b8496a27dc3e6a4d0c332877289c6bf13
-ARG PYTHON_IMAGE=python:3.12.16-slim-trixie@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b
-ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.13.9@sha256:d3b601f0c7b118bc1753febf7c41cc80981df678445e0254284eecf84db79a7d
-ARG COMPOSER_IMAGE=composer:2.11.2@sha256:919efe8e62179c71dfd31fad035fd671fe7454211c6b2aa30a10af0ab4acedba
+ARG PYTHON_IMAGE=python:3.12.16-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f
+ARG COMPOSER_IMAGE=composer:2.11.3@sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365
 
 FROM ${RUST_IMAGE} AS poc-source
 WORKDIR /poc
@@ -80,7 +80,7 @@ ARG RUST_IMAGE
 # the signed Trixie package snapshot, with PHP modules built from PHP's source.
 RUN <<'SH'
 set -eu
-snapshot=20261119T000000Z
+snapshot=20261127T084540Z
 sed -i \
     -e "s|^URIs: http://deb.debian.org/|URIs: https://snapshot.debian.org/archive/|" \
     -e "/^URIs:/s|$|/$snapshot/|" \
@@ -104,7 +104,7 @@ COPY --from=poc-source /poc-source.sha /opt/mago-serena-provider/
 COPY --from=poc-source /poc/LICENSE /opt/mago-serena-provider/licenses/poc/LICENSE
 COPY --from=poc-source /poc/patches/apply_serena.py /poc/patches/serena-symbol-references.patch /opt/mago-serena-provider/patches/
 RUN install -d -m0755 /opt/mago-serena-provider/licenses/composer
-ADD --checksum=sha256:7855ac293067aebe7e51afdd23b9dea54b8be24187dbecc9b9142581c37f596c --chmod=0644 https://raw.githubusercontent.com/composer/composer/12c820dbc3f030954b1d09f5884fcf1e9d29d6cb/LICENSE /opt/mago-serena-provider/licenses/composer/LICENSE
+ADD --checksum=sha256:7855ac293067aebe7e51afdd23b9dea54b8be24187dbecc9b9142581c37f596c --chmod=0644 https://raw.githubusercontent.com/composer/composer/e4a580d4d41edb0eb5a470f441c9780ba49df75f/LICENSE /opt/mago-serena-provider/licenses/composer/LICENSE
 
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv UV_PYTHON_DOWNLOADS=never
 COPY --from=poc-source /poc/adapter /opt/adapter
