@@ -90,7 +90,7 @@ const CREDIT_TRAILERS = [
     'Co-authored-by: Antigravity <antigravity@google.com>',
     'Assisted-by: Claude Code',
     'Generated-by: Google Antigravity',
-    // By its address alone: a vendor's no-reply or agent address, a bot's GitHub no-reply address
+    // By its address alone: a vendor's no-reply address, a bot's GitHub no-reply address
     ADDRESS_ONLY_CREDIT,
     'Co-authored-by: Helper <noreply@openai.com>',
     'Co-Authored-By: Claude Quill 9.9 <noreply@anthropic.com>',
