@@ -402,7 +402,7 @@ index 822cbad..05cab4b 100644
  mago-guard = { path = "crates/guard", version = "1.61.0" }
  mago-orchestrator = { path = "crates/orchestrator", version = "1.61.0" }
  mago-extension = { path = "crates/extension", version = "1.61.0" }
-+mago-server = { path = "crates/server", version = "1.60.2" }
++mago-server = { path = "crates/server", version = "1.61.0" }
  tracing = { version = "0.1.40" }
  foldhash = "0.2"
  parking_lot = "0.12"
