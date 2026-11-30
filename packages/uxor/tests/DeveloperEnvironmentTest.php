@@ -214,7 +214,7 @@ final class DeveloperEnvironmentTest extends TestCase
         $installed += [
             'symfony/framework-bundle' => 'v8.1.0',
             'symfony/maker-bundle' => 'v1.0.0',
-            'carthage-software/mago' => '1.60.2',
+            'carthage-software/mago' => '1.61.0',
             'byte-kitsune/mago-symfony-wiring' => '1.3.0',
         ];
         $this->writeInstalledPackages($installed);
@@ -448,7 +448,7 @@ final class DeveloperEnvironmentTest extends TestCase
 
     public function testNativeToolPinsRequireTheInstalledReleaseString(): void
     {
-        $this->writeInstalledPackages(['carthage-software/mago' => '1.60.2.0', 'byte-kitsune/mago-symfony-wiring' => 'dev-main']);
+        $this->writeInstalledPackages(['carthage-software/mago' => '1.61.0.0', 'byte-kitsune/mago-symfony-wiring' => 'dev-main']);
         $alias = ['package' => 'byte-kitsune/mago-symfony-wiring', 'version' => 'dev-main', 'alias' => '1.3.0', 'alias_normalized' => '1.3.0.0'];
         file_put_contents($this->project.'/composer.lock', json_encode(['packages' => [], 'packages-dev' => [], 'aliases' => [$alias]], JSON_THROW_ON_ERROR));
         [, $environment] = $this->invoke('environment');
@@ -456,7 +456,7 @@ final class DeveloperEnvironmentTest extends TestCase
         self::assertFalse($rows['carthage-software/mago']['compatible']);
         self::assertFalse($rows['byte-kitsune/mago-symfony-wiring']['compatible']);
 
-        $pins = ['carthage-software/mago' => '1.60.2', 'byte-kitsune/mago-symfony-wiring' => '1.3.0'];
+        $pins = ['carthage-software/mago' => '1.61.0', 'byte-kitsune/mago-symfony-wiring' => '1.3.0'];
         $this->writeInstalledPackages([], [['name' => 'example/dev-tools', 'version' => '1.0.0', 'provide' => $pins]]);
         [, $environment] = $this->invoke('environment');
         $rows = array_column($environment['data']['dependencies'], null, 'package');
@@ -550,7 +550,7 @@ final class DeveloperEnvironmentTest extends TestCase
 
     public function testExistingProjectConfigurationIsPreservedAndClientEntriesAreMergedOnce(): void
     {
-        $mago = "version = \"1.60.2\"\n[source]\npaths = [\"custom-src\"]\n";
+        $mago = "version = \"1.61.0\"\n[source]\npaths = [\"custom-src\"]\n";
         file_put_contents($this->project.'/mago.toml', $mago);
         $server = ['command' => 'consumer-owned-command', 'args' => ['keep-this']];
         file_put_contents($this->project.'/.mcp.json', <<<'JSON'

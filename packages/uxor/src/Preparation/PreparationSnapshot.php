@@ -14,7 +14,7 @@ final class PreparationSnapshot
     public const MANIFEST = self::DIRECTORY.'/preparation.json';
     public const LOCK = self::DIRECTORY.'/.prepare.lock';
     public const REQUIREMENTS = [
-        'carthage-software/mago' => '1.60.2',
+        'carthage-software/mago' => '1.61.0',
         'byte-kitsune/mago-symfony-wiring' => '1.3.0',
     ];
 

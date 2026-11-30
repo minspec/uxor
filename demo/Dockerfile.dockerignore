@@ -42,11 +42,12 @@
 !demo/importmap.php
 !demo/.env
 # below those, what is installed, generated or local, as demo/.gitignore lists it: the secrets (the demo ships no
-# encrypted secret, so the whole directory), Symfony's generated reference, the installed browser packages and bundle
-# assets, and every copy tools/sync-demo makes, which the production build makes again from the recipes
+# encrypted secret, so the whole directory), Symfony's generated reference and schema, the installed browser packages
+# and bundle assets, and every copy tools/sync-demo makes, which the production build makes again from the recipes
 demo/config/secrets
 demo/config/secrets/**
 demo/config/reference.php
+demo/config/schema.json
 demo/config/uxor_oauth.example.yaml
 demo/public/assets
 demo/public/assets/**

@@ -2,6 +2,7 @@
 /app/vendor/
 /app/var/
 /app/config/reference.php
+/app/config/schema.json
 /app/public/assets/
 /app/assets/vendor/
 /app/.agents/

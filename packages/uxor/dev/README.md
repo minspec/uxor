@@ -28,7 +28,7 @@ matching `require-dev` constraint together. The installed package is a symbolic 
 `packages/uxor/dev/app/vendor/`.
 
 The consumer has no database and no direct source-path wiring to the kit's recipes. The customer workflow below
-installs recipe copies through Toolkit. Its lock installs Symfony FrameworkBundle 8.1.11
+installs recipe copies through Toolkit. Its lock installs Symfony FrameworkBundle 8.2.0
 and Symfony UX Toolkit 3.8.0. It requires PHP 8.4 or later (`config.platform.php` is 8.4.1), and the Docker
 environment runs PHP 8.5. CI's *Fresh install* job exercises the kit on Symfony 7.4 with Toolkit 3.5.1.
 

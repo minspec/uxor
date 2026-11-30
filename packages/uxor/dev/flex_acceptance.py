@@ -17,14 +17,14 @@ def check(root: Path, php: str, composer: list[str], candidate: dict, operation_
     root.mkdir()
     manifest = {
         "name": "consumer/flex-debug", "type": "project",
-        "require": {"php": ">=8.4", "symfony/flex": "^2", "symfony/console": "8.1.*",
-                    "symfony/dotenv": "8.1.*", "symfony/framework-bundle": "8.1.*",
-                    "symfony/runtime": "8.1.*", "symfony/yaml": "8.1.*"},
+        "require": {"php": ">=8.4", "symfony/flex": "^2", "symfony/console": "8.2.*",
+                    "symfony/dotenv": "8.2.*", "symfony/framework-bundle": "8.2.*",
+                    "symfony/runtime": "8.2.*", "symfony/yaml": "8.2.*"},
         "minimum-stability": "beta", "prefer-stable": True,
         "repositories": [candidate], "autoload": {"psr-4": {"App\\": "src/"}},
         "config": {"allow-plugins": {"symfony/flex": True, "symfony/runtime": True,
                                      "symfony/ai-mate-composer-plugin": True, "xormania/uxor": True}},
-        "extra": {"symfony": {"require": "8.1.*"}},
+        "extra": {"symfony": {"require": "8.2.*"}},
         "scripts": {
             "auto-scripts": {}, "post-install-cmd": ["@auto-scripts"], "post-update-cmd": ["@auto-scripts"],
             "pre-update-cmd": "@php -r \"file_put_contents('composer-updates', '+', FILE_APPEND);\"",
