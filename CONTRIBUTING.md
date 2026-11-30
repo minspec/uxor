@@ -237,9 +237,10 @@ at the first failure. Run them individually to see every report while the existi
 are being addressed. PHPStan and the checks below still apply.
 
 Serena is optional. The repository's `.mcp.json` and `.codex/config.toml` name the `uxor-mago` server but do not let
-it run project code, so it does not start from them alone. To use it, add a server of your own in your client that
-runs this checkout's `tools/mago` by its absolute path with `--trust-project-code serena`. From then on your client
-runs whatever `tools/mago` that checkout holds, without asking again, so remove the entry before you check out code
+it run project code, so it does not start from them alone. To use it, your client needs a server of your own that
+runs this checkout's `tools/mago` by its absolute path with `--trust-project-code serena`. Pass it for the session
+only where your client allows that, and do not save it in the client's settings: a saved entry runs whatever
+`tools/mago` that checkout holds each time the client starts it, without asking again, also after you check out code
 you have not reviewed. The image is prepared once per launcher version with `tools/mago pull serena`. One session
 per checkout can use it at a time. The server offers two tools: call `initial_instructions` first, then make queries
 through `serena_repl`.
