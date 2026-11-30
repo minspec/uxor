@@ -56,6 +56,8 @@ then open an available `profileUri` in the Mate environment that served the requ
 
 Report the route, runtime, steps, expected result and actual result, including any checks you could not run.
 Review the application diff after a change. Redact sensitive URLs, profiler records and traces before sharing.
-For existing browser tests, the testing reference has examples of [transition completion](TESTING.md#wait-for-the-operation-to-complete-not-for-content),
-[history restoration](TESTING.md#back-after-the-cache-snapshot), [Live Components](TESTING.md#live-components)
-and [accessibility](TESTING.md#accessibility).
+For existing browser tests, the testing reference in UXor's repository has examples of
+[transition completion](https://github.com/xormania/uxor/blob/0.3.5/docs/TESTING.md#wait-for-the-operation-to-complete-not-for-content),
+[history restoration](https://github.com/xormania/uxor/blob/0.3.5/docs/TESTING.md#back-after-the-cache-snapshot),
+[Live Components](https://github.com/xormania/uxor/blob/0.3.5/docs/TESTING.md#live-components) and
+[accessibility](https://github.com/xormania/uxor/blob/0.3.5/docs/TESTING.md#accessibility).
