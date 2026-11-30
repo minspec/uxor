@@ -198,7 +198,7 @@ consumer, separate from the kit's browser suite at the repository root. It loads
 consumer's installed UXor package.
 
 To reproduce the customer workflow check in the [Package job](../../../.github/workflows/ci.yml), run from the root
-of a disposable Ubuntu worktree with Node.js 22. The runner installs the fixture and recipes, runs the customer
+of a disposable Ubuntu worktree with Node.js 26. The runner installs the fixture and recipes, runs the customer
 browser suite, then removes the fixture's dev dependencies and checks that `/customers` still renders in production.
 
 ```sh
