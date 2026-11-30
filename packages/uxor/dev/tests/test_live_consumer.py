@@ -31,7 +31,7 @@ def in_upgrade_window(receipt):
         # This identity means development following the archived checkout's latest numbered heading.
         changelog = subprocess.check_output(["git", "show", f"{receipt['revision']}:CHANGELOG.md"],
                                            cwd=HARNESS.parents[3], text=True, timeout=15)
-        heading = re.search(r"^## \[(\d+\.\d+\.\d+)\] - \d{4}-\d{2}-\d{2}$", changelog, re.MULTILINE)
+        heading = re.search(r"^## \[(\d+\.\d+\.\d+)\](?: - \d{4}-\d{2}-\d{2})?$", changelog, re.MULTILINE)
         if not heading:
             raise ValueError("Cannot determine the historical upgrade window of the pinned development checkout")
         return tuple(map(int, heading[1].split("."))) < (0, 9, 9)

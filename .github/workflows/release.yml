@@ -1,6 +1,6 @@
 name: Release
 
-# A release pull request moves CHANGELOG.md's Unreleased entries to "## [X.Y.Z] - date" (CONTRIBUTING.md, Releases).
+# A release pull request moves CHANGELOG.md's Unreleased entries to "## [X.Y.Z]" (CONTRIBUTING.md, Releases).
 # Once it is merged and CI has passed on main, for the newest version heading, if it has no GitHub Release, the check job
 # (read-only) checks that the merge commit that added the heading installs from GitHub in a fresh Symfony Docker
 # project; the release job (which runs no install) tags it (unless the tag exists and points at that commit), and

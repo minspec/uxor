@@ -370,9 +370,10 @@ def published_commit(version: str) -> str | None:
 
 def release_target(changelog: str, revision: str, requested: str | None) -> tuple[str, bool]:
     """Choose the Composer identity for the archived commit and the historical upgrade window."""
-    heading = re.search(rf"^## \[({RELEASE_NUMBER})\] - \d{{4}}-\d{{2}}-\d{{2}}$", changelog, re.MULTILINE)
+    # A release heading is its number, dated or not: the tag and the GitHub Release record when it was published.
+    heading = re.search(rf"^## \[({RELEASE_NUMBER})\](?: - \d{{4}}-\d{{2}}-\d{{2}})?$", changelog, re.MULTILINE)
     if not heading:
-        raise RuntimeError("The candidate's CHANGELOG.md has no dated X.Y.Z release heading")
+        raise RuntimeError("The candidate's CHANGELOG.md has no X.Y.Z release heading")
     declared = heading[1]
     if requested is None:
         # A release train may already have more Unreleased changes on top of its unshipped heading.
