@@ -27,7 +27,7 @@ const HOUR = 1;
 const DAY = 24;
 
 // the selector's lanes (tools/ci-changes.sh); the engines follow the browser tests
-const SELECTOR_LANES = ['lint-kit', 'php', 'static-site', 'runtime-export', 'fresh-install', 'contrast', 'demo', 'demo-app', 'workflows', 'package-docs', 'package', 'prod-image'];
+const SELECTOR_LANES = ['lint-kit', 'php', 'static-site', 'runtime-export', 'fresh-install', 'contrast', 'demo', 'workflows', 'package-docs', 'package', 'prod-image'];
 const ALL = Object.fromEntries(SELECTOR_LANES.map((lane) => [lane, true]));
 // the lanes whose pass can be reused (docs/TESTING.md, *Reused lanes*): 14 days, or 24 hours for those resolving live
 const REUSABLE = ['php', 'demo', 'prod-image', 'fresh-install', 'lint-kit', 'package'];
@@ -35,7 +35,6 @@ const DAY_LANES = ['fresh-install', 'lint-kit', 'package'];
 const CHROMIUM_SHARDS = 6;
 const toolkitChromiumJob = (shard, count = CHROMIUM_SHARDS) => `Browser checks (Toolkit browser verification, chromium ${shard}/${count})`;
 const chromiumJobs = (count) => Array.from({ length: count }, (_, i) => toolkitChromiumJob(i + 1, count));
-const DEMO_APP_JOB = 'Browser checks (Demo app browser checks, chromium 1/1)';
 
 // ci.yml's job names, per lane
 const LANE_JOBS = {
@@ -48,7 +47,6 @@ const LANE_JOBS = {
     'fresh-install': ['Fresh install', 'Fresh install (Symfony Docker, from GitHub)'],
     'lint-kit': ['Lint kit (locked)', 'Lint kit (minimum)'],
     demo: chromiumJobs(CHROMIUM_SHARDS),
-    'demo-app': [DEMO_APP_JOB],
     engines: ['firefox', 'webkit'].flatMap((b) => [1, 2, 3].map((s) => `Browser checks (Cross-browser verification, ${b} ${s}/3)`)),
 };
 // CI result's `needs` names for the lanes that are jobs of their own
@@ -209,12 +207,12 @@ process.stdout.write(route.file ? fs.readFileSync(route.file) : JSON.stringify(r
         };
         const needs = {
             changes: { result: 'success' },
-            importmap: { result: ['php', 'runtime-export', 'demo', 'demo-app', 'engines'].some((lane) => plan.lanes[lane]?.decision === 'run') ? 'success' : 'skipped' },
+            importmap: { result: ['php', 'runtime-export', 'demo', 'engines'].some((lane) => plan.lanes[lane]?.decision === 'run') ? 'success' : 'skipped' },
             quick: {
                 result: 'success',
                 outputs: { tools: 'success', contrast: plan.lanes.contrast?.decision === 'run' ? 'success' : 'skipped', workflows: plan.lanes.workflows?.decision === 'run' ? 'success' : 'skipped' },
             },
-            demo: { result: conclusionOf([...laneJobs.demo, ...laneJobs['demo-app'], ...laneJobs.engines]) },
+            demo: { result: conclusionOf([...laneJobs.demo, ...laneJobs.engines]) },
         };
         for (const [lane, names] of Object.entries(NEEDS_OF)) {
             names.forEach((need, i) => {
@@ -275,7 +273,7 @@ process.stdout.write(route.file ? fs.readFileSync(route.file) : JSON.stringify(r
             if (plan.lanes[lane]?.decision !== 'run') continue;
             for (const name of names) if (!missing.includes(name)) jobs.push(job(name, name in conclusions ? conclusions[name] : 'success', 1, when));
         }
-        if (!jobs.some((j) => [...laneJobs.demo, ...laneJobs['demo-app'], ...laneJobs.engines].includes(j.name))) {
+        if (!jobs.some((j) => [...laneJobs.demo, ...laneJobs.engines].includes(j.name))) {
             jobs.push(job('Browser checks', 'skipped', 1, when));
         }
         const run = {
@@ -345,7 +343,7 @@ test('green code, then a CHANGELOG prose correction: Toolkit Chromium and reusab
         assert.equal(docs.plan.lanes[lane].evidence.run_id, green.id, `${lane} names the run that proved it`);
         assert.equal(docs.plan.lanes[lane].evidence.head_sha, green.sha, `${lane} names the commit that was tested`);
     }
-    assert.deepEqual(matrix(docs).map((entry) => entry.suite), ['Demo app browser checks'], 'the cumulative diff still selects the fresh-only Demo app check');
+    assert.deepEqual(matrix(docs), [], 'no browser job runs again');
     assert.equal(docs.outputs.importmap, 'run', 'the runtime export needs the demo importmap packages');
     for (const lane of ['contrast', 'workflows', 'static-site', 'runtime-export']) assert.equal(docs.plan.lanes[lane].decision, 'run', `${lane} runs fresh`);
 
@@ -389,7 +387,7 @@ test('docs on a green release branch reuse its browsers on the first push and st
     const selected = w.classifyFrom(w.git('merge-base', 'dev', 'HEAD'));
     assert.equal(selected.demo, true, 'the inherited workflow selected the browser lane');
     const child = allPassedRun(w, { ref: 'refs/heads/docs/package', selected, hoursAgo: 2 });
-    assert.deepEqual(matrix(child).map((entry) => entry.suite), ['Demo app browser checks'], 'the inherited workflow selects the fresh-only Demo app check');
+    assert.deepEqual(matrix(child), [], 'the inherited selection runs no browser job again');
     for (const lane of ['demo', 'engines']) {
         assert.equal(child.plan.lanes[lane].decision, 'reuse', lane);
         assert.equal(child.plan.lanes[lane].evidence.run_id, producer.id);
@@ -568,7 +566,7 @@ test('a partial change to a green candidate: a browser spec reruns Chromium whil
     const w = world(t);
     const green = allPassedRun(w, { hoursAgo: 3 });
     w.commit('tests/e2e/button.spec.ts', "test('button', () => { expect(1).toBe(1); });\n");
-    const partial = w.ciRun({ hoursAgo: 1, selected: { ...ALL, 'demo-app': false } });
+    const partial = w.ciRun({ hoursAgo: 1 });
     assert.equal(partial.plan.lanes.demo.decision, 'run', 'the browser tests, which read the spec, run');
     assert.equal(toolkitChromium(partial).length, CHROMIUM_SHARDS);
     for (const lane of ['php', 'package', 'prod-image', 'lint-kit', 'fresh-install']) {
@@ -576,22 +574,6 @@ test('a partial change to a green candidate: a browser spec reruns Chromium whil
         assert.equal(partial.plan.lanes[lane].evidence.run_id, green.id);
     }
     assert.ok(partial.result.verdict.ok);
-});
-
-test('a failing Demo app Chromium job fails CI result while successful Toolkit Chromium jobs keep their pass', (t) => {
-    const w = world(t);
-    const selected = { demo: true, 'demo-app': true };
-    const red = w.ciRun({ selected, conclusions: { [DEMO_APP_JOB]: 'failure' }, hoursAgo: 2 });
-    assert.equal(red.result.status, 1);
-    assert.equal(red.result.verdict.lanes['demo-app'].status, 'incomplete');
-    assert.equal(red.result.verdict.lanes.demo.status, 'fresh');
-    assert.ok(red.result.recorded.some((name) => name.startsWith('ci-pass-v1-demo-')));
-    assert.ok(red.result.recorded.every((name) => !/^ci-(pass|fail)-v1-demo-app-/.test(name)));
-
-    const green = allPassedRun(w, { selected, hoursAgo: 1 });
-    assert.equal(green.result.verdict.lanes.demo.status, 'reused');
-    assert.equal(green.result.verdict.lanes['demo-app'].status, 'fresh');
-    assert.deepEqual(matrix(green).map(({ suite, projects }) => [suite, projects]), [['Demo app browser checks', '--project=demo-app']]);
 });
 
 test('a partial result on a candidate: the lanes that passed keep their proof, the lane that failed runs again', (t) => {
@@ -859,7 +841,8 @@ for (const [how, options] of [['the reuse switch off', { reuse: 'off' }], ['main
             assert.match(ran.plan.lanes[lane].fingerprint, /^[0-9a-f]{64}$/, `${lane}: fingerprinted, so its markers are recorded`);
         }
         assert.equal(ran.plan.reuse, false);
-        assert.equal(matrix(ran).length, CHROMIUM_SHARDS + 1 + (options.ref === 'refs/heads/main' ? 6 : 0), 'Toolkit Chromium, the Demo app, and on main the engines too');
+        assert.deepEqual(Object.keys(ran.plan.lanes), [...SELECTOR_LANES, 'engines'], "the selector's lanes, then the engines");
+        assert.equal(matrix(ran).length, CHROMIUM_SHARDS + (options.ref === 'refs/heads/main' ? 6 : 0), 'Toolkit Chromium, and on main the engines too');
         assert.equal(ran.result.status, 0, ran.result.stderr);
         for (const lane of SELECTOR_LANES.filter((lane) => lane !== 'package-docs')) {
             assert.equal(ran.result.verdict.lanes[lane].status, 'fresh', lane);

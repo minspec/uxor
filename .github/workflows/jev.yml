@@ -25,7 +25,7 @@ jobs:
         name: Jev diagnosis (advisory)
         # Match existing same-repository diagnostics; fork runs are not consumers of this credential.
         if: github.event.workflow_run.head_repository.full_name == github.repository
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         timeout-minutes: 15
         steps:
             # All producer keys in this source attempt: Release can also contain Pages' collected build input.
@@ -86,7 +86,7 @@ jobs:
               if: steps.trusted.outputs.ref != ''
               continue-on-error: true
               with:
-                  node-version: 22
+                  node-version: 26
 
             # one diagnosis per collected job, 110 s each at most (the script's own budget is 90 s), as the jobs ran it
             - name: Jev diagnosis

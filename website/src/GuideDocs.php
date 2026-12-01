@@ -35,7 +35,7 @@ final class GuideDocs
     ) {
         $guides = json_decode((new Filesystem())->readFile($kitDir.'/packages/uxor/resources/guides.json'), true, flags: \JSON_THROW_ON_ERROR);
         foreach ($guides as $slug => $guide) {
-            if (!preg_match('/^[a-z][a-z0-9-]*$/D', (string) $slug) || in_array($slug, ['r', 'demo', 'preview', 'assets', 'website-assets'], true)
+            if (!preg_match('/^[a-z][a-z0-9-]*$/D', (string) $slug) || in_array($slug, ['r', 'preview', 'assets', 'website-assets'], true)
                 || !isset($guide['file'], $guide['title'], $guide['description'], $guide['section']) || !is_string($guide['section']) || '' === trim($guide['section'])) {
                 throw new \InvalidArgumentException('Invalid public guide entry: '.$slug);
             }

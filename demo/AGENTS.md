@@ -1,7 +1,8 @@
 # Demo contributor guidance
 
-This Symfony host serves the example app at `/demo` and the Toolkit fixtures at `/lab`, `/forms`, and `/preview`.
-The example app has its own Playwright project. The documentation website lives in `website/`. Follow the
+This Symfony host is the Toolkit's test host. It serves the Toolkit fixtures at `/lab`, `/forms`, and `/preview`; the
+layout fixture under `/lab/layouts` renders the page layouts and their blocks for the tests. The documentation
+website lives in `website/`. Follow the
 [root contributor guidance](../AGENTS.md) and [project boundaries](../CONTRIBUTING.md#project-boundaries).
 
 - The application root is `demo/`, with its own Composer dependencies, cache and PHP runtime.

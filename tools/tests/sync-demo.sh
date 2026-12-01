@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks that tools/sync-demo copies exactly what `ux:install --force` copies, is idempotent
-# and deletes nothing. Runs the real installer of the demo app (needs `composer install` in demo/;
+# and deletes nothing. Runs the real installer of the test host (needs `composer install` in demo/;
 # the toolkit bundle is registered in the dev environment only).
 #
 # Usage: tools/tests/sync-demo.sh [<kit dir>]   (default: the fixture kit next to this script)

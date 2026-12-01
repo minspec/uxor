@@ -1,6 +1,6 @@
 name: Release
 
-# A release pull request moves CHANGELOG.md's Unreleased entries to "## [X.Y.Z] - date" (CONTRIBUTING.md, Releases).
+# A release pull request moves CHANGELOG.md's Unreleased entries to "## [X.Y.Z]" (CONTRIBUTING.md, Releases).
 # Once it is merged and CI has passed on main, for the newest version heading, if it has no GitHub Release, the check job
 # (read-only) checks that the merge commit that added the heading installs from GitHub in a fresh Symfony Docker
 # project; the release job (which runs no install) tags it (unless the tag exists and points at that commit), and
@@ -34,7 +34,7 @@ jobs:
             && github.event.workflow_run.head_branch == 'main'
             && github.event.workflow_run.head_repository.full_name == github.repository
             || github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         timeout-minutes: 33 # 30, plus 3 for the advisory Jev step
         outputs:
             commit: ${{ steps.commit.outputs.commit }}
@@ -125,7 +125,7 @@ jobs:
         name: Tag and publish new versions
         needs: check
         if: needs.check.outputs.versions != ''
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         timeout-minutes: 13 # 10, plus 3 for the advisory Jev step
         outputs:
             versions: ${{ needs.check.outputs.versions }}
@@ -247,7 +247,7 @@ jobs:
                   artifact: jev-input-release-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
 
     pages:
-        name: Publish documentation and demo
+        name: Publish documentation
         needs: [check, release]
         if: needs.release.outputs.versions != ''
         permissions:

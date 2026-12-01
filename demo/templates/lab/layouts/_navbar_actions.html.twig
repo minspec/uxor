@@ -1,0 +1,9 @@
+<twig:ThemeToggle />
+{%- if app.user %}
+    {#- a POST form, not a link (Turbo prefetches links on hover), with the main firewall's session-bound `sign_out`
+        token (config/packages/security.yaml): it needs no script, so the first click signs out -#}
+    <form method="post" action="{{ path('app_lab_layouts_logout') }}" data-turbo="false">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('sign_out') }}">
+        <twig:Button type="submit" variant="outline" size="sm">Sign out</twig:Button>
+    </form>
+{%- endif %}

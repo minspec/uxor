@@ -161,6 +161,59 @@ test('each shard\'s lines select exactly its tests, read as Playwright reads a -
     }
 });
 
+/**
+ * A recipe spec whose tests a helper declares (tests/e2e/examples/fixtures.ts): Playwright reports such a test at the
+ * helper's location, inside the spec file that loads it.
+ */
+function helperReport() {
+    const helper = 'tests/e2e/examples/fixtures.ts';
+    const spec = (file, describe, own, declared) => ({
+        title: file, file, line: 0, column: 0, specs: [],
+        suites: [{
+            title: describe, file, line: 1, column: 1, suites: [],
+            specs: [
+                ...own.map((title, i) => ({ title, file, line: 10 + i, column: 5, id: `${file}-${title}`, tests: [{ projectName: 'examples', projectId: 'examples', results: [] }] })),
+                ...declared.map((title) => ({ title, file: helper, line: 109, column: 9, id: `${file}-${title}`, tests: [{ projectName: 'examples', projectId: 'examples', results: [] }] })),
+            ],
+        }],
+    });
+    return {
+        config: { rootDir: '/runner/work/uxor/uxor', version: '1.65.1' },
+        suites: [
+            spec('tests/e2e/examples/recipes/tabs.tabs.spec.ts', 'uxor/tabs', ['switches tab'], ['selects a pill on click (light)']),
+            spec('tests/e2e/examples/recipes/modal.modal.spec.ts', 'uxor/modal', [], ['opens on click (light)', 'opens on click (dark)']),
+            spec('tests/e2e/examples/recipes/alert.alert.spec.ts', 'uxor/alert', ['shows a message', 'hides on close'], []),
+        ],
+        errors: [],
+    };
+}
+
+test('a test a helper declares is selected only when its spec file is named too, as Playwright 1.65 loads a --test-list', () => {
+    const tests = listedTests(helperReport());
+    const pill = tests.find((t) => t.titlePath.at(-1) === 'selects a pill on click (light)');
+    const own = tests.find((t) => t.titlePath.at(-1) === 'switches tab');
+    const location = '[examples] › tests/e2e/examples/fixtures.ts › uxor/tabs › selects a pill on click (light)';
+    const loader = '[examples] › tests/e2e/examples/recipes/tabs.tabs.spec.ts › uxor/tabs › selects a pill on click (light)';
+    // Playwright 1.65 loads only the spec files the list names: the helper's location alone loads no file
+    assert.equal(testListMatches([location], pill), false, 'its spec file is not loaded');
+    assert.equal(testListMatches([location, loader], pill), true, 'its location matches it and its spec file is loaded');
+    // the line that names the spec file selects nothing by itself: no test is located there under that title
+    assert.equal(testListMatches([loader], pill), false);
+    assert.equal(testListMatches([loader], own), false);
+    // each test the helper declares, alone in a shard or not, is selected by its shard's lines and only there
+    const timings = { schema: 1, tests: Object.fromEntries(tests.map((t, i) => [t.key, 1000 * (i + 1)])) };
+    for (const shards of [2, 3, 6]) {
+        const plan = planShards({ tests, timings, shards });
+        if (shards === 6) {
+            assert.ok(plan.shards.some((shard) => shard.ids.length === 1 && shard.ids[0] === pill.key), 'a helper\'s test alone in its shard');
+        }
+        for (const shard of plan.shards) {
+            const selected = tests.filter((t) => testListMatches(shard.lines, t)).map((t) => t.key).sort();
+            assert.deepEqual(selected, [...shard.ids].sort(), `${shards} shards, shard ${shard.shard}`);
+        }
+    }
+});
+
 test('mergeTimings: a browser seen whole replaces its times, a partial one keeps the rest, a failed test keeps its old time', () => {
     const previous = { schema: 1, tests: {
         '[smoke] › a › kept on failure': 1000,

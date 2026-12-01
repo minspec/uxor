@@ -1,0 +1,3 @@
+{%- for route, name in sections %}
+    <twig:SectionNav:Item href="{{ path(route) }}" :route="route">{{ name }}</twig:SectionNav:Item>
+{%- endfor %}

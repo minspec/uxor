@@ -1,5 +1,6 @@
 // Kit PHP's order in ci.yml: the cheap, deterministic checks (kit PHP syntax and every template the demo
 // compiles) run before PHPUnit and report on their own, and neither PHPUnit nor PHPStan hides the other's failure.
+// Its check of the demo's Mate guidance compares every committed file discovery writes, the list of extensions included.
 // Run: node --test tools/tests/*.test.mjs
 import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -158,4 +159,22 @@ test('PHPStan is given a recipe directory whose name starts with a dash as a pat
     for (const path of ['-l/src', 'ok/src', 'demo/src/Demo', 'demo/tests']) {
         assert.ok(paths.includes(path), `${path} is a path PHPStan analyses: ${JSON.stringify(args)}`);
     }
+});
+
+// In demo/, the step runs discovery with the locked Mate, then fails unless the committed files are what it wrote.
+// Mate's Composer plugin runs discovery on every install and switches on each installed package's extension by default,
+// and a switched-on extension's instructions reach the demo's agent files. mate/extensions.php is the committed,
+// reviewable list of those extensions, so the step compares it with the guidance.
+test('the demo\'s Mate guidance check compares the committed list of extensions with what discovery writes', () => {
+    const step = named('Check the demo\'s Mate guidance');
+    assert.match(step.text, /^ {14}working-directory: demo$/m, 'the step runs in demo/');
+    const lines = step.text.split('\n').map((line) => line.trim());
+    const discover = lines.findIndex((line) => /^php vendor\/bin\/mate discover\b/.test(line));
+    const diff = lines.findIndex((line) => line.startsWith('git diff --exit-code HEAD -- '));
+    assert.ok(discover >= 0, 'the step runs discovery');
+    assert.ok(diff > discover, 'then compares the committed files with what discovery wrote');
+    const compared = lines[diff].slice('git diff --exit-code HEAD -- '.length).split(/\s+/);
+    const required = ['AGENTS.md', 'CLAUDE.md', 'mate/AGENT_INSTRUCTIONS.md', 'mate/extensions.php'];
+    assert.deepEqual(Object.fromEntries(required.map((path) => [path, compared.includes(path)])),
+        Object.fromEntries(required.map((path) => [path, true])), 'the committed files the step compares after discovery');
 });

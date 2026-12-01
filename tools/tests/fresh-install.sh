@@ -57,6 +57,8 @@ server_failed() {
 
 # PHP binds port 0 atomically and reports the actual port after listening. Read that confirmation from this child's
 # log before sending any request, including when PORT is explicit. One worker keeps the listener owned by this PID.
+# Create the log now: the poll below reads it at once, and the child's redirection may not have created it yet.
+: > "$work/server.log"
 (
     unset PHP_CLI_SERVER_WORKERS
     exec "$php" -S "127.0.0.1:$port" -t public

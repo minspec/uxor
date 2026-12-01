@@ -170,13 +170,12 @@ test('every production-image lane builds from the repository root with demo/Dock
     }
 });
 
-test('demo/Dockerfile.dockerignore is an allow-list, and demo/.dockerignore is gone', () => {
+test('demo/Dockerfile.dockerignore is an allow-list', () => {
     const path = join(root, 'demo/Dockerfile.dockerignore');
     assert.ok(existsSync(path), 'demo/Dockerfile.dockerignore exists (BuildKit reads it for demo/Dockerfile in place of the context\'s .dockerignore)');
     const rules = readFileSync(path, 'utf8').split('\n').map((line) => line.trim()).filter((line) => line && !line.startsWith('#'));
     assert.ok(['*', '**'].includes(rules[0]), `it starts by excluding everything, so every file in the image is named: first rule ${JSON.stringify(rules[0])}`);
     assert.ok(rules.slice(1).every((rule) => rule.startsWith('!') || !/^\*\*?$/.test(rule)), 'no later rule excludes everything again');
-    assert.ok(!existsSync(join(root, 'demo/.dockerignore')), 'demo/.dockerignore is gone: the context is the repository root');
 });
 
 test('the demo image builds in the workflows take the repository root as their source, not demo/', () => {

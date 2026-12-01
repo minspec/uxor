@@ -370,9 +370,10 @@ def published_commit(version: str) -> str | None:
 
 def release_target(changelog: str, revision: str, requested: str | None) -> tuple[str, bool]:
     """Choose the Composer identity for the archived commit and the historical upgrade window."""
-    heading = re.search(rf"^## \[({RELEASE_NUMBER})\] - \d{{4}}-\d{{2}}-\d{{2}}$", changelog, re.MULTILINE)
+    # A release heading is its number, dated or not: the tag and the GitHub Release record when it was published.
+    heading = re.search(rf"^## \[({RELEASE_NUMBER})\](?: - \d{{4}}-\d{{2}}-\d{{2}})?$", changelog, re.MULTILINE)
     if not heading:
-        raise RuntimeError("The candidate's CHANGELOG.md has no dated X.Y.Z release heading")
+        raise RuntimeError("The candidate's CHANGELOG.md has no X.Y.Z release heading")
     declared = heading[1]
     if requested is None:
         # A release train may already have more Unreleased changes on top of its unshipped heading.
@@ -894,9 +895,11 @@ def check_mate_upgrade(candidate: dict, application: Path, revision: str, previo
     """Use an initialized Mate 0.14 project, both with and without an existing UXor release."""
     if previous_release:
         manifest = create_consumer_fixture(application, revision)
-        # Before UXor owned the toolchain, the standalone application required these directly.
+        # Before UXor owned the toolchain, the standalone application required these directly; HttpClient on the
+        # fixture's own Symfony line, as its FrameworkBundle requirement gives it.
         manifest["require-dev"].update({PACKAGE_NAME: BASELINE_RELEASE, "symfony/maker-bundle": "^1.64",
-                                        "symfony/ux-toolkit": "^3.8", "symfony/http-client": "7.4.*"})
+                                        "symfony/ux-toolkit": "^3.8",
+                                        "symfony/http-client": manifest["require"]["symfony/framework-bundle"]})
         manifest["repositories"] = [previous_release]
     else:
         application.mkdir()

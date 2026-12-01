@@ -154,17 +154,17 @@ vendor/bin/uxor-mago version
 vendor/bin/uxor-mago version serena
 ```
 
-The CLI provider uses the official digest-pinned binary in PHP 8.4.28. The Serena provider builds language-server
-and extension support from Mago 1.60.2 and pins upstream Serena at `7f7d6245`. Both recipes and Serena's dependency
+The CLI provider uses the official digest-pinned binary in PHP 8.6.0. The Serena provider builds language-server
+and extension support from Mago 1.61.0 and pins upstream Serena at `46f5dca7`. Both recipes and Serena's dependency
 lock ship in the package. `UXOR_MAGO_IMAGE` selects a compatible custom image.
-[Release binary](https://github.com/carthage-software/mago/releases/tag/1.60.2) ·
-[Language-server recipe](https://github.com/xormania/uxor/blob/0.3.5/packages/uxor/resources/mago/serena/Dockerfile)
+[Release binary](https://github.com/carthage-software/mago/releases/tag/1.61.0) ·
+[Language-server recipe](https://github.com/xormania/uxor/blob/0.3.6/packages/uxor/resources/mago/serena/Dockerfile)
 
 UXor supplies a root Mago configuration on first install when the application has none. Preserve an existing configuration and integrate the
 owned config explicitly. For an application using PHP 8.4 and the default vendor directory:
 
 ```toml
-version = "1.60.2"
+version = "1.61.0"
 php-version = "8.4"
 extends = ".uxor/mago/config.toml"
 
@@ -238,7 +238,7 @@ vendor/bin/uxor prepare --project-root=/app --trust-project-code --format=json
 
 Preparation runs the application's current PHP binary against its Symfony Console in dev/debug mode. It captures
 the ordinary and `--types` service views, then invokes the installed wiring exporter with the application's actual
-Composer autoloader. The worker requires exactly `carthage-software/mago:1.60.2` and
+Composer autoloader. The worker requires exactly `carthage-software/mago:1.61.0` and
 `byte-kitsune/mago-symfony-wiring:1.3.0`. Composer installs both with UXor.
 
 The exporter discards scalar constructor values and retains bounded service/class/alias relationships and supported
@@ -276,9 +276,10 @@ When your PHP process runs in a container and the client starts on the host, run
 the actual client. If source changed during an edit, query the symbol again before applying a range.
 [Provider limitations](https://github.com/xormania/mago-serena_v2-poc/blob/4e811e48ee9c934791695ebfc9622daa251534b4/docs/CAPABILITIES.md)
 
-The offline worker uses the provider's PHP 8.4.28 and the mounted application's dependencies. Its platform and
-extensions must satisfy those dependencies. A project using a newer PHP platform may need a compatible custom
-provider. Prepared facts, provider readiness and application health are reported separately.
+The offline worker uses the provider's PHP 8.6.0 and the mounted application's dependencies. Its platform and
+extensions must satisfy those dependencies. A project whose dependencies do not allow PHP 8.6, or that uses a newer
+PHP platform, may need a compatible custom provider. Prepared facts, provider readiness and application health are
+reported separately.
 
 ## Understand and build
 

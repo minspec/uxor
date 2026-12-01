@@ -1,5 +1,5 @@
 import { test, expect, expectA11y, controllersConnected } from './fixtures';
-import { demoRoutePaths, examples } from './inventory';
+import { examples, layoutPages } from './inventory';
 import { lowContrastText } from './contrast';
 import labPages from './lab-pages.json' with { type: 'json' };
 
@@ -7,8 +7,7 @@ import labPages from './lab-pages.json' with { type: 'json' };
 const pages = [
     '/forms',
     '/forms/parity',
-    ...demoRoutePaths.filter((path) => path !== '/demo/not-found'), // demo-app.spec.ts checks the 404 page with axe
-    ...labPages,
+    ...labPages.filter((path) => path !== layoutPages.error), // lab.layouts.spec.ts checks the layout fixture's 404 page with axe
     ...examples.flatMap(({ recipe, id }) => ['light', 'dark'].map((theme) => `/preview/${recipe}/${id}?theme=${theme}`)),
 ];
 
@@ -16,8 +15,7 @@ const pages = [
 test.describe.configure({ mode: 'parallel' });
 
 for (const path of pages) {
-    const details = demoRoutePaths.includes(path) ? { tag: '@demo-app' } : {};
-    test(`a11y ${path}`, details, async ({ page }) => {
+    test(`a11y ${path}`, async ({ page }) => {
         // every widget in every state on one page: axe alone takes 13-18 s on it in each engine, too close to the 30 s
         // budget on a loaded runner
         test.slow('/lab/value-matrix' === path, 'the value matrix holds every widget: axe scans it for 13-18 s');
