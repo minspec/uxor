@@ -86,7 +86,7 @@ jobs:
               if: steps.trusted.outputs.ref != ''
               continue-on-error: true
               with:
-                  node-version: 26
+                  node-version: 22
 
             # one diagnosis per collected job, 110 s each at most (the script's own budget is 90 s), as the jobs ran it
             - name: Jev diagnosis

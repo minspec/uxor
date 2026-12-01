@@ -34,7 +34,7 @@ demo's Docker setup comes from. `CONTRIBUTING.md` points here for the details.
 
 ## Screenshots
 
-Playwright takes and compares the screenshots in the `mcr.microsoft.com/playwright:v1.65.1-noble` image
+Playwright takes and compares the screenshots in the `mcr.microsoft.com/playwright:v1.58.2-noble` image
 (`playwright.config.ts`), so they do not depend on the machine's fonts. The image is pinned by digest in
 `tools/playwright-image.json`, read by `playwright.config.ts` and the workflows' `docker pull`, so the browser does not
 change when Microsoft republishes the tag. Dependabot leaves `@playwright/test` and the image alone: bump the package

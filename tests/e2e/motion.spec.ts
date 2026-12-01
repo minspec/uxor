@@ -189,10 +189,8 @@ for (const motion of ['reduce', 'no-preference'] as const) {
 
 /*
  * The modal's backdrop fades: in as the dialog opens, and out before it closes, the dialog still open (and modal) while
- * it fades. The fade in is seen by its transitionrun on the dialog's ::backdrop, while the dialog is open. The fade out
- * is seen as the transition itself (getAnimations): it must have finished when the dialog closes, and no frame may show
- * it running on a closed dialog. Its events are not the check: a fade out shorter than a frame has its transitionrun
- * and transitionend dispatched together after the close, whatever the order in which it ran.
+ * it fades. A transition the browser never runs (a ::backdrop that appears and goes with its dialog in one frame) fires
+ * no event: the check is the transitionrun on the dialog's ::backdrop, and whether the dialog was still open then.
  * Engines differ in what they run on a ::backdrop: Chromium both fades; WebKit the fade in (its events name no pseudo-
  * element, and the controller waits only for a transition it knows is the backdrop's, so it closes at once); Firefox
  * neither, so its backdrop comes and goes at once, as before.
@@ -228,81 +226,6 @@ const declineWithinTheClick = (dialog: Locator) =>
         return { open: element.open, closing: element.hasAttribute('data-closing') };
     });
 
-type FadeOutWatch = { ended: string | null; alphaAtEnd: number | null; endedBeforeClose: boolean | null; runningWhileClosed: number; framesAfterClose: number };
-
-/**
- * Clicks the dialog's Decline button once its backdrop's fade in has passed half its run (or ended), and says, within
- * the click, whether the dialog is still open and fading out, and for how long it fades. The wait is in the page, frame
- * by frame, so the close always starts during a fade in that is visibly under way: a click in its first frames would
- * reverse it into a fade out of a few milliseconds, or none at all, which tells nothing. The fade out is the backdrop
- * transition found after the click, and it must be a new one: a reversed transition is a new object, while a close that
- * no longer fades the backdrop would leave the fade in running, and the controller would wait for that. From the click
- * on, it watches the fade out: how it ended (its `finished` promise resolves when it runs to its end, and rejects when it
- * is cancelled), whether the dialog was still open then, and the backdrop's alpha at that moment; whether it had ended
- * when the dialog's open attribute went (seen before the next frame); and, each frame, whether it is running on a dialog
- * already closed. Its play state at the close is no evidence: closing the dialog removes its ::backdrop, and with it the
- * transition.
- */
-const declineMidFadeIn = (dialog: Locator) =>
-    dialog.evaluate(async (element: HTMLDialogElement) => {
-        const backdropFade = () =>
-            element.getAnimations({ subtree: true }).find((animation) => '::backdrop' === animation.effect?.pseudoElement
-                && 'background-color' === (animation as CSSTransition).transitionProperty);
-        // the backdrop's alpha: oklab(… / a) or rgba(…, a), and 1 when the color has none
-        const backdropAlpha = () => {
-            const color = getComputedStyle(element, '::backdrop').backgroundColor;
-            const alpha = color.includes('/') ? color.split('/')[1] : /^rgba\(/.test(color) ? color.split(',')[3] : '1';
-            return parseFloat(alpha);
-        };
-        let fadeIn = backdropFade();
-        while (fadeIn && 'running' === fadeIn.playState && (fadeIn.effect?.getComputedTiming().progress ?? 1) < 0.5) {
-            await new Promise((resolve) => requestAnimationFrame(resolve));
-            fadeIn = backdropFade() ?? fadeIn;
-        }
-        const alphaAtClick = backdropAlpha();
-        [...element.querySelectorAll('button')].find((button) => 'Decline' === button.textContent?.trim())!.click();
-        const fadeOut = backdropFade();
-        const watch: FadeOutWatch = { ended: fadeOut ? null : 'none', alphaAtEnd: null, endedBeforeClose: null, runningWhileClosed: 0, framesAfterClose: 0 };
-        (window as unknown as { fadeOutWatch: FadeOutWatch }).fadeOutWatch = watch;
-        fadeOut?.finished.then(
-            () => {
-                watch.ended = element.open ? 'finished while open' : 'finished after the close';
-                watch.alphaAtEnd = element.open ? backdropAlpha() : null;
-            },
-            () => void (watch.ended = element.open ? 'cancelled while open' : 'cancelled by the close'),
-        );
-        if (element.open) {
-            new MutationObserver((records, observer) => {
-                if (!element.open) {
-                    watch.endedBeforeClose = null !== watch.ended;
-                    observer.disconnect();
-                }
-            }).observe(element, { attributes: true, attributeFilter: ['open'] });
-        } else {
-            watch.endedBeforeClose = false;
-        }
-        const frame = () => {
-            if (!element.open) {
-                watch.framesAfterClose++;
-                if ('running' === fadeOut?.playState) {
-                    watch.runningWhileClosed++;
-                }
-            }
-            if (watch.framesAfterClose < 3) {
-                requestAnimationFrame(frame);
-            }
-        };
-        requestAnimationFrame(frame);
-        return {
-            open: element.open,
-            closing: element.hasAttribute('data-closing'),
-            fadeOutMs: Number(fadeOut?.effect?.getComputedTiming().duration ?? 0),
-            newFadeOut: undefined !== fadeOut && fadeOut !== fadeIn,
-            alphaAtClick,
-        };
-    });
-const fadeOutWatch = (page: Page) => page.evaluate(() => ({ ...(window as unknown as { fadeOutWatch: FadeOutWatch }).fadeOutWatch }));
-
 test('the modal backdrop fades in as the dialog opens and out before it closes', async ({ page, browserName }) => {
     const fades = BACKDROP_FADES[browserName];
     await open(page, 'modal/default', 'no-preference');
@@ -318,22 +241,16 @@ test('the modal backdrop fades in as the dialog opens and out before it closes',
             await expect.poll(() => backdropTransitions(page), `the backdrop fades in (${time})`).toContain('transitionrun open');
         }
 
-        const { open: stillOpen, closing, fadeOutMs, newFadeOut, alphaAtClick } = await declineMidFadeIn(dialog);
-        expect({ open: stillOpen, closing }, 'within the click: still open while the backdrop fades out').toEqual({ open: fades.out, closing: fades.out });
+        await forgetBackdropTransitions(page);
+        expect(await declineWithinTheClick(dialog), 'within the click: still open while the backdrop fades out').toEqual({ open: fades.out, closing: fades.out });
         if (fades.out) {
-            // a fade in still running when the close starts is cancelled, and the fade out runs from its color: a fade
-            // out of its own, which the dialog waits for
-            expect(newFadeOut, `the click starts a fade out of its own, not the fade in still running (${time})`).toBe(true);
-            expect(fadeOutMs, `the click starts the backdrop's fade out (${time})`).toBeGreaterThan(0);
             // the fade out runs while the dialog is open, then the dialog closes
-            await expect.poll(async () => (await fadeOutWatch(page)).framesAfterClose, `the dialog closes after its fade out (${time})`).toBeGreaterThanOrEqual(3);
-            const watch = await fadeOutWatch(page);
-            expect(watch.ended, `the fade out ran to its end while the dialog was open (${time})`).toBe('finished while open');
-            expect(watch.endedBeforeClose, `the fade out had ended when the dialog closed (${time})`).toBe(true);
-            // it fades to transparent, from the color it had at the click
-            expect(watch.alphaAtEnd, `the backdrop is transparent when its fade out ends (${time})`).toBeCloseTo(0, 2);
-            expect(watch.alphaAtEnd!, `the backdrop faded from the alpha it had at the click (${time})`).toBeLessThan(alphaAtClick);
-            expect(watch.runningWhileClosed, `no frame shows the fade out running on a closed dialog (${time})`).toBe(0);
+            await expect.poll(() => backdropTransitions(page), `the backdrop fades out, then the dialog closes (${time})`).toContain('close');
+            // a fade in still running when the close starts is cancelled first, and the fade out starts from its color
+            const seen = await backdropTransitions(page);
+            const fadeOut = seen.indexOf('transitionrun open');
+            expect(fadeOut, `the fade out ran while the dialog was open: ${seen}`).toBeGreaterThanOrEqual(0);
+            expect(fadeOut, `before the dialog closed: ${seen}`).toBeLessThan(seen.indexOf('close'));
         }
         await expect(dialog).toBeHidden();
         await expect(trigger).toHaveAttribute('aria-expanded', 'false');

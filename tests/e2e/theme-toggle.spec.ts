@@ -129,17 +129,6 @@ test.describe('a switch', () => {
         test(`by ${cause} runs no color transition`, async ({ page }) => {
             expect((await page.goto(layoutPages.app))?.status()).toBe(200);
             await expect(page.locator('tbody tr').first()).toBeVisible();
-            // the layout's 150 ms entrance on first render (main's opacity and translate) ends first, or the
-            // recording below counts it as a transition the switch ran; allSettled, because a transition cancelled
-            // meanwhile rejects its `finished`
-            await page.evaluate(() =>
-                Promise.allSettled(
-                    document
-                        .getAnimations()
-                        .filter((animation) => animation instanceof CSSTransition)
-                        .map((animation) => animation.finished),
-                ),
-            );
             // the transitions running in the frame the class changes in (they exist once styles are computed)
             await page.evaluate(() => {
                 (window as any).__transitions = new Promise((resolve) =>

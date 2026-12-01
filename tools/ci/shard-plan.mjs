@@ -63,18 +63,15 @@ export function testKey(project, file, title) {
 }
 
 /**
- * Every test of a Playwright JSON report (`--list --reporter=json`): its project, its file (where the test is declared,
- * relative to the config's rootDir, as --test-list matches it), the spec file Playwright loads it from, its title path,
- * its test-list line and its timings key. A test a helper declares (tests/e2e/examples/fixtures.ts) is reported at the
- * helper's location inside the spec that loads it: its `loader` line names that spec with the test's title path, so a
- * list that holds the test also loads its file (Playwright 1.65 loads only the files a list names).
+ * Every test of a Playwright JSON report (`--list --reporter=json`): its project, the file Playwright loads (relative
+ * to the config's rootDir, as --test-list reads it), its title path, its test-list line and its timings key.
  */
 export function listedTests(report) {
     if (!report || !Array.isArray(report.suites)) {
         throw new Error('not a Playwright JSON report (no suites)');
     }
     const tests = [];
-    const walk = (suite, titles, loads) => {
+    const walk = (suite, titles) => {
         for (const spec of suite.specs ?? []) {
             for (const test of spec.tests ?? []) {
                 const project = test.projectName ?? test.projectId ?? '';
@@ -82,22 +79,20 @@ export function listedTests(report) {
                 tests.push({
                     project,
                     file: spec.file,
-                    loads,
                     titlePath,
                     line: `[${project}] › ${spec.file} › ${titlePath.join(' › ')}`,
-                    ...(loads !== spec.file ? { loader: `[${project}] › ${loads} › ${titlePath.join(' › ')}` } : {}),
                     key: testKey(project, spec.file, titlePath.join(' › ')),
                 });
             }
         }
         for (const child of suite.suites ?? []) {
             // an anonymous describe is no part of a title (Playwright's titlePath() leaves it out)
-            walk(child, child.title ? [...titles, child.title] : titles, loads);
+            walk(child, child.title ? [...titles, child.title] : titles);
         }
     };
-    // a top-level suite is the file itself, the spec Playwright loads: its title is not part of a test's name
+    // a top-level suite is the file itself: its title is not part of a test's name
     for (const file of report.suites) {
-        walk(file, [], file.file ?? file.title);
+        walk(file, []);
     }
     return tests;
 }
@@ -165,13 +160,11 @@ export function planShards({ tests, timings, shards, serialFiles = new Set(), mi
     const units = [];
     for (const [, group] of byFile) {
         const { project, file } = group[0];
-        // a test a helper declares takes its loader line with it: the shard then loads the spec it comes from
-        const loaders = (unitTests) => [...new Set(unitTests.flatMap((t) => (t.loader ? [t.loader] : [])))];
         if (serialFiles.has(file) || !splittable(group)) {
-            units.push({ id: `[${project}] › ${file}`, lines: [`[${project}] › ${file}`, ...loaders(group)], tests: group, ms: group.reduce((s, t) => s + estimates[t.key], 0) });
+            units.push({ id: `[${project}] › ${file}`, lines: [`[${project}] › ${file}`], tests: group, ms: group.reduce((s, t) => s + estimates[t.key], 0) });
         } else {
             for (const test of group) {
-                units.push({ id: test.line, lines: [test.line, ...loaders([test])], tests: [test], ms: estimates[test.key] });
+                units.push({ id: test.line, lines: [test.line], tests: [test], ms: estimates[test.key] });
             }
         }
     }
@@ -225,24 +218,23 @@ export function checkPartition(all, shardIds) {
 }
 
 /**
- * Whether a --test-list's lines select this test, read as Playwright 1.65 reads them (loadTestList): each line split on
- * '›' and trimmed, an optional [project], the file without its :line, then a title-path prefix. A line selects a test
- * declared in its file under that prefix; and Playwright loads only the spec files some line names (whatever its
- * project), so a test is selected only when its spec is one of them. Its cases check the lines plan writes; in CI,
- * verify checks them against Playwright itself.
+ * Whether a --test-list's lines select this test, read as Playwright 1.58 reads them (loadTestList: split on '›',
+ * trim, an optional [project], the file without its :line, then a title-path prefix). Its cases check the lines
+ * plan writes; in CI, verify checks them against Playwright itself.
  */
 export function testListMatches(lines, test) {
-    const read = lines.map((line) => {
+    return lines.some((line) => {
         const tokens = line.split(line.includes('›') ? '›' : '>').map((token) => token.trim());
         let project;
         if (tokens[0].startsWith('[')) {
             project = tokens.shift().slice(1, -1);
         }
-        return { project, file: tokens.shift().replace(/(:\d+)?(:\d+)?$/, ''), titles: tokens };
+        const file = tokens.shift().replace(/(:\d+)?(:\d+)?$/, '');
+        if ((project !== undefined && project !== test.project) || file !== test.file) {
+            return false;
+        }
+        return tokens.length <= test.titlePath.length && tokens.every((title, i) => title === test.titlePath[i]);
     });
-    const loaded = read.some(({ file }) => file === (test.loads ?? test.file));
-    return loaded && read.some(({ project, file, titles }) => (project === undefined || project === test.project) && file === test.file
-        && titles.length <= test.titlePath.length && titles.every((title, i) => title === test.titlePath[i]));
 }
 
 // ---- the timings ----------------------------------------------------------------------------------------------------

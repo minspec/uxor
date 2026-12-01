@@ -1376,7 +1376,7 @@ ours in it may reflect a dependency release: read the versions it resolved befor
 | *Lint kit* | two lanes, each installing `symfony/ux-toolkit` in a scratch project: *locked*, the version `demo/composer.lock` holds, read at each run; *minimum*, the minimum supported version (`UX_TOOLKIT_MINIMUM_VERSION`, `ci.yml`) | the Toolkit's dependencies | each lane's install step's log (the locked lane's earlier step prints the version it read) |
 | *Fresh install* | `symfony/ux-toolkit` at the minimum supported version (`UX_TOOLKIT_MINIMUM_VERSION`) | `symfony/skeleton` 7.4.\* and every other package, as for a new user | the composer steps' logs |
 | *Fresh install (Symfony Docker)* | the Symfony Docker template's commit, `symfony/ux-toolkit` at the minimum supported version (`UX_TOOLKIT_MINIMUM_VERSION`) | Symfony 8.1.\*, the template's FrankenPHP image (its own `Dockerfile`, by tag, pulled at build: not the demo's pinned one), every other package | the last line (`ok: Symfony …`) and the logs |
-| *Workflows*, *Contrast* | actionlint and ShellCheck by version and SHA-256; `package-lock.json` | Node 26's patch release | the job's log |
+| *Workflows*, *Contrast* | actionlint and ShellCheck by version and SHA-256; `package-lock.json` | Node 22's patch release | the job's log |
 | *Package* | the root `composer.lock`; PHP 8.4, pinned in the job (the package's minimum) | the PHP patch release; Composer 2's release | the install step's log |
 
 The moving parts are on purpose: the install jobs are the kit as a user installs it. The Toolkit is the exception: the
@@ -1824,11 +1824,8 @@ CI now splits by time instead, with [`tools/ci/shard-plan.mjs`](../tools/ci/shar
 3. The plan must hold every listed test exactly once, or the step fails. The shard writes its list and runs it with
    `--test-list`, after listing it once more through Playwright and checking that it selects exactly the planned tests
    (*verify*: none dropped, none of another shard's); each shard checks its own, so together they check every one.
-   Playwright 1.65 loads only the spec files a list names, and a test a helper declares
-   (`tests/e2e/examples/fixtures.ts`) is listed at the helper's location: its line is followed by one naming the spec
-   that loads it with the same title path, which loads that file and selects no test by itself. A list that cannot be
-   read (a spec that fails to load, no test listed) fails the step as well: a shard never runs a guess, and the error is
-   in the step's log.
+   A list that cannot be read (a spec that fails to load, no test listed) fails the step as well: a shard never runs
+   a guess, and the error is in the step's log.
 4. Without usable timings (the file missing or unreadable, or fewer than half the listed tests timed) every shard
    falls back to `--shard=N/M` alike, since every shard reads the same inputs. Below 90% timed, the plan still
    balances and asks for a refresh (a notice on the run).
@@ -2208,12 +2205,10 @@ heading", from `MarkupPropertyTest`).
 **The long session in this demo.** The demo runs Symfony's dev environment, where Stimulus logs every connect with its
 element; with the console recorded, as Playwright records it, each logged element keeps its detached page alive. The
 spec turns Stimulus' debug log off and discards the console's messages before each reading, so it measures what the
-page keeps. `Memory.prepareForLeakDetection` crashed Playwright 1.58.2's Chromium 145.0.7632.6 renderer, and its
-optional capability probe could consume most of the session's time budget, so that exact build uses the existing
+page keeps. `Memory.prepareForLeakDetection` crashes the pinned Chromium 145.0.7632.6 renderer (Playwright 1.58.2),
+and its optional capability probe can consume most of the session's time budget. That exact build uses the existing
 `Memory.simulatePressureNotification` fallback directly, before the same forced collections and counter assertions.
-Other builds still probe the detector in a separate context and use the fallback when it fails. The pinned Chromium
-159.0.8154.6 (Playwright 1.65.1) answers the probe with the same "Failed to run leak detection" and a crashed renderer,
-but within a second, so it is probed and then uses the fallback. The annotation reports
+Other builds still probe the detector in a separate context and use the fallback when it fails. The annotation reports
 the selected mode. Unit cases in `tools/tests/leak-detector.test.mjs` cover selection; the unchanged long-session test
 checks the actual retained DOM and heap.
 
