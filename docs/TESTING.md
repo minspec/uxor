@@ -1484,6 +1484,14 @@ the container cannot reach the host's loopback, as under Docker Desktop. Measure
 through the tunnel: the Chromium shards' summed test time fell from 1,719 to 1,037 s (run 43971587193), Firefox's by 16%,
 WebKit's within the runners' spread.
 
+**A temporary Firefox override.** A content-process crash in Playwright 1.65.1's Firefox build (r1572), fixed
+upstream in r1575, has the browser server run r1575 in r1572's place. `tools/ci/firefox-override.json` pins its
+archive, SHA-256 and BuildID; `tools/ci/firefox-override.sh` installs it in the pinned image before the server starts
+and logs one `firefox-override:` line. *Start the browser server* applies it on Firefox lanes, and `playwright.config.ts`
+applies it to a managed server when a Firefox project can run (no `--project`, or one naming Firefox). The test client,
+the server and the other browsers stay those of Playwright 1.65.1. Delete both files and their two uses once the pinned
+image's own Firefox no longer crashes.
+
 **When Firefox and WebKit run (a trial, `ENGINES_ON: daily` in `ci.yml`).** Chromium runs on every push that selects
 the browser tests. Firefox and WebKit run:
 
