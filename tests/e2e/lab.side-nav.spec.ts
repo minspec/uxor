@@ -1,9 +1,11 @@
 import type { Page } from '@playwright/test';
 import { test, expect, expectA11y, turboVisitDone, markDocument, pauseClock } from './fixtures';
 import { back, forward, shown, visit } from './transitions';
+import { layoutPages } from './inventory';
 
 /*
- * The SideNav tree on /lab/side-nav/<page> (rendered by every page) and in the demo's data-turbo-permanent Sidebar.
+ * The SideNav tree on /lab/side-nav/<page> (rendered by every page) and in the layout fixture's data-turbo-permanent
+ * Sidebar (/lab/layouts).
  * The state checked after each transition (a click, a key, a Turbo visit, Back, Forward, a reload) is the whole tree:
  * which branches are open, which item is the current page, which treeitem holds the Tab stop, and where the focus is.
  */
@@ -186,9 +188,9 @@ test('repeated Turbo visits leave one controller on the tree', async ({ page }) 
     await expect(treeitem(page, 'Reference')).toBeFocused();
 });
 
-test('in the demo\'s data-turbo-permanent sidebar, the tree follows the current page across visits', { tag: '@demo-app' }, async ({ page }) => {
-    await page.goto('/demo');
-    const nav = page.getByRole('tree', { name: 'xor' });
+test('in the layout fixture\'s data-turbo-permanent sidebar, the tree follows the current page across visits', async ({ page }) => {
+    expect((await page.goto(layoutPages.app))?.status()).toBe(200);
+    const nav = page.getByRole('tree', { name: 'Layouts' });
     await page.evaluate(() => ((window as any).__sidebar = document.getElementById('sidebar')));
     await expect(nav.getByRole('treeitem', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page');
     await expect(nav.getByRole('treeitem', { name: 'Settings' })).toHaveAttribute('aria-expanded', 'false');
@@ -217,11 +219,11 @@ test('in the demo\'s data-turbo-permanent sidebar, the tree follows the current 
     await expect(nav.getByRole('treeitem', { name: 'Settings' })).toHaveAttribute('aria-expanded', 'true');
 });
 
-test('collapsing the demo\'s sidebar moves the Tab stop off a hidden current item to its shown branch', { tag: '@demo-app' }, async ({ page }) => {
-    const html = await (await page.request.get('/demo/settings/profile')).text();
+test('collapsing the layout fixture\'s sidebar moves the Tab stop off a hidden current item to its shown branch', async ({ page }) => {
+    const html = await (await page.request.get(layoutPages['settings-profile'])).text();
     expect(html).toMatch(/aria-expanded="true" tabindex="-1"\s+data-side-nav-target="branch" data-side-nav-name="Settings"/); // `route` marks it on the server
-    await page.goto('/demo/settings/profile');
-    const nav = page.getByRole('tree', { name: 'xor' });
+    expect((await page.goto(layoutPages['settings-profile']))?.status()).toBe(200);
+    const nav = page.getByRole('tree', { name: 'Layouts' });
     await expect(nav.getByRole('treeitem', { name: 'Profile' })).toHaveAttribute('tabindex', '0');
 
     await page.getByRole('button', { name: 'Collapse sidebar' }).click();

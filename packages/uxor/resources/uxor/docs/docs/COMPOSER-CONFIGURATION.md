@@ -10,7 +10,7 @@ Follow the [installation guide](../packages/uxor/README.md) for the release-spec
 | --- | --- |
 | `php` | `>=8.4` |
 | `byte-kitsune/mago-symfony-wiring` | `1.3.0` |
-| `carthage-software/mago` | `1.60.2` |
+| `carthage-software/mago` | `1.61.0` |
 | `composer` | `^2.8.2` |
 | `composer-plugin-api` | `^2.1` |
 | `composer/composer` | `^2.11.2` |
@@ -70,8 +70,8 @@ The launcher uses these local image tags by default. Set `UXOR_MAGO_IMAGE` on th
 
 | Provider | Default image |
 | --- | --- |
-| Mago CLI | `uxor-mago-cli:1.60.2-php8.4.28` |
-| Serena | `uxor-mago-serena:1.60.2-7f7d624-6` |
+| Mago CLI | `uxor-mago-cli:1.61.0-php8.6.0` |
+| Serena | `uxor-mago-serena:1.61.0-46f5dca-7` |
 
 Run `vendor/bin/uxor-mago image cli` or `vendor/bin/uxor-mago image serena` to see the selection on your host.
 See [provider preparation](../packages/uxor/OPERATIONS.md#prepare-the-providers-on-the-docker-host) to build or pull it.

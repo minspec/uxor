@@ -511,7 +511,7 @@ final class HostilePropsCommand
     {
         return [
             '/',
-            '/demo/login',
+            '/lab/layouts/auth/login',
             '?page=2',
             '#dashboard',
             'relative/path',

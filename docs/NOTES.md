@@ -7,7 +7,7 @@ demo's Docker setup comes from. `CONTRIBUTING.md` points here for the details.
 
 | Finding | Workaround here |
 |---------|-----------------|
-| `ux-toolkit-kit-lint` (`MissingRecipeManifestChecker`, v3.5.x and main) reports every top-level directory without a `manifest.json` as an error, dot directories included (`.git/`, `.github/`), so a kit repository with a demo app, tools or CI config cannot lint its root. | CI lints the exported kit (`git archive HEAD`, honoring `.gitattributes` `export-ignore`), the tree GitHub's archive gives `ux:install`, without `packages/`: the same archive is the Composer package `xormania/uxor`, whose code is in `packages/uxor/` and has no manifest (the toolkit's installs read manifests one directory deep, so it changes no install). A linter run on the archive as downloaded reports that one error. |
+| `ux-toolkit-kit-lint` (`MissingRecipeManifestChecker`, v3.5.x and main) reports every top-level directory without a `manifest.json` as an error, dot directories included (`.git/`, `.github/`), so a kit repository with a test host, tools or CI config cannot lint its root. | CI lints the exported kit (`git archive HEAD`, honoring `.gitattributes` `export-ignore`), the tree GitHub's archive gives `ux:install`, without `packages/`: the same archive is the Composer package `xormania/uxor`, whose code is in `packages/uxor/` and has no manifest (the toolkit's installs read manifests one directory deep, so it changes no install). A linter run on the archive as downloaded reports that one error. |
 | `data-turbo-permanent` keeps an element's node across Turbo Drive visits but not its scroll position (Chromium resets the scroll of a re-inserted element; `tests/e2e/lab.turbo-nav.spec.ts`). | A permanent element that must keep its scroll restores it from its controller: the sidebar remembers the position on `scroll` and restores it in `connect()` (`disconnect()` runs after the re-insert, too late to read it). `tests/e2e/lab.turbo-nav.spec.ts` covers both. |
 | The toolkit refuses to load a kit without any recipe ("No recipes found"). | A kit always holds at least one recipe. |
 | UXor gives each preview-enabled README example a stable ID shared by its documentation link, runtime route and screenshots. Repeated headings need distinct IDs. | [The shared kit reader](../tools/kit/KitReader.php) slugs the preceding heading and numbers duplicates. The website and the Symfony preview host use the same reader. |
@@ -30,10 +30,11 @@ demo's Docker setup comes from. `CONTRIBUTING.md` points here for the details.
 | Turbo 8.0.23: after a frame form submission promoted to history, the copy Back restores keeps the frame `busy` and `aria-busy="true"` for good: the copy is taken as the response arrives (`formSubmissionSucceededWithResponse` → `proposeVisitIfNavigatedWithAction`), the marks are cleared after (`formSubmissionFinished`), and the frame's content in the copy is put back from a later clone (`visitCachedSnapshot`), but not its attributes. | The `data-table` controller removes `busy` and `aria-busy` from its frame as it connects, unless the frame has a load of its own pending (a `src` without `complete`). `lab.data-table-interrupt` "Back after a form change restores the table not marked busy". |
 | UX Dropzone 3.8 previews a picked non-SVG image from a `blob:` object URL and an SVG still from `data:`; it revokes the URL on remove, replace, clear and disconnect. | A Content Security Policy needs `img-src` with `blob:` and `data:` (`dropzone/README.md`, *Content Security Policy*); the demo and the consumer fixture allow both. `tests/e2e/csp.spec.ts` loads a PNG, a JPEG and an SVG preview in both themes. |
 | UX Dropzone 3.8 adds `accept_message` / `max_files_message` (component values; `DropzoneType` options with English defaults) and writes them only into a `feedback` target, a task after `dropzone:reject`. | The kit's `Dropzone` and its `DropzoneType` widget render no `feedback` target and pass neither message, so files left out show no upstream message; an application reports them from `dropzone:reject` (`detail.reason`, `detail.files`). `dropzone.spec.ts` and `lab.dropzone-options.spec.ts` assert there is no target and no message. |
+| Symfony 8.1's stateless CSRF (`stateless_token_ids` in `demo/config/packages/csrf.yaml`) accepts a token only once `csrf_protection_controller.js` has double-submitted it as a cookie and a header. The demo loads that controller lazily (`stimulusFetch: 'lazy'`), so a form submitted straight after a full page load, before the module arrives, is refused with 403. | A form that must work on the first click uses a token id outside that list: Symfony keeps it in the session and the form carries it with no script. A browser test that submits a stateless form right after a full load waits for the controller first. |
 
 ## Screenshots
 
-Playwright takes and compares the screenshots in the `mcr.microsoft.com/playwright:v1.58.2-noble` image
+Playwright takes and compares the screenshots in the `mcr.microsoft.com/playwright:v1.65.1-noble` image
 (`playwright.config.ts`), so they do not depend on the machine's fonts. The image is pinned by digest in
 `tools/playwright-image.json`, read by `playwright.config.ts` and the workflows' `docker pull`, so the browser does not
 change when Microsoft republishes the tag. Dependabot leaves `@playwright/test` and the image alone: bump the package
@@ -43,13 +44,14 @@ pinned tag must be the version `package-lock.json` locks (`tools/tests/playwrigh
 
 ## Symfony Docker (demo only)
 
-`demo/Dockerfile`, `demo/compose.yaml`, `demo/compose.override.yaml`, `demo/.dockerignore` and `demo/frankenphp/`
+`demo/Dockerfile`, `demo/compose.yaml`, `demo/compose.override.yaml` and `demo/frankenphp/`
 come from [`dunglas/symfony-docker`](https://github.com/dunglas/symfony-docker) `main` at
 [`4227566`](https://github.com/dunglas/symfony-docker/tree/422756611d61e0108600ed7ec1370ec677d0e8d0), with the
 FrankenPHP 1.13 (Mercure 1.0) changes of its open pull request
 [#969](https://github.com/dunglas/symfony-docker/pull/969): `frankenphp/Caddyfile` (an `issuer` block,
 `protocol_version_compatibility 8`) and `MERCURE_EXTRA_DIRECTIVES: playground`. Without them, current FrankenPHP
 images refuse the template's Mercure configuration. Update with the template's own tool (`template-sync`).
+The template's `.dockerignore` is not kept: the build reads UXor's own allow-list, `demo/Dockerfile.dockerignore`.
 
 | File | Change | Reason |
 |------|--------|--------|

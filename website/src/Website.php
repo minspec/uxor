@@ -22,6 +22,9 @@ use UXor\Kit\KitReader;
 
 final class Website
 {
+    /** The demo app: a separate application built with UXor, with its own site. */
+    private const DEMO_SITE = 'https://xormania.github.io/uxor-demo-app/';
+
     private const SERVER_ONLY = [
         'oauth' => 'provider sign-in, callbacks and account connections require Symfony and configured provider applications; the static examples show the presentation only',
         'social-login' => 'provider sign-in requires the application server; the static examples show the login and registration cards',
@@ -58,9 +61,6 @@ final class Website
         foreach ([
             'app_index' => '/', 'app_recipe' => '/r/{recipe}/', 'app_recipe_markdown' => '/r/{recipe}.md',
             'app_guide' => '/{name}/', 'app_guide_markdown' => '/{name}.md', 'app_preview' => '/preview/{recipe}/{example}',
-            'app_demo' => '/demo/', 'app_demo_login' => '/demo/login/', 'app_demo_signup' => '/demo/signup/',
-            'app_demo_forgot_password' => '/demo/forgot-password/', 'app_demo_settings_profile' => '/demo/settings/profile/',
-            'app_demo_blank' => '/demo/blank/',
         ] as $name => $pattern) {
             $routes->add($name, new Route($pattern));
         }
@@ -76,6 +76,7 @@ final class Website
         $this->ref = $release ?? $branch;
         $this->twig->addGlobal('kit', $this->kit->getKit());
         $this->twig->addGlobal('repository', $this->kit->getManifest()->homepage);
+        $this->twig->addGlobal('demo_site', self::DEMO_SITE);
         $this->twig->addGlobal('guides', $this->guides->all());
         $this->twig->addGlobal('guide_sections', $this->guides->sections());
         $this->twig->addGlobal('ref', $this->ref);

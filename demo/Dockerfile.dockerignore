@@ -27,7 +27,7 @@
 ![a-z0-9]*/src
 ![a-z0-9]*/config
 
-# the demo app, as an allow-list too: only what its build and its pages use, so a new file in a developer's demo/
+# the test host, as an allow-list too: only what its build and its pages use, so a new file in a developer's demo/
 # (a secrets key, a local env or PHPUnit file, an editor's or an agent's folder) stays out by default
 !demo/bin
 !demo/config
@@ -42,11 +42,12 @@
 !demo/importmap.php
 !demo/.env
 # below those, what is installed, generated or local, as demo/.gitignore lists it: the secrets (the demo ships no
-# encrypted secret, so the whole directory), Symfony's generated reference, the installed browser packages and bundle
-# assets, and every copy tools/sync-demo makes, which the production build makes again from the recipes
+# encrypted secret, so the whole directory), Symfony's generated reference and schema, the installed browser packages
+# and bundle assets, and every copy tools/sync-demo makes, which the production build makes again from the recipes
 demo/config/secrets
 demo/config/secrets/**
 demo/config/reference.php
+demo/config/schema.json
 demo/config/uxor_oauth.example.yaml
 demo/public/assets
 demo/public/assets/**
@@ -65,7 +66,6 @@ demo/src/UXor/**
 demo/assets/controllers/**
 !demo/assets/controllers/csrf_protection_controller.js
 !demo/assets/controllers/dropzone_echo_controller.js
-!demo/assets/controllers/revenue_assistant_controller.js
 demo/assets/styles/uxor*.css
 demo/assets/lib/uxor-*.js
 demo/assets/images/uxor-oauth-*

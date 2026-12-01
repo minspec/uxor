@@ -53,7 +53,7 @@ jobs:
     start:
         name: Start on dev
         if: github.event_name == 'schedule'
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         timeout-minutes: 5
         permissions:
             actions: write # start release-checks.yml on dev
@@ -71,7 +71,7 @@ jobs:
     changed:
         name: What to check
         if: github.event_name != 'schedule'
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         timeout-minutes: 5
         permissions:
             contents: read
@@ -90,6 +90,20 @@ jobs:
               with:
                   persist-credentials: false
                   fetch-depth: 0
+
+            # The plan release.yml will make once the merge reaches main, on the pull request's merge commit
+            # (GITHUB_SHA). From a release/X.Y.Z branch, --expect requires X.Y.Z first, untagged, its heading added by
+            # this merge commit, with notes; any other pull request's plan expects no number.
+            - name: Plan the release on the merge commit
+              id: release-plan
+              if: github.event_name == 'pull_request'
+              env:
+                  HEAD_REF: ${{ github.head_ref }}
+              run: |
+                  case "$HEAD_REF" in
+                      release/*) tools/release-plan.sh --dry-run --ref "$GITHUB_SHA" --expect "${HEAD_REF#release/}" ;;
+                      *) tools/release-plan.sh --dry-run --ref "$GITHUB_SHA" ;;
+                  esac
 
             - id: compare
               env:
@@ -205,7 +219,7 @@ jobs:
         name: Start the engines
         needs: changed
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && needs.changed.result == 'success' && startsWith(needs.changed.outputs.engines, 'missing')
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         timeout-minutes: 5
         permissions:
             actions: write # start ci.yml on the pull request's head branch
@@ -247,7 +261,7 @@ jobs:
         name: Release suite (${{ matrix.lane }})
         needs: changed
         if: needs.changed.outputs.run == 'true'
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         # Each lane keeps its own demo and browser; measurements never share a runner with other tests.
         strategy:
             fail-fast: false
@@ -307,7 +321,7 @@ jobs:
             - id: node
               uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
               with:
-                  node-version: 22
+                  node-version: 26
 
             # The demo runs in Symfony Docker (demo/compose.yaml): FrankenPHP in worker mode, PHP 8.5
             - id: buildx
@@ -536,7 +550,7 @@ jobs:
         name: Production image
         needs: changed
         if: needs.changed.outputs.run == 'true'
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         timeout-minutes: 23 # 20, plus 3 for the advisory Jev step (.github/actions/jev-diagnosis): a diagnosis must never be what times the job out
         permissions:
             contents: read
@@ -630,7 +644,7 @@ jobs:
         name: Complete release suite
         needs: [changed, checks]
         if: needs.changed.outputs.run == 'true' && needs.checks.result == 'success'
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         timeout-minutes: 5
         defaults:
             run:
@@ -733,7 +747,7 @@ jobs:
         name: ${{ github.event_name == 'pull_request' && 'Release checks' || inputs.daily && github.ref == 'refs/heads/dev' && 'Release checks (daily)' || 'Release checks (manual)' }}
         needs: [changed, checks, complete, prod-image, start-engines]
         if: ${{ always() && github.event_name != 'schedule' }}
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         timeout-minutes: 22
         permissions:
             contents: read
@@ -832,7 +846,7 @@ jobs:
         name: Release checks issue
         needs: [changed, checks, complete, prod-image]
         if: ${{ always() && inputs.daily && github.ref == 'refs/heads/dev' && needs.changed.result != 'cancelled' && needs.checks.result != 'cancelled' && needs.complete.result != 'cancelled' && needs.prod-image.result != 'cancelled' }}
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-24.04
         timeout-minutes: 5
         permissions:
             issues: write

@@ -3,7 +3,7 @@ name = "mago-serena-provider"
 version = "0.1.0"
 requires-python = "==3.12.*"
 dependencies = [
-  "serena-agent @ git+https://github.com/oraios/serena.git@7f7d6245bf96b60fdf4e752a779917372fd1ee6e",
+  "serena-agent @ git+https://github.com/oraios/serena.git@46f5dca7a0847be965bee988b4efa3ca14cedb3b",
   "serena-mago-adapter",
 ]
 

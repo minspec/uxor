@@ -21,6 +21,25 @@ class ReleaseTargetTest(unittest.TestCase):
         self.assertEqual(("0.3.5", True), self.target("0.3.5", "checkout"))
         self.assertEqual(("dev-candidate", True), self.target("0.3.5", "older-tag"))
 
+    def undated(self, changelog, tagged):
+        """The target for a changelog whose release headings may have no date; `tagged` maps a version to its tag's commit."""
+        with patch.object(package, "published_commit", side_effect=lambda version: tagged.get(version)):
+            try:
+                return package.release_target(changelog, "checkout", None)
+            except RuntimeError as error:
+                self.fail(f"an undated release heading is not read as the release: {error}")
+
+    def test_a_release_heading_is_its_number_without_a_date(self):
+        # The release commit writes "## [X.Y.Z]"; the date is the tag's and the GitHub Release's, stamped at publication.
+        # The release is the newest heading, not the newest dated one below it.
+        above = "## [Unreleased]\n\n- A subsequent change\n\n## [0.3.6]\n\n- The release's notes\n\n## [0.3.5] - 2026-11-24\n"
+        self.assertEqual(("0.3.6", True), self.undated(above, {"0.3.5": "older-tag"}),
+                         "the undated 0.3.6 heading names the release, not the dated 0.3.5 below it")
+        self.assertEqual(("0.3.6", True), self.undated(above, {"0.3.5": "older-tag", "0.3.6": "checkout"}))
+        self.assertEqual(("dev-candidate", True), self.undated(above, {"0.3.5": "older-tag", "0.3.6": "older-tag"}))
+        self.assertEqual(("0.3.6", True), self.undated("## [Unreleased]\n\n## [0.3.6]\n", {}),
+                         "a changelog whose only release heading has no date")
+
     def test_a_shallow_checkout_recognizes_peeled_tags_and_distinguishes_lookup_failure(self):
         missing = subprocess.CompletedProcess([], 1, "")
         tag = "refs/tags/0.3.5"
@@ -50,5 +69,5 @@ class ReleaseTargetTest(unittest.TestCase):
                 self.target("0.3.5", "older-tag", value)
         with self.assertRaisesRegex(RuntimeError, "must follow its baseline"):
             self.target("0.3.2", "older-tag", "0.3.2")
-        with self.assertRaisesRegex(RuntimeError, "no dated"):
+        with self.assertRaisesRegex(RuntimeError, "release heading"):
             package.release_target("## [Unreleased]", "checkout", None)

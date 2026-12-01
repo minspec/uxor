@@ -1,6 +1,6 @@
-// Build caches across .github/workflows: a build reads (cache-from) only caches some build writes
-// (cache-to), so no workflow keeps reading a cache that nothing fills any more. A registry cache is matched by its image
-// (each workflow names it in its `cache` step) and tag; a GitHub Actions cache by its scope.
+// Build caches across .github/workflows: a build reads (cache-from) only caches some build writes (cache-to), so no
+// workflow keeps reading a cache that nothing fills any more. A registry cache is matched by its image (each workflow
+// names it in its `cache` step) and tag; a GitHub Actions cache by its scope.
 // Run: node --test tools/tests/*.test.mjs
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

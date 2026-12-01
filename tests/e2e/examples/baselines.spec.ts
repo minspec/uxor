@@ -1,10 +1,10 @@
 /*
- * Every committed screenshot belongs to a test. When a README example or app page leaves the inventory, its
+ * Every committed screenshot belongs to a test. When a README example or layout page leaves the inventory, its
  * screenshots stay behind and fail the check for that browser project.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { demoAppScreenshots, demoPages, examples, recipes, root, viewports } from '../inventory';
+import { examples, layoutScreenshotPages, layoutScreenshots, recipes, root, viewports } from '../inventory';
 import { expect, test, themes } from './fixtures';
 
 /** The files of a directory relative to the repository root. */
@@ -41,9 +41,9 @@ test('every screenshot in <recipe>/tests/screenshots has a test', { tag: '@scree
     expect(committed.filter((name) => !expected.has(name)), 'screenshots no test compares').toEqual([]);
 });
 
-test('every example app screenshot has a page test', { tag: ['@screenshot', '@demo-app'] }, () => {
-    const expected = new Set(Object.keys(demoPages).flatMap((name) => Object.keys(viewports).map((viewport) => `${name}-${viewport}.png`)));
-    const committed = files(...demoAppScreenshots).filter((file) => file.endsWith('.png'));
+test('every layout screenshot has a page test', { tag: '@screenshot' }, () => {
+    const expected = new Set(Object.keys(layoutScreenshotPages).flatMap((name) => Object.keys(viewports).map((viewport) => `${name}-${viewport}.png`)));
+    const committed = files(...layoutScreenshots).filter((file) => file.endsWith('.png'));
 
     expect(committed.filter((name) => !expected.has(name)), 'screenshots no test compares').toEqual([]);
 });

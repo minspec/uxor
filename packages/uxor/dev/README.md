@@ -28,7 +28,7 @@ matching `require-dev` constraint together. The installed package is a symbolic 
 `packages/uxor/dev/app/vendor/`.
 
 The consumer has no database and no direct source-path wiring to the kit's recipes. The customer workflow below
-installs recipe copies through Toolkit. Its lock installs Symfony FrameworkBundle 8.1.11
+installs recipe copies through Toolkit. Its lock installs Symfony FrameworkBundle 8.2.0
 and Symfony UX Toolkit 3.8.0. It requires PHP 8.4 or later (`config.platform.php` is 8.4.1), and the Docker
 environment runs PHP 8.5. CI's *Fresh install* job exercises the kit on Symfony 7.4 with Toolkit 3.5.1.
 
@@ -94,8 +94,8 @@ python3 "$harness" watch "$upgrade"
 ```
 
 The starting package is the commit tagged `0.3.2` with Mate 0.14. A shallow checkout fetches that exact commit.
-The candidate is the unmodified distribution from the selected commit. An upcoming release with a dated
-changelog heading uses that number, including when the tag has yet to be published. Development after a
+The candidate is the unmodified distribution from the selected commit. An upcoming release's changelog
+heading, with or without a date, gives that number, including when the tag has yet to be published. Development after a
 published release can use `dev-candidate` until the maintainer chooses the next number.
 The test verifies the before and after versions in the consumer's Composer lock and through its installed UXor CLI.
 The baseline applies through **0.9.9 inclusive**. The other install, update and removal checks continue beyond it.
@@ -198,7 +198,7 @@ consumer, separate from the kit's browser suite at the repository root. It loads
 consumer's installed UXor package.
 
 To reproduce the customer workflow check in the [Package job](../../../.github/workflows/ci.yml), run from the root
-of a disposable Ubuntu worktree with Node.js 22. The runner installs the fixture and recipes, runs the customer
+of a disposable Ubuntu worktree with Node.js 26. The runner installs the fixture and recipes, runs the customer
 browser suite, then removes the fixture's dev dependencies and checks that `/customers` still renders in production.
 
 ```sh

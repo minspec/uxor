@@ -791,3 +791,63 @@ test('a valid report with a global error and no failed test does not claim a bro
     const failure = JSON.parse(readFileSync(join(fx.dir, 'playwright-results/release-failure.json'), 'utf8'));
     assert.deepEqual(failure, { category: 'Playwright run failure (no failed test reported)', step: 'Playwright (release checks)' });
 });
+
+test("the release pull request plans its own number on its merge commit, after What to check's checkout", (t) => {
+    const job = steps('changed');
+    const checkout = job.findIndex((step) => step.uses?.startsWith('actions/checkout@'));
+    const rehearsal = job.findIndex((step) => /tools\/release-plan\.sh\b[^\n]*--expect\b/.test(step.run ?? ''));
+    assert.ok(checkout >= 0, 'What to check checks out the pull request');
+    assert.ok(rehearsal >= 0, "What to check runs tools/release-plan.sh --expect on the pull request's merge commit");
+    assert.ok(rehearsal > checkout, 'the plan runs after the checkout it reads');
+    const step = job[rehearsal];
+    assert.doesNotMatch(step.run, /\$\{\{/, 'the script reads GitHub values from its environment, not from expressions');
+
+    const merge = 'c0ffee'.repeat(6) + 'c0ff';
+    const github = (event, headRef) => ({
+        event_name: event, head_ref: headRef, sha: merge, event: { pull_request: { head: { ref: headRef } } },
+    });
+    for (const event of ['push', 'schedule', 'workflow_dispatch']) {
+        assert.equal(holds(step.if, { github: github(event, '') }), false, `the plan expects no number on ${event}`);
+    }
+    // The step's own script with the planner stubbed: the stub answers as the planner would, a row and a notes file.
+    const planner = String.raw`printf '%s\n' "$*" >> "$PLAN_CALLS"
+version= ref= notes=
+while [ $# -gt 0 ]; do
+    case "$1" in --expect) version=$2; shift ;; --ref) ref=$2; shift ;; --notes-dir) notes=$2; shift ;; esac
+    shift
+done
+if [ -n "$notes" ] && [ -n "$version" ]; then mkdir -p "$notes" && echo '- notes' > "$notes/$version.md"; fi
+[ -z "$version" ] || echo "$version $ref untagged"`;
+    const plan = (headRef) => {
+        const fx = scratch(t);
+        mkdirSync(join(fx.dir, 'tools'));
+        writeFileSync(join(fx.dir, 'tools/release-plan.sh'), `#!/usr/bin/env bash\n${planner}\n`);
+        chmodSync(join(fx.dir, 'tools/release-plan.sh'), 0o755);
+        const calls = join(fx.temp, 'plan-calls');
+        const context = { github: github('pull_request', headRef) };
+        if (!holds(step.if, context)) return { ran: false, calls: '' };
+        const env = Object.fromEntries(Object.entries(step.env).map(([name, value]) =>
+            [name, /^\$\{\{.*\}\}$/.test(value) ? String(expressionValue(value, context)) : value]));
+        const run = shell(step.run, fx, {
+            ...env, GITHUB_SHA: merge, GITHUB_HEAD_REF: headRef, GITHUB_EVENT_NAME: 'pull_request', PLAN_CALLS: calls,
+        });
+        assert.equal(run.status, 0, `the step for ${headRef}: ${run.stdout}${run.stderr}`);
+        return { ran: true, calls: existsSync(calls) ? readFileSync(calls, 'utf8') : '' };
+    };
+
+    for (const version of ['0.3.6', '1.2.3']) {
+        const release = plan(`release/${version}`);
+        assert.ok(release.ran, `the step runs on the pull request of release/${version}`);
+        const expecting = release.calls.split('\n').filter((line) => /(^|\s)--expect(\s|=)/.test(line));
+        assert.equal(expecting.length > 0, true, `the planner is run with --expect: ${release.calls}`);
+        for (const line of expecting) {
+            const number = new RegExp(`(^|\\s)--expect(\\s|=)${version.replaceAll('.', '\\.')}(\\s|$)`);
+            assert.match(line, number, `the number is release/${version}'s: ${line}`);
+            assert.match(line, new RegExp(`(^|\\s)--ref(\\s|=)${merge}(\\s|$)`), `the ref is the merge commit: ${line}`);
+        }
+    }
+    for (const headRef of ['dev', 'feature/release-notes']) {
+        const other = plan(headRef);
+        assert.doesNotMatch(other.calls, /--expect/, `no number is expected for ${headRef}`);
+    }
+});

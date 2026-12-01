@@ -7,6 +7,7 @@ import subprocess
 import sys
 import time
 import unittest
+from unittest.mock import patch
 
 
 HARNESS = Path(__file__).resolve().parents[1] / "lifecycle-tmux.py"
@@ -30,7 +31,7 @@ def in_upgrade_window(receipt):
         # This identity means development following the archived checkout's latest numbered heading.
         changelog = subprocess.check_output(["git", "show", f"{receipt['revision']}:CHANGELOG.md"],
                                            cwd=HARNESS.parents[3], text=True, timeout=15)
-        heading = re.search(r"^## \[(\d+\.\d+\.\d+)\] - \d{4}-\d{2}-\d{2}$", changelog, re.MULTILINE)
+        heading = re.search(r"^## \[(\d+\.\d+\.\d+)\](?: - \d{4}-\d{2}-\d{2})?$", changelog, re.MULTILINE)
         if not heading:
             raise ValueError("Cannot determine the historical upgrade window of the pinned development checkout")
         return tuple(map(int, heading[1].split("."))) < (0, 9, 9)
@@ -132,6 +133,28 @@ class ObserverContractTest(unittest.TestCase):
             with self.subTest(version=version), self.assertRaisesRegex(ValueError, "contradict"):
                 verify(receipt | {"target_version": version}, observed)
         verify(receipt | {"target_version": "0.10.0"}, observed)
+
+
+class UpgradeWindowTest(unittest.TestCase):
+    """A development identity's window comes from the pinned checkout's newest release heading, dated or not: the
+    release commit writes "## [X.Y.Z]", and the date is the tag's and the GitHub Release's."""
+
+    def window(self, changelog):
+        receipt = {"target_version": "dev-candidate", "revision": "pinned"}
+        with patch.object(subprocess, "check_output", return_value=changelog):
+            try:
+                return in_upgrade_window(receipt)
+            except ValueError as error:
+                self.fail(f"an undated release heading is not read as the checkout's number: {error}")
+
+    def test_an_undated_heading_is_the_development_checkouts_number(self):
+        self.assertFalse(self.window("## [Unreleased]\n\n## [1.0.0]\n\n- A change\n\n## [0.3.5] - 2026-11-24\n"),
+                         "the undated 1.0.0 heading is the checkout's number, beyond the window; not the dated 0.3.5 below it")
+        self.assertTrue(self.window("## [Unreleased]\n\n## [0.3.6]\n"), "an undated 0.3.6 alone is within the window")
+
+    def test_dated_headings_stay_valid(self):
+        self.assertFalse(self.window("## [1.0.0] - 2026-12-01\n\n## [0.3.5] - 2026-11-24\n"))
+        self.assertTrue(self.window("## [0.3.6] - 2026-11-30\n"))
 
 
 @unittest.skipUnless(os.environ.get("UXOR_TEST_TMUX") == "1" or os.environ.get("UXOR_TEST_LIVE_CONSUMER") == "1",

@@ -50,6 +50,7 @@ test('actual metadata steps capture redacted logs and failed attempts without ch
         copyFileSync(checker, join(dir, 'tools/check-github-mentions.mjs'));
         mkdirSync(join(dir, '.github'), { recursive: true });
         writeFileSync(join(dir, '.github/mention-allowlist'), '');
+        writeFileSync(join(dir, '.github/ai-credits'), ''); // the AI list the workflow names: empty, so it refuses nothing
         mkdirSync(join(dir, 'bin'));
         const git = join(dir, 'bin/git');
         writeFileSync(git, '#!/bin/sh\ncase "$1" in\n  rev-list) printf "abc123\\n" ;;\n  log) printf "%s\\n" "$COMMIT_MESSAGE" ;;\n  *) exit 64 ;;\nesac\n');
@@ -100,6 +101,7 @@ test('release commit exemptions require verified merged dependency-update eviden
     copyFileSync(checker, join(dir, 'tools/check-github-mentions.mjs'));
     mkdirSync(join(dir, '.github'));
     writeFileSync(join(dir, '.github/mention-allowlist'), '');
+    writeFileSync(join(dir, '.github/ai-credits'), ''); // the AI list the workflow names: empty, so it refuses nothing
     mkdirSync(join(dir, 'bin'));
     const executable = (name, source) => {
         const file = join(dir, 'bin', name);

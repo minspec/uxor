@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect, trackGlobalListeners, turboVisitDone, markDocument } from './fixtures';
-import { back, forward, reloadFrames, sendStream, shown } from './transitions';
+import { back, forward, reloadFrames, sendStream, shown, turboOperation } from './transitions';
 
 /*
  * A tooltip is shown only while its trigger is hovered or focused. Turbo copies the page as it is when it is left,
@@ -70,7 +70,7 @@ test('a tooltip shown while a frame visit adds a history entry is hidden after B
     await nextStep.focus();
     await expect(tooltip(page, 'Delete the draft')).toBeVisible();
     await expect(tooltip(page, 'Adds a history entry')).toBeVisible();
-    await page.keyboard.press('Enter');
+    await turboOperation(page, { frame: 'history-steps', url: '/lab/tooltip-turbo?step=1' }, () => page.keyboard.press('Enter'));
     await expect(page.getByTestId('history-step')).toHaveText('1');
     await expect.poll(() => new URL(page.url()).searchParams.get('step')).toBe('1');
     // the pointer did not move: the tooltip it hovers stays

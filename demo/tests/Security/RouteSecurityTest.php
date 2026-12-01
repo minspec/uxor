@@ -2,9 +2,9 @@
 
 namespace App\Tests\Security;
 
-use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
-final class RouteSecurityTest extends KernelTestCase
+final class RouteSecurityTest extends WebTestCase
 {
     private const CATEGORIES = ['public-read', 'public-reference', 'trusted-code-preview', 'development-only'];
     private const CSRF = ['symfony-form', 'firewall-form', 'firewall-logout'];
@@ -43,5 +43,13 @@ final class RouteSecurityTest extends KernelTestCase
         self::assertContains('public-reference', $found);
         self::assertContains('trusted-code-preview', $found);
         self::assertContains('development-only', $found);
+    }
+
+    public function testTheHomePageRedirectsToTheLabIndex(): void
+    {
+        $client = static::createClient();
+        $client->request('GET', '/');
+
+        self::assertResponseRedirects('/lab');
     }
 }

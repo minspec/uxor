@@ -1,6 +1,5 @@
 symfonycasts_tailwind:
-    # TailwindBundle downloads this standalone compiler. app:build-styles builds both inputs.
+    # TailwindBundle downloads this standalone compiler. app:build-styles builds the one input.
     binary_version: 'v4.3.5'
     input_css:
         - '%kernel.project_dir%/assets/styles/toolkit-fixtures.css'
-        - '%kernel.project_dir%/assets/styles/demo-app.css'
