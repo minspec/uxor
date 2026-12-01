@@ -193,14 +193,15 @@ for (const motion of ['reduce', 'no-preference'] as const) {
  * is seen as the transition itself (getAnimations): it must have finished when the dialog closes, and no frame may show
  * it running on a closed dialog. Its events are not the check: a fade out shorter than a frame has its transitionrun
  * and transitionend dispatched together after the close, whatever the order in which it ran.
- * Engines differ in what they run on a ::backdrop: Chromium both fades; WebKit the fade in (its events name no pseudo-
- * element, and the controller waits only for a transition it knows is the backdrop's, so it closes at once); Firefox
- * neither, so its backdrop comes and goes at once, as before.
+ * Engines differ in what they run on a ::backdrop: Chromium and Firefox run both fades; WebKit the fade in (its events
+ * name no pseudo-element, and the controller waits only for a transition it knows is the backdrop's, so it closes at
+ * once). Firefox 159 (Playwright 1.65.1's) fades its ::backdrop as Chromium does; the Firefox of Playwright 1.58.2
+ * ran neither.
  */
 const BACKDROP_FADES: Record<string, { in: boolean; out: boolean }> = {
     chromium: { in: true, out: true },
     webkit: { in: true, out: false },
-    firefox: { in: false, out: false },
+    firefox: { in: true, out: true },
 };
 
 const recordBackdropTransitions = (dialog: Locator) =>
@@ -364,7 +365,8 @@ test('a modal whose backdrop runs an endless animation of its own still closes',
     await trigger.click();
     await expect(dialog).toBeVisible();
     // an app's own backdrop animation (as `backdrop:animate-pulse` would give) never finishes: the close waits for the
-    // backdrop's fade only. Firefox animates no ::backdrop (it throws here), so there it closes as it always does.
+    // backdrop's fade only. An engine that animates no ::backdrop throws here, and closes as it always does; Firefox
+    // 159 (Playwright 1.65.1's) no longer throws, and closes after its fade.
     await dialog.evaluate((element) => {
         try {
             element.animate({ opacity: [1, 0.5] }, { duration: 1000, iterations: Infinity, pseudoElement: '::backdrop' });
