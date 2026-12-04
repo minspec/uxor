@@ -1,8 +1,14 @@
-{% extends 'base.html.twig' %}
-
-{% block title %}{{ block('page_title') }} · Quire Studio{% endblock %}
-
-{% block body %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ block('page_title') }} · Quire Studio</title>
+    <link rel="icon" href="data:,">
+    {{ importmap('app') }}
+    <link rel="stylesheet" href="{{ asset('styles/site.css') }}">
+</head>
+<body>
     <div class="min-h-screen bg-neutral-primary text-body">
         <header class="border-b border-default">
             <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-5">
@@ -23,4 +29,5 @@
             </div>
         </main>
     </div>
-{% endblock %}
+</body>
+</html>

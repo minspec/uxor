@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
-# Fast Track source revision: @FASTTRACK_COMMIT@
 set -euo pipefail
+
+distribution_url=@FASTTRACK_BASE_URL@
+website_sha256=@FASTTRACK_WEBSITE_SHA256@
+revision=@FASTTRACK_COMMIT@
+upstream=138993880ccc17bc49d8ea74a0d3449c00465128
+upstream_sha256=0f531701ae60f765881e0c3cfcadeb6c6fd93bbc753e8ab58d635c19ff789e7c
 
 usage() {
     echo 'Usage: bash -s -- PROJECT [--template website]' >&2
@@ -12,27 +17,193 @@ fail() {
     exit 1
 }
 
-main() {
-    [[ $# == 1 || $# == 3 ]] || usage
-    local project=$1
-    [[ -n $project && $project != -* ]] || usage
-    if [[ $# == 3 ]]; then
-        [[ $2 == --template ]] || usage
-        [[ $3 == website ]] || fail "Unknown template '$3'. Choose website or omit --template."
-    fi
-
-    while [[ $project == */ && $project != / ]]; do project=${project%/}; done
-    case "${project##*/}" in ''|.|..) fail "Expected a project directory name." ;; esac
+check_destination() {
     [[ ! -L $project ]] || fail "Destination is a symbolic link: $project"
     if [[ -e $project ]]; then
         [[ -d $project ]] || fail "Destination is not a directory: $project"
         [[ -r $project && -x $project ]] || fail "Cannot inspect destination: $project"
+        local entry
         shopt -s nullglob dotglob
-        local entries=("$project"/*)
-        [[ ${#entries[@]} == 0 ]] || fail "Destination is not empty: $project"
+        for entry in "$project"/*; do fail "Destination is not empty: $project"; done
     fi
-
-    fail "Application setup is not yet available."
 }
 
-main "$@"
+fetch() {
+    local url=$1 destination=$2 expected=$3 digest
+    case $url in
+        http://*) curl -q -fgsS --proto '=http' --proto-redir '=https' --output "$destination" "$url" ;;
+        *) curl -q -fgsSL --proto '=https' --proto-redir '=https' --output "$destination" "$url" ;;
+    esac
+    if command -v sha256sum >/dev/null; then
+        digest=$(sha256sum < "$destination")
+    else
+        digest=$(shasum -a 256 < "$destination")
+    fi
+    [[ ${digest%% *} == "$expected" ]] || fail "SHA-256 mismatch for $url"
+}
+
+compose() { (cd "$project" && docker compose "$@"); }
+php_exec() { compose exec -T php "$@"; }
+
+restore_ownership() {
+    # The upstream entrypoint and Composer run as root. Stay on the project's bind mount.
+    local cmd=(find /app -xdev -exec chown -h "$(id -u):$(id -g)" '{}' +)
+    php_exec "${cmd[@]}" 2>/dev/null || compose run --rm -T --no-deps --entrypoint find php "${cmd[@]:1}"
+}
+
+finish() {
+    local status=$?
+    trap - EXIT INT HUP TERM
+    if (( status != 0 && reserved )); then
+        set +e
+        if (( started )); then
+            restore_ownership
+            compose down
+        fi
+        printf 'Project: %s\nMove aside: mv -- %q %q\n' "$project" "$project" "$project.incomplete.$suffix" >&2
+        printf 'Retry: curl -fsSL %q | HTTP_PORT=%s HTTPS_PORT=%s HTTP3_PORT=%s bash -s -- %q' \
+            "$distribution_url/install.sh" "$HTTP_PORT" "$HTTPS_PORT" "$HTTP3_PORT" "$project" >&2
+        if [[ $template == website ]]; then printf ' --template website' >&2; fi
+        printf '\n' >&2
+    fi
+    rm -rf -- "$work"
+    exit "$status"
+}
+
+configure_compose() {
+    # Keep the upstream Compose files and first-start hook. Scope the project, image
+    # and published ports so other local projects can use their own bindings.
+    awk -v name="$compose_name" -v http="$HTTP_PORT" -v https="$HTTPS_PORT" -v h3="$HTTP3_PORT" '
+        NR == 1 { print; print "name: " name; next }
+        /published:/ { print "        host_ip: 127.0.0.1" }
+        { gsub(/\$\{HTTP_PORT:-80\}/, http); gsub(/\$\{HTTPS_PORT:-443\}/, https); gsub(/\$\{HTTP3_PORT:-443\}/, h3); print }
+    ' "$project/compose.yaml" > "$work/compose.yaml"
+    mv -- "$work/compose.yaml" "$project/compose.yaml"
+    awk -v name="$compose_name" -v cpus="${FASTTRACK_CPUS:-}" '
+        /image: .*app-php-dev/ { print "    image: " name "-php-dev"; next }
+        /^  php:/ { print; if (cpus != "") print "    cpus: " cpus; next }
+        /XDEBUG_MODE:/ { print "      XDEBUG_MODE: \"off\""; next }
+        { print }
+    ' "$project/compose.override.yaml" > "$work/override.yaml"
+    mv -- "$work/override.yaml" "$project/compose.override.yaml"
+}
+
+handoff() {
+    printf 'Project: %s\nURL: %s\n' "$project" "$url"
+    if [[ $template == website ]]; then
+        printf 'Edit: templates/site/home.html.twig\nTheme: assets/styles/site.css (--color-brand)\n'
+    else
+        printf 'Edit: src/Controller/HelloController.php\n'
+        cat <<'CONTROLLER'
+Create this file to add your first route:
+<?php
+namespace App\Controller;
+
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
+
+final class HelloController
+{
+    #[Route('/hello', name: 'app_hello')]
+    public function __invoke(): Response
+    {
+        return new Response('Hello from my project');
+    }
+}
+CONTROLLER
+        printf 'Open: %shello\n' "$url"
+    fi
+    printf 'Stop: cd %q && docker compose stop\nStart: cd %q && docker compose start\n' "$project" "$project"
+    printf 'Mate: cd %q && docker compose exec php vendor/bin/mate tools:call uxor_catalog --query=kbd --format=json\n' "$project"
+    printf 'Local CA: cd %q && docker compose cp php:/data/caddy/pki/authorities/local/root.crt ./root.crt\n' "$project"
+    printf 'Trust that public certificate in your browser if it prompts about local HTTPS.\n'
+    printf 'Installer revision: %s\nSymfony Docker revision: %s\nUXor package: 0.3.6\n' "$revision" "$upstream"
+}
+
+main() {
+    [[ $# == 1 || $# == 3 ]] || usage
+    project=$1
+    template=blank
+    [[ -n $project && $project != -* ]] || usage
+    if [[ $# == 3 ]]; then
+        [[ $2 == --template ]] || usage
+        [[ $3 == website ]] || fail "Unknown template '$3'. Choose website or omit --template."
+        template=website
+    fi
+
+    while [[ $project == */ && $project != / ]]; do project=${project%/}; done
+    case "${project##*/}" in ''|.|..) fail "Expected a project directory name." ;; esac
+    local parent
+    parent=$(cd -P -- "$(dirname -- "$project")" && pwd) || fail "Cannot reach parent directory of $project"
+    project="${parent%/}/${project##*/}"
+    check_destination
+
+    HTTP_PORT=${HTTP_PORT:-8080}
+    HTTPS_PORT=${HTTPS_PORT:-8443}
+    HTTP3_PORT=${HTTP3_PORT:-$HTTPS_PORT}
+    local port
+    for port in "$HTTP_PORT" "$HTTPS_PORT" "$HTTP3_PORT"; do
+        [[ $port =~ ^[1-9][0-9]{0,4}$ ]] && (( port <= 65535 )) || fail "Invalid published port: $port"
+    done
+    [[ $HTTP_PORT != "$HTTPS_PORT" ]] || fail 'HTTP_PORT and HTTPS_PORT require different TCP ports.'
+    if [[ -n ${FASTTRACK_CPUS:-} ]]; then
+        [[ $FASTTRACK_CPUS =~ ^[1-9][0-9]*$ ]] || fail 'FASTTRACK_CPUS requires a positive whole number.'
+    fi
+    [[ $revision =~ ^[a-f0-9]{40}$ ]] || fail 'Use the install.sh built for a release or candidate.'
+    docker compose version >/dev/null || fail 'Install Docker with the Compose plugin.'
+    docker info --format '{{.ServerVersion}}' >/dev/null || fail 'Start Docker before running Fast Track.'
+
+    work=$(mktemp -d "${TMPDIR:-/tmp}/uxor-fasttrack.XXXXXXXX")
+    suffix=${work##*.}
+    reserved=0
+    started=0
+    trap finish EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' HUP TERM
+
+    fetch "https://codeload.github.com/dunglas/symfony-docker/tar.gz/$upstream" "$work/symfony.tar.gz" "$upstream_sha256"
+    if [[ $template == website ]]; then
+        fetch "$distribution_url/website.tar.gz" "$work/website.tar.gz" "$website_sha256"
+        mkdir "$work/website"
+        tar -xzf "$work/website.tar.gz" -C "$work/website"
+    fi
+
+    check_destination
+    if [[ ! -d $project ]]; then mkdir -- "$project"; fi
+    mkdir -- "$project/.fasttrack-installing" || fail "Cannot reserve destination: $project"
+    reserved=1
+    tar -xzf "$work/symfony.tar.gz" --strip-components=1 -C "$project"
+    compose_name="fasttrack-$(printf '%s' "$suffix" | tr '[:upper:]' '[:lower:]')"
+    unset COMPOSE_FILE COMPOSE_PROJECT_NAME
+    configure_compose
+    compose build php
+    started=1
+    compose up --wait --wait-timeout 600
+
+    php_exec composer config minimum-stability beta
+    php_exec composer config prefer-stable true
+    php_exec composer config allow-plugins.xormania/uxor true
+    php_exec composer config allow-plugins.symfony/ai-mate-composer-plugin true
+    php_exec composer config extra.symfony.allow-contrib true
+    php_exec composer require --dev --no-interaction 'xormania/uxor:0.3.6'
+    php_exec vendor/bin/mate tools:call uxor_catalog --query=kbd --format=json
+
+    if [[ $template == website ]]; then
+        tar -C "$work/website" -cf - assets config templates | php_exec tar -xf -
+        php_exec bash -s < "$work/website/install.sh"
+    fi
+
+    restore_ownership
+    compose restart php
+    compose up --wait --wait-timeout 300
+    compose cp php:/data/caddy/pki/authorities/local/root.crt "$work/root.crt"
+    url="https://localhost:$HTTPS_PORT/"
+    local status
+    status=$(curl -q -sS --noproxy '*' --cacert "$work/root.crt" --retry 8 --retry-connrefused \
+        --max-time 20 --output /dev/null --write-out '%{http_code}' "$url")
+    [[ $status == 200 || ( $template == blank && $status == 404 ) ]] || fail "Received HTTP $status from $url"
+    rmdir "$project/.fasttrack-installing"
+    handoff
+}
+
+main "$@" </dev/null

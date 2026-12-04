@@ -1,0 +1,10 @@
+/* Shared palette for the navigation, buttons and pages. */
+:root {
+    --color-brand: #77412d;
+    --color-brand-strong: #592e1f;
+    --color-brand-medium: #99644c;
+    --color-neutral-primary: #faf7f0;
+    --color-heading: #30251e;
+    --color-body: #51453d;
+    --color-default: #d7cfc1;
+}
