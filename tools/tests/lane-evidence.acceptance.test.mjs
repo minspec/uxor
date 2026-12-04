@@ -38,8 +38,8 @@ const chromiumJobs = (count) => Array.from({ length: count }, (_, i) => toolkitC
 
 // ci.yml's job names, per lane
 const LANE_JOBS = {
-    'fasttrack-blank': ['Fasttrack blank'],
-    'fasttrack-website': ['Fasttrack website'],
+    'fasttrack-blank': ['Fast Track blank'],
+    'fasttrack-website': ['Fast Track website'],
     php: ['Kit PHP'],
     'static-site': ['Static site'],
     'runtime-export': ['Runtime export'],

@@ -1057,6 +1057,14 @@ test("ci.yml runs each lane on the plan's decision, from one browser job whose m
     for (const id of ['php', 'prod-image', 'lint-kit', 'static-site', 'runtime-export', 'fresh-install', 'package-docs', 'package', 'fasttrack-blank', 'fasttrack-website']) {
         assert.ok(job(id).if.includes(`needs.changes.outputs.${id} == 'run'`), `${id}: ${job(id).if}`);
     }
+    for (const [lane, label, projects] of [
+        ['fasttrack-blank', 'Fast Track blank', ['fasttrack-blank']],
+        ['fasttrack-website', 'Fast Track website', ['fasttrack-website', 'fasttrack-recovery']],
+    ]) {
+        assert.equal(job(lane).name, label);
+        const flags = job(lane).text.match(/^ +FASTTRACK_PROJECTS: (.+)$/m)?.[1].split(/\s+/);
+        assert.deepEqual(flags, projects.map(name => '--project=' + name), lane);
+    }
     // Contrast and Workflows are steps of Quick checks, on the same outputs (its own test)
     assert.equal(job('php').name, rules.php.name);
     assert.equal(job('prod-image').name, rules['prod-image'].name);

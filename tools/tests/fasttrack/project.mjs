@@ -52,7 +52,9 @@ export const test = base.extend({
             const edit = field('Edit');
             expect(field('Stop')).toContain('docker compose stop');
             expect(field('Start')).toContain('docker compose start');
-            await use({ directory, compose, url: url.href, edit });
+            const revision = field('Installer revision');
+            expect(revision).toMatch(/^[a-f0-9]{40}$/);
+            await use({ directory, compose, url: url.href, edit, revision });
         } finally {
             if (['compose.yaml', 'compose.yml', 'docker-compose.yaml', 'docker-compose.yml']
                 .some(file => existsSync(join(directory, file)))) {

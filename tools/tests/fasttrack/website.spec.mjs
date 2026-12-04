@@ -17,5 +17,11 @@ test('Visitors can follow, directly open, reload and return home from every webs
 });
 
 test('Host edits to two pages and a theme role stay visible after a stop and start', async ({ page, app }) => {
-    await editWebsite(page, app);
+    const info = test.info();
+    await editWebsite(page, app, async name => {
+        const label = `${name}-edited-${app.revision}`;
+        const path = info.outputPath(label + '.png');
+        await page.screenshot({ path });
+        await info.attach(label, { path, contentType: 'image/png' });
+    });
 });

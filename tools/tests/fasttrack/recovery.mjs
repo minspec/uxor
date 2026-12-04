@@ -54,11 +54,11 @@ exec "$REAL_DOCKER" "$@"
 
     // Interpret only the two documented actions, as data. All filesystem
     // operations stay inside the temporary consumer parent.
-    const move = output.split('\n').find(line => /\bmv\s/.test(line));
-    const retry = output.split('\n').find(line => /\bcurl\s+-fsSL\b/.test(line) && line.includes('bash'));
+    const move = output.match(/^Move aside:[ \t]+(mv\s+.+)$/m)?.[1];
+    const retry = output.match(/^Retry:[ \t]+(curl\s+.+)$/m)?.[1];
     expect(move, 'Recovery shows where to move the partial project').toBeTruthy();
     expect(retry, 'Recovery prints a concrete command to retry the original installation').toBeTruthy();
-    const moves = await shellWords(move.slice(move.search(/\bmv\s/)));
+    const moves = await shellWords(move);
     const [from, to, ...extra] = moves.slice(1).filter(token => token !== '--');
     expect(extra).toEqual([]);
     expect(resolve(parent, from)).toBe(directory);
@@ -66,7 +66,7 @@ exec "$REAL_DOCKER" "$@"
     expect(dirname(backup)).toBe(parent);
     expect(basename(backup)).not.toBe(name);
 
-    const tokens = await shellWords(retry.slice(retry.search(/\bcurl\s/)));
+    const tokens = await shellWords(retry);
     expect(tokens.slice(0, 4)).toEqual(['curl', '-fsSL', installer, '|']);
     const bash = tokens.indexOf('bash');
     const assignments = tokens.slice(4, bash);

@@ -14,26 +14,19 @@ async function editHeading(page, app, path, template) {
     expect(source, `The host template contains the visitor's heading at ${path}`).toContain(original);
     const changed = `Owner edit ${randomUUID()}`;
     await writeFile(filename, source.replaceAll(original, changed));
-    expect((await page.reload()).status()).toBe(200);
-    await expect(heading).toHaveText(changed);
+    await expect.poll(async () => {
+        const response = await page.reload();
+        return response.status() === 200 && await heading.count() === 1
+            ? (await heading.innerText()).trim() : `HTTP ${response.status()}, no unique heading`;
+    }, { message: `Reloading ${path} shows the owner's exact edit`, timeout: 30_000 }).toBe(changed);
     return changed;
 }
 
-async function visibleBrandPaint(page, rgb) {
-    return page.getByRole('main').evaluate((main, rgb) => {
-        return [main, ...main.querySelectorAll('*')].some(element => {
-            if (!element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
-            const { width, height } = element.getBoundingClientRect();
-            if (!width || !height) return false;
-            const style = getComputedStyle(element);
-            return style.backgroundColor === rgb
-                || (style.color === rgb && [...element.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim()))
-                || (style.borderTopColor === rgb && parseFloat(style.borderTopWidth) > 0);
-        });
-    }, rgb);
+function activeLink(page, name) {
+    return page.getByRole('navigation').getByRole('link', { name, exact: true }).and(page.locator('[aria-current="page"]'));
 }
 
-export async function editWebsite(page, app) {
+export async function editWebsite(page, app, capture = async () => {}) {
     expect(app.edit, 'Handoff directs the owner to the home template').toContain('templates/site/home.html.twig');
     const home = await editHeading(page, app, '/', 'home.html.twig');
     const interior = await editHeading(page, app, '/about', 'about.html.twig');
@@ -43,29 +36,29 @@ export async function editWebsite(page, app) {
     expect(source, 'Host stylesheet defines the brand role').toMatch(role);
     const paint = 'rgb(17, 129, 83)';
     await page.goto(app.url);
-    expect(await visibleBrandPaint(page, paint), 'Paint is distinct before the edit').toBe(false);
+    await expect(activeLink(page, 'Home')).toBeVisible();
+    await expect(activeLink(page, 'Home')).not.toHaveCSS('background-color', paint);
     await writeFile(css, source.replace(role, `$1${paint}`));
-    await app.compose('exec', '-T', 'php', 'php', 'bin/console', 'tailwind:build');
-    await page.reload();
-    await expect.poll(() => visibleBrandPaint(page, paint), {
-        message: 'The edited brand role paints visible page content',
-    }).toBe(true);
+    const edited = [['Home', '/', home], ['About', '/about', interior]];
+    async function checkEditedPages(phase) {
+        for (const [name, path, title] of edited) {
+            await expect(async () => {
+                expect((await page.goto(new URL(path, app.url).href, { timeout: 5000 })).status()).toBe(200);
+                await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible({ timeout: 1000 });
+                const link = activeLink(page, name);
+                await expect(link).toBeVisible({ timeout: 1000 });
+                await expect(link).toHaveCSS('background-color', paint, { timeout: 1000 });
+            }).toPass({ timeout: phase === 'after-restart' ? 90_000 : 30_000 });
+            if (phase === 'after-restart') await capture(name.toLowerCase());
+        }
+    }
+    await checkEditedPages('after-edit');
 
     await app.compose('stop');
-    let connected = true;
-    try {
-        await page.request.get(app.url, { timeout: 5000 });
-    } catch (error) {
-        if (!/ECONNREFUSED|ECONNRESET|socket hang up|connection (?:refused|reset)/i.test(error.message)) throw error;
-        connected = false;
-    }
-    expect(connected, 'Stop takes the generated site offline').toBe(false);
+    expect((await app.compose('ps', '-q', '--status', 'running')).trim(), 'Stop halts the project services').toBe('');
+    // A direct client and a proxied Chromium connection report transport failures differently.
+    // Any HTTP response, including a proxy error page, would resolve this request and fail the check.
+    await expect(page.request.get(app.url, { timeout: 5000 })).rejects.toThrow();
     await app.compose('start');
-    await expect(async () => {
-        expect((await page.goto(app.url, { timeout: 5000 })).status()).toBe(200);
-        await expect(page.getByRole('heading', { name: home, exact: true })).toBeVisible();
-    }).toPass({ timeout: 90_000 });
-    expect(await visibleBrandPaint(page, paint), 'Restart preserves the visible brand edit').toBe(true);
-    expect((await page.goto(new URL('/about', app.url).href)).status()).toBe(200);
-    await expect(page.getByRole('heading', { name: interior, exact: true })).toBeVisible();
+    await checkEditedPages('after-restart');
 }
