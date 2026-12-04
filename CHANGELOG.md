@@ -13,7 +13,8 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 ### Added
 
 - [Fast Track](fasttrack/README.md) creates a local Symfony Docker project with UXor and Mate. Start blank
-  or choose an editable four-page website with a shared theme. The installer checks directory ownership and
+  or choose `xormania/website`, an editable Composer project with Home, About, Help and Contact,
+  a light/dark switch and production dependencies recorded in its lock file. The installer checks directory ownership and
   permissions before setup and creates new project directories with private permissions.
 
 ## [0.3.6]

@@ -2,6 +2,16 @@
 
 {% block page_title %}About{% endblock %}
 {% block content %}
-    <p>Quire Studio is an independent editorial design practice. We work with editors, artists and curators, often from the first stack of loose pages.</p>
-    <p>Each project begins with a paper dummy. It gives everyone a way to try different sequences, read the text at its printed size and feel how the finished book will open.</p>
+    <header class="page-intro">
+        <h1>About the studio</h1>
+        <p>Quire Studio is an independent editorial design practice for people who make books.</p>
+    </header>
+    <section class="spread">
+        <h2>Designing on paper</h2>
+        <div class="body-copy">
+            <p>We work with editors, artists and curators, often from the first stack of loose pages. We lay out a sample chapter and make a paper dummy so everyone can read the type at its printed size and feel how the book opens.</p>
+            <p>Once the sequence is settled, we prepare the layouts, compare paper and binding options with the printer, and review the proofs together.</p>
+            <a class="text-link" href="{{ path('site_contact') }}">Discuss a publication</a>
+        </div>
+    </section>
 {% endblock %}

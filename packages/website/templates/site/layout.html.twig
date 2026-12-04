@@ -5,29 +5,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ block('page_title') }} · Quire Studio</title>
     <link rel="icon" href="data:,">
+    <script src="{{ asset('theme-init.js') }}"></script>
     {{ importmap('app') }}
     <link rel="stylesheet" href="{{ asset('styles/site.css') }}">
 </head>
 <body>
-    <div class="min-h-screen bg-neutral-primary text-body">
-        <header class="border-b border-default">
-            <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-5">
-                <a class="font-serif text-2xl font-bold text-heading" href="{{ path('site_home') }}">Quire Studio</a>
-                <nav aria-label="Main navigation" class="flex flex-wrap items-center gap-1">
-                    {% for route, label in {site_home: 'Home', site_services: 'Services', site_about: 'About', site_contact: 'Contact'} %}
-                        <a href="{{ path(route) }}"
-                           {% if route == app.current_route %}aria-current="page"{% endif %}
-                           class="rounded-base px-3 py-2 text-sm font-medium hover:underline aria-[current=page]:bg-brand aria-[current=page]:text-fg-on-brand">{{ label }}</a>
-                    {% endfor %}
-                </nav>
-            </div>
-        </header>
-        <main class="mx-auto max-w-5xl px-6 py-14 sm:py-24">
-            <h1 class="max-w-3xl font-serif text-5xl leading-tight text-heading sm:text-7xl">{% block heading %}{{ block('page_title') }}{% endblock %}</h1>
-            <div class="mt-8 max-w-2xl space-y-6 text-lg leading-relaxed">
-                {% block content %}{% endblock %}
-            </div>
-        </main>
-    </div>
+    <a class="skip-link" href="#content">Skip to content</a>
+    <header class="masthead">
+        <a class="wordmark" href="{{ path('site_home') }}">Quire Studio</a>
+        <nav aria-label="Main navigation">
+            {% for route, label in {site_home: 'Home', site_about: 'About', site_help: 'Help', site_contact: 'Contact'} %}
+                <a href="{{ path(route) }}" {% if route == app.current_route %}aria-current="page"{% endif %}>{{ label }}</a>
+            {% endfor %}
+        </nav>
+        <twig:ThemeToggle />
+    </header>
+    <main id="content" tabindex="-1">
+        {% block content %}{% endblock %}
+    </main>
 </body>
 </html>

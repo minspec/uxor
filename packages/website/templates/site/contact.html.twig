@@ -2,6 +2,20 @@
 
 {% block page_title %}Contact{% endblock %}
 {% block content %}
-    <p>Tell us what you are making, when you hope to publish and how many copies you have in mind.</p>
-    <twig:Button as="a" href="mailto:studio@example.com">Email studio@example.com</twig:Button>
+    <header class="page-intro">
+        <h1>Contact the studio</h1>
+        <p>Tell us what you are making, when you hope to publish and how many copies you have in mind.</p>
+    </header>
+    <section class="spread">
+        <h2>Project enquiries</h2>
+        <div class="body-copy">
+            {# Replace the sample address with the studio's own inbox before publishing. #}
+            {% set studio_email = 'studio@example.com' %}
+            <address>
+                <span class="address-label">Sample studio email</span>
+                <a class="email-link" href="mailto:{{ studio_email }}">{{ studio_email }}</a>
+            </address>
+            <a class="text-link" href="{{ path('site_help') }}">Get help preparing your brief</a>
+        </div>
+    </section>
 {% endblock %}

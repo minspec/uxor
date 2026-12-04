@@ -92,6 +92,30 @@ fetch() {
 compose() { (cd "$project" && docker compose -p "$compose_name" -f compose.yaml -f compose.override.yaml "$@"); }
 php_exec() { compose exec -T php "$@"; }
 
+copy_website_project() (
+    local source name
+    shopt -s dotglob
+    # Copy entries individually so the destination and its ownership marker keep
+    # their metadata. Only the upstream empty Composer manifest is replaced.
+    [[ $(< "$project/composer.json") == '{}' ]] || fail 'Expected the empty Symfony Docker composer.json.'
+    for source in "$work/website"/*; do
+        name=${source##*/}
+        case "$name" in
+            LICENSE|NOTICE) continue ;;
+            composer.json) ;;
+            README.md|.editorconfig|.gitattributes)
+                [[ ! -e $project/$name && ! -L $project/$name ]] || continue
+                ;;
+            *)
+                [[ ! -e $project/$name && ! -L $project/$name ]] || fail "Website file conflicts with Symfony Docker: $name"
+                ;;
+        esac
+        cp -R -- "$source" "$project/$name"
+    done
+    mkdir -p -- "$project/licenses/uxor"
+    cp -- "$work/website/LICENSE" "$work/website/NOTICE" "$project/licenses/uxor/"
+)
+
 restore_ownership() {
     # A rootless or remapped daemon can see different IDs than the host. Read
     # the owner of the host-created marker from inside the project mount.
@@ -245,6 +269,8 @@ main() {
         fetch "$distribution_url/website.tar.gz" "$work/website.tar.gz" "$website_sha256"
         mkdir "$work/website"
         tar --no-same-permissions -xzf "$work/website.tar.gz" -C "$work/website"
+        [[ -s $work/website/composer.json && -s $work/website/composer.lock && -s $work/website/symfony.lock ]] ||
+            fail 'The website archive is missing its Composer manifest or lockfiles.'
     fi
 
     operation='creating the project directory'
@@ -258,6 +284,10 @@ main() {
     mkdir -- "$project/.fasttrack-installing" || fail "Cannot reserve destination: $project"
     reserved=1
     tar --no-same-permissions -xzf "$work/symfony.tar.gz" --strip-components=1 -C "$project"
+    if [[ $template == website ]]; then
+        operation='preparing the website project'
+        copy_website_project
+    fi
     compose_name="fasttrack-$(printf '%s' "$suffix" | tr '[:upper:]' '[:lower:]')"
     unset COMPOSE_FILE COMPOSE_PROJECT_NAME COMPOSE_ENV_FILES
     configure_compose
@@ -272,25 +302,35 @@ main() {
     original_owner=${BASH_REMATCH[1]}
     original_mode=${BASH_REMATCH[2]}
     started=1
+    if [[ $template == website ]]; then
+        operation='creating the private Symfony environment'
+        [[ ! -e $project/.env.local && ! -L $project/.env.local ]] || fail 'Website .env.local already exists.'
+        # The host owns the private file even if PHP fails. PHP writes directly
+        # to the bind mount so the value never passes through Docker logs.
+        (umask 077; set -C; : > "$project/.env.local")
+        compose run --rm -T --no-deps --entrypoint php php -r '
+            $line = "APP_SECRET=".bin2hex(random_bytes(32))."\n";
+            exit(file_put_contents("/app/.env.local", $line) === strlen($line) ? 0 : 1);
+        '
+    fi
     operation='starting the Symfony Docker project (docker compose up)'
     compose up --wait --wait-timeout 600
 
-    operation='installing the UXor development package'
-    php_exec composer config minimum-stability beta
-    php_exec composer config prefer-stable true
-    php_exec composer config allow-plugins.xormania/uxor true
-    php_exec composer config allow-plugins.symfony/ai-mate-composer-plugin true
-    php_exec composer config extra.symfony.allow-contrib true
-    php_exec composer require --dev --no-interaction 'xormania/uxor:0.3.6'
+    if [[ $template == blank ]]; then
+        operation='installing the UXor development package'
+        php_exec composer config minimum-stability beta
+        php_exec composer config prefer-stable true
+        php_exec composer config allow-plugins.xormania/uxor true
+        php_exec composer config allow-plugins.symfony/ai-mate-composer-plugin true
+        php_exec composer config extra.symfony.allow-contrib true
+        php_exec composer require --dev --no-interaction 'xormania/uxor:0.3.6'
+    fi
     operation='looking up kbd with Mate'
     php_exec vendor/bin/mate tools:call uxor_catalog --query=kbd --format=json
 
     if [[ $template == website ]]; then
-        operation='installing the website template'
-        tar -C "$work/website" -cf - assets config templates | php_exec tar -xf -
-        php_exec mkdir -p licenses/uxor
-        tar -C "$work/website" -cf - LICENSE NOTICE | php_exec tar -C licenses/uxor -xf -
-        php_exec bash -s < "$work/website/install.sh"
+        operation='building the website styles'
+        php_exec bash install.sh
     fi
 
     operation='restoring project file ownership'

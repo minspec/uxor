@@ -1,8 +1,20 @@
 {% extends 'site/layout.html.twig' %}
 
 {% block page_title %}Home{% endblock %}
-{% block heading %}Books built around the way they are read.{% endblock %}
 {% block content %}
-    <p>Quire Studio designs books and exhibition catalogues for small presses, galleries and independent publishers.</p>
-    <twig:Button as="a" href="{{ path('site_services') }}">Explore our services</twig:Button>
+    <div class="cover">
+        <div class="cover-copy">
+            <h1>{% block heading %}Books built around the way they are read.{% endblock %}</h1>
+            <p>Quire Studio designs books and exhibition catalogues for small presses, galleries and independent publishers.</p>
+            <twig:Button as="a" href="{{ path('site_about') }}">About the studio</twig:Button>
+        </div>
+        <img class="cover-image" src="{{ asset('images/quire-books.webp') }}" alt="Books laid out on a studio worktable." fetchpriority="high">
+    </div>
+    <section class="spread">
+        <h2>Preparing a publication?</h2>
+        <div class="body-copy">
+            <p>A manuscript, a handful of images or a folded paper dummy is enough to start a conversation.</p>
+            <a class="text-link" href="{{ path('site_help') }}">See what to include in your brief</a>
+        </div>
+    </section>
 {% endblock %}

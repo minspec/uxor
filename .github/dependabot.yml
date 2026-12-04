@@ -118,6 +118,20 @@ updates:
               patterns: ['*']
 
     - package-ecosystem: composer
+      directory: /packages/website
+      target-branch: dev
+      schedule:
+          interval: weekly
+          day: monday
+          time: '08:47'
+          timezone: UTC
+      commit-message:
+          prefix: chore
+      groups:
+          website-starter-composer:
+              patterns: ['*']
+
+    - package-ecosystem: composer
       directory: /packages/uxor/dev/app
       target-branch: dev
       schedule:

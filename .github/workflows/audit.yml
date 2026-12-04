@@ -1,8 +1,7 @@
 name: Audit
 
 # Known advisories in the npm projects (repository tests, consumer checks, the shipped browser tooling), all Composer
-# projects (the package, website, demo, consumer harness and CI analyzers) and the browser packages of the demo's and the consumer's
-# importmap.php, which no lock file lists: weekly, as advisories appear without any change
+# projects, and the browser packages selected by each application's importmap.php: weekly, as advisories appear without any change
 # here, and on every pull request that changes a lockfile or an importmap. On a pull request each audit runs only when its own files
 # changed, so an advisory in one ecosystem does not fail a pull request that only touches the other. GitHub runs the
 # schedule on the default branch, main: that run only starts the audit on dev (the Start on dev job), so an advisory
@@ -22,6 +21,9 @@ on:
             - composer.lock
             - website/composer.json
             - website/composer.lock
+            - packages/website/composer.json
+            - packages/website/composer.lock
+            - packages/website/importmap.php
             - demo/composer.json
             - demo/composer.lock
             - demo/importmap.php
@@ -112,6 +114,8 @@ jobs:
                       directory: .
                     - project: website
                       directory: website
+                    - project: website-starter
+                      directory: packages/website
                     - project: demo
                       directory: demo
                     - project: consumer
@@ -171,6 +175,8 @@ jobs:
                 include:
                     - project: demo
                       directory: demo
+                    - project: website-starter
+                      directory: packages/website
                     - project: consumer
                       directory: packages/uxor/dev/app
         steps:

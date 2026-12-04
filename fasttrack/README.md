@@ -77,10 +77,12 @@ final class HelloController
 }
 ```
 
-**Website.** Open Home, Services, About and Contact through the shared navigation. Change the heading in
+**Website.** Open Home, About, Help and Contact through the shared Turbo Drive navigation. The theme switch
+starts with the visitor's system preference and remembers their choice. Change the heading in
 `templates/site/home.html.twig` and reload Home. For a change you can see on all four pages, edit
 `--color-brand` in `assets/styles/site.css` and look at the active link in the navigation. Edit the
-navigation in `templates/site/layout.html.twig` and the routes in `config/routes/site.yaml`.
+navigation in `templates/site/layout.html.twig` and the routes in `src/Controller/SiteController.php`.
+Set the email link in `templates/site/contact.html.twig` to your own address before sharing the site.
 
 To stop and restart either project, run its printed `Stop:` and `Start:` commands. Reopen the printed
 HTTPS URL to see your edits.
@@ -112,8 +114,13 @@ Serve candidates over loopback HTTP for local verification or HTTPS for a remote
 The installer records the source commit and the SHA-256 digests of the archives it downloads. It verifies
 each download and fetches `website.tar.gz` when you select `--template website`. Both project types start
 from the same Symfony Docker revision and install the published `xormania/uxor` development package at
-`0.3.6`. The website installs its runtime dependencies in the generated app and its recipes from the
-`0.3.6` kit. [Pinned Symfony Docker source](https://github.com/dunglas/symfony-docker/tree/138993880ccc17bc49d8ea74a0d3449c00465128)
+`0.3.6`. For a website, the archive supplies the application's own Composer project,
+`xormania/website`, including its dependency lock, Flex recipe record and editable source.
+The PHP container installs the locked dependencies, then the launcher runs the website's initial
+setup. Symfony renders the site with runtime packages from `require`; UXor and Mate are development
+tools. The website uses the theme, button, theme-toggle and turbo recipes from Toolkit `0.3.6`.
+The Help page uses the Toolkit's Turbo cache helper to close expanded questions when a visitor returns with Back.
+[Pinned Symfony Docker source](https://github.com/dunglas/symfony-docker/tree/138993880ccc17bc49d8ea74a0d3449c00465128)
 · [Website template source](../packages/website/)
 
 ## Verify a published release
@@ -126,8 +133,9 @@ to verify the published installer and website archive.
    identifies the `kbd` recipe. Record the installer revision and both printed URLs.
 2. As the host user, create the blank project's `HelloController.php` from the example. Visit `/hello` at its
    printed URL and confirm the response text matches the controller.
-3. Open the website at its printed URL. Follow Home, Services, About and Contact and confirm each page has its
-   own heading. Edit the home heading and shared brand color on the host, reload, and confirm the new heading
+3. Open the website at its printed URL. Visit Home, About, Help and Contact and confirm each page has its
+   own heading. Switch the color theme and reload another page to check that the preference persists.
+   Edit the home heading and shared brand color on the host, reload, and confirm the new heading
    on Home and the new active-link color on all four pages.
 4. Run each project's printed `Stop:` and `Start:` commands. Reopen the same URLs and check
    the blank route, edited heading and shared color again.

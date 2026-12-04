@@ -1,0 +1,23 @@
+{% extends 'site/layout.html.twig' %}
+
+{% block page_title %}Help{% endblock %}
+{% block content %}
+    <header class="page-intro">
+        <h1>Help with your brief</h1>
+        <p>Gather these details before you send us a book or catalogue project.</p>
+    </header>
+    <div class="answers">
+        <details data-controller="help-disclosure" data-action="toggle->help-disclosure#remember turbo:before-cache@document->help-disclosure#beforeCache">
+            <summary>What belongs in a first brief?</summary>
+            <p>Describe the publication, its readers and where they will find it. Include a rough word count, the number of images and a sample chapter if you have one.</p>
+        </details>
+        <details data-controller="help-disclosure" data-action="toggle->help-disclosure#remember turbo:before-cache@document->help-disclosure#beforeCache">
+            <summary>How should I share images?</summary>
+            <p>A small PDF or a link to a contact sheet works for the first conversation. Keep the original files and identify any images that need captions or credits.</p>
+        </details>
+        <details data-controller="help-disclosure" data-action="toggle->help-disclosure#remember turbo:before-cache@document->help-disclosure#beforeCache">
+            <summary>Which print details matter?</summary>
+            <p>Tell us your target publication date, print quantity and budget. If you have a printer in mind, include its preferred page sizes and proofing deadlines.</p>
+        </details>
+    </div>
+{% endblock %}
