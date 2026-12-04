@@ -114,6 +114,18 @@ copy_website_project() (
     done
     mkdir -p -- "$project/licenses/uxor"
     cp -- "$work/website/LICENSE" "$work/website/NOTICE" "$project/licenses/uxor/"
+
+    # The production image builds from source, without the development CSS in var/.
+    awk '
+        $0 == "\t\tphp bin/console asset-map:compile" {
+            print "\t\tphp bin/console tailwind:build --minify"
+            matches++
+        }
+        { print }
+        END { if (matches != 1) exit 1 }
+    ' "$project/Dockerfile" > "$work/Dockerfile" ||
+        fail 'Expected exactly one asset-map:compile step in the Symfony Docker production build.'
+    cat "$work/Dockerfile" > "$project/Dockerfile"
 )
 
 restore_ownership() {
