@@ -77,7 +77,7 @@ check_package_comparison() {
     fi
 }
 
-all='lint-kit php static-site runtime-export fresh-install contrast demo workflows package-docs package prod-image'
+all='lint-kit php static-site runtime-export fresh-install contrast demo workflows package-docs package prod-image fasttrack'
 kit='lint-kit php static-site runtime-export fresh-install demo'
 kit_contrast='lint-kit php static-site runtime-export fresh-install contrast demo'
 
@@ -89,6 +89,14 @@ for paths in '' some-new-file.txt .github/workflows/ci.yml tests/e2e/examples/pa
         failures=$((failures + 1))
     fi
 done
+
+# A generated consumer runs in the Fasttrack lane. The CLI rejection cases already run in Tool tests.
+check 'fasttrack'                 fasttrack/install.sh
+check 'fasttrack'                 tools/build-fasttrack
+check 'fasttrack'                 packages/website/templates/site/home.html.twig
+check 'fasttrack'                 packages/website/assets/styles/site.css
+check 'fasttrack'                 tools/tests/fasttrack/playwright.config.mjs tools/tests/fasttrack/blank.spec.mjs
+check ''                          tools/tests/fasttrack.test.mjs
 
 # Read by people only
 check ''                          .github/dependabot.yml
@@ -249,7 +257,7 @@ check ''                          tools/tests/playwright-image.test.mjs
 check 'demo'                      alert/tests/screenshots/default-light.png
 check 'php runtime-export contrast demo' demo/tests/Editor/EditorTypeTest.php
 check 'php runtime-export demo prod-image' demo/src/Controller/LabController.php
-check 'static-site contrast demo'             package-lock.json
+check 'static-site contrast demo fasttrack'   package.json package-lock.json
 check 'contrast'                  tools/contrast/pairs.json
 check 'php runtime-export demo prod-image' demo/src/Demo/DataTableCollector.php
 check 'php'                       tools/phpstan.neon tools/ci/phpstan/composer.json tools/ci/phpstan/composer.lock
