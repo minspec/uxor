@@ -17,14 +17,61 @@ fail() {
     exit 1
 }
 
+check_directory() {
+    local path=${1:-/} role=$2 metadata acl mode
+    if [[ $path != / ]]; then check_directory "${path%/*}" parent; fi
+    [[ -d $path && ! -L $path ]] || fail "Expected a physical directory: $path"
+
+    if [[ $OSTYPE == darwin* ]]; then
+        metadata=$(stat -f '%u %Op' "$path") || fail "Cannot inspect permissions: $path"
+        # Darwin ACLs can grant access beyond the mode bits. A deny-only ACL
+        # is common on home directories and cannot grant write access.
+        acl=$(LC_ALL=C /bin/ls -ldeq "$path") || fail "Cannot inspect ACL: $path"
+        if [[ $acl == *$'\n'* && ${acl#*$'\n'} == *' allow '* ]]; then
+            fail "Directory has additional ACL permissions. Choose a private directory: $path"
+        fi
+    else
+        metadata=$(stat -c '%u %a' "$path") || fail "Cannot inspect permissions: $path"
+        if [[ $role != parent ]]; then
+            # Linux access ACLs share the group mode mask. A default ACL can
+            # independently grant access to files created inside the directory.
+            acl=$(LC_ALL=C ls -ldn "$path") || fail "Cannot inspect ACL: $path"
+            if [[ ${acl%%[[:space:]]*} == *+ ]]; then
+                fail "Directory has an extended ACL. Choose a private directory: $path"
+            fi
+        fi
+    fi
+    [[ $metadata =~ ^([0-9]+)[[:space:]]([0-7]{1,7})$ ]] || fail "Unknown directory permissions: $path"
+    [[ ${BASH_REMATCH[1]} == "$EUID" || ${BASH_REMATCH[1]} == 0 ]] ||
+        fail "Directory must be owned by you or root. Choose a private directory: $path"
+    mode=$((8#${BASH_REMATCH[2]} & 07777))
+    # A trusted sticky parent protects a child owned by the caller or root.
+    # The project itself also needs protection against new directory entries.
+    if (( mode & 0022 )) && { [[ $role != parent ]] || (( !(mode & 01000) )); }; then
+        fail "Directory is writable by group or others. Choose a private directory: $path"
+    fi
+}
+
+check_new_directory() {
+    local status
+    (check_directory "$1" "$2") || {
+        status=$?
+        rmdir -- "$1" || :
+        return "$status"
+    }
+}
+
 check_destination() {
     [[ ! -L $project ]] || fail "Destination is a symbolic link: $project"
     if [[ -e $project ]]; then
         [[ -d $project ]] || fail "Destination is not a directory: $project"
-        [[ -r $project && -x $project ]] || fail "Cannot inspect destination: $project"
+        check_directory "$project" destination
+        [[ -r $project && -w $project && -x $project ]] || fail "Cannot read or write destination: $project"
         local entry
         shopt -s nullglob dotglob
         for entry in "$project"/*; do fail "Destination is not empty: $project"; done
+    else
+        check_directory "${project%/*}" parent
     fi
 }
 
@@ -114,6 +161,7 @@ configure_compose() {
         /published:/ { print "        host_ip: 127.0.0.1" }
         { gsub(/\$\{HTTP_PORT:-80\}/, http); gsub(/\$\{HTTPS_PORT:-443\}/, https); gsub(/\$\{HTTP3_PORT:-443\}/, h3); print }
     ' "$project/compose.yaml" > "$work/compose.yaml"
+    chmod go-w "$work/compose.yaml"
     mv -- "$work/compose.yaml" "$project/compose.yaml"
     awk -v name="$compose_name" -v cpus="${FASTTRACK_CPUS:-}" '
         /image: .*app-php-dev/ { print "    image: " name "-php-dev"; next }
@@ -123,6 +171,7 @@ configure_compose() {
         { print }
         END { print "\nvolumes:\n  app_var:" }
     ' "$project/compose.override.yaml" > "$work/override.yaml"
+    chmod go-w "$work/override.yaml"
     mv -- "$work/override.yaml" "$project/compose.override.yaml"
 }
 
@@ -174,10 +223,14 @@ main() {
 
     while [[ $project == */ && $project != / ]]; do project=${project%/}; done
     case "${project##*/}" in ''|.|..) fail "Expected a project directory name." ;; esac
-    local parent
-    parent=$(cd -P -- "$(dirname -- "$project")" && pwd) || fail "Cannot reach parent directory of $project"
+    local parent temp_parent existing=0
+    parent=$(CDPATH='' cd -P -- "$(dirname -- "$project")" && pwd -P) || fail "Cannot reach parent directory of $project"
     project="${parent%/}/${project##*/}"
+    if [[ -e $project || -L $project ]]; then existing=1; fi
     check_destination
+    temp_parent=$(CDPATH='' cd -P -- "${TMPDIR:-/tmp}" && pwd -P) || fail 'Cannot reach temporary directory.'
+    check_directory "$temp_parent" parent
+    umask go-w
 
     HTTP_PORT=${HTTP_PORT:-8080}
     HTTPS_PORT=${HTTPS_PORT:-8443}
@@ -194,7 +247,8 @@ main() {
     docker compose version >/dev/null || fail 'Install Docker with the Compose plugin.'
     docker info --format '{{.ServerVersion}}' >/dev/null || fail 'Start Docker before running Fast Track.'
 
-    work=$(mktemp -d "${TMPDIR:-/tmp}/uxor-fasttrack.XXXXXXXX")
+    work=$(mktemp -d "${temp_parent%/}/uxor-fasttrack.XXXXXXXX")
+    check_new_directory "$work" scratch
     suffix=${work##*.}
     reserved=0
     started=0
@@ -209,15 +263,20 @@ main() {
     if [[ $template == website ]]; then
         fetch "$distribution_url/website.tar.gz" "$work/website.tar.gz" "$website_sha256"
         mkdir "$work/website"
-        tar -xzf "$work/website.tar.gz" -C "$work/website"
+        tar --no-same-permissions -xzf "$work/website.tar.gz" -C "$work/website"
     fi
 
     operation='creating the project directory'
     check_destination
-    if [[ ! -d $project ]]; then mkdir -- "$project"; fi
+    if (( existing )); then
+        [[ -d $project ]] || fail "Destination disappeared: $project"
+    else
+        mkdir -m 'u=rwx,go=,g-s' -- "$project" || fail "Cannot claim new destination: $project"
+        check_new_directory "$project" destination
+    fi
     mkdir -- "$project/.fasttrack-installing" || fail "Cannot reserve destination: $project"
     reserved=1
-    tar -xzf "$work/symfony.tar.gz" --strip-components=1 -C "$project"
+    tar --no-same-permissions -xzf "$work/symfony.tar.gz" --strip-components=1 -C "$project"
     compose_name="fasttrack-$(printf '%s' "$suffix" | tr '[:upper:]' '[:lower:]')"
     unset COMPOSE_FILE COMPOSE_PROJECT_NAME COMPOSE_ENV_FILES
     configure_compose
