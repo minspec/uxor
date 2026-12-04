@@ -1,12 +1,23 @@
 import { test as base, expect } from '@playwright/test';
 import { execFile } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
+import { interruptAndRecover } from './recovery.mjs';
 
 const run = promisify(execFile);
+
+async function freePort() {
+    const server = createServer().listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const { port } = server.address();
+    await new Promise(resolve => server.close(resolve));
+    return String(port);
+}
 
 export const test = base.extend({
     app: [async ({}, use, workerInfo) => {
@@ -16,12 +27,18 @@ export const test = base.extend({
         const name = `site-${basename(parent).slice(-6).toLowerCase()}`;
         const directory = join(parent, name);
         const env = { ...process.env, COMPOSE_PROJECT_NAME: name };
-        const args = workerInfo.project.name === 'fasttrack-website' ? ['--template', 'website'] : [];
+        for (const key of ['HTTP_PORT', 'HTTPS_PORT', 'HTTP3_PORT']) {
+            env[key] ??= await freePort();
+        }
+        const recovery = workerInfo.project.name === 'fasttrack-recovery';
         const compose = async (...args) => (await run('docker', ['compose', ...args],
             { cwd: directory, env, timeout: 120_000, maxBuffer: 4_000_000 })).stdout;
         try {
+            const launch = recovery
+                ? await interruptAndRecover({ parent, name, installer, env, compose })
+                : { installer, args: workerInfo.project.name === 'fasttrack-website' ? [name, '--template', 'website'] : [name] };
             const script = 'url=$1; shift; curl -fsSL "$url" | bash -s -- "$@"';
-            const { stdout } = await run('bash', ['-o', 'pipefail', '-c', script, 'fasttrack', installer, name, ...args],
+            const { stdout } = await run('bash', ['-o', 'pipefail', '-c', script, 'fasttrack', launch.installer, ...launch.args],
                 { cwd: parent, env, timeout: 900_000, maxBuffer: 16_000_000 });
             function field(label) {
                 const match = stdout.match(new RegExp(`^${label}:[ \\t]*(.+)$`, 'm'));

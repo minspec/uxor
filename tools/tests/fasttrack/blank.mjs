@@ -30,6 +30,9 @@ final class FirstRouteController
     }
 }
 `, { flag: 'wx' });
-    expect((await page.goto(url)).status()).toBe(200);
+    await expect.poll(async () => (await page.goto(url)).status(), {
+        message: 'The running application discovers its new host-owned route',
+        timeout: 30_000,
+    }).toBe(200);
     await expect(page.getByText(marker, { exact: true })).toBeVisible();
 }

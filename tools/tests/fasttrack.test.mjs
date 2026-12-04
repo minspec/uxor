@@ -48,7 +48,9 @@ test('The launcher explains an unknown template and leaves the destination absen
     const { parent, launch } = await consumer(t);
     const { code, output } = await launch('my-project', '--template', 'absent-template');
     assert.notEqual(code, 0, output);
-    assert.match(output, /template/i, 'Expected a template diagnostic. Received: ' + output);
+    assert.match(output, /absent-template/, 'Expected the rejected template name. Received: ' + output);
+    assert.match(output, /\bwebsite\b|\b(?:omit|without|leave out)\b.*--template/i,
+        'Expected a supported template or advice to omit the option. Received: ' + output);
     assert.deepEqual(await readdir(parent), [], 'An unsupported template left files behind');
 });
 
