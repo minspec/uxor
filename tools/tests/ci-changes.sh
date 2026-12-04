@@ -101,6 +101,9 @@ for path in tools/tests/fasttrack/{website,website.spec,edit,recovery,recovery.s
     packages/website/{install.sh,manifest.json,assets/styles/site.css,config/routes/site.yaml,templates/site/home.html.twig}; do
     check 'fasttrack-website' "$path"
 done
+check 'fasttrack-blank'            tools/tests/fasttrack/volume-cleanup.test.mjs
+check 'fasttrack-website'          tools/tests/fasttrack/test_diagnostic_export.py
+check 'fasttrack-blank fasttrack-website' tools/ci/fasttrack-report.mjs
 check 'contrast'                   fasttrack/README.md
 check 'contrast'                   packages/website/README.md
 check 'contrast fasttrack-website' packages/website/nested/README.md
