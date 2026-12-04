@@ -83,7 +83,6 @@ test('The separate Fasttrack distribution pins the selected installer and websit
     kit.commit(home);
     const revision = kit.git('rev-parse', 'HEAD').toString().trim();
     const license = kit.git('show', revision + ':LICENSE').toString();
-    const notice = kit.git('show', revision + ':NOTICE').toString();
     writeFileSync(join(kit.checkout, home), 'A later committed page');
     appendFileSync(join(kit.checkout, 'LICENSE'), '\nLater revision fixture.\n');
     appendFileSync(join(kit.checkout, 'NOTICE'), '\nLater revision fixture.\n');
@@ -108,10 +107,14 @@ test('The separate Fasttrack distribution pins the selected installer and websit
     assert.deepEqual(manifest, kit.git('show', revision + ':packages/website/composer.json'));
     const { name, type } = JSON.parse(manifest);
     assert.deepEqual({ name, type }, { name: 'xormania/website', type: 'project' });
-    for (const [name, selected] of [['LICENSE', license], ['NOTICE', notice]]) {
-        const path = listing.find(path => path.split('/').at(-1) === name);
-        assert.ok(path, `The website payload carries ${name}`);
-        assert.equal(execFileSync('tar', ['-xOzf', '-', path], { input: archive, encoding: 'utf8' }), selected);
+    for (const [path, source] of [
+        ['LICENSE', 'LICENSE'],
+        ['NOTICE', 'NOTICE'],
+        ['licenses/flowbite-icons/LICENSE', 'packages/website/licenses/flowbite-icons/LICENSE'],
+    ]) {
+        assert.ok(listing.includes(path), `The website payload carries ${path}`);
+        const bytes = execFileSync('tar', ['-xOzf', '-', path], { input: archive });
+        assert.deepEqual(bytes, kit.git('show', revision + ':' + source), `The archive preserves the selected ${source} bytes at ${path}`);
     }
 });
 
