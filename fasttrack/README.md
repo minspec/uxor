@@ -13,6 +13,19 @@ The download URL below becomes available when release `0.3.7` publishes `install
 `website.tar.gz`. Run either installation command from the directory where you keep your projects.
 Use a new name or an empty directory. [UXor releases](https://github.com/xormania/uxor/releases)
 
+Choose a directory in your home on a local filesystem that reports and enforces Unix ownership, mode
+bits and access control lists (ACLs). On WSL, use your Linux home directory. Windows-backed and
+network mounts can have externally managed permissions or unreadable ACLs beyond the launcher's
+checks. The launcher checks the resolved project and temporary paths before setup.
+Each directory in those paths must belong to you or root. A shared-writable ancestor needs the sticky
+bit, as on `/tmp`. The project directory itself must allow writes only by its owner. Fast Track creates
+a new project directory with mode `0700` and preserves the mode of an eligible empty directory.
+
+On Linux, choose a project and temporary workspace without extended or default ACLs. On macOS,
+the launcher accepts deny-only ACLs and rejects paths with additional ACL grants. Native macOS
+verification is pending. If a permissions check fails, choose a different location or set `TMPDIR`
+to a private directory for the Bash command.
+
 **Blank project**
 
 ```bash

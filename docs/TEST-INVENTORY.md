@@ -675,6 +675,7 @@ operational acceptance.
 | Behavior | Scope | Covered by |
 |---|---|---|
 | An unknown template leaves the destination absent, and an occupied destination keeps its contents. | Launcher | `tools/tests/fasttrack.test.mjs` |
+| The launcher refuses shared-writable destinations and non-sticky shared-writable ancestors. An existing private directory and a new project under a sticky temporary parent reach Compose with protected permissions, including with a permissive umask. | Launcher | `tools/tests/fasttrack.test.mjs` |
 | A blank project serves a route added by the host user. Both the blank and website projects can find the keyboard-key recipe through Mate. | Docker and Chromium | `tools/tests/fasttrack/blank.spec.mjs`, `tools/tests/fasttrack/mate.spec.mjs` |
 | The generated website declares its runtime dependencies. All four pages support navigation, direct visits and reloads. Host edits to two pages and a shared color survive a stop and start. | Docker and Chromium | `tools/tests/fasttrack/website.spec.mjs` |
 | An interrupted startup preserves the owner's files. Following the printed recovery instructions creates a working website. | Docker and Chromium | `tools/tests/fasttrack/recovery.spec.mjs` |

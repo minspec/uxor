@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { chmod, mkdtemp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, mkdir, readFile, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,7 +14,7 @@ const installer = process.env.UXOR_TEST_FASTTRACK_INSTALLER
     ?? new URL('../../fasttrack/install.sh', import.meta.url);
 
 async function consumer(t, fixture) {
-    const parent = await mkdtemp(join(tmpdir(), 'uxor-fasttrack-'));
+    const parent = await realpath(await mkdtemp(join(tmpdir(), 'uxor-fasttrack-')));
     t.after(() => rm(parent, { recursive: true, force: true }));
     const server = createServer(async (request, response) => {
         try {
@@ -92,18 +92,25 @@ test('The launcher checks directory permissions before using the project with Co
 case "$1 $2" in
     'compose version'|'info --format') exit 0 ;;
 esac
-if [ "$1" = compose ]; then
-    {
-        stat -c '%a %u %g' -- "$PROBE_PROJECT"
-        stat -c '%a' -- "$PROBE_PROJECT/compose.yaml" "$PROBE_PROJECT/compose.override.yaml"
-    } > "$PROBE_RECEIPT"
+if [ "$1" = compose ] && [ ! -e "$PROBE_RECEIPT" ]; then
+    "$PROBE_NODE" - "$PROBE_PROJECT" > "$PROBE_RECEIPT" <<'NODE'
+const { statSync } = require('node:fs');
+const { join } = require('node:path');
+const project = process.argv[2];
+const directory = statSync(project);
+console.log((directory.mode & 0o7777).toString(8), directory.uid, directory.gid);
+for (const file of ['compose.yaml', 'compose.override.yaml']) {
+    console.log((statSync(join(project, file)).mode & 0o7777).toString(8));
+}
+NODE
 fi
 exit 67
 `, { mode: 0o700 });
     const { parent, launch } = await consumer(t, {
         archive,
         digest: createHash('sha256').update(archive).digest('hex'),
-        env: { PATH: scratch + ':/usr/bin:/bin', TMPDIR: scratch, HOME: scratch, LC_ALL: 'C', PROBE_RECEIPT: receipt },
+        env: { PATH: scratch + ':/usr/bin:/bin', TMPDIR: scratch, HOME: scratch, LC_ALL: 'C',
+            PROBE_NODE: process.execPath, PROBE_RECEIPT: receipt },
     });
     // Make the fixture paths traversable so the shared write bits are meaningful.
     await chmod(parent, 0o711);
