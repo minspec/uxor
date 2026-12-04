@@ -42,17 +42,22 @@ fetch() {
     [[ ${digest%% *} == "$expected" ]] || fail "SHA-256 mismatch for $url"
 }
 
-compose() { (cd "$project" && docker compose "$@"); }
+compose() { (cd "$project" && docker compose -p "$compose_name" -f compose.yaml -f compose.override.yaml "$@"); }
 php_exec() { compose exec -T php "$@"; }
 
 restore_ownership() {
     # A rootless or remapped daemon can see different IDs than the host. Read
     # the owner of the host-created marker from inside the project mount.
     local restore='
+        if [ -n "$1" ]; then
+            [ "$(stat -c "%u:%g" /app)" = "$1" ] || chown "$1" /app
+            [ "$(stat -c "%a" /app)" = "$2" ] || chmod "$2" /app
+        fi
         owner=$(stat -c "%u:%g" /app/.fasttrack-installing)
         find /app -xdev -mindepth 1 \( -path /app/.fasttrack-installing -o -path /app/var \) -prune -o -exec chown -h "$owner" {} +
     '
-    php_exec sh -ec "$restore" 2>/dev/null || compose run --rm -T --no-deps --entrypoint sh php -ec "$restore"
+    local args=(-ec "$restore" sh "${original_owner:-}" "${original_mode:-}")
+    php_exec sh "${args[@]}" 2>/dev/null || compose run --rm -T --no-deps --entrypoint sh php "${args[@]}"
 }
 
 finish() {
@@ -101,7 +106,7 @@ configure_compose() {
 
 handoff() {
     local command
-    printf -v command '(cd %q && unset COMPOSE_FILE COMPOSE_PROJECT_NAME && docker compose' "$project"
+    printf -v command '(cd %q && unset COMPOSE_FILE COMPOSE_PROJECT_NAME COMPOSE_ENV_FILES && docker compose -p %q -f compose.yaml -f compose.override.yaml' "$project" "$compose_name"
     printf 'Project: %s\nURL: %s\n' "$project" "$url"
     if [[ $template == website ]]; then
         printf 'Edit: templates/site/home.html.twig\nTheme: assets/styles/site.css (--color-brand)\n'
@@ -192,10 +197,18 @@ main() {
     reserved=1
     tar -xzf "$work/symfony.tar.gz" --strip-components=1 -C "$project"
     compose_name="fasttrack-$(printf '%s' "$suffix" | tr '[:upper:]' '[:lower:]')"
-    unset COMPOSE_FILE COMPOSE_PROJECT_NAME
+    unset COMPOSE_FILE COMPOSE_PROJECT_NAME COMPOSE_ENV_FILES
     configure_compose
     operation='building the PHP image (docker compose build php)'
     compose build php
+    # On first startup the upstream skeleton copy preserves the source directory's
+    # metadata onto /app. Save the project's original metadata in the same mapping.
+    operation='recording project directory ownership and permissions'
+    local attributes
+    attributes=$(compose run --rm -T --no-deps --entrypoint stat php -c '%u:%g %a' /app)
+    [[ $attributes =~ ^([0-9]+:[0-9]+)[[:space:]]([0-7]{1,4})$ ]] || fail 'Cannot identify project directory metadata.'
+    original_owner=${BASH_REMATCH[1]}
+    original_mode=${BASH_REMATCH[2]}
     started=1
     operation='starting the Symfony Docker project (docker compose up)'
     compose up --wait --wait-timeout 600
@@ -230,6 +243,7 @@ main() {
     status=$(curl -q -sS --noproxy '*' --cacert "$work/root.crt" --retry 8 --retry-connrefused \
         --max-time 20 --output /dev/null --write-out '%{http_code}' "$url")
     [[ $status == 200 || ( $template == blank && $status == 404 ) ]] || fail "Received HTTP $status from $url"
+    operation='finalizing project ownership and removing the installation marker'
     rmdir "$project/.fasttrack-installing"
     handoff
 }
