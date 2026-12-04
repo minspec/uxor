@@ -19,11 +19,14 @@ def receipt(directory, commit):
     }}
 
 
+def release_url(version):
+    return f'{os.environ["GITHUB_SERVER_URL"]}/{os.environ["GITHUB_REPOSITORY"]}/releases/download/{version}'
+
+
 def build(version, commit):
     directory = TEMP / "fasttrack" / version
-    url = f'{os.environ["GITHUB_SERVER_URL"]}/{os.environ["GITHUB_REPOSITORY"]}/releases/download/{version}'
     # Run main's builder. The selected Git objects are read as data.
-    subprocess.run(["tools/build-fasttrack", "--ref", commit, "--base-url", url, "--output", directory], check=True)
+    subprocess.run(["tools/build-fasttrack", "--ref", commit, "--base-url", release_url(version), "--output", directory], check=True)
     return receipt(directory, commit)
 
 
@@ -57,12 +60,30 @@ def prepare(verify):
 def missing_assets(version, release, identity):
     files = identity["files"]
     present = set()
+    invalid = []
     for asset in release["assets"]:
         name = asset["name"]
-        if name not in files or asset["state"] != "uploaded" or asset["digest"] != files[name]:
-            raise ValueError(f"{version}: unexpected or mismatched release asset {name}")
+        if name not in files or asset["state"] != "uploaded" or asset.get("digest") != files[name]:
+            invalid.append(name)
         present.add(name)
-    return [TEMP / "fasttrack" / version / name for name in NAMES if name not in present]
+    missing = [name for name in NAMES if name not in present]
+    problems = []
+    if invalid:
+        problems.append("unexpected or mismatched release asset: " + ", ".join(invalid))
+    if missing and not release["isDraft"]:
+        problems.append("the published release is missing a qualified asset: " + ", ".join(missing))
+    if problems:
+        if not release["isDraft"]:
+            if missing:
+                digests = ", ".join(f"{name} ({files[name]})" for name in missing)
+                problems.append(
+                    "If the release permits adding missing files, rebuild from the verified commit:\n"
+                    f"  tools/build-fasttrack --ref {identity['commit']} --base-url {release_url(version)} "
+                    f"--output dist/{version}\nVerify and upload only the missing files matching {digests}. Then rerun Release."
+                )
+            problems.append("Publish a new release for corrections to existing assets or if the release is immutable.")
+        raise ValueError(f"{version}: " + "\n".join(problems))
+    return [TEMP / "fasttrack" / version / name for name in missing]
 
 
 def verify_public(version, commit):
@@ -71,8 +92,7 @@ def verify_public(version, commit):
     release = json.loads(result)
     if release["tagName"] != version or release["isDraft"] or release["isPrerelease"]:
         raise ValueError(f"{version}: published release metadata mismatch")
-    if missing_assets(version, release, identity):
-        raise ValueError(f"{version}: the published release is missing a qualified asset")
+    missing_assets(version, release, identity)
 
 
 def publish(version, commit):
@@ -101,8 +121,6 @@ def publish(version, commit):
         if missing:
             subprocess.run(["gh", "release", "upload", version, *missing], check=True)
         subprocess.run(["gh", "release", "edit", version, "--draft=false", latest], check=True)
-    elif missing:
-        raise ValueError(f"{version}: the published release is missing a qualified asset")
 
 
 if __name__ == "__main__":

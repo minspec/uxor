@@ -68,23 +68,25 @@ jobs:
                   COMMIT: ${{ steps.commit.outputs.commit }}
               run: |
                   versions=
-                  while read -r version; do
+                  mapfile -t headings < <(git show "$COMMIT:CHANGELOG.md" | grep -oP '^## \[\K[0-9]+\.[0-9]+\.[0-9]+(?=\])')
+                  newest=${headings[0]:-}
+                  for version in "${headings[@]}"; do
                       if ! draft=$(gh release view "$version" --json isDraft --jq .isDraft 2>/dev/null); then
                           versions="$versions $version"
                       elif git cat-file -e "refs/tags/$version:fasttrack/install.sh" 2>/dev/null; then
                           if [[ $draft == true ]]; then
                               versions="$versions $version"
-                          else
+                          elif [[ $version == "$newest" ]]; then
                               planned=$(tools/release-plan.sh --ref "$COMMIT" "$version")
                               read -r _ commit state <<< "$planned"
                               [[ $state == tagged ]]
                               python3 tools/ci/fasttrack-release.py verify-public "$version" "$commit"
                           fi
                       fi
-                  done < <(git show "$COMMIT:CHANGELOG.md" | grep -oP '^## \[\K[0-9]+\.[0-9]+\.[0-9]+(?=\])')
+                  done
                   echo "versions=${versions# }" >> "$GITHUB_OUTPUT"
                   # the version this release cuts: the only one with an install check, and the "Latest" Release
-                  echo "newest=$(git show "$COMMIT:CHANGELOG.md" | grep -m1 -oP '^## \[\K[0-9]+\.[0-9]+\.[0-9]+(?=\])')" >> "$GITHUB_OUTPUT"
+                  echo "newest=$newest" >> "$GITHUB_OUTPUT"
                   echo "To release: ${versions:- none}"
 
             # before any install check: a tag that points at another commit than the one that adds its heading fails
