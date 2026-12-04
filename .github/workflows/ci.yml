@@ -102,6 +102,8 @@ jobs:
             static-site: ${{ steps.plan.outputs.static-site }}
             runtime-export: ${{ steps.plan.outputs.runtime-export }}
             fresh-install: ${{ steps.plan.outputs.fresh-install }}
+            fasttrack-blank: ${{ steps.plan.outputs.fasttrack-blank }}
+            fasttrack-website: ${{ steps.plan.outputs.fasttrack-website }}
             contrast: ${{ steps.plan.outputs.contrast }}
             demo: ${{ steps.plan.outputs.demo }}
             workflows: ${{ steps.plan.outputs.workflows }}
@@ -212,13 +214,13 @@ jobs:
                       # Firefox and WebKit only, for the release pull request's head (Release checks) or by hand: every
                       # other lane already has its result on this head's push run
                       echo "Firefox and WebKit only"
-                      for job in lint-kit php static-site runtime-export fresh-install contrast demo workflows package-docs package prod-image; do
+                      for job in lint-kit php static-site runtime-export fresh-install contrast demo workflows package-docs package prod-image fasttrack-blank fasttrack-website; do
                           echo "$job=false"
                       done > "$RUNNER_TEMP/jobs"
                       echo "engines=true" >> "$RUNNER_TEMP/jobs"
                   elif [ "$EVENT" = workflow_dispatch ] && [ "$DAILY" = true ] && [ "$REF" = refs/heads/dev ]; then
                       echo "The daily run: install checks with fresh consumer dependency resolution"
-                      for job in lint-kit php static-site runtime-export fresh-install contrast demo workflows package-docs package prod-image; do
+                      for job in lint-kit php static-site runtime-export fresh-install contrast demo workflows package-docs package prod-image fasttrack-blank fasttrack-website; do
                           case "$job" in fresh-install | package) echo "$job=true" ;; *) echo "$job=false" ;; esac
                       done > "$RUNNER_TEMP/jobs"
                       # and Firefox and WebKit, unless they already passed on dev's inputs (the plan)
@@ -231,7 +233,7 @@ jobs:
                       : > "$RUNNER_TEMP/jobs"
                   fi
                   # a job the base's classifier does not know (one this branch adds) runs
-                  for job in lint-kit php static-site runtime-export fresh-install contrast demo workflows package-docs package prod-image; do
+                  for job in lint-kit php static-site runtime-export fresh-install contrast demo workflows package-docs package prod-image fasttrack-blank fasttrack-website; do
                       grep -q "^$job=" "$RUNNER_TEMP/jobs" || echo "$job=true" >> "$RUNNER_TEMP/jobs"
                   done
                   cat "$RUNNER_TEMP/jobs"
@@ -1165,6 +1167,82 @@ jobs:
                   job: Fresh install (Symfony Docker, from GitHub)
                   artifact: jev-input-ci-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
 
+    fasttrack-blank:
+        name: Fast Track blank
+        needs: changes
+        if: needs.changes.outputs.fasttrack-blank == 'run'
+        runs-on: ubuntu-24.04
+        timeout-minutes: 35
+        env:
+            FASTTRACK_PROJECTS: --project=fasttrack-blank
+        steps: &fasttrack-steps
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+              with:
+                  node-version: 26
+                  cache: npm
+
+            - name: Install the test client
+              id: install-client
+              run: |
+                  set -o pipefail
+                  npm ci --no-audit --no-fund 2>&1 | tee "$RUNNER_TEMP/jev-install-client.log"
+
+            - name: Build the candidate distribution
+              id: build-candidate
+              run: |
+                  set -o pipefail
+                  tools/build-fasttrack --ref "$GITHUB_SHA" --base-url "http://127.0.0.1:8765/$GITHUB_SHA" \
+                      --output "$RUNNER_TEMP/fasttrack-dist/$GITHUB_SHA" 2>&1 | tee "$RUNNER_TEMP/jev-build-candidate.log"
+
+            - name: Exercise the generated project in Chromium
+              id: journey
+              env:
+                  PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/fasttrack-report.json
+              run: |
+                  set -o pipefail
+                  python3 -m http.server 8765 --bind 127.0.0.1 --directory "$RUNNER_TEMP/fasttrack-dist" > "$RUNNER_TEMP/fasttrack-http.log" 2>&1 &
+                  server=$!
+                  trap 'kill "$server" 2>/dev/null || true' EXIT
+                  export UXOR_FASTTRACK_TEST_URL="http://127.0.0.1:8765/$GITHUB_SHA/install.sh"
+                  curl -fsS --retry 10 --retry-connrefused "$UXOR_FASTTRACK_TEST_URL" -o /dev/null
+                  read -r -a projects <<< "$FASTTRACK_PROJECTS"
+                  bash tools/ci/with-playwright-browser.sh website npx playwright test \
+                      --config=tools/tests/fasttrack/playwright.config.mjs "${projects[@]}" --reporter=line,json \
+                      2>&1 | tee "$RUNNER_TEMP/jev-journey.log"
+
+            - name: Upload the journey report
+              if: ${{ !cancelled() && steps.journey.outcome != 'skipped' }}
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: ${{ github.job }}-report-${{ github.run_attempt }}
+                  path: ${{ runner.temp }}/fasttrack-report.json
+                  if-no-files-found: error
+                  retention-days: 7
+
+            - name: Collect failure diagnostics
+              if: failure()
+              continue-on-error: true
+              timeout-minutes: 3
+              uses: ./.github/actions/jev-diagnosis
+              with:
+                  steps: ${{ toJSON(steps) }}
+                  job: ${{ github.job }}
+                  artifact: jev-input-ci-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+    fasttrack-website:
+        name: Fast Track website
+        needs: changes
+        if: needs.changes.outputs.fasttrack-website == 'run'
+        runs-on: ubuntu-24.04
+        timeout-minutes: 55
+        env:
+            FASTTRACK_PROJECTS: --project=fasttrack-website --project=fasttrack-recovery
+        steps: *fasttrack-steps
+
     # The demo's production image (demo/Dockerfile, target frankenphp_prod), which no other job builds: built from the
     # repository as the dev image is (the kit beside the demo, demo/Dockerfile.dockerignore naming what it holds), for
     # linux/amd64 only, then run by tools/tests/prod-image.sh: it refuses to boot without the explicit opt-in, holds no
@@ -1833,7 +1911,7 @@ jobs:
         # different name, so it cannot satisfy CI result before the push run. Partial manual runs keep their own names.
         name: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && 'CI result (push runs separately)' || github.event_name == 'workflow_dispatch' && inputs.engines_only && 'CI result (engines only)' || github.event_name == 'workflow_dispatch' && inputs.daily && github.ref == 'refs/heads/dev' && 'CI result (daily)' || 'CI result' }}
         if: ${{ always() && github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository) }}
-        needs: [changes, quick, importmap, lint-kit, php, static-site, runtime-export, fresh-install, docker-install, package-docs, package, demo, prod-image]
+        needs: [changes, quick, importmap, lint-kit, php, static-site, runtime-export, fresh-install, docker-install, fasttrack-blank, fasttrack-website, package-docs, package, demo, prod-image]
         runs-on: ubuntu-24.04
         # the daily run's engines, for the Engines issue job: passed or failed, and what changed since their last pass
         outputs:
