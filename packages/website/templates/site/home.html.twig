@@ -2,19 +2,17 @@
 
 {% block page_title %}Home{% endblock %}
 {% block content %}
-    <div class="cover">
-        <div class="cover-copy">
-            <h1>{% block heading %}Books built around the way they are read.{% endblock %}</h1>
-            <p>Quire Studio designs books and exhibition catalogues for small presses, galleries and independent publishers.</p>
-            <twig:Button as="a" href="{{ path('site_about') }}">About the studio</twig:Button>
-        </div>
-        <img class="cover-image" src="{{ asset('images/quire-books.webp') }}" alt="Books laid out on a studio worktable." fetchpriority="high">
+    <twig:PageHeader title="Books built around the way they are read." description="Quire Studio designs books and exhibition catalogues for small presses, galleries and independent publishers.">
+        <twig:block name="actions"><twig:Button as="a" href="{{ path('site_about') }}">About the studio</twig:Button></twig:block>
+    </twig:PageHeader>
+    <div class="grid gap-6 md:grid-cols-2 md:items-start">
+        <twig:Card>
+            <img width="1536" height="1024" src="{{ asset('images/quire-books.webp') }}" alt="Books laid out on a studio worktable." fetchpriority="high">
+        </twig:Card>
+        <twig:Card>
+            <twig:Card:Header><twig:Card:Title as="h2">Preparing a publication?</twig:Card:Title></twig:Card:Header>
+            <twig:Card:Content><p>A manuscript, a handful of images or a folded paper dummy is enough to start a conversation.</p></twig:Card:Content>
+            <twig:Card:Footer><twig:Button as="a" variant="secondary" href="{{ path('site_help') }}">See what to include in your brief</twig:Button></twig:Card:Footer>
+        </twig:Card>
     </div>
-    <section class="spread">
-        <h2>Preparing a publication?</h2>
-        <div class="body-copy">
-            <p>A manuscript, a handful of images or a folded paper dummy is enough to start a conversation.</p>
-            <a class="text-link" href="{{ path('site_help') }}">See what to include in your brief</a>
-        </div>
-    </section>
 {% endblock %}

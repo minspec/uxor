@@ -7,20 +7,25 @@
     <link rel="icon" href="data:,">
     <script src="{{ asset('theme-init.js') }}"></script>
     {{ importmap('app') }}
-    <link rel="stylesheet" href="{{ asset('styles/site.css') }}">
 </head>
-<body>
-    <a class="skip-link" href="#content">Skip to content</a>
-    <header class="masthead">
-        <a class="wordmark" href="{{ path('site_home') }}">Quire Studio</a>
-        <nav aria-label="Main navigation">
-            {% for route, label in {site_home: 'Home', site_about: 'About', site_help: 'Help', site_contact: 'Contact'} %}
-                <a href="{{ path(route) }}" {% if route == app.current_route %}aria-current="page"{% endif %}>{{ label }}</a>
-            {% endfor %}
-        </nav>
-        <twig:ThemeToggle />
-    </header>
-    <main id="content" tabindex="-1">
+<body class="min-h-svh bg-neutral-primary text-body antialiased">
+    <a class="sr-only focus:not-sr-only" href="#content">Skip to content</a>
+    <twig:Navbar navLabel="Main navigation">
+        <twig:block name="menu">
+            <twig:MobileNav id="mobile-menu" label="Main navigation">
+                <twig:block name="header"><strong>Quire Studio</strong></twig:block>
+                {{ include('site/_menu.html.twig', {menuId: 'mobile-links', direction: 'vertical'}) }}
+            </twig:MobileNav>
+        </twig:block>
+        <twig:block name="brand">
+            <a href="{{ path('site_home') }}"><strong>Quire Studio</strong></a>
+        </twig:block>
+        <twig:block name="nav">
+            {{ include('site/_menu.html.twig', {menuId: 'desktop-links', direction: 'horizontal'}) }}
+        </twig:block>
+        <twig:block name="actions"><twig:ThemeToggle /></twig:block>
+    </twig:Navbar>
+    <main id="content" tabindex="-1" class="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:px-6">
         {% block content %}{% endblock %}
     </main>
 </body>

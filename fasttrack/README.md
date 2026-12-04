@@ -78,10 +78,9 @@ final class HelloController
 ```
 
 **Website.** Open Home, About, Help and Contact through the shared Turbo Drive navigation. The theme switch
-starts with the visitor's system preference and remembers their choice. Change the heading in
-`templates/site/home.html.twig` and reload Home. For a change you can see on all four pages, edit
-`--color-brand` in `assets/styles/site.css` and look at the active link in the navigation. Edit the
-navigation in `templates/site/layout.html.twig` and the routes in `src/Controller/SiteController.php`.
+starts with the visitor's system preference and remembers their choice. The pages use the Toolkit's default
+colors and typography. Change the heading in `templates/site/home.html.twig` and reload Home. Edit the
+shared navigation in `templates/site/_menu.html.twig` and the routes in `src/Controller/SiteController.php`.
 Set the email link in `templates/site/contact.html.twig` to your own address before sharing the site.
 
 To stop and restart either project, run its printed `Stop:` and `Start:` commands. Reopen the printed
@@ -118,7 +117,8 @@ from the same Symfony Docker revision and install the published `xormania/uxor` 
 `xormania/website`, including its dependency lock, Flex recipe record and editable source.
 The PHP container installs the locked dependencies, then the launcher runs the website's initial
 setup. Symfony renders the site with runtime packages from `require`; UXor and Mate are development
-tools. The website uses the theme, button, theme-toggle and turbo recipes from Toolkit `0.3.6`.
+tools. The page templates compose the released Toolkit `0.3.6` components, including
+`Navbar`, `NavMenu`, `MobileNav`, `PageHeader`, `Card`, `Button` and `ThemeToggle`.
 The Help page uses the Toolkit's Turbo cache helper to close expanded questions when a visitor returns with Back.
 [Pinned Symfony Docker source](https://github.com/dunglas/symfony-docker/tree/138993880ccc17bc49d8ea74a0d3449c00465128)
 · [Website template source](../packages/website/)
@@ -135,7 +135,7 @@ to verify the published installer and website archive.
    printed URL and confirm the response text matches the controller.
 3. Open the website at its printed URL. Visit Home, About, Help and Contact and confirm each page has its
    own heading. Switch the color theme and reload another page to check that the preference persists.
-   Edit the home heading and shared brand color on the host, reload, and confirm the new heading
-   on Home and the new active-link color on all four pages.
+   Edit the home heading and a shared navigation label on the host. Reload and confirm the new heading
+   on Home and the new label on all four pages.
 4. Run each project's printed `Stop:` and `Start:` commands. Reopen the same URLs and check
-   the blank route, edited heading and shared color again.
+   the blank route, edited heading and shared navigation label again.

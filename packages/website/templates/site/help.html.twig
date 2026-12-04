@@ -2,22 +2,25 @@
 
 {% block page_title %}Help{% endblock %}
 {% block content %}
-    <header class="page-intro">
-        <h1>Help with your brief</h1>
-        <p>Gather these details before you send us a book or catalogue project.</p>
-    </header>
-    <div class="answers">
-        <details data-controller="help-disclosure" data-action="toggle->help-disclosure#remember turbo:before-cache@document->help-disclosure#beforeCache">
-            <summary>What belongs in a first brief?</summary>
-            <p>Describe the publication, its readers and where they will find it. Include a rough word count, the number of images and a sample chapter if you have one.</p>
-        </details>
-        <details data-controller="help-disclosure" data-action="toggle->help-disclosure#remember turbo:before-cache@document->help-disclosure#beforeCache">
-            <summary>How should I share images?</summary>
-            <p>A small PDF or a link to a contact sheet works for the first conversation. Keep the original files and identify any images that need captions or credits.</p>
-        </details>
-        <details data-controller="help-disclosure" data-action="toggle->help-disclosure#remember turbo:before-cache@document->help-disclosure#beforeCache">
-            <summary>Which print details matter?</summary>
-            <p>Tell us your target publication date, print quantity and budget. If you have a printer in mind, include its preferred page sizes and proofing deadlines.</p>
-        </details>
+    <twig:PageHeader title="Help with your brief" description="Gather these details before you send us a book or catalogue project." />
+    <div class="max-w-3xl space-y-3">
+        <twig:Card>
+            <details data-controller="help-disclosure" data-action="toggle->help-disclosure#remember turbo:before-cache@document->help-disclosure#beforeCache">
+                <summary>What belongs in a first brief?</summary>
+                <p class="mt-3">Describe the publication, its readers and where they will find it. Include a rough word count, the number of images and a sample chapter if you have one.</p>
+            </details>
+        </twig:Card>
+        <twig:Card>
+            <details data-controller="help-disclosure" data-action="toggle->help-disclosure#remember turbo:before-cache@document->help-disclosure#beforeCache">
+                <summary>How should I share images?</summary>
+                <p class="mt-3">A small PDF or a link to a contact sheet works for the first conversation. Keep the original files and identify any images that need captions or credits.</p>
+            </details>
+        </twig:Card>
+        <twig:Card>
+            <details data-controller="help-disclosure" data-action="toggle->help-disclosure#remember turbo:before-cache@document->help-disclosure#beforeCache">
+                <summary>Which print details matter?</summary>
+                <p class="mt-3">Tell us your target publication date, print quantity and budget. If you have a printer in mind, include its preferred page sizes and proofing deadlines.</p>
+            </details>
+        </twig:Card>
     </div>
 {% endblock %}

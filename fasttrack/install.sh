@@ -197,7 +197,7 @@ handoff() {
     printf -v command '(cd %q && unset COMPOSE_FILE COMPOSE_PROJECT_NAME COMPOSE_ENV_FILES && docker compose -p %q -f compose.yaml -f compose.override.yaml' "$project" "$compose_name"
     printf 'Project: %s\nURL: %s\n' "$project" "$url"
     if [[ $template == website ]]; then
-        printf 'Edit: templates/site/home.html.twig\nTheme: assets/styles/site.css (--color-brand)\n'
+        printf 'Edit: templates/site/home.html.twig\nTheme toggle: templates/site/layout.html.twig\n'
     else
         printf 'Edit: src/Controller/HelloController.php\n'
         cat <<'CONTROLLER'
