@@ -213,6 +213,8 @@ main() {
     if [[ $template == website ]]; then
         operation='installing the website template'
         tar -C "$work/website" -cf - assets config templates | php_exec tar -xf -
+        php_exec mkdir -p licenses/uxor
+        tar -C "$work/website" -cf - LICENSE NOTICE | php_exec tar -C licenses/uxor -xf -
         php_exec bash -s < "$work/website/install.sh"
     fi
 

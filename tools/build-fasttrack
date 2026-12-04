@@ -40,10 +40,18 @@ def main():
     git = ["git", "-C", str(Path(__file__).resolve().parents[1])]
     commit = subprocess.check_output([*git, "rev-parse", "--verify", f"{revision}^{{commit}}"], text=True).strip()
     source = subprocess.check_output([*git, "show", f"{commit}:fasttrack/install.sh"], text=True)
+    notices = {
+        name: subprocess.check_output([*git, "show", f"{commit}:{name}"], text=True)
+        for name in ("LICENSE", "NOTICE")
+    }
+    shebang, body = source.split("\n", 1)
+    license_comment = "\n".join(f"# {line}".rstrip() for line in notices["LICENSE"].splitlines())
+    source = f"{shebang}\n{license_comment}\n{body}"
     # Archiving the subtree gives the website its own distribution root. A tree object
     # has no commit timestamp, so supply a fixed one for reproducible archive bytes.
     website = subprocess.check_output([
         *git, "-c", "tar.umask=0022", "archive", "--format=tar.gz", "--mtime=2000-01-01T00:00:00Z",
+        *(f"--add-virtual-file={name}:{contents}" for name, contents in notices.items()),
         f"{commit}:packages/website",
     ])
     source = source.replace("@FASTTRACK_COMMIT@", commit)
