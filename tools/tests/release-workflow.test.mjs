@@ -69,6 +69,8 @@ function jobOutputs(text, job) {
 function expand(value, outputs, needs = {}) {
     return value.replace(/\$\{\{\s*(.*?)\s*\}\}/g, (_, expression) => {
         if (/^github\.token$/.test(expression)) return 'token';
+        if (expression === 'github.repository') return 'example/uxor';
+        if (expression === 'github.server_url') return 'https://github.com';
         // the commit CI passed on: the scratch repository's main
         if (expression === 'github.event.workflow_run.head_sha || github.sha') return process.env.RELEASE_TEST_COMMIT ?? '';
         const need = /^needs\.check\.outputs\.([a-z0-9_-]+)$/.exec(expression);
@@ -106,7 +108,7 @@ const g = (cwd, ...args) => {
  * A scratch repository like main after the 0.2.0 release: 0.1.0's and 0.2.0's release pull requests merged (newest
  * first in CHANGELOG.md), with tools/release-plan.sh, a stubbed tools/tests/docker-install.sh and manifest.json.
  */
-function fixture() {
+function fixture({ fasttrack = false } = {}) {
     const dir = mkdtempSync(join(tmpdir(), 'release-workflow-'));
     const repo = join(dir, 'repo');
     mkdirSync(join(repo, 'tools/tests'), { recursive: true });
@@ -134,6 +136,31 @@ done
     const rel1 = g(repo, 'rev-parse', 'HEAD');
     g(repo, 'checkout', '-q', 'dev');
     g(repo, 'merge', '-q', 'main');
+    if (fasttrack) {
+        mkdirSync(join(repo, 'fasttrack'));
+        mkdirSync(join(repo, 'packages/website'), { recursive: true });
+        writeFileSync(join(repo, 'fasttrack/install.sh'), '#!/bin/sh\n');
+        writeFileSync(join(repo, 'packages/website/home.txt'), 'The release page\n');
+        // The publisher calls the distribution builder at its public interface.
+        // Save its inputs inside the output to check the exact files passed to gh.
+        writeFileSync(join(repo, 'tools/build-fasttrack'), `#!/usr/bin/env python3
+import argparse
+import os
+from pathlib import Path
+import subprocess
+parser = argparse.ArgumentParser()
+for key in ['ref', 'base-url', 'output']:
+    parser.add_argument('--' + key, required=True)
+args = parser.parse_args()
+if os.environ.get('DISTRIBUTION_FAIL'):
+    parser.exit(1, 'Selected distribution could not be built\\n')
+directory = Path(args.output)
+directory.mkdir(parents=True, exist_ok=True)
+(directory / 'install.sh').write_text(args.ref + '\\n' + args.base_url + '\\n')
+(directory / 'website.tar.gz').write_bytes(subprocess.check_output(['git', 'show', args.ref + ':packages/website/home.txt']))
+`, { mode: 0o755 });
+        g(repo, 'add', 'tools/build-fasttrack', 'fasttrack', 'packages/website');
+    }
     changelog('\n## [0.2.0] - 2026-10-11\n\n### Added\n\n- second\n\n## [0.1.0] - 2026-10-01\n\n### Added\n\n- first\n');
     g(repo, 'commit', '-qam', 'chore: release 0.2.0');
     g(repo, 'checkout', '-q', 'main');
@@ -150,6 +177,12 @@ case "$1 $2" in
     'release create')
         shift 2
         echo "gh release create $*" >> "$CALLS"
+        for asset do
+            case "\${asset##*/}" in
+                install.sh|website.tar.gz)
+                    cp -- "$asset" "$CALLS.$1.\${asset##*/}" ;;
+            esac
+        done
         for v in \${GH_FAIL:-}; do [ "$v" = "$1" ] && { echo "HTTP 422: $1 failed" >&2; exit 1; }; done
         exit 0 ;;
 esac
@@ -183,7 +216,8 @@ function runSteps(fx, job, env, calls, needs = {}) {
         const run = spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', script], {
             cwd: fx.repo,
             encoding: 'utf8',
-            env: { PATH: `${fx.bin}:${process.env.PATH}`, HOME: fx.dir, RUNNER_TEMP: temp, GITHUB_OUTPUT: output, CALLS: calls, ...env, ...stepEnv },
+            env: { PATH: `${fx.bin}:${process.env.PATH}`, HOME: fx.dir, RUNNER_TEMP: temp, GITHUB_OUTPUT: output,
+                GITHUB_REPOSITORY: 'example/uxor', GITHUB_SERVER_URL: 'https://github.com', CALLS: calls, ...env, ...stepEnv },
         });
         log += `--- ${job}: ${step.name} (exit ${run.status})\n${run.stdout}${run.stderr}`;
         if (step.id) {
@@ -227,6 +261,34 @@ function runJob(fx, env = {}, between = () => {}) {
 
 const creates = (calls) => calls.filter((c) => c.startsWith('gh release create '));
 const installs = (calls) => calls.filter((c) => c.startsWith('docker-install '));
+
+test('The release attaches the launcher and website built for the exact version commit', (t) => {
+    const fx = fixture({ fasttrack: true });
+    t.after(() => rmSync(fx.dir, { recursive: true, force: true }));
+    writeFileSync(join(fx.repo, 'packages/website/home.txt'), 'Next release\n');
+    g(fx.repo, 'commit', '-qam', 'change the page after the release commit');
+    const job = runJob(fx, { GH_RELEASED: '0.1.0' });
+    assert.equal(job.failed, false, job.log);
+    const files = ['install.sh', 'website.tar.gz'].map(name => join(fx.dir, `calls.0.2.0.${name}`));
+    for (const file of files) {
+        assert.ok(existsSync(file), `Expected gh release create to attach ${file}: ${creates(job.calls)}`);
+    }
+    const [ref, url] = readFileSync(files[0], 'utf8').trim().split('\n');
+    assert.equal(ref, fx.rel2);
+    assert.equal(url.replace(/\/$/, ''), 'https://github.com/example/uxor/releases/download/0.2.0');
+    assert.equal(readFileSync(files[1], 'utf8'), 'The release page\n');
+});
+
+test('A failed candidate distribution build leaves the release and tag unpublished', (t) => {
+    const fx = fixture({ fasttrack: true });
+    t.after(() => rmSync(fx.dir, { recursive: true, force: true }));
+    const job = runJob(fx, { GH_RELEASED: '0.1.0', DISTRIBUTION_FAIL: '1' });
+    assert.equal(job.failed, true, 'A failed distribution build must fail the release');
+    assert.match(job.log, /Selected distribution could not be built/);
+    assert.deepEqual(creates(job.calls), []);
+    assert.deepEqual(job.calls.filter(call => call.startsWith('git push')), []);
+    assert.equal(job.pages, false);
+});
 
 test('0.2.0 merged, 0.1.0 tagged without a Release: the install check, the tag and "Latest" are 0.2.0\'s; 0.1.0 is published from its notes, not Latest; the gallery follows', () => {
     const fx = fixture();
