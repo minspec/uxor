@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 
 test('Composer identifies the generated website as its root project', async ({ app }) => {
     const root = await app.compose('exec', '-T', 'php', 'php', '-r',
@@ -166,13 +166,23 @@ test('Host edits to two pages and a theme role stay visible after a stop and sta
 
 test('The production build renders all four edited pages and their compiled styles without development tools', async ({ page, app }) => {
     test.setTimeout(450_000);
+    const dockerfile = await readFile(join(app.directory, 'Dockerfile'), 'utf8');
+    const preparation = [...dockerfile.matchAll(/^RUN[ \t]+<<-?['"]?(\w+)['"]?[ \t]*\r?\n([\s\S]*?)^[ \t]*\1[ \t]*\r?$/gm)]
+        .map(match => match[2])
+        .filter(script => /composer run-script\b.*\bpost-install-cmd\b/.test(script) && /\bbin\/console asset-map:compile\b/.test(script));
+    expect(preparation, 'The generated Dockerfile has one production preparation block for Composer and AssetMapper').toHaveLength(1);
     const directory = (await app.compose('exec', '-T', 'php', 'mktemp', '-d', '/tmp/website-deploy.XXXXXXXX')).trim();
     const prod = (...args) => app.compose('exec', '-T', '-w', directory, '-e', 'APP_ENV=prod', '-e', 'APP_DEBUG=0', 'php', ...args);
     try {
-        // Copy deployable application source; Composer, Symfony and AssetMapper must build their own outputs.
+        // Stage application inputs only. The production scripts must supply vendors and all built assets.
         await app.compose('exec', '-T', 'php', 'bash', '-o', 'pipefail', '-c',
-            'tar --exclude=./vendor --exclude=./var --exclude=./public/assets --exclude=./.git -cf - . | tar -xf - -C "$1"',
+            'tar --exclude=assets/vendor --exclude=public/assets --exclude=config/secrets --exclude=".env*" ' +
+            '--exclude="*.pem" --exclude=auth.json -cf - assets bin composer.json composer.lock config importmap.php ' +
+            'licenses public src symfony.lock templates | tar -xf - -C "$1"',
             'deploy', directory);
+        await prod('php', '-r', String.raw`
+            file_put_contents('.env', "APP_ENV=prod\nAPP_DEBUG=0\nDEFAULT_URI=http://localhost\nAPP_SECRET=".bin2hex(random_bytes(32))."\n");
+        `);
         const edits = [];
         const marker = randomUUID();
         for (const [path, template] of [['/', 'home'], ['/about', 'about'], ['/help', 'help'], ['/contact', 'contact']]) {
@@ -183,9 +193,11 @@ test('The production build renders all four edited pages and their compiled styl
             edits.push({ path, file: `templates/site/${template}.html.twig`, original, title });
         }
         const brand = '#386ac2';
+        const spacing = randomInt(101, 1000) + 'px';
         await prod('php', '-r', String.raw`
             foreach (json_decode($argv[1], true, flags: JSON_THROW_ON_ERROR) as $edit) {
-                $text = str_replace($edit['original'], $edit['title'], file_get_contents($edit['file']), $count);
+                $heading = $edit['path'] === '/' ? '<span class="tracking-['.$argv[3].']">'.$edit['title'].'</span>' : $edit['title'];
+                $text = str_replace($edit['original'], $heading, file_get_contents($edit['file']), $count);
                 if (!$count) throw new RuntimeException('The host template must contain its rendered heading: '.$edit['file']);
                 file_put_contents($edit['file'], $text);
             }
@@ -193,18 +205,16 @@ test('The production build renders all four edited pages and their compiled styl
             $css = preg_replace_callback('/(--color-brand\s*:\s*)[^;}]+/', fn ($match) => $match[1].$argv[2], file_get_contents($file), -1, $count);
             if (!$count) throw new RuntimeException('The host stylesheet must expose the brand role');
             file_put_contents($file, $css);
-        `, JSON.stringify(edits), brand);
+        `, JSON.stringify(edits), brand, spacing);
         await prod('test', '-s', 'composer.lock');
-        await prod('composer', 'install', '--no-dev', '--prefer-dist', '--no-interaction', '--no-progress');
+        await prod('composer', 'install', '--no-dev', '--no-scripts', '--no-autoloader', '--prefer-dist', '--no-interaction', '--no-progress');
+        await prod('bash', '-euo', 'pipefail', '-c', preparation[0]);
         const installed = JSON.parse(await prod('php', '-r', String.raw`
             require 'vendor/autoload.php';
             echo json_encode([Composer\InstalledVersions::isInstalled('xormania/uxor'),
                 Composer\InstalledVersions::isInstalled('symfony/ai-mate'), file_exists('vendor/bin/mate')]);
         `));
         expect(installed, 'A production deployment excludes the UXor package, Mate package and Mate command').toEqual([false, false, false]);
-        for (const command of ['cache:clear', 'importmap:install', 'tailwind:build', 'asset-map:compile']) {
-            await prod('php', 'bin/console', command, '--no-interaction');
-        }
         const routes = JSON.parse(await prod('php', '-r', String.raw`
             require 'vendor/autoload.php';
             (new Symfony\Component\Dotenv\Dotenv())->bootEnv('.env');
@@ -230,6 +240,9 @@ test('The production build renders all four edited pages and their compiled styl
                 $pages[$edit['path']] = ['status' => $response->getStatusCode(),
                     'heading' => $xpath->evaluate('normalize-space(//main//h1)'),
                     'body' => $xpath->evaluate('normalize-space(//main)'), 'styles' => $styles, 'brand' => (bool) $brand];
+                if ($edit['path'] === '/' && ($heading = $xpath->query('//main//h1')->item(0))) {
+                    $pages['/']['headingHtml'] = $doc->saveHTML($heading);
+                }
                 $kernel->terminate($request, $response);
             }
             $kernel->shutdown();
@@ -242,6 +255,14 @@ test('The production build renders all four edited pages and their compiled styl
             expect(Object.keys(rendered.styles).length, `Linked production styles on ${path}`).toBeGreaterThan(0);
             expect(Object.values(rendered.styles), `Every local stylesheet exists under the deployed public directory on ${path}`).not.toContain(false);
         }
+        // Paint the production-rendered heading with only the stylesheets linked by that response.
+        await page.goto('about:blank');
+        await page.setContent(routes['/'].headingHtml);
+        for (const url of Object.keys(routes['/'].styles)) {
+            const css = await prod('cat', '--', 'public' + decodeURIComponent(url));
+            await page.addStyleTag({ content: css });
+        }
+        await expect(page.getByText(edits[0].title, { exact: true })).toHaveCSS('letter-spacing', spacing);
     } finally {
         await app.compose('exec', '-T', 'php', 'rm', '-rf', '--', directory);
     }
