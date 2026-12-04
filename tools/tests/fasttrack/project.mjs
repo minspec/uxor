@@ -7,7 +7,6 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
-import { interruptAndRecover } from './recovery.mjs';
 
 const run = promisify(execFile);
 
@@ -26,7 +25,9 @@ export const test = base.extend({
         const parent = await mkdtemp(join(tmpdir(), 'uxor-fasttrack-live-'));
         const name = `site-${basename(parent).slice(-6).toLowerCase()}`;
         const directory = join(parent, name);
-        const env = { ...process.env, COMPOSE_PROJECT_NAME: name };
+        const env = { ...process.env };
+        delete env.COMPOSE_PROJECT_NAME;
+        delete env.COMPOSE_FILE;
         for (const key of ['HTTP_PORT', 'HTTPS_PORT', 'HTTP3_PORT']) {
             env[key] ??= await freePort();
         }
@@ -35,7 +36,7 @@ export const test = base.extend({
             { cwd: directory, env, timeout: 120_000, maxBuffer: 4_000_000 })).stdout;
         try {
             const launch = recovery
-                ? await interruptAndRecover({ parent, name, installer, env, compose })
+                ? await (await import('./recovery.mjs')).interruptAndRecover({ parent, name, installer, env, compose })
                 : { installer, args: workerInfo.project.name === 'fasttrack-website' ? [name, '--template', 'website'] : [name] };
             const script = 'url=$1; shift; curl -fsSL "$url" | bash -s -- "$@"';
             const { stdout } = await run('bash', ['-o', 'pipefail', '-c', script, 'fasttrack', launch.installer, ...launch.args],
