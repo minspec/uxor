@@ -115,16 +115,35 @@ copy_website_project() (
     mkdir -p -- "$project/licenses/uxor"
     cp -- "$work/website/LICENSE" "$work/website/NOTICE" "$project/licenses/uxor/"
 
-    # The production image builds from source, without the development CSS in var/.
+    printf '%s\n' '' '# Local development state and credentials' 'mate/' '.uxor/' '.agents/' \
+        'auth.json' 'config/secrets/*/*.decrypt.private.php' >> "$project/.dockerignore"
+
+    # Build the CSS from source. Apply runtime permissions to the image copies
+    # of the app and its config, independently of the host umask and writable var/.
     awk '
+        BEGIN {
+            builder = "--from=frankenphp_prod_builder"
+            caddy = "/etc/frankenphp/Caddyfile"
+            ini = "/usr/local/etc/php/app.conf.d"
+            copies["COPY " builder " " caddy " " caddy] = 0
+            copies["COPY " builder " " ini " " ini] = 0
+            copies["COPY --link --exclude=var " builder " /app /app"] = 0
+        }
+        $0 in copies {
+            copies[$0]++
+            sub(/^COPY /, "COPY --chown=0:0 --chmod=a=rX ")
+        }
         $0 == "\t\tphp bin/console asset-map:compile" {
             print "\t\tphp bin/console tailwind:build --minify"
             matches++
         }
         { print }
-        END { if (matches != 1) exit 1 }
+        END {
+            if (matches != 1) exit 1
+            for (line in copies) if (copies[line] != 1) exit 1
+        }
     ' "$project/Dockerfile" > "$work/Dockerfile" ||
-        fail 'Expected exactly one asset-map:compile step in the Symfony Docker production build.'
+        fail 'Expected the pinned runtime COPY steps and exactly one asset-map:compile step in the Symfony Docker production build.'
     cat "$work/Dockerfile" > "$project/Dockerfile"
 )
 
