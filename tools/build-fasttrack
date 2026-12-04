@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""Build the curl entrypoint from one committed Fast Track revision."""
+
+import argparse
+from pathlib import Path
+import re
+import subprocess
+from urllib.parse import urlsplit
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--ref", required=True, help="full commit SHA or X.Y.Z release tag")
+    parser.add_argument("--base-url", required=True, help="URL of the output directory")
+    parser.add_argument("--output", required=True, type=Path)
+    args = parser.parse_args()
+    if re.fullmatch(r"[0-9a-f]{40}", args.ref):
+        revision = args.ref
+    elif re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", args.ref):
+        revision = f"refs/tags/{args.ref}"
+    else:
+        parser.error("--ref requires a full commit SHA or X.Y.Z release tag")
+
+    origin = urlsplit(args.base_url)
+    loopback_http = origin.scheme == "http" and origin.hostname in {"127.0.0.1", "::1", "localhost"}
+    if (not origin.hostname or (origin.scheme != "https" and not loopback_http)
+            or origin.username is not None or origin.query or origin.fragment):
+        parser.error("--base-url requires an HTTPS directory URL or a loopback HTTP directory URL")
+
+    git = ["git", "-C", str(Path(__file__).resolve().parents[1])]
+    commit = subprocess.check_output([*git, "rev-parse", "--verify", f"{revision}^{{commit}}"], text=True).strip()
+    source = subprocess.check_output([*git, "show", f"{commit}:fasttrack/install.sh"], text=True)
+    args.output.mkdir(parents=True, exist_ok=True)
+    (args.output / "install.sh").write_text(source.replace("@FASTTRACK_COMMIT@", commit), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()
