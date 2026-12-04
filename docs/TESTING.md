@@ -1245,6 +1245,14 @@ Here: [`fresh-install.sh`](../tools/tests/fresh-install.sh), [`docker-install.sh
 their shared steps [`install-scenario.sh`](../tools/tests/install-scenario.sh),
 [`check-fresh-app.sh`](../tools/tests/check-fresh-app.sh).
 
+### Fast Track
+
+*Fast Track blank* and *Fast Track website* each build the installer from the checked-out commit and serve
+it on loopback. The Chromium checks start a project through the published command shape, look up `kbd`
+through Mate and exercise the live app over HTTPS. The website job also runs the interrupted-install
+recovery case. For the individual behaviors and the commands to serve a candidate, see the
+[test inventory](TEST-INVENTORY.md#fast-track) and [candidate guide](../fasttrack/README.md#build-and-serve-a-candidate).
+
 ## The Composer package
 
 This section checks the package being developed in the UXor checkout. The demo and the independent application

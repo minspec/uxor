@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""Build the installer and website archive from one committed Fast Track revision."""
+
+import argparse
+import hashlib
+from pathlib import Path
+import re
+import shlex
+import subprocess
+from tempfile import TemporaryDirectory
+from urllib.parse import urlsplit
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--ref", required=True, help="full commit SHA or X.Y.Z release tag")
+    parser.add_argument("--base-url", required=True, help="URL of the output directory")
+    parser.add_argument("--output", required=True, type=Path)
+    args = parser.parse_args()
+    if re.fullmatch(r"[0-9a-f]{40}", args.ref):
+        revision = args.ref
+    elif re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", args.ref):
+        revision = f"refs/tags/{args.ref}"
+    else:
+        parser.error("--ref requires a full commit SHA or X.Y.Z release tag")
+
+    if re.search(r"[\s\x00-\x1f\x7f\\?#]", args.base_url):
+        parser.error("--base-url requires a directory URL without whitespace, query or fragment")
+    try:
+        origin = urlsplit(args.base_url)
+        # Reading port validates its syntax and range.
+        origin.port
+    except ValueError as error:
+        parser.error(f"invalid --base-url: {error}")
+    loopback_http = origin.scheme == "http" and origin.hostname in {"127.0.0.1", "::1", "localhost"}
+    if (not origin.hostname or (origin.scheme != "https" and not loopback_http)
+            or origin.username is not None):
+        parser.error("--base-url requires an HTTPS directory URL or a loopback HTTP directory URL")
+
+    git = ["git", "-C", str(Path(__file__).resolve().parents[1])]
+    commit = subprocess.check_output([*git, "rev-parse", "--verify", f"{revision}^{{commit}}"], text=True).strip()
+    source = subprocess.check_output([*git, "show", f"{commit}:fasttrack/install.sh"], text=True)
+    notices = {
+        name: subprocess.check_output([*git, "show", f"{commit}:{name}"], text=True)
+        for name in ("LICENSE", "NOTICE")
+    }
+    shebang, body = source.split("\n", 1)
+    license_comment = "\n".join(f"# {line}".rstrip() for line in notices["LICENSE"].splitlines())
+    source = f"{shebang}\n{license_comment}\n{body}"
+    # Archiving the subtree gives the website its own distribution root. A tree object
+    # has no commit timestamp, so supply a fixed one for reproducible archive bytes.
+    website = subprocess.check_output([
+        *git, "-c", "tar.umask=0022", "archive", "--format=tar.gz", "--mtime=2000-01-01T00:00:00Z",
+        *(f"--add-virtual-file={name}:{contents}" for name, contents in notices.items()),
+        f"{commit}:packages/website",
+    ])
+    source = source.replace("@FASTTRACK_COMMIT@", commit)
+    source = source.replace("@FASTTRACK_WEBSITE_SHA256@", hashlib.sha256(website).hexdigest())
+    source = source.replace("@FASTTRACK_BASE_URL@", shlex.quote(args.base_url.rstrip("/")))
+
+    args.output.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=args.output) as temporary:
+        stage = Path(temporary)
+        (stage / "website.tar.gz").write_bytes(website)
+        (stage / "install.sh").write_text(source, encoding="utf-8")
+        for name in ("website.tar.gz", "install.sh"):
+            (stage / name).replace(args.output / name)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except subprocess.CalledProcessError:
+        raise SystemExit("Could not read the Fast Track sources from the requested revision.")
+    except OSError as error:
+        raise SystemExit(str(error))

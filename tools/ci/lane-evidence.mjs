@@ -40,7 +40,7 @@ import { fileURLToPath } from 'node:url';
 import { inflateRawSync } from 'node:zlib';
 
 /** every lane of ci.yml's Changes job, in its order: the selector's, then the engines, which follow the browser tests */
-export const LANES = ['lint-kit', 'php', 'static-site', 'runtime-export', 'fresh-install', 'contrast', 'demo', 'workflows', 'package-docs', 'package', 'prod-image', 'engines'];
+export const LANES = ['lint-kit', 'php', 'static-site', 'runtime-export', 'fresh-install', 'contrast', 'demo', 'workflows', 'package-docs', 'package', 'prod-image', 'fasttrack-blank', 'fasttrack-website', 'engines'];
 const TOOLKIT_BROWSER_JOB = 'Toolkit browser verification';
 const CROSS_BROWSER_JOB = 'Cross-browser verification';
 const BROWSER_LANE_NAMES = { demo: TOOLKIT_BROWSER_JOB, engines: CROSS_BROWSER_JOB };

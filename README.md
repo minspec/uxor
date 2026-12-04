@@ -6,6 +6,23 @@ and your coding agent a searchable recipe catalog, setup guidance and diagnostic
 
 ## Install
 
+**Start a new project with Docker.** Fast Track creates a Symfony app with UXor and Mate. The download
+URL below becomes available when release `0.3.7` publishes its installer and website archive.
+[UXor releases](https://github.com/xormania/uxor/releases).
+
+```bash
+set -o pipefail
+curl -fsSL https://github.com/xormania/uxor/releases/download/0.3.7/install.sh | bash -s -- my-app
+```
+
+For an editable four-page website, choose `--template website`. This example uses separate ports so it can
+run alongside the blank project.
+
+```bash
+set -o pipefail
+curl -fsSL https://github.com/xormania/uxor/releases/download/0.3.7/install.sh | HTTP_PORT=8081 HTTPS_PORT=8444 bash -s -- my-site --template website
+```
+
 **[Set up UXor with the Composer development package](packages/uxor/README.md)** to start in a new or existing
 Symfony application. Follow the guide to install `xormania/uxor` and render your first component. Use the guide
 for your [published release](https://github.com/xormania/uxor/releases) when installing. A development branch

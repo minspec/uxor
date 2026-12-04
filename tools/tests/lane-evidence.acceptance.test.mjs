@@ -27,7 +27,7 @@ const HOUR = 1;
 const DAY = 24;
 
 // the selector's lanes (tools/ci-changes.sh); the engines follow the browser tests
-const SELECTOR_LANES = ['lint-kit', 'php', 'static-site', 'runtime-export', 'fresh-install', 'contrast', 'demo', 'workflows', 'package-docs', 'package', 'prod-image'];
+const SELECTOR_LANES = ['lint-kit', 'php', 'static-site', 'runtime-export', 'fresh-install', 'contrast', 'demo', 'workflows', 'package-docs', 'package', 'prod-image', 'fasttrack-blank', 'fasttrack-website'];
 const ALL = Object.fromEntries(SELECTOR_LANES.map((lane) => [lane, true]));
 // the lanes whose pass can be reused (docs/TESTING.md, *Reused lanes*): 14 days, or 24 hours for those resolving live
 const REUSABLE = ['php', 'demo', 'prod-image', 'fresh-install', 'lint-kit', 'package'];
@@ -38,6 +38,8 @@ const chromiumJobs = (count) => Array.from({ length: count }, (_, i) => toolkitC
 
 // ci.yml's job names, per lane
 const LANE_JOBS = {
+    'fasttrack-blank': ['Fast Track blank'],
+    'fasttrack-website': ['Fast Track website'],
     php: ['Kit PHP'],
     'static-site': ['Static site'],
     'runtime-export': ['Runtime export'],
@@ -50,7 +52,7 @@ const LANE_JOBS = {
     engines: ['firefox', 'webkit'].flatMap((b) => [1, 2, 3].map((s) => `Browser checks (Cross-browser verification, ${b} ${s}/3)`)),
 };
 // CI result's `needs` names for the lanes that are jobs of their own
-const NEEDS_OF = { php: ['php'], 'static-site': ['static-site'], 'runtime-export': ['runtime-export'], 'prod-image': ['prod-image'], 'package-docs': ['package-docs'], package: ['package'], 'fresh-install': ['fresh-install', 'docker-install'], 'lint-kit': ['lint-kit'] };
+const NEEDS_OF = { 'fasttrack-blank': ['fasttrack-blank'], 'fasttrack-website': ['fasttrack-website'], php: ['php'], 'static-site': ['static-site'], 'runtime-export': ['runtime-export'], 'prod-image': ['prod-image'], 'package-docs': ['package-docs'], package: ['package'], 'fresh-install': ['fresh-install', 'docker-install'], 'lint-kit': ['lint-kit'] };
 
 /** a store-only ZIP holding one file, as GitHub serves an artifact */
 function zip(name, data) {
@@ -405,6 +407,31 @@ test('docs on a green release branch reuse its browsers on the first push and st
     assert.equal(guide.plan.lanes.package.decision, 'skip');
     assert.deepEqual(matrix(guide), []);
 });
+
+for (const [lane, other, path] of [
+    ['fasttrack-blank', 'fasttrack-website', 'tools/tests/fasttrack/blank.spec.mjs'],
+    ['fasttrack-website', 'fasttrack-blank', 'packages/website/templates/site/home.html.twig'],
+]) {
+    test(`Fasttrack changes for ${lane} run fresh and the required verdict follows that job alone`, (t) => {
+        const w = world(t);
+        const base = w.head();
+        w.commit(path, 'change\n');
+        const selected = w.classifyFrom(base);
+        assert.deepEqual(Object.keys(selected).filter(name => selected[name]), [lane]);
+        const passed = allPassedRun(w, { selected });
+        assert.equal(passed.plan.lanes[lane].decision, 'run');
+        assert.equal(passed.result.verdict.lanes[lane].status, 'fresh');
+        assert.equal(passed.plan.lanes[other].decision, 'skip');
+        assert.equal(passed.result.verdict.lanes[other].status, 'not_applicable');
+        assert.deepEqual(passed.result.recorded, []);
+        assert.deepEqual(matrix(passed), []);
+        for (const conclusion of ['failure', 'skipped', 'cancelled']) {
+            const run = w.ciRun({ selected, conclusions: { [LANE_JOBS[lane][0]]: conclusion } });
+            assert.equal(run.result.status, 1, conclusion);
+            assert.equal(run.result.verdict.lanes[lane].status, 'incomplete', conclusion);
+        }
+    });
+}
 
 test('a verified release with prose, Composer documentation scripts and regenerated references runs documentation checks alone', (t) => {
     const w = world(t);

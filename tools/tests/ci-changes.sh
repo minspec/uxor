@@ -77,7 +77,7 @@ check_package_comparison() {
     fi
 }
 
-all='lint-kit php static-site runtime-export fresh-install contrast demo workflows package-docs package prod-image'
+all='lint-kit php static-site runtime-export fresh-install contrast demo workflows package-docs package prod-image fasttrack-blank fasttrack-website'
 kit='lint-kit php static-site runtime-export fresh-install demo'
 kit_contrast='lint-kit php static-site runtime-export fresh-install contrast demo'
 
@@ -89,6 +89,29 @@ for paths in '' some-new-file.txt .github/workflows/ci.yml tests/e2e/examples/pa
         failures=$((failures + 1))
     fi
 done
+
+# A generated consumer runs in the Fasttrack lane. The CLI rejection cases already run in Tool tests.
+for path in fasttrack/install.sh tools/build-fasttrack tools/tests/fasttrack/{playwright.config,project,mate,mate.spec}.mjs; do
+    check 'fasttrack-blank fasttrack-website' "$path"
+done
+for path in tools/tests/fasttrack/{blank,blank.spec}.mjs tools/tests/fasttrack/{ownership,handoff}.sh; do
+    check 'fasttrack-blank' "$path"
+done
+for path in tools/tests/fasttrack/{website,website.spec,edit,recovery,recovery.spec}.mjs \
+    packages/website/{install.sh,manifest.json,assets/styles/site.css,config/routes/site.yaml,templates/site/home.html.twig}; do
+    check 'fasttrack-website' "$path"
+done
+check 'contrast'                   fasttrack/README.md
+check 'contrast'                   packages/website/README.md
+check 'contrast fasttrack-website' packages/website/nested/README.md
+check 'fasttrack-website'          packages/website/.config/runtime.json
+check 'workflows'                  tools/ci/fasttrack-release.py
+check 'package'                   packages/uxor/src/EnvironmentSetup.php
+check 'demo'                      alert/tests/screenshots/with-list-dark.png
+check 'package fasttrack-website' packages/uxor/src/EnvironmentSetup.php packages/website/config/routes/site.yaml
+check 'lint-kit php runtime-export fresh-install demo prod-image fasttrack-website' kit.js packages/website/manifest.json
+check 'fasttrack-blank fasttrack-website' tools/tests/fasttrack/blank.spec.mjs packages/website/manifest.json
+check ''                          tools/tests/fasttrack.test.mjs
 
 # Read by people only
 check ''                          .github/dependabot.yml
@@ -243,13 +266,13 @@ check 'contrast demo'             tests/e2e/lab.popover.spec.ts
 check 'demo'                      tests/e2e/transitions.ts
 check 'contrast demo'             tabs/tests/tabs.spec.ts
 check 'demo'                      playwright.config.ts tools/prepare-tests.mjs tools/tests/prepare-tests.test.mjs
-check 'static-site demo'          tools/playwright-image.mjs tools/playwright-image.json
-check 'static-site package'                tools/ci/with-playwright-browser.sh
+check 'static-site demo fasttrack-blank fasttrack-website' tools/playwright-image.mjs tools/playwright-image.json
+check 'static-site package fasttrack-blank fasttrack-website' tools/ci/with-playwright-browser.sh
 check ''                          tools/tests/playwright-image.test.mjs
 check 'demo'                      alert/tests/screenshots/default-light.png
 check 'php runtime-export contrast demo' demo/tests/Editor/EditorTypeTest.php
 check 'php runtime-export demo prod-image' demo/src/Controller/LabController.php
-check 'static-site contrast demo'             package-lock.json
+check 'static-site contrast demo fasttrack-blank fasttrack-website'   package.json package-lock.json
 check 'contrast'                  tools/contrast/pairs.json
 check 'php runtime-export demo prod-image' demo/src/Demo/DataTableCollector.php
 check 'php'                       tools/phpstan.neon tools/ci/phpstan/composer.json tools/ci/phpstan/composer.lock
