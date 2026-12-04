@@ -10,6 +10,11 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 
 ## [Unreleased]
 
+### Added
+
+- [Fast Track](fasttrack/README.md) creates a local Symfony Docker project with UXor and Mate. Start blank
+  or choose an editable four-page website with a shared theme.
+
 ## [0.3.6]
 
 ### Changed

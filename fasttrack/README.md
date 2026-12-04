@@ -19,20 +19,16 @@ set -o pipefail
 curl -fsSL "$installer_url" | bash -s -- my-app
 ```
 
-To start with the website, use the same installer with a different project name.
+To start the website alongside the blank project, use a different project name and free ports.
 
 ```bash
-curl -fsSL "$installer_url" | bash -s -- my-site --template website
+curl -fsSL "$installer_url" | HTTP_PORT=8081 HTTPS_PORT=8444 bash -s -- my-site --template website
 ```
 
 Open the printed `URL:` and edit files in the printed `Project:` directory. The default HTTPS URL is
 `https://localhost:8443/`. When another project is using the default ports, pass free ports to **Bash**
 on the right of the pipe. The default HTTP port is 8080, and HTTP/3 uses the chosen HTTPS port unless you
 set `HTTP3_PORT` separately.
-
-```bash
-curl -fsSL "$installer_url" | HTTP_PORT=8081 HTTPS_PORT=8444 bash -s -- my-site --template website
-```
 
 Caddy serves HTTPS with a local certificate. If your browser prompts for trust, export the project’s
 public root certificate from its directory and import it into the trust store your browser uses.
@@ -113,3 +109,27 @@ from the same Symfony Docker revision and install the published `xormania/uxor` 
 `0.3.6`. The website installs its runtime dependencies in the generated app and its recipes from the
 `0.3.6` kit. [Pinned Symfony Docker source](https://github.com/dunglas/symfony-docker/tree/138993880ccc17bc49d8ea74a0d3449c00465128)
 · [Website template source](../packages/website/)
+
+## Verify a published release
+
+Once the release is public, use its versioned download URL from a machine with ordinary anonymous HTTPS
+access. Replace `X.Y.Z` with the published tag and choose four free ports. These commands create both
+projects in a fresh local directory.
+
+```bash
+cd "$(mktemp -d)"
+installer_url=https://github.com/xormania/uxor/releases/download/X.Y.Z/install.sh
+set -o pipefail
+curl -fsSL "$installer_url" | HTTP_PORT=8080 HTTPS_PORT=8443 bash -s -- my-app
+curl -fsSL "$installer_url" | HTTP_PORT=8081 HTTPS_PORT=8444 bash -s -- my-site --template website
+```
+
+1. In each project run the Mate lookup from [Make your first edit](#make-your-first-edit). Confirm the result
+   identifies the `kbd` recipe. Record the installer revision and both printed URLs.
+2. As the host user, create the blank project's `HelloController.php` from the example. Visit `/hello` at its
+   printed URL and confirm the response text matches the controller.
+3. Open the website at its printed URL. Follow Home, Services, About and Contact and confirm each page has its
+   own heading. Edit the home heading and shared brand color on the host, reload, and confirm the new heading
+   on Home and the new active-link color on all four pages.
+4. Run `docker compose stop` and then `docker compose start` in each project. Reopen the same URLs and check
+   the blank route, edited heading and shared color again.

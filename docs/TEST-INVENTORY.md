@@ -670,6 +670,15 @@ baseline is replaced. These local tests do not replace a fresh daily run on `dev
 historical red/green behavior, semantic mutation calibration, coverage overlap, measured hosted timing and unresolved
 operational acceptance.
 
+## Fast Track
+
+| Behavior | Scope | Covered by |
+|---|---|---|
+| An unknown template leaves the destination absent, and an occupied destination keeps its contents. | Launcher | `tools/tests/fasttrack.test.mjs` |
+| A blank project serves a route added by the host user. Both the blank and website projects can find the keyboard-key recipe through Mate. | Docker and Chromium | `tools/tests/fasttrack/blank.spec.mjs`, `tools/tests/fasttrack/mate.spec.mjs` |
+| The generated website declares its runtime dependencies. All four pages support navigation, direct visits and reloads. Host edits to two pages and a shared color survive a stop and start. | Docker and Chromium | `tools/tests/fasttrack/website.spec.mjs` |
+| An interrupted startup preserves the owner's files. Following the printed recovery instructions creates a working website. | Docker and Chromium | `tools/tests/fasttrack/recovery.spec.mjs` |
+
 ## The Composer package
 
 The table covers the Composer development package, its archive and the independent consumer fixture.
