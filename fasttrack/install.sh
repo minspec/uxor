@@ -46,9 +46,13 @@ compose() { (cd "$project" && docker compose "$@"); }
 php_exec() { compose exec -T php "$@"; }
 
 restore_ownership() {
-    # The upstream entrypoint and Composer run as root. Stay on the project's bind mount.
-    local cmd=(find /app -xdev -exec chown -h "$(id -u):$(id -g)" '{}' +)
-    php_exec "${cmd[@]}" 2>/dev/null || compose run --rm -T --no-deps --entrypoint find php "${cmd[@]:1}"
+    # A rootless or remapped daemon can see different IDs than the host. Read
+    # the owner of the host-created marker from inside the project mount.
+    local restore='
+        owner=$(stat -c "%u:%g" /app/.fasttrack-installing)
+        find /app -xdev -mindepth 1 \( -path /app/.fasttrack-installing -o -path /app/var \) -prune -o -exec chown -h "$owner" {} +
+    '
+    php_exec sh -ec "$restore" 2>/dev/null || compose run --rm -T --no-deps --entrypoint sh php -ec "$restore"
 }
 
 finish() {
@@ -96,12 +100,15 @@ configure_compose() {
 }
 
 handoff() {
+    local command
+    printf -v command '(cd %q && unset COMPOSE_FILE COMPOSE_PROJECT_NAME && docker compose' "$project"
     printf 'Project: %s\nURL: %s\n' "$project" "$url"
     if [[ $template == website ]]; then
         printf 'Edit: templates/site/home.html.twig\nTheme: assets/styles/site.css (--color-brand)\n'
     else
         printf 'Edit: src/Controller/HelloController.php\n'
         cat <<'CONTROLLER'
+The blank app can show Symfony's welcome page or a 404 at / until you add a route.
 Create this file to add your first route:
 <?php
 namespace App\Controller;
@@ -120,9 +127,9 @@ final class HelloController
 CONTROLLER
         printf 'Open: %shello\n' "$url"
     fi
-    printf 'Stop: cd %q && docker compose stop\nStart: cd %q && docker compose start\n' "$project" "$project"
-    printf 'Mate: cd %q && docker compose exec php vendor/bin/mate tools:call uxor_catalog --query=kbd --format=json\n' "$project"
-    printf 'Local CA: cd %q && docker compose cp php:/data/caddy/pki/authorities/local/root.crt ./root.crt\n' "$project"
+    printf 'Stop: %s stop)\nStart: %s start)\n' "$command" "$command"
+    printf 'Mate: %s exec php vendor/bin/mate tools:call uxor_catalog --query=kbd --format=json)\n' "$command"
+    printf 'Local CA: %s cp php:/data/caddy/pki/authorities/local/root.crt ./root.crt)\n' "$command"
     printf 'Trust that public certificate in your browser if it prompts about local HTTPS.\n'
     printf 'Installer revision: %s\nSymfony Docker revision: %s\nUXor package: 0.3.6\n' "$revision" "$upstream"
 }
