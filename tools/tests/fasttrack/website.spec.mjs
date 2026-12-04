@@ -63,6 +63,60 @@ test('Visitors can follow, directly open, reload and return home from every webs
     await visitWebsite(page, app.url);
 });
 
+test('Turbo restores Help with closed answers and a working theme control after Back', async ({ page, app }) => {
+    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+    const helpUrl = new URL('/help', app.url).href;
+    const aboutUrl = new URL('/about', app.url).href;
+    expect((await page.goto(helpUrl)).status()).toBe(200);
+    const navigation = page.getByRole('navigation');
+    const heading = page.getByRole('main').getByRole('heading', { level: 1 });
+    const helpTitle = (await heading.innerText()).trim();
+    const current = navigation.locator('a[aria-current="page"]');
+    await expect(current).toHaveText('Help');
+    const name = /theme|dark|light|appearance/i;
+    const toggle = page.getByRole('button', { name }).or(page.getByRole('switch', { name }));
+    await toggle.click();
+    await expect.poll(() => paintedTheme(page)).toBe('dark');
+
+    const details = page.getByRole('main').locator('details').first();
+    const question = details.locator('summary');
+    await expect(question).toBeVisible();
+    await expect(details).toHaveJSProperty('open', false);
+    await question.click();
+    await expect(details).toHaveJSProperty('open', true);
+    const questionText = await question.innerText();
+    const answerText = (await details.innerText()).replace(questionText, '').trim();
+    expect(answerText).not.toBe('');
+    // A full load loses the window probe. Only Help's cached DOM retains the question marker.
+    const marker = randomUUID();
+    await question.evaluate((element, value) => element.setAttribute('data-visit-probe', value), marker);
+    await page.evaluate(() => {
+        window.websiteTurboVisits = [];
+        document.addEventListener('turbo:load', () => window.websiteTurboVisits.push(location.pathname));
+    });
+    const visits = () => page.evaluate(() => window.websiteTurboVisits?.slice(-2) ?? []);
+
+    await navigation.getByRole('link', { name: 'About', exact: true }).click();
+    await expect(page).toHaveURL(aboutUrl);
+    await expect(current).toHaveText('About');
+    await expect(heading).not.toHaveText(helpTitle);
+    await expect.poll(visits, { message: 'Turbo reports the same-document visit to About' }).toContain('/about');
+
+    await page.goBack();
+    await expect(page).toHaveURL(helpUrl);
+    await expect(heading).toHaveText(helpTitle);
+    await expect(current).toHaveText('Help');
+    await expect.poll(visits).toEqual(['/about', '/help']);
+    await expect(question).toHaveAttribute('data-visit-probe', marker);
+    await expect(page.getByRole('main').locator('details[open]')).toHaveCount(0);
+    await question.click();
+    await expect(details).toHaveJSProperty('open', true);
+    await expect(details).toContainText(answerText);
+    await expect.poll(() => paintedTheme(page)).toBe('dark');
+    await toggle.click();
+    await expect.poll(() => paintedTheme(page)).toBe('light');
+});
+
 test('A keyboard user can switch the visible theme and keep it across navigation and reload', async ({ page, app }) => {
     await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
     await page.goto(app.url);
