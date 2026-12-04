@@ -1,10 +1,45 @@
 import { test } from './project.mjs';
-import { visitWebsite } from './website.mjs';
+import { paintedTheme, visitWebsite } from './website.mjs';
 import { editWebsite } from './edit.mjs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+
+test('Composer identifies the generated website as its root project', async ({ app }) => {
+    const root = await app.compose('exec', '-T', 'php', 'php', '-r',
+        String.raw`require 'vendor/autoload.php'; echo json_encode(Composer\InstalledVersions::getRootPackage());`);
+    expect(JSON.parse(root)).toMatchObject({ name: 'xormania/website', type: 'project' });
+});
+
+test('The About page renders through an app-owned controller with an injected Twig environment', async ({ app }) => {
+    // Use the controller selected by the live kernel rather than prescribing a class or service name.
+    const result = await app.compose('exec', '-T', 'php', 'php', '-r', String.raw`
+        require 'vendor/autoload.php';
+        (new Symfony\Component\Dotenv\Dotenv())->bootEnv('.env');
+        $kernel = new App\Kernel('dev', true);
+        $request = Symfony\Component\HttpFoundation\Request::create('/about');
+        $response = $kernel->handle($request);
+        $controller = $request->attributes->get('_controller');
+        [$class, $action] = is_array($controller) ? $controller : array_pad(explode('::', $controller, 2), 2, '__invoke');
+        $type = new ReflectionClass($class);
+        $file = $type->getFileName();
+        $owned = $file && str_starts_with($file, realpath('.').'/') && !str_starts_with($file, realpath('vendor').'/');
+        $twig = false;
+        foreach (array_filter([$type->getConstructor(), $type->getMethod($action)]) as $method) {
+            foreach ($method->getParameters() as $parameter) {
+                $hint = $parameter->getType();
+                if ($hint instanceof ReflectionNamedType && is_a($hint->getName(), Twig\Environment::class, true)) {
+                    $twig = true;
+                }
+            }
+        }
+        echo json_encode(['status' => $response->getStatusCode(), 'appOwned' => $owned, 'injectsTwig' => $twig]);
+        $kernel->terminate($request, $response);
+    `);
+    expect(JSON.parse(result)).toEqual({ status: 200, appOwned: true, injectsTwig: true });
+});
 
 test('The generated website declares the runtime dependencies that render its pages and styles', async ({ app }) => {
     const manifest = JSON.parse(await readFile(join(app.directory, 'composer.json'), 'utf8'));
@@ -28,6 +63,43 @@ test('Visitors can follow, directly open, reload and return home from every webs
     await visitWebsite(page, app.url);
 });
 
+test('A keyboard user can switch the visible theme and keep it across navigation and reload', async ({ page, app }) => {
+    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+    await page.goto(app.url);
+    const name = /theme|dark|light|appearance/i;
+    const toggle = page.getByRole('button', { name }).or(page.getByRole('switch', { name }));
+    await expect(toggle).toBeVisible();
+    await expect.poll(() => paintedTheme(page)).toBe('light');
+    // Reach the control through normal sequential keyboard navigation.
+    const stops = await page.locator('a, button, input, select, textarea, [tabindex], summary').count();
+    for (let i = 0; i <= stops; i++) {
+        await page.keyboard.press('Tab');
+        if (await toggle.evaluate(control => control === document.activeElement)) break;
+    }
+    await expect(toggle).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect.poll(() => paintedTheme(page)).toBe('dark');
+    await page.getByRole('navigation').getByRole('link', { name: 'About', exact: true }).click();
+    await expect(page).toHaveURL(new URL('/about', app.url).href);
+    await expect.poll(() => paintedTheme(page)).toBe('dark');
+    await page.reload();
+    await expect.poll(() => paintedTheme(page)).toBe('dark');
+    await toggle.click();
+    await expect.poll(() => paintedTheme(page)).toBe('light');
+});
+
+test('A visitor can reach Help from the navigation on a narrow screen', async ({ page, app }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(app.url);
+    const help = page.getByRole('navigation').getByRole('link', { name: 'Help', exact: true });
+    const menu = page.getByRole('button', { name: /menu|navigation/i });
+    if (!await help.isVisible() && await menu.isVisible()) await menu.click();
+    await expect(help).toBeVisible();
+    await help.click();
+    await expect(page).toHaveURL(new URL('/help', app.url).href);
+    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+});
+
 test('Host edits to two pages and a theme role stay visible after a stop and start', async ({ page, app }) => {
     const info = test.info();
     await editWebsite(page, app, async name => {
@@ -36,4 +108,87 @@ test('Host edits to two pages and a theme role stay visible after a stop and sta
         await page.screenshot({ path });
         await info.attach(label, { path, contentType: 'image/png' });
     });
+});
+
+test('The production build renders all four edited pages and their compiled styles without development tools', async ({ page, app }) => {
+    test.setTimeout(450_000);
+    const directory = (await app.compose('exec', '-T', 'php', 'mktemp', '-d', '/tmp/website-deploy.XXXXXXXX')).trim();
+    const prod = (...args) => app.compose('exec', '-T', '-w', directory, '-e', 'APP_ENV=prod', '-e', 'APP_DEBUG=0', 'php', ...args);
+    try {
+        // Copy deployable application source; Composer, Symfony and AssetMapper must build their own outputs.
+        await app.compose('exec', '-T', 'php', 'bash', '-o', 'pipefail', '-c',
+            'tar --exclude=./vendor --exclude=./var --exclude=./public/assets --exclude=./.git -cf - . | tar -xf - -C "$1"',
+            'deploy', directory);
+        const edits = [];
+        const marker = randomUUID();
+        for (const [path, template] of [['/', 'home'], ['/about', 'about'], ['/help', 'help'], ['/contact', 'contact']]) {
+            const response = await page.goto(new URL(path, app.url).href);
+            expect(response.status()).toBe(200);
+            const original = (await page.getByRole('main').getByRole('heading', { level: 1 }).innerText()).trim();
+            const title = `Owner ${template} ${marker}`;
+            edits.push({ path, file: `templates/site/${template}.html.twig`, original, title });
+        }
+        const brand = '#386ac2';
+        await prod('php', '-r', String.raw`
+            foreach (json_decode($argv[1], true, flags: JSON_THROW_ON_ERROR) as $edit) {
+                $text = str_replace($edit['original'], $edit['title'], file_get_contents($edit['file']), $count);
+                if (!$count) throw new RuntimeException('The host template must contain its rendered heading: '.$edit['file']);
+                file_put_contents($edit['file'], $text);
+            }
+            $file = 'assets/styles/site.css';
+            $css = preg_replace_callback('/(--color-brand\s*:\s*)[^;}]+/', fn ($match) => $match[1].$argv[2], file_get_contents($file), -1, $count);
+            if (!$count) throw new RuntimeException('The host stylesheet must expose the brand role');
+            file_put_contents($file, $css);
+        `, JSON.stringify(edits), brand);
+        await prod('test', '-s', 'composer.lock');
+        await prod('composer', 'install', '--no-dev', '--prefer-dist', '--no-interaction', '--no-progress');
+        const installed = JSON.parse(await prod('php', '-r', String.raw`
+            require 'vendor/autoload.php';
+            echo json_encode([Composer\InstalledVersions::isInstalled('xormania/uxor'),
+                Composer\InstalledVersions::isInstalled('symfony/ai-mate'), file_exists('vendor/bin/mate')]);
+        `));
+        expect(installed, 'A production deployment excludes the UXor package, Mate package and Mate command').toEqual([false, false, false]);
+        for (const command of ['cache:clear', 'importmap:install', 'tailwind:build', 'asset-map:compile']) {
+            await prod('php', 'bin/console', command, '--no-interaction');
+        }
+        const routes = JSON.parse(await prod('php', '-r', String.raw`
+            require 'vendor/autoload.php';
+            (new Symfony\Component\Dotenv\Dotenv())->bootEnv('.env');
+            $kernel = new App\Kernel('prod', false);
+            $pages = [];
+            foreach (json_decode($argv[1], true, flags: JSON_THROW_ON_ERROR) as $edit) {
+                $request = Symfony\Component\HttpFoundation\Request::create($edit['path']);
+                $response = $kernel->handle($request);
+                $doc = new DOMDocument();
+                $doc->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET);
+                $xpath = new DOMXPath($doc);
+                $styles = [];
+                $brand = false;
+                foreach ($xpath->query('//link[@rel="stylesheet"]/@href') as $href) {
+                    $url = parse_url($href->value);
+                    if (isset($url['host']) || !str_starts_with($url['path'], '/')) continue;
+                    $file = 'public'.rawurldecode($url['path']);
+                    $styles[$url['path']] = is_file($file) && filesize($file) > 0;
+                    if ($styles[$url['path']]) {
+                        $brand = $brand || preg_match('/--color-brand\s*:\s*'.preg_quote($argv[2], '/').'/i', file_get_contents($file));
+                    }
+                }
+                $pages[$edit['path']] = ['status' => $response->getStatusCode(),
+                    'heading' => $xpath->evaluate('normalize-space(//main//h1)'),
+                    'body' => $xpath->evaluate('normalize-space(//main)'), 'styles' => $styles, 'brand' => (bool) $brand];
+                $kernel->terminate($request, $response);
+            }
+            $kernel->shutdown();
+            echo json_encode($pages, JSON_THROW_ON_ERROR);
+        `, JSON.stringify(edits), brand));
+        for (const { path, title } of edits) {
+            const rendered = routes[path];
+            expect(rendered, path).toMatchObject({ status: 200, heading: title, brand: true });
+            expect(rendered.body.replace(title, '').trim(), `Content beyond the edited heading on ${path}`).not.toBe('');
+            expect(Object.keys(rendered.styles).length, `Linked production styles on ${path}`).toBeGreaterThan(0);
+            expect(Object.values(rendered.styles), `Every local stylesheet exists under the deployed public directory on ${path}`).not.toContain(false);
+        }
+    } finally {
+        await app.compose('exec', '-T', 'php', 'rm', '-rf', '--', directory);
+    }
 });

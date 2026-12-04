@@ -103,6 +103,11 @@ test('The separate Fasttrack distribution pins the selected installer and websit
     const comments = installer.split('\n').filter(line => line.startsWith('#')).map(line => line.replace(/^# ?/, '')).join('\n');
     assert.ok(comments.includes(license.trimEnd()), 'The distributed launcher contains its MIT license as comments');
     const listing = execFileSync('tar', ['-tzf', '-'], { input: archive, encoding: 'utf8' }).split('\n');
+    assert.ok(listing.includes('composer.json'), 'The website distribution contains its root Composer project manifest');
+    const manifest = execFileSync('tar', ['-xOzf', '-', 'composer.json'], { input: archive });
+    assert.deepEqual(manifest, kit.git('show', revision + ':packages/website/composer.json'));
+    const { name, type } = JSON.parse(manifest);
+    assert.deepEqual({ name, type }, { name: 'xormania/website', type: 'project' });
     for (const [name, selected] of [['LICENSE', license], ['NOTICE', notice]]) {
         const path = listing.find(path => path.split('/').at(-1) === name);
         assert.ok(path, `The website payload carries ${name}`);

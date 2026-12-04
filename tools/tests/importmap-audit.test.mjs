@@ -59,7 +59,7 @@ function requiredAuditJobs() {
 }
 
 test('the repository tracks the importmaps this test is about', () => {
-    assert.deepEqual(importmaps, ['demo/importmap.php', 'packages/uxor/dev/app/importmap.php']);
+    assert.deepEqual(importmaps, ['demo/importmap.php', 'packages/uxor/dev/app/importmap.php', 'packages/website/importmap.php']);
 });
 
 test('every tracked importmap.php has an audit.yml lane running importmap:audit, and no lane audits another directory', () => {

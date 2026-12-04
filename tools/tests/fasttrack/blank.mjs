@@ -10,7 +10,7 @@ export async function addFirstRoute(page, app) {
     for (const path of ['templates/site/home.html.twig', 'assets/styles/site.css', 'packages/website']) {
         expect(existsSync(join(app.directory, path)), `Blank project omits the website source ${path}`).toBe(false);
     }
-    for (const path of ['/services', '/about', '/contact']) {
+    for (const path of ['/about', '/help', '/contact']) {
         expect((await page.request.get(new URL(path, app.url).href)).status(),
             `Blank project has no website route at ${path}`).toBe(404);
     }
