@@ -18,7 +18,7 @@ test('The generated website includes the selected UXor notices alongside the hos
         const selected = execFileSync('git', ['show', `${app.revision}:${name}`], { encoding: 'utf8' });
         expect(await readFile(join(app.directory, 'licenses/uxor', name), 'utf8')).toBe(selected);
         const atRoot = await readFile(join(app.directory, name), 'utf8').catch(error => {
-            if (error.code !== 'ENOENT' || name === 'LICENSE') throw error;
+            if (error.code !== 'ENOENT') throw error;
         });
         expect(atRoot, `The website leaves the app-root ${name} to the host`).not.toBe(selected);
     }

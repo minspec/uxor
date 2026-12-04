@@ -94,14 +94,18 @@ done
 for path in fasttrack/install.sh tools/build-fasttrack tools/tests/fasttrack/{playwright.config,project,mate,mate.spec}.mjs; do
     check 'fasttrack-blank fasttrack-website' "$path"
 done
-for path in tools/tests/fasttrack/{blank,blank.spec}.mjs; do
+for path in tools/tests/fasttrack/{blank,blank.spec}.mjs tools/tests/fasttrack/{ownership,handoff}.sh; do
     check 'fasttrack-blank' "$path"
 done
 for path in tools/tests/fasttrack/{website,website.spec,edit,recovery,recovery.spec}.mjs \
     packages/website/{install.sh,manifest.json,assets/styles/site.css,config/routes/site.yaml,templates/site/home.html.twig}; do
     check 'fasttrack-website' "$path"
 done
-check 'contrast fasttrack-website' packages/website/README.md
+check 'contrast'                   fasttrack/README.md
+check 'contrast'                   packages/website/README.md
+check 'contrast fasttrack-website' packages/website/nested/README.md
+check 'fasttrack-website'          packages/website/.config/runtime.json
+check 'workflows'                  tools/ci/fasttrack-release.py
 check 'package'                   packages/uxor/src/EnvironmentSetup.php
 check 'demo'                      alert/tests/screenshots/with-list-dark.png
 check 'package fasttrack-website' packages/uxor/src/EnvironmentSetup.php packages/website/config/routes/site.yaml
