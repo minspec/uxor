@@ -109,11 +109,13 @@ while IFS= read -r path; do
         on static-site package-docs
     fi
     case "$path" in
+        # Contrast reads these guides; the installed application does not.
+        fasttrack/README.md | packages/website/README.md) on contrast ;;
         # Fast Track consumes released UXor dependencies. Each starting point owns its
         # sources and journey; the builder, installer and shared fixtures feed both.
         packages/website/* | fasttrack/website/* | tools/tests/fasttrack/website* | tools/tests/fasttrack/recovery* | tools/tests/fasttrack/edit.mjs)
             on fasttrack-website ;;
-        fasttrack/blank/* | tools/tests/fasttrack/blank*)
+        fasttrack/blank/* | tools/tests/fasttrack/blank* | tools/tests/fasttrack/handoff.sh | tools/tests/fasttrack/ownership.sh)
             on fasttrack-blank ;;
         fasttrack/* | tools/build-fasttrack | tools/tests/fasttrack/*)
             on fasttrack-blank fasttrack-website ;;
@@ -220,6 +222,7 @@ while IFS= read -r path; do
         # release checks' tools: no CI job's verdict depends on them, so their cases (Tool tests) check them
         tools/ci/junit-attempts.mjs | tools/ci/jev-diagnosis.mjs | tools/ci/jev-ci.json | tools/ci/step-attempts.mjs) ;;
         tools/ci/ci-metrics.mjs | tools/ci/release-checks.mjs | tools/ci/release-evidence.mjs | tools/ci/release-failure.mjs | tools/ci/release-timings.mjs) ;;
+        tools/ci/fasttrack-release.py) on workflows ;;
         tools/ci/with-playwright-browser.sh) on static-site package fasttrack-blank fasttrack-website ;;
         # the shard plan and the results summary (run-provenance.mjs is its import) decide the browser job's verdict
         tools/ci/*) on demo ;;

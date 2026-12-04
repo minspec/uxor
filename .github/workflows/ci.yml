@@ -1175,6 +1175,7 @@ jobs:
         timeout-minutes: 35
         env:
             FASTTRACK_PROJECTS: --project=fasttrack-blank
+            FASTTRACK_TRACE: 'off'
         steps: &fasttrack-steps
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -1197,11 +1198,21 @@ jobs:
                   set -o pipefail
                   tools/build-fasttrack --ref "$GITHUB_SHA" --base-url "http://127.0.0.1:8765/$GITHUB_SHA" \
                       --output "$RUNNER_TEMP/fasttrack-dist/$GITHUB_SHA" 2>&1 | tee "$RUNNER_TEMP/jev-build-candidate.log"
+                  mkdir -p "$RUNNER_TEMP/fasttrack-evidence"
+                  {
+                      printf 'Candidate: %s\nRun: %s, attempt %s\nProjects: %s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$FASTTRACK_PROJECTS"
+                      printf 'Node: '; node --version
+                      printf 'Playwright: '; node node_modules/playwright/cli.js --version
+                      printf 'Browser image: '; node tools/playwright-image.mjs
+                      docker --version
+                      docker compose version
+                      (cd "$RUNNER_TEMP/fasttrack-dist/$GITHUB_SHA" && sha256sum install.sh website.tar.gz)
+                  } > "$RUNNER_TEMP/fasttrack-evidence/versions.txt"
 
             - name: Exercise the generated project in Chromium
               id: journey
               env:
-                  PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/fasttrack-report.json
+                  PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/fasttrack-evidence/report.json
               run: |
                   set -o pipefail
                   python3 -m http.server 8765 --bind 127.0.0.1 --directory "$RUNNER_TEMP/fasttrack-dist" > "$RUNNER_TEMP/fasttrack-http.log" 2>&1 &
@@ -1210,16 +1221,35 @@ jobs:
                   export UXOR_FASTTRACK_TEST_URL="http://127.0.0.1:8765/$GITHUB_SHA/install.sh"
                   curl -fsS --retry 10 --retry-connrefused "$UXOR_FASTTRACK_TEST_URL" -o /dev/null
                   read -r -a projects <<< "$FASTTRACK_PROJECTS"
+                  browser_output="$RUNNER_TEMP/fasttrack-evidence/browser"
                   bash tools/ci/with-playwright-browser.sh website npx playwright test \
-                      --config=tools/tests/fasttrack/playwright.config.mjs "${projects[@]}" --reporter=line,json \
+                      --config=tools/tests/fasttrack/playwright.config.mjs "${projects[@]}" \
+                      --reporter=line,json --trace="$FASTTRACK_TRACE" --output="$browser_output" \
                       2>&1 | tee "$RUNNER_TEMP/jev-journey.log"
+                  test -s "$PLAYWRIGHT_JSON_OUTPUT_FILE"
+                  if [[ $FASTTRACK_TRACE == on ]]; then
+                      test -n "$(find "$browser_output" -name trace.zip -type f -size +0c -print -quit)"
+                  fi
+
+            - name: Record candidate downloads
+              if: ${{ !cancelled() && steps.journey.outcome != 'skipped' }}
+              run: |
+                  awk -v prefix="/$GITHUB_SHA/" '
+                      $6 == "\"GET" && ($7 == prefix "install.sh" || $7 == prefix "website.tar.gz") && $9 ~ /^[0-9]{3}$/ {
+                          print "GET", $7, $9
+                      }
+                  ' "$RUNNER_TEMP/fasttrack-http.log" > "$RUNNER_TEMP/fasttrack-evidence/downloads.log"
 
             - name: Upload the journey report
               if: ${{ !cancelled() && steps.journey.outcome != 'skipped' }}
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: ${{ github.job }}-report-${{ github.run_attempt }}
-                  path: ${{ runner.temp }}/fasttrack-report.json
+                  path: |
+                      ${{ runner.temp }}/fasttrack-evidence/report.json
+                      ${{ runner.temp }}/fasttrack-evidence/versions.txt
+                      ${{ runner.temp }}/fasttrack-evidence/downloads.log
+                      ${{ runner.temp }}/fasttrack-evidence/browser/**/trace.zip
                   if-no-files-found: error
                   retention-days: 7
 
@@ -1241,6 +1271,7 @@ jobs:
         timeout-minutes: 55
         env:
             FASTTRACK_PROJECTS: --project=fasttrack-website --project=fasttrack-recovery
+            FASTTRACK_TRACE: 'on'
         steps: *fasttrack-steps
 
     # The demo's production image (demo/Dockerfile, target frankenphp_prod), which no other job builds: built from the
