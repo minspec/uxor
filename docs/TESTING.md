@@ -1253,6 +1253,15 @@ through Mate and exercise the live app over HTTPS. The website job also runs the
 recovery case. For the individual behaviors and the commands to serve a candidate, see the
 [test inventory](TEST-INVENTORY.md#fast-track) and [candidate guide](../fasttrack/README.md#build-and-serve-a-candidate).
 
+Before the first Fast Track artifact upload, the report qualifier writes `report.json` as
+`{"schema": 1, "attempts": [...]}`. Each attempt records a known Fast Track `project`, the tracked spec
+`file` and its `line`, a `status` (`passed`, `failed`, `timedOut`, `skipped` or `interrupted`), the
+`retry` index and `durationMs`. An optional `failure` records a recognized `stage` and its `exitCode`.
+If the qualifier cannot recognize a failure, such as an ordinary test assertion, it withholds the entire
+first artifact, including the JSON report, browser traces and run metadata. The Chromium step still
+reports its own failure. The local guard test uses a recording sink for this first JSON upload.
+Console logs, browser traces, advisory diagnostics and hosted execution need separate evidence.
+
 ## The Composer package
 
 This section checks the package being developed in the UXor checkout. The demo and the independent application

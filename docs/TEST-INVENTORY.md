@@ -678,6 +678,9 @@ operational acceptance.
 | A blank project serves a route added by the host user. Both the blank and website projects can find the keyboard-key recipe through Mate. | Docker and Chromium | `tools/tests/fasttrack/blank.spec.mjs`, `tools/tests/fasttrack/mate.spec.mjs` |
 | The generated website declares its runtime dependencies. All four pages support navigation, direct visits and reloads. Host edits to two pages and a shared color survive a stop and start. | Docker and Chromium | `tools/tests/fasttrack/website.spec.mjs` |
 | An interrupted startup preserves the owner's files. Following the printed recovery instructions creates a working website. | Docker and Chromium | `tools/tests/fasttrack/recovery.spec.mjs` |
+| A failed website installation retains its exit code and reports the stage and exit code of both the installation failure and a failed cleanup step. | Launcher | `tools/tests/fasttrack/recovery-evidence.test.mjs` |
+| Recovery preserves project storage. The fixture's final volumes teardown removes the project's `/app/var` volume and preserves a borrowed volume and its sentinel. | Docker and fixture teardown | `tools/tests/fasttrack/volume-cleanup.test.mjs` |
+| The website job's first artifact upload accepts a qualified failed-journey report and withholds a report containing unexpected diagnostic text. | Local workflow guard and recording sink | `tools/tests/fasttrack/test_diagnostic_export.py` |
 
 ## The Composer package
 

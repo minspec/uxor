@@ -1192,6 +1192,29 @@ jobs:
                   set -o pipefail
                   npm ci --no-audit --no-fund 2>&1 | tee "$RUNNER_TEMP/jev-install-client.log"
 
+            - name: Check project volume cleanup
+              id: check-volume-cleanup
+              if: github.job == 'fasttrack-blank'
+              env:
+                  FASTTRACK_TEST_PHP_IMAGE: fasttrack-volume-test:${{ github.run_id }}-${{ github.run_attempt }}
+              run: |
+                  php_image='php:8.6.0-cli-trixie@sha256:9bc69093cdff73d2dcf12bc34f4c308b8496a27dc3e6a4d0c332877289c6bf13'
+                  docker pull "$php_image"
+                  docker tag "$php_image" "$FASTTRACK_TEST_PHP_IMAGE"
+                  trap 'docker image rm "$FASTTRACK_TEST_PHP_IMAGE" >/dev/null' EXIT
+                  node --test tools/tests/fasttrack/volume-cleanup.test.mjs
+
+            - name: Check recovery and diagnostic export
+              id: check-recovery-evidence
+              if: github.job == 'fasttrack-website'
+              run: |
+                  node --test tools/tests/fasttrack/recovery-evidence.test.mjs
+                  if ! /usr/bin/python3 -c 'import yaml' 2>/dev/null; then
+                      sudo apt-get update -qq
+                      sudo apt-get install -y --no-install-recommends python3-yaml
+                  fi
+                  /usr/bin/python3 tools/tests/fasttrack/test_diagnostic_export.py
+
             - name: Build the candidate distribution
               id: build-candidate
               run: |
@@ -1240,8 +1263,13 @@ jobs:
                       }
                   ' "$RUNNER_TEMP/fasttrack-http.log" > "$RUNNER_TEMP/fasttrack-evidence/downloads.log"
 
-            - name: Upload the journey report
+            - name: Qualify the journey report for upload
               if: ${{ !cancelled() && steps.journey.outcome != 'skipped' }}
+              id: qualify-report
+              run: node tools/ci/fasttrack-report.mjs "$RUNNER_TEMP/fasttrack-evidence/report.json"
+
+            - name: Upload the journey report
+              if: ${{ !cancelled() && steps.qualify-report.outcome == 'success' && steps.qualify-report.outputs.approved == 'true' }}
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: ${{ github.job }}-report-${{ github.run_attempt }}

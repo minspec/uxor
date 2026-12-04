@@ -13,7 +13,9 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 ### Added
 
 - [Fast Track](fasttrack/README.md) creates a local Symfony Docker project with UXor and Mate. Start blank
-  or choose an editable four-page website with a shared theme.
+  or choose an editable four-page website with a shared theme. A failed install reports its original exit
+  code and any cleanup failure separately. The project's `app_var` volume persists through recovery
+  until an explicit Compose teardown with `--volumes`.
 
 ## [0.3.6]
 

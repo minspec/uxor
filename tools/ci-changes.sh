@@ -113,11 +113,11 @@ while IFS= read -r path; do
         fasttrack/README.md | packages/website/README.md) on contrast ;;
         # Fast Track consumes released UXor dependencies. Each starting point owns its
         # sources and journey; the builder, installer and shared fixtures feed both.
-        packages/website/* | fasttrack/website/* | tools/tests/fasttrack/website* | tools/tests/fasttrack/recovery* | tools/tests/fasttrack/edit.mjs)
+        packages/website/* | fasttrack/website/* | tools/tests/fasttrack/website* | tools/tests/fasttrack/recovery* | tools/tests/fasttrack/edit.mjs | tools/tests/fasttrack/test_diagnostic_export.py)
             on fasttrack-website ;;
-        fasttrack/blank/* | tools/tests/fasttrack/blank* | tools/tests/fasttrack/handoff.sh | tools/tests/fasttrack/ownership.sh)
+        fasttrack/blank/* | tools/tests/fasttrack/blank* | tools/tests/fasttrack/handoff.sh | tools/tests/fasttrack/ownership.sh | tools/tests/fasttrack/volume-cleanup.test.mjs)
             on fasttrack-blank ;;
-        fasttrack/* | tools/build-fasttrack | tools/tests/fasttrack/*)
+        fasttrack/* | tools/build-fasttrack | tools/ci/fasttrack-report.mjs | tools/tests/fasttrack/*)
             on fasttrack-blank fasttrack-website ;;
         # The standalone website owns its templates, dependencies, static browser tests and assets.
         website/*) on static-site ;;
