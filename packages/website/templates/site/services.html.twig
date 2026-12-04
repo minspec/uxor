@@ -1,0 +1,14 @@
+{% extends 'site/layout.html.twig' %}
+
+{% block page_title %}Services{% endblock %}
+{% block content %}
+    <section>
+        <h2 class="font-serif text-3xl text-heading">Editorial design</h2>
+        <p>We shape the sequence, typography and page layout of manuscripts and image collections.</p>
+    </section>
+    <section>
+        <h2 class="font-serif text-3xl text-heading">Print production</h2>
+        <p>We help choose paper, compare bindings and review proofs with your printer through the final press run.</p>
+    </section>
+    <twig:Button as="a" href="{{ path('site_contact') }}">Discuss a project</twig:Button>
+{% endblock %}
