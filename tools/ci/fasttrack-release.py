@@ -69,7 +69,7 @@ def missing_assets(version, release, identity):
     missing = [name for name in NAMES if name not in present]
     problems = []
     if invalid:
-        problems.append("unexpected or mismatched release asset: " + ", ".join(invalid))
+        problems.append("unexpected or mismatched release asset " + ", ".join(invalid))
     if missing and not release["isDraft"]:
         problems.append("the published release is missing a qualified asset: " + ", ".join(missing))
     if problems:

@@ -42,6 +42,7 @@ export const test = base.extend({
         const env = { ...process.env };
         delete env.COMPOSE_PROJECT_NAME;
         delete env.COMPOSE_FILE;
+        delete env.COMPOSE_ENV_FILES;
         for (const key of ['HTTP_PORT', 'HTTPS_PORT', 'HTTP3_PORT']) {
             env[key] ??= await freePort();
         }
