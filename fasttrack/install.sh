@@ -51,13 +51,16 @@ restore_ownership() {
     local restore='
         if [ -n "$1" ]; then
             [ "$(stat -c "%u:%g" /app)" = "$1" ] || chown "$1" /app
-            [ "$(stat -c "%a" /app)" = "$2" ] || chmod "$2" /app
+            [ "$(stat -c "%a" /app)" = "$2" ] || chmod "=$2" /app
         fi
         owner=$(stat -c "%u:%g" /app/.fasttrack-installing)
         find /app -xdev -mindepth 1 \( -path /app/.fasttrack-installing -o -path /app/var \) -prune -o -exec chown -h "$owner" {} +
     '
     local args=(-ec "$restore" sh "${original_owner:-}" "${original_mode:-}")
-    php_exec sh "${args[@]}" 2>/dev/null || compose run --rm -T --no-deps --entrypoint sh php "${args[@]}"
+    if [[ ${1:-} != stopped ]] && php_exec sh "${args[@]}" 2>/dev/null; then
+        return 0
+    fi
+    compose run --rm -T --no-deps --entrypoint sh php "${args[@]}"
 }
 
 finish() {
@@ -73,7 +76,7 @@ finish() {
     if (( status != 0 && reserved )); then
         set +e
         if (( started )); then
-            restore_ownership
+            compose stop php && restore_ownership stopped
             compose down
         fi
         printf 'Project: %s\nMove aside: mv -- %q %q\n' "$project" "$project" "$project.incomplete.$suffix" >&2
