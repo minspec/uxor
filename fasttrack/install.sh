@@ -54,6 +54,13 @@ restore_ownership() {
 finish() {
     local status=$?
     trap - EXIT INT HUP TERM
+    if (( status != 0 )); then
+        if [[ -n $signal ]]; then
+            printf 'Fast Track interrupted by %s while %s.\n' "$signal" "$operation" >&2
+        else
+            printf 'Fast Track failed while %s.\n' "$operation" >&2
+        fi
+    fi
     if (( status != 0 && reserved )); then
         set +e
         if (( started )); then
@@ -157,9 +164,12 @@ main() {
     suffix=${work##*.}
     reserved=0
     started=0
+    operation='downloading the project sources'
+    signal=''
     trap finish EXIT
-    trap 'exit 130' INT
-    trap 'exit 143' HUP TERM
+    trap 'signal=INT; exit 130' INT
+    trap 'signal=HUP; exit 129' HUP
+    trap 'signal=TERM; exit 143' TERM
 
     fetch "https://codeload.github.com/dunglas/symfony-docker/tar.gz/$upstream" "$work/symfony.tar.gz" "$upstream_sha256"
     if [[ $template == website ]]; then
@@ -168,6 +178,7 @@ main() {
         tar -xzf "$work/website.tar.gz" -C "$work/website"
     fi
 
+    operation='creating the project directory'
     check_destination
     if [[ ! -d $project ]]; then mkdir -- "$project"; fi
     mkdir -- "$project/.fasttrack-installing" || fail "Cannot reserve destination: $project"
@@ -176,26 +187,34 @@ main() {
     compose_name="fasttrack-$(printf '%s' "$suffix" | tr '[:upper:]' '[:lower:]')"
     unset COMPOSE_FILE COMPOSE_PROJECT_NAME
     configure_compose
+    operation='building the PHP image (docker compose build php)'
     compose build php
     started=1
+    operation='starting the Symfony Docker project (docker compose up)'
     compose up --wait --wait-timeout 600
 
+    operation='installing the UXor development package'
     php_exec composer config minimum-stability beta
     php_exec composer config prefer-stable true
     php_exec composer config allow-plugins.xormania/uxor true
     php_exec composer config allow-plugins.symfony/ai-mate-composer-plugin true
     php_exec composer config extra.symfony.allow-contrib true
     php_exec composer require --dev --no-interaction 'xormania/uxor:0.3.6'
+    operation='looking up kbd with Mate'
     php_exec vendor/bin/mate tools:call uxor_catalog --query=kbd --format=json
 
     if [[ $template == website ]]; then
+        operation='installing the website template'
         tar -C "$work/website" -cf - assets config templates | php_exec tar -xf -
         php_exec bash -s < "$work/website/install.sh"
     fi
 
+    operation='restoring project file ownership'
     restore_ownership
+    operation='restarting the PHP service'
     compose restart php
     compose up --wait --wait-timeout 300
+    operation='checking the local HTTPS URL'
     compose cp php:/data/caddy/pki/authorities/local/root.crt "$work/root.crt"
     url="https://localhost:$HTTPS_PORT/"
     local status
