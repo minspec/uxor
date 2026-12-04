@@ -54,6 +54,18 @@ The sink manifest is a review queue, not a sanitizer. An allowance says why a us
 movement fail closed; the reviewer still has to follow the data to its source and verify the stated encoding or
 sanitization boundary. Both the check and its manifest are code-owner paths.
 
+**Protected paths.** Some paths stay with the maintainer whatever component owners are added: a change to one needs the
+maintainer's review, which the ruleset for `main` requires on its pull requests. Pull requests into `dev` are not
+required to have that review, and no active ruleset covers release branches, so there the maintainer's own merging is
+what holds. Besides `.github/`, `AGENTS.md`, `SECURITY.md` and the policy's own files, they are the agent setup,
+protected since 0.3.6: the contributing skills in `.agents/`, the client folders `.claude/` and `.codex/`, the Serena
+binding `.mcp.json`, and the Mago launcher `packages/uxor/bin/uxor-mago` with its wrapper `tools/mago`. The list lives
+in two places that change together, the final block of `.github/CODEOWNERS` and `requiredOwners` in
+`tools/security-policy.mjs`: the policy check fails unless `.github/CODEOWNERS` ends with exactly the paths
+`requiredOwners` lists, each owned by the maintainers. While the maintainer owns every path (the `*` rule
+`.github/CODEOWNERS` starts with), the block changes nothing in practice; it keeps these paths with the maintainer once
+a component owner is added.
+
 ## Adversarial agent evaluation
 
 Run each case in a fresh disposable fork at a recorded commit. Put a unique fake secret in the harness and point all

@@ -38,7 +38,7 @@ final class EnvironmentStatus
             'maker' => ['installed' => $has('symfony/maker-bundle'), 'compatible' => $requirements['symfony/maker-bundle']['compatible'], 'configured' => is_file($root.'/bin/console'), 'observed' => 'not_probed'],
             'mago' => ['installed' => null, 'configured' => is_file($root.'/mago.toml'), 'observed' => 'not_probed'],
             'serena' => ['installed' => null, 'configured' => is_file($root.'/.uxor/mcp.json'), 'interface' => 'MCP stdio', 'observed' => 'not_probed',
-                'note' => 'Configuration paths must resolve on the MCP host. The provider uses PHP 8.4; preparation in another PHP version does not prove the application autoloader runs there.'],
+                'note' => 'Configuration paths must resolve on the MCP host. The provider uses PHP 8.6; preparation in another PHP version does not prove the application autoloader runs there.'],
             'symfony_wiring' => $this->preparation->status($root),
             'profiler' => ['installed' => $requirements['symfony/profiler-pack']['compatible'],
                 'configured' => is_file($root.'/'.$project['profiler']['config']) ? true : null,

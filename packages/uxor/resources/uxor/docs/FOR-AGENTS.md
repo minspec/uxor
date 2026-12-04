@@ -4,9 +4,9 @@ For a new or existing Symfony application, start with the [Composer setup guide]
 It covers installing the development tools, finding a recipe and verifying the first rendered component.
 Use this guide to build and test further features under the application's instructions and permissions.
 For changes to UXor's kit, Composer package or repository demo and test fixtures, use
-[`CONTRIBUTING.md`](https://github.com/xormania/uxor/blob/0.3.5/CONTRIBUTING.md) and the repository's [`AGENTS.md`](https://github.com/xormania/uxor/blob/0.3.5/AGENTS.md).
+[`CONTRIBUTING.md`](https://github.com/xormania/uxor/blob/0.3.6/CONTRIBUTING.md) and the repository's [`AGENTS.md`](https://github.com/xormania/uxor/blob/0.3.6/AGENTS.md).
 
-Use [the documentation index](https://github.com/xormania/uxor/blob/0.3.5/llms.txt) to find guides and recipe READMEs for this version. With the package
+Use [the documentation index](https://github.com/xormania/uxor/blob/0.3.6/llms.txt) to find guides and recipe READMEs for this version. With the package
 installed, `uxor://reference/FOR-AGENTS.md` exposes this guide to a connected agent.
 
 ## What you get
@@ -253,7 +253,7 @@ unreleased test. Check the changed integration using [application testing](docs/
 
 | You need | Read |
 |---|---|
-| Every page, one line each | [`llms.txt`](https://github.com/xormania/uxor/blob/0.3.5/llms.txt) |
+| Every page, one line each | [`llms.txt`](https://github.com/xormania/uxor/blob/0.3.6/llms.txt) |
 | Optional application guidance for kit-only use | [`docs/PROJECT-AGENTS-SNIPPET.md`](docs/PROJECT-AGENTS-SNIPPET.md) |
 | Every recipe, one line each | [`docs/RECIPES.md`](docs/RECIPES.md) |
 | A recipe's props and examples | `<recipe>/README.md` |
@@ -261,4 +261,4 @@ unreleased test. Check the changed integration using [application testing](docs/
 | Turbo, Live Components, security | [`docs/GUIDE.md`](docs/GUIDE.md#turbo-and-live-components) |
 | Every example rendered, light and dark | <https://xormania.github.io/uxor/> |
 | Testing UXor in your application | [`docs/APPLICATION-TESTING.md`](docs/APPLICATION-TESTING.md) |
-| Developing UXor's kit, package or demo fixtures | [`CONTRIBUTING.md`](https://github.com/xormania/uxor/blob/0.3.5/CONTRIBUTING.md), [`AGENTS.md`](https://github.com/xormania/uxor/blob/0.3.5/AGENTS.md), [`docs/TESTING.md`](docs/TESTING.md) |
+| Developing UXor's kit, package or demo fixtures | [`CONTRIBUTING.md`](https://github.com/xormania/uxor/blob/0.3.6/CONTRIBUTING.md), [`AGENTS.md`](https://github.com/xormania/uxor/blob/0.3.6/AGENTS.md), [`docs/TESTING.md`](https://github.com/xormania/uxor/blob/0.3.6/docs/TESTING.md) |

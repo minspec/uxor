@@ -1,0 +1,19 @@
+{#- The fixture's pages, as a tree with two branches; the top-level entries keep an icon for the collapsed sidebar. -#}
+<twig:SideNav label="Layouts" storageKey="lab-layouts-nav">
+    <twig:SideNav:Item href="{{ path('app_lab_layouts_app') }}" route="app_lab_layouts_app">
+        <twig:block name="icon"><twig:ux:icon name="flowbite:chart-pie-outline" class="size-5" /></twig:block>
+        Dashboard
+    </twig:SideNav:Item>
+    <twig:SideNav:Branch label="Settings">
+        <twig:block name="icon"><twig:ux:icon name="flowbite:user-outline" class="size-5" /></twig:block>
+        <twig:SideNav:Item href="{{ path('app_lab_layouts_settings_profile') }}" route="app_lab_layouts_settings_profile">Profile</twig:SideNav:Item>
+    </twig:SideNav:Branch>
+    <twig:SideNav:Branch label="Pages">
+        <twig:block name="icon"><twig:ux:icon name="flowbite:grid-outline" class="size-5" /></twig:block>
+        <twig:SideNav:Item href="{{ path('app_lab_layouts_login') }}">Sign in</twig:SideNav:Item>
+        <twig:SideNav:Item href="{{ path('app_lab_layouts_signup') }}">Sign up</twig:SideNav:Item>
+        <twig:SideNav:Item href="{{ path('app_lab_layouts_forgot_password') }}">Forgot password</twig:SideNav:Item>
+        <twig:SideNav:Item href="{{ path('app_lab_layouts_error') }}">Not found</twig:SideNav:Item>
+        <twig:SideNav:Item href="{{ path('app_lab_layouts_blank') }}">Blank page</twig:SideNav:Item>
+    </twig:SideNav:Branch>
+</twig:SideNav>

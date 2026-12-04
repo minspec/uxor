@@ -109,7 +109,7 @@ unchecked. On top of escaping, the components check what shapes their markup:
 
 `tests/e2e/hostile-props.spec.ts` renders each of these props with hostile values and checks what the browser parses.
 The kit's demo enforces a strict Content Security Policy, and every browser test fails on a violation. Report a
-vulnerability privately: see [`SECURITY.md`](https://github.com/xormania/uxor/blob/0.3.5/SECURITY.md).
+vulnerability privately: see [`SECURITY.md`](https://github.com/xormania/uxor/blob/0.3.6/SECURITY.md).
 
 ## Verification
 
@@ -121,5 +121,5 @@ are examples for contributors, not the consuming application's environment.
 
 Use a tagged release (`X.Y.Z`) of the kit for new work. Keep the version your application already uses until
 you choose to update it. [Choosing a revision](../INSTALL.md#choosing-a-revision) explains how to pin a release
-or a commit when testing unreleased work. UXor is in `0.x` development. Read the [changelog](https://github.com/xormania/uxor/blob/0.3.5/CHANGELOG.md)
+or a commit when testing unreleased work. UXor is in `0.x` development. Read the [changelog](https://github.com/xormania/uxor/blob/0.3.6/CHANGELOG.md)
 for compatibility changes and migration steps before an update.

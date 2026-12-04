@@ -16,4 +16,12 @@
             <li class="py-3 text-body">No scenarios yet.</li>
         {% endfor %}
     </ul>
+
+    <h2 class="mt-10 text-lg font-semibold text-heading">Page layouts</h2>
+    <p class="mt-1 text-sm text-body">Each page layout of the kit as a full page, with the blocks it holds.</p>
+    <ul class="mt-4 divide-y divide-default">
+        {% for route, layout in {app_lab_layouts_app: 'app', app_lab_layouts_settings_profile: 'settings', app_lab_layouts_login: 'auth', app_lab_layouts_blank: 'blank', app_lab_layouts_error: 'error'} %}
+            <li class="py-3"><a href="{{ path(route) }}" class="font-medium hover:underline">{{ layout }}</a></li>
+        {% endfor %}
+    </ul>
 {% endblock %}

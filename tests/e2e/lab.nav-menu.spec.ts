@@ -321,9 +321,13 @@ test.describe('on a desktop', () => {
         await page.goBack();
         await shown(page, 'Page four');
         expect(await account.evaluate((element) => (element as any).__kept)).toBe(true);
-        await expectMenu(account, { expanded: [], shown: [], current: ['Profile'], highlighted: ['Account'] });
+        await expectMenu(account, { expanded: [], shown: [], current: ['Profile'] });
+        // the highlight is measured where it can be seen: Account's now, Preferences' once Account is open. After Turbo
+        // moved the bar, WebKit can report a stale computed style for a button in a closed submenu, which nobody sees
+        await expect(button(account, 'Account')).toHaveCSS('font-weight', '600');
         await button(account, 'Account').click();
-        await expectMenu(account, { expanded: ['Account'] });
+        await expect(button(account, 'Preferences')).toBeVisible();
+        await expectMenu(account, { expanded: ['Account'], current: ['Profile'], highlighted: ['Account'] });
     });
 
     test('repeated Turbo visits leave one controller on each menu', async ({ page }) => {

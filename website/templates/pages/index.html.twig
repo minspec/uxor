@@ -11,7 +11,7 @@
             <div class="actions">
                 <a href="{{ path('app_guide', {name: 'composer'}) }}" class="action">Get started with Composer</a>
                 <a href="#recipes" class="action secondary">Browse the recipes</a>
-                <a href="{{ path('app_demo') }}" class="action secondary">Open the demo app</a>
+                <a href="{{ demo_site }}" class="action secondary">Open the demo app</a>
             </div>
         </div>
     </section>
@@ -45,13 +45,8 @@
     --kit={{ kit.manifest.homepage }}:{{ ref }}</code></pre>
         </section>
         <section aria-labelledby="demo-heading">
-            <h2 id="demo-heading">Explore the example app</h2>
-            <p>See how recipes fit together in the dashboard and account pages. To submit forms or try features that need Symfony, <a href="{{ repository }}/blob/{{ ref }}/CONTRIBUTING.md#setup">run the demo locally</a>.</p>
-            <ul class="demo-links">
-                {% for route, label in {app_demo: 'Dashboard', app_demo_login: 'Login', app_demo_signup: 'Sign up', app_demo_forgot_password: 'Forgot password', app_demo_settings_profile: 'Settings', app_demo_blank: 'Blank page'} %}
-                    <li><a href="{{ path(route) }}">{{ label }}</a></li>
-                {% endfor %}
-            </ul>
+            <h2 id="demo-heading">See the recipes together</h2>
+            <p>The <a href="{{ demo_site }}">demo app</a> is a small application built with UXor, with its own site: its dashboard and account pages show how the recipes fit together.</p>
         </section>
     </div>
 

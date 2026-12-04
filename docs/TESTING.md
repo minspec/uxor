@@ -8,8 +8,8 @@ _2026-10-08. The tests of this repository, written up so they can be reused in a
 Stimulus and Live Components. Each pattern says what it catches, shows the core of it, and links the spec that uses
 it here. The snippets use Playwright Test; the PHP ones need only the app's autoloader._
 
-The Symfony host in `demo/` runs the example app at `/demo/` and the Toolkit preview, form and lab fixtures.
-Their Chromium suites run independently. The website tests in `website/tests/` exercise the published guides,
+The Symfony test host in `demo/` runs the Toolkit preview, form and lab fixtures, the layout fixture under
+`/lab/layouts` among them. The website tests in `website/tests/` exercise the published guides,
 recipe pages, navigation and portable Markdown.
 
 To test the website, install its locked dependencies and run PHPUnit from `website/`:
@@ -21,7 +21,7 @@ WEBSITE_OUTPUT="$PWD/_site" npx playwright test --config=website/playwright.conf
 ```
 
 The last command uses the repository's Playwright installation and Chromium. It serves the
-generated files and tests the website without starting the example app or compiling its assets.
+generated files and tests the website without starting the test host or compiling its assets.
 
 ## Every test: fail on what the user would not see
 
@@ -104,7 +104,7 @@ await sameDocument.expectKept();      // or, after a full load: await sameDocume
 ```
 
 Here: [`tests/e2e/fixtures.ts`](../tests/e2e/fixtures.ts) (`markDocument`), [`smoke.spec.ts`](../tests/e2e/smoke.spec.ts),
-[`lab.turbo-nav.spec.ts`](../tests/e2e/lab.turbo-nav.spec.ts), [`demo-app.spec.ts`](../tests/e2e/demo-app.spec.ts) (replaced).
+[`lab.turbo-nav.spec.ts`](../tests/e2e/lab.turbo-nav.spec.ts), [`lab.layouts.spec.ts`](../tests/e2e/lab.layouts.spec.ts) (replaced).
 
 ### Wait for the operation to complete, not for content
 
@@ -1144,13 +1144,15 @@ Here: [`ProductionConfigurationTest.php`](../demo/tests/Security/ProductionConfi
 ## The production image
 
 **Catches:** a production image (`demo/Dockerfile`, target `frankenphp_prod`) that no longer builds, boots without
-the opt-in, bakes a secret, ships a development package or Xdebug, or cannot serve the example app and recipe previews.
+the opt-in, bakes a secret, ships a development package or Xdebug, or cannot serve the lab index, the layout
+fixture's pages and the recipe previews.
 
 CI and the release checks build the `frankenphp_prod` target for linux/amd64. The
 [image harness](../tools/tests/prod-image.sh) checks the opt-in and secret, health, PHP extensions,
-server root, locked runtime dependencies and public demo responses in a running container. It also
-checks the image excludes the website source and package development files. The website's own tests
-exercise its guides, catalog, HTML, Markdown and discovery metadata against the generated static files.
+server root and locked runtime dependencies, and in a running container the lab index, the forms page, the
+layout fixture's pages and the recipe previews. It also checks the image excludes the website source and
+package development files. The website's own tests exercise its guides, catalog, HTML, Markdown and discovery
+metadata against the generated static files.
 
 The build context is the repository, read through `demo/Dockerfile.dockerignore` alone, an allow-list at every level:
 the recipes' sources and READMEs, the shared kit reader, `tools/sync-demo`, and from `demo/`
@@ -1190,9 +1192,9 @@ recipe's tests, the docs or the tools, and that the dev image's bake steps read 
 
 ## Accessibility
 
-The runtime accessibility suite checks serious and critical axe violations on the forms, lab and example-app
-routes and in each recipe preview in both themes. Component specs also check states reached by opening,
-focusing, invalidating or selecting a widget.
+The runtime accessibility suite checks serious and critical axe violations on the forms and lab routes (the layout
+fixture's pages among them) and in each recipe preview in both themes. Component specs also check states reached
+by opening, focusing, invalidating or selecting a widget.
 
 One helper owns the scan, the policy and the report; the spec drives the state and keeps its own expectations of it.
 The policy is explicit at each call: `serious` fails on serious and critical violations, `all` on any, and `include`
@@ -1205,7 +1207,8 @@ loaded), so it reads what the controllers render, not the server's markup before
 [Website browser checks](../website/tests/browser/website.spec.ts) scan the generated index, guides and
 `/r/` recipe pages at 320 px, verify the preview URLs and exclude iframe contents from axe.
 [Runtime scans](../tests/e2e/a11y.spec.ts) exercise the rendered examples under `/preview/` in both themes.
-The `demo-app` project owns the tagged scans of `/demo` routes, including a separate check of its 404 page.
+The layout fixture's pages are lab pages and are scanned with them; its 404 page is left to `lab.layouts.spec.ts`,
+which checks it with axe.
 
 The scan runs axe in the page itself (`setLegacyMode()` of the axe-core Playwright package), not its default of a partial
 run in each frame finished in a blank page of its own, which injects axe a second time and opens a page per scan. Both
@@ -1224,7 +1227,7 @@ await expectA11y(page, { impact: 'all', include: '#drawer-lab-mobile-nav' }, 'op
 Here: [`fixtures.ts`](../tests/e2e/fixtures.ts) (`expectA11y`, `controllersConnected`), [`a11y.spec.ts`](../tests/e2e/a11y.spec.ts) (every page),
 [`lab-pages.json`](../tests/e2e/lab-pages.json) (the lab URLs the spec scans),
 [`LabPageInventoryTest`](../demo/tests/Functional/LabPageInventoryTest.php) (checks the list against Symfony's registered lab routes),
-and the specs of the dropzone, editor, markdown-editor, forms, demo-app, lab.side-nav, lab.section-nav, lab.mobile-nav
+and the specs of the dropzone, editor, markdown-editor, forms, lab.layouts, lab.side-nav, lab.section-nav, lab.mobile-nav
 and lab.nav-menu.
 
 ## The install itself
@@ -1373,7 +1376,7 @@ ours in it may reflect a dependency release: read the versions it resolved befor
 | *Lint kit* | two lanes, each installing `symfony/ux-toolkit` in a scratch project: *locked*, the version `demo/composer.lock` holds, read at each run; *minimum*, the minimum supported version (`UX_TOOLKIT_MINIMUM_VERSION`, `ci.yml`) | the Toolkit's dependencies | each lane's install step's log (the locked lane's earlier step prints the version it read) |
 | *Fresh install* | `symfony/ux-toolkit` at the minimum supported version (`UX_TOOLKIT_MINIMUM_VERSION`) | `symfony/skeleton` 7.4.\* and every other package, as for a new user | the composer steps' logs |
 | *Fresh install (Symfony Docker)* | the Symfony Docker template's commit, `symfony/ux-toolkit` at the minimum supported version (`UX_TOOLKIT_MINIMUM_VERSION`) | Symfony 8.1.\*, the template's FrankenPHP image (its own `Dockerfile`, by tag, pulled at build: not the demo's pinned one), every other package | the last line (`ok: Symfony …`) and the logs |
-| *Workflows*, *Contrast* | actionlint and ShellCheck by version and SHA-256; `package-lock.json` | Node 22's patch release | the job's log |
+| *Workflows*, *Contrast* | actionlint and ShellCheck by version and SHA-256; `package-lock.json` | Node 26's patch release | the job's log |
 | *Package* | the root `composer.lock`; PHP 8.4, pinned in the job (the package's minimum) | the PHP patch release; Composer 2's release | the install step's log |
 
 The moving parts are on purpose: the install jobs are the kit as a user installs it. The Toolkit is the exception: the
@@ -1435,8 +1438,15 @@ Chromium: the tests failing on each fault, the same before (the specs of `dev`) 
 | `dropdown-close-leak`: closing keeps the outside click listener | the listener tracker's two views (`trackCounts`, `trackGlobalListeners`) | 4 of 27: counts "dropdown: opening and closing…", lab.overlays 3 |
 | `modal-not-modal`: the modal opens with `show()` | `dialogState` | 3 of 13: lab.live-modal 1, lab.turbo-restore 2; lab.value-matrix "a modal left open" 10 of 10 |
 | `drawer-not-modal`: a modal drawer opens with `show()` | `dialogState` | 3 of 14: lab.live-drawer 1, lab.turbo-restore 2 |
-| `theme-after-first-paint`: the layouts set the theme on `DOMContentLoaded` | `recordDarkAtFirstBody` | 7 of 67: csp 1, theme-toggle 6 |
+| `theme-after-first-paint`: the layouts set the theme on `DOMContentLoaded` | `recordDarkAtFirstBody` | 7 of 31: csp 1, theme-toggle 6 |
 | `lab-link-full-load`: the Main navigation's Lab link loads in full | `markDocument` | 14 of 36: smoke 7, theme-toggle 7 |
+| `sidebar-not-permanent`: the app layout's sidebar is replaced on each Turbo visit | the layout fixture's tests | 1 of 1: lab.side-nav 1 |
+| `toast-region-not-permanent`: the toast region is replaced on each Turbo visit | the layout fixture's tests | 1 of 1: lab.layouts 1 |
+| `importmap-not-reload-tracked`: the layouts track the importmap as `dynamic`, not `reload` | the layout fixture's tests | 1 of 1: lab.layouts 1 |
+
+The last three rows, and the theme row's count, prove the tests of the layout fixture (`/lab/layouts`), the kit's
+layouts as they ship. Removing the importmap's `data-turbo-track` instead of changing it fails nothing: UX Turbo's
+bundle sets the same `reload` on every importmap.
 
 Not proven by a fault yet: the `dropzone:change` counts of dropzone and lab.dropzone (`countEvents`: the event is UX
 Dropzone's, no kit edit doubles it), the files of forms and csp (`png`), the frame reloads and Streams of lab.chart,
@@ -1449,10 +1459,10 @@ implements differently), and a test that passes only there.
 
 Chromium runs every test; Firefox and WebKit run every behavior test, without the screenshot comparisons and without
 the broad axe scans of `a11y.spec.ts`. Component-specific scans can still run in every engine.
-Playwright uses three projects per browser. Chromium has `smoke` for Toolkit behavior and labs, `examples` for
-Toolkit recipe previews and recipe specs, and `demo-app` for the example application at `/demo`.
+Playwright uses two projects per browser. Chromium has `smoke` for Toolkit behavior and labs, the layout fixture
+among them, and `examples` for Toolkit recipe previews, recipe specs and the layout fixture's page screenshots.
 Firefox appends `-firefox` to those names and WebKit appends `-webkit`.
-The static example app is checked separately by *Runtime export*. The documentation website has its own checks
+The static recipe previews are checked separately by *Runtime export*. The documentation website has its own checks
 under `website/`. A test that compares
 pixels, with a baseline or two screenshots with each other, is tagged `@screenshot` (`screenshotAnnotation()` in
 `tests/e2e/examples/fixtures.ts` tags every baseline test, `testState()` included; `forms.spec.ts`' parity test and
@@ -1462,12 +1472,9 @@ the other engines compare it with a baseline that is not theirs (`examples-*`) o
 fail.
 
 *Toolkit browser verification* splits Chromium's Toolkit projects across `CHROMIUM_SHARDS` (8).
-*Demo app browser checks* runs the example app's Chromium project in one job. A change to its templates,
-stylesheet, specs, or layout screenshots selects only that browser job. Website source selects the website checks.
-The example app and Toolkit fixture styles compile independently. Pages load the stylesheet for their surface.
-Changes to shared runtime inputs, such as installed recipes, the compiler pin, or shared Twig fragments, select
-both browser suites.
-*Cross-browser verification* runs both suites in three shards each on Firefox and WebKit. The dedicated `engines_only`
+Website source selects the website checks. Changes to runtime inputs, such as installed recipes, the compiler pin,
+or shared Twig fragments, select the Toolkit browser suite.
+*Cross-browser verification* runs it in three shards each on Firefox and WebKit. The dedicated `engines_only`
 dispatch uses four shards per engine for the same full suites. The pass requires every shard of the producer's matrix.
 Each job starts the browser server itself (*Start the browser server*, the pinned image on the runner's network, failing at
 once when port 3000 is taken or the server does not answer), and the Playwright step sets `PW_DIRECT_NETWORK=1`, so the
@@ -1476,6 +1483,14 @@ browser's requests to the demo's loopback address go through the test's process 
 the container cannot reach the host's loopback, as under Docker Desktop. Measured in CI against the same suite
 through the tunnel: the Chromium shards' summed test time fell from 1,719 to 1,037 s (run 43971587193), Firefox's by 16%,
 WebKit's within the runners' spread.
+
+**A temporary Firefox override.** A content-process crash in Playwright 1.65.1's Firefox build (r1572), fixed
+upstream in r1575, has the browser server run r1575 in r1572's place. `tools/ci/firefox-override.json` pins its
+archive, SHA-256 and BuildID; `tools/ci/firefox-override.sh` installs it in the pinned image before the server starts
+and logs one `firefox-override:` line. *Start the browser server* applies it on Firefox lanes, and `playwright.config.ts`
+applies it to a managed server when a Firefox project can run (no `--project`, or one naming Firefox). The test client,
+the server and the other browsers stay those of Playwright 1.65.1. Delete both files and their two uses once the pinned
+image's own Firefox no longer crashes.
 
 **When Firefox and WebKit run (a trial, `ENGINES_ON: daily` in `ci.yml`).** Chromium runs on every push that selects
 the browser tests. Firefox and WebKit run:
@@ -1537,7 +1552,7 @@ What differs between the engines, met so far, and how the kit and the suite stay
   connects closed (`lab.live-modal.spec.ts`).
 - **The scroll event of a Turbo visit** comes with the next frame; WebKit can dispatch it after a Back sent at once,
   and Turbo then records 0 as the restored page's position. A test that goes Back to check the restored scroll waits
-  two frames after the visit first (`demo-app.spec.ts`).
+  two frames after the visit first (`lab.layouts.spec.ts`).
 - **A full load (reload, `goto`) while the document still runs a fetch:** WebKit rejects the fetch (`TypeError: Load
   failed`, *due to access control checks*); Turbo's prefetch of a link under the pointer rethrows it, unhandled.
   Chromium drops the document without rejecting; Firefox rejects Turbo's prefetch its own way (next item).
@@ -1575,12 +1590,12 @@ What differs between the engines, met so far, and how the kit and the suite stay
   still for that exact request only.
 - **A response rewritten by the test** (`route.fetch()`, then `route.fulfill()` with a changed body): Firefox asks for
   `zstd`, which Playwright does not decode, so `response.text()` is the compressed bytes and the page renders them.
-  Fetch it with `accept-encoding: identity` (`demo-app.spec.ts`, the tracked importmap test).
+  Fetch it with `accept-encoding: identity` (`lab.layouts.spec.ts`, the tracked importmap test).
 - **A constructed `ClipboardEvent`** gets an empty `clipboardData` of Firefox's own, whatever its init passes: a paste
   sets the data as the event's own property (`editor.spec.ts`, `paste()`).
 - **Leaving a page while it loads a lazy controller** cancels the module's request; Firefox also rejects the import,
   which the Stimulus loader logs as a console error. A test that leaves a page right after an assertion waits for what
-  the page loads first (`demo-app.spec.ts`, the flash messages test: the login form's `csrf-protection` module, read
+  the page loads first (`lab.layouts.spec.ts`, the flash messages test: the login form's `csrf-protection` module, read
   from Resource Timing).
 
 - **An axe scan takes longer in Firefox and WebKit** (2-5 s for a recipe's page, 13-18 s for `/lab/value-matrix` in
@@ -1588,14 +1603,14 @@ What differs between the engines, met so far, and how the kit and the suite stay
   so with `test.slow()` and the reason (`a11y.spec.ts` for the value matrix, `markdown-editor.spec.ts`' four scans)
   rather than running out of its 30 s budget mid-step.
 
-Run all Firefox projects with `npx playwright test --project=smoke-firefox --project=examples-firefox --project=demo-app-firefox`.
+Run all Firefox projects with `npx playwright test --project=smoke-firefox --project=examples-firefox`.
 
 ## Reading CI results
 
 **Catches:** a red shard whose failing test is lost in the log, a test that passed only on its retry and went
 unnoticed, a setup failure or a missing report read as "no tests failed".
 
-CI splits the Toolkit Chromium and cross-browser suites by recorded test time (*Shard balance*). The demo app gets one Chromium job. All three lanes run with one retry (`retries: 1` in `playwright.config.ts`). After the tests,
+CI splits the Toolkit Chromium and cross-browser suites by recorded test time (*Shard balance*). Both lanes run with one retry (`retries: 1` in `playwright.config.ts`). After the tests,
 each shard runs [`tools/ci/playwright-summary.mjs`](../tools/ci/playwright-summary.mjs) on its
 `playwright-results/results.json`. It does not decide pass or fail: Playwright's exit status does.
 
@@ -1614,7 +1629,7 @@ each shard runs [`tools/ci/playwright-summary.mjs`](../tools/ci/playwright-summa
 - **No evidence** is said as such, and fails the step: *tests not reached: setup failed at &lt;step&gt;* (the image,
   the demo's start, a check on Chromium's shard 1, the Playwright install or the tests' preparation failed, so no test ran), *no test evidence: tests not
   reached or report not written* (Playwright ran but left no report), *report invalid* (it does not parse).
-- **Kept 30 days** in `playwright-results-<browser>-<shard>` (the demo app uses `demo-app-chromium` as its artifact label): `results.json` (every test's attempts), `summary.md`, and
+- **Kept 30 days** in `playwright-results-<browser>-<shard>`: `results.json` (every test's attempts), `summary.md`, and
   `failed-attempts.json`, one entry per failed attempt, retry-recovered ones included (test id, file, line, title,
   project, shard, retry, status, error, duration, error location), for tools that read them one by one,
   `durations.json` (below) and `shard-plan.json` (how the shard's tests were chosen: *Shard balance*).
@@ -1644,8 +1659,8 @@ After comparing paths, the *Changes* job asks [`tools/ci/lane-evidence.mjs`](../
 which selected jobs have already passed on the same inputs. *Kit PHP*, *Toolkit browser verification*
 (`demo` in the CI plan), *Cross-browser verification* (`engines`) and *Production image* can reuse evidence for 14 days.
 Both *Fresh install* jobs (`fresh-install`), *Lint kit*'s two jobs (`lint-kit`) and *Package* can reuse evidence for 24 hours.
-CI result distinguishes browser lanes by their matrix jobs. *Demo app browser checks* (`demo-app`), the two static
-output checks, *Contrast* and *Workflows* run fresh when selected. *Tool tests* runs every time.
+CI result distinguishes browser lanes by their matrix jobs. The two static output checks, *Contrast* and *Workflows*
+run fresh when selected. *Tool tests* runs every time.
 
 **The 24-hour lanes.** The installs, Lint kit and Package resolve dependencies live: a fresh Symfony skeleton and
 Symfony Docker, the Toolkit and its packages, the consumer's packages from Packagist. Their evidence goes stale with
@@ -1735,7 +1750,7 @@ every run; *Contrast* and *Workflows* when `tools/ci-changes.sh` selects them. E
 (`!cancelled()`), and the last step writes each check's outcome to the job's outputs and the summary page: success,
 failure (naming the failed steps), skipped (not selected) or incomplete (a selected step did not run). The job fails
 when a selected check did not pass, and *CI result* reads the outcomes per lane, so a failed Contrast is never reported
-as a failed Workflows. *Static site* builds the documentation and checks it in a browser. *Runtime export* uses the demo's importmap packages to render the visual copy and recipe previews. *Lint kit* and *Package* have independent jobs so their results can be reused.
+as a failed Workflows. *Static site* builds the documentation and checks it in a browser. *Runtime export* uses the demo's importmap packages to render the recipe previews. *Lint kit* and *Package* have independent jobs so their results can be reused.
 
 The setups count: a setup that did not succeed leaves every selected check *incomplete*, since the checks then ran on
 the runner image's own Node or PHP. *CI result* requires the job itself to have passed too: a red or cancelled *Quick
@@ -1758,8 +1773,9 @@ branch and `main`, so a new branch rebuilt from main's stale cache). CI's *Build
 test a run executes, holds a token that can write a package. A failed write never fails CI. `monthly.yml` and
 `release-checks.yml` read the same tags and write none; a workflow that reads a cache no build writes fails
 `tools/tests/workflow-cache.test.mjs`. Only CI writes it: a local build reads it, never pushes, since a local checkout can hold
-`.env.local` (`demo/.dockerignore` keeps it out of the image anyway). The package holds the public demo's layers; make it
-public once, in the package's settings, so it does not count against private package storage.
+`.env.local` (`demo/Dockerfile.dockerignore` keeps it out of the image anyway). The package holds the test host's and
+the Mago Serena image's build-cache layers; make it public once, in the package's settings, so it does not count
+against private package storage.
 
 CI records its own numbers, report only, so a later change to the shards, workers, caches or setup can be measured
 instead of guessed. Nothing here has a threshold or changes a verdict: each step is `continue-on-error`, and the tool
@@ -1816,8 +1832,11 @@ CI now splits by time instead, with [`tools/ci/shard-plan.mjs`](../tools/ci/shar
 3. The plan must hold every listed test exactly once, or the step fails. The shard writes its list and runs it with
    `--test-list`, after listing it once more through Playwright and checking that it selects exactly the planned tests
    (*verify*: none dropped, none of another shard's); each shard checks its own, so together they check every one.
-   A list that cannot be read (a spec that fails to load, no test listed) fails the step as well: a shard never runs
-   a guess, and the error is in the step's log.
+   Playwright 1.65 loads only the spec files a list names, and a test a helper declares
+   (`tests/e2e/examples/fixtures.ts`) is listed at the helper's location: its line is followed by one naming the spec
+   that loads it with the same title path, which loads that file and selects no test by itself. A list that cannot be
+   read (a spec that fails to load, no test listed) fails the step as well: a shard never runs a guess, and the error is
+   in the step's log.
 4. Without usable timings (the file missing or unreadable, or fewer than half the listed tests timed) every shard
    falls back to `--shard=N/M` alike, since every shard reads the same inputs. Below 90% timed, the plan still
    balances and asks for a refresh (a notice on the run).
@@ -1868,7 +1887,7 @@ run's artifacts were not reachable from where it was written. The tool's cases: 
 
 Each CI shard runs two Playwright workers: `--workers=2` in `ci.yml` (*Playwright* step). Before that was set, CI
 ran Playwright's default, half the machine's CPUs (`'50%'` of `os.cpus().length`, `@playwright/test` 1.58.2's
-`resolveWorkers`), which is 2 on GitHub's 4-vCPU `ubuntu-latest` runners and matches the two workers the sampled CI
+`resolveWorkers`), which is 2 on GitHub's 4-vCPU `ubuntu-24.04` runners and matches the two workers the sampled CI
 runs reported. Stating it keeps the budget from changing with the runner, and makes a change to it a reviewed one.
 
 The local study behind it (October 2026, when Chromium ran three shards): shard 2/3 (392 smoke tests: the `lab.*` specs, CSP, theme, data table),
@@ -2060,7 +2079,7 @@ php tools/monthly/php-scope.php coverage/php
 node tools/monthly/php-coverage.mjs --out coverage/php coverage/php/clover.xml
 (cd demo && php /path/to/infection.phar --configuration=../coverage/php/infection.json5 --threads=max)
 node tools/monthly/infection.mjs --out coverage/php coverage/php/infection/infection.json
-JS_COVERAGE=$PWD/coverage/js/raw DEMO_URL=https://localhost npx playwright test --project=smoke --project=examples --project=demo-app   # Chromium projects; add --shard as in CI
+JS_COVERAGE=$PWD/coverage/js/raw DEMO_URL=https://localhost npx playwright test --project=smoke --project=examples   # Chromium projects; add --shard as in CI
 node tools/monthly/js-coverage.mjs --out coverage/js coverage/js/raw
 node tools/monthly/trends.mjs --out coverage/trends --php coverage/php/php-coverage.json \
     --infection coverage/php/infection-summary.json --js coverage/js/js-coverage.json [--previous monthly.json]
@@ -2134,7 +2153,7 @@ lane also requires every release spec to run without skips. Missing or empty lan
 `RELEASE_LANE`, the runner retains the complete serial suite for local use.
 
 The PHPUnit properties run once in the `release` lane, with a random seed and `--fail-on-empty-test-suite`.
-The dashboard timing scenario opens Settings through the keyboard, including after a warm-up has left it open;
+The layout fixture's timing scenario opens Settings through the keyboard, including after a warm-up has left it open;
 the branch wrapper intentionally rejects pointer clicks. Timing scenarios retain their repeated-measurement budget,
 with individual actions limited to 10 seconds and navigations to 30 seconds. CI's browser job never runs
 the release projects: they exist only with `RELEASE_CHECKS` set, and `smoke` ignores `release.*.spec.ts`.
@@ -2163,7 +2182,7 @@ observations and the remaining acceptance matrix.
 
 | Group | Where | What it checks |
 |---|---|---|
-| Timings | [`release.timings.spec.ts`](../tests/e2e/release.timings.spec.ts) | The key transitions of the data table in a frame and in Live (sort, page, filter), the editor (typing, bold), the Markdown editor (typing, the preview), the forms page (an invalid submit) and the `/demo` dashboard (a Turbo visit and Back), each run 5 times on a fresh page, timed by the interaction-count harness (`trackCounts().time()`, [`counts.ts`](../tests/e2e/counts.ts)): the duration until the update it waits for has landed, the longest interaction (INP), the total blocking time, and Chromium's style, layout and script time over the step |
+| Timings | [`release.timings.spec.ts`](../tests/e2e/release.timings.spec.ts) | The key transitions of the data table in a frame and in Live (sort, page, filter), the editor (typing, bold), the Markdown editor (typing, the preview), the forms page (an invalid submit) and the layout fixture (a Turbo visit from the app layout to the settings and Back), each run 5 times on a fresh page, timed by the interaction-count harness (`trackCounts().time()`, [`counts.ts`](../tests/e2e/counts.ts)): the duration until the update it waits for has landed, the longest interaction (INP), the total blocking time, and Chromium's style, layout and script time over the step |
 | Long session | [`release.long-session.spec.ts`](../tests/e2e/release.long-session.spec.ts) | 50 Turbo visits and Backs across eight lab and form pages in one document; then, after the caches are dropped and a forced collection, `Memory.getDOMCounters` (documents, nodes, listeners) and the JS heap back at their level after two warm-up rounds, within the tolerance the spec states, the numbers in its `long-session` annotation |
 | Harsh conditions | the `release-harsh` project | The data tables, the editor, the date picker, the autocomplete and the chart specs again, with the CPU 4 times slower (`Emulation.setCPUThrottlingRate`), DevTools' "Slow 4G" network and a phone's viewport (`harshConditions`, [`fixtures.ts`](../tests/e2e/fixtures.ts)): their behavior holds |
 | Wide matrices | the `release-dark` project | The overlay specs (dropdown, modal, drawer, popover, tooltip, their Live labs) and the editor specs again in the dark theme; `smoke` runs them in the light one |
@@ -2197,10 +2216,12 @@ heading", from `MarkupPropertyTest`).
 **The long session in this demo.** The demo runs Symfony's dev environment, where Stimulus logs every connect with its
 element; with the console recorded, as Playwright records it, each logged element keeps its detached page alive. The
 spec turns Stimulus' debug log off and discards the console's messages before each reading, so it measures what the
-page keeps. `Memory.prepareForLeakDetection` crashes the pinned Chromium 145.0.7632.6 renderer (Playwright 1.58.2),
-and its optional capability probe can consume most of the session's time budget. That exact build uses the existing
+page keeps. `Memory.prepareForLeakDetection` crashed Playwright 1.58.2's Chromium 145.0.7632.6 renderer, and its
+optional capability probe could consume most of the session's time budget, so that exact build uses the existing
 `Memory.simulatePressureNotification` fallback directly, before the same forced collections and counter assertions.
-Other builds still probe the detector in a separate context and use the fallback when it fails. The annotation reports
+Other builds still probe the detector in a separate context and use the fallback when it fails. The pinned Chromium
+159.0.8154.6 (Playwright 1.65.1) answers the probe with the same "Failed to run leak detection" and a crashed renderer,
+but within a second, so it is probed and then uses the fallback. The annotation reports
 the selected mode. Unit cases in `tools/tests/leak-detector.test.mjs` cover selection; the unchanged long-session test
 checks the actual retained DOM and heap.
 

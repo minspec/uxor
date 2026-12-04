@@ -20,7 +20,8 @@ import { leakDetectorRuns } from './leak-detector.mjs';
  */
 
 // One layout family: Turbo replaces the page in place between them. A visit between the gallery and lab layout and the
-// app layout of /demo is a full load (their tracked assets differ), which starts a new document and so leaks nothing.
+// kit's app layout (the layout fixture, /lab/layouts/app) is a full load (their tracked assets differ), which starts a
+// new document and so leaks nothing.
 const PAGES = [
     '/forms',
     '/lab/data-table-frame',

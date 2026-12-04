@@ -2,7 +2,7 @@
 
 # Versions
 # UXor: both base images pinned by digest (the tag's multi-platform index), bumped by Dependabot (docs/NOTES.md)
-FROM dunglas/frankenphp:1-php8.5@sha256:667c5fffd348d9c3c260803d75956f1d9aace7e4b7331d8893de6f101d7e0e57 AS frankenphp_upstream
+FROM dunglas/frankenphp:1-php8.5@sha256:b8e0919047838ea32771ef573d74df9a9128de1e908a999366e26c11bc6e7ba4 AS frankenphp_upstream
 
 # The different stages of this Dockerfile are meant to be built into separate images
 # https://docs.docker.com/build/building/multi-stage/#stop-at-a-specific-build-stage
@@ -77,7 +77,7 @@ RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 
 COPY --link demo/frankenphp/conf.d/20-app.prod.ini $PHP_INI_DIR/app.conf.d/
 
-# Keep the kit in /app and the example app in /app/demo, matching their paths in a checkout.
+# Keep the kit in /app and the test host in /app/demo, matching their paths in a checkout.
 WORKDIR /app/demo
 
 # prevent the reinstallation of vendors at every changes in the source code
@@ -99,7 +99,7 @@ RUN <<-EOF
 	php ../tools/sync-demo
 	# the auto-scripts: cache:clear, assets:install, importmap:install (the browser packages)
 	composer run-script --no-dev post-install-cmd
-	# both stylesheets (the Tailwind standalone CLI, downloaded at the pinned version), then the compiled assets
+	# the stylesheet (the Tailwind standalone CLI, downloaded at the pinned version), then the compiled assets
 	php bin/console app:build-styles --minify
 	php bin/console asset-map:compile
 	rm /app/tools/sync-demo
@@ -125,7 +125,7 @@ RUN <<-'EOF'
 EOF
 
 # Prod FrankenPHP image
-FROM debian:13-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2 AS frankenphp_prod
+FROM debian:13-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS frankenphp_prod
 
 SHELL ["/bin/bash", "-euxo", "pipefail", "-c"]
 

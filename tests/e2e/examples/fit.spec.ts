@@ -4,7 +4,7 @@
  * sideways; a centered one (the preview centers its example) is also cut off on the left, out of reach.
  */
 import type { Page } from '@playwright/test';
-import { examples, previewUrl } from '../inventory';
+import { examples, layoutPages, previewUrl } from '../inventory';
 import { expect, test } from './fixtures';
 
 /**
@@ -85,12 +85,11 @@ for (const width of [640, 768, 1024]) {
         test.use({ viewport: { width, height: 900 } });
 
         for (const [where, url] of [
-            ['the dashboard', '/demo'],
+            ['the layout fixture\'s dashboard', layoutPages.app],
             ['the stat card example', previewUrl('stat-card', 'default')],
             ['the dashboard-home example', previewUrl('dashboard-home', 'default')],
         ]) {
-            const details = url === '/demo' ? { tag: '@demo-app' } : {};
-            test(`the stat cards of ${where} hold their values`, details, async ({ page }) => {
+            test(`the stat cards of ${where} hold their values`, async ({ page }) => {
                 await page.goto(url);
                 const values = page.locator('p.tracking-tight.text-heading');
                 await expect(values.first()).toBeVisible();

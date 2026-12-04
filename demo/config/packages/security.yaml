@@ -31,17 +31,20 @@ security:
         main:
             lazy: true
             provider: users_in_memory
+            # the layout fixture's auth pages (/lab/layouts, LabLayoutsController) sign the user in and out
             form_login:
-                login_path: app_demo_login
-                check_path: app_demo_login
+                login_path: app_lab_layouts_login
+                check_path: app_lab_layouts_login
                 enable_csrf: true
-                default_target_path: app_demo
+                default_target_path: app_lab_layouts_app
             logout:
-                path: app_demo_logout
-                target: app_demo_login
-                # a cross-site request (or a typed URL) cannot sign the user out: the stateless `logout` token
-                # (csrf.yaml) checks Sec-Fetch-Site / Origin
+                path: app_lab_layouts_logout
+                target: app_lab_layouts_login
+                # a cross-site request (or a typed URL) cannot sign the user out: the sign-out form carries a
+                # session-bound token. `sign_out` is not a stateless token id (csrf.yaml), so it needs no script and
+                # holds from the first click, also on a page loaded in full
                 enable_csrf: true
+                csrf_token_id: sign_out
 
             # Activate different ways to authenticate:
             # https://symfony.com/doc/current/security.html#the-firewall

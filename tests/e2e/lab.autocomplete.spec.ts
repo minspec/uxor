@@ -179,7 +179,7 @@ test('a quick choice stays closed after Tab after a Turbo visit and Back', async
 
 // A multiple field whose list stays open after a choice and whose search then empties (closeAfterSelect off,
 // clearAfterSelect on, `?clear=1`): a choice made while a refresh is pending must leave the list showing every option
-// left for the empty search, not the options of the search that was typed. Tom Select 2.6.2 refreshes the list for the
+// left for the empty search, not the options of the search that was typed. Tom Select 2.7.0 refreshes the list for the
 // empty search inside addItem(), before item_add; a cancel of the pending refresh must not leave it filtered.
 test('a quick choice in a multiple field that stays open and clears its search lists every option left', async ({ page }) => {
     await page.clock.install();

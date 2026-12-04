@@ -36,7 +36,7 @@ composer config 'allow-plugins.symfony/ai-mate-composer-plugin' true
 Install the development package.
 
 ```sh
-composer require --dev 'xormania/uxor:^0.3.5'
+composer require --dev 'xormania/uxor:^0.3.6'
 ```
 
 <!-- package-install:end -->
@@ -162,8 +162,15 @@ For custom runtimes and manual configuration, see [provider preparation](OPERATI
 Update the package in the application:
 
 ```sh
-composer update xormania/uxor
+composer update xormania/uxor -w
 ```
+
+`-w` updates the package together with its own dependencies, which is what moves the tools UXor pins exactly, such
+as Mago; without it, Composer keeps them locked and the package stays where it is. An application that requires
+`carthage-software/mago` itself names it too, `composer update xormania/uxor carthage-software/mago -w`, and its own
+Mago constraint must admit the version the new release pins. `-W` works there too, but it also updates those of the
+application's own requirements that UXor depends on, such as its Symfony components, within the application's
+constraints.
 
 Composer updates the helper and its bundled references and triggers Mate discovery for its tools and skills. Update the application's copied recipes separately
 using its recorded kit revision and [recipe update procedure](../../docs/GUIDE.md#updating).
@@ -199,10 +206,10 @@ cover customized files, earlier installations, and how to verify remaining Playw
 ## Developing this package
 
 When changing the package's source in the UXor repository, follow that repository's
-[AGENTS.md](https://github.com/xormania/uxor/blob/0.3.5/AGENTS.md) and
-[CONTRIBUTING.md](https://github.com/xormania/uxor/blob/0.3.5/CONTRIBUTING.md) for development and review.
+[AGENTS.md](https://github.com/xormania/uxor/blob/0.3.6/AGENTS.md) and
+[CONTRIBUTING.md](https://github.com/xormania/uxor/blob/0.3.6/CONTRIBUTING.md) for development and review.
 The repository demo and package-development consumer are test environments; installed skills operate in
 the consuming application. Report package vulnerabilities as UXor's
-[SECURITY.md](https://github.com/xormania/uxor/blob/0.3.5/SECURITY.md) describes.
+[SECURITY.md](https://github.com/xormania/uxor/blob/0.3.6/SECURITY.md) describes.
 
 MIT licensed.

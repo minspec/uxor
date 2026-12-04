@@ -19,10 +19,10 @@ use Symfony\Contracts\Service\ResetInterface;
 use UXor\Kit\KitReader;
 
 /**
- * Renders the kit previews and visual example application with Symfony. The documentation
- * website links to these runtime exports and builds its own pages and assets separately.
+ * Renders the kit previews with Symfony. The documentation website links to these runtime
+ * exports and builds its own pages and assets separately.
  */
-#[AsCommand('app:export-static', description: 'Export recipe previews, the visual demo and their compiled assets')]
+#[AsCommand('app:export-static', description: 'Export recipe previews and their compiled assets')]
 final class ExportStaticCommand
 {
     public function __construct(
@@ -40,7 +40,7 @@ final class ExportStaticCommand
 
     public function __invoke(
         SymfonyStyle $io,
-        #[Argument(description: 'Output directory for preview/, demo/ and assets/')]
+        #[Argument(description: 'Output directory for preview/ and assets/')]
         string $dir,
         #[Option(description: 'The path the site is served under, e.g. /uxor')]
         string $basePath = '',
@@ -66,8 +66,8 @@ final class ExportStaticCommand
 
             return Command::INVALID;
         }
-        // The build wrapper stages these three trees before replacing an earlier export.
-        foreach (['assets', 'demo', 'preview'] as $name) {
+        // The build wrapper stages these two trees before replacing an earlier export.
+        foreach (['assets', 'preview'] as $name) {
             if (file_exists($dir.'/'.$name) || is_link($dir.'/'.$name)) {
                 $io->error(\sprintf('The runtime export path %s already exists. Choose an empty staging directory.', $dir.'/'.$name));
 
@@ -115,9 +115,6 @@ final class ExportStaticCommand
                 }
             }
         }
-        foreach (['', '/login', '/signup', '/forgot-password', '/settings/profile', '/settings/notifications', '/settings/billing', '/blank', '/not-found'] as $page) {
-            yield '/demo'.$page => 'demo'.$page.'/index.html';
-        }
     }
 
     private function render(string $basePath, string $path): string
@@ -126,7 +123,6 @@ final class ExportStaticCommand
             'SCRIPT_NAME' => $basePath.'/index.php',
             'SCRIPT_FILENAME' => $this->projectDir.'/public/index.php',
         ]);
-        $request->attributes->set('_static_export', true);
 
         $response = $this->httpKernel->handle($request);
         if ($this->httpKernel instanceof TerminableInterface) {
@@ -135,7 +131,7 @@ final class ExportStaticCommand
         $this->servicesResetter->reset();
 
         $status = $response->getStatusCode();
-        if (200 !== $status && !('/demo/not-found' === $path && 404 === $status)) {
+        if (200 !== $status) {
             throw new \RuntimeException(\sprintf('%s answered %d.', $path, $status));
         }
 
@@ -143,8 +139,8 @@ final class ExportStaticCommand
     }
 
     /**
-     * A page as the static copy saves it: its preview links per theme, without Live's controller, its asset URLs under
-     * the base path, and on a /demo page the notice that its forms do not submit.
+     * A page as the static copy saves it: its preview links per theme, without Live's controller, and its asset URLs
+     * under the base path.
      */
     public static function rewrite(string $html, string $basePath, string $path): string
     {
@@ -176,30 +172,7 @@ final class ExportStaticCommand
 
         // AssetMapper prints absolute /assets/ URLs, which no base path changes (the compiled JS and CSS refer to each
         // other relatively or through the importmap): the links, preloads and the importmap need the base path.
-        $html = self::checked(preg_replace('#(["\'])/assets/#', '$1'.$basePath.'/assets/', $html), 'prefix the asset URLs', $path);
-
-        // The /demo pages come from the kit's layouts, which know nothing of this copy: say it there too.
-        if (str_starts_with($path, '/demo')) {
-            $html = self::addDemoNotice($html, $basePath, $path);
-        }
-
-        return $html;
-    }
-
-    /**
-     * A /demo page of the static copy, with the notice that its forms do not submit: at the top of the page, or with
-     * the app layout, at the top of the column beside the sidebar, which sticks as tall as the window (above it, the
-     * notice would push the sidebar's bottom out of the window).
-     */
-    public static function addDemoNotice(string $html, string $basePath, string $path = '/demo'): string
-    {
-        $notice = \sprintf('<div class="border-b border-default bg-neutral-secondary-medium px-4 py-2 text-center text-sm text-body">A static copy of the demo application: its forms do not submit. <a href="%s/" class="underline hover:text-heading">Back to the gallery</a></div>', $basePath);
-
-        if (str_contains($html, '<main id="main"')) {
-            return self::checked(preg_replace('#<main id="main"#', $notice.'$0', $html, 1), 'add the demo notice', $path);
-        }
-
-        return self::checked(preg_replace('#<body\b[^>]*>#', '$0'.$notice, $html, 1), 'add the demo notice', $path);
+        return self::checked(preg_replace('#(["\'])/assets/#', '$1'.$basePath.'/assets/', $html), 'prefix the asset URLs', $path);
     }
 
     /**

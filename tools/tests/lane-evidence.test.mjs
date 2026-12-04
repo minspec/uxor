@@ -15,7 +15,10 @@ const browserPolicy = 'tools/ci/browser-checkout.patterns';
 const browserPatterns = () => readFileSync(new URL('../ci/browser-checkout.patterns', import.meta.url), 'utf8');
 const REPO = 'example/project';
 const NOW = '2026-11-16T12:00:00Z';
-const LANES = ['lint-kit', 'php', 'static-site', 'runtime-export', 'fresh-install', 'contrast', 'demo', 'demo-app', 'workflows', 'package-docs', 'package', 'prod-image'];
+// The workflows' own steps run the tool without --now, on the real clock: the evidence a test gives a step completed an
+// hour before the test runs, inside every lane's limit (the shortest is 24 hours) on any date.
+const anHourAgo = () => new Date(Date.now() - 3600000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+const LANES = ['lint-kit', 'php', 'static-site', 'runtime-export', 'fresh-install', 'contrast', 'demo', 'workflows', 'package-docs', 'package', 'prod-image'];
 const REUSABLE = ['demo', 'engines', 'php', 'prod-image', 'fresh-install', 'lint-kit', 'package'];
 const LANES_ALL = [...LANES, 'engines'];
 const EXCLUDED = ['CHANGELOG.md', 'CONTRIBUTING.md', 'AGENTS.md', 'SECURITY.md', '.github/pull_request_template.md'];
@@ -126,7 +129,7 @@ const selection = (fx, lanes) => {
     return file;
 };
 
-// The browser matrix runs CHROMIUM_SHARDS (6) Toolkit Chromium jobs, one Demo app Chromium job and three jobs per
+// The browser matrix runs CHROMIUM_SHARDS (6) Toolkit Chromium jobs and three jobs per
 // cross-browser engine when selected (four per engine on the dedicated dispatch).
 const demoJobs = (base = 500, attempt = 1, shards = 6) => Array.from({ length: shards }, (_, i) => `chromium ${i + 1}/${shards}`)
     .map((label, i) => ({ id: base + i, name: `Toolkit browser verification (${label})`, conclusion: 'success', status: 'completed', run_attempt: attempt, completed_at: '2026-11-15T12:00:00Z' }));
@@ -559,23 +562,22 @@ test('on a branch push the engines lane is deferred, never reported as not appli
     assert.equal(enginesPlan(fx, {}, { lanes: ['php'] }).outputs.engines, 'skip', 'no browser lane selected: neither');
 });
 
-test('a Demo app change plans one Chromium job without Toolkit Chromium or cross-browser engines', (t) => {
+test('the plan holds the selector\'s lanes and the engines, and its browser rows run Toolkit Chromium and the engines alone', async (t) => {
+    const { LANES: planned } = await import('../ci/lane-evidence.mjs');
+    assert.deepEqual(planned, LANES_ALL, "the tool's lanes: the selector's, then the engines");
     const fx = scratch(t);
-    const selected = { lanes: ['demo-app'], enginesOn: 'every-push', shards: '8' };
-    const standalone = enginesPlan(fx, {}, selected);
-    assert.equal(standalone.outputs['demo-app'], 'run');
-    assert.equal(standalone.plan.lanes['demo-app'].reason, 'not_reusable');
-    assert.equal(standalone.outputs.demo, 'skip');
-    assert.equal(standalone.outputs.engines, 'skip');
-    assert.equal(standalone.outputs.importmap, 'run');
-    assert.deepEqual(standalone.browserRows, [{
-        browser: 'chromium', suite: 'Demo app browser checks', shard: 1, shards: 1,
-        projects: '--project=demo-app', 'artifact-browser': 'demo-app-chromium',
-    }]);
+    const all = enginesPlan(fx, {}, { lanes: LANES, enginesOn: 'every-push', shards: '8' });
+    assert.deepEqual(Object.keys(all.plan.lanes), LANES_ALL);
+    assert.deepEqual(all.browserRows.map(({ suite, browser, projects }) => `${suite}, ${browser}: ${projects}`), [
+        ...Array(8).fill('Toolkit browser verification, chromium: --project=smoke --project=examples'),
+        ...['firefox', 'webkit'].flatMap((browser) => Array(3).fill(`Cross-browser verification, ${browser}: --project=smoke-${browser} --project=examples-${browser}`)),
+    ]);
+});
 
-    const website = enginesPlan(fx, {}, { ...selected, lanes: ['static-site'] });
+test('a website change plans no browser job and no importmap packages', (t) => {
+    const fx = scratch(t);
+    const website = enginesPlan(fx, {}, { lanes: ['static-site'], enginesOn: 'every-push', shards: '8' });
     assert.equal(website.outputs['static-site'], 'run');
-    assert.equal(website.outputs['demo-app'], 'skip');
     assert.equal(website.outputs.browsers, 'skip');
     assert.equal(website.outputs.importmap, 'skip');
     assert.deepEqual(website.browserRows, []);
@@ -591,7 +593,7 @@ test('the engines lane runs when asked, on main, with every push, and on the dai
     assert.equal(browsers(asked).length, 12);
     for (const browser of ['firefox', 'webkit']) {
         assert.deepEqual(asked.browserRows.filter((e) => e.browser === browser).map((e) => [e.suite, e.shard, e.shards, e.projects]),
-            [1, 2, 3].map((shard) => ['Cross-browser verification', shard, 3, `--project=smoke-${browser} --project=examples-${browser} --project=demo-app-${browser}`]));
+            [1, 2, 3].map((shard) => ['Cross-browser verification', shard, 3, `--project=smoke-${browser} --project=examples-${browser}`]));
     }
     const main = enginesPlan(fx, engineRoutes(fx, fx.head(), fp.engines), { ref: 'refs/heads/main' });
     assert.equal(main.outputs.engines, 'run', 'main runs fresh, evidence or not');
@@ -600,7 +602,6 @@ test('the engines lane runs when asked, on main, with every push, and on the dai
     const daily = enginesPlan(fx, {}, { event: 'daily', lanes: ['fresh-install', 'package'], extra: 'engines=true\n' });
     assert.equal(daily.outputs.engines, 'run');
     assert.equal(daily.outputs.demo, 'skip');
-    assert.equal(daily.outputs['demo-app'], 'skip');
     assert.deepEqual([...new Set(browsers(daily))], ['firefox', 'webkit']);
     assert.equal(daily.outputs.importmap, 'run', 'the engines need the importmap packages too');
     const passed = enginesPlan(fx, engineRoutes(fx, fx.head(), fp.engines), { event: 'daily', lanes: ['fresh-install', 'package'], extra: 'engines=true\n' });
@@ -1019,7 +1020,7 @@ test('the browser checkout and evidence agree on absent and present inputs', (t)
         'demo/composer.lock', 'packages/.gitattributes', 'packages/uxor/.gitattributes', 'packages/uxor/resources/.gitattributes',
         'packages/uxor/resources/browser/diagnostics.mjs', 'packages/uxor/resources/browser/nested/recorder.mjs',
         'packages/another-package/manifest.json', 'new-recipe/templates/components/Example.html.twig',
-        'tests/e2e/demo-app.spec.ts', 'tools/tests/sync-demo.sh', 'tools/tests/fixtures/sync-kit/widget/manifest.json',
+        'tests/e2e/smoke.spec.ts', 'tools/tests/sync-demo.sh', 'tools/tests/fixtures/sync-kit/widget/manifest.json',
         'button/README.md', '.github/workflows/ci.yml', 'tools/ci-changes.sh',
         '.github/actions/jev-diagnosis/action.yml', 'tests/e2e/examples/release.widget.spec.ts', browserPolicy, 'new-input/unknown.txt',
     ];
@@ -1087,8 +1088,8 @@ test("ci.yml runs each lane on the plan's decision, from one browser job whose m
     // CI result: the required name, every lane's jobs, the plan by name, record and verdict by the tool
     const result = job('result');
     assert.equal(evaluate(result.name, push), 'CI result', 'the rulesets require this exact name, from the push');
-    // Demo app Chromium and the engines run in `demo`; Contrast, Workflows and Tool tests run in `quick`.
-    for (const id of [...lanes.filter((id) => !['demo-app', 'engines', 'contrast', 'workflows'].includes(id)), 'docker-install', 'importmap', 'quick', 'changes']) assert.ok(result.needs.includes(id), `CI result needs ${id}`);
+    // The engines run in `demo`; Contrast, Workflows and Tool tests run in `quick`.
+    for (const id of [...lanes.filter((id) => !['engines', 'contrast', 'workflows'].includes(id)), 'docker-install', 'importmap', 'quick', 'changes']) assert.ok(result.needs.includes(id), `CI result needs ${id}`);
     assert.match(result.text, /artifact-ids: \$\{\{ needs\.changes\.outputs\.lane-plan-id \}\}/, 'the plan artifact by the id Changes gave it, whatever the attempt');
     assert.match(job('changes').text, /lane-plan: \$\{\{ steps\.plan\.outputs\.artifact \}\}/);
     assert.match(result.text, /set -o pipefail[\s\S]*lane-evidence\.mjs finish/);
@@ -1426,7 +1427,7 @@ test('a website-only push above a verified release runs website checks with a co
         [[releasePr, otherRelease], verified, pass],
         [[{ ...releasePr, author_association: 'CONTRIBUTOR' }], verified, pass],
     ]) {
-        assert.equal(exercise(prs, proof, result, dev).browserRows.length, 9, 'an unverified inherited recorder change selects both Chromium suites');
+        assert.equal(exercise(prs, proof, result, dev).browserRows.length, 8, 'an unverified inherited recorder change selects Toolkit Chromium');
     }
     for (const [ref, headRepo, expected] of [
         ['release-0.3.5', REPO, green],
@@ -1441,9 +1442,9 @@ test('a website-only push above a verified release runs website checks with a co
         exercise([candidate], { ...verified, head_branch: ref }, pass, expected, { target: ref });
     }
     const partial = exercise([releasePr], verified, pass, dev, { partialPulls: true });
-    assert.equal(partial.browserRows.length, 9, 'a truncated list of active release targets never narrows validation');
+    assert.equal(partial.browserRows.length, 8, 'a truncated list of active release targets never narrows validation');
     fx.commit('packages/uxor/resources/browser/diagnostics.mjs', '// changed recorder\n');
-    assert.equal(exercise([releasePr], verified, pass, green).browserRows.length, 9, 'a new recorder change selects both Chromium suites');
+    assert.equal(exercise([releasePr], verified, pass, green).browserRows.length, 8, 'a new recorder change selects Toolkit Chromium');
 
     const site = job('static-site');
     assert.equal(site.needs, 'changes');
@@ -1490,7 +1491,7 @@ test('an engines-only run selects the engines lane alone', (t) => {
     assert.equal(plan.plan.lanes.engines.jobs_expected, 8);
     assert.deepEqual(plan.browserRows.map(({ browser, shard, shards, projects }) => [browser, shard, shards, projects]),
         ['firefox', 'webkit'].flatMap((browser) => [1, 2, 3, 4].map((shard) => [browser, shard, 4,
-            `--project=smoke-${browser} --project=examples-${browser} --project=demo-app-${browser}`])));
+            `--project=smoke-${browser} --project=examples-${browser}`])));
     assert.equal(plan.outputs.importmap, 'run');
     const fp = fingerprints(fx, fx.head()).lanes;
     assert.equal(enginesPlan(fx, engineRoutes(fx, fx.head(), fp.engines), { event: 'engines', lanes: [], extra: 'engines=true\n' }).outputs.browsers, 'skip', 'already passed: nothing to run');
@@ -1675,14 +1676,14 @@ test("What to check's engines step: pass, missing or another tree, from the merg
         return readFileSync(output, 'utf8');
     };
     assert.match(runStep(merge, head, {}), /^engines=missing: engines: no_evidence/m);
-    assert.match(runStep(merge, head, engineRoutes(fx, head, fp)), /^engines=pass$/m);
+    assert.match(runStep(merge, head, engineRoutes(fx, head, fp, { created: anHourAgo() })), /^engines=pass$/m);
     assert.doesNotMatch(readFileSync(join(fx.dir, 'gh-api.log'), 'utf8'), /workflow/, 'this step never starts a workflow');
     // main moved on: the merge tests another tree than the head, which no pass on the head can stand for
     fx.git('checkout', '-q', base);
     fx.git('checkout', '-qb', 'main2');
     fx.commit('README.md', 'main moved\n');
     fx.git('merge', '-q', '--no-ff', '--no-edit', 'release');
-    assert.match(runStep(fx.head(), head, engineRoutes(fx, head, fp)), /^engines=tree: /m);
+    assert.match(runStep(fx.head(), head, engineRoutes(fx, head, fp, { created: anHourAgo() })), /^engines=tree: /m);
 });
 
 test('only the release pull request publishes Release checks, and its verdict says what to do', (t) => {
@@ -1956,52 +1957,6 @@ test('the verdict reads Contrast, Workflows and Tool tests from Quick checks\' o
     assert.equal(cancelled.json.lanes.contrast.status, 'incomplete');
 });
 
-// job 5: no work-order draft gate (the owner's decision) ---------------------------------------------------------------------
-
-test("a push to a work order's root plans its lanes like any branch's, whatever its pull request's state", (t) => {
-    const fx = scratch(t);
-    const { workflow } = workflowJobs('ci.yml');
-    const step = stepIn(workflow, 'changes', 'jobs');
-    // dev at the base, with the selector; the branch changes the changelog only
-    mkdirSync(join(fx.repo, 'tools'), { recursive: true });
-    writeFileSync(join(fx.repo, 'tools', 'ci-changes.sh'), readFileSync(fileURLToPath(new URL('../ci-changes.sh', import.meta.url))));
-    fx.git('add', '-A');
-    fx.git('commit', '-qm', 'the selector');
-    fx.git('update-ref', 'refs/remotes/origin/dev', 'HEAD');
-    fx.commit('CHANGELOG.md', '# Changelog\n\n- a line\n');
-    const bin = stubGh(fx, `case "$*" in *pulls*) echo '[]' ;; *) exit 1 ;; esac`);
-    const plan = (branch) => {
-        const temp = join(fx.dir, `temp-${branch.replace(/\W/g, '-')}`);
-        mkdirSync(temp, { recursive: true });
-        const output = join(temp, 'out');
-        writeFileSync(output, '');
-        // the step tees to /dev/stderr, which a socket (Node's default child stderr) cannot open: give it a file
-        const errFile = join(temp, 'stderr');
-        const err = openSync(errFile, 'w');
-        const out = spawnSync('bash', ['-eo', 'pipefail', '-c', step.run], { cwd: fx.repo, encoding: 'utf8', stdio: ['ignore', 'pipe', err],
-            env: { PATH: `${bin}:${process.env.PATH}`, RUNNER_TEMP: temp, GITHUB_OUTPUT: output, EVENT: 'push', REF: `refs/heads/${branch}`, REPO, GH_TOKEN: 'x', DAILY: '', ENGINES_ONLY: '' } });
-        closeSync(err);
-        assert.equal(out.status, 0, readFileSync(errFile, 'utf8'));
-        return { jobs: readFileSync(join(temp, 'jobs'), 'utf8'), output: readFileSync(output, 'utf8') };
-    };
-    const root = plan('claude/wo-example');
-    const branch = plan('feature/example');
-    assert.equal(root.jobs, branch.jobs, 'the same lanes as any branch with the same change');
-    assert.match(root.jobs, /^contrast=true$/m);
-    assert.doesNotMatch(root.output, /wo-draft/);
-    assert.match(ghCalls(fx), /pulls/, 'branch lookup preserves the same validation policy for draft work');
-});
-
-test('CI result has no work-order draft path any more', (t) => {
-    const { workflow, job } = workflowJobs('ci.yml');
-    assert.doesNotMatch(workflow, /wo-draft|WO_DRAFT|work order draft/i);
-    assert.doesNotMatch(job('changes').text, /\.isDraft|\.draft\b/, 'draft status cannot relax check selection');
-    const { verdict } = verdictFixture(t);
-    const out = verdict({}, undefined, ['--wo-draft', 'true']);
-    assert.equal(out.status, 0, 'the option is gone: nothing fails a run for being a draft');
-    assert.doesNotMatch(out.summary, /draft/i);
-});
-
 // the stack's review, and the plan's speed ------------------------------------------------------------------------------------
 
 test("the age of a pass is its lane jobs' completion, not its marker's creation, checked against the API", (t) => {
@@ -2170,7 +2125,7 @@ test("Release checks' verdict looks the engines evidence up itself when What to 
     const decide = (engines) => spawnSync('bash', ['-eo', 'pipefail', '-c', stepIn(workflow, 'verdict', 'decide').run], { encoding: 'utf8',
         env: { PATH: process.env.PATH, EVENT: 'pull_request', CHANGED: 'success', RUN: 'false', SUITE: 'skipped', COMPLETE: 'skipped', PROD_IMAGE: 'skipped', START: 'dispatched', BRANCH: 'release', ENGINES: engines } });
     // attempt 1 said missing; the engines run has passed since: the verdict's own lookup finds it, and the check passes
-    const found = step(recheck, merge, engineRoutes(fx, head, fp));
+    const found = step(recheck, merge, engineRoutes(fx, head, fp, { created: anHourAgo() }));
     assert.equal(found, 'pass');
     assert.equal(decide(found).status, 0, 'Re-run failed jobs recovers once the engines passed');
     // still missing: the same message as before
@@ -2184,7 +2139,7 @@ test("Release checks' verdict looks the engines evidence up itself when What to 
     fx.git('checkout', '-qb', 'main2');
     fx.commit('README.md', 'main moved\n');
     fx.git('merge', '-q', '--no-ff', '--no-edit', 'release');
-    const tree = step(recheck, fx.head(), engineRoutes(fx, head, fp));
+    const tree = step(recheck, fx.head(), engineRoutes(fx, head, fp, { created: anHourAgo() }));
     assert.match(tree, /^tree: /);
     assert.match(decide(tree).stdout + decide(tree).stderr, /[Bb]ring main into release/);
 });
