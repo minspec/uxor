@@ -17,14 +17,23 @@ printf 'services:\n  php: {}\n' >/tmp/upstream/compose.yaml
 cp /tmp/upstream/compose.yaml /tmp/upstream/compose.override.yaml
 fetch() { tar -czf "$2" -C /tmp upstream; }
 curl() { printf 200; }
+# The launcher sees a private caller-owned host directory. The simulated
+# container sees the mapped IDs and mount-root mode under /app.
+host_project=$(mktemp -d /tmp/fasttrack-host.XXXXXXXX)
 chown 21001:21002 /app
 chmod 0770 /app
 mkdir() {
     command mkdir "$@"
-    if [[ ${!#} == /app/.fasttrack-installing ]]; then chown 22001:22002 "${!#}"; fi
+    if [[ ${!#} == "$host_project/.fasttrack-installing" ]]; then
+        command mkdir /app/.fasttrack-installing
+        chown 22001:22002 /app/.fasttrack-installing
+    fi
 }
 rmdir() {
-    if [[ ${!#} == /app/.fasttrack-installing ]]; then stat -c '%u:%g' "${!#}" >/tmp/marker-owner; fi
+    if [[ ${!#} == "$host_project/.fasttrack-installing" ]]; then
+        stat -c '%u:%g' /app/.fasttrack-installing >/tmp/marker-owner
+        command rmdir /app/.fasttrack-installing
+    fi
     command rmdir "$@"
 }
 docker() {
@@ -67,7 +76,7 @@ docker() {
     esac
 }
 set +e
-(set -e; main /app >/dev/null)
+(set -e; main "$host_project" >/dev/null)
 status=$?
 set -e
 if [[ $OUTCOME == interrupted ]]; then
