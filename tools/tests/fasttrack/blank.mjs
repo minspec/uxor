@@ -7,7 +7,7 @@ import { expect } from '@playwright/test';
 export async function addFirstRoute(page, app) {
     const response = await page.goto(app.url);
     expect([200, 404], 'Blank application responds without a server failure').toContain(response.status());
-    for (const path of ['templates/site/home.html.twig', 'assets/styles/site.css', 'packages/website']) {
+    for (const path of ['templates/site/home.html.twig', 'templates/site/_menu.html.twig', 'packages/website']) {
         expect(existsSync(join(app.directory, path)), `Blank project omits the website source ${path}`).toBe(false);
     }
     for (const path of ['/about', '/help', '/contact']) {

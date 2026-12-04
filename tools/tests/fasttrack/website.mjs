@@ -30,6 +30,11 @@ export async function paintedTheme(page) {
     });
 }
 
+export function themeControl(page) {
+    const name = /theme|dark|light|appearance/i;
+    return page.getByRole('button', { name }).or(page.getByRole('switch', { name }));
+}
+
 export async function visitWebsite(page, url) {
     const home = new URL('/', url).href;
     await openPage(page, home);

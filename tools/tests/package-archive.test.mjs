@@ -107,6 +107,16 @@ test('The separate Fasttrack distribution pins the selected installer and websit
     assert.deepEqual(manifest, kit.git('show', revision + ':packages/website/composer.json'));
     const { name, type } = JSON.parse(manifest);
     assert.deepEqual({ name, type }, { name: 'xormania/website', type: 'project' });
+    assert.ok(!listing.includes('assets/styles/site.css'), 'The starter omits its former custom site stylesheet');
+    // Published 0.3.6 recipe digests. CI can check the delivered modules in a shallow checkout.
+    for (const [path, digest] of [
+        ['assets/controllers/theme_toggle_controller.js', '9be14c6aa2be24edaa608a2dcd4d1cbacd4227c143355af1a97eefe5fe81fe34'],
+        ['assets/lib/uxor-turbo.js', '3bf19417f4ce65de287b0e6d14d590a30891b135ddf3f6e4ad43d1d633dc6e2e'],
+    ]) {
+        assert.ok(listing.includes(path), `The website distribution carries ${path}`);
+        const module = execFileSync('tar', ['-xOzf', '-', path], { input: archive });
+        assert.equal(createHash('sha256').update(module).digest('hex'), digest, `${path} matches the UXor 0.3.6 release`);
+    }
     for (const [path, source] of [
         ['LICENSE', 'LICENSE'],
         ['NOTICE', 'NOTICE'],

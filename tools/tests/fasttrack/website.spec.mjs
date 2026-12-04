@@ -1,11 +1,11 @@
 import { test } from './project.mjs';
-import { paintedTheme, visitWebsite } from './website.mjs';
-import { editWebsite } from './edit.mjs';
+import { paintedTheme, themeControl, visitWebsite } from './website.mjs';
+import { editContactLabel, editWebsite } from './edit.mjs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { randomInt, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 
 test('Composer identifies the generated website as its root project', async ({ app }) => {
     const root = await app.compose('exec', '-T', 'php', 'php', '-r',
@@ -71,10 +71,9 @@ test('Turbo restores Help with closed answers and a working theme control after 
     const navigation = page.getByRole('navigation');
     const heading = page.getByRole('main').getByRole('heading', { level: 1 });
     const helpTitle = (await heading.innerText()).trim();
-    const current = navigation.locator('a[aria-current="page"]');
+    const current = navigation.getByRole('link').and(page.locator('[aria-current="page"]'));
     await expect(current).toHaveText('Help');
-    const name = /theme|dark|light|appearance/i;
-    const toggle = page.getByRole('button', { name }).or(page.getByRole('switch', { name }));
+    const toggle = themeControl(page);
     await toggle.click();
     await expect.poll(() => paintedTheme(page)).toBe('dark');
 
@@ -118,11 +117,12 @@ test('Turbo restores Help with closed answers and a working theme control after 
 });
 
 test('A keyboard user can switch the visible theme and keep it across navigation and reload', async ({ page, app }) => {
-    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+    await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
     await page.goto(app.url);
-    const name = /theme|dark|light|appearance/i;
-    const toggle = page.getByRole('button', { name }).or(page.getByRole('switch', { name }));
+    const toggle = themeControl(page);
     await expect(toggle).toBeVisible();
+    await expect.poll(() => paintedTheme(page)).toBe('dark');
+    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
     await expect.poll(() => paintedTheme(page)).toBe('light');
     // Reach the control through normal sequential keyboard navigation.
     const stops = await page.locator('a, button, input, select, textarea, [tabindex], summary').count();
@@ -154,7 +154,7 @@ test('A visitor can reach Help from the navigation on a narrow screen', async ({
     await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
 });
 
-test('Host edits to two pages and a theme role stay visible after a stop and start', async ({ page, app }) => {
+test('Host edits to two pages and shared navigation persist with the chosen theme after a stop and start', async ({ page, app }) => {
     const info = test.info();
     await editWebsite(page, app, async name => {
         const label = `${name}-edited-${app.revision}`;
@@ -192,20 +192,17 @@ test('The production build renders all four edited pages and their compiled styl
             const title = `Owner ${template} ${marker}`;
             edits.push({ path, file: `templates/site/${template}.html.twig`, original, title });
         }
-        const brand = '#386ac2';
-        const spacing = randomInt(101, 1000) + 'px';
+        const contact = 'Owner contact ' + marker;
+        const menuPath = 'templates/site/_menu.html.twig';
+        const sharedMenu = await readFile(join(app.directory, menuPath), 'utf8');
+        await prod('php', '-r', 'file_put_contents($argv[1], $argv[2]);', menuPath, editContactLabel(sharedMenu, contact));
         await prod('php', '-r', String.raw`
             foreach (json_decode($argv[1], true, flags: JSON_THROW_ON_ERROR) as $edit) {
-                $heading = $edit['path'] === '/' ? '<span class="tracking-['.$argv[3].']">'.$edit['title'].'</span>' : $edit['title'];
-                $text = str_replace($edit['original'], $heading, file_get_contents($edit['file']), $count);
+                $text = str_replace($edit['original'], $edit['title'], file_get_contents($edit['file']), $count);
                 if (!$count) throw new RuntimeException('The host template must contain its rendered heading: '.$edit['file']);
                 file_put_contents($edit['file'], $text);
             }
-            $file = 'assets/styles/site.css';
-            $css = preg_replace_callback('/(--color-brand\s*:\s*)[^;}]+/', fn ($match) => $match[1].$argv[2], file_get_contents($file), -1, $count);
-            if (!$count) throw new RuntimeException('The host stylesheet must expose the brand role');
-            file_put_contents($file, $css);
-        `, JSON.stringify(edits), brand, spacing);
+        `, JSON.stringify(edits));
         await prod('test', '-s', 'composer.lock');
         await prod('composer', 'install', '--no-dev', '--no-scripts', '--no-autoloader', '--prefer-dist', '--no-interaction', '--no-progress');
         await prod('bash', '-euo', 'pipefail', '-c', preparation[0]);
@@ -227,42 +224,59 @@ test('The production build renders all four edited pages and their compiled styl
                 $doc->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET);
                 $xpath = new DOMXPath($doc);
                 $styles = [];
-                $brand = false;
                 foreach ($xpath->query('//link[@rel="stylesheet"]/@href') as $href) {
                     $url = parse_url($href->value);
                     if (isset($url['host']) || !str_starts_with($url['path'], '/')) continue;
                     $file = 'public'.rawurldecode($url['path']);
                     $styles[$url['path']] = is_file($file) && filesize($file) > 0;
-                    if ($styles[$url['path']]) {
-                        $brand = $brand || preg_match('/--color-brand\s*:\s*'.preg_quote($argv[2], '/').'/i', file_get_contents($file));
-                    }
                 }
                 $pages[$edit['path']] = ['status' => $response->getStatusCode(),
                     'heading' => $xpath->evaluate('normalize-space(//main//h1)'),
-                    'body' => $xpath->evaluate('normalize-space(//main)'), 'styles' => $styles, 'brand' => (bool) $brand];
-                if ($edit['path'] === '/' && ($heading = $xpath->query('//main//h1')->item(0))) {
-                    $pages['/']['headingHtml'] = $doc->saveHTML($heading);
+                    'body' => $xpath->evaluate('normalize-space(//main)'), 'styles' => $styles,
+                    'contactLinks' => array_map(fn ($link) => trim($link->textContent), iterator_to_array($xpath->query('//nav//a[@href="/contact"]')))];
+                if ($edit['path'] === '/' && ($action = $xpath->query('//main//a[@href]')->item(0))) {
+                    $pages['/']['actionHtml'] = $doc->saveHTML($action);
                 }
                 $kernel->terminate($request, $response);
             }
             $kernel->shutdown();
             echo json_encode($pages, JSON_THROW_ON_ERROR);
-        `, JSON.stringify(edits), brand));
+        `, JSON.stringify(edits)));
         for (const { path, title } of edits) {
             const rendered = routes[path];
-            expect(rendered, path).toMatchObject({ status: 200, heading: title, brand: true });
+            expect(rendered, path).toMatchObject({ status: 200, heading: title });
+            expect(rendered.contactLinks, `Shared navigation on ${path}`).toContain(contact);
             expect(rendered.body.replace(title, '').trim(), `Content beyond the edited heading on ${path}`).not.toBe('');
             expect(Object.keys(rendered.styles).length, `Linked production styles on ${path}`).toBeGreaterThan(0);
             expect(Object.values(rendered.styles), `Every local stylesheet exists under the deployed public directory on ${path}`).not.toContain(false);
         }
-        // Paint the production-rendered heading with only the stylesheets linked by that response.
+        // Compare the actual Home action before and after applying the production response's local styles.
+        expect(routes['/'].actionHtml, 'Home presents a primary action in its content').toBeTruthy();
         await page.goto('about:blank');
-        await page.setContent(routes['/'].headingHtml);
+        await page.setContent(routes['/'].actionHtml);
+        const action = page.getByRole('link');
+        await expect(action).toBeVisible();
+        await expect(action).toHaveAccessibleName(/\S/);
+        const paint = () => action.evaluate(link => {
+            const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+            const style = getComputedStyle(link);
+            return [style.color, style.backgroundColor].map(color => {
+                canvas.clearRect(0, 0, 1, 1);
+                canvas.fillStyle = color;
+                canvas.fillRect(0, 0, 1, 1);
+                return [...canvas.getImageData(0, 0, 1, 1).data];
+            });
+        });
+        const [plainInk, plainFill] = await paint();
         for (const url of Object.keys(routes['/'].styles)) {
             const css = await prod('cat', '--', 'public' + decodeURIComponent(url));
             await page.addStyleTag({ content: css });
         }
-        await expect(page.getByText(edits[0].title, { exact: true })).toHaveCSS('letter-spacing', spacing);
+        const [ink, fill] = await paint();
+        expect(fill[3], 'The stock primary action has a visible fill').toBeGreaterThan(0);
+        expect(fill).not.toEqual(plainFill);
+        expect(ink).not.toEqual(plainInk);
+        expect(ink.slice(0, 3)).not.toEqual(fill.slice(0, 3));
     } finally {
         await app.compose('exec', '-T', 'php', 'rm', '-rf', '--', directory);
     }
