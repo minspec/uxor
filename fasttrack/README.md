@@ -22,7 +22,8 @@ bit, as on `/tmp`. The project directory itself must allow writes only by its ow
 a new project directory with mode `0700` and preserves the mode of an eligible empty directory.
 
 On Linux, choose a project and temporary workspace without extended or default ACLs. On macOS,
-the launcher accepts deny-only ACLs and rejects paths with additional ACL grants. Native macOS
+the launcher rejects ACL grants it can read. Use a location where your account can read the ACL
+on every directory in both paths. Native macOS
 verification is pending. If a permissions check fails, choose a different location or set `TMPDIR`
 to a private directory for the Bash command.
 
