@@ -6,8 +6,10 @@ and your coding agent a searchable recipe catalog, setup guidance and diagnostic
 
 ## Install
 
-**Start a new project with Docker.** Fast Track creates a Symfony app with UXor and Mate. The download
-URL below becomes available when release `0.3.7` publishes its installer and website archive.
+**Start a new project with Docker.** Fast Track creates a local Symfony development app with UXor and Mate.
+Run it on a machine you control, in a private workspace. The command runs the script delivered by UXor’s
+GitHub release over HTTPS with your account’s Docker access. The download URL becomes available when
+release `0.3.7` publishes its installer and website archive.
 [UXor releases](https://github.com/xormania/uxor/releases).
 
 ```bash
