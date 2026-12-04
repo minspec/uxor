@@ -9,20 +9,22 @@ Start Docker on your machine. The installer uses Bash, curl, tar, a SHA-256 util
 `shasum`), and Docker with the Compose plugin. The PHP container runs Composer and Symfony commands.
 The first build needs internet access to download the image and application dependencies.
 
-Choose a published release whose assets include `install.sh` and `website.tar.gz`. Replace `X.Y.Z` with that
-release’s tag in the commands below. Run the installer from the directory where you keep your projects.
+The download URL below becomes available when release `0.3.7` publishes `install.sh` and
+`website.tar.gz`. Run either installation command from the directory where you keep your projects.
 Use a new name or an empty directory. [UXor releases](https://github.com/xormania/uxor/releases)
 
+**Blank project**
+
 ```bash
-installer_url=https://github.com/xormania/uxor/releases/download/X.Y.Z/install.sh
 set -o pipefail
-curl -fsSL "$installer_url" | bash -s -- my-app
+curl -fsSL https://github.com/xormania/uxor/releases/download/0.3.7/install.sh | bash -s -- my-app
 ```
 
-To start the website alongside the blank project, use a different project name and free ports.
+To start an editable website, use `--template website`. These ports allow it to run alongside the blank app.
 
 ```bash
-curl -fsSL "$installer_url" | HTTP_PORT=8081 HTTPS_PORT=8444 bash -s -- my-site --template website
+set -o pipefail
+curl -fsSL https://github.com/xormania/uxor/releases/download/0.3.7/install.sh | HTTP_PORT=8081 HTTPS_PORT=8444 bash -s -- my-site --template website
 ```
 
 Open the printed `URL:` and edit files in the printed `Project:` directory. The default HTTPS URL is
@@ -30,23 +32,18 @@ Open the printed `URL:` and edit files in the printed `Project:` directory. The 
 on the right of the pipe. The default HTTP port is 8080, and HTTP/3 uses the chosen HTTPS port unless you
 set `HTTP3_PORT` separately.
 
-Caddy serves HTTPS with a local certificate. If your browser prompts for trust, export the project’s
-public root certificate from its directory and import it into the trust store your browser uses.
-
-```bash
-docker compose cp php:/data/caddy/pki/authorities/local/root.crt ./caddy-local-root.crt
-```
+The printed Compose commands select this project's directory and clear `COMPOSE_FILE` and
+`COMPOSE_PROJECT_NAME` for the duration of the command. If your browser prompts for trust, run the
+printed `Local CA:` command and import the resulting public `root.crt` into the browser's trust store.
 
 ## Make your first edit
 
-In either project, run this from the generated project directory to look up the `kbd` recipe through Mate.
+In either project, run the printed `Mate:` command. It looks up the `kbd` recipe and returns the result
+as JSON.
 
-```bash
-docker compose exec php vendor/bin/mate tools:call uxor_catalog --query=kbd --format=json
-```
-
-**Blank project.** Add `src/Controller/HelloController.php` with the contents below. Visit `/hello` at the
-printed URL and look for “Hello from my app.”
+**Blank project.** At first, visiting `/` can show Symfony’s welcome page or a 404. To serve your own
+page, add `src/Controller/HelloController.php` with the contents below. Visit `/hello` at the printed
+URL and look for “Hello from my app.”
 
 ```php
 <?php
@@ -71,20 +68,15 @@ final class HelloController
 `--color-brand` in `assets/styles/site.css` and look at the active link in the navigation. Edit the
 navigation in `templates/site/layout.html.twig` and the routes in `config/routes/site.yaml`.
 
-To stop and restart either project, run these commands in its directory. Reopen the printed HTTPS URL to
-see your edits.
-
-```bash
-docker compose stop
-docker compose start
-```
+To stop and restart either project, run its printed `Stop:` and `Start:` commands. Reopen the printed
+HTTPS URL to see your edits.
 
 ## Recover a partial installation
 
-If Docker reports a port collision, choose free ports for the retry or stop the other project from its own
-directory. If a setup command fails after project creation, follow the recovery commands printed by the
-installer. Preserve the partial project before reusing its name. You can also rerun the original installation
-command with a fresh name and free ports.
+If Docker reports a port collision, choose free ports for the retry or use the other project's printed
+`Stop:` command. If setup fails after creating files, run `Move aside:` to preserve the partial project
+and then `Retry:` to reuse its original name. You can also rerun the original installation command with a
+fresh name and free ports.
 
 ## Build and serve a candidate
 
@@ -112,24 +104,16 @@ from the same Symfony Docker revision and install the published `xormania/uxor` 
 
 ## Verify a published release
 
-Once the release is public, use its versioned download URL from a machine with ordinary anonymous HTTPS
-access. Replace `X.Y.Z` with the published tag and choose four free ports. These commands create both
-projects in a fresh local directory.
+Once `0.3.7` is public, open a fresh local directory on a machine with anonymous HTTPS access and
+ports 8080, 8443, 8081 and 8444 available. Run both commands under [Create a project](#create-a-project)
+to verify the published installer and website archive.
 
-```bash
-cd "$(mktemp -d)"
-installer_url=https://github.com/xormania/uxor/releases/download/X.Y.Z/install.sh
-set -o pipefail
-curl -fsSL "$installer_url" | HTTP_PORT=8080 HTTPS_PORT=8443 bash -s -- my-app
-curl -fsSL "$installer_url" | HTTP_PORT=8081 HTTPS_PORT=8444 bash -s -- my-site --template website
-```
-
-1. In each project run the Mate lookup from [Make your first edit](#make-your-first-edit). Confirm the result
+1. Run each project's printed `Mate:` command. Confirm the result
    identifies the `kbd` recipe. Record the installer revision and both printed URLs.
 2. As the host user, create the blank project's `HelloController.php` from the example. Visit `/hello` at its
    printed URL and confirm the response text matches the controller.
 3. Open the website at its printed URL. Follow Home, Services, About and Contact and confirm each page has its
    own heading. Edit the home heading and shared brand color on the host, reload, and confirm the new heading
    on Home and the new active-link color on all four pages.
-4. Run `docker compose stop` and then `docker compose start` in each project. Reopen the same URLs and check
+4. Run each project's printed `Stop:` and `Start:` commands. Reopen the same URLs and check
    the blank route, edited heading and shared color again.
