@@ -109,7 +109,7 @@ const g = (cwd, ...args) => {
  * A scratch repository like main after the 0.2.0 release: 0.1.0's and 0.2.0's release pull requests merged (newest
  * first in CHANGELOG.md), with tools/release-plan.sh, a stubbed tools/tests/docker-install.sh and manifest.json.
  */
-function fixture({ fasttrack = false } = {}) {
+function fixture({ fasttrack = false, earlierFasttrack = false } = {}) {
     const dir = mkdtempSync(join(tmpdir(), 'release-workflow-'));
     const repo = join(dir, 'repo');
     mkdirSync(join(repo, 'tools/tests'), { recursive: true });
@@ -131,6 +131,12 @@ done
     writeFileSync(join(repo, 'manifest.json'), '{ "name": "UXor" }\n');
     const changelog = (body) => writeFileSync(join(repo, 'CHANGELOG.md'), `# Changelog\n\n## [Unreleased]\n${body}`);
     g(dir, 'init', '-q', '-b', 'main', repo);
+    if (earlierFasttrack) {
+        mkdirSync(join(repo, 'fasttrack'));
+        mkdirSync(join(repo, 'packages/website'), { recursive: true });
+        writeFileSync(join(repo, 'fasttrack/install.sh'), '#!/bin/sh\n# First release\n');
+        writeFileSync(join(repo, 'packages/website/home.txt'), 'First release page\n');
+    }
     changelog('\n### Added\n\n- first\n');
     g(repo, 'add', '-A');
     g(repo, 'commit', '-qm', 'start');
@@ -143,7 +149,7 @@ done
     g(repo, 'checkout', '-q', 'dev');
     g(repo, 'merge', '-q', 'main');
     if (fasttrack) {
-        mkdirSync(join(repo, 'fasttrack'));
+        mkdirSync(join(repo, 'fasttrack'), { recursive: true });
         mkdirSync(join(repo, 'packages/website'), { recursive: true });
         writeFileSync(join(repo, 'fasttrack/install.sh'), '#!/bin/sh\n');
         writeFileSync(join(repo, 'packages/website/home.txt'), 'The release page\n');
@@ -181,7 +187,7 @@ website = subprocess.check_output(['git', 'show', args.ref + ':packages/website/
 set -euo pipefail
 case "$1 $2" in
     'release view')
-        if [ "$3" = '0.2.0' ] && [ -n "\${GH_ASSET_RELEASE:-}" ]; then
+        if [ "$3" = "\${GH_ASSET_VERSION:-0.2.0}" ] && [ -n "\${GH_ASSET_RELEASE:-}" ]; then
             if [ "\${5:-}" = isDraft ]; then jq -r .isDraft "$GH_ASSET_RELEASE"; else cat "$GH_ASSET_RELEASE"; fi
             exit 0
         fi
@@ -313,6 +319,25 @@ test('Changed asset bytes after read-only qualification prevent publication', (t
     assert.match(job.log, /differ|digest|qualif/i);
     assert.deepEqual(creates(job.calls), []);
     assert.deepEqual(job.calls.filter(call => call.startsWith('git push')), []);
+});
+
+test('An older published Fasttrack release with a missing asset leaves the new version free to publish', (t) => {
+    const fx = fixture({ fasttrack: true, earlierFasttrack: true });
+    t.after(() => rmSync(fx.dir, { recursive: true, force: true }));
+    g(fx.repo, 'tag', '-a', '0.1.0', fx.rel1, '-m', 'UXor 0.1.0');
+    const file = join(fx.dir, 'older-public-release.json');
+    const installer = fx.rel1 + '\nhttps://github.com/example/uxor/releases/download/0.1.0\n';
+    writeFileSync(file, JSON.stringify({ tagName: '0.1.0', isDraft: false, isPrerelease: false, name: '0.1.0',
+        body: '\n### Added\n\n- first\n', assets: [{ name: 'install.sh', state: 'uploaded',
+            digest: 'sha256:' + createHash('sha256').update(installer).digest('hex') }] }));
+    const job = runJob(fx, { GH_ASSET_RELEASE: file, GH_ASSET_VERSION: '0.1.0' });
+    assert.equal(job.failed, false, job.log);
+    assert.deepEqual(installs(job.calls), [`docker-install ${fx.rel2}`]);
+    assert.deepEqual(creates(job.calls).map(call => call.split(' ')[3]), ['0.2.0']);
+    assert.ok(existsSync(join(fx.dir, 'calls.0.2.0.install.sh')));
+    assert.ok(existsSync(join(fx.dir, 'calls.0.2.0.website.tar.gz')));
+    assert.equal(job.calls.some(call => /^gh release (edit|upload) 0\.1\.0\b/.test(call)), false);
+    assert.equal(job.pages, true);
 });
 
 for (const scenario of ['partial draft', 'complete public release', 'mismatched draft', 'incomplete public release']) {

@@ -18,6 +18,20 @@ async function freePort() {
     return String(port);
 }
 
+async function cleanProjects(parent, generated, env) {
+    for (const cwd of generated) {
+        if (!existsSync(join(cwd, 'compose.yaml'))) continue;
+        const options = { cwd, env, timeout: 120_000 };
+        const image = (await run('docker', ['compose', 'config', '--images', 'php'], options)).stdout.trim();
+        await run('docker', ['compose', 'down', '--volumes', '--remove-orphans'], options);
+        if (/^fasttrack-[a-z0-9]+-php-dev(?::latest)?$/.test(image)
+            && (await run('docker', ['image', 'ls', '-q', image], options)).stdout.trim()) {
+            await run('docker', ['image', 'rm', image], options);
+        }
+    }
+    await rm(parent, { recursive: true, force: true });
+}
+
 export const test = base.extend({
     app: [async ({}, use, workerInfo) => {
         const installer = process.env.UXOR_FASTTRACK_TEST_URL;
@@ -35,6 +49,7 @@ export const test = base.extend({
         const compose = async (...args) => (await run('docker', ['compose', ...args],
             { cwd: directory, env, timeout: 120_000, maxBuffer: 4_000_000 })).stdout;
         const generated = [directory];
+        let setupFailed = false;
         try {
             const launch = recovery
                 ? await (await import('./recovery.mjs')).interruptAndRecover({ parent, name, installer, env, compose })
@@ -52,23 +67,21 @@ export const test = base.extend({
             const url = new URL(field('URL'));
             expect(url.protocol).toMatch(/^https?:$/);
             const edit = field('Edit');
-            expect(field('Stop')).toContain('docker compose stop');
-            expect(field('Start')).toContain('docker compose start');
+            expect(field('Stop')).toMatch(/docker compose .*\bstop\b/);
+            expect(field('Start')).toMatch(/docker compose .*\bstart\b/);
             const revision = field('Installer revision');
             expect(revision).toMatch(/^[a-f0-9]{40}$/);
             await use({ directory, compose, url: url.href, edit, revision });
+        } catch (error) {
+            setupFailed = true;
+            throw error;
         } finally {
-            for (const cwd of generated) {
-                if (!existsSync(join(cwd, 'compose.yaml'))) continue;
-                const options = { cwd, env, timeout: 120_000 };
-                const image = (await run('docker', ['compose', 'config', '--images', 'php'], options)).stdout.trim();
-                await run('docker', ['compose', 'down', '--volumes', '--remove-orphans'], options);
-                if (/^fasttrack-[a-z0-9]+-php-dev(?::latest)?$/.test(image)
-                    && (await run('docker', ['image', 'ls', '-q', image], options)).stdout.trim()) {
-                    await run('docker', ['image', 'rm', image], options);
-                }
+            try {
+                await cleanProjects(parent, generated, env);
+            } catch (error) {
+                if (!setupFailed) throw error;
+                console.error(`Additional Fast Track cleanup failure at ${parent}: ${error.message}`);
             }
-            await rm(parent, { recursive: true, force: true });
         }
     }, { scope: 'worker', timeout: 1_080_000 }],
 });
