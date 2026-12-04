@@ -34,11 +34,13 @@ export const test = base.extend({
         const recovery = workerInfo.project.name === 'fasttrack-recovery';
         const compose = async (...args) => (await run('docker', ['compose', ...args],
             { cwd: directory, env, timeout: 120_000, maxBuffer: 4_000_000 })).stdout;
+        const generated = [directory];
         try {
             const launch = recovery
                 ? await (await import('./recovery.mjs')).interruptAndRecover({ parent, name, installer, env, compose })
                 : { installer, args: workerInfo.project.name === 'fasttrack-website' ? [name, '--template', 'website'] : [name] };
             const script = 'url=$1; shift; curl -fsSL "$url" | bash -s -- "$@"';
+            if (launch.backup) generated.push(launch.backup);
             const { stdout } = await run('bash', ['-o', 'pipefail', '-c', script, 'fasttrack', launch.installer, ...launch.args],
                 { cwd: parent, env, timeout: 900_000, maxBuffer: 16_000_000 });
             function field(label) {
@@ -56,9 +58,15 @@ export const test = base.extend({
             expect(revision).toMatch(/^[a-f0-9]{40}$/);
             await use({ directory, compose, url: url.href, edit, revision });
         } finally {
-            if (['compose.yaml', 'compose.yml', 'docker-compose.yaml', 'docker-compose.yml']
-                .some(file => existsSync(join(directory, file)))) {
-                await compose('down', '--volumes', '--remove-orphans');
+            for (const cwd of generated) {
+                if (!existsSync(join(cwd, 'compose.yaml'))) continue;
+                const options = { cwd, env, timeout: 120_000 };
+                const image = (await run('docker', ['compose', 'config', '--images', 'php'], options)).stdout.trim();
+                await run('docker', ['compose', 'down', '--volumes', '--remove-orphans'], options);
+                if (/^fasttrack-[a-z0-9]+-php-dev(?::latest)?$/.test(image)
+                    && (await run('docker', ['image', 'ls', '-q', image], options)).stdout.trim()) {
+                    await run('docker', ['image', 'rm', image], options);
+                }
             }
             await rm(parent, { recursive: true, force: true });
         }

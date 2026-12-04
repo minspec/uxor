@@ -82,8 +82,12 @@ test('The separate Fasttrack distribution pins the selected installer and websit
     writeFileSync(join(kit.checkout, home), marker);
     kit.commit(home);
     const revision = kit.git('rev-parse', 'HEAD').toString().trim();
+    const license = kit.git('show', revision + ':LICENSE').toString();
+    const notice = kit.git('show', revision + ':NOTICE').toString();
     writeFileSync(join(kit.checkout, home), 'A later committed page');
-    kit.commit(home);
+    appendFileSync(join(kit.checkout, 'LICENSE'), '\nLater revision fixture.\n');
+    appendFileSync(join(kit.checkout, 'NOTICE'), '\nLater revision fixture.\n');
+    kit.commit(home, 'LICENSE', 'NOTICE');
     const dir = join(kit.checkout, 'dist');
     const url = `http://127.0.0.1:8800/${revision}`;
     execFileSync(builder, ['--ref', revision, '--base-url', url, '--output', dir], { cwd: kit.checkout });
@@ -96,6 +100,14 @@ test('The separate Fasttrack distribution pins the selected installer and websit
     assert.ok(installer.includes(sha256), 'The launcher pins the digest of these website bytes');
     assert.equal(execFileSync('tar', ['-xOzf', '-', 'templates/site/home.html.twig'],
         { input: archive, encoding: 'utf8' }), marker);
+    const comments = installer.split('\n').filter(line => line.startsWith('#')).map(line => line.replace(/^# ?/, '')).join('\n');
+    assert.ok(comments.includes(license.trimEnd()), 'The distributed launcher contains its MIT license as comments');
+    const listing = execFileSync('tar', ['-tzf', '-'], { input: archive, encoding: 'utf8' }).split('\n');
+    for (const [name, selected] of [['LICENSE', license], ['NOTICE', notice]]) {
+        const path = listing.find(path => path.split('/').at(-1) === name);
+        assert.ok(path, `The website payload carries ${name}`);
+        assert.equal(execFileSync('tar', ['-xOzf', '-', path], { input: archive, encoding: 'utf8' }), selected);
+    }
 });
 
 test('an export exclusion cannot drop a tracked Twig file from a declared recipe directory', (t) => {

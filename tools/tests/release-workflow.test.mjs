@@ -6,6 +6,7 @@
 // pipefail. Our workflow's layout only (a mapping per step, `run: |` blocks), not YAML at large.
 // Run: node --test tools/tests/*.test.mjs
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -113,6 +114,11 @@ function fixture({ fasttrack = false } = {}) {
     const repo = join(dir, 'repo');
     mkdirSync(join(repo, 'tools/tests'), { recursive: true });
     copyFileSync(join(root, 'tools/release-plan.sh'), join(repo, 'tools/release-plan.sh'));
+    const helper = 'tools/ci/fasttrack-release.py';
+    if (existsSync(join(root, helper))) {
+        mkdirSync(join(repo, 'tools/ci'), { recursive: true });
+        copyFileSync(join(root, helper), join(repo, helper));
+    }
     // today's install check fails on what it cannot install (DOCKER_FAIL: refs), like the recipes 0.1.0 lacks
     writeFileSync(join(repo, 'tools/tests/docker-install.sh'), `#!/usr/bin/env bash
 set -euo pipefail
@@ -157,7 +163,8 @@ if os.environ.get('DISTRIBUTION_FAIL'):
 directory = Path(args.output)
 directory.mkdir(parents=True, exist_ok=True)
 (directory / 'install.sh').write_text(args.ref + '\\n' + args.base_url + '\\n')
-(directory / 'website.tar.gz').write_bytes(subprocess.check_output(['git', 'show', args.ref + ':packages/website/home.txt']))
+website = subprocess.check_output(['git', 'show', args.ref + ':packages/website/home.txt'])
+(directory / 'website.tar.gz').write_bytes(website + os.environ.get('ARTIFACT_CHANGE', '').encode())
 `, { mode: 0o755 });
         g(repo, 'add', 'tools/build-fasttrack', 'fasttrack', 'packages/website');
     }
@@ -173,7 +180,14 @@ directory.mkdir(parents=True, exist_ok=True)
     writeFileSync(join(bin, 'gh'), `#!/usr/bin/env bash
 set -euo pipefail
 case "$1 $2" in
-    'release view') for v in \${GH_RELEASED:-} \${GH_RELEASED_LATE:-}; do [ "$v" = "$3" ] && exit 0; done; echo 'release not found' >&2; exit 1 ;;
+    'release view')
+        if [ "$3" = '0.2.0' ] && [ -n "\${GH_ASSET_RELEASE:-}" ]; then
+            if [ "\${5:-}" = isDraft ]; then jq -r .isDraft "$GH_ASSET_RELEASE"; else cat "$GH_ASSET_RELEASE"; fi
+            exit 0
+        fi
+        for v in \${GH_RELEASED:-} \${GH_RELEASED_LATE:-}; do [ "$v" = "$3" ] && { echo false; exit 0; }; done
+        echo 'release not found' >&2; exit 1 ;;
+    'release upload'|'release edit') echo "gh $*" >> "$CALLS"; exit 0 ;;
     'release create')
         shift 2
         echo "gh release create $*" >> "$CALLS"
@@ -289,6 +303,53 @@ test('A failed candidate distribution build leaves the release and tag unpublish
     assert.deepEqual(job.calls.filter(call => call.startsWith('git push')), []);
     assert.equal(job.pages, false);
 });
+
+test('Changed asset bytes after read-only qualification prevent publication', (t) => {
+    const fx = fixture({ fasttrack: true });
+    t.after(() => rmSync(fx.dir, { recursive: true, force: true }));
+    const env = { GH_RELEASED: '0.1.0' };
+    const job = runJob(fx, env, () => { env.ARTIFACT_CHANGE = 'different build'; });
+    assert.equal(job.failed, true, job.log);
+    assert.match(job.log, /differ|digest|qualif/i);
+    assert.deepEqual(creates(job.calls), []);
+    assert.deepEqual(job.calls.filter(call => call.startsWith('git push')), []);
+});
+
+for (const scenario of ['partial draft', 'complete public release', 'mismatched draft', 'incomplete public release']) {
+    test(`The release reconciles a ${scenario} against the qualified files`, (t) => {
+        const fx = fixture({ fasttrack: true });
+        t.after(() => rmSync(fx.dir, { recursive: true, force: true }));
+        g(fx.repo, 'tag', '-a', '0.2.0', fx.rel2, '-m', 'UXor 0.2.0');
+        const file = join(fx.dir, 'existing-release.json');
+        const contents = {
+            'install.sh': fx.rel2 + '\nhttps://github.com/example/uxor/releases/download/0.2.0\n',
+            'website.tar.gz': 'The release page\n',
+        };
+        const names = scenario === 'complete public release' ? Object.keys(contents) : ['install.sh'];
+        const assets = names.map(name => ({ name, state: 'uploaded',
+            digest: 'sha256:' + createHash('sha256').update(scenario === 'mismatched draft' ? 'unrelated' : contents[name]).digest('hex'),
+        }));
+        writeFileSync(file, JSON.stringify({ tagName: '0.2.0', isDraft: scenario.includes('draft'), isPrerelease: false,
+            name: '0.2.0', body: '\n### Added\n\n- second\n', assets }));
+        const job = runJob(fx, { GH_RELEASED: '0.1.0', GH_ASSET_RELEASE: file });
+        assert.deepEqual(creates(job.calls), []);
+        assert.deepEqual(job.calls.filter(call => call.startsWith('git push')), []);
+        const uploads = job.calls.filter(call => call.startsWith('gh release upload '));
+        const edits = job.calls.filter(call => call.startsWith('gh release edit '));
+        if (scenario === 'partial draft') {
+            assert.equal(job.failed, false, job.log);
+            assert.equal(uploads.length, 1);
+            assert.match(uploads[0], /^gh release upload 0\.2\.0 \S+\/website\.tar\.gz$/);
+            assert.equal(edits.length, 1);
+            assert.match(edits[0], /--draft=false/);
+            assert.ok(job.calls.indexOf(uploads[0]) < job.calls.indexOf(edits[0]));
+        } else {
+            assert.deepEqual([...uploads, ...edits], []);
+            assert.equal(job.failed, scenario !== 'complete public release', job.log);
+            if (job.failed) assert.match(job.log, /missing|mismatch/i);
+        }
+    });
+}
 
 test('0.2.0 merged, 0.1.0 tagged without a Release: the install check, the tag and "Latest" are 0.2.0\'s; 0.1.0 is published from its notes, not Latest; the gallery follows', () => {
     const fx = fixture();

@@ -79,5 +79,5 @@ exec "$REAL_DOCKER" "$@"
     expect(args.slice(1)).toEqual(['--template', 'website']);
     await rename(directory, backup);
     expect(await readFile(join(backup, filename), 'utf8')).toBe(marker);
-    return { installer: tokens[2], args };
+    return { installer: tokens[2], args, backup };
 }
