@@ -198,9 +198,8 @@ test('a file over upload_max_filesize gives its field the size error', async ({ 
 });
 
 /*
- * The Input component's text starts at the same inline padding with or without a `type`: Flowbite's base rule pads
- * only `[type=text]`, `[type=email]` and the other typed fields, so an Input with no `type` (a text field all the
- * same) showed its text against the left border. Every text-like Input of every README example that renders one.
+ * The Input component's text starts at the same inline padding with or without a `type`, matching the base form rule
+ * in `uxor.css` for every text-like Input of every README example that renders one.
  *
  * One page load: every preview has the same layout (app.css, the importmap); only its body differs. So the first
  * preview is loaded, and each example's body is swapped in, fetched with the page's request context and put in through
@@ -237,9 +236,9 @@ test('every Input pads its text the same, with or without a type', async ({ page
 });
 
 /*
- * A Select's text stops before its chevron, on either side: Flowbite draws the chevron as the background image at
- * 0.75rem from the inline end, and the Select's own inline padding replaced the room Flowbite's base rule leaves for it,
- * so a long option ran under the chevron. In right to left the chevron and the room move to the left.
+ * A Select's text stops before its chevron, on either side: `uxor.css` draws the chevron as the background image at
+ * 0.75rem from the inline end, and `Select` keeps enough inline-end padding so long options never run under it.
+ * In right to left the chevron and the room move to the left.
  */
 for (const dir of ['ltr', 'rtl'] as const) {
     test(`a Select's text stops before its chevron (${dir})`, async ({ page }) => {
@@ -260,8 +259,8 @@ for (const dir of ['ltr', 'rtl'] as const) {
 }
 
 /*
- * A multiple Select is a list box: no chevron (Flowbite's `[multiple]` rule that removes it loses to its own
- * `select:not([size])`), and its height shows whole rows, never an option cut in half at the bottom.
+ * A multiple Select is a list box: no chevron (`uxor.css` scopes the chevron to `select:not([size]):not([multiple])`),
+ * and its height shows whole rows, never an option cut in half at the bottom.
  */
 test('a multiple Select shows no chevron and no option cut at the bottom', async ({ page }) => {
     await page.goto('/preview/select/multiple?theme=light');
