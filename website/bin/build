@@ -23,6 +23,7 @@ $command = (new Command('build'))
     ->addOption('branch', null, InputOption::VALUE_REQUIRED, 'Branch of an untagged build', 'main')
     ->addOption('commit', null, InputOption::VALUE_REQUIRED, 'Source commit')
     ->addOption('latest-release', null, InputOption::VALUE_REQUIRED, 'Latest release before an untagged build')
+    ->addOption('lastmod', null, InputOption::VALUE_REQUIRED, 'Deterministic YYYY-MM-DD build date for sitemap and structured data')
     ->setCode(static function (InputInterface $input, OutputInterface $output): int {
         $root = dirname(__DIR__, 2);
         $base = rtrim($input->getOption('base-path'), '/');
@@ -31,8 +32,16 @@ $command = (new Command('build'))
             $repository = (new KitReader($root))->getManifest()->homepage;
             $url = Website::pagesUrl($repository, $base);
         }
-        $site = new Website($root, $base, $url, $input->getOption('release') ?: null, $input->getOption('branch'),
-            $input->getOption('commit') ?: null, $input->getOption('latest-release') ?: null);
+        $site = new Website(
+            $root,
+            $base,
+            $url,
+            $input->getOption('release') ?: null,
+            $input->getOption('branch'),
+            $input->getOption('commit') ?: null,
+            $input->getOption('latest-release') ?: null,
+            $input->getOption('lastmod') ?: null,
+        );
         $site->build($input->getArgument('output'));
         $output->writeln('Built the project website in '.$input->getArgument('output'));
 

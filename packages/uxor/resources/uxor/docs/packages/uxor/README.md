@@ -36,7 +36,7 @@ composer config 'allow-plugins.symfony/ai-mate-composer-plugin' true
 Install the development package.
 
 ```sh
-composer require --dev 'xormania/uxor:^0.3.6'
+composer require --dev 'xormania/uxor:^0.3.7'
 ```
 
 <!-- package-install:end -->
@@ -206,10 +206,10 @@ cover customized files, earlier installations, and how to verify remaining Playw
 ## Developing this package
 
 When changing the package's source in the UXor repository, follow that repository's
-[AGENTS.md](https://github.com/xormania/uxor/blob/0.3.6/AGENTS.md) and
-[CONTRIBUTING.md](https://github.com/xormania/uxor/blob/0.3.6/CONTRIBUTING.md) for development and review.
+[AGENTS.md](https://github.com/xormania/uxor/blob/0.3.7/AGENTS.md) and
+[CONTRIBUTING.md](https://github.com/xormania/uxor/blob/0.3.7/CONTRIBUTING.md) for development and review.
 The repository demo and package-development consumer are test environments; installed skills operate in
 the consuming application. Report package vulnerabilities as UXor's
-[SECURITY.md](https://github.com/xormania/uxor/blob/0.3.6/SECURITY.md) describes.
+[SECURITY.md](https://github.com/xormania/uxor/blob/0.3.7/SECURITY.md) describes.
 
 MIT licensed.

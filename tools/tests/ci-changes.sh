@@ -112,7 +112,7 @@ check 'php static-site runtime-export demo prod-image' tools/kit/KitReader.php
 
 # Read by people and agents: Contrast checks the generated lists, the plans and what the markdown teaches
 check 'contrast'                  .github/pull_request_template.md
-check 'contrast'                  docs/ROADMAP.md CONTRIBUTING.md AGENTS.md docs/NOTES.md
+check 'contrast'                  docs/ROADMAP.md CONTRIBUTING.md AGENTS.md docs/NOTES.md .agents/skills/contributing-pr-review/SKILL.md .claude/skills/contributing-pr-review .codex/config.toml
 # The current release heading sets the upgrade target and the references' links.
 check 'contrast package'          CHANGELOG.md
 # Sources of the package's generated references select its documentation checks.
@@ -244,12 +244,13 @@ check 'demo'                      tests/e2e/transitions.ts
 check 'contrast demo'             tabs/tests/tabs.spec.ts
 check 'demo'                      playwright.config.ts tools/prepare-tests.mjs tools/tests/prepare-tests.test.mjs
 check 'static-site demo'          tools/playwright-image.mjs tools/playwright-image.json
-check 'static-site package'                tools/ci/with-playwright-browser.sh
+check 'static-site package'       tools/ci/with-playwright-browser.sh
+check 'static-site demo package'  tools/ci/background.mjs
 check ''                          tools/tests/playwright-image.test.mjs
 check 'demo'                      alert/tests/screenshots/default-light.png
 check 'php runtime-export contrast demo' demo/tests/Editor/EditorTypeTest.php
 check 'php runtime-export demo prod-image' demo/src/Controller/LabController.php
-check 'static-site contrast demo'             package-lock.json
+check 'static-site contrast demo' package.json package-lock.json
 check 'contrast'                  tools/contrast/pairs.json
 check 'php runtime-export demo prod-image' demo/src/Demo/DataTableCollector.php
 check 'php'                       tools/phpstan.neon tools/ci/phpstan/composer.json tools/ci/phpstan/composer.lock
@@ -267,7 +268,7 @@ check 'demo'                      tests/shard-timings.json
 check ''                          tools/tests/shard-plan.test.mjs
 # Jev's tools: advisory steps after a failure, and jev.yml's own checkout; their cases are Tool tests'
 check ''                          tools/ci/junit-attempts.mjs
-check ''                          tools/ci/jev-diagnosis.mjs tools/ci/jev-ci.json
+check ''                          tools/ci/jev-diagnosis.mjs tools/ci/jev-observe.mjs tools/ci/jev-ci.json
 # a failed step's log as Jev's attempts: the jobs run it only after a failure, so only its cases (Tool tests) check it
 check ''                          tools/ci/step-attempts.mjs
 # a failed step's log as Jev's attempts: the jobs run it only after a failure, so only its cases (Tool tests) check it

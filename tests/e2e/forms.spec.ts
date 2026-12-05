@@ -198,9 +198,8 @@ test('a file over upload_max_filesize gives its field the size error', async ({ 
 });
 
 /*
- * The Input component's text starts at the same inline padding with or without a `type`: Flowbite's base rule pads
- * only `[type=text]`, `[type=email]` and the other typed fields, so an Input with no `type` (a text field all the
- * same) showed its text against the left border. Every text-like Input of every README example that renders one.
+ * The Input component's text starts at the same inline padding with or without a `type`, matching the base form rule
+ * in `uxor.css` for every text-like Input of every README example that renders one.
  *
  * One page load: every preview has the same layout (app.css, the importmap); only its body differs. So the first
  * preview is loaded, and each example's body is swapped in, fetched with the page's request context and put in through
@@ -237,9 +236,9 @@ test('every Input pads its text the same, with or without a type', async ({ page
 });
 
 /*
- * A Select's text stops before its chevron, on either side: Flowbite draws the chevron as the background image at
- * 0.75rem from the inline end, and the Select's own inline padding replaced the room Flowbite's base rule leaves for it,
- * so a long option ran under the chevron. In right to left the chevron and the room move to the left.
+ * A Select's text stops before its chevron, on either side: `uxor.css` draws the chevron as the background image at
+ * 0.75rem from the inline end, and `Select` keeps enough inline-end padding so long options never run under it.
+ * In right to left the chevron and the room move to the left.
  */
 for (const dir of ['ltr', 'rtl'] as const) {
     test(`a Select's text stops before its chevron (${dir})`, async ({ page }) => {
@@ -260,8 +259,8 @@ for (const dir of ['ltr', 'rtl'] as const) {
 }
 
 /*
- * A multiple Select is a list box: no chevron (Flowbite's `[multiple]` rule that removes it loses to its own
- * `select:not([size])`), and its height shows whole rows, never an option cut in half at the bottom.
+ * A multiple Select is a list box: no chevron (`uxor.css` scopes the chevron to `select:not([size]):not([multiple])`),
+ * and its height shows whole rows, never an option cut in half at the bottom.
  */
 test('a multiple Select shows no chevron and no option cut at the bottom', async ({ page }) => {
     await page.goto('/preview/select/multiple?theme=light');
@@ -277,4 +276,107 @@ test('a multiple Select shows no chevron and no option cut at the bottom', async
     expect.soft(box.image).toBe('none');
     const cut = box.rows.filter(({ top, bottom }) => top < box.bottom - 0.5 && bottom > box.bottom + 0.5);
     expect(cut, `rows ${JSON.stringify(box.rows)} in ${box.top}..${box.bottom}`).toEqual([]);
+});
+
+/*
+ * A checked Checkbox renders its mark with `--color-fg-on-brand` and keeps its base rule un-forced (no `!important`)
+ * so utility overrides such as `checked:bg-success` win cleanly over `@layer base`.
+ */
+test('a checked Checkbox follows --color-fg-on-brand and yields to utility overrides', async ({ page }) => {
+    await page.goto('/preview/checkbox/default?theme=light');
+    const checkbox = page.locator('#checked');
+    await expect(checkbox).toBeChecked();
+
+    const result = await checkbox.evaluate((input) => {
+        const sheet = [...document.styleSheets].find((s) => s.href?.includes('.css'));
+        if (!sheet) throw new Error('No loaded stylesheet found');
+
+        const initialMark = getComputedStyle(input, '::after').backgroundColor;
+        const initialBg = getComputedStyle(input).backgroundColor;
+
+        sheet.insertRule(':root { --color-fg-on-brand: rgb(17, 24, 39); }', sheet.cssRules.length);
+        const updatedMark = getComputedStyle(input, '::after').backgroundColor;
+
+        sheet.insertRule('@layer utilities { .uxor-test-override:checked { background-color: rgb(4, 120, 87); } }', sheet.cssRules.length);
+        input.classList.add('uxor-test-override');
+        const overriddenBg = getComputedStyle(input).backgroundColor;
+
+        return { initialMark, updatedMark, initialBg, overriddenBg };
+    });
+
+    expect(result.initialMark).toBe('rgb(255, 255, 255)');
+    expect(result.updatedMark).toBe('rgb(17, 24, 39)');
+    expect(result.overriddenBg).toBe('rgb(4, 120, 87)');
+    expect(result.overriddenBg).not.toBe(result.initialBg);
+});
+
+/*
+ * Plain HTML checkboxes and radios without component utility classes must still beat Tailwind Preflight's
+ * `(0, 0, 1)` `input { background-color: transparent; border-radius: 0; color: inherit }` reset inside `@layer base`
+ * so checked/indeterminate marks sit on the brand fill and radios stay circular, while still yielding to utilities.
+ */
+test('plain HTML checkboxes and radios apply base theme styles over Preflight and yield to utilities', async ({ page }) => {
+    await page.goto('/preview/checkbox/default?theme=light');
+
+    const result = await page.evaluate(() => {
+        const probe = document.createElement('span');
+        probe.style.backgroundColor = 'var(--color-brand)';
+        document.body.appendChild(probe);
+        const brandColor = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+
+        const box = document.createElement('input');
+        box.type = 'checkbox';
+        box.checked = true;
+        document.body.appendChild(box);
+        const checkedBg = getComputedStyle(box).backgroundColor;
+        const checkedBorder = getComputedStyle(box).borderTopColor;
+        const checkedMark = getComputedStyle(box, '::after').backgroundColor;
+
+        box.checked = false;
+        box.indeterminate = true;
+        const indeterminateBg = getComputedStyle(box).backgroundColor;
+        const indeterminateBorder = getComputedStyle(box).borderTopColor;
+        const indeterminateMark = getComputedStyle(box, '::after').backgroundColor;
+
+        const sheet = [...document.styleSheets].find((s) => s.href?.includes('.css'));
+        if (!sheet) throw new Error('No loaded stylesheet found');
+        sheet.insertRule('@layer utilities { .uxor-plain-override:checked { background-color: rgb(4, 120, 87); } }', sheet.cssRules.length);
+        box.indeterminate = false;
+        box.checked = true;
+        box.classList.add('uxor-plain-override');
+        const overriddenBg = getComputedStyle(box).backgroundColor;
+        box.remove();
+
+        const radio = document.createElement('input');
+        radio.type = 'radio';
+        document.body.appendChild(radio);
+        const radioRadius = parseFloat(getComputedStyle(radio).borderTopLeftRadius);
+        const radioColor = getComputedStyle(radio).color;
+        radio.remove();
+
+        return {
+            brandColor,
+            checkedBg,
+            checkedBorder,
+            checkedMark,
+            indeterminateBg,
+            indeterminateBorder,
+            indeterminateMark,
+            overriddenBg,
+            radioRadius,
+            radioColor,
+        };
+    });
+
+    expect(result.brandColor).not.toBe('rgba(0, 0, 0, 0)');
+    expect(result.checkedBg).toBe(result.brandColor);
+    expect(result.checkedBorder).toBe(result.brandColor);
+    expect(result.checkedMark).toBe('rgb(255, 255, 255)');
+    expect(result.indeterminateBg).toBe(result.brandColor);
+    expect(result.indeterminateBorder).toBe('rgba(0, 0, 0, 0)');
+    expect(result.indeterminateMark).toBe('rgb(255, 255, 255)');
+    expect(result.overriddenBg).toBe('rgb(4, 120, 87)');
+    expect(result.radioRadius).toBeGreaterThan(0);
+    expect(result.radioColor).toBe(result.brandColor);
 });

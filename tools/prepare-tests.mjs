@@ -46,7 +46,6 @@ const COPIED_RECIPE_INPUTS = [
     'demo/assets/controllers', 'demo/assets/lib',
 ];
 const INSTALLED_CSS_INPUTS = [
-    'demo/assets/vendor/flowbite/dist/flowbite.min.css',
     'demo/vendor/symfony/ux-live-component/assets/dist/live.min.css',
     'demo/vendor/symfony/twig-bridge/Resources/views/Form/tailwind_2_layout.html.twig',
     'demo/vendor/symfony/twig-bridge/Resources/views/Form/form_div_layout.html.twig',

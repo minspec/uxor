@@ -79,3 +79,33 @@ test('the kit archive contains the relative inline link and image targets of its
     }
     assert.deepEqual(broken, [], 'relative links and images work when browsing the distribution archive');
 });
+
+test('top-level README security claims stay aligned with layouts CSP nonces, trusted input and versioned bundle links', () => {
+    const baseLayout = readFileSync(join(root, 'layouts/templates/layouts/base.html.twig'), 'utf8');
+    const hasInlineLayoutScript = /<script\b/.test(baseLayout) || /importmap\s*\(/.test(baseLayout);
+    assert.ok(hasInlineLayoutScript, 'layouts/base.html.twig still carries the inline theme/importmap scripts');
+
+    for (const rel of ['README.md', 'packages/uxor/resources/uxor/docs/README.md']) {
+        const text = readFileSync(join(root, rel), 'utf8');
+        assert.doesNotMatch(
+            text,
+            /(?<!component )recipes emit (?:zero|no) inline scripts/i,
+            `${rel} must scope inline-script claims to component recipes rather than all recipes`,
+        );
+        assert.match(text, /csp_script_nonce/, `${rel} must disclose layouts CSP nonce setup`);
+        assert.match(text, /layouts\/README\.md#content-security-policy/, `${rel} must link to the layouts CSP contract`);
+        assert.match(text, /trusted input/i, `${rel} must disclose the trusted-input boundary for props and attribute names`);
+    }
+
+    const bundledReadme = readFileSync(join(root, 'packages/uxor/resources/uxor/docs/README.md'), 'utf8');
+    assert.doesNotMatch(
+        bundledReadme,
+        /https:\/\/xormania\.github\.io\/uxor\/(?:llms(?:-full)?\.txt|recipes\.json)\b/i,
+        'bundled README must not link agents to unversioned live-site endpoints',
+    );
+    assert.doesNotMatch(
+        bundledReadme,
+        /https:\/\/github\.com\/xormania\/uxor\/(?:blob|tree)\/(?:main|master|dev|HEAD)\//,
+        'bundled README must pin repository links to the release ref',
+    );
+});

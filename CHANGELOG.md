@@ -10,6 +10,42 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 
 ## [Unreleased]
 
+## [0.3.7]
+
+### Added
+
+- Published GitHub Pages site (`website/`) now generates automated SEO, Answer Engine Optimization (AEO),
+  and performance outputs: Schema.org JSON-LD (`WebSite`, `SoftwareSourceCode`, `TechArticle`, `BreadcrumbList`),
+  full Open Graph and Twitter large-image social cards (`og-image.jpg`), `robots.txt`, deterministic `<lastmod>`
+  dates in `sitemap.xml`, `llms-full.txt` (complete single-fetch Markdown corpus), and `recipes.json` (structured
+  catalog), alongside a single minified content-hashed stylesheet, deferred JavaScript with inline theme init,
+  and a preloaded WebP hero image.
+
+### Changed
+
+- Simplified and opened `assets/styles/uxor.css` (`kit.css`) for non-destructive project overrides:
+  - Derived all light and dark brand roles from a single `--uxor-brand` seed via `color-mix(in oklch, ...)` so apps can
+    re-theme in one line from their own stylesheet (such as `assets/styles/theme.css` imported after `uxor.css`) while
+    keeping `uxor.css` unmodified for upgrades.
+  - Moved base form-control styles into `@layer base` with element-level specificity (`input:where(...)`, matching Tailwind Preflight), removed `!important` from checked/indeterminate
+    checkbox and radio rules (moving default checked/indeterminate utilities onto `Checkbox` and `DataTableLive`), exposed
+    `--uxor-select-chevron`, `--uxor-checkbox-check` and `--uxor-checkbox-indeterminate`, and rendered checkbox marks as
+    CSS masks colored by `--color-fg-on-brand`.
+  - Chained duplicate light-mode surface and border aliases to their base roles and removed identical re-declarations from
+    `.dark` so on-fill and status overrides inherit cleanly across both themes.
+
+### Removed
+
+- Removed the `flowbite/dist/flowbite.min.css` stylesheet dependency from the kit manifest, `INSTALL.md`,
+  `theme/README.md`, demo and consumer fixtures. Base form-control styles now live
+  in UXor's own `theme` stylesheet (`assets/styles/uxor.css`) using UXor's semantic tokens, eliminating
+  Flowbite's Tailwind CSS utility overrides (`max-w-2xl`, responsive variants, and `dark:` media-query clashes)
+  and allowing removal of the `!` cascade workarounds across recipes. Also removed 14 unused legacy Flowbite
+  palette aliases (`fg-yellow`, `fg-purple`, `fg-cyan`, `fg-indigo`, `fg-pink`, `fg-lime`, `purple`, `sky`,
+  `teal`, `pink`, `cyan`, `fuchsia`, `indigo`, `orange`) from `uxor.css`. When updating an existing app, update
+  `assets/styles/uxor.css`, remove `@import '../vendor/flowbite/dist/flowbite.min.css';` from
+  `assets/styles/app.css`, and remove `flowbite/dist/flowbite.min.css` from `importmap.php`.
+
 ## [0.3.6]
 
 ### Changed
@@ -519,7 +555,8 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 - `layouts`: base, app (sidebar, navbar, page header, toasts), auth, settings, error and blank.
 - Blocks: `dashboard-home`, `login`, `signup`, `forgot-password`, `settings-profile`, `not-found`.
 
-[Unreleased]: https://github.com/xormania/uxor/compare/0.3.6...HEAD
+[Unreleased]: https://github.com/xormania/uxor/compare/0.3.7...HEAD
+[0.3.7]: https://github.com/xormania/uxor/compare/0.3.6...0.3.7
 [0.3.6]: https://github.com/xormania/uxor/compare/0.3.5...0.3.6
 [0.3.5]: https://github.com/xormania/uxor/compare/0.3.2...0.3.5
 [0.3.2]: https://github.com/xormania/uxor/compare/0.3.1...0.3.2

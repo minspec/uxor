@@ -158,7 +158,7 @@ The CLI provider uses the official digest-pinned binary in PHP 8.6.0. The Serena
 and extension support from Mago 1.61.0 and pins upstream Serena at `46f5dca7`. Both recipes and Serena's dependency
 lock ship in the package. `UXOR_MAGO_IMAGE` selects a compatible custom image.
 [Release binary](https://github.com/carthage-software/mago/releases/tag/1.61.0) ·
-[Language-server recipe](https://github.com/xormania/uxor/blob/0.3.6/packages/uxor/resources/mago/serena/Dockerfile)
+[Language-server recipe](https://github.com/xormania/uxor/blob/0.3.7/packages/uxor/resources/mago/serena/Dockerfile)
 
 UXor supplies a root Mago configuration on first install when the application has none. Preserve an existing configuration and integrate the
 owned config explicitly. For an application using PHP 8.4 and the default vendor directory:

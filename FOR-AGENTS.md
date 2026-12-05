@@ -14,13 +14,13 @@ installed, `uxor://reference/FOR-AGENTS.md` exposes this guide to a connected ag
 UXor is an independently maintained Symfony UI library, currently distributed as a
 [Symfony UX Toolkit](https://symfony.com/bundles/ux-toolkit/current/index.html) kit: Twig
 components, Stimulus controllers, a form theme, page layouts and blocks (ready-made parts of a page), styled with
-Flowbite v4 and Tailwind CSS v4. Each one is a recipe: `php bin/console ux:install <recipe>` copies its files into
+Tailwind CSS v4 and UXor's semantic theme stylesheet (`uxor.css`). Each one is a recipe: `php bin/console ux:install <recipe>` copies its files into
 the application, which owns and may customize them. UXor's second deliverable is the optional Composer development
 package `xormania/uxor`: it supplies agent guidance, diagnostics and tools for using the kit, and installs no recipes.
 
 The official Symfony UX `flowbite-4` kit was an initial reference only. Use UXor's documentation and the project's
 installed code for UXor behavior; there is no requirement to match that reference kit's names, markup or tests.
-Toolkit installation support, Flowbite CSS and the icon set describe current integrations that can evolve with
+Toolkit installation support and the icon set describe current integrations that can evolve with
 UXor's requirements and compatibility commitments.
 
 - Every behavior is a Stimulus controller, so components keep working through Turbo visits, Turbo Frames and
@@ -86,7 +86,7 @@ Every recipe, as [`docs/RECIPES.md`](docs/RECIPES.md) lists it:
 
 | Install | What it is |
 |---|---|
-| [`theme`](theme/README.md) | UXor's light and dark color roles, including text on a solid fill (`fg-on-*`), as one stylesheet to import in `assets/styles/app.css`. The theme uses Flowbite's role names and adds UXor's contrast and chart colors. Use roles through utilities such as `bg-brand`, `text-heading` and `border-default`. |
+| [`theme`](theme/README.md) | UXor's light and dark color roles (derived from `--uxor-brand`), on-fill text roles (`fg-on-*`), chart series, motion tokens, and low-specificity base form-control styles as one stylesheet (`uxor.css`) for Tailwind CSS v4. |
 | [`theme-toggle`](theme-toggle/README.md) | A button switching between the light and dark themes, remembered in `localStorage` and following the system preference until the user chooses. |
 
 **Shared code**

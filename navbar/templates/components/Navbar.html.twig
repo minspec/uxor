@@ -11,8 +11,7 @@
 {%- set _navbar_nav %}{##- The site's navigation, typically a `NavMenu`, shown from Tailwind's `md` breakpoint up (render it in a `MobileNav` for small screens). -#}{% block nav %}{% endblock %}{% endset -%}
 {%- set _navbar_search %}{##- A search form or other central content; below Tailwind's `sm` breakpoint, a row of its own under the brand and actions. -#}{% block search %}{% endblock %}{% endset -%}
 {#- one row of 4rem. On a phone the brand takes the room left between the menu button and the actions (a long one wraps), and the
-    search a row of its own below them: nothing pushes the actions out of the bar. `!` on basis-full: Flowbite's stylesheet
-    compiles its own `flex-1` after Tailwind's variants (docs/NOTES.md). -#}
+    search a row of its own below them: nothing pushes the actions out of the bar. -#}
 <header {{ attributes.defaults({class: 'flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 border-b border-default bg-neutral-primary-soft px-4 max-sm:py-2'|tailwind_classes, 'data-controller': 'navbar'}) }}>
     {%- if sidebarId %}
         <button type="button" data-action="navbar#toggleSidebar" data-navbar-sidebar-param="{{ sidebarId }}" data-sidebar-trigger="{{ sidebarId }}" aria-controls="{{ sidebarId }}" aria-expanded="false" aria-label="{{ menuLabel }}"
@@ -27,10 +26,10 @@
         {%- block brand %}{% endblock -%}
     </div>
     {%- if _navbar_nav|trim is not empty %}
-        <nav aria-label="{{ navLabel }}" class="flex shrink-0 items-center max-md:hidden!">{{ _navbar_nav }}</nav>
+        <nav aria-label="{{ navLabel }}" class="flex shrink-0 items-center max-md:hidden">{{ _navbar_nav }}</nav>
     {%- endif %}
     {%- if _navbar_search|trim is not empty %}
-        <div class="flex min-w-0 flex-1 justify-center max-sm:order-last max-sm:basis-full!">{{ _navbar_search }}</div>
+        <div class="flex min-w-0 flex-1 justify-center max-sm:order-last max-sm:basis-full">{{ _navbar_search }}</div>
     {%- endif %}
     <div class="ms-auto flex shrink-0 items-center gap-2">
         {##- Actions on the right: notifications, theme toggle, user menu. -#}

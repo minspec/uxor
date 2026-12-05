@@ -7,8 +7,7 @@ Symfony application's PHP environment.
 ## Installing recipes
 
 `ux:install` also installs the recipes a recipe depends on. Run the printed `composer require` and
-`importmap:require` commands for the recipe's packages. If the importmap command repeats the Flowbite stylesheet
-from [setup](../INSTALL.md), run it for any additional packages it lists, such as the editor's Tiptap modules.
+`importmap:require` commands for the recipe's packages, such as the editor's Tiptap modules.
 `ux:install dashboard-home` brings the layouts and every component the dashboard uses.
 Install the `theme` during setup and use the dashboard recipe's README for the controller and template.
 
@@ -25,8 +24,10 @@ php bin/console ux:install <recipe> --kit=https://github.com/xormania/uxor:<vers
 also replaces the layouts and every component the dashboard uses. Without it, the command asks about each existing
 file of those recipes, but a "yes" replaces only files older than the kit's commit: a file you edited, or any file
 of a fresh clone, is kept even though the command lists it as installed. Review the result with `git diff` and
-bring back your own changes where you need them (`git checkout -p`). Pinning a version installs the same files on
-every machine.
+bring back your own changes where you need them (`git checkout -p`). For the `theme` recipe, keep
+`assets/styles/uxor.css` unmodified and place your brand (`--uxor-brand`), font, or token overrides in a separate
+stylesheet (such as `assets/styles/theme.css`) imported after `uxor.css` so `ux:install theme --force` stays a clean
+upgrade. Pinning a version installs the same files on every machine.
 
 ## Turbo and Live Components
 
