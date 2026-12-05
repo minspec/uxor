@@ -53,6 +53,9 @@ See [Choosing a revision](#choosing-a-revision) for a new installation, an updat
 
 /* UXor's color roles (light and dark), motion tokens, and base form styles from the `theme` recipe */
 @import './uxor.css';
+
+/* Optional: keep your project's own brand, font and radius overrides in a separate file */
+/* @import './theme.css'; */
 ```
 
 2. Choose a recipe from [the toolkit catalog](docs/RECIPES.md). After installing it, run

@@ -277,3 +277,35 @@ test('a multiple Select shows no chevron and no option cut at the bottom', async
     const cut = box.rows.filter(({ top, bottom }) => top < box.bottom - 0.5 && bottom > box.bottom + 0.5);
     expect(cut, `rows ${JSON.stringify(box.rows)} in ${box.top}..${box.bottom}`).toEqual([]);
 });
+
+/*
+ * A checked Checkbox renders its mark with `--color-fg-on-brand` and keeps its base rule un-forced (no `!important`)
+ * so utility overrides such as `checked:bg-success` win cleanly over `@layer base`.
+ */
+test('a checked Checkbox follows --color-fg-on-brand and yields to utility overrides', async ({ page }) => {
+    await page.goto('/preview/checkbox/default?theme=light');
+    const checkbox = page.locator('#checked');
+    await expect(checkbox).toBeChecked();
+
+    const result = await checkbox.evaluate((input) => {
+        const sheet = [...document.styleSheets].find((s) => s.href?.includes('.css'));
+        if (!sheet) throw new Error('No loaded stylesheet found');
+
+        const initialMark = getComputedStyle(input, '::after').backgroundColor;
+        const initialBg = getComputedStyle(input).backgroundColor;
+
+        sheet.insertRule(':root { --color-fg-on-brand: rgb(17, 24, 39); }', sheet.cssRules.length);
+        const updatedMark = getComputedStyle(input, '::after').backgroundColor;
+
+        sheet.insertRule('@layer utilities { .uxor-test-override:checked { background-color: rgb(4, 120, 87); } }', sheet.cssRules.length);
+        input.classList.add('uxor-test-override');
+        const overriddenBg = getComputedStyle(input).backgroundColor;
+
+        return { initialMark, updatedMark, initialBg, overriddenBg };
+    });
+
+    expect(result.initialMark).toBe('rgb(255, 255, 255)');
+    expect(result.updatedMark).toBe('rgb(17, 24, 39)');
+    expect(result.overriddenBg).toBe('rgb(4, 120, 87)');
+    expect(result.overriddenBg).not.toBe(result.initialBg);
+});
