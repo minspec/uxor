@@ -40,7 +40,7 @@ import { fileURLToPath } from 'node:url';
 import { inflateRawSync } from 'node:zlib';
 
 /** every lane of ci.yml's Changes job, in its order: the selector's, then the engines, which follow the browser tests */
-export const LANES = ['lint-kit', 'php', 'static-site', 'runtime-export', 'fresh-install', 'contrast', 'demo', 'workflows', 'package-docs', 'package', 'prod-image', 'fasttrack-blank', 'fasttrack-website', 'engines'];
+export const LANES = ['lint-kit', 'php', 'static-site', 'runtime-export', 'fresh-install', 'contrast', 'demo', 'workflows', 'package-docs', 'package', 'prod-image', 'engines'];
 const TOOLKIT_BROWSER_JOB = 'Toolkit browser verification';
 const CROSS_BROWSER_JOB = 'Cross-browser verification';
 const BROWSER_LANE_NAMES = { demo: TOOLKIT_BROWSER_JOB, engines: CROSS_BROWSER_JOB };
@@ -58,8 +58,6 @@ export const REUSABLE = {
     'fresh-install': { names: ['Fresh install', 'Fresh install (Symfony Docker, from GitHub)'], count: 2 },
     'lint-kit': { prefix: 'Lint kit (', count: 2 },
     package: { name: 'Package', count: 1 },
-    'fasttrack-blank': { name: 'Fast Track blank', count: 1 },
-    'fasttrack-website': { name: 'Fast Track website', count: 1 },
 };
 export const DEFAULT_CHROMIUM_SHARDS = 6;
 /** the browser lanes share one job (`demo` in `needs`): the verdict reads them from the run's jobs */
@@ -87,7 +85,7 @@ const excludedFor = (lane) => EXCLUDED.filter((file) => EXCLUDED_FOR[file].inclu
  * time, not with the tree. dev's daily run checks that drift, and never reuses them; a pass on the same tree within a
  * day says what a run minutes later would say.
  */
-export const MAX_AGE_HOURS = { default: 14 * 24, 'fresh-install': 24, 'lint-kit': 24, package: 24, 'fasttrack-blank': 24, 'fasttrack-website': 24 };
+export const MAX_AGE_HOURS = { default: 14 * 24, 'fresh-install': 24, 'lint-kit': 24, package: 24 };
 const maxAge = (lane) => MAX_AGE_HOURS[lane] ?? MAX_AGE_HOURS.default;
 const WORKFLOW = '.github/workflows/ci.yml';
 const PRODUCER_EVENTS = ['push', 'workflow_dispatch'];
@@ -166,7 +164,7 @@ function browserCheckout(dir, paths, entries) {
 
 // Playwright specs in the demo suite and in recipes are outside these lanes' archives, production
 // image and Tailwind sources. They still contribute their paths and modes to each fingerprint.
-const SPEC_INDEPENDENT_LANES = ['php', 'package', 'prod-image', 'lint-kit', 'fresh-install', 'fasttrack-blank', 'fasttrack-website'];
+const SPEC_INDEPENDENT_LANES = ['php', 'package', 'prod-image', 'lint-kit', 'fresh-install'];
 
 function playwrightSpecs(paths) {
     const names = new Set(paths);

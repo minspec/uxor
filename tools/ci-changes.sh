@@ -16,7 +16,7 @@
 set -euo pipefail
 
 base=${1:-}
-jobs=(lint-kit php static-site runtime-export fresh-install contrast demo workflows package-docs package prod-image fasttrack-blank fasttrack-website)
+jobs=(lint-kit php static-site runtime-export fresh-install contrast demo workflows package-docs package prod-image)
 declare -A run
 for job in "${jobs[@]}"; do run[$job]=false; done
 
@@ -109,16 +109,6 @@ while IFS= read -r path; do
         on static-site package-docs
     fi
     case "$path" in
-        # Contrast reads these guides; the installed application does not.
-        fasttrack/README.md | packages/website/README.md) on contrast ;;
-        # Fast Track consumes released UXor dependencies. Each starting point owns its
-        # sources and journey; the builder, installer and shared fixtures feed both.
-        packages/website/* | fasttrack/website/* | tools/tests/fasttrack/website* | tools/tests/fasttrack/recovery* | tools/tests/fasttrack/edit.mjs)
-            on fasttrack-website ;;
-        fasttrack/blank/* | tools/tests/fasttrack/blank* | tools/tests/fasttrack/handoff.sh | tools/tests/fasttrack/ownership.sh)
-            on fasttrack-blank ;;
-        fasttrack/* | tools/build-fasttrack | tools/tests/fasttrack/*)
-            on fasttrack-blank fasttrack-website ;;
         # The standalone website owns its templates, dependencies, static browser tests and assets.
         website/*) on static-site ;;
         # The workflow, this script and the lanes' plan and verdict (tools/ci/lane-evidence.mjs: what runs, what is
@@ -194,8 +184,8 @@ while IFS= read -r path; do
         # tools/playwright-image.*: the browser image the browser job pulls and playwright.config.ts runs (its cases run
         # in Tool tests, on every run)
         tests/* | playwright.config.ts | tools/prepare-tests.mjs) on demo ;;
-        tools/playwright-image.mjs | tools/playwright-image.json) on static-site demo fasttrack-blank fasttrack-website ;;
-        package.json | package-lock.json) on static-site contrast demo fasttrack-blank fasttrack-website ;;
+        tools/playwright-image.mjs | tools/playwright-image.json) on static-site demo ;;
+        package.json | package-lock.json) on static-site contrast demo ;;
 
         # Repository tools, each with the jobs that run it
         tools/ci/image-refresh*) ;;
@@ -222,9 +212,8 @@ while IFS= read -r path; do
         # release checks' tools: no CI job's verdict depends on them, so their cases (Tool tests) check them
         tools/ci/junit-attempts.mjs | tools/ci/jev-diagnosis.mjs | tools/ci/jev-observe.mjs | tools/ci/jev-ci.json | tools/ci/step-attempts.mjs) ;;
         tools/ci/ci-metrics.mjs | tools/ci/release-checks.mjs | tools/ci/release-evidence.mjs | tools/ci/release-failure.mjs | tools/ci/release-timings.mjs) ;;
-        tools/ci/fasttrack-release.py) on workflows ;;
-        tools/ci/with-playwright-browser.sh) on static-site package fasttrack-blank fasttrack-website ;;
-        tools/ci/background.mjs) on static-site demo package fasttrack-blank fasttrack-website ;;
+        tools/ci/with-playwright-browser.sh) on static-site package ;;
+        tools/ci/background.mjs) on static-site demo package ;;
         # the shard plan and the results summary (run-provenance.mjs is its import) decide the browser job's verdict
         tools/ci/*) on demo ;;
         # Tools' cases and their fixtures, and the monthly report tools: Tool tests runs them on every run

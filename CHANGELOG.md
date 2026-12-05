@@ -14,9 +14,6 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 
 ### Added
 
-- [Fast Track](fasttrack/README.md) creates a local Symfony Docker project with UXor and Mate. Start blank
-  or choose an editable four-page website with a shared theme. The installer checks directory ownership and
-  permissions before setup and creates new project directories with private permissions.
 - Published GitHub Pages site (`website/`) now generates automated SEO, Answer Engine Optimization (AEO),
   and performance outputs: Schema.org JSON-LD (`WebSite`, `SoftwareSourceCode`, `TechArticle`, `BreadcrumbList`),
   full Open Graph and Twitter large-image social cards (`og-image.jpg`), `robots.txt`, deterministic `<lastmod>`
@@ -30,7 +27,7 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
   - Derived all light and dark brand roles from a single `--uxor-brand` seed via `color-mix(in oklch, ...)` so apps can
     re-theme in one line from their own stylesheet (such as `assets/styles/theme.css` imported after `uxor.css`) while
     keeping `uxor.css` unmodified for upgrades.
-  - Wrapped base form-control styles in `:where(...)` with zero specificity, removed `!important` from checked/indeterminate
+  - Moved base form-control styles into `@layer base` with element-level specificity (`input:where(...)`, matching Tailwind Preflight), removed `!important` from checked/indeterminate
     checkbox and radio rules (moving default checked/indeterminate utilities onto `Checkbox` and `DataTableLive`), exposed
     `--uxor-select-chevron`, `--uxor-checkbox-check` and `--uxor-checkbox-indeterminate`, and rendered checkbox marks as
     CSS masks colored by `--color-fg-on-brand`.
@@ -40,7 +37,7 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 ### Removed
 
 - Removed the `flowbite/dist/flowbite.min.css` stylesheet dependency from the kit manifest, `INSTALL.md`,
-  `theme/README.md`, Fast Track website setup, demo and consumer fixtures. Base form-control styles now live
+  `theme/README.md`, demo and consumer fixtures. Base form-control styles now live
   in UXor's own `theme` stylesheet (`assets/styles/uxor.css`) using UXor's semantic tokens, eliminating
   Flowbite's Tailwind CSS utility overrides (`max-w-2xl`, responsive variants, and `dark:` media-query clashes)
   and allowing removal of the `!` cascade workarounds across recipes. Also removed 14 unused legacy Flowbite
@@ -48,12 +45,6 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
   `teal`, `pink`, `cyan`, `fuchsia`, `indigo`, `orange`) from `uxor.css`. When updating an existing app, update
   `assets/styles/uxor.css`, remove `@import '../vendor/flowbite/dist/flowbite.min.css';` from
   `assets/styles/app.css`, and remove `flowbite/dist/flowbite.min.css` from `importmap.php`.
-
-### Fixed
-
-- A failed Fast Track install preserves its original exit code and reports cleanup failures separately.
-  The project's `app_var` volume persists through recovery until an explicit Compose teardown with `--volumes`,
-  and local development, integration and credential paths are appended to `.dockerignore` for both templates.
 
 ## [0.3.6]
 

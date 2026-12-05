@@ -10,7 +10,7 @@ UXor's light and dark color roles, including text on solid fills, as one stylesh
 
 ## Usage
 
-The recipe copies `assets/styles/uxor.css`, UXor's theme stylesheet. A role is a named color used through utilities such as `bg-brand`, `text-heading` or `border-default`. The file defines the roles (`@theme`), their dark values (`.dark`), the `dark:` variant (`@custom-variant dark`), zero-specificity base form-control defaults (native inputs, selects, checkboxes, radios, file buttons and ranges), motion tokens, and Turbo Drive's progress bar color.
+The recipe copies `assets/styles/uxor.css`, UXor's theme stylesheet. A role is a named color used through utilities such as `bg-brand`, `text-heading` or `border-default`. The file defines the roles (`@theme`), their dark values (`.dark`), the `dark:` variant (`@custom-variant dark`), low-specificity base form-control defaults (native inputs, selects, checkboxes, radios, file buttons and ranges), motion tokens, and Turbo Drive's progress bar color.
 
 Import it after Tailwind in `assets/styles/app.css`, and put your project's own overrides in a separate stylesheet (such as `assets/styles/theme.css`) imported after `uxor.css`:
 
@@ -53,7 +53,7 @@ In light mode, surface and border aliases (`neutral-primary-soft`, `default-medi
 
 ### Form controls and motion
 
-Native form controls live in `@layer base` wrapped in `:where(...)` with zero specificity and no `!important`, so component classes and consumer rules override them cleanly. Customize the native icons or motion tokens on `:root` in `assets/styles/theme.css`:
+Native form controls live in `@layer base` with element-level specificity (`input:where(...)`, matching Tailwind Preflight) and no `!important`, so base controls work on plain HTML inputs while component classes and consumer rules override them cleanly. Customize the native icons or motion tokens on `:root` in `assets/styles/theme.css`:
 
 - `--uxor-select-chevron`, `--uxor-checkbox-check`, `--uxor-checkbox-indeterminate`: SVG `url(...)` values used by native selects and checkboxes. Checkboxes render their mark as a CSS mask colored by `--color-fg-on-brand`.
 - `--uxor-motion-duration-normal` (`150ms`): drawer entrances, chart animations and optional page entrances.

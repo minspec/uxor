@@ -71,7 +71,7 @@ jobs:
                       any=true
                       ls "$INPUTS"
                   fi
-                  if [ -f "$METRICS/ci-metrics.json" ] && [ ! -L "$METRICS/ci-metrics.json" ]; then
+                  if [ -f "$METRICS/ci-metrics.json" ] && [ ! -L "$METRICS/ci-metrics.json" ] && [ "$(wc -c < "$METRICS/ci-metrics.json")" -le 8388608 ]; then
                       if [ "$any" = true ] || jq -e '((.retried // []) | length > 0) or ((.run.wallMs // 0) >= 360000) or any(.jobs[]?; .conclusion == "failure")' "$METRICS/ci-metrics.json" > /dev/null 2>&1; then
                           echo "metrics=true" >> "$GITHUB_OUTPUT"
                           any=true

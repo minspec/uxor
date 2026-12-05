@@ -200,19 +200,13 @@ test('a job sharing steps via a YAML alias resolves its step name, line and comm
     assert.equal(step?.name, 'Run shared check');
     assert.equal(step?.line, 6);
     assert.equal(step?.command, 'node tools/check.mjs');
-
-    const ci = readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8');
-    const fasttrack = stepIn(ci, 'fasttrack-website', 'journey');
-    assert.equal(fasttrack?.name, 'Exercise the generated project in Chromium');
-    assert.ok(fasttrack?.line > 0);
-    assert.ok(fasttrack?.command && !/tee|pipefail/.test(fasttrack.command));
 });
 
 test('exit-code and OOM failure lines are selected while benign exit 0 / 0 failed lines are skipped', () => {
     const log = [
         'line 1 ok',
         'warmup: 0 failed, exit 0',
-        'Fast Track failed while installing the website template (exit 137).',
+        'Container setup failed while installing dependencies (exit 137).',
         'cleanup step 1',
         'cleanup step 2',
         'cleanup step 3',
@@ -222,7 +216,7 @@ test('exit-code and OOM failure lines are selected while benign exit 0 / 0 faile
     ].join('\n') + '\n';
     const { code, stderr, data } = convert(setup({ steps: { tokens: failed }, logs: { tokens: log } }));
     assert.equal(code, 0, stderr);
-    assert.match(data.attempts[0].error, /\n3: Fast Track failed while installing the website template \(exit 137\)\./);
+    assert.match(data.attempts[0].error, /\n3: Container setup failed while installing dependencies \(exit 137\)\./);
     assert.doesNotMatch(data.attempts[0].error, /\n2: warmup: 0 failed, exit 0/);
 });
 

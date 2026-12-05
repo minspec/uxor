@@ -71,7 +71,7 @@ test('a single-artifact flat download is normalized into a job directory, and fa
         const outSingle = join(dir, 'out-single');
         mkdirSync(inputs, { recursive: true });
         writeFileSync(join(inputs, 'failed-attempts.json'), '{"schema":1,"status":"valid","attempts":[]}');
-        writeFileSync(join(inputs, 'meta.json'), '{"job":"fasttrack-website","shard":""}');
+        writeFileSync(join(inputs, 'meta.json'), '{"job":"fresh-install","shard":""}');
         writeFileSync(join(inputs, 'server.log'), 'log line\n');
         const single = spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', foundShell], {
             cwd: dir,
@@ -83,7 +83,7 @@ test('a single-artifact flat download is normalized into a job directory, and fa
         const outputsSingle = readFileSync(outSingle, 'utf8');
         assert.match(outputsSingle, /^inputs=true$/m);
         assert.match(outputsSingle, /^any=true$/m);
-        assert.equal(JSON.parse(readFileSync(join(inputs, 'single/meta.json'), 'utf8')).job, 'fasttrack-website');
+        assert.equal(JSON.parse(readFileSync(join(inputs, 'single/meta.json'), 'utf8')).job, 'fresh-install');
         assert.equal(readFileSync(join(inputs, 'single/server.log'), 'utf8'), 'log line\n');
 
         // 2. Fast green CI run with ci-metrics below threshold and no failed attempts: skipped completely
@@ -121,6 +121,20 @@ test('a single-artifact flat download is normalized into a job directory, and fa
         assert.doesNotMatch(outputsSlow, /^inputs=true$/m);
         assert.match(outputsSlow, /^metrics=true$/m);
         assert.match(outputsSlow, /^any=true$/m);
+
+        // 4. Oversized ci-metrics.json (> 8 MiB) is skipped before jq parses it
+        const hugeMetrics = join(dir, 'metrics-huge');
+        const outHuge = join(dir, 'out-huge');
+        mkdirSync(hugeMetrics, { recursive: true });
+        writeFileSync(join(hugeMetrics, 'ci-metrics.json'), `{"run":{"wallMs":999999},"pad":"${'x'.repeat(8_400_000)}"}`);
+        const huge = spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', foundShell], {
+            cwd: dir,
+            env: { ...process.env, INPUTS: emptyInputs, METRICS: hugeMetrics, GITHUB_OUTPUT: outHuge },
+            encoding: 'utf8',
+            timeout: 10000,
+        });
+        assert.equal(huge.status, 0, huge.stderr);
+        assert.match(huge.stdout, /nothing for Jev to diagnose/);
     } finally {
         rmSync(dir, { recursive: true, force: true });
     }
