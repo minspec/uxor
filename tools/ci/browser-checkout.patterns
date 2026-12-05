@@ -20,16 +20,6 @@
 /.github/workflows/.gitattributes
 /.github/workflows/ci.yml
 
-# Demo tests import the browser recorder. Website guides are outside this checkout.
-!/composer.json
-!/composer.lock
-!/packages/uxor/*
-/packages/uxor/.gitattributes
-/packages/uxor/resources/
-!/packages/uxor/resources/*
-/packages/uxor/resources/.gitattributes
-/packages/uxor/resources/browser/
-
 # Release checks run these specs in their own full checkout. Normal browser projects ignore them.
 !/tests/e2e/release.*.spec.ts
 !/tests/e2e/leak-detector.mjs

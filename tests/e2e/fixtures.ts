@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
 import { test as base, expect, type Frame, type Locator, type Page, type Request } from '@playwright/test';
-import { recordBrowserDiagnostics } from '../../packages/uxor/resources/browser/diagnostics.mjs';
+import { recordBrowserDiagnostics } from './browser-diagnostics.mjs';
 import { startJsCoverage } from './coverage';
 
 const PLACEHOLDER_IMAGE = fileURLToPath(new URL('./examples/placeholder.png', import.meta.url));

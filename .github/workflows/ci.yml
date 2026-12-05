@@ -105,8 +105,6 @@ jobs:
             contrast: ${{ steps.plan.outputs.contrast }}
             demo: ${{ steps.plan.outputs.demo }}
             workflows: ${{ steps.plan.outputs.workflows }}
-            package-docs: ${{ steps.plan.outputs.package-docs }}
-            package: ${{ steps.plan.outputs.package }}
             prod-image: ${{ steps.plan.outputs.prod-image }}
             importmap: ${{ steps.plan.outputs.importmap }}
             # the browser job: Firefox and WebKit, job selection, and the matrix labels and configuration
@@ -120,7 +118,6 @@ jobs:
             lane-plan-id: ${{ steps.plan-upload.outputs.artifact-id }}
             lane-plan-sha256: ${{ steps.plan.outputs.sha256 }}
             base: ${{ steps.jobs.outputs.base }}
-            mago-serena-cache: ${{ steps.serena-cache.outputs.decision }}
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -213,14 +210,14 @@ jobs:
                       # Firefox and WebKit only, for the release pull request's head (Release checks) or by hand: every
                       # other lane already has its result on this head's push run
                       echo "Firefox and WebKit only"
-                      for job in lint-kit php static-site runtime-export fresh-install contrast demo workflows package-docs package prod-image; do
+                      for job in lint-kit php static-site runtime-export fresh-install contrast demo workflows prod-image; do
                           echo "$job=false"
                       done > "$RUNNER_TEMP/jobs"
                       echo "engines=true" >> "$RUNNER_TEMP/jobs"
                   elif [ "$EVENT" = workflow_dispatch ] && [ "$DAILY" = true ] && [ "$REF" = refs/heads/dev ]; then
-                      echo "The daily run: install checks with fresh consumer dependency resolution"
-                      for job in lint-kit php static-site runtime-export fresh-install contrast demo workflows package-docs package prod-image; do
-                          case "$job" in fresh-install | package) echo "$job=true" ;; *) echo "$job=false" ;; esac
+                      echo "The daily run: install checks with fresh dependency resolution"
+                      for job in lint-kit php static-site runtime-export fresh-install contrast demo workflows prod-image; do
+                          case "$job" in fresh-install) echo "$job=true" ;; *) echo "$job=false" ;; esac
                       done > "$RUNNER_TEMP/jobs"
                       # and Firefox and WebKit, unless they already passed on dev's inputs (the plan)
                       echo "engines=true" >> "$RUNNER_TEMP/jobs"
@@ -232,24 +229,10 @@ jobs:
                       : > "$RUNNER_TEMP/jobs"
                   fi
                   # a job the base's classifier does not know (one this branch adds) runs
-                  for job in lint-kit php static-site runtime-export fresh-install contrast demo workflows package-docs package prod-image; do
+                  for job in lint-kit php static-site runtime-export fresh-install contrast demo workflows prod-image; do
                       grep -q "^$job=" "$RUNNER_TEMP/jobs" || echo "$job=true" >> "$RUNNER_TEMP/jobs"
                   done
                   cat "$RUNNER_TEMP/jobs"
-
-            - name: Select the Serena build cache
-              id: serena-cache
-              if: >-
-                  (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') &&
-                  !inputs.engines_only && !(github.ref == 'refs/heads/dev' && inputs.daily)
-              env:
-                  BASE: ${{ steps.jobs.outputs.comparison-base }}
-              run: |
-                  context=packages/uxor/resources/mago/serena
-                  if [ -f "$context/Dockerfile" ] && { [ -z "$BASE" ] || ! git diff --quiet "$BASE" HEAD -- \
-                      "$context" packages/uxor/src/Preparation .github/workflows/ci.yml .github/workflows/mago-providers.yml; }; then
-                      echo 'decision=run' >> "$GITHUB_OUTPUT"
-                  fi
 
             # One browser matrix runs Toolkit Chromium (demo) and
             # Firefox and WebKit (engines), which with ENGINES_ON=daily wait on a push and run on the daily run
@@ -489,24 +472,12 @@ jobs:
               run: node tools/security-policy.mjs
 
 
-            - name: The bundled references are up to date
-              id: tools-references
-              if: ${{ !cancelled() }}
-              run: php packages/uxor/tools/generate-reference.php --check
-
-
             - name: Test inventory references
               id: tools-inventory
               if: ${{ !cancelled() }}
               run: |
                   set -o pipefail
                   node tools/test-inventory.mjs 2>&1 | tee "$RUNNER_TEMP/jev-tools-inventory.log"
-
-
-            - name: The archive holds what the kit and the package declare
-              id: tools-archive
-              if: ${{ !cancelled() }}
-              run: python3 packages/uxor/tools/check-package.py
 
 
             - name: Every URL of the kit's repository is manifest.json's homepage
@@ -732,36 +703,22 @@ jobs:
                   composer require --no-interaction --no-progress --dev "symfony/ux-toolkit:${UX_TOOLKIT_MINIMUM_VERSION}"
 
             # ux-toolkit-kit-lint reports every top-level directory without a manifest.json as an error
-            # (demo/, tools/, .github/…), so lint the tree `ux:install` actually downloads: GitHub's
-            # archive honors .gitattributes export-ignore exactly like `git archive`. The same archive is the Composer
-            # package xormania/uxor (composer.json, packages/uxor/): its runtime and agent files are in it, its
-            # development files are not (the Package job checks the whole payload).
+            # (demo/, tools/, .github/…), so lint the exact tree `ux:install` downloads: GitHub's
+            # archive honors .gitattributes export-ignore identically to `git archive`.
             - name: Export the kit as GitHub's archive would
               run: |
                   mkdir "$RUNNER_TEMP/kit"
                   git archive HEAD | tar -x -C "$RUNNER_TEMP/kit"
                   echo "Exported:" && ls -A "$RUNNER_TEMP/kit"
-                  for path in demo website docs tests tools .github package.json package-lock.json playwright.config.ts alert/tests \
-                      composer.lock packages/uxor/tests packages/uxor/tools packages/uxor/dev packages/uxor/phpunit.xml.dist; do
+                  for path in demo website docs tests tools .github package.json package-lock.json playwright.config.ts alert/tests; do
                       if [ -e "$RUNNER_TEMP/kit/$path" ]; then echo "::error::$path is not export-ignored"; exit 1; fi
                   done
-                  for path in composer.json packages/uxor/bin/uxor packages/uxor/src packages/uxor/INSTRUCTIONS.md; do
-                      if [ ! -e "$RUNNER_TEMP/kit/$path" ]; then echo "::error::$path is export-ignored: the Composer package needs it"; exit 1; fi
-                  done
 
-            # Toolkit installs read the recipes' manifests one directory deep, so packages/ (no manifest.json) changes no
-            # install, but the lint rejects every top-level directory without one: it lints a copy without packages/.
-            # Only packages/ is removed, so any other unexpected directory still fails here.
-            # (its output also goes to $RUNNER_TEMP/jev-lint.log, for the Jev step)
             - name: Lint
               id: lint
               run: |
                   set -o pipefail
-                  cp -a "$RUNNER_TEMP/kit" "$RUNNER_TEMP/kit-lint"
-                  # a manifest would make packages/ a recipe the Toolkit offers, and this lint would never see it
-                  if [ -e "$RUNNER_TEMP/kit/packages/manifest.json" ]; then echo "::error::packages/ must not be a recipe"; exit 1; fi
-                  rm -rf "$RUNNER_TEMP/kit-lint/packages"
-                  "$RUNNER_TEMP/toolkit/vendor/bin/ux-toolkit-kit-lint" "$RUNNER_TEMP/kit-lint" 2>&1 | tee "$RUNNER_TEMP/jev-lint.log"
+                  "$RUNNER_TEMP/toolkit/vendor/bin/ux-toolkit-kit-lint" "$RUNNER_TEMP/kit" 2>&1 | tee "$RUNNER_TEMP/jev-lint.log"
 
             - name: Debug (what the toolkit sees in the repository)
               run: |
@@ -869,14 +826,14 @@ jobs:
                   # process (php.ini, not a -d flag, reaches the tests PHPUnit runs in their own processes)
                   ini-values: zend.assertions=1, assert.exception=1
 
-            # Check tracked recipe, demo, package and tools PHP. The website job checks its own PHP.
+            # Check tracked recipe, demo and tools PHP. The website job checks its own PHP.
             - name: Syntax
               run: |
                   # php -l exits 255 on a parse error, which would stop xargs at the first one: 1 lets it list every one.
                   # -f: a path starting with a dash (-d/x.php) is the file to lint, never PHP's options
                   # shellcheck disable=SC2016 # $1 is the inner shell's
                   { git ls-files -z '*.php' ':(exclude)website/**'
-                    git ls-files -z demo/bin/console demo/bin/phpunit packages/uxor/bin/uxor packages/uxor/dev/app/bin/console tools/sync-demo
+                    git ls-files -z demo/bin/console demo/bin/phpunit tools/sync-demo
                   } | xargs -0 -n1 -P4 sh -c '
                       # PHP writes some parse errors in pieces. Print the finished report once per file.
                       result=0
@@ -1230,230 +1187,15 @@ jobs:
                   job: Production image
                   artifact: jev-input-ci-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
 
-    # Quick checks already validates the committed archive and generated reference bundle.
-    # A documentation-only change also verifies the live CLI command definitions and the reference PHP tests.
-    package-docs:
-        name: Package documentation
-        needs: changes
-        if: needs.changes.outputs.package-docs == 'run'
-        runs-on: ubuntu-24.04
-        timeout-minutes: 5
-        steps:
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              with:
-                  persist-credentials: false
-
-            - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
-              with:
-                  php-version: '8.4'
-                  extensions: intl, mbstring, pdo_sqlite, zip
-                  tools: composer:v2
-                  coverage: none
-
-            - name: Validate Composer metadata and install locked test dependencies
-              run: |
-                  python3 packages/uxor/tools/validate-composer.py
-                  composer install --no-interaction --no-progress --no-plugins --no-scripts
-
-            - name: Verify the published CLI command reference
-              run: php packages/uxor/tools/generate-command-guide.php --check
-
-            - name: Verify bundled reference behavior
-              run: vendor/bin/phpunit -c packages/uxor/phpunit.xml.dist packages/uxor/tests/ReferenceBundleTest.php
-
-    # The Composer package xormania/uxor: the root composer.json and its implementation in packages/uxor/. Its metadata
-    # and lock file, its install, the syntax of its PHP, its PHPUnit tests, the archive Composer and GitHub make of the
-    # repository (packages/uxor/tools/check-package.py: the package's runtime is in it, its development files are not),
-    # the development harness of packages/uxor/dev/, that archive installed and updated in the independent consumer
-    # (check-package.py --consumer), the package's executable, and the locked consumer's customer workflow with recipes
-    # installed from this commit. It runs on the package's minimum PHP (composer.json: php >=8.4), pinned here so a
-    # later bump of PHP_VERSION does not stop checking the minimum. Development images checks the Docker stack.
-    package:
-        name: Package
-        needs: changes
-        if: needs.changes.outputs.package == 'run'
-        runs-on: ubuntu-24.04 # the separate native recorder first-use check runs on the host
-        timeout-minutes: 23 # 20 for the archive and locked browser consumer, plus 3 for advisory Jev diagnosis
-        steps:
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              with:
-                  persist-credentials: false
-
-            - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
-              with:
-                  php-version: '8.4' # the package's minimum (composer.json: "php": ">=8.4")
-                  extensions: intl, mbstring, pdo_sqlite, zip # the consumer application's (packages/uxor/dev/app)
-                  tools: composer:v2
-                  coverage: none
-
-            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-              with:
-                  node-version: 26
-                  cache: npm
-                  cache-dependency-path: packages/uxor/dev/package-lock.json
-
-            - name: Start pulling the consumer Playwright image
-              id: pull-consumer-browser
-              run: node tools/ci/background.mjs start consumer-browser -- bash tools/ci/with-playwright-browser.sh consumer --pull
-
-            # (each check's output also goes to $RUNNER_TEMP/jev-<id>.log, for the Jev step: tools/ci/step-attempts.mjs)
-            - name: composer.json is valid and composer.lock up to date
-              id: validate
-              run: |
-                  set -o pipefail
-                  python3 packages/uxor/tools/validate-composer.py 2>&1 | tee "$RUNNER_TEMP/jev-validate.log"
-
-            - name: Install the package's dependencies
-              id: install
-              run: |
-                  set -o pipefail
-                  composer install --no-interaction --no-progress 2>&1 | tee "$RUNNER_TEMP/jev-install.log"
-
-            - name: Verify the published CLI command reference
-              run: php packages/uxor/tools/generate-command-guide.php --check
-
-            # every tracked PHP file of the package, and its executable (PHP without the extension)
-            - name: Syntax
-              id: syntax
-              run: |
-                  set -o pipefail
-                  { git ls-files -z -- 'packages/uxor/*.php'; printf '%s\0' packages/uxor/bin/uxor; } \
-                      | xargs -0 -n1 php -l 2>&1 | tee "$RUNNER_TEMP/jev-syntax.log"
-
-            # (an id of its own: Kit PHP's PHPUnit step, id phpunit, is diagnosed from its JUnit report instead)
-            - name: PHPUnit
-              id: package-tests
-              run: |
-                  set -o pipefail
-                  composer test 2>&1 | tee "$RUNNER_TEMP/jev-package-tests.log"
-
-            - name: Ensure tmux is available for the lifecycle harness
-              run: |
-                  if ! command -v tmux; then
-                      sudo apt-get update
-                      sudo apt-get install -y tmux
-                  fi
-                  tmux -V
-
-            - name: The consumer's development harness
-              id: harness
-              env:
-                  UXOR_TEST_TMUX: '1'
-              run: |
-                  set -o pipefail
-                  {
-                      python3 -m py_compile packages/uxor/dev/*.py packages/uxor/tools/check-package.py
-                      python3 -m unittest discover -s packages/uxor/dev/tests -p 'test_*.py'
-                  } 2>&1 | tee "$RUNNER_TEMP/jev-harness.log"
-
-            - name: Composer package lifecycle in a live Symfony consumer
-              id: consumer
-              run: |
-                  set -o pipefail
-                  harness=packages/uxor/dev/lifecycle-tmux.py
-                  (
-                      # Prefer executable RAM-backed /dev/shm when >= 2 GiB is free so removing
-                      # temporary consumer vendor/ trees avoids Azure managed-disk unlink throttling.
-                      using_shm=0
-                      if [ -d /dev/shm ] && [ -w /dev/shm ]; then
-                          avail_kb=$(df -Pk /dev/shm | awk 'NR==2 { print $4 }')
-                          if [[ "${avail_kb:-}" =~ ^[0-9]+$ ]] && [ "$avail_kb" -ge 2097152 ]; then
-                              probe_dir=$(mktemp -d /dev/shm/uxor-probe-XXXXXX)
-                              printf '#!/bin/sh\nexit 0\n' > "$probe_dir/check"
-                              chmod 700 "$probe_dir/check"
-                              if "$probe_dir/check" 2>/dev/null; then
-                                  export TMPDIR=/dev/shm
-                                  using_shm=1
-                                  echo "Lifecycle scratch: $TMPDIR (tmpfs, ${avail_kb} KiB free)"
-                              fi
-                              rm -rf "$probe_dir"
-                          fi
-                      fi
-                      launch_status=0
-                      run_dir=$(python3 "$harness" start) || launch_status=$?
-                      echo "run_dir=$run_dir" >> "$GITHUB_OUTPUT"
-                      if (( launch_status )); then exit "$launch_status"; fi
-                      watch_status=0
-                      python3 "$harness" watch "$run_dir" || watch_status=$?
-                      if (( watch_status == 0 && using_shm )) && [[ $run_dir == /dev/shm/uxor-lifecycle-* ]]; then
-                          rm -rf "$run_dir"
-                      fi
-                      exit "$watch_status"
-                  ) 2>&1 | tee "$RUNNER_TEMP/jev-consumer.log"
-
-            - name: Retain the failed lifecycle run
-              if: ${{ failure() && steps.consumer.outcome == 'failure' && steps.consumer.outputs.run_dir != '' }}
-              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-              with:
-                  name: composer-lifecycle-${{ github.run_id }}-${{ github.run_attempt }}
-                  path: |
-                      ${{ steps.consumer.outputs.run_dir }}/run.json
-                      ${{ steps.consumer.outputs.run_dir }}/result.json
-                      ${{ steps.consumer.outputs.run_dir }}/output.log
-                  retention-days: 7
-
-            # composer.json's executable, run from the checkout: Composer links a dependency's bin into vendor/bin, not
-            # the root package's own, so it finds the root vendor/autoload.php itself
-            - name: The uxor command runs
-              id: smoke
-              run: |
-                  set -o pipefail
-                  {
-                      php packages/uxor/bin/uxor list
-                      php packages/uxor/bin/uxor catalog --query=modal --limit=1 --format=json
-                  } 2>&1 | tee "$RUNNER_TEMP/jev-smoke.log"
-
-            - name: Install the consumer's locked Playwright client
-              id: consumer-browser-install
-              working-directory: packages/uxor/dev
-              run: |
-                  set -o pipefail
-                  npm ci 2>&1 | tee "$RUNNER_TEMP/jev-consumer-browser-install.log"
-
-            - name: Wait for the consumer Playwright image
-              id: wait-consumer-browser
-              run: |
-                  set -o pipefail
-                  {
-                      status=0
-                      node tools/ci/background.mjs wait consumer-browser --timeout 300 || status=$?
-                      if [ "$status" -eq 2 ]; then
-                          bash tools/ci/with-playwright-browser.sh consumer --pull
-                      elif [ "$status" -ne 0 ]; then
-                          exit "$status"
-                      fi
-                  } 2>&1 | tee "$RUNNER_TEMP/jev-wait-consumer-browser.log"
-
-            - name: Check the customer workflow with installed recipes
-              id: consumer-workflow
-              run: |
-                  set -o pipefail
-                  bash tools/ci/with-playwright-browser.sh consumer bash packages/uxor/dev/check-workflow.sh \
-                      2>&1 | tee "$RUNNER_TEMP/jev-consumer-workflow.log"
-
-            # Advisory diagnosis of the step that failed (.github/actions/jev-diagnosis): never the job's verdict
-            - name: Jev diagnosis (advisory)
-              if: failure()
-              continue-on-error: true
-              timeout-minutes: 3
-              uses: ./.github/actions/jev-diagnosis
-              with:
-                  steps: ${{ toJSON(steps) }}
-                  job: Package
-                  artifact: jev-input-ci-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
-
-    # The demo and Mago Serena build caches share one registry package. This is the only job that can write a package.
+    # The demo build cache. This is the only job that can write a package.
     # It runs only on dev and main, whose code changes through reviewed pull requests, and only builds images and
     # exports layers. It never decides CI result: a cache it fails to write only makes the next builds slower.
     cache:
         name: Build cache
         needs: changes
-        # A reused browser lane builds no image, so write its cache all the same. Serena has its own build inputs.
-        if: (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && (needs.changes.outputs.demo == 'run' || needs.changes.outputs.demo == 'reuse' || needs.changes.outputs.mago-serena-cache == 'run')
+        if: (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && (needs.changes.outputs.demo == 'run' || needs.changes.outputs.demo == 'reuse')
         runs-on: ubuntu-24.04
         timeout-minutes: 30
-        # a cache that cannot be written fails no run: the run's conclusion, which release.yml waits for on main, stays
-        # what CI result decides
         continue-on-error: true
         permissions:
             contents: read
@@ -1486,8 +1228,6 @@ jobs:
                   DOCKER_BUILD_SUMMARY: 'false' # no build summary and no .dockerbuild record artifact per build
                   DOCKER_BUILD_RECORD_UPLOAD: 'false'
               with:
-                  # bake resolves compose.override.yaml's `context: ..` against its working directory, not the file's:
-                  # *.context=. below names the same repository root compose means, with no fs entitlement needed
                   source: .
                   files: |
                       demo/compose.yaml
@@ -1498,14 +1238,6 @@ jobs:
                       *.output=type=cacheonly
                       *.cache-from=type=registry,ref=${{ steps.cache.outputs.image }}:${{ github.ref_name }}
                       *.cache-to=type=registry,ref=${{ steps.cache.outputs.image }}:${{ github.ref_name }},mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true
-
-            - name: Build the Mago Serena image into the cache
-              if: ${{ !cancelled() && steps.registry.outcome == 'success' && needs.changes.outputs.mago-serena-cache == 'run' }}
-              run: |
-                  sh packages/uxor/resources/mago/serena/build.sh --output=type=cacheonly \
-                      "--cache-from=type=registry,ref=${{ steps.cache.outputs.image }}:mago-serena-dev" \
-                      "--cache-from=type=registry,ref=${{ steps.cache.outputs.image }}:mago-serena-main" \
-                      "--cache-to=type=registry,ref=${{ steps.cache.outputs.image }}:mago-serena-${{ github.ref_name }},mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true"
 
             - name: Log out
               if: always()
@@ -1892,7 +1624,7 @@ jobs:
         # different name, so it cannot satisfy CI result before the push run. Partial manual runs keep their own names.
         name: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && 'CI result (push runs separately)' || github.event_name == 'workflow_dispatch' && inputs.engines_only && 'CI result (engines only)' || github.event_name == 'workflow_dispatch' && inputs.daily && github.ref == 'refs/heads/dev' && 'CI result (daily)' || 'CI result' }}
         if: ${{ always() && github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository) }}
-        needs: [changes, quick, importmap, lint-kit, php, static-site, runtime-export, fresh-install, docker-install, package-docs, package, demo, prod-image]
+        needs: [changes, quick, importmap, lint-kit, php, static-site, runtime-export, fresh-install, docker-install, demo, prod-image]
         runs-on: ubuntu-24.04
         # the daily run's engines, for the Engines issue job: passed or failed, and what changed since their last pass
         outputs:
@@ -2072,21 +1804,6 @@ jobs:
               with:
                   name: ${{ steps.finish.outputs.lint-kit-marker }}
                   path: ${{ runner.temp }}/lane-markers/${{ steps.finish.outputs.lint-kit-marker }}/evidence.json
-                  overwrite: true
-                  retention-days: 15
-            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-              if: ${{ always() && steps.finish.outputs.package-kind == 'pass' }}
-              continue-on-error: true
-              with:
-                  name: ${{ steps.finish.outputs.package-marker }}
-                  path: ${{ runner.temp }}/lane-markers/${{ steps.finish.outputs.package-marker }}/evidence.json
-                  overwrite: true
-                  retention-days: 15
-            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-              if: ${{ always() && steps.finish.outputs.package-kind == 'fail' }}
-              with:
-                  name: ${{ steps.finish.outputs.package-marker }}
-                  path: ${{ runner.temp }}/lane-markers/${{ steps.finish.outputs.package-marker }}/evidence.json
                   overwrite: true
                   retention-days: 15
 

@@ -67,7 +67,7 @@ jobs:
     # release-checks-passed-v2-<sha> artifact, which a passing daily run uploads); the pull request's or the branch's own commit
     # otherwise. A pull request skips the suite when it passed on an earlier head of a pull request in this repository,
     # merged with the same base (its release-checks-pr-passed-v1-<base>-<head> marker), and every path changed since is
-    # one the suite never reads (the allowlist below), such as CHANGELOG.md and package-only development files.
+    # one the suite never reads (the allowlist below), such as CHANGELOG.md and documentation files.
     changed:
         name: What to check
         if: github.event_name != 'schedule'

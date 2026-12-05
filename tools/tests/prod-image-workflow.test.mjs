@@ -15,8 +15,7 @@ import { stepIn } from '../ci/step-attempts.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const workflowsDir = '.github/workflows';
-const websiteInputs = ['INSTALL.md', 'llms.txt', 'docs/GUIDE.md', 'website/src/Renderer.php', 'website/templates/recipe.html.twig'];
-const packageGuides = ['packages/uxor/README.md', 'packages/uxor/OPERATIONS.md', 'packages/uxor/resources/guides.json'];
+const websiteInputs = ['INSTALL.md', 'llms.txt', 'docs/GUIDE.md', 'website/src/Renderer.php', 'website/templates/recipe.html.twig', 'website/resources/guides.json'];
 /**
  * The image's build inputs: the Dockerfile and its allow-list, the Compose files and FrankenPHP's; what the demo's vendor/
  * holds (demo/composer.json, demo/composer.lock: a development-only package the app needs at run time is how the
@@ -65,17 +64,13 @@ const TRIGGERS = [
     'editor/src/UXor/Editor/EditorExtension.php',
     'oauth/config/uxor_oauth.example.yaml',
 ];
-/** The image leaves out browser specs, recipe tests, package internals and contributor documentation. */
+/** The image leaves out browser specs, recipe tests, website sources and contributor documentation. */
 const UNRELATED = [
     ...websiteInputs,
-    ...packageGuides,
     'tests/e2e/smoke.spec.ts',
     'alert/tests/alert.spec.ts',
     'alert/tests/screenshots/with-list-dark.png',
     'docs/TESTING.md',
-    'packages/uxor/tools/ReferenceGenerator.php',
-    'packages/uxor/INSTRUCTIONS.md',
-    'packages/uxor/resources/uxor/index.json',
     'tools/docs-lint.mjs',
 ];
 const workflows = readdirSync(join(root, workflowsDir))

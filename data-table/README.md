@@ -17,7 +17,7 @@ For this example, install the [badge](../badge/README.md) recipe.
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=data-table#recipes). To install `data-table` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). With the Composer dev package, `vendor/bin/uxor component data-table --format=json` reads the bundled recipe manifest offline. <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=data-table#recipes). To install `data-table` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 Run `ux:install` from your project's root directory: besides its template, this recipe copies PHP classes into
 `src/UXor/DataTable/`, in the `App\UXor\DataTable` namespace. If your project's root namespace is not

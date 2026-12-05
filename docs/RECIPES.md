@@ -1,7 +1,7 @@
 # Recipes
 
-Choose a recipe by the kind of interface you are building. For first-time setup, follow the
-[Composer package guide](../packages/uxor/README.md) or [set up the toolkit directly](../INSTALL.md).
+Choose a recipe by the kind of interface you are building. For first-time setup,
+[set up the toolkit](../INSTALL.md).
 In a configured application, install your chosen recipe at the [revision your application uses](../INSTALL.md#choosing-a-revision).
 
 ```sh

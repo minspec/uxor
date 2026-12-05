@@ -12,8 +12,6 @@ website lives in `website/`. Follow the
 - Run diagnostics in the runtime serving this application. From `demo/`, use
   `docker compose exec php vendor/bin/mate tools:list` for the Compose stack, or `vendor/bin/mate tools:list` for
   native PHP. The generated instructions below assume this application's working directory and runtime.
-- The independent package consumer fixture uses `packages/uxor/dev/app/` and its own
-  [runner](../packages/uxor/dev/README.md); its dependencies and profiles do not describe this demo.
 - Keep repository guidance outside the Mate-managed block.
 
 <!-- BEGIN AI_MATE_INSTRUCTIONS -->

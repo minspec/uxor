@@ -23,11 +23,10 @@ function kit(t, changelog) {
         copyFileSync(join(root, tool), join(dir, tool));
     }
     write('manifest.json', JSON.stringify({ name: 'Fixture', homepage: 'https://github.com/example/kit', description: 'A fixture kit.' }));
-    write('packages/uxor/resources/guides.json', JSON.stringify({
+    write('website/resources/guides.json', JSON.stringify({
         install: { file: 'INSTALL.md', title: 'Install', description: 'Install the kit.' },
         guide: { file: 'docs/GUIDE.md', title: 'Guide', description: 'Use the kit.' },
-        composer: { file: 'packages/uxor/README.md', title: 'Composer', description: 'Install the package.' },
-        advanced: { file: 'packages/uxor/OPERATIONS.md', title: 'Advanced', description: 'Configure the tools.' },
+        'application-testing': { file: 'docs/APPLICATION-TESTING.md', title: 'Application testing', description: 'Verify an app.' },
     }));
     write('CHANGELOG.md', changelog);
     write('button/manifest.json', '{}');
@@ -54,7 +53,7 @@ test('llms.txt names the latest release, never a branch, even with unreleased en
     const llms = k.llms();
     assert.match(llms, /--kit=https:\/\/github\.com\/example\/kit:1\.2\.0`/);
     assert.match(llms, /raw\.githubusercontent\.com\/example\/kit\/1\.2\.0\/button\/README\.md/);
-    for (const path of ['packages/uxor/README.md', 'packages/uxor/OPERATIONS.md']) {
+    for (const path of ['INSTALL.md', 'docs/GUIDE.md', 'docs/APPLICATION-TESTING.md']) {
         assert.ok(llms.includes(`(https://raw.githubusercontent.com/example/kit/1.2.0/${path})`), path);
     }
     assert.doesNotMatch(llms, /:dev\b|\/dev\//);
@@ -69,7 +68,7 @@ test('source recipe notes follow the kit identity and preserve the recipe text',
     assert.ok(doc.startsWith('# Button\n\nA button.\n\n::: installation\n'));
     assert.ok(doc.includes('(https://example.github.io/kit/?recipe=button#recipes)'));
     assert.ok(doc.includes('(../INSTALL.md#choosing-a-revision)'));
-    assert.ok(doc.includes('`vendor/bin/uxor component button --format=json`'));
+    assert.ok(!doc.includes('vendor/bin/uxor'));
     k.write(path, doc.replace('?recipe=button', '?recipe=old-name'));
     const stale = k.run('--check');
     assert.equal(stale.status, 1);
@@ -156,13 +155,4 @@ test('the website category index preserves the catalog’s group and recipe orde
     const stale = k.run('--check');
     assert.equal(stale.status, 1);
     assert.match(stale.stderr, /website\/resources\/recipe-categories\.json is stale/);
-});
-
-test('website category assignments match those published by the Composer package', () => {
-    const categories = JSON.parse(readFileSync(join(root, 'website/resources/recipe-categories.json'), 'utf8'));
-    const { components } = JSON.parse(readFileSync(join(root, 'packages/uxor/resources/uxor/index.json'), 'utf8'));
-    const expected = Object.fromEntries(Object.entries(components).map(([name, recipe]) => [name, recipe.category]));
-    const names = categories.flatMap(({ title, recipes }) => recipes.map((name) => [name, title]));
-    assert.equal(names.length, Object.keys(expected).length);
-    assert.deepEqual(Object.fromEntries(names), expected);
 });

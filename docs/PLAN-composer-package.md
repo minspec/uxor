@@ -1,13 +1,15 @@
 ---
-status: open
+status: abandoned
 recipes: none
 ---
 
 # Plan: the Composer package `xormania/uxor`
 
-This plan records the package's original design. Use the [package guide](../packages/uxor/README.md) for the
-CLI, installed skills and supported setup in this checkout. The [consumer checks](../packages/uxor/dev/README.md#checks)
-cover the current installation and upgrade paths. [Deferred work](#deferred-and-why) records the remaining decisions.
+_Superseded: the monorepo layout recorded in this plan was later split into standalone repositories
+(`xormania/uxor` companion and `xormania/symfony-dev`) so this repository ships only the Symfony UX Toolkit kit._
+
+This historical plan records the earlier monorepo package design. [Deferred work](#deferred-and-why) records the
+decisions considered at the time.
 
 _2026-10-18. Selected by the owner on 2026-10-16: UXor is one project in one repository; the agent guidance and
 development tools kept until now in a companion Composer package (`xormania/uxorscient`) move into this repository,

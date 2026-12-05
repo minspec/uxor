@@ -10,7 +10,7 @@ const ROOT_DOCS = new Set([
     'AGENTS.md', 'CHANGELOG.md', 'CONTRIBUTING.md', 'FOR-AGENTS.md', 'INSTALL.md', 'README.md', 'SECURITY.md', 'llms.txt',
 ]);
 const CONTROL_FILES = new Set(['.gitattributes', '.gitignore', '.gitmodules', '.ignore']);
-const DOC_SCRIPTS = ['docs:check', 'docs:generate'];
+const SKILL_LINK = /^\.claude\/skills\/(contributing-[a-z0-9-]+)$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function git(args, dir) {
@@ -19,10 +19,17 @@ function git(args, dir) {
     return result.stdout;
 }
 
+function trustedSkillLink(dir, blob, path) {
+    const match = SKILL_LINK.exec(path);
+    return Boolean(match) && git(['cat-file', 'blob', blob], dir) === `../../.agents/skills/${match[1]}`;
+}
+
 function regularTree(dir, sha) {
     return new Map(git(['ls-tree', '-r', '-z', '--full-tree', sha], dir).split('\0').filter(Boolean).map((entry) => {
         const [, mode, blob, path] = /^(\d+) (?:blob|commit) ([a-f0-9]+)\t([\s\S]+)$/.exec(entry) ?? [];
-        if (!['100644', '100755'].includes(mode) || path.includes('\uFFFD')) throw new Error('a release tree has a non-regular or unreadable entry');
+        if ((!['100644', '100755'].includes(mode) && !(mode === '120000' && trustedSkillLink(dir, blob, path))) || path.includes('\uFFFD')) {
+            throw new Error('a release tree has a non-regular or unreadable entry');
+        }
         return [path, `${mode} ${blob}`];
     }));
 }
@@ -32,21 +39,7 @@ function documentationPath(path) {
     if (ROOT_DOCS.has(path) || TOOL_INPUTS.has(path)) return true;
     // A top-level manifest changes recipe discovery even under a directory that normally only holds documentation.
     if (path === 'website/manifest.json' || path === 'docs/manifest.json') return false;
-    if (path.startsWith('website/') || path.startsWith('docs/')) return true;
-    // The browser fixtures import the recorder from this otherwise independent package.
-    return path.startsWith('packages/uxor/')
-        && path !== 'packages/uxor/resources/browser'
-        && !path.startsWith('packages/uxor/resources/browser/');
-}
-
-function withoutDocScripts(dir, sha) {
-    const json = JSON.parse(git(['show', `${sha}:composer.json`], dir));
-    if (!json || Array.isArray(json) || typeof json !== 'object') throw new Error('invalid root Composer manifest');
-    if (json.scripts === undefined) return JSON.stringify(json);
-    if (!json.scripts || Array.isArray(json.scripts) || typeof json.scripts !== 'object') throw new Error('invalid Composer scripts');
-    for (const script of DOC_SCRIPTS) delete json.scripts[script];
-    if (Object.keys(json.scripts).length === 0) delete json.scripts;
-    return JSON.stringify(json);
+    return path.startsWith('website/') || path.startsWith('docs/');
 }
 
 // Compare trusted immutable trees. Unknown new inputs and lookup failures require a fresh run.
@@ -58,7 +51,6 @@ export function runtimeChanges(dir, prior, current) {
     return [...new Set([...before.keys(), ...after.keys()])].filter((path) => {
         if (before.get(path) === after.get(path)) return false;
         if (before.has(path) && after.has(path) && before.get(path).slice(0, 6) !== after.get(path).slice(0, 6)) return true;
-        if (path === 'composer.json') return withoutDocScripts(dir, prior) !== withoutDocScripts(dir, current);
         return !documentationPath(path);
     });
 }

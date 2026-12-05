@@ -5,7 +5,7 @@
 //   inventory's matrix (its first column, `sidebar, navbar` naming two);
 // - a test the inventory names does not exist: a spec named in a matrix cell or anywhere as `lab.<name>`
 //   (`tests/e2e/<name>.spec.ts`), `recipe:<name>` (a spec in `<name>/tests/`), `shot:<recipe>` (a recipe), a PHPUnit
-//   class (`FooTest`, `FooTest::testBar`, in `demo/tests/` or `website/tests/`), a spec, test file, `tools/` script or consumer check path. Struck text
+//   class (`FooTest`, `FooTest::testBar`, in `demo/tests/` or `website/tests/`), a spec, test file, or `tools/` script. Struck text
 //   (`~~…~~`) is history and is not read;
 // - a test the inventory does not name: every `tests/e2e/*.spec.ts` must be cited (as `tests/e2e/<name>.spec.ts`,
 //   `` `<name>` ``, a `lab.<name>` anywhere, a matrix cell, or a name in a table row's last cell, its tests column)
@@ -113,7 +113,7 @@ for (const [, test, method] of inventory.matchAll(/`([A-Z]\w*Test)(?:::(test\w+)
         errors.push(`docs/TEST-INVENTORY.md: ${test} has no ${method}()`);
     }
 }
-for (const [, path] of inventory.matchAll(/`([\w./-]+(?:\.spec\.ts|Test\.php)|tools\/[\w./-]+\.(?:mjs|sh)|packages\/uxor\/dev\/[\w./-]+\.(?:mjs|php|py|sh))`/g)) {
+for (const [, path] of inventory.matchAll(/`([\w./-]+(?:\.spec\.ts|Test\.php)|tools\/[\w./-]+\.(?:mjs|sh))`/g)) {
     if (!existsSync(join(root, path))) {
         errors.push(`docs/TEST-INVENTORY.md: ${path} does not exist`);
     }

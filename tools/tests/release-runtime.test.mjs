@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -25,14 +25,14 @@ function fixture(t) {
     return { dir, git, files };
 }
 
-const manifest = { require: { php: '>=8.4' }, scripts: { test: 'vendor/bin/phpunit' } };
-const docManifest = { ...manifest, scripts: { ...manifest.scripts, 'docs:check': 'node tools/llms-txt.mjs --check', 'docs:generate': 'node tools/llms-txt.mjs' } };
-
-test('standalone website, package references, and a scripts-only Composer edit leave release runtime inputs unchanged', (t) => {
-    const { dir, files } = fixture(t);
-    const before = files({ 'composer.json': JSON.stringify(manifest) });
+test('standalone website, docs and trusted contributor skill symlinks leave release runtime inputs unchanged', (t) => {
+    const { dir, files, git } = fixture(t);
+    files({ '.agents/skills/contributing-commit/SKILL.md': '# Commit skill\n' });
+    mkdirSync(join(dir, '.claude/skills'), { recursive: true });
+    symlinkSync('../../.agents/skills/contributing-commit', join(dir, '.claude/skills/contributing-commit'));
+    git(['add', '--all']);
+    const before = git(['write-tree']);
     const after = files({
-        'composer.json': JSON.stringify(docManifest, null, 2),
         'CONTRIBUTING.md': 'Release contributor guidance',
         'FOR-AGENTS.md': 'Agent guidance',
         'README.md': 'Installation links',
@@ -43,17 +43,15 @@ test('standalone website, package references, and a scripts-only Composer edit l
         'tools/llms-txt.mjs': 'Guide generator',
         'tools/tests/llms-txt.test.mjs': 'Guide generator test',
         'website/src/GuideDocs.php': 'Guide builder',
-        'packages/uxor/resources/guides.json': 'Guide index',
-        'packages/uxor/resources/uxor/docs/README.md': 'Bundled documentation',
+        'website/resources/guides.json': 'Guide index',
     });
     assert.deepEqual(runtimeChanges(dir, before, after), []);
 });
 
-test('runtime, discovery, checkout controls and other Composer changes remain release inputs', (t) => {
-    const { dir, files } = fixture(t);
-    const before = files({ 'composer.json': JSON.stringify(docManifest) });
+test('runtime, discovery, checkout controls and untrusted symlinks remain release inputs or fail closed', (t) => {
+    const { dir, files, git } = fixture(t);
+    const before = files({ 'manifest.json': '{}' });
     const changes = {
-        'composer.json': JSON.stringify({ ...docManifest, require: { php: '>=8.5' } }),
         'alert/assets/controllers/alert_controller.js': 'shipped JavaScript',
         'alert/manifest.json': 'recipe manifest',
         'alert/templates/components/Alert.html.twig': 'rendered template',
@@ -64,8 +62,6 @@ test('runtime, discovery, checkout controls and other Composer changes remain re
         'kit.css': 'kit CSS',
         'kit.js': 'kit JavaScript',
         'manifest.json': 'kit manifest',
-        'packages/uxor/resources/browser/Dockerfile': 'recorder runtime',
-        'packages/uxor/.gitattributes': 'checkout control',
         'tests/e2e/release.long-session.spec.ts': 'release test',
         'tools/ci/release-runtime.mjs': 'qualification policy',
         'tools/kit/KitReader.php': 'kit discovery',
@@ -77,11 +73,11 @@ test('runtime, discovery, checkout controls and other Composer changes remain re
     };
     const after = files(changes);
     assert.deepEqual(runtimeChanges(dir, before, after).sort(), Object.keys(changes).sort());
-    const script = files({ 'composer.json': JSON.stringify({ ...docManifest, scripts: { ...docManifest.scripts, test: 'other tests' } }) });
-    assert.deepEqual(runtimeChanges(dir, after, script), ['composer.json']);
-    const invalid = files({ 'composer.json': 'null' });
-    assert.throws(() => runtimeChanges(dir, script, invalid), /invalid root Composer manifest/);
-    assert.throws(() => runtimeChanges(dir, 'f'.repeat(40), invalid), /ls-tree failed/);
+    symlinkSync('manifest.json', join(dir, 'escape-link'));
+    git(['add', '--all']);
+    const linked = git(['write-tree']);
+    assert.throws(() => runtimeChanges(dir, after, linked), /non-regular or unreadable entry/);
+    assert.throws(() => runtimeChanges(dir, 'f'.repeat(40), after), /ls-tree failed/);
 });
 
 test('a release merge can use push evidence only when it tests exactly its head tree', (t) => {

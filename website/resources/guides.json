@@ -1,0 +1,20 @@
+{
+    "install": {
+        "section": "UXor Symfony UX Toolkit",
+        "file": "INSTALL.md",
+        "title": "Set up the toolkit",
+        "description": "Prepare Twig, Stimulus, AssetMapper and Tailwind for a Symfony UX Toolkit installation."
+    },
+    "guide": {
+        "section": "UXor Symfony UX Toolkit",
+        "file": "docs/GUIDE.md",
+        "title": "Use and update recipes",
+        "description": "Install recipes, adapt the files in your application, and use them with Turbo and Live Components."
+    },
+    "application-testing": {
+        "section": "UXor Symfony UX Toolkit",
+        "file": "docs/APPLICATION-TESTING.md",
+        "title": "Test a recipe in your application",
+        "description": "Verify installation, exercise a user journey and record what passed in your Symfony application."
+    }
+}

@@ -27,7 +27,7 @@ Follow `AGENTS.md` and the authorized task. This skill gives the order; each ste
 7. Run the website's tests as the opening of [docs/TESTING.md](../../../docs/TESTING.md#testing-patterns) describes.
 8. Run the PHP tests as [*PHP tests (PHPUnit)*](../../../docs/TESTING.md#php-tests-phpunit) describes.
 9. Checks that read the committed tree (`tools/tests/verification-docs.test.mjs`, `git archive HEAD` entry-page link
-   checks, and the archive and package checks in *Checks*) need a commit first; re-run `node --test 'tools/tests/*.test.mjs'`
+   checks) need a commit first; re-run `node --test 'tools/tests/*.test.mjs'`
    after committing any new file or README/INSTALL link change.
 10. Read a failure with [*Every test*](../../../docs/TESTING.md#every-test-fail-on-what-the-user-would-not-see) and
     [*Browser request profiles*](../../../docs/TESTING.md#browser-request-profiles). A test that passes only on its

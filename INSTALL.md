@@ -1,9 +1,8 @@
 # Set up the toolkit directly
 
-Use this guide to set up Symfony UX Toolkit, assets and the theme in your application. If you're getting
-started with UXor, follow the recommended [Composer package guide](packages/uxor/README.md). It includes
-this kit setup and takes you through rendering your first component. Experienced teams can also use
-these steps directly for a kit-only installation.
+Use this guide to set up Symfony UX Toolkit, assets and the theme in your application. For offline
+recipe search, Mate skills and component wiring checks alongside the kit, you can also install the
+optional `xormania/uxor` Composer companion package (`composer require --dev xormania/uxor`).
 
 ## Requirements
 
@@ -58,7 +57,7 @@ See [Choosing a revision](#choosing-a-revision) for a new installation, an updat
 /* @import './theme.css'; */
 ```
 
-2. Choose a recipe from [the toolkit catalog](packages/uxor/resources/uxor/docs/docs/RECIPES.md). After installing it, run
+2. Choose a recipe from [the toolkit catalog](https://github.com/xormania/uxor/blob/main/docs/RECIPES.md). After installing it, run
    the `composer require` and `importmap:require` commands that Toolkit prints for its dependencies.
 
 ```
@@ -88,10 +87,10 @@ The application owns and may customize installed recipe files. Read the recipe's
 points and security contracts. Before reinstalling with `--force`, preserve local changes using the application's
 normal workflow; review the resulting diff and reconcile customizations.
 
-The optional [Composer development package](packages/uxor/README.md) supplies tools, documentation and
-package-managed consumer guidance. Integrate it while preserving the application's own instructions. For kit-only use,
-adapt the [optional project snippet](packages/uxor/resources/uxor/docs/docs/PROJECT-AGENTS-SNIPPET.md)
+The optional `xormania/uxor` Composer companion package supplies offline references, Mate tools and
+skills, and static wiring diagnostics. Integrate it while preserving the application's own instructions.
+For kit-only use, adapt the [optional project snippet](https://github.com/xormania/uxor/blob/main/docs/PROJECT-AGENTS-SNIPPET.md)
 if you want to keep UXor guidance alongside your application's existing instructions.
 
 Verify the installed components in their application context using
-[application testing](packages/uxor/resources/uxor/docs/docs/APPLICATION-TESTING.md).
+[application testing](https://github.com/xormania/uxor/blob/main/docs/APPLICATION-TESTING.md).

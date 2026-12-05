@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const read = (path) => readFileSync(join(root, path), 'utf8');
-const COMPILERS = ['demo/config/packages/symfonycasts_tailwind.yaml', 'packages/uxor/dev/app/config/packages/symfonycasts_tailwind.yaml'];
+const COMPILERS = ['demo/config/packages/symfonycasts_tailwind.yaml'];
 
 const npmVersion = (() => {
     const tailwind = JSON.parse(read('package-lock.json')).packages?.['node_modules/tailwindcss'];

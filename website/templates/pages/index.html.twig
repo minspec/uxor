@@ -1,8 +1,8 @@
 {% extends 'base.html.twig' %}
 
-{% set page_title = kit.manifest.name ~ ' — Symfony UX Toolkit & Composer Dev Package' %}
+{% set page_title = kit.manifest.name ~ ' — Symfony UX Toolkit' %}
 {% set description = home_description %}
-{% set hero_lead = 'The Composer Dev Package installs Symfony UX Toolkit and UXor’s agent tools together. Use Mate to find recipes, check a served page with headless Chromium, and install Twig components, layouts and a form theme in your application.' %}
+{% set hero_lead = 'A Symfony UX Toolkit of accessible Twig components, page layouts, Tailwind CSS v4 themes and Stimulus controllers copied directly into your application.' %}
 
 {% block head_extra %}
     <link rel="alternate" type="application/json" href="{{ base_path }}/recipes.json" title="{{ kit.manifest.name }} recipe catalog">
@@ -15,7 +15,7 @@
             <h1 id="kit-heading">{{ kit.manifest.name }}</h1>
             <p class="hero-lead">{{ hero_lead }}</p>
             <div class="actions">
-                <a href="{{ path('app_guide', {name: 'composer'}) }}" class="action">Get started with Composer</a>
+                <a href="{{ path('app_guide', {name: 'install'}) }}" class="action">Get started</a>
                 <a href="#recipes" class="action secondary">Browse the recipes</a>
                 <a href="{{ demo_site }}" class="action secondary">Open the demo app</a>
             </div>

@@ -923,7 +923,7 @@ recipes' `src/` directories in its own step, where no earlier step can change th
 locally, from the repository root:
 
 ```sh
-{ git ls-files -z '*.php' ':(exclude)website/**'; git ls-files -z demo/bin/console demo/bin/phpunit packages/uxor/bin/uxor packages/uxor/dev/app/bin/console tools/sync-demo; } | xargs -0 -n1 php -l -f
+{ git ls-files -z '*.php' ':(exclude)website/**'; git ls-files -z demo/bin/console demo/bin/phpunit tools/sync-demo; } | xargs -0 -n1 php -l -f
 (
     cd demo
     dirs=(templates)
@@ -1044,13 +1044,13 @@ npm run test:e2e:diagnostics -- tests/e2e/smoke.spec.ts -g 'the index lists ever
 ```
 
 Each test writes `browser-diagnostics.json` beside `trace.zip` under `playwright-results/diagnostics/`, even on a pass.
-Read a test's artifact with the UXor Composer CLI from the repository root:
+Inspect the JSON directly (or with `jq`) to see profiled HTTP responses, failed requests and uncaught page errors:
 
 ```bash
-php packages/uxor/bin/uxor browser-diagnostics playwright-results/diagnostics/<test-result>/browser-diagnostics.json --format=json
+jq '.' playwright-results/diagnostics/<test-result>/browser-diagnostics.json
 ```
 
-The result lists profiled HTTP responses, failed requests and uncaught page errors. `requestId` links a failed request
+`requestId` links a failed request
 to its response when the browser received headers before the failure. Pick the exact token for the request you want.
 The same URL can appear in both a frame request and a history restoration. Read the profile in `demo/` after the run:
 
@@ -1070,8 +1070,7 @@ An empty response list can mean the server has collection disabled or the browse
 The `dropped` counts identify entries omitted from noisy captures. Use the Playwright trace for the action timeline.
 Use normal test runs to measure timings, since collecting profiles changes server work.
 
-The Composer package ships the same Playwright fixture and provides `uxor_browser_diagnostics` in Mate.
-See the [package operations guide](../packages/uxor/OPERATIONS.md#browser-diagnostics) for application setup.
+Consuming applications that want the same Playwright fixture and Mate tool can install `xormania/symfony-dev`.
 
 ## Hostile values in markup
 
@@ -1245,60 +1244,10 @@ Here: [`fresh-install.sh`](../tools/tests/fresh-install.sh), [`docker-install.sh
 their shared steps [`install-scenario.sh`](../tools/tests/install-scenario.sh),
 [`check-fresh-app.sh`](../tools/tests/check-fresh-app.sh).
 
-## The Composer package
-
-This section checks the package being developed in the UXor checkout. The demo and the independent application
-fixture have separate roots and dependencies; neither supplies the configuration of an outside application using
-the released package. For that application, use [application testing](APPLICATION-TESTING.md) and the
-[installed package's operations](../packages/uxor/OPERATIONS.md).
-
-**Catches:** a `composer.json` that points at a moved path, a file the package needs left out of the archive or a
-development file let into it, an operation or Mate tool that reads outside its bounds, a tampered bundled reference,
-a CLI that no longer starts.
-
-From the repository root, run `composer install`, then `composer test` for the package suite under
-`packages/uxor/tests/`. It covers CLI and Mate operations, application wiring, development tooling and the
-generated references. `ReferenceBundleTest` exercises the generators on temporary source trees and checks
-that a stale output is reported without modifying it. After editing a guide, configuration default or catalog,
-run `composer docs:generate`, then `composer docs:check`. These commands refresh and verify the command and
-configuration references, website categories and discovery files, and the package's offline bundle. `packages/uxor/tools/check-package.py` builds the archive both installs receive with
-`git archive HEAD` (what GitHub serves; committed files only) and checks it against its own lists, independent of
-`.gitattributes`: the archive holds the files the script lists and every path `composer.json` declares, and nothing
-else: no development file, nothing outside the kit's root files, its recipes and the package's entries. The lists are
-the oracle for the export rules. CI's *Quick checks* runs archive verification and
-`php packages/uxor/tools/generate-reference.php --check`. The generator compares the bundled references byte for
-byte and checks the Composer install block against the package configuration. *Package* checks the command
-reference against the registered CLI and runs `python3 packages/uxor/tools/validate-composer.py`. This runs strict
-Composer validation and accepts the exact-version advisories for the release-matched Mago SDK and Symfony wiring.
-The job also exercises `php packages/uxor/bin/uxor list` and `catalog`.
-
-The package is also tested from the side of an application that uses it, in `packages/uxor/dev/`
-([its README](../packages/uxor/dev/README.md)). `check-package.py --consumer` installs the same archive as a Composer
-dependency in a copy of the independent consumer (`packages/uxor/dev/app`): Mate's initialization and discovery, the
-package's tools, references and skills, a repeated initialization, an update to a newer archive that keeps the
-consumer's own instructions and a custom component, then a production render without development dependencies. The
-Python tests in `packages/uxor/dev/tests/` check the development runner and the Mago and Serena providers without a
-real Docker engine: that the repository, package and application roots agree, and that a stale build or a failed
-health check is never reported as ready. *Package* runs both. The [fixture checks](../packages/uxor/dev/README.md#checks) describe the locked
-Chromium journey and production `/customers` check with recipes installed from the tested revision, and record
-which checks run in CI.
-[*Development images*](../.github/workflows/development-images.yml) checks the consumer's Docker stack on matching
-pushes and manual runs.
-
-**Catches, too:** a doc, recipe README or manifest changed without regenerating the references the package ships. The
-references record no commit, which a file cannot name for the commit that holds it: their `index.json` records the
-SHA-256 of each input and of all of them (`source.inputs_sha256`, `sha256sum`'s lines for the sorted input paths,
-hashed again), and the ref their repository links use (`source.ref`, the latest version heading in `CHANGELOG.md`
-unless `--ref` explicitly selects another ref).
-
-Here: [`packages/uxor/tests/`](../packages/uxor/tests/),
-[`check-package.py`](../packages/uxor/tools/check-package.py),
-[`phpunit.xml.dist`](../packages/uxor/phpunit.xml.dist), [`packages/uxor/dev/`](../packages/uxor/dev/).
-
 ## Repository security policy
 
-These controls govern contributions and publication to UXor. Applications using the kit or the Composer helper
-retain their own repository policies; the product's component-security and tool-execution contracts still apply.
+These controls govern contributions and publication to UXor. Applications using the kit retain their own
+repository policies; the product's component-security contracts still apply.
 
 **Catches:** a mutable external Action, privileged pull-request workflow, broad workflow permission, remote shell pipe,
 new executable rendering sink, tracked dependency or build output, stale supported-version table, or removal of the
@@ -1324,21 +1273,17 @@ The dependency-advisory workflow (`.github/workflows/audit.yml`) checks each npm
 | Project | Lockfile or importmap |
 |---|---|
 | Repository browser tests | `package-lock.json` |
-| Consumer browser checks | `packages/uxor/dev/package-lock.json` |
-| Package and its development tools | `composer.lock` |
+| Website | `website/composer.lock` |
 | Demo | `demo/composer.lock` |
-| Consumer harness | `packages/uxor/dev/app/composer.lock` |
 | CI PHPStan and its extensions | `tools/ci/phpstan/composer.lock` |
 | Demo's browser packages | `demo/importmap.php` |
-| Consumer harness's browser packages | `packages/uxor/dev/app/importmap.php` |
 
 It runs weekly on `dev` (started by the scheduled workflow on `main`), by hand on the selected branch, and on pull
 requests that change an audited manifest, lockfile or the workflow. On a pull request only the affected project's
 audit runs; a workflow change runs them all. The lockfile audits read the lockfiles without installing
 dependencies or executing project scripts; the importmap audits install dependencies but run no scripts. Each project reports its own result; captured failures have separate advisory-diagnostic
 artifacts, and one failed audit does not cancel the others. Dependabot proposes weekly updates for each audited lockfile
-against `dev`. The repository's Playwright version follows its pinned Docker browser image and is updated manually;
-the consumer browser checks install Chromium for their own Playwright version.
+against `dev`. The repository's Playwright version follows its pinned Docker browser image and is updated manually.
 `tools/tests/dependency-audit.test.mjs` checks the tracked-lockfile coverage and exercises the actual change-selection
 and audit shell steps with local fixtures.
 

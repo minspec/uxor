@@ -7,13 +7,11 @@
 # the default maintainers even when component ownership is delegated above.
 /.agents/ @xormania
 /.claude/ @xormania
-/.codex/ @xormania
 /.github/ @xormania
-/.mcp.json @xormania
 /AGENTS.md @xormania
 /SECURITY.md @xormania
-/packages/uxor/bin/uxor-mago @xormania
-/tools/mago @xormania
+/tools/ci-changes.sh @xormania
+/tools/ci/lane-evidence.mjs @xormania
 /tools/security-policy.mjs @xormania
 /tools/security-sinks.json @xormania
 /tools/tests/security-policy.test.mjs @xormania

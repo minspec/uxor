@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     {% set description = description ?? kit.manifest.description %}
     {% set og_type = og_type ?? 'website' %}
-    {% set og_image_alt = kit.manifest.name ~ ' — Symfony UX Toolkit and Composer Dev Package' %}
+    {% set og_image_alt = kit.manifest.name ~ ' — Symfony UX Toolkit' %}
     <title>{{ page_title }}</title>
     <meta name="description" content="{{ description }}">
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -51,8 +51,8 @@
     <nav class="wrap main-nav" aria-label="Main">
         <a class="brand" href="{{ path('app_index') }}"><img src="{{ asset('logo.jpg') }}" width="28" height="28" alt="" decoding="async"><span>{{ kit.manifest.name }}</span></a>
         <div class="product-nav">
-            <a href="{{ path('app_guide', {name: 'composer'}) }}"{% if name|default('') == 'composer' %} aria-current="page"{% endif %}>Composer Dev Package</a>
-            <a href="{{ path('app_guide', {name: 'guide'}) }}"{% if name|default('') == 'guide' %} aria-current="page"{% endif %}>UXor Symfony UX Toolkit</a>
+            <a href="{{ path('app_guide', {name: 'install'}) }}"{% if name|default('') == 'install' %} aria-current="page"{% endif %}>Install</a>
+            <a href="{{ path('app_guide', {name: 'guide'}) }}"{% if name|default('') == 'guide' %} aria-current="page"{% endif %}>Guide</a>
         </div>
         <div class="site-nav">
             <a href="{{ path('app_index') }}#guides">Guides</a>

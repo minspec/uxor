@@ -52,11 +52,11 @@ abstract class WebsiteTestCase extends TestCase
         $categories = json_decode($fs->readFile($repository.$catalogPath), true, flags: JSON_THROW_ON_ERROR);
         $categories[] = ['title' => 'Test fixtures', 'recipes' => ['duplicate-snippets']];
         $fs->dumpFile($root.$catalogPath, json_encode($categories, JSON_THROW_ON_ERROR));
-        $fs->dumpFile($root.'/packages/uxor/resources/guides.json', json_encode(self::GUIDES, JSON_THROW_ON_ERROR));
+        $fs->dumpFile($root.'/website/resources/guides.json', json_encode(self::GUIDES, JSON_THROW_ON_ERROR));
         $fs->dumpFile($root.'/FOR-AGENTS.md', "# Agent onboarding\n");
         $fs->dumpFile($root.'/docs/APPLICATION-TESTING.md', "# Application testing\n");
         $fs->dumpFile($root.'/docs/COMPOSER-CONFIGURATION.md', "# Configuration\n");
-        $fs->dumpFile($root.'/handbook/nested/start.md', "# First steps\n\nRead [Details](detail.md#local-tools) and [Install](../../INSTALL.md).\n\n[Offline install guide](../../packages/uxor/resources/uxor/docs/INSTALL.md).\n");
+        $fs->dumpFile($root.'/handbook/nested/start.md', "# First steps\n\nRead [Details](detail.md#local-tools) and [Install](../../INSTALL.md).\n");
         $fs->dumpFile($root.'/handbook/nested/detail.md', "# Further reading\n\n## Local tools\n\nSee [First steps](start.md).\n\n## *Repeated* heading\n\n### Short example\n\n```md\n## A code sample\n```\n\n## Repeated heading\n");
         // A frozen release index predates the new guides. The current site's index must still include them.
         $raw = 'https://raw.githubusercontent.com/xormania/uxor/0.3.0/';

@@ -82,11 +82,7 @@ final class DocMarkup
             return null;
         }
 
-        $path = self::repositoryPath($dir, $target);
-        // The Composer guides link to offline copies. The gallery renders or links the originals at its release.
-        $bundle = 'packages/uxor/resources/uxor/docs/';
-
-        return str_starts_with($path, $bundle) ? substr($path, \strlen($bundle)) : $path;
+        return self::repositoryPath($dir, $target);
     }
 
     /**

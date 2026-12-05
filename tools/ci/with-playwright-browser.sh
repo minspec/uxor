@@ -8,27 +8,15 @@ case "${1:-}" in
         suite="$root"
         image=$(node "$root/tools/playwright-image.mjs")
         ;;
-    consumer)
-        suite="$root/packages/uxor/dev"
-        # Use the same base image as the shipped browser provider, checked
-        # against the independent consumer lock.
-        read -r instruction image rest < "$root/packages/uxor/resources/browser/Dockerfile"
-        version=$(node -p 'require(process.argv[1]).packages["node_modules/@playwright/test"].version' "$suite/package-lock.json")
-        prefix="mcr.microsoft.com/playwright:v$version-noble@sha256:"
-        if [[ "$instruction" != FROM || -n "$rest" || "$image" != "$prefix"* || ! "${image#"$prefix"}" =~ ^[0-9a-f]{64}$ ]]; then
-            echo "The browser provider base image must pin Playwright $version, as locked by the consumer." >&2
-            exit 1
-        fi
-        ;;
     *)
-        echo 'Usage: with-playwright-browser.sh {website|consumer} (--pull | command [arguments...])' >&2
+        echo 'Usage: with-playwright-browser.sh website (--pull | command [arguments...])' >&2
         exit 2
         ;;
 esac
 shift
 if [ "${1:-}" = --pull ]; then
     if [ "$#" -ne 1 ]; then
-        echo 'Usage: with-playwright-browser.sh {website|consumer} (--pull | command [arguments...])' >&2
+        echo 'Usage: with-playwright-browser.sh website (--pull | command [arguments...])' >&2
         exit 2
     fi
     exec docker pull "$image"

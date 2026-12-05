@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
-test('the test inventory diagnoses a missing consumer browser or runtime check', (t) => {
+test('the test inventory diagnoses a missing cited tool script', (t) => {
     const scratch = mkdtempSync(join(tmpdir(), 'uxor-inventory-test-'));
     t.after(() => rmSync(scratch, { recursive: true, force: true }));
     const checkout = join(scratch, 'checkout');
@@ -28,13 +28,13 @@ test('the test inventory diagnoses a missing consumer browser or runtime check',
     const baseline = verify();
     assert.equal(baseline.status, 0, baseline.stderr);
     const checks = [
-        'packages/uxor/dev/e2e/customer-workflow.spec.mjs',
-        'packages/uxor/dev/check-workflow-runtime.php',
+        'tools/security-policy.mjs',
+        'tools/tests/ci-changes.sh',
     ];
     for (const path of checks) rmSync(join(checkout, path));
 
     const absent = verify();
-    assert.notEqual(absent.status, 0, 'inventory verification rejects missing consumer checks');
+    assert.notEqual(absent.status, 0, 'inventory verification rejects missing cited scripts');
     for (const path of checks) {
         assert.ok(absent.stderr.includes(path), `the diagnostic names ${path}:\n${absent.stderr}`);
     }
@@ -80,32 +80,18 @@ test('the kit archive contains the relative inline link and image targets of its
     assert.deepEqual(broken, [], 'relative links and images work when browsing the distribution archive');
 });
 
-test('top-level README security claims stay aligned with layouts CSP nonces, trusted input and versioned bundle links', () => {
+test('top-level README security claims stay aligned with layouts CSP nonces and trusted input', () => {
     const baseLayout = readFileSync(join(root, 'layouts/templates/layouts/base.html.twig'), 'utf8');
     const hasInlineLayoutScript = /<script\b/.test(baseLayout) || /importmap\s*\(/.test(baseLayout);
     assert.ok(hasInlineLayoutScript, 'layouts/base.html.twig still carries the inline theme/importmap scripts');
 
-    for (const rel of ['README.md', 'packages/uxor/resources/uxor/docs/README.md']) {
-        const text = readFileSync(join(root, rel), 'utf8');
-        assert.doesNotMatch(
-            text,
-            /(?<!component )recipes emit (?:zero|no) inline scripts/i,
-            `${rel} must scope inline-script claims to component recipes rather than all recipes`,
-        );
-        assert.match(text, /csp_script_nonce/, `${rel} must disclose layouts CSP nonce setup`);
-        assert.match(text, /layouts\/README\.md#content-security-policy/, `${rel} must link to the layouts CSP contract`);
-        assert.match(text, /trusted input/i, `${rel} must disclose the trusted-input boundary for props and attribute names`);
-    }
-
-    const bundledReadme = readFileSync(join(root, 'packages/uxor/resources/uxor/docs/README.md'), 'utf8');
+    const text = readFileSync(join(root, 'README.md'), 'utf8');
     assert.doesNotMatch(
-        bundledReadme,
-        /https:\/\/xormania\.github\.io\/uxor\/(?:llms(?:-full)?\.txt|recipes\.json)\b/i,
-        'bundled README must not link agents to unversioned live-site endpoints',
+        text,
+        /(?<!component )recipes emit (?:zero|no) inline scripts/i,
+        'README.md must scope inline-script claims to component recipes rather than all recipes',
     );
-    assert.doesNotMatch(
-        bundledReadme,
-        /https:\/\/github\.com\/xormania\/uxor\/(?:blob|tree)\/(?:main|master|dev|HEAD)\//,
-        'bundled README must pin repository links to the release ref',
-    );
+    assert.match(text, /csp_script_nonce/, 'README.md must disclose layouts CSP nonce setup');
+    assert.match(text, /layouts\/README\.md#content-security-policy/, 'README.md must link to the layouts CSP contract');
+    assert.match(text, /trusted input/i, 'README.md must disclose the trusted-input boundary for props and attribute names');
 });

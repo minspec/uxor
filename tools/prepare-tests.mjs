@@ -115,7 +115,7 @@ export function cssSourcesDigest(entrypoint, root = repository) {
         for (const control of controls) paths.push(`${dir}/${control}`);
     }
     const recipeInputs = ['templates', 'assets', 'src', 'config', 'manifest.json', ...controls];
-    const examplesExcluded = new Set(['docs', 'node_modules', 'packages', 'tests', 'tools', 'vendor', 'website']);
+    const examplesExcluded = new Set(['docs', 'node_modules', 'tests', 'tools', 'vendor', 'website']);
     if (readsExamples) paths.push('kit.js');
     for (const entry of readdirSync(root, { withFileTypes: true })) {
         if (!entry.isDirectory()) continue;

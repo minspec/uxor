@@ -106,11 +106,10 @@ final class GuidePageTest extends WebsiteTestCase
         $start = self::page('composer/index.html');
         self::assertStringContainsString('href="/uxor/advanced/#local-tools"', $start);
         self::assertStringContainsString('id="local-tools"', self::page('advanced/index.html'));
-        self::assertStringContainsString('href="/uxor/install/">Offline install guide</a>', $start);
+        self::assertStringContainsString('href="/uxor/install/">Install</a>', $start);
         $portable = self::page('composer.md');
         self::assertStringContainsString('](advanced.md#local-tools)', $portable);
         self::assertStringContainsString('[Install](install.md)', $portable);
-        self::assertStringContainsString('[Offline install guide](install.md)', $portable);
         self::assertStringContainsString('](composer.md)', self::page('advanced.md'));
     }
 

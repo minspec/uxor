@@ -18,8 +18,8 @@ const NOW = '2026-11-16T12:00:00Z';
 // The workflows' own steps run the tool without --now, on the real clock: the evidence a test gives a step completed an
 // hour before the test runs, inside every lane's limit (the shortest is 24 hours) on any date.
 const anHourAgo = () => new Date(Date.now() - 3600000).toISOString().replace(/\.\d{3}Z$/, 'Z');
-const LANES = ['lint-kit', 'php', 'static-site', 'runtime-export', 'fresh-install', 'contrast', 'demo', 'workflows', 'package-docs', 'package', 'prod-image'];
-const REUSABLE = ['demo', 'engines', 'php', 'prod-image', 'fresh-install', 'lint-kit', 'package'];
+const LANES = ['lint-kit', 'php', 'static-site', 'runtime-export', 'fresh-install', 'contrast', 'demo', 'workflows', 'prod-image'];
+const REUSABLE = ['demo', 'engines', 'php', 'prod-image', 'fresh-install', 'lint-kit'];
 const LANES_ALL = [...LANES, 'engines'];
 const EXCLUDED = ['CHANGELOG.md', 'CONTRIBUTING.md', 'AGENTS.md', 'SECURITY.md', '.github/pull_request_template.md'];
 
@@ -196,19 +196,16 @@ test('administrative exclusions retain paths and modes, and every lane fingerpri
     const fx = scratch(t);
     const base = fingerprints(fx, fx.head());
     assert.deepEqual(Object.keys(base.lanes).sort(), [...REUSABLE].sort());
-    // each lane names what it ignores the content of; Package reads CHANGELOG.md's latest version for its references
+    // each lane names what it ignores the content of
     for (const lane of REUSABLE) {
-        assert.deepEqual(base.excluded[lane], lane === 'package' ? EXCLUDED.filter((f) => f !== 'CHANGELOG.md') : EXCLUDED, lane);
+        assert.deepEqual(base.excluded[lane], EXCLUDED, lane);
     }
     for (const fp of Object.values(base.lanes)) assert.match(fp, /^[0-9a-f]{64}$/);
     assert.equal(new Set(Object.values(base.lanes)).size, REUSABLE.length, 'each lane has its own fingerprint');
 
     assert.deepEqual(fingerprints(fx, fx.commit('AGENTS.md', 'edited AGENTS.md\n')).lanes, base.lanes, "AGENTS.md's content is no lane's input");
     const changelog = fingerprints(fx, fx.commit('CHANGELOG.md', 'edited CHANGELOG.md\n')).lanes;
-    for (const lane of REUSABLE) {
-        if (lane === 'package') assert.notEqual(changelog.package, base.lanes.package, "CHANGELOG.md's content is Package's input");
-        else assert.equal(changelog[lane], base.lanes[lane], `CHANGELOG.md's content is not ${lane}'s input`);
-    }
+    assert.deepEqual(changelog, base.lanes, "CHANGELOG.md's content is no lane's input");
     let previous = changelog;
     const changed = (what) => {
         const now = fingerprints(fx, fx.head()).lanes;
@@ -233,57 +230,55 @@ test('administrative exclusions retain paths and modes, and every lane fingerpri
     changed('a rename');
 });
 
-test('browser fingerprints omit package-only regular files but include shared files and unusual Git entries', (t) => {
+test('browser fingerprints omit website and repository-only regular files, allow trusted contributor skill links, and include shared files and unusual Git entries', (t) => {
     const fx = scratch(t);
     const browserLanes = ['demo', 'engines'];
+    // Trusted .claude/skills/contributing-* symlink into .agents/skills/ must NOT disable sparse-checkout filtering
+    fx.commit('.agents/skills/contributing-commit/SKILL.md', '# Commit skill\n');
+    mkdirSync(join(fx.repo, '.claude/skills'), { recursive: true });
+    symlinkSync('../../.agents/skills/contributing-commit', join(fx.repo, '.claude/skills/contributing-commit'));
+    fx.git('add', '.claude/skills/contributing-commit');
+    fx.git('commit', '-qm', 'add trusted contributor skill symlink');
     let previous = fingerprints(fx, fx.head()).lanes;
     const check = (what, browserInput) => {
         const current = fingerprints(fx, fx.head()).lanes;
         for (const lane of browserLanes) {
             assert.equal(current[lane] !== previous[lane], browserInput, `${what}: ${lane}`);
         }
-        assert.notEqual(current.package, previous.package, `${what}: Package must check the changed input`);
         previous = current;
     };
-    const consumer = 'packages/uxor/dev/lifecycle-tmux.py';
-    const shared = 'packages/uxor/resources/browser/diagnostics.mjs';
-    fx.commit('composer.json', '{}\n');
-    check('adding the package manifest at the repository root', false);
-    fx.commit('composer.lock', '{}\n');
-    check('adding the package lock at the repository root', false);
-    for (const path of ['packages/.gitattributes', 'packages/uxor/.gitattributes', 'packages/uxor/resources/.gitattributes']) {
-        fx.commit(path, '*.mjs text eol=lf\n');
-        check(`adding ${path} governing the shared recorder`, true);
-    }
-    fx.commit(consumer, 'first\n');
-    check('adding the consumer runner', false);
-    fx.commit(consumer, 'second\n');
-    check('editing the consumer runner', false);
-    fx.git('mv', consumer, 'packages/uxor/dev/test-runner.py');
-    fx.git('commit', '-qm', 'rename consumer runner');
-    check('renaming inside the consumer', false);
-    fx.commit('packages/uxor/dev/test-runner.py', null);
-    check('deleting the consumer runner', false);
+    const siteFile = 'website/templates/layout.html.twig';
+    const shared = 'tests/e2e/browser-diagnostics.mjs';
+    fx.commit(siteFile, 'first\n');
+    check('adding a website template', false);
+    fx.commit(siteFile, 'second\n');
+    check('editing a website template', false);
+    fx.git('mv', siteFile, 'website/templates/base.html.twig');
+    fx.git('commit', '-qm', 'rename website template');
+    check('renaming inside website/', false);
+    fx.commit('website/templates/base.html.twig', null);
+    check('deleting a website template', false);
     fx.commit(shared, 'recorder\n');
-    check('adding the shared recorder', true);
+    check('adding the browser recorder', true);
     fx.commit(shared, 'new recorder\n');
-    check('editing the shared recorder', true);
-    fx.git('mv', shared, consumer);
+    check('editing the browser recorder', true);
+    fx.git('mv', shared, siteFile);
     fx.git('commit', '-qm', 'move recorder out of browser inputs');
-    check('moving a shared file into the consumer', true);
-    fx.git('mv', consumer, shared);
+    check('moving a shared file into website/', true);
+    fx.git('mv', siteFile, shared);
     fx.git('commit', '-qm', 'move recorder back into browser inputs');
-    check('moving a consumer file into shared browser inputs', true);
-    symlinkSync('../../../kit.css', join(fx.repo, consumer));
-    fx.git('add', consumer);
-    fx.git('commit', '-qm', 'add a package symlink');
-    check('adding a package symlink', true);
-    fx.commit('README.md', 'edit with a symlink in the tree\n');
-    check('a tree with a link conservatively keeps all regular files', true);
-    const gitlink = 'packages/uxor/dev/submodule';
+    check('moving a website file into browser inputs', true);
+    mkdirSync(join(fx.repo, 'website'), { recursive: true });
+    symlinkSync('../kit.css', join(fx.repo, 'website/escape-link'));
+    fx.git('add', 'website/escape-link');
+    fx.git('commit', '-qm', 'add an untrusted symlink');
+    check('adding an untrusted symlink', true);
+    fx.commit('README.md', 'edit with an untrusted symlink in the tree\n');
+    check('a tree with an untrusted link conservatively keeps all regular files', true);
+    const gitlink = 'website/submodule';
     fx.git('update-index', '--add', '--cacheinfo', `160000,${fx.head()},${gitlink}`);
-    fx.git('commit', '-qm', 'add a package gitlink');
-    check('adding a package gitlink', true);
+    fx.git('commit', '-qm', 'add a gitlink');
+    check('adding a gitlink', true);
 });
 
 test('only browser lanes read the contents of Playwright specs in the suite and in a recipe', (t) => {
@@ -519,27 +514,23 @@ function enginesPlan(fx, routes = {}, { event = 'push', ref = 'refs/heads/featur
 
 const engineRoutes = (fx, sha, fp, options = {}) => routesFor('engines', fp, [marker(fx, { lane: 'engines', sha, fp, jobs: engineJobs(), artifactId: 9501, runId: 75, ...options })]);
 
-test('a stacked package change reuses eight green Chromium shards until a shared browser input changes', (t) => {
+test('a stacked website change reuses eight green Chromium shards until a shared browser input changes', (t) => {
     const fx = scratch(t);
     const sha = fx.commit('playwright.config.ts', '// inherited browser change\n');
     const pass = fingerprints(fx, sha).lanes;
-    const routes = {
-        ...producer(fx, sha, pass.demo, { jobs: demoJobs(500, 1, 8) }),
-        ...producer(fx, sha, pass.package, { lane: 'package', jobs: packageJobs(), artifactId: 9002, runId: 72 }),
-    };
+    const routes = producer(fx, sha, pass.demo, { jobs: demoJobs(500, 1, 8) });
     // A feature push compares with dev. Its inherited browser change still selects Demo.
-    const options = { lanes: ['demo', 'package'], shards: '8' };
-    fx.commit('packages/uxor/dev/tests/test_lifecycle_tmux.py', '# check consumer restart\n');
+    const options = { lanes: ['demo', 'static-site'], shards: '8' };
+    fx.commit('website/templates/pages/index.html.twig', '<h1>Home</h1>\n');
     const sameDemo = enginesPlan(fx, routes, options);
     assert.equal(sameDemo.outputs.demo, 'reuse', sameDemo.plan.lanes.demo.detail);
     assert.equal(sameDemo.plan.lanes.demo.evidence.head_sha, sha);
-    assert.equal(sameDemo.outputs.package, 'run', 'the package evidence belongs to the old consumer');
+    assert.equal(sameDemo.outputs['static-site'], 'run');
     assert.deepEqual(sameDemo.browserRows, []);
 
-    fx.commit('packages/uxor/resources/browser/diagnostics.mjs', '// changed shared recorder\n');
+    fx.commit('tests/e2e/browser-diagnostics.mjs', '// changed browser recorder\n');
     const changedDemo = enginesPlan(fx, routes, options);
     assert.equal(changedDemo.outputs.demo, 'run');
-    assert.equal(changedDemo.outputs.package, 'run');
     assert.deepEqual(changedDemo.browserRows.map(({ browser, shard, shards }) => `${browser} ${shard}/${shards}`),
         Array.from({ length: 8 }, (_, index) => `chromium ${index + 1}/8`));
 });
@@ -599,12 +590,12 @@ test('the engines lane runs when asked, on main, with every push, and on the dai
     assert.equal(main.outputs.engines, 'run', 'main runs fresh, evidence or not');
     assert.equal(main.plan.lanes.engines.reason, 'reuse_off');
     assert.equal(enginesPlan(fx, {}, { enginesOn: 'every-push' }).outputs.engines, 'run', 'the switch back: every push');
-    const daily = enginesPlan(fx, {}, { event: 'daily', lanes: ['fresh-install', 'package'], extra: 'engines=true\n' });
+    const daily = enginesPlan(fx, {}, { event: 'daily', lanes: ['fresh-install'], extra: 'engines=true\n' });
     assert.equal(daily.outputs.engines, 'run');
     assert.equal(daily.outputs.demo, 'skip');
     assert.deepEqual([...new Set(browsers(daily))], ['firefox', 'webkit']);
     assert.equal(daily.outputs.importmap, 'run', 'the engines need the importmap packages too');
-    const passed = enginesPlan(fx, engineRoutes(fx, fx.head(), fp.engines), { event: 'daily', lanes: ['fresh-install', 'package'], extra: 'engines=true\n' });
+    const passed = enginesPlan(fx, engineRoutes(fx, fx.head(), fp.engines), { event: 'daily', lanes: ['fresh-install'], extra: 'engines=true\n' });
     assert.equal(passed.outputs.engines, 'reuse', 'no change since the last all-browser pass: nothing to run');
     assert.equal(passed.outputs.browsers, 'skip');
     assert.deepEqual(passed.browserRows, []);
@@ -831,7 +822,7 @@ test('a failure that cannot be recorded fails the step loudly; a pass that canno
 
 // verdict ------------------------------------------------------------------------------------------------------------------
 
-function verdictFixture(t, { engines = lane('defer', 'f'.repeat(64)), event = 'push', packageDocs = lane('skip', null) } = {}) {
+function verdictFixture(t, { engines = lane('defer', 'f'.repeat(64)), event = 'push' } = {}) {
     const fx = scratch(t);
     const fp = fingerprints(fx, fx.head()).lanes.demo;
     const routes = producer(fx, fx.head(), fp);
@@ -841,13 +832,12 @@ function verdictFixture(t, { engines = lane('defer', 'f'.repeat(64)), event = 'p
         lanes.demo = { ...lane('reuse', fp), evidence };
         lanes.php = lane('run');
         lanes.contrast = lane('run', null, 'not_reusable');
-        lanes['package-docs'] = packageDocs;
     }
     lanes.engines = engines;
     const planFile = join(fx.dir, 'plan.json');
     writeFileSync(planFile, JSON.stringify({ schema: 1, repo: REPO, sha: fx.head(), ref: event === 'daily' ? 'refs/heads/dev' : 'refs/heads/feature', event, reuse: true, reuse_off: null, chromium_shards: 6, elapsed_ms: 1234, api_calls: 7, lanes }));
     const needs = (overrides) => {
-        const results = { changes: 'success', tools: 'success', importmap: 'success', 'lint-kit': 'skipped', php: 'success', 'static-site': 'skipped', 'runtime-export': 'skipped', 'fresh-install': 'skipped', 'docker-install': 'skipped', 'package-docs': 'skipped', package: 'skipped', contrast: 'success', workflows: 'skipped', demo: 'skipped', 'prod-image': 'skipped', ...overrides };
+        const results = { changes: 'success', tools: 'success', importmap: 'success', 'lint-kit': 'skipped', php: 'success', 'static-site': 'skipped', 'runtime-export': 'skipped', 'fresh-install': 'skipped', 'docker-install': 'skipped', contrast: 'success', workflows: 'skipped', demo: 'skipped', 'prod-image': 'skipped', ...overrides };
         const file = join(fx.dir, 'needs.json');
         writeFileSync(file, JSON.stringify(Object.fromEntries(Object.entries(results).map(([job, result]) => [job, { result, outputs: {} }]))));
         return file;
@@ -876,7 +866,7 @@ test('the verdict tells fresh, reused, not applicable and incomplete apart, and 
     assert.equal(good.json.lanes.demo.flaky, 2);
     assert.equal(good.json.lanes.php.status, 'fresh');
     assert.equal(good.json.lanes.contrast.status, 'fresh');
-    assert.equal(good.json.lanes.package.status, 'not_applicable');
+    assert.equal(good.json.lanes['prod-image'].status, 'not_applicable');
     assert.match(good.summary, /Toolkit browser verification.*reused.*actions\/runs\/71/);
     assert.match(good.summary, /1234 ms/);
     assert.match(good.summary, /7 API calls/);
@@ -991,11 +981,10 @@ test('an absent or different checkout policy at a producer revision cannot hide 
     }
 });
 
-test('website-only edits preserve kit evidence while Package keeps possible guide sources in its inputs', (t) => {
+test('website-only edits preserve kit evidence across all reusable lanes', (t) => {
     const fx = scratch(t);
     const before = fingerprints(fx, fx.head()).lanes;
     const after = fingerprints(fx, fx.commit('website/content/guide.md', '# New guide')).lanes;
-    assert.notEqual(before.package, after.package, 'the package catalog can name a guide in any directory');
     for (const lane of ['php', 'demo', 'engines', 'prod-image', 'fresh-install', 'lint-kit']) {
         assert.equal(before[lane], after[lane], lane);
     }
@@ -1007,19 +996,16 @@ test('the browser checkout and evidence agree on absent and present inputs', (t)
     assert.match(demo, /git sparse-checkout set --no-cone --stdin < ["']?tools\/ci\/browser-checkout[.]patterns/,
         'the browser job must apply the tested policy before it reads project inputs');
     const omitted = [
-        'website/templates/layout.html.twig', 'website/composer.lock', 'llms.txt', 'docs/GUIDE.md', 'INSTALL.md', 'packages/uxor/resources/guides.json',
-        'composer.json', 'composer.lock', 'packages/uxor/dev/lifecycle-tmux.py',
-        'packages/uxor/src/Command.php', 'packages/uxor/resources/browser-extra/example.mjs',
-        'packages/uxor/README.md', 'packages/uxor/OPERATIONS.md', 'packages/uxor/resources/guides.json.bak',
+        'website/templates/layout.html.twig', 'website/composer.lock', 'website/resources/guides.json',
+        'llms.txt', 'docs/GUIDE.md', 'INSTALL.md',
         'README.md', 'docs/PLAN-a-feature.md', 'docs/ci/issue/example.json', '.github/workflows/release.yml',
         '.github/CODEOWNERS', '.github/dependabot.yml', '.github/mention-allowlist', '.github/ISSUE_TEMPLATE/bug.yml',
         'tests/e2e/release.fuzz.spec.ts', 'tests/e2e/release.long-session.spec.ts', 'tests/e2e/leak-detector.mjs',
         'tools/llms-txt.mjs', 'tools/monthly/trends.mjs', 'tools/contrast/pairs.json', 'tools/tests/prepare-tests.test.mjs',
     ];
     const present = [
-        'demo/composer.lock', 'packages/.gitattributes', 'packages/uxor/.gitattributes', 'packages/uxor/resources/.gitattributes',
-        'packages/uxor/resources/browser/diagnostics.mjs', 'packages/uxor/resources/browser/nested/recorder.mjs',
-        'packages/another-package/manifest.json', 'new-recipe/templates/components/Example.html.twig',
+        'demo/composer.lock', 'tests/e2e/browser-diagnostics.mjs', 'tests/e2e/browser-capture.mjs',
+        'new-recipe/templates/components/Example.html.twig',
         'tests/e2e/smoke.spec.ts', 'tools/tests/sync-demo.sh', 'tools/tests/fixtures/sync-kit/widget/manifest.json',
         'button/README.md', '.github/workflows/ci.yml', 'tools/ci-changes.sh',
         '.github/actions/jev-diagnosis/action.yml', 'tests/e2e/examples/release.widget.spec.ts', browserPolicy, 'new-input/unknown.txt',
@@ -1054,7 +1040,7 @@ test("ci.yml runs each lane on the plan's decision, from one browser job whose m
     assert.ok(shards[0] >= 1 && shards[0] <= 20, `CHROMIUM_SHARDS is a sane number (${shards[0]})`);
     assert.equal(workflow.match(/^ {4}ENGINES_ON: daily$/gm)?.length, 1, 'ENGINES_ON is the one switch back');
     assert.match(workflow, /^ {12}engines:\n {16}description: .+\n {16}type: boolean\n {16}default: false$/m, 'a manual run can ask for the engines');
-    for (const id of ['php', 'prod-image', 'lint-kit', 'static-site', 'runtime-export', 'fresh-install', 'package-docs', 'package']) {
+    for (const id of ['php', 'prod-image', 'lint-kit', 'static-site', 'runtime-export', 'fresh-install']) {
         assert.ok(job(id).if.includes(`needs.changes.outputs.${id} == 'run'`), `${id}: ${job(id).if}`);
     }
     // Contrast and Workflows are steps of Quick checks, on the same outputs (its own test)
@@ -1245,7 +1231,7 @@ test("fork PRs enter read-only CI while same-repository PRs leave the required r
         needs: {
             changes: {
                 result: 'success',
-                outputs: { demo: 'run', 'mago-serena-cache': 'run' },
+                outputs: { demo: 'run' },
             },
             result: { outputs: { 'engines-status': 'failed' } },
         },
@@ -1293,7 +1279,7 @@ test("a PR uses the target base classifier and refuses an invalid or unrelated b
     const trusted = `#!/usr/bin/env bash
 printf 'base\\n' > "$RUNNER_TEMP/classifier-origin"
 cat > "$RUNNER_TEMP/classified-paths"
-for lane in lint-kit php static-site fresh-install contrast demo workflows package prod-image; do
+for lane in lint-kit php static-site fresh-install contrast demo workflows prod-image; do
     printf '%s=true\\n' "$lane"
 done
 `;
@@ -1368,11 +1354,11 @@ printf 'php=false\\n'
 
 test('a website-only push above a verified release runs website checks with a cold cache, before or after its PR opens', (t) => {
     const fx = scratch(t);
-    fx.commit('packages/uxor/resources/guides.json', '{"install":{"file":"INSTALL.md"}}');
+    fx.commit('website/resources/guides.json', '{"install":{"file":"INSTALL.md"}}');
     const dev = fx.commit('tools/ci-changes.sh', readFileSync(new URL('../ci-changes.sh', import.meta.url)));
     fx.git('update-ref', 'refs/remotes/origin/dev', dev);
-    const release = 'release/0.3.5';
-    const green = fx.commit('packages/uxor/resources/browser/diagnostics.mjs', '// tested shared recorder\n');
+    const release = 'release/0.3.8';
+    const green = fx.commit('tests/e2e/browser-diagnostics.mjs', '// tested browser recorder\n');
     fx.git('update-ref', 'refs/remotes/origin/' + release, green);
     fx.commit('website/templates/layout.html.twig', 'New navigation\n');
     const branch = (ref) => ({ ref, repo: { full_name: REPO } });
@@ -1444,7 +1430,7 @@ test('a website-only push above a verified release runs website checks with a co
     }
     const partial = exercise([releasePr], verified, pass, dev, { partialPulls: true });
     assert.equal(partial.browserRows.length, 8, 'a truncated list of active release targets never narrows validation');
-    fx.commit('packages/uxor/resources/browser/diagnostics.mjs', '// changed recorder\n');
+    fx.commit('tests/e2e/browser-diagnostics.mjs', '// changed recorder\n');
     assert.equal(exercise([releasePr], verified, pass, green).browserRows.length, 8, 'a new recorder change selects Toolkit Chromium');
 
     const site = job('static-site');
@@ -1713,21 +1699,20 @@ test('the browser shards plan from timings that include the engines\' latest run
     assert.doesNotMatch(timings.slice(0, timings.indexOf('upload-artifact')), /event=push/, 'not only push runs: the daily and engines-only runs refresh Firefox and WebKit');
 });
 
-// job 4: the installs, Lint kit and Package reusable for a day; CI result's own cost ----------------------------------------
+// job 4: the installs and Lint kit reusable for a day; CI result's own cost -----------------------------------------------
 
 const installJobs = (base = 1100) => [
     { id: base, name: 'Fresh install', conclusion: 'success', status: 'completed', run_attempt: 1, completed_at: '2026-11-15T12:00:00Z' },
     { id: base + 1, name: 'Fresh install (Symfony Docker, from GitHub)', conclusion: 'success', status: 'completed', run_attempt: 1, completed_at: '2026-11-15T12:00:00Z' },
 ];
 const lintJobs = (base = 1200) => ['locked', 'minimum'].map((t, i) => ({ id: base + i, name: `Lint kit (${t} toolkit)`, conclusion: 'success', status: 'completed', run_attempt: 1, completed_at: '2026-11-15T12:00:00Z' }));
-const packageJobs = (base = 1300) => [{ id: base, name: 'Package', conclusion: 'success', status: 'completed', run_attempt: 1, completed_at: '2026-11-15T12:00:00Z' }];
 
 test('the lanes that resolve live dependencies are reusable for 24 hours, the others for 14 days: one table', async (t) => {
     const { MAX_AGE_HOURS } = await import('../ci/lane-evidence.mjs');
-    assert.deepEqual(MAX_AGE_HOURS, { default: 14 * 24, 'fresh-install': 24, 'lint-kit': 24, package: 24 });
+    assert.deepEqual(MAX_AGE_HOURS, { default: 14 * 24, 'fresh-install': 24, 'lint-kit': 24 });
     const fx = scratch(t);
     const fp = fingerprints(fx, fx.head()).lanes;
-    for (const [lane, jobs] of [['fresh-install', installJobs()], ['lint-kit', lintJobs()], ['package', packageJobs()]]) {
+    for (const [lane, jobs] of [['fresh-install', installJobs()], ['lint-kit', lintJobs()]]) {
         const routes = (created) => routesFor(lane, fp[lane], [marker(fx, { lane, sha: fx.head(), fp: fp[lane], jobs, created, artifactId: 9700, runId: 77 })]);
         const fresh = plan(fx, routes('2026-11-15T13:00:00Z'), [lane]);
         assert.equal(fresh.outputs[lane], 'reuse', `${lane}, 23 hours old: ${fresh.plan.lanes[lane].detail}`);
@@ -1743,52 +1728,24 @@ test("dev's daily run never reuses a 24-hour lane: it is the check of today's de
     const fx = scratch(t);
     const fp = fingerprints(fx, fx.head()).lanes;
     const routes = { ...routesFor('fresh-install', fp['fresh-install'], [marker(fx, { lane: 'fresh-install', sha: fx.head(), fp: fp['fresh-install'], jobs: installJobs(), artifactId: 9701, runId: 78 })]),
-        ...routesFor('package', fp.package, [marker(fx, { lane: 'package', sha: fx.head(), fp: fp.package, jobs: packageJobs(), artifactId: 9702, runId: 79 })]) };
-    const daily = enginesPlan(fx, routes, { event: 'daily', ref: 'refs/heads/dev', lanes: ['fresh-install', 'package'] });
-    for (const lane of ['fresh-install', 'package']) {
+        ...routesFor('lint-kit', fp['lint-kit'], [marker(fx, { lane: 'lint-kit', sha: fx.head(), fp: fp['lint-kit'], jobs: lintJobs(), artifactId: 9702, runId: 79 })]) };
+    const daily = enginesPlan(fx, routes, { event: 'daily', ref: 'refs/heads/dev', lanes: ['fresh-install', 'lint-kit'] });
+    for (const lane of ['fresh-install', 'lint-kit']) {
         assert.equal(daily.outputs[lane], 'run', lane);
         assert.equal(daily.plan.lanes[lane].reason, 'daily_fresh', lane);
         assert.equal(daily.plan.lanes[lane].fingerprint, fp[lane], `${lane}: fingerprinted, so the daily's pass serves the day's pushes`);
     }
-    assert.equal(enginesPlan(fx, routes, { lanes: ['fresh-install', 'package'] }).outputs['fresh-install'], 'reuse', 'a push the same day reuses it');
+    assert.equal(enginesPlan(fx, routes, { lanes: ['fresh-install', 'lint-kit'] }).outputs['fresh-install'], 'reuse', 'a push the same day reuses it');
 });
 
-test('CI result records and judges the installs, Lint kit and Package as lanes of their jobs', (t) => {
+test('CI result records and judges the installs and Lint kit as lanes of their jobs', (t) => {
     const fx = scratch(t);
-    const lanes = { 'fresh-install': lane('run', '1'.repeat(64)), 'lint-kit': lane('run', '2'.repeat(64)), package: lane('run', '3'.repeat(64)), demo: lane('skip'), php: lane('skip'), 'prod-image': lane('skip'), engines: lane('skip') };
+    const lanes = { 'fresh-install': lane('run', '1'.repeat(64)), 'lint-kit': lane('run', '2'.repeat(64)), demo: lane('skip'), php: lane('skip'), 'prod-image': lane('skip'), engines: lane('skip') };
     const failedLint = lintJobs().map((job, i) => (i === 1 ? { ...job, conclusion: 'failure' } : job));
-    const { markers } = recorded(fx, lanes, [...installJobs(), ...failedLint, ...packageJobs()], { needs: { 'lint-kit': { result: 'failure' } } });
-    assert.deepEqual(markers, [`ci-fail-v1-lint-kit-${'2'.repeat(64)}`, `ci-pass-v1-fresh-install-${'1'.repeat(64)}`, `ci-pass-v1-package-${'3'.repeat(64)}`]);
-    const half = recorded(fx, lanes, [installJobs()[0], ...lintJobs(), ...packageJobs()]);
+    const { markers } = recorded(fx, lanes, [...installJobs(), ...failedLint], { needs: { 'lint-kit': { result: 'failure' } } });
+    assert.deepEqual(markers, [`ci-fail-v1-lint-kit-${'2'.repeat(64)}`, `ci-pass-v1-fresh-install-${'1'.repeat(64)}`]);
+    const half = recorded(fx, lanes, [installJobs()[0], ...lintJobs()]);
     assert.ok(!half.markers.some((m) => m.includes('fresh-install')), 'one of the two installs is no pass');
-});
-
-test('Package documentation is checked independently when Package does not run fresh', (t) => {
-    const fx = scratch(t);
-    const docs = plan(fx, {}, ['package-docs']);
-    assert.equal(docs.outputs['package-docs'], 'run');
-    assert.equal(docs.outputs.package, 'skip');
-
-    const selected = ['package-docs', 'package'];
-    const full = plan(fx, {}, selected);
-    assert.equal(full.outputs['package-docs'], 'skip');
-    assert.equal(full.plan.lanes['package-docs'].reason, 'covered_by_package');
-    assert.equal(full.outputs.package, 'run');
-
-    const fp = fingerprints(fx, fx.head()).lanes.package;
-    const reused = plan(fx, producer(fx, fx.head(), fp, { lane: 'package', jobs: packageJobs() }), selected);
-    assert.equal(reused.outputs.package, 'reuse');
-    assert.equal(reused.outputs['package-docs'], 'run');
-
-    const packageDocs = [{ ...packageJobs()[0], name: 'Package documentation' }];
-    const docsMarker = recorded(fx, full.plan.lanes, packageDocs);
-    assert.deepEqual(docsMarker.markers, [], 'documentation is never a full Package pass');
-
-    const { verdict } = verdictFixture(t, { packageDocs: lane('run', null, 'not_reusable') });
-    for (const [result, exit] of [['success', 0], ['skipped', 1], ['failure', 1]]) {
-        const checked = verdict({ 'package-docs': result });
-        assert.equal(checked.status, exit, checked.stdout);
-    }
 });
 
 test('the tool refuses a Node older than 20, with a clear message', async () => {
@@ -1814,7 +1771,7 @@ test('finish records the markers and gives the verdict in one run, failing on ei
     const needsFile = join(fx.dir, 'finish-needs.json');
     const jobsFile = join(fx.dir, 'finish-jobs.json');
     const finish = (phpResult, jobs) => {
-        const results = { changes: 'success', tools: 'success', importmap: 'success', 'lint-kit': 'skipped', php: phpResult, 'static-site': 'skipped', 'runtime-export': 'skipped', 'fresh-install': 'skipped', 'docker-install': 'skipped', 'package-docs': 'skipped', package: 'skipped', contrast: 'success', workflows: 'skipped', demo: 'skipped', 'prod-image': 'skipped' };
+        const results = { changes: 'success', tools: 'success', importmap: 'success', 'lint-kit': 'skipped', php: phpResult, 'static-site': 'skipped', 'runtime-export': 'skipped', 'fresh-install': 'skipped', 'docker-install': 'skipped', contrast: 'success', workflows: 'skipped', demo: 'skipped', 'prod-image': 'skipped' };
         writeFileSync(needsFile, JSON.stringify(Object.fromEntries(Object.entries(results).map(([job, result]) => [job, { result }]))));
         writeFileSync(jobsFile, JSON.stringify(jobs));
         const github = join(fx.dir, 'finish-output');
@@ -1845,7 +1802,7 @@ test('CI result runs without setup-node and finishes in one step; the advisory m
     assert.doesNotMatch(result.text.replace(/^\s*#.*$/gm, ''), /ci-metrics\.mjs|shard-plan\.mjs timings/, 'no advisory work before the required check finishes');
     assert.match(result.text, /node tools\/ci\/lane-evidence\.mjs finish/);
     assert.doesNotMatch(result.text, /lane-evidence\.mjs"? (record|verdict)\b/);
-    for (const id of ['php', 'demo', 'engines', 'prod-image', 'fresh-install', 'lint-kit', 'package']) {
+    for (const id of ['php', 'demo', 'engines', 'prod-image', 'fresh-install', 'lint-kit']) {
         for (const kind of ['pass', 'fail']) {
             const step = result.text.split(/\n(?= {12}- )/).find((s) => s.includes(`steps.finish.outputs.${id}-kind == '${kind}'`));
             assert.ok(step, `${id}: an upload for its ${kind} marker`);
@@ -1936,7 +1893,7 @@ test('the verdict reads Contrast, Workflows and Tool tests from Quick checks\' o
     const planFile = join(fx.dir, 'plan.json');
     writeFileSync(planFile, JSON.stringify({ schema: 1, repo: REPO, sha: fx.head(), ref: 'refs/heads/feature', event: 'push', reuse: true, reuse_off: null, chromium_shards: 6, lanes }));
     const verdict = (quick) => {
-        const results = { changes: 'success', importmap: 'skipped', 'lint-kit': 'skipped', php: 'skipped', 'static-site': 'skipped', 'runtime-export': 'skipped', 'fresh-install': 'skipped', 'docker-install': 'skipped', 'package-docs': 'skipped', package: 'skipped', demo: 'skipped', 'prod-image': 'skipped' };
+        const results = { changes: 'success', importmap: 'skipped', 'lint-kit': 'skipped', php: 'skipped', 'static-site': 'skipped', 'runtime-export': 'skipped', 'fresh-install': 'skipped', 'docker-install': 'skipped', demo: 'skipped', 'prod-image': 'skipped' };
         const needs = { ...Object.fromEntries(Object.entries(results).map(([job, result]) => [job, { result, outputs: {} }])), quick };
         writeFileSync(join(fx.dir, 'needs.json'), JSON.stringify(needs));
         const out = run(fx, ['verdict', '--plan', planFile, '--needs', join(fx.dir, 'needs.json'), '--repo', REPO]);
@@ -2206,13 +2163,12 @@ test('an engines shard that ended before its tests is incomplete: no failure mar
 
 // the stack's review: the 24-hour lanes ---------------------------------------------------------------------------------------
 
-test('each excluded file is tied to the lanes it is excluded for: CHANGELOG.md is Package\'s input', async () => {
+test('each excluded file is tied to every reusable lane', async () => {
     const { EXCLUDED_FOR, REUSABLE: rules } = await import('../ci/lane-evidence.mjs');
     const all = Object.keys(rules).sort();
     assert.deepEqual(Object.keys(EXCLUDED_FOR), EXCLUDED);
     for (const [file, lanes] of Object.entries(EXCLUDED_FOR)) {
-        const expected = file === 'CHANGELOG.md' ? all.filter((lane) => lane !== 'package') : all;
-        assert.deepEqual([...lanes].sort(), expected, `${file}: the lanes that never read its content`);
+        assert.deepEqual([...lanes].sort(), all, `${file}: the lanes that never read its content`);
     }
 });
 
@@ -2238,7 +2194,7 @@ test('the verdict accepts the age the plan accepted for a 24-hour lane, and stil
     lanes['fresh-install'] = { ...lane('reuse', fp), evidence };
     const planFile = join(fx.dir, 'plan.json');
     writeFileSync(planFile, JSON.stringify({ schema: 1, repo: REPO, sha: fx.head(), ref: 'refs/heads/feature', event: 'push', reuse: true, chromium_shards: 6, lanes }));
-    const results = { changes: 'success', tools: 'success', importmap: 'skipped', 'lint-kit': 'skipped', php: 'skipped', 'static-site': 'skipped', 'runtime-export': 'skipped', 'fresh-install': 'skipped', 'docker-install': 'skipped', 'package-docs': 'skipped', package: 'skipped', contrast: 'skipped', workflows: 'skipped', demo: 'skipped', 'prod-image': 'skipped' };
+    const results = { changes: 'success', tools: 'success', importmap: 'skipped', 'lint-kit': 'skipped', php: 'skipped', 'static-site': 'skipped', 'runtime-export': 'skipped', 'fresh-install': 'skipped', 'docker-install': 'skipped', contrast: 'skipped', workflows: 'skipped', demo: 'skipped', 'prod-image': 'skipped' };
     writeFileSync(join(fx.dir, 'needs.json'), JSON.stringify(Object.fromEntries(Object.entries(results).map(([job, result]) => [job, { result, outputs: {} }]))));
     const out = run(fx, ['verdict', '--plan', planFile, '--needs', join(fx.dir, 'needs.json'), '--repo', REPO, '--now', '2026-11-16T12:00:00Z'], routesFor('fresh-install', fp, [m]));
     assert.equal(out.status, 0, out.stderr);
@@ -2252,7 +2208,7 @@ test('a red or cancelled Quick checks fails CI result even when its outputs all 
     const { fx } = verdictFixture(t);
     for (const result of ['failure', 'cancelled']) {
         const file = join(fx.dir, `needs-${result}.json`);
-        const base = { changes: 'success', importmap: 'success', 'lint-kit': 'skipped', php: 'success', 'static-site': 'skipped', 'runtime-export': 'skipped', 'fresh-install': 'skipped', 'docker-install': 'skipped', 'package-docs': 'skipped', package: 'skipped', demo: 'skipped', 'prod-image': 'skipped' };
+        const base = { changes: 'success', importmap: 'success', 'lint-kit': 'skipped', php: 'success', 'static-site': 'skipped', 'runtime-export': 'skipped', 'fresh-install': 'skipped', 'docker-install': 'skipped', demo: 'skipped', 'prod-image': 'skipped' };
         writeFileSync(file, JSON.stringify({ ...Object.fromEntries(Object.entries(base).map(([job, r]) => [job, { result: r, outputs: {} }])), quick: { result, outputs: { tools: 'success', contrast: 'success', workflows: 'skipped' } } }));
         const out = run(fx, ['verdict', '--plan', join(fx.dir, 'plan.json'), '--needs', file, '--repo', REPO], producer(fx, fx.head(), fingerprints(fx, fx.head()).lanes.demo));
         assert.equal(out.status, 1, `Quick checks ${result}`);
@@ -2306,7 +2262,7 @@ test('no repository code runs before the Workflows checks, and each group of fil
     assert.deepEqual(ids.slice(0, at('workflows-guard')), ['setup-node', 'setup-php']);
     assert.ok(at('workflows-guard') < at('workflows-install') && at('workflows-actionlint') < at('workflows-dry-run') && at('workflows-dry-run') < at('workflows-release-plan'));
     // the tools' file checks before their cases, each group after its guard
-    for (const id of ['tools-policy', 'tools-references', 'tools-inventory', 'tools-archive', 'tools-names']) assert.ok(at('tools-guard') < at(id) && at(id) < at('tools-cases'), id);
+    for (const id of ['tools-policy', 'tools-inventory', 'tools-names']) assert.ok(at('tools-guard') < at(id) && at(id) < at('tools-cases'), id);
     assert.ok(at('workflows-release-plan') < at('tools-guard'));
     assert.ok(at('tools-cases') < at('contrast-guard') && at('contrast-guard') < at('contrast-npm'));
     // the guard itself: a tracked file rewritten on disk fails it; an untracked file does not
