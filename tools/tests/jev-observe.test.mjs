@@ -27,7 +27,7 @@ function answer(question, choice, confidence) {
 }
 
 function makeAssessment({
-    job = 'fasttrack-website',
+    job = 'fresh-install',
     project = 'step',
     outcome = 'failed',
     status = 'assessed',
@@ -37,9 +37,9 @@ function makeAssessment({
     fkConf = 0.92,
     ceConf = 0.88,
     shard = null,
-    testId = 'fasttrack-website::journey',
-    title = 'Exercise the generated project in Chromium',
-    excerptText = 'Fast Track failed while installing the website template (exit 137).',
+    testId = 'fresh-install::install',
+    title = 'Fresh install',
+    excerptText = 'Container setup failed while installing dependencies (exit 137).',
     candidates = [{ id: 'excerpt_0', source: 'test_error', line_start: 1, line_end: 5, text: excerptText }],
     selectedSource = 'test_error',
     inputTokens = 1100,
@@ -156,23 +156,23 @@ async function runObserve({ jobs = {}, metrics = null, policy = (p) => p, respon
 test('aggregates silent telemetry and runs run-triage, flaky-triage and ci-slowdown with zero warnings or summary writes', async () => {
     const metrics = {
         schema: 1,
-        run: { wallMs: 440000, jobs: 2, longestJob: 'Fast Track website', longestJobMs: 249000 },
+        run: { wallMs: 440000, jobs: 2, longestJob: 'Fresh install', longestJobMs: 249000 },
         browsers: { chromium: { shards: 8, reported: 8, imbalance: 0.22, wallMs: { min: 45000, max: 62000, mean: 52000 }, setupMs: { mean: 35000 } } },
         shards: [{ browser: 'chromium', shard: 2, shards: 8, wallMs: 62000, retries: 1, utilisation: 0.85, dockerCache: { ratio: 0.9 }, npmCacheHit: true, job: { setupMs: 35000, queuedMs: 4000 } }],
         retried: [{ browser: 'chromium', shard: '2/8', title: 'modal focus' }],
         jobs: [
-            { name: 'Fast Track website', conclusion: 'failure', queuedMs: 3000, durationMs: 249000, steps: [{ name: 'Exercise the generated project in Chromium', conclusion: 'failure', durationMs: 189000 }] },
+            { name: 'Fresh install', conclusion: 'failure', queuedMs: 3000, durationMs: 249000, steps: [{ name: 'Fresh install', conclusion: 'failure', durationMs: 189000 }] },
             { name: 'Browser checks (chromium 2/8)', conclusion: 'success', queuedMs: 4000, durationMs: 112000, steps: [{ name: 'Playwright tests', conclusion: 'success', durationMs: 62000 }] },
         ],
     };
     const jobs = {
-        'jev-input-ci-fasttrack-website-999-1': [
+        'jev-input-ci-fresh-install-999-1': [
             makeAssessment({
-                job: 'fasttrack-website',
+                job: 'fresh-install',
                 project: 'step',
                 outcome: 'failed',
                 rubric: 'non_browser',
-                excerptText: `Fast Track failed (exit 137) Bearer secret.tok-123 ${KEY}`,
+                excerptText: `Container setup failed (exit 137) Bearer secret.tok-123 ${KEY}`,
             }),
         ],
         'jev-input-ci-chromium-2-999-1': [

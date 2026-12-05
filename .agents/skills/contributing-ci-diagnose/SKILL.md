@@ -19,7 +19,7 @@ Follow `AGENTS.md` and the authorized task. This skill gives the order; each ste
    - `lane-plan-<run>-<attempt>` and `ci-pass-v1-*` / `ci-fail-v1-*` markers show which lanes ran, reused or failed.
    - `ci-metrics-<run>-<attempt>` (`ci-metrics.json`) records job durations, queue times, shard balance, cache ratios
      and retried tests.
-   - `playwright-results-*` and `fasttrack-*-report-*` hold Playwright `report.json`, traces and request profiles
+   - `playwright-results-*` holds Playwright `report.json`, traces and request profiles
      ([docs/TESTING.md, *Browser request profiles*](../../../docs/TESTING.md#browser-request-profiles)).
    - `jev-input-<workflow>-<job>-<run>-<attempt>` holds the producer's `failed-attempts.json` (and optional `server.log`).
    - `jev-run-<source run>-<source attempt>` (on the separate *Jev diagnosis* `workflow_run`) holds per-attempt

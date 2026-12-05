@@ -85,13 +85,12 @@ test('with-playwright-browser --pull verifies and pulls each pinned Playwright i
     assert.equal(extra.status, 2);
 });
 
-test('Package, Static site, and Fast Track pull their pinned Playwright image in the background and wait safely', (t) => {
+test('Package and Static site pull their pinned Playwright image in the background and wait safely', (t) => {
     const websiteImage = JSON.parse(readFileSync(join(root, 'tools/playwright-image.json'), 'utf8')).image;
     const consumerImage = readFileSync(join(root, 'packages/uxor/resources/browser/Dockerfile'), 'utf8').split('\n')[0].split(' ')[1];
     for (const [job, pullId, waitId, suite, image] of [
         ['package', 'pull-consumer-browser', 'wait-consumer-browser', 'consumer', consumerImage],
         ['static-site', 'pull-website-browser', 'wait-website-browser', 'website', websiteImage],
-        ['fasttrack-blank', 'pull-fasttrack-browser', 'wait-fasttrack-browser', 'website', websiteImage],
     ]) {
         // Without a prior start step in the same RUNNER_TEMP, wait falls back to foreground with-playwright-browser --pull.
         const fallback = runStep(t, waitId, '', job);

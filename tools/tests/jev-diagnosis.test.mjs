@@ -424,21 +424,21 @@ test('nothing to read or a broken setup still ends with exit status 0', async ()
 
 test('non-browser projects use step_failure_question and broadened error_pattern keeps exit-code and OOM lines', async () => {
     const stepAttempt = attempt({
-        testId: 'fasttrack-website::journey',
+        testId: 'fresh-install::install',
         project: 'step',
         file: '.github/workflows/ci.yml',
-        line: 1253,
-        title: 'Exercise the generated project in Chromium',
+        line: 1120,
+        title: 'Fresh install',
         outcome: 'failed',
         error: [
-            'Step "Exercise the generated project in Chromium" failed (job fasttrack-website).',
-            'Command: bash tools/ci/with-playwright-browser.sh website npx playwright test',
+            'Step "Fresh install" failed (job fresh-install).',
+            'Command: bash tools/tests/fresh-install.sh',
             'Log lines the policy\'s pattern selects, and the last 5 (of 295):',
             '200: 0 failed in warmup; exit 0',
-            '250: Fast Track failed while installing the website template (exit 137).',
+            '250: Container setup failed while installing dependencies (exit 137).',
             '295: 1 failed',
         ].join('\n'),
-        errorLocation: { file: '.github/workflows/ci.yml', line: 1253, column: null },
+        errorLocation: { file: '.github/workflows/ci.yml', line: 1120, column: null },
     });
     const run = await diagnose({
         attempts: [stepAttempt],
@@ -454,7 +454,7 @@ test('non-browser projects use step_failure_question and broadened error_pattern
     assert.equal(run.assessments[0].likely_cause, 'environment_failure');
 
     const pattern = new RegExp(POLICY.error_pattern, 'i');
-    assert.match('Fast Track failed while installing the website template (exit 137).', pattern);
+    assert.match('Container setup failed while installing dependencies (exit 137).', pattern);
     assert.match('container OOMKilled after memory spike', pattern);
     assert.match('process exited with code 2', pattern);
     assert.doesNotMatch('0 failed, 12 passed', pattern);

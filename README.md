@@ -55,32 +55,13 @@ Browse the full catalog in [RECIPES.md](packages/uxor/resources/uxor/docs/docs/R
 
 ## Quick start
 
-### 1. Start a new local Symfony Docker app (Fast Track)
-
-Fast Track creates a local Symfony development app with UXor and Mate preconfigured. Run it on a machine you
-control, in a private workspace. The command runs the script delivered by UXor’s GitHub release over HTTPS with
-your account’s Docker access. The download URL becomes available when release `0.3.7` publishes its installer
-and website archive ([UXor releases](https://github.com/xormania/uxor/releases)).
-
-```bash
-set -o pipefail
-curl -fsSL https://github.com/xormania/uxor/releases/download/0.3.7/install.sh | bash -s -- my-app
-```
-
-For an editable four-page website starter, pass `--template website` (shown with separate ports so it can run alongside the blank project):
-
-```bash
-set -o pipefail
-curl -fsSL https://github.com/xormania/uxor/releases/download/0.3.7/install.sh | HTTP_PORT=8081 HTTPS_PORT=8444 bash -s -- my-site --template website
-```
-
-### 2. Add UXor to an existing Symfony app (Composer Dev Package)
+### 1. Add UXor to a Symfony app (Composer Dev Package)
 
 Follow **[Set up UXor with Composer](packages/uxor/README.md)** to install `xormania/uxor` as a dev dependency, enable the Mate recipe catalog and agent skills, and render your first component. Use the guide for your [published release](https://github.com/xormania/uxor/releases) when installing.
 
 Prefer a kit-only install without the Composer helper? Follow the **[Direct Toolkit Setup](INSTALL.md)**.
 
-### 3. Install a recipe and customize your brand
+### 2. Install a recipe and customize your brand
 
 ```bash
 php bin/console ux:install theme --kit=https://github.com/xormania/uxor:<version>

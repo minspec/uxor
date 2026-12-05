@@ -1,8 +1,7 @@
 // Exercise the actual checker against committed source files and Git's separate export rules.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -36,7 +35,6 @@ function fixture(t) {
     return {
         checkout,
         commit,
-        git,
         exclude(path) {
             appendFileSync(join(checkout, '.gitattributes'), `\n/${path} export-ignore\n`);
             commit('.gitattributes');
@@ -57,58 +55,6 @@ function fixture(t) {
         },
     };
 }
-
-test('The shared Toolkit and Composer archive excludes the launcher and website sources', (t) => {
-    const kit = fixture(t);
-    // Give both paths tracked canaries even on revisions before Fast Track.
-    for (const dir of ['fasttrack', 'packages/website']) {
-        mkdirSync(join(kit.checkout, dir), { recursive: true });
-        writeFileSync(join(kit.checkout, dir, 'archive-canary.txt'), 'Dedicated distribution only.\n');
-    }
-    kit.commit('fasttrack/archive-canary.txt', 'packages/website/archive-canary.txt');
-    const archive = kit.git('archive', '--format=tar.gz', 'HEAD');
-    const listing = execFileSync('tar', ['-tzf', '-'], { input: archive, encoding: 'utf8' });
-    assert.match(listing, /^composer\.json$/m);
-    assert.match(listing, /^kbd\/manifest\.json$/m);
-    assert.doesNotMatch(listing, /^(?:fasttrack|packages\/website)\//m);
-});
-
-test('The separate Fasttrack distribution pins the selected installer and website bytes', (t) => {
-    const kit = fixture(t);
-    const builder = join(kit.checkout, 'tools/build-fasttrack');
-    assert.ok(existsSync(builder), 'The checkout provides the Fasttrack distribution builder');
-    const home = 'packages/website/templates/site/home.html.twig';
-    const marker = 'This page belongs to the selected release.';
-    writeFileSync(join(kit.checkout, home), marker);
-    kit.commit(home);
-    const revision = kit.git('rev-parse', 'HEAD').toString().trim();
-    const license = kit.git('show', revision + ':LICENSE').toString();
-    const notice = kit.git('show', revision + ':NOTICE').toString();
-    writeFileSync(join(kit.checkout, home), 'A later committed page');
-    appendFileSync(join(kit.checkout, 'LICENSE'), '\nLater revision fixture.\n');
-    appendFileSync(join(kit.checkout, 'NOTICE'), '\nLater revision fixture.\n');
-    kit.commit(home, 'LICENSE', 'NOTICE');
-    const dir = join(kit.checkout, 'dist');
-    const url = `http://127.0.0.1:8800/${revision}`;
-    execFileSync(builder, ['--ref', revision, '--base-url', url, '--output', dir], { cwd: kit.checkout });
-    assert.deepEqual(readdirSync(dir).sort(), ['install.sh', 'website.tar.gz']);
-    const archive = readFileSync(join(dir, 'website.tar.gz'));
-    const installer = readFileSync(join(dir, 'install.sh'), 'utf8');
-    assert.ok(installer.includes(revision), 'The launcher identifies the selected commit');
-    assert.ok(installer.includes(url), 'The launcher fetches its separately served website');
-    const sha256 = createHash('sha256').update(archive).digest('hex');
-    assert.ok(installer.includes(sha256), 'The launcher pins the digest of these website bytes');
-    assert.equal(execFileSync('tar', ['-xOzf', '-', 'templates/site/home.html.twig'],
-        { input: archive, encoding: 'utf8' }), marker);
-    const comments = installer.split('\n').filter(line => line.startsWith('#')).map(line => line.replace(/^# ?/, '')).join('\n');
-    assert.ok(comments.includes(license.trimEnd()), 'The distributed launcher contains its MIT license as comments');
-    const listing = execFileSync('tar', ['-tzf', '-'], { input: archive, encoding: 'utf8' }).split('\n');
-    for (const [name, selected] of [['LICENSE', license], ['NOTICE', notice]]) {
-        const path = listing.find(path => path.split('/').at(-1) === name);
-        assert.ok(path, `The website payload carries ${name}`);
-        assert.equal(execFileSync('tar', ['-xOzf', '-', path], { input: archive, encoding: 'utf8' }), selected);
-    }
-});
 
 test('an export exclusion cannot drop a tracked Twig file from a declared recipe directory', (t) => {
     const kit = fixture(t);

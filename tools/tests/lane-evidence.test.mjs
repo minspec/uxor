@@ -18,8 +18,8 @@ const NOW = '2026-11-16T12:00:00Z';
 // The workflows' own steps run the tool without --now, on the real clock: the evidence a test gives a step completed an
 // hour before the test runs, inside every lane's limit (the shortest is 24 hours) on any date.
 const anHourAgo = () => new Date(Date.now() - 3600000).toISOString().replace(/\.\d{3}Z$/, 'Z');
-const LANES = ['lint-kit', 'php', 'static-site', 'runtime-export', 'fresh-install', 'contrast', 'demo', 'workflows', 'package-docs', 'package', 'prod-image', 'fasttrack-blank', 'fasttrack-website'];
-const REUSABLE = ['demo', 'engines', 'php', 'prod-image', 'fresh-install', 'lint-kit', 'package', 'fasttrack-blank', 'fasttrack-website'];
+const LANES = ['lint-kit', 'php', 'static-site', 'runtime-export', 'fresh-install', 'contrast', 'demo', 'workflows', 'package-docs', 'package', 'prod-image'];
+const REUSABLE = ['demo', 'engines', 'php', 'prod-image', 'fresh-install', 'lint-kit', 'package'];
 const LANES_ALL = [...LANES, 'engines'];
 const EXCLUDED = ['CHANGELOG.md', 'CONTRIBUTING.md', 'AGENTS.md', 'SECURITY.md', '.github/pull_request_template.md'];
 
@@ -847,7 +847,7 @@ function verdictFixture(t, { engines = lane('defer', 'f'.repeat(64)), event = 'p
     const planFile = join(fx.dir, 'plan.json');
     writeFileSync(planFile, JSON.stringify({ schema: 1, repo: REPO, sha: fx.head(), ref: event === 'daily' ? 'refs/heads/dev' : 'refs/heads/feature', event, reuse: true, reuse_off: null, chromium_shards: 6, elapsed_ms: 1234, api_calls: 7, lanes }));
     const needs = (overrides) => {
-        const results = { changes: 'success', tools: 'success', importmap: 'success', 'lint-kit': 'skipped', php: 'success', 'static-site': 'skipped', 'runtime-export': 'skipped', 'fresh-install': 'skipped', 'docker-install': 'skipped', 'package-docs': 'skipped', package: 'skipped', contrast: 'success', workflows: 'skipped', demo: 'skipped', 'prod-image': 'skipped', 'fasttrack-blank': 'skipped', 'fasttrack-website': 'skipped', ...overrides };
+        const results = { changes: 'success', tools: 'success', importmap: 'success', 'lint-kit': 'skipped', php: 'success', 'static-site': 'skipped', 'runtime-export': 'skipped', 'fresh-install': 'skipped', 'docker-install': 'skipped', 'package-docs': 'skipped', package: 'skipped', contrast: 'success', workflows: 'skipped', demo: 'skipped', 'prod-image': 'skipped', ...overrides };
         const file = join(fx.dir, 'needs.json');
         writeFileSync(file, JSON.stringify(Object.fromEntries(Object.entries(results).map(([job, result]) => [job, { result, outputs: {} }]))));
         return file;
@@ -996,7 +996,7 @@ test('website-only edits preserve kit evidence while Package keeps possible guid
     const before = fingerprints(fx, fx.head()).lanes;
     const after = fingerprints(fx, fx.commit('website/content/guide.md', '# New guide')).lanes;
     assert.notEqual(before.package, after.package, 'the package catalog can name a guide in any directory');
-    for (const lane of ['php', 'demo', 'engines', 'prod-image', 'fresh-install', 'lint-kit', 'fasttrack-blank', 'fasttrack-website']) {
+    for (const lane of ['php', 'demo', 'engines', 'prod-image', 'fresh-install', 'lint-kit']) {
         assert.equal(before[lane], after[lane], lane);
     }
 });
@@ -1014,7 +1014,6 @@ test('the browser checkout and evidence agree on absent and present inputs', (t)
         'README.md', 'docs/PLAN-a-feature.md', 'docs/ci/issue/example.json', '.github/workflows/release.yml',
         '.github/CODEOWNERS', '.github/dependabot.yml', '.github/mention-allowlist', '.github/ISSUE_TEMPLATE/bug.yml',
         'tests/e2e/release.fuzz.spec.ts', 'tests/e2e/release.long-session.spec.ts', 'tests/e2e/leak-detector.mjs',
-        'fasttrack/install.sh', 'fasttrack/README.md', 'packages/website/templates/site/home.html.twig', 'tools/build-fasttrack',
         'tools/llms-txt.mjs', 'tools/monthly/trends.mjs', 'tools/contrast/pairs.json', 'tools/tests/prepare-tests.test.mjs',
     ];
     const present = [
@@ -1055,16 +1054,8 @@ test("ci.yml runs each lane on the plan's decision, from one browser job whose m
     assert.ok(shards[0] >= 1 && shards[0] <= 20, `CHROMIUM_SHARDS is a sane number (${shards[0]})`);
     assert.equal(workflow.match(/^ {4}ENGINES_ON: daily$/gm)?.length, 1, 'ENGINES_ON is the one switch back');
     assert.match(workflow, /^ {12}engines:\n {16}description: .+\n {16}type: boolean\n {16}default: false$/m, 'a manual run can ask for the engines');
-    for (const id of ['php', 'prod-image', 'lint-kit', 'static-site', 'runtime-export', 'fresh-install', 'package-docs', 'package', 'fasttrack-blank', 'fasttrack-website']) {
+    for (const id of ['php', 'prod-image', 'lint-kit', 'static-site', 'runtime-export', 'fresh-install', 'package-docs', 'package']) {
         assert.ok(job(id).if.includes(`needs.changes.outputs.${id} == 'run'`), `${id}: ${job(id).if}`);
-    }
-    for (const [lane, label, projects] of [
-        ['fasttrack-blank', 'Fast Track blank', ['fasttrack-blank']],
-        ['fasttrack-website', 'Fast Track website', ['fasttrack-website', 'fasttrack-recovery']],
-    ]) {
-        assert.equal(job(lane).name, label);
-        const flags = job(lane).text.match(/^ +FASTTRACK_PROJECTS: (.+)$/m)?.[1].split(/\s+/);
-        assert.deepEqual(flags, projects.map(name => '--project=' + name), lane);
     }
     // Contrast and Workflows are steps of Quick checks, on the same outputs (its own test)
     assert.equal(job('php').name, rules.php.name);
@@ -1233,7 +1224,6 @@ test('an engines-only dispatch on dev keeps its lane selection, check and issue 
     });
     assert.deepEqual(dispatch({ daily: true, engines_only: true }), only);
     const ordinaryDaily = dispatch({ daily: true });
-    assert.deepEqual(ordinaryDaily.lanes, ['fresh-install=true', 'package=true', 'engines=true']);
     assert.equal(ordinaryDaily.group, 'ci-daily');
     assert.equal(ordinaryDaily.verdict, 'CI result (daily)');
     assert.equal(ordinaryDaily.reportIssue, true);
@@ -1731,15 +1721,13 @@ const installJobs = (base = 1100) => [
 ];
 const lintJobs = (base = 1200) => ['locked', 'minimum'].map((t, i) => ({ id: base + i, name: `Lint kit (${t} toolkit)`, conclusion: 'success', status: 'completed', run_attempt: 1, completed_at: '2026-11-15T12:00:00Z' }));
 const packageJobs = (base = 1300) => [{ id: base, name: 'Package', conclusion: 'success', status: 'completed', run_attempt: 1, completed_at: '2026-11-15T12:00:00Z' }];
-const fasttrackBlankJobs = (base = 1400) => [{ id: base, name: 'Fast Track blank', conclusion: 'success', status: 'completed', run_attempt: 1, completed_at: '2026-11-15T12:00:00Z' }];
-const fasttrackWebsiteJobs = (base = 1500) => [{ id: base, name: 'Fast Track website', conclusion: 'success', status: 'completed', run_attempt: 1, completed_at: '2026-11-15T12:00:00Z' }];
 
 test('the lanes that resolve live dependencies are reusable for 24 hours, the others for 14 days: one table', async (t) => {
     const { MAX_AGE_HOURS } = await import('../ci/lane-evidence.mjs');
-    assert.deepEqual(MAX_AGE_HOURS, { default: 14 * 24, 'fresh-install': 24, 'lint-kit': 24, package: 24, 'fasttrack-blank': 24, 'fasttrack-website': 24 });
+    assert.deepEqual(MAX_AGE_HOURS, { default: 14 * 24, 'fresh-install': 24, 'lint-kit': 24, package: 24 });
     const fx = scratch(t);
     const fp = fingerprints(fx, fx.head()).lanes;
-    for (const [lane, jobs] of [['fresh-install', installJobs()], ['lint-kit', lintJobs()], ['package', packageJobs()], ['fasttrack-blank', fasttrackBlankJobs()], ['fasttrack-website', fasttrackWebsiteJobs()]]) {
+    for (const [lane, jobs] of [['fresh-install', installJobs()], ['lint-kit', lintJobs()], ['package', packageJobs()]]) {
         const routes = (created) => routesFor(lane, fp[lane], [marker(fx, { lane, sha: fx.head(), fp: fp[lane], jobs, created, artifactId: 9700, runId: 77 })]);
         const fresh = plan(fx, routes('2026-11-15T13:00:00Z'), [lane]);
         assert.equal(fresh.outputs[lane], 'reuse', `${lane}, 23 hours old: ${fresh.plan.lanes[lane].detail}`);
@@ -1826,7 +1814,7 @@ test('finish records the markers and gives the verdict in one run, failing on ei
     const needsFile = join(fx.dir, 'finish-needs.json');
     const jobsFile = join(fx.dir, 'finish-jobs.json');
     const finish = (phpResult, jobs) => {
-        const results = { changes: 'success', tools: 'success', importmap: 'success', 'lint-kit': 'skipped', php: phpResult, 'static-site': 'skipped', 'runtime-export': 'skipped', 'fresh-install': 'skipped', 'docker-install': 'skipped', 'package-docs': 'skipped', package: 'skipped', contrast: 'success', workflows: 'skipped', demo: 'skipped', 'prod-image': 'skipped', 'fasttrack-blank': 'skipped', 'fasttrack-website': 'skipped' };
+        const results = { changes: 'success', tools: 'success', importmap: 'success', 'lint-kit': 'skipped', php: phpResult, 'static-site': 'skipped', 'runtime-export': 'skipped', 'fresh-install': 'skipped', 'docker-install': 'skipped', 'package-docs': 'skipped', package: 'skipped', contrast: 'success', workflows: 'skipped', demo: 'skipped', 'prod-image': 'skipped' };
         writeFileSync(needsFile, JSON.stringify(Object.fromEntries(Object.entries(results).map(([job, result]) => [job, { result }]))));
         writeFileSync(jobsFile, JSON.stringify(jobs));
         const github = join(fx.dir, 'finish-output');
@@ -1857,7 +1845,7 @@ test('CI result runs without setup-node and finishes in one step; the advisory m
     assert.doesNotMatch(result.text.replace(/^\s*#.*$/gm, ''), /ci-metrics\.mjs|shard-plan\.mjs timings/, 'no advisory work before the required check finishes');
     assert.match(result.text, /node tools\/ci\/lane-evidence\.mjs finish/);
     assert.doesNotMatch(result.text, /lane-evidence\.mjs"? (record|verdict)\b/);
-    for (const id of ['php', 'demo', 'engines', 'prod-image', 'fresh-install', 'lint-kit', 'package', 'fasttrack-blank', 'fasttrack-website']) {
+    for (const id of ['php', 'demo', 'engines', 'prod-image', 'fresh-install', 'lint-kit', 'package']) {
         for (const kind of ['pass', 'fail']) {
             const step = result.text.split(/\n(?= {12}- )/).find((s) => s.includes(`steps.finish.outputs.${id}-kind == '${kind}'`));
             assert.ok(step, `${id}: an upload for its ${kind} marker`);
@@ -1948,7 +1936,7 @@ test('the verdict reads Contrast, Workflows and Tool tests from Quick checks\' o
     const planFile = join(fx.dir, 'plan.json');
     writeFileSync(planFile, JSON.stringify({ schema: 1, repo: REPO, sha: fx.head(), ref: 'refs/heads/feature', event: 'push', reuse: true, reuse_off: null, chromium_shards: 6, lanes }));
     const verdict = (quick) => {
-        const results = { changes: 'success', importmap: 'skipped', 'lint-kit': 'skipped', php: 'skipped', 'static-site': 'skipped', 'runtime-export': 'skipped', 'fresh-install': 'skipped', 'docker-install': 'skipped', 'package-docs': 'skipped', package: 'skipped', demo: 'skipped', 'prod-image': 'skipped', 'fasttrack-blank': 'skipped', 'fasttrack-website': 'skipped' };
+        const results = { changes: 'success', importmap: 'skipped', 'lint-kit': 'skipped', php: 'skipped', 'static-site': 'skipped', 'runtime-export': 'skipped', 'fresh-install': 'skipped', 'docker-install': 'skipped', 'package-docs': 'skipped', package: 'skipped', demo: 'skipped', 'prod-image': 'skipped' };
         const needs = { ...Object.fromEntries(Object.entries(results).map(([job, result]) => [job, { result, outputs: {} }])), quick };
         writeFileSync(join(fx.dir, 'needs.json'), JSON.stringify(needs));
         const out = run(fx, ['verdict', '--plan', planFile, '--needs', join(fx.dir, 'needs.json'), '--repo', REPO]);
@@ -2250,7 +2238,7 @@ test('the verdict accepts the age the plan accepted for a 24-hour lane, and stil
     lanes['fresh-install'] = { ...lane('reuse', fp), evidence };
     const planFile = join(fx.dir, 'plan.json');
     writeFileSync(planFile, JSON.stringify({ schema: 1, repo: REPO, sha: fx.head(), ref: 'refs/heads/feature', event: 'push', reuse: true, chromium_shards: 6, lanes }));
-    const results = { changes: 'success', tools: 'success', importmap: 'skipped', 'lint-kit': 'skipped', php: 'skipped', 'static-site': 'skipped', 'runtime-export': 'skipped', 'fresh-install': 'skipped', 'docker-install': 'skipped', 'package-docs': 'skipped', package: 'skipped', contrast: 'skipped', workflows: 'skipped', demo: 'skipped', 'prod-image': 'skipped', 'fasttrack-blank': 'skipped', 'fasttrack-website': 'skipped' };
+    const results = { changes: 'success', tools: 'success', importmap: 'skipped', 'lint-kit': 'skipped', php: 'skipped', 'static-site': 'skipped', 'runtime-export': 'skipped', 'fresh-install': 'skipped', 'docker-install': 'skipped', 'package-docs': 'skipped', package: 'skipped', contrast: 'skipped', workflows: 'skipped', demo: 'skipped', 'prod-image': 'skipped' };
     writeFileSync(join(fx.dir, 'needs.json'), JSON.stringify(Object.fromEntries(Object.entries(results).map(([job, result]) => [job, { result, outputs: {} }]))));
     const out = run(fx, ['verdict', '--plan', planFile, '--needs', join(fx.dir, 'needs.json'), '--repo', REPO, '--now', '2026-11-16T12:00:00Z'], routesFor('fresh-install', fp, [m]));
     assert.equal(out.status, 0, out.stderr);
@@ -2264,7 +2252,7 @@ test('a red or cancelled Quick checks fails CI result even when its outputs all 
     const { fx } = verdictFixture(t);
     for (const result of ['failure', 'cancelled']) {
         const file = join(fx.dir, `needs-${result}.json`);
-        const base = { changes: 'success', importmap: 'success', 'lint-kit': 'skipped', php: 'success', 'static-site': 'skipped', 'runtime-export': 'skipped', 'fresh-install': 'skipped', 'docker-install': 'skipped', 'package-docs': 'skipped', package: 'skipped', demo: 'skipped', 'prod-image': 'skipped', 'fasttrack-blank': 'skipped', 'fasttrack-website': 'skipped' };
+        const base = { changes: 'success', importmap: 'success', 'lint-kit': 'skipped', php: 'success', 'static-site': 'skipped', 'runtime-export': 'skipped', 'fresh-install': 'skipped', 'docker-install': 'skipped', 'package-docs': 'skipped', package: 'skipped', demo: 'skipped', 'prod-image': 'skipped' };
         writeFileSync(file, JSON.stringify({ ...Object.fromEntries(Object.entries(base).map(([job, r]) => [job, { result: r, outputs: {} }])), quick: { result, outputs: { tools: 'success', contrast: 'success', workflows: 'skipped' } } }));
         const out = run(fx, ['verdict', '--plan', join(fx.dir, 'plan.json'), '--needs', file, '--repo', REPO], producer(fx, fx.head(), fingerprints(fx, fx.head()).lanes.demo));
         assert.equal(out.status, 1, `Quick checks ${result}`);
@@ -2277,7 +2265,7 @@ test("Codex's fixture: a failed Quick checks job with a successful tools output 
     const lanes = Object.fromEntries([...LANES, 'engines'].map((name) => [name, lane('skip', null)]));
     const planFile = join(fx.dir, 'plan.json');
     writeFileSync(planFile, JSON.stringify({ schema: 1, repo: REPO, sha: fx.head(), ref: 'refs/heads/feature', event: 'push', reuse: true, chromium_shards: 6, lanes }));
-    const results = { changes: 'success', importmap: 'skipped', 'lint-kit': 'skipped', php: 'skipped', 'static-site': 'skipped', 'runtime-export': 'skipped', 'fresh-install': 'skipped', 'docker-install': 'skipped', 'package-docs': 'skipped', package: 'skipped', demo: 'skipped', 'prod-image': 'skipped', 'fasttrack-blank': 'skipped', 'fasttrack-website': 'skipped' };
+    const results = { changes: 'success', importmap: 'skipped', 'lint-kit': 'skipped', php: 'skipped', 'static-site': 'skipped', 'runtime-export': 'skipped', 'fresh-install': 'skipped', 'docker-install': 'skipped', 'package-docs': 'skipped', package: 'skipped', demo: 'skipped', 'prod-image': 'skipped' };
     const needs = { ...Object.fromEntries(Object.entries(results).map(([job, result]) => [job, { result, outputs: {} }])), quick: { result: 'failure', outputs: { tools: 'success', contrast: 'skipped', workflows: 'skipped' } } };
     writeFileSync(join(fx.dir, 'needs.json'), JSON.stringify(needs));
     const out = run(fx, ['verdict', '--plan', planFile, '--needs', join(fx.dir, 'needs.json'), '--repo', REPO]);
@@ -2383,7 +2371,7 @@ test('a failure marker vetoes a pass only when its run failed that lane on the s
     lanes.demo = { ...lane('reuse', fp), evidence };
     const planFile = join(fx.dir, 'verdict-plan.json');
     writeFileSync(planFile, JSON.stringify({ schema: 1, repo: REPO, sha, ref: 'refs/heads/feature', event: 'push', reuse: true, chromium_shards: 6, lanes }));
-    const results = { changes: 'success', importmap: 'skipped', 'lint-kit': 'skipped', php: 'skipped', 'static-site': 'skipped', 'runtime-export': 'skipped', 'fresh-install': 'skipped', 'docker-install': 'skipped', 'package-docs': 'skipped', package: 'skipped', demo: 'skipped', 'prod-image': 'skipped', 'fasttrack-blank': 'skipped', 'fasttrack-website': 'skipped' };
+    const results = { changes: 'success', importmap: 'skipped', 'lint-kit': 'skipped', php: 'skipped', 'static-site': 'skipped', 'runtime-export': 'skipped', 'fresh-install': 'skipped', 'docker-install': 'skipped', 'package-docs': 'skipped', package: 'skipped', demo: 'skipped', 'prod-image': 'skipped' };
     writeFileSync(join(fx.dir, 'verdict-needs.json'), JSON.stringify({ ...Object.fromEntries(Object.entries(results).map(([job, result]) => [job, { result, outputs: {} }])), quick: { result: 'success', outputs: { tools: 'success', contrast: 'skipped', workflows: 'skipped' } } }));
     const verdictWith = (failure) => run(fx, ['verdict', '--plan', planFile, '--needs', join(fx.dir, 'verdict-needs.json'), '--repo', REPO], routesFor('demo', fp, [pass, failure]));
     assert.equal(verdictWith(fail({ failed: false })).status, 0, 'a forged later failure does not withdraw the pass');
