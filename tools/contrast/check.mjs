@@ -13,8 +13,16 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const require = createRequire(import.meta.url);
-const themeCss = readFileSync(require.resolve('tailwindcss/theme.css'), 'utf8');
 const defaultPairs = JSON.parse(readFileSync(new URL('./pairs.json', import.meta.url), 'utf8'));
+
+let cachedPalette = null;
+function defaultPalette() {
+    if (cachedPalette === null) {
+        const themeCss = readFileSync(require.resolve('tailwindcss/theme.css'), 'utf8');
+        cachedPalette = declarations(themeCss);
+    }
+    return cachedPalette;
+}
 
 const stripComments = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 const declarations = (css) =>
@@ -109,16 +117,14 @@ function mixOklch(c1, w1, c2, w2) {
     return [L, C, H];
 }
 
-const palette = declarations(themeCss);
-
-function evalToOklch(value, scope, seen) {
+function evalToOklch(value, scope, palette, seen) {
     const trimmed = value.trim();
     if (trimmed === 'white') return [1, 0, Number.NaN];
     if (trimmed === 'black') return [0, 0, Number.NaN];
 
     let m;
     if ((m = trimmed.match(/^var\(\s*--([\w-]+)\s*\)$/))) {
-        return resolveOklch(m[1], scope, new Set(seen));
+        return resolveOklch(m[1], scope, palette, new Set(seen));
     }
     if ((m = trimmed.match(/^color-mix\(\s*in\s+oklch\s*,([\s\S]+)\)$/i))) {
         const args = splitTopLevel(m[1]);
@@ -130,7 +136,7 @@ function evalToOklch(value, scope, seen) {
         if (p1 === null && p2 === null) [p1, p2] = [50, 50];
         else if (p1 === null) p1 = 100 - p2;
         else if (p2 === null) p2 = 100 - p1;
-        return mixOklch(evalToOklch(a.color, scope, seen), p1, evalToOklch(b.color, scope, seen), p2);
+        return mixOklch(evalToOklch(a.color, scope, palette, seen), p1, evalToOklch(b.color, scope, palette, seen), p2);
     }
     if ((m = trimmed.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i))) {
         const hex = m[1].length === 3 ? [...m[1]].map((c) => c + c).join('') : m[1];
@@ -142,12 +148,12 @@ function evalToOklch(value, scope, seen) {
     throw new Error(`Unsupported color value "${trimmed}"`);
 }
 
-function resolveOklch(propName, scope, seen = new Set()) {
+function resolveOklch(propName, scope, palette, seen = new Set()) {
     if (seen.has(propName)) throw new Error(`Circular color "${propName}"`);
     seen.add(propName);
     const value = scope[propName] ?? palette[propName];
     if (value === undefined) throw new Error(`Unknown color "${propName}"`);
-    return evalToOklch(value, scope, seen);
+    return evalToOklch(value, scope, palette, seen);
 }
 
 const luminance = (rgb) => {
@@ -160,7 +166,7 @@ const ratio = (fgOklch, bgOklch) => {
     return (a + 0.05) / (b + 0.05);
 };
 
-export function checkContrast(kitCss, pairs = defaultPairs, overrides = {}) {
+export function checkContrast(kitCss, pairs = defaultPairs, overrides = {}, palette = defaultPalette()) {
     const rootVars = declarations(block(kitCss, ':root', { optional: true }));
     const themeVars = declarations(block(kitCss, '@theme'));
     const darkVars = declarations(block(kitCss, '.dark'));
@@ -175,8 +181,8 @@ export function checkContrast(kitCss, pairs = defaultPairs, overrides = {}) {
     for (const pair of pairs) {
         for (const theme of pair.themes ?? ['light', 'dark']) {
             const value = ratio(
-                resolveOklch(`color-${pair.fg}`, scopes[theme]),
-                resolveOklch(`color-${pair.bg}`, scopes[theme]),
+                resolveOklch(`color-${pair.fg}`, scopes[theme], palette),
+                resolveOklch(`color-${pair.bg}`, scopes[theme], palette),
             );
             const ok = value >= pair.min;
             if (!ok) failures++;
