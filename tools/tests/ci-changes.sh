@@ -255,6 +255,7 @@ check 'php runtime-export demo prod-image' tools/sync-demo
 check ''                          tools/security-policy.mjs tools/security-sinks.json tools/check-github-mentions.mjs
 check ''                          tools/js-duplication.mjs tools/recipe-imports.mjs tools/kit-former-names.json
 check ''                          tools/tests/fixtures/release-checks/run.json
+check 'lint-kit'                  tools/check-kit-archive.mjs
 check 'demo'                      tools/demo-php
 check 'php runtime-export fresh-install demo prod-image' demo/compose.yaml
 check 'php runtime-export fresh-install demo prod-image' demo/frankenphp/Caddyfile

@@ -23,3 +23,19 @@ Report repository or release-workflow vulnerabilities through the same private c
 
 The *Security* section of [`docs/GUIDE.md`](docs/GUIDE.md#security) describes the components' checks and application
 responsibilities.
+
+## Companion packages
+
+The optional Composer companion packages live in independent repositories with their own releases and private
+vulnerability reporting channels:
+
+- **`xormania/uxor`** ([`xormania/uxor-companion`](https://github.com/xormania/uxor-companion),
+  [Packagist](https://packagist.org/packages/xormania/uxor)) — Composer `library` providing offline kit references,
+  wiring checks, and Mate tools. Report vulnerabilities privately at
+  <https://github.com/xormania/uxor-companion/security/advisories/new>.
+- **`xormania/symfony-dev`** ([`xormania/symfony-dev`](https://github.com/xormania/symfony-dev),
+  [Packagist](https://packagist.org/packages/xormania/symfony-dev)) — Composer `composer-plugin` providing optional
+  Mago/Serena static analysis and headless browser diagnostics. Report vulnerabilities privately at
+  <https://github.com/xormania/symfony-dev/security/advisories/new>.
+
+See [`INSTALL.md`](INSTALL.md#optional-companion-packages) for tested compatibility and bundled reference provenance.

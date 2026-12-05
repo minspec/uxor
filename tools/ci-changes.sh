@@ -125,6 +125,8 @@ while IFS= read -r path; do
         # Tool tests runs each of these against the real kit or its own config, on every run, and nothing else does
         tools/check-github-mentions.mjs | tools/js-duplication.mjs | tools/kit-former-names.json) ;;
         tools/recipe-imports.mjs | tools/security-policy.mjs | tools/security-sinks.json | tools/tests/fixtures/release-checks/*) ;;
+        # The kit archive allowlist runs in Quick checks on every run and in Lint kit
+        tools/check-kit-archive.mjs) on lint-kit ;;
         # the PHP binary of the browser tests against a Docker demo (playwright.config.ts, PHP_BINARY)
         tools/demo-php) on demo ;;
         # tools/sync-demo also builds the production image: its builder copies the recipes into the demo with it

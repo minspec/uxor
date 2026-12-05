@@ -2,7 +2,9 @@
 
 This guide covers contributions to UXor's Symfony UX Toolkit kit.
 The kit lives in the root `manifest.json` and the recipe directories. The optional companion Composer packages
-(`xormania/uxor` and `xormania/symfony-dev`) live in their own repositories. To use the kit in a Symfony
+([`xormania/uxor`](https://github.com/xormania/uxor-companion) and
+[`xormania/symfony-dev`](https://github.com/xormania/symfony-dev)) live in their own repositories
+([Optional companion packages](INSTALL.md#optional-companion-packages)). To use the kit in a Symfony
 application, start with [INSTALL.md](INSTALL.md).
 
 The official Symfony UX `flowbite-4` kit was an initial reference only. UXor's requirements and compatibility
@@ -21,8 +23,10 @@ Use the checks relevant to your change, and describe any environment limitation 
 ## Project boundaries
 
 This repository develops and ships UXor's Symfony UX Toolkit kit (its UI recipes, static documentation website,
-and Symfony test host). The optional companion Composer packages (`xormania/uxor` and `xormania/symfony-dev`)
-live in their own repositories with independent release cycles and tests.
+and Symfony test host). The optional companion Composer packages
+([`xormania/uxor`](https://github.com/xormania/uxor-companion) and
+[`xormania/symfony-dev`](https://github.com/xormania/symfony-dev)) live in their own repositories with independent
+release cycles, tests, and private security disclosure channels ([SECURITY.md](SECURITY.md#companion-packages)).
 
 This guide governs contributions to UXor and publication of UXor project work. It is not a policy for applications
 that install UXor: those applications keep their own instructions, ownership, review and release decisions.
@@ -70,6 +74,7 @@ local, ignored settings rather than tracked project guidance. The ignore rules c
 | `tools/release-plan.sh` | no | what `release.yml` tags and publishes for each version: the commit, the tag's state, the notes; refuses a tag on another commit (*Releases*) |
 | `tools/monthly/` | no | the monthly job's scope and reports: PHP coverage of the recipes' `src/` and Infection's surviving mutants, the controllers' JS coverage, the Firefox and WebKit screenshots against the Chromium baselines, the interaction timings, and the trends against the previous run ([`docs/TESTING.md`](docs/TESTING.md), *Monthly job*) |
 | `tools/check-github-mentions.mjs`, `.github/mention-allowlist`, `.github/ai-credits` | no | the required account-reference and AI-credit check on pull request metadata and commit messages (*Commits and pull requests*); this is not a complete public-attribution check |
+| `tools/check-kit-archive.mjs` | no | fail-closed allowlist check for `git archive HEAD`: permits only the shipped root files and derived recipe payload (excluding `<recipe>/tests/`), rejecting unexpected files, directories, symlinks, hardlinks, non-regular entries and path traversal (*Checks*) |
 | `tools/security-policy.mjs`, `tools/security-sinks.json` | no | the repository trust gate: immutable Actions, read-only workflow defaults, reviewed executable rendering sinks, no tracked generated output, current release support and protected agent instructions ([`docs/AGENT-ASSURANCE.md`](docs/AGENT-ASSURANCE.md)) |
 | `tools/phpstan.neon` | no | PHPStan's level and extensions (Symfony, PHPUnit) for the recipes' PHP and the demo's tables and tests |
 | `mago.toml` | no | optional local Mago configuration for recipe and demo PHP |

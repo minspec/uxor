@@ -238,6 +238,16 @@ for (const recipe of recipes) {
     const note = `[Find this recipe in the latest published catalog](${kit.pages}?recipe=${recipe}#recipes). To install \`${recipe}\` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->`;
     outputs.push([path, current.replace(installation, `::: installation${newline}${newline}${note}`)]);
 }
+// Shipped kit entry docs (README.md, INSTALL.md) keep repository links pinned to the release ref, never moving refs.
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const repoBlobRef = new RegExp(`(${escapeRegex(kit.homepage)}/blob/)(?:\\d+\\.\\d+\\.\\d+|main|master|dev|HEAD)(/)`, 'g');
+for (const entryDoc of ['README.md', 'INSTALL.md']) {
+    if (!existsSync(join(root, entryDoc))) {
+        continue;
+    }
+    const current = read(entryDoc);
+    outputs.push([entryDoc, current.replace(repoBlobRef, `$1${ref}$2`)]);
+}
 if (process.argv.includes('--check')) {
     for (const [path, output] of outputs) {
         const current = existsSync(join(root, path)) ? read(path) : '';

@@ -16,6 +16,13 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
   out of this repository into standalone repositories so `xormania/uxor` ships only the Symfony UX Toolkit kit,
   linting natively on `git archive HEAD` with zero Composer or provider coupling.
 
+### Security
+
+- Pin shipped `README.md` and `INSTALL.md` operational and security documentation links to immutable release refs (and
+  in-archive relative targets for trusted-input guidance), enforce a fail-closed kit release archive allowlist in CI
+  (`tools/check-kit-archive.mjs`), and document canonical source, Packagist registry, private security disclosure, and
+  reference provenance for the independent `xormania/uxor` and `xormania/symfony-dev` companion packages.
+
 ## [0.3.7]
 
 ### Added

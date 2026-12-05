@@ -1,8 +1,8 @@
 # Set up the toolkit directly
 
 Use this guide to set up Symfony UX Toolkit, assets and the theme in your application. For offline
-recipe search, Mate skills and component wiring checks alongside the kit, you can also install the
-optional `xormania/uxor` Composer companion package (`composer require --dev xormania/uxor`).
+recipe search, Mate skills and component wiring checks alongside the kit, see
+[Optional companion packages](#optional-companion-packages).
 
 ## Requirements
 
@@ -57,7 +57,7 @@ See [Choosing a revision](#choosing-a-revision) for a new installation, an updat
 /* @import './theme.css'; */
 ```
 
-2. Choose a recipe from [the toolkit catalog](https://github.com/xormania/uxor/blob/main/docs/RECIPES.md). After installing it, run
+2. Choose a recipe from [the toolkit catalog](https://github.com/xormania/uxor/blob/0.3.7/docs/RECIPES.md). After installing it, run
    the `composer require` and `importmap:require` commands that Toolkit prints for its dependencies.
 
 ```
@@ -81,16 +81,39 @@ For explicitly authorized testing of unreleased UXor work, replace `<version>` w
 SHA and record that revision with the test results and relevant local adaptations. Use the same pinned revision
 throughout that test so another person can reproduce it.
 
+## Security and trusted input
+
+Component recipes emit no inline scripts, inline styles, or inline event handlers. Declared props enforce tag
+allowlists (`as`) and safe URL schemes (`href`, `src`, `formaction`), and block `on…`, `srcset`, and `ping`
+attributes. The [`layouts`](layouts/README.md#content-security-policy) base template supports strict CSP via
+per-request `csp_script_nonce` and `csp_style_nonce` values for its theme bootstrap and `importmap()` scripts.
+
+`as`, `variant`, `size`, and attribute names passed to component templates remain trusted developer input —
+never pass unchecked request parameters into them. When rendering user-supplied rich text or Markdown, use the
+sanitizing Twig filters and form types documented in the corresponding recipe README. Report kit vulnerabilities
+privately at <https://github.com/xormania/uxor/security/advisories/new>.
+
+## Optional companion packages
+
+Companion Composer packages are optional, live in independent repositories with independent version numbers and
+release schedules, and are outside this kit archive's trust boundary. Install them only after reviewing their
+source and execution model:
+
+| Package | Canonical source &amp; registry | Private security disclosure | Type, compatibility &amp; provenance |
+| --- | --- | --- | --- |
+| `xormania/uxor` | [xormania/uxor-companion](https://github.com/xormania/uxor-companion) · [Packagist](https://packagist.org/packages/xormania/uxor) | [Report privately](https://github.com/xormania/uxor-companion/security/advisories/new) | Composer `library` (no install-time Composer plugin; installs no recipes). Tested on PHP 8.4+ and Symfony 7.4 LTS / 8.x (`symfony/ux-toolkit` `^3.8`). Bundles offline kit references whose `resources/uxor/index.json` records the synced kit tag, commit SHA, and `inputs_sha256` (currently kit tag `0.3.7`, commit `6729a470356d4898580f2f8f4a5b14224904cd80`, `inputs_sha256` `8b97b4840de16afc623d01156f801ff0740479b9ea5b9bd8e8c96c91405b9706`). |
+| `xormania/symfony-dev` | [xormania/symfony-dev](https://github.com/xormania/symfony-dev) · [Packagist](https://packagist.org/packages/xormania/symfony-dev) | [Report privately](https://github.com/xormania/symfony-dev/security/advisories/new) | Composer `composer-plugin` (`extra.symfony-dev.auto-setup: false` by default). Tested on PHP 8.4+ and Symfony 7.4 LTS / 8.x. Provides optional Mago/Serena static analysis and headless browser diagnostics; commands that execute project code require explicit `--trust-project-code`. |
+
 ## Application-owned files and guidance
 
 The application owns and may customize installed recipe files. Read the recipe's README for its props, extension
 points and security contracts. Before reinstalling with `--force`, preserve local changes using the application's
 normal workflow; review the resulting diff and reconcile customizations.
 
-The optional `xormania/uxor` Composer companion package supplies offline references, Mate tools and
-skills, and static wiring diagnostics. Integrate it while preserving the application's own instructions.
-For kit-only use, adapt the [optional project snippet](https://github.com/xormania/uxor/blob/main/docs/PROJECT-AGENTS-SNIPPET.md)
+When integrating the optional `xormania/uxor` companion package ([Optional companion packages](#optional-companion-packages)),
+preserve the application's own instructions and check `resources/uxor/index.json` to confirm which kit release its
+bundled references represent. For kit-only use, adapt the [optional project snippet](https://github.com/xormania/uxor/blob/0.3.7/docs/PROJECT-AGENTS-SNIPPET.md)
 if you want to keep UXor guidance alongside your application's existing instructions.
 
 Verify the installed components in their application context using
-[application testing](https://github.com/xormania/uxor/blob/main/docs/APPLICATION-TESTING.md).
+[application testing](https://github.com/xormania/uxor/blob/0.3.7/docs/APPLICATION-TESTING.md).

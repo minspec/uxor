@@ -76,8 +76,15 @@ final class DocMarkup
     private static function linkPath(string $target, string $dir, ?string $repositoryPrefix): ?string
     {
         if (null !== $repositoryPrefix && str_starts_with($target, $repositoryPrefix)) {
+            $rest = substr($target, \strlen($repositoryPrefix));
+            if (str_ends_with($repositoryPrefix, '/blob/')) {
+                if (!preg_match('#^(?:main|\d+\.\d+\.\d+|[0-9a-f]{40})/(.+)$#', $rest, $match)) {
+                    return null;
+                }
+                $rest = $match[1];
+            }
             $dir = '';
-            $target = substr($target, \strlen($repositoryPrefix));
+            $target = $rest;
         } elseif (preg_match('#^(?:[a-z][a-z0-9+.-]*:|/)#i', $target)) {
             return null;
         }

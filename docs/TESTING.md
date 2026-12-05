@@ -1070,7 +1070,8 @@ An empty response list can mean the server has collection disabled or the browse
 The `dropped` counts identify entries omitted from noisy captures. Use the Playwright trace for the action timeline.
 Use normal test runs to measure timings, since collecting profiles changes server work.
 
-Consuming applications that want the same Playwright fixture and Mate tool can install `xormania/symfony-dev`.
+Consuming applications that want the same Playwright fixture and Mate tool can install the optional
+[`xormania/symfony-dev`](../INSTALL.md#optional-companion-packages) companion plugin.
 
 ## Hostile values in markup
 

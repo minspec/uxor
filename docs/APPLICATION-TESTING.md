@@ -2,7 +2,8 @@
 
 Choose one real page in your Symfony application and the result a user should see. Use the app's existing
 checks, or exercise the page in a browser. The same approach works with recipes installed directly through
-Symfony UX Toolkit and with the optional UXor Composer development package.
+Symfony UX Toolkit and with the optional [`xormania/uxor`](../INSTALL.md#optional-companion-packages) Composer
+companion package.
 
 ## Select the application and contract
 
@@ -46,7 +47,8 @@ environment intact. The [installation guide](../INSTALL.md) covers missing depen
 
 Start with the first failing response or UI observation. If markup renders but a control does nothing, check the
 installed controller, asset requests and browser console. If the server returned an error, inspect the application's
-logs or the Symfony profile for that request. If your project uses `xormania/symfony-dev`, run
+logs or the Symfony profile for that request. If your project uses the optional
+[`xormania/symfony-dev`](../INSTALL.md#optional-companion-packages) companion plugin, run
 `vendor/bin/symfony-dev-browser http://127.0.0.1:8000/` with your page's URL to capture errors, failed requests
 and available profiler tokens, then read the capture through `vendor/bin/symfony-dev browser-diagnostics` or the
 `symfony_dev_browser_diagnostics` Mate tool. Use your application's Playwright tests to exercise interactions.
