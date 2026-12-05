@@ -55,23 +55,26 @@ install_kit_recipes() {
         done
     done
 
-    # Register the kit stylesheet and Chart's browser dependency using the arguments printed by the installer.
+    # Register Chart's browser dependency using the arguments printed by the installer (and confirm no Flowbite CSS).
     local -a packages
     read -ra packages <<< "$(sed -n 's/^ *\$ php bin\/console importmap:require //p' "$logs/install-chart.log")"
-    local package stylesheet='' chart=''
+    local package chart=''
     for package in "${packages[@]}"; do
         case "${package%%@*}" in
-            flowbite/dist/flowbite.min.css) stylesheet="$package" ;;
+            flowbite/dist/flowbite.min.css)
+                echo "FAIL: ux:install chart must not suggest registering flowbite.min.css"
+                return 1
+                ;;
             chart.js) chart="$package" ;;
         esac
     done
-    if [ -z "$stylesheet" ] || [ -z "$chart" ]; then
-        echo "FAIL: ux:install chart must suggest registering the Flowbite stylesheet and chart.js with AssetMapper"
+    if [ -z "$chart" ]; then
+        echo "FAIL: ux:install chart must suggest registering chart.js with AssetMapper"
         return 1
     fi
-    app_console importmap:require -- "$stylesheet" "$chart"
+    app_console importmap:require -- "$chart"
     # shellcheck disable=SC2016 # PHP reads the application's import map.
-    app "${php:-php}" -r '$map = require "importmap.php"; exit(($map["flowbite/dist/flowbite.min.css"]["type"] ?? null) === "css" && isset($map["chart.js"]) ? 0 : 1);'
+    app "${php:-php}" -r '$map = require "importmap.php"; exit(!isset($map["flowbite/dist/flowbite.min.css"]) && isset($map["chart.js"]) ? 0 : 1);'
 }
 
 # The app a user writes: a dashboard page and a registration page (tools/tests/fixtures/fresh-app), then a cache built

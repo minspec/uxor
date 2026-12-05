@@ -14,6 +14,7 @@ abstract class WebsiteTestCase extends TestCase
 {
     protected const SITE = 'https://xormania.github.io/uxor';
     protected const RELEASE = '0.4.0';
+    protected const LASTMOD = '2026-12-04';
     protected const GUIDES = [
         'composer' => ['section' => 'Package guides', 'file' => 'handbook/nested/start.md', 'title' => 'First steps', 'description' => 'Get started in an application.'],
         'advanced' => ['section' => 'Package guides', 'file' => 'handbook/nested/detail.md', 'title' => 'Further reading & FAQs', 'description' => 'Compare "debug" output for <draft> & release builds.'],
@@ -87,7 +88,7 @@ abstract class WebsiteTestCase extends TestCase
         $key = ($release ?? 'branch').'-'.$branch.'-'.($commit ?? 'unversioned');
         $output = self::$work.'/'.$key;
         if (!isset($built[$key])) {
-            (new Website($source, '/uxor', self::SITE, $release, $branch, $commit, '0.3.0'))->build($output);
+            (new Website($source, '/uxor', self::SITE, $release, $branch, $commit, '0.3.0', self::LASTMOD))->build($output);
             $built[$key] = true;
         }
         self::assertFileExists($output.'/'.$file);

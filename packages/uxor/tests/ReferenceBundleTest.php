@@ -428,6 +428,33 @@ final class ReferenceBundleTest extends TestCase
         (new ReferenceGenerator())->build($this->source);
     }
 
+    public function testUnversionedAgentInstructionLinksAreRejectedInBundledReferences(): void
+    {
+        $generator = new ReferenceGenerator();
+
+        // Repository-only live-site endpoints inside bundle:omit markers are stripped and HEAD links pin to the release ref.
+        file_put_contents(
+            $this->source.'/README.md',
+            "# Fixture\n\n[Contrib](https://github.com/xormania/uxor/blob/HEAD/CONTRIBUTING.md)\n\n"
+            ."<!-- bundle:omit:start -->\nLatest: [llms](https://xormania.github.io/uxor/llms.txt) · [recipes](https://xormania.github.io/uxor/recipes.json)\n<!-- bundle:omit:end -->\n"
+        );
+        $built = $generator->build($this->source);
+        self::assertStringContainsString('[Contrib](https://github.com/xormania/uxor/blob/1.4.0/CONTRIBUTING.md)', $built['docs/README.md']);
+        self::assertStringNotContainsString('llms.txt', $built['docs/README.md']);
+        self::assertStringNotContainsString('recipes.json', $built['docs/README.md']);
+
+        // Unversioned agent-instruction URLs outside bundle:omit must fail bundle generation.
+        foreach (['llms.txt', 'llms-full.txt', 'recipes.json'] as $endpoint) {
+            file_put_contents($this->source.'/README.md', "# Fixture\n\n[Index](https://xormania.github.io/uxor/{$endpoint})\n");
+            try {
+                $generator->build($this->source);
+                self::fail("Expected unversioned {$endpoint} link to be rejected.");
+            } catch (RuntimeException $exception) {
+                self::assertStringContainsString('Unversioned agent-instruction link is forbidden', $exception->getMessage());
+            }
+        }
+    }
+
     public function testPackagedDocumentsHaveValidHashesAndLocalDestinations(): void
     {
         $root = dirname(__DIR__).'/resources/uxor';
@@ -454,7 +481,18 @@ final class ReferenceBundleTest extends TestCase
             if (!str_ends_with($path, '.md')) {
                 continue;
             }
-            preg_match_all('/!?\[[^\]\n]*\]\(([^\s)]+)\)/', file_get_contents($path), $matches);
+            $markdown = file_get_contents($path);
+            self::assertDoesNotMatchRegularExpression(
+                '~https://xormania\.github\.io/uxor/(?:llms(?:-full)?\.txt|recipes\.json)\b~i',
+                $markdown,
+                $key.' must not advertise unversioned agent-instruction endpoints in the version-pinned bundle'
+            );
+            self::assertDoesNotMatchRegularExpression(
+                '~https://(?:raw\.githubusercontent\.com/xormania/uxor/|github\.com/xormania/uxor/(?:blob|tree)/)(?:main|master|dev|HEAD)/~',
+                $markdown,
+                $key.' must pin repository links to the release ref'
+            );
+            preg_match_all('/!?\[[^\]\n]*\]\(([^\s)]+)\)/', $markdown, $matches);
             foreach ($matches[1] as $target) {
                 if (preg_match('~^(?:[a-zA-Z][a-zA-Z0-9+.-]*:|/|#)~', $target)) {
                     continue;

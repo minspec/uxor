@@ -91,6 +91,13 @@
         "reason": "Explicit trusted-project preparation runs fixed Symfony Console/exporter argv with the application's PHP and selected root. Capture is bounded in private temporary files; raw stderr is withheld, only sanitized validated wiring is published, and request profiles/logs are not cleared."
     },
     {
+        "path": "website/templates/pages/base.html.twig",
+        "rule": "twig-raw",
+        "contains": "{{ json_ld|raw }}",
+        "count": 1,
+        "reason": "StructuredData::encode() serializes repository-authored Schema.org JSON-LD with JSON_HEX_TAG and JSON_HEX_AMP, preventing script-tag breakout."
+    },
+    {
         "path": "website/templates/pages/guide.html.twig",
         "rule": "twig-raw",
         "contains": "{{ doc|raw }}",

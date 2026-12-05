@@ -52,10 +52,6 @@ return [
     '@kurkle/color' => [
         'version' => '0.6.6',
     ],
-    'flowbite/dist/flowbite.min.css' => [
-        'version' => '4.0.2',
-        'type' => 'css',
-    ],
     '@tiptap/core' => [
         'version' => '3.35.0',
     ],

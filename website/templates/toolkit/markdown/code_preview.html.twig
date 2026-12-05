@@ -3,7 +3,7 @@
     <div id="example-{{ example }}" class="preview-pair" data-testid="example" data-example="{{ example }}">
         {% for theme in ['light', 'dark'] %}
             <figure>
-                <iframe src="{{ previewUrl }}/{{ theme }}/" title="{{ example }} ({{ theme }})" loading="lazy"></iframe>
+                <iframe src="{{ previewUrl }}/{{ theme }}/" title="{{ example }} ({{ theme }})" loading="lazy" referrerpolicy="no-referrer"></iframe>
                 <figcaption>{{ theme|capitalize }}</figcaption>
             </figure>
         {% endfor %}

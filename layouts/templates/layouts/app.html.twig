@@ -18,7 +18,7 @@
     {%- endset -%}
     <div class="flex min-h-svh">
         {#- the document scrolls (keyboard scrolling, Turbo's scroll restoration); the sidebar sticks -#}
-        <twig:Sidebar id="sidebar" data-turbo-permanent class="md:sticky md:top-0 md:h-svh!">
+        <twig:Sidebar id="sidebar" data-turbo-permanent class="md:sticky md:top-0 md:h-svh">
             <twig:block name="header">{##- The brand at the top of the sidebar and the navbar. -#}{{ block(outerBlocks.brand) }}</twig:block>
             {##- The sidebar navigation: `Sidebar:Group`s of `Sidebar:Item`s. -#}
             {{- block(outerBlocks.sidebar) -}}

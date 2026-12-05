@@ -154,15 +154,16 @@ jobs:
                       base=$PR_BASE_SHA
                   elif [ "$EVENT" = push ] && [ "$REF" != refs/heads/main ] && [ "$REF" != refs/heads/dev ]; then
                       base=$(git merge-base HEAD origin/dev 2>/dev/null || true)
-                      # A push can precede its PR. In that case only a single owner's active
-                      # release into main is a candidate. Branch names and ancestry alone
-                      # cannot certify the inherited changes. Use the merge-base only after
-                      # the target's own full CI verdict on that exact commit has passed.
+                      # A push can precede its PR. In that case only a single active release PR into
+                      # main opened by the repository owner or a collaborator is a candidate. Branch
+                      # names and ancestry alone cannot certify the inherited changes. Use the
+                      # merge-base only after the target's own full CI verdict on that exact commit
+                      # has passed.
                       target=
                       if pulls=$(gh api --paginate "repos/$REPO/pulls?state=open&per_page=100"); then
                           target=$(jq -rs --arg repo "$REPO" --arg head "${REF#refs/heads/}" '
                               add | map(select(.head.repo.full_name == $repo and .base.repo.full_name == $repo)) as $prs |
-                              [$prs[] | select(.base.ref == "main" and .author_association == "OWNER" and
+                              [$prs[] | select(.base.ref == "main" and (.author_association == "OWNER" or .author_association == "COLLABORATOR") and
                                   (.head.ref | test("(^release/|(^|/)release-)[0-9]+[.][0-9]+[.][0-9]+$"))) | .head.ref] | unique as $releases |
                               [$prs[] | select(.head.ref == $head) | .base.ref] | unique |
                               if length == 0 then $releases else . end |
@@ -1009,6 +1010,10 @@ jobs:
                   node-version: 26
                   cache: npm
 
+            - name: Start pulling the website Playwright image
+              id: pull-website-browser
+              run: node tools/ci/background.mjs start website-browser -- bash tools/ci/with-playwright-browser.sh website --pull
+
             - name: Check website PHP syntax
               run: git ls-files -z 'website/*.php' website/bin/build | xargs -0 -r -n1 php -l -f
 
@@ -1030,6 +1035,20 @@ jobs:
               run: |
                   set -o pipefail
                   npm ci --no-audit --no-fund 2>&1 | tee "$RUNNER_TEMP/jev-website-browser-install.log"
+
+            - name: Wait for the website Playwright image
+              id: wait-website-browser
+              run: |
+                  set -o pipefail
+                  {
+                      status=0
+                      node tools/ci/background.mjs wait website-browser --timeout 300 || status=$?
+                      if [ "$status" -eq 2 ]; then
+                          bash tools/ci/with-playwright-browser.sh website --pull
+                      elif [ "$status" -ne 0 ]; then
+                          exit "$status"
+                      fi
+                  } 2>&1 | tee "$RUNNER_TEMP/jev-wait-website-browser.log"
 
             - name: Check website navigation in Chromium
               id: navigation
@@ -1273,6 +1292,10 @@ jobs:
                   cache: npm
                   cache-dependency-path: packages/uxor/dev/package-lock.json
 
+            - name: Start pulling the consumer Playwright image
+              id: pull-consumer-browser
+              run: node tools/ci/background.mjs start consumer-browser -- bash tools/ci/with-playwright-browser.sh consumer --pull
+
             # (each check's output also goes to $RUNNER_TEMP/jev-<id>.log, for the Jev step: tools/ci/step-attempts.mjs)
             - name: composer.json is valid and composer.lock up to date
               id: validate
@@ -1329,11 +1352,33 @@ jobs:
                   set -o pipefail
                   harness=packages/uxor/dev/lifecycle-tmux.py
                   (
+                      # Prefer executable RAM-backed /dev/shm when >= 2 GiB is free so removing
+                      # temporary consumer vendor/ trees avoids Azure managed-disk unlink throttling.
+                      using_shm=0
+                      if [ -d /dev/shm ] && [ -w /dev/shm ]; then
+                          avail_kb=$(df -Pk /dev/shm | awk 'NR==2 { print $4 }')
+                          if [[ "${avail_kb:-}" =~ ^[0-9]+$ ]] && [ "$avail_kb" -ge 2097152 ]; then
+                              probe_dir=$(mktemp -d /dev/shm/uxor-probe-XXXXXX)
+                              printf '#!/bin/sh\nexit 0\n' > "$probe_dir/check"
+                              chmod 700 "$probe_dir/check"
+                              if "$probe_dir/check" 2>/dev/null; then
+                                  export TMPDIR=/dev/shm
+                                  using_shm=1
+                                  echo "Lifecycle scratch: $TMPDIR (tmpfs, ${avail_kb} KiB free)"
+                              fi
+                              rm -rf "$probe_dir"
+                          fi
+                      fi
                       launch_status=0
                       run_dir=$(python3 "$harness" start) || launch_status=$?
                       echo "run_dir=$run_dir" >> "$GITHUB_OUTPUT"
                       if (( launch_status )); then exit "$launch_status"; fi
-                      python3 "$harness" watch "$run_dir"
+                      watch_status=0
+                      python3 "$harness" watch "$run_dir" || watch_status=$?
+                      if (( watch_status == 0 && using_shm )) && [[ $run_dir == /dev/shm/uxor-lifecycle-* ]]; then
+                          rm -rf "$run_dir"
+                      fi
+                      exit "$watch_status"
                   ) 2>&1 | tee "$RUNNER_TEMP/jev-consumer.log"
 
             - name: Retain the failed lifecycle run
@@ -1364,6 +1409,20 @@ jobs:
               run: |
                   set -o pipefail
                   npm ci 2>&1 | tee "$RUNNER_TEMP/jev-consumer-browser-install.log"
+
+            - name: Wait for the consumer Playwright image
+              id: wait-consumer-browser
+              run: |
+                  set -o pipefail
+                  {
+                      status=0
+                      node tools/ci/background.mjs wait consumer-browser --timeout 300 || status=$?
+                      if [ "$status" -eq 2 ]; then
+                          bash tools/ci/with-playwright-browser.sh consumer --pull
+                      elif [ "$status" -ne 0 ]; then
+                          exit "$status"
+                      fi
+                  } 2>&1 | tee "$RUNNER_TEMP/jev-wait-consumer-browser.log"
 
             - name: Check the customer workflow with installed recipes
               id: consumer-workflow

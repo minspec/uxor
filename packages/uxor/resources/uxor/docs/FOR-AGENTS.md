@@ -4,9 +4,9 @@ For a new or existing Symfony application, start with the [Composer setup guide]
 It covers installing the development tools, finding a recipe and verifying the first rendered component.
 Use this guide to build and test further features under the application's instructions and permissions.
 For changes to UXor's kit, Composer package or repository demo and test fixtures, use
-[`CONTRIBUTING.md`](https://github.com/xormania/uxor/blob/0.3.6/CONTRIBUTING.md) and the repository's [`AGENTS.md`](https://github.com/xormania/uxor/blob/0.3.6/AGENTS.md).
+[`CONTRIBUTING.md`](https://github.com/xormania/uxor/blob/0.3.7/CONTRIBUTING.md) and the repository's [`AGENTS.md`](https://github.com/xormania/uxor/blob/0.3.7/AGENTS.md).
 
-Use [the documentation index](https://github.com/xormania/uxor/blob/0.3.6/llms.txt) to find guides and recipe READMEs for this version. With the package
+Use [the documentation index](https://github.com/xormania/uxor/blob/0.3.7/llms.txt) to find guides and recipe READMEs for this version. With the package
 installed, `uxor://reference/FOR-AGENTS.md` exposes this guide to a connected agent.
 
 ## What you get
@@ -14,13 +14,13 @@ installed, `uxor://reference/FOR-AGENTS.md` exposes this guide to a connected ag
 UXor is an independently maintained Symfony UI library, currently distributed as a
 [Symfony UX Toolkit](https://symfony.com/bundles/ux-toolkit/current/index.html) kit: Twig
 components, Stimulus controllers, a form theme, page layouts and blocks (ready-made parts of a page), styled with
-Flowbite v4 and Tailwind CSS v4. Each one is a recipe: `php bin/console ux:install <recipe>` copies its files into
+Tailwind CSS v4 and UXor's semantic theme stylesheet (`uxor.css`). Each one is a recipe: `php bin/console ux:install <recipe>` copies its files into
 the application, which owns and may customize them. UXor's second deliverable is the optional Composer development
 package `xormania/uxor`: it supplies agent guidance, diagnostics and tools for using the kit, and installs no recipes.
 
 The official Symfony UX `flowbite-4` kit was an initial reference only. Use UXor's documentation and the project's
 installed code for UXor behavior; there is no requirement to match that reference kit's names, markup or tests.
-Toolkit installation support, Flowbite CSS and the icon set describe current integrations that can evolve with
+Toolkit installation support and the icon set describe current integrations that can evolve with
 UXor's requirements and compatibility commitments.
 
 - Every behavior is a Stimulus controller, so components keep working through Turbo visits, Turbo Frames and
@@ -86,7 +86,7 @@ Every recipe, as [`docs/RECIPES.md`](docs/RECIPES.md) lists it:
 
 | Install | What it is |
 |---|---|
-| [`theme`](theme/README.md) | UXor's light and dark color roles, including text on a solid fill (`fg-on-*`), as one stylesheet to import in `assets/styles/app.css`. The theme uses Flowbite's role names and adds UXor's contrast and chart colors. Use roles through utilities such as `bg-brand`, `text-heading` and `border-default`. |
+| [`theme`](theme/README.md) | UXor's light and dark color roles (derived from `--uxor-brand`), on-fill text roles (`fg-on-*`), chart series, motion tokens, and low-specificity base form-control styles as one stylesheet (`uxor.css`) for Tailwind CSS v4. |
 | [`theme-toggle`](theme-toggle/README.md) | A button switching between the light and dark themes, remembered in `localStorage` and following the system preference until the user chooses. |
 
 **Shared code**
@@ -253,7 +253,7 @@ unreleased test. Check the changed integration using [application testing](docs/
 
 | You need | Read |
 |---|---|
-| Every page, one line each | [`llms.txt`](https://github.com/xormania/uxor/blob/0.3.6/llms.txt) |
+| Every page, one line each | [`llms.txt`](https://github.com/xormania/uxor/blob/0.3.7/llms.txt) |
 | Optional application guidance for kit-only use | [`docs/PROJECT-AGENTS-SNIPPET.md`](docs/PROJECT-AGENTS-SNIPPET.md) |
 | Every recipe, one line each | [`docs/RECIPES.md`](docs/RECIPES.md) |
 | A recipe's props and examples | `<recipe>/README.md` |
@@ -261,4 +261,4 @@ unreleased test. Check the changed integration using [application testing](docs/
 | Turbo, Live Components, security | [`docs/GUIDE.md`](docs/GUIDE.md#turbo-and-live-components) |
 | Every example rendered, light and dark | <https://xormania.github.io/uxor/> |
 | Testing UXor in your application | [`docs/APPLICATION-TESTING.md`](docs/APPLICATION-TESTING.md) |
-| Developing UXor's kit, package or demo fixtures | [`CONTRIBUTING.md`](https://github.com/xormania/uxor/blob/0.3.6/CONTRIBUTING.md), [`AGENTS.md`](https://github.com/xormania/uxor/blob/0.3.6/AGENTS.md), [`docs/TESTING.md`](https://github.com/xormania/uxor/blob/0.3.6/docs/TESTING.md) |
+| Developing UXor's kit, package or demo fixtures | [`CONTRIBUTING.md`](https://github.com/xormania/uxor/blob/0.3.7/CONTRIBUTING.md), [`AGENTS.md`](https://github.com/xormania/uxor/blob/0.3.7/AGENTS.md), [`docs/TESTING.md`](https://github.com/xormania/uxor/blob/0.3.7/docs/TESTING.md) |

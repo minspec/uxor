@@ -61,14 +61,28 @@ export function stepIn(text, job, id) {
     if (start < 0) return null;
     let end = lines.findIndex((line, i) => i > start && !blank(line) && indent(line) <= indent(lines[start]));
     if (end < 0) end = lines.length;
-    const at = lines.findIndex((line, i) => i > start && i < end && new RegExp(`^\\s*(- )?id:\\s*['"]?${escapeRegExp(id)}['"]?\\s*(#.*)?$`).test(line));
-    if (at < 0) return null;
+    let searchStart = start;
+    let searchEnd = end;
+    let at = lines.findIndex((line, i) => i > searchStart && i < searchEnd && new RegExp(`^\\s*(- )?id:\\s*['"]?${escapeRegExp(id)}['"]?\\s*(#.*)?$`).test(line));
+    if (at < 0) {
+        // Jobs that share steps via a YAML alias (`steps: *anchor`) keep their step definitions under `steps: &anchor`.
+        const aliasMatch = lines.slice(start + 1, end).map((line) => /^\s+steps:\s*\*([A-Za-z0-9_-]+)\s*(#.*)?$/.exec(line)).find(Boolean);
+        if (!aliasMatch) return null;
+        const anchorStart = lines.findIndex((line) => new RegExp(`^\\s+steps:\\s*&${escapeRegExp(aliasMatch[1])}\\s*(#.*)?$`).test(line));
+        if (anchorStart < 0) return null;
+        let anchorEnd = lines.findIndex((line, i) => i > anchorStart && !blank(line) && indent(line) <= indent(lines[anchorStart]));
+        if (anchorEnd < 0) anchorEnd = lines.length;
+        searchStart = anchorStart;
+        searchEnd = anchorEnd;
+        at = lines.findIndex((line, i) => i > searchStart && i < searchEnd && new RegExp(`^\\s*(- )?id:\\s*['"]?${escapeRegExp(id)}['"]?\\s*(#.*)?$`).test(line));
+        if (at < 0) return null;
+    }
     let item = at;
-    while (item > start && !(lines[item].trimStart().startsWith('- ') && indent(lines[item]) + 2 === indent(lines[at].replace(/^(\s*)- /, '$1  ')))) item--;
+    while (item > searchStart && !(lines[item].trimStart().startsWith('- ') && indent(lines[item]) + 2 === indent(lines[at].replace(/^(\s*)- /, '$1  ')))) item--;
     const depth = indent(lines[item]);
     const keys = depth + 2;
     let stop = lines.findIndex((line, i) => i > item && !blank(line) && indent(line) <= depth);
-    if (stop < 0 || stop > end) stop = end;
+    if (stop < 0 || stop > searchEnd) stop = searchEnd;
     const step = { name: null, line: null, run: null, command: null };
     for (let i = item; i < stop; i++) {
         const line = i === item ? lines[i].replace(/^(\s*)- /, '$1  ') : lines[i];
