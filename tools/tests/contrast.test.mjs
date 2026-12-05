@@ -123,3 +123,18 @@ test('color-mix(in oklch, ...) rejects low-contrast pairs', () => {
     const { failures } = checkContrast(css, pairs, {}, {});
     assert.equal(failures, 2);
 });
+
+test('color-mix(in oklch, ...) rejects translucent and out-of-range weights', () => {
+    const pairs = [{ fg: 'fg', bg: 'bg', min: 4.5, usage: 'synthetic weight validation' }];
+    for (const [label, mix, pattern] of [
+        ['translucent sum < 100%', 'color-mix(in oklch, black 1%, black 1%)', /translucent/i],
+        ['zero weights', 'color-mix(in oklch, black 0%, white 0%)', /translucent/i],
+        ['percentage > 100%', 'color-mix(in oklch, black 120%, white)', /invalid.*percentage/i],
+        ['negative percentage', 'color-mix(in oklch, black -10%, white 100%)', /invalid.*percentage/i],
+    ]) {
+        const css = `@theme { --color-fg: ${mix}; --color-bg: white; } .dark {}`;
+        assert.throws(() => checkContrast(css, pairs, {}, {}), pattern, label);
+    }
+    const over100 = `@theme { --color-fg: color-mix(in oklch, black 80%, black 80%); --color-bg: white; } .dark {}`;
+    assert.equal(checkContrast(over100, pairs, {}, {}).failures, 0);
+});

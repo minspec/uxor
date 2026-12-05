@@ -91,9 +91,9 @@ function splitTopLevel(str) {
 
 function parseMixArg(arg) {
     // Handles "<color>", "<color> <pct>%", or "<pct>% <color>"
-    const trailing = arg.match(/^(.*\S)\s+([\d.]+)%$/);
+    const trailing = arg.match(/^(.*\S)\s+(-?[\d.]+)%$/);
     if (trailing) return { color: trailing[1].trim(), pct: Number(trailing[2]) };
-    const leading = arg.match(/^([\d.]+)%\s+(\S.*)$/);
+    const leading = arg.match(/^(-?[\d.]+)%\s+(\S.*)$/);
     if (leading) return { color: leading[2].trim(), pct: Number(leading[1]) };
     return { color: arg.trim(), pct: null };
 }
@@ -136,6 +136,12 @@ function evalToOklch(value, scope, palette, seen) {
         if (p1 === null && p2 === null) [p1, p2] = [50, 50];
         else if (p1 === null) p1 = 100 - p2;
         else if (p2 === null) p2 = 100 - p1;
+        if (!Number.isFinite(p1) || !Number.isFinite(p2) || p1 < 0 || p2 < 0 || p1 > 100 || p2 > 100) {
+            throw new Error(`Invalid color-mix percentages in "${trimmed}"`);
+        }
+        if (p1 + p2 < 100) {
+            throw new Error(`Unsupported translucent color-mix (weights sum to ${p1 + p2}% < 100%) in "${trimmed}"`);
+        }
         return mixOklch(evalToOklch(a.color, scope, palette, seen), p1, evalToOklch(b.color, scope, palette, seen), p2);
     }
     if ((m = trimmed.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i))) {
