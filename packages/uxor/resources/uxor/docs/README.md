@@ -125,7 +125,7 @@ See [INSTALL.md](INSTALL.md#requirements) for full version constraints and setup
 | Install recipes directly with UX Toolkit | [Direct Toolkit Setup](INSTALL.md) · [Using &amp; Updating Recipes](docs/GUIDE.md) |
 | Browse all 64 recipes | [Recipe Directory](docs/RECIPES.md) |
 | Onboard a coding agent &amp; verify changes | [For Agents](FOR-AGENTS.md) · [Agent Onboarding](docs/AGENT-ONBOARDING.md) · [Application Testing](docs/APPLICATION-TESTING.md) · [Composer Configuration](docs/COMPOSER-CONFIGURATION.md) |
-| Contribute to UXor | [Contributor Guide](https://github.com/xormania/uxor/blob/0.3.6/CONTRIBUTING.md) · [Changelog](https://github.com/xormania/uxor/blob/0.3.6/CHANGELOG.md) · [Security Policy](https://github.com/xormania/uxor/blob/0.3.6/SECURITY.md) |
+| Contribute to UXor | [Contributor Guide](https://github.com/xormania/uxor/blob/0.3.7/CONTRIBUTING.md) · [Changelog](https://github.com/xormania/uxor/blob/0.3.7/CHANGELOG.md) · [Security Policy](https://github.com/xormania/uxor/blob/0.3.7/SECURITY.md) |
 
 ---
 

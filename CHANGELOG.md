@@ -10,6 +10,8 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 
 ## [Unreleased]
 
+## [0.3.7]
+
 ### Added
 
 - [Fast Track](fasttrack/README.md) creates a local Symfony Docker project with UXor and Mate. Start blank
@@ -562,7 +564,8 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 - `layouts`: base, app (sidebar, navbar, page header, toasts), auth, settings, error and blank.
 - Blocks: `dashboard-home`, `login`, `signup`, `forgot-password`, `settings-profile`, `not-found`.
 
-[Unreleased]: https://github.com/xormania/uxor/compare/0.3.6...HEAD
+[Unreleased]: https://github.com/xormania/uxor/compare/0.3.7...HEAD
+[0.3.7]: https://github.com/xormania/uxor/compare/0.3.6...0.3.7
 [0.3.6]: https://github.com/xormania/uxor/compare/0.3.5...0.3.6
 [0.3.5]: https://github.com/xormania/uxor/compare/0.3.2...0.3.5
 [0.3.2]: https://github.com/xormania/uxor/compare/0.3.1...0.3.2
