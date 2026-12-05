@@ -21,11 +21,18 @@ case "${1:-}" in
         fi
         ;;
     *)
-        echo 'Usage: with-playwright-browser.sh {website|consumer} command [arguments...]' >&2
+        echo 'Usage: with-playwright-browser.sh {website|consumer} (--pull | command [arguments...])' >&2
         exit 2
         ;;
 esac
 shift
+if [ "${1:-}" = --pull ]; then
+    if [ "$#" -ne 1 ]; then
+        echo 'Usage: with-playwright-browser.sh {website|consumer} (--pull | command [arguments...])' >&2
+        exit 2
+    fi
+    exec docker pull "$image"
+fi
 [ "$#" -gt 0 ]
 
 port=3000

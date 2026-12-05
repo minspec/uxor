@@ -242,7 +242,11 @@ jobs:
                       preview=$(get preview/button/default/light/) || { problem='the button preview does not answer'; return 1; }
                       grep -qF '<meta name="robots" content="noindex">' <<<"$preview" || { problem='the preview URL does not serve a runtime preview'; return 1; }
                       get sitemap.xml | grep -qF "<loc>$site/r/button/</loc>" || { problem="sitemap.xml does not list $site/r/button/"; return 1; }
+                      get robots.txt | grep -qF "Sitemap: $site/sitemap.xml" || { problem="robots.txt does not link $site/sitemap.xml"; return 1; }
                       get llms.txt | grep -qF "($site/r/button.md)" || { problem="llms.txt does not link $site/r/button.md"; return 1; }
+                      get llms-full.txt | grep -qF -- "- Website: $site/" || { problem="llms-full.txt does not name $site/"; return 1; }
+                      get recipes.json | jq -e --arg url "$site/r/button/" '.recipes[] | select(.name == "button" and .url == $url)' >/dev/null \
+                          || { problem="recipes.json does not list button at $site/r/button/"; return 1; }
                       get r/button.md | grep -q '^# Button' || { problem='r/button.md does not answer the recipe'"'"'s Markdown'; return 1; }
                   }
                   for attempt in $(seq "$ATTEMPTS"); do

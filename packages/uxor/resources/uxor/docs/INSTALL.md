@@ -7,7 +7,7 @@ these steps directly for a kit-only installation.
 
 ## Requirements
 
-The kit needs PHP 8.4 or later with the `zip` extension, Tailwind CSS v4 and Flowbite v4's stylesheet.
+The kit needs PHP 8.4 or later with the `zip` extension and Tailwind CSS v4.
 The standard setup uses AssetMapper and TailwindBundle's standalone binary. UXor tests the kit on Symfony 7.4
 LTS and 8.1. For `calendar` and `date-picker` in locales other than `en`, enable PHP's `intl` extension.
 
@@ -37,16 +37,9 @@ Keep `php bin/console tailwind:build --watch` running while you work.
 
 ## Installation
 
-1. Install Flowbite's stylesheet (base styles of the form controls) with AssetMapper. The recipes' Stimulus
-   controllers provide the browser behavior.
-
-```bash
-php bin/console importmap:require "flowbite/dist/flowbite.min.css@^4.0.2"
-```
-
-The kit is tested with Flowbite 4. `importmap:update` ignores the version constraint and would install Flowbite's latest version, even a new major: to update the stylesheet, run the `importmap:require` command above again.
-
-2. Install the `theme` recipe. It copies `assets/styles/uxor.css`: UXor's light and dark color roles, using Flowbite's role names and adding UXor's contrast and chart colors. Use roles through utilities such as `bg-brand`, `text-heading` and `border-default`. Then make `assets/styles/app.css` start with these imports, in this order (Flowbite's stylesheet after Tailwind, the theme last):
+1. Install the `theme` recipe. It copies `assets/styles/uxor.css`: UXor's light and dark color roles, motion tokens,
+   and base form-control styles. Use color roles through utilities such as `bg-brand`, `text-heading` and
+   `border-default`. Then make `assets/styles/app.css` import Tailwind and `uxor.css`:
 
 ```
 php bin/console ux:install theme --kit=https://github.com/xormania/uxor:<version>
@@ -58,14 +51,14 @@ See [Choosing a revision](#choosing-a-revision) for a new installation, an updat
 ```css
 @import 'tailwindcss';
 
-/* Downloaded by importmap:require */
-@import '../vendor/flowbite/dist/flowbite.min.css';
-
-/* UXor's color roles, light and dark, from the `theme` recipe */
+/* UXor's color roles (light and dark), motion tokens, and base form styles from the `theme` recipe */
 @import './uxor.css';
+
+/* Optional: keep your project's own brand, font and radius overrides in a separate file */
+/* @import './theme.css'; */
 ```
 
-3. Choose a recipe from [the toolkit catalog](docs/RECIPES.md). After installing it, run
+2. Choose a recipe from [the toolkit catalog](docs/RECIPES.md). After installing it, run
    the `composer require` and `importmap:require` commands that Toolkit prints for its dependencies.
 
 ```

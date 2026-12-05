@@ -15,7 +15,7 @@ export default defineConfig({
         baseURL: `${origin}/uxor/`,
         browserName: 'chromium',
         serviceWorkers: 'block',
-        ...(browserEndpoint ? { connectOptions: { wsEndpoint: browserEndpoint } } : {}),
+        ...(browserEndpoint ? { connectOptions: { wsEndpoint: browserEndpoint, ...(process.env.PW_DIRECT_NETWORK ? {} : { exposeNetwork: '<loopback>' }) } } : {}),
     },
     webServer: {
         command: `python3 website/tests/browser/serve.py ${port}`,

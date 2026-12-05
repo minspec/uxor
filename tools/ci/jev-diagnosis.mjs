@@ -27,13 +27,13 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const NOTE = 'Advisory hypothesis from bounded evidence; the test result is unchanged.';
-const DEFAULT_POLICY = fileURLToPath(new URL('jev-ci.json', import.meta.url));
+export const DEFAULT_POLICY = fileURLToPath(new URL('jev-ci.json', import.meta.url));
 const FALLBACK_CAP = 10; // when the policy cannot be read
 const MAX_ATTEMPTS_FILE = 32 * 1024 * 1024;
-const MIN_SECONDS_LEFT = 0.1;
+export const MIN_SECONDS_LEFT = 0.1;
 const env = process.env;
 
-class Unavailable extends Error {
+export class Unavailable extends Error {
     constructor(reason, details) {
         super(reason);
         this.reason = reason;
@@ -98,9 +98,25 @@ const integer = (value, low, high) => Number.isInteger(value) && value >= low &&
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const keysAre = (value, keys) => isObject(value) && Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
 
+const REQUIRED_POLICY_KEYS = ['version', 'enabled', 'model', 'connection', 'transport', 'min_confidence', 'limits', 'error_pattern', 'failure_question', 'excerpt_instructions'];
+const OPTIONAL_POLICY_KEYS = ['step_failure_question'];
+
+function checkChoiceQuestion(question, label, fail) {
+    if (!keysAre(question, ['type', 'instructions', 'criteria']) || question.type !== 'choice' || !isObject(question.criteria)) fail(label);
+    const criteria = Object.entries(question.criteria);
+    if (criteria.length < 2 || criteria.length > 16 || !Object.hasOwn(question.criteria, 'unknown')
+        || criteria.some(([key, text]) => !/^[a-z][a-z0-9_]{0,63}$/.test(key) || typeof text !== 'string' || !text)) {
+        fail(`${label} needs Choice criteria including unknown`);
+    }
+    if (typeof question.instructions !== 'string' || question.instructions.length < 1 || question.instructions.length > 2000) {
+        fail(`${label} needs bounded instructions`);
+    }
+}
+
 export function checkPolicy(value) {
     const fail = (why) => { throw new Error(`invalid policy: ${why}`); };
-    if (!keysAre(value, ['version', 'enabled', 'model', 'connection', 'transport', 'min_confidence', 'limits', 'error_pattern', 'failure_question', 'excerpt_instructions'])
+    if (!isObject(value) || !REQUIRED_POLICY_KEYS.every((key) => Object.hasOwn(value, key))
+        || Object.keys(value).some((key) => !REQUIRED_POLICY_KEYS.includes(key) && !OPTIONAL_POLICY_KEYS.includes(key))
         || value.version !== 1) fail('unsupported version or keys');
     if (typeof value.enabled !== 'boolean' || !number(value.min_confidence)) fail('enabled or min_confidence');
     if (typeof value.model !== 'string' || !/^jev-[0-9]+\.[0-9]+\.[0-9]+$/.test(value.model)) fail('the model must be a pinned Jev version');
@@ -141,15 +157,10 @@ export function checkPolicy(value) {
     if (typeof value.error_pattern !== 'string' || !value.error_pattern) fail('error_pattern');
     new RegExp(value.error_pattern, 'i');
 
-    const question = value.failure_question;
-    if (!keysAre(question, ['type', 'instructions', 'criteria']) || question.type !== 'choice' || !isObject(question.criteria)) fail('failure_question');
-    const criteria = Object.entries(question.criteria);
-    if (criteria.length < 2 || criteria.length > 16 || !Object.hasOwn(question.criteria, 'unknown')
-        || criteria.some(([key, text]) => !/^[a-z][a-z0-9_]{0,63}$/.test(key) || typeof text !== 'string' || !text)) {
-        fail('failure classification needs Choice criteria including unknown');
-    }
-    for (const text of [question.instructions, value.excerpt_instructions]) {
-        if (typeof text !== 'string' || text.length < 1 || text.length > 2000) fail('questions need bounded instructions');
+    checkChoiceQuestion(value.failure_question, 'failure_question', fail);
+    if (value.step_failure_question !== undefined) checkChoiceQuestion(value.step_failure_question, 'step_failure_question', fail);
+    if (typeof value.excerpt_instructions !== 'string' || value.excerpt_instructions.length < 1 || value.excerpt_instructions.length > 2000) {
+        fail('questions need bounded instructions');
     }
     return value;
 }
@@ -367,11 +378,20 @@ function collect(attempt, server, policy, job, secrets) {
 }
 
 const SOURCE = { test_error: 'test error', server_log: 'server log' };
+const NON_BROWSER_PROJECTS = new Set(['step', 'node', 'phpunit']);
+
+function failureQuestionFor(state, policy) {
+    if (policy.step_failure_question && NON_BROWSER_PROJECTS.has(state.test?.project)) {
+        return { rubric: 'non_browser', question: policy.step_failure_question };
+    }
+    return { rubric: 'browser', question: policy.failure_question };
+}
 
 function questionsFor(state, policy) {
     const choices = Object.fromEntries(state.candidates.map((c) => [c.id, `Supplied ${SOURCE[c.source]} lines ${c.line_start}-${c.line_end}`]));
     choices.none = 'No supplied excerpt usefully identifies the cause of this failed attempt.';
-    return { failure_kind: policy.failure_question, causal_excerpt: { type: 'choice', instructions: policy.excerpt_instructions, criteria: choices } };
+    const { question } = failureQuestionFor(state, policy);
+    return { failure_kind: question, causal_excerpt: { type: 'choice', instructions: policy.excerpt_instructions, criteria: choices } };
 }
 
 /** The request within the transport budget: server log excerpts dropped first, then error excerpts, each recorded. */
@@ -428,7 +448,7 @@ async function readBounded(response, limit) {
     return Buffer.concat(chunks).toString('utf8');
 }
 
-async function evaluate(request, policy, key, deadline) {
+export async function evaluate(request, policy, key, deadline) {
     const { transport, connection } = policy;
     const payload = JSON.stringify(request);
     if (bytes(payload) > transport.max_request_bytes) throw new Unavailable('request_budget_exceeded');
@@ -482,7 +502,7 @@ async function evaluate(request, policy, key, deadline) {
 
 // --- one attempt ---------------------------------------------------------------------------------------------------
 
-function canonical(value) {
+export function canonical(value) {
     if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
     if (isObject(value)) return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonical(value[key])}`).join(',')}}`;
     return JSON.stringify(value);
@@ -525,6 +545,7 @@ async function assess(attempt, context, deadline) {
             return result;
         }
         const request = requestFor(state, policy);
+        result.rubric = failureQuestionFor(state, policy).rubric;
         result.request = request;
         result.input_sha256 = createHash('sha256').update(canonical({ request, policy })).digest('hex');
         const response = await evaluate(request, policy, key, deadline);
@@ -614,8 +635,8 @@ function options(argv) {
     return values;
 }
 
-function readJson(path, limit) {
-    const fd = openSync(path, constants.O_RDONLY | constants.O_NONBLOCK);
+export function readJson(path, limit) {
+    const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
     try {
         const info = fstatSync(fd);
         if (!info.isFile() || info.size > limit) throw new Error('not a bounded regular file');

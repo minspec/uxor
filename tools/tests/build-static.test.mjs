@@ -66,6 +66,9 @@ cat > "$dir/sitemap.xml" <<'XML'
 </urlset>
 XML
 echo '[Button](https://example.com/project/r/button.md)' > "$dir/llms.txt"
+printf '# Full corpus\n\n- Website: https://example.com/project/\n' > "$dir/llms-full.txt"
+printf 'User-agent: *\nAllow: /\nDisallow: /project/preview/\n\nSitemap: https://example.com/project/sitemap.xml\n' > "$dir/robots.txt"
+echo '{"name":"Project","recipes":[{"name":"button"}]}' > "$dir/recipes.json"
 echo 'website CSS' > "$dir/website-assets/site.css"
 if [ -f "$FIXTURE/retired-guide" ]; then mkdir "$dir/retired"; echo guide > "$dir/retired/index.html"; echo '# Retired' > "$dir/retired.md"; fi
 if [ -f "$FIXTURE/leak" ]; then mkdir "$dir/assets"; fi

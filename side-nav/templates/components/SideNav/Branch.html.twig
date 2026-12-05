@@ -19,7 +19,7 @@
             <span class="inline-flex size-5 shrink-0 items-center justify-center" aria-hidden="true">{{ _icon }}</span>
         {%- endif %}
         <span data-side-nav-label class="min-w-0 flex-1 truncate group-data-collapsed/sidebar:sr-only">{{ label }}</span>
-        <twig:ux:icon name="flowbite:chevron-right-outline" aria-hidden="true" class="size-4 shrink-0 transition-transform motion-reduce:transition-none! group-data-collapsed/sidebar:hidden [[aria-expanded=true]>*>&]:rotate-90" />
+        <twig:ux:icon name="flowbite:chevron-right-outline" aria-hidden="true" class="size-4 shrink-0 transition-transform motion-reduce:transition-none group-data-collapsed/sidebar:hidden [[aria-expanded=true]>*>&]:rotate-90" />
     </span>
     {#- the branch is named by its row: browsers leave a role="group" out of its name, an unnamed one (a name would join it) -#}
     <ul role="group" class="ms-4.5 mt-1 space-y-1 border-s border-default ps-2 group-data-collapsed/sidebar:hidden [[aria-expanded=false]>&]:hidden">

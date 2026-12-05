@@ -257,7 +257,7 @@ for (const system of ['light', 'dark'] as const) {
                 await expect(treeitem(page, 'Deep page')).toBeFocused();
                 await expectA11y(page, { impact: 'all', include: '[role="tree"]' });
 
-                // the page's own text follows the chosen theme, not the system (no `dark:` class of flowbite.min.css)
+                // the page's own text follows the chosen theme class, not the system preference
                 const colors = await page.evaluate(() => {
                     const probe = document.createElement('span');
                     probe.className = 'text-body';

@@ -2,6 +2,7 @@
 import importlib.util
 from pathlib import Path
 import subprocess
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -71,3 +72,24 @@ class ReleaseTargetTest(unittest.TestCase):
             self.target("0.3.2", "older-tag", "0.3.2")
         with self.assertRaisesRegex(RuntimeError, "release heading"):
             package.release_target("## [Unreleased]", "checkout", None)
+
+    def test_discard_passed_scenario_removes_completed_trees_without_following_symlinks(self):
+        with tempfile.TemporaryDirectory() as root_dir:
+            root = Path(root_dir)
+            scenario = root / "scenario"
+            (scenario / "vendor/pkg").mkdir(parents=True)
+            (scenario / "vendor/pkg/file.php").write_text("<?php\n")
+            archive = root / "uxor-0.0.0.tar"
+            archive.write_bytes(b"tar")
+            external = root / "keep"
+            external.mkdir()
+            (external / "data.txt").write_text("preserved")
+            link = root / "link-dir"
+            link.symlink_to(external)
+
+            package.discard_passed_scenario(scenario, archive, link, root / "missing")
+
+            self.assertFalse(scenario.exists())
+            self.assertFalse(archive.exists())
+            self.assertFalse(link.exists() or link.is_symlink())
+            self.assertEqual("preserved", (external / "data.txt").read_text())

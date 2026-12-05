@@ -1006,6 +1006,15 @@ def check_mate_upgrade(candidate: dict, application: Path, revision: str, previo
         print("Existing Mate: installing UXor upgraded Mate while preserving project instructions and the skill override.")
 
 
+def discard_passed_scenario(*paths: Path) -> None:
+    """Remove completed scenario directories between stages so peak scratch size stays bounded while failures stay intact."""
+    for path in paths:
+        if path.is_dir() and not path.is_symlink():
+            shutil.rmtree(path)
+        elif path.exists() or path.is_symlink():
+            path.unlink()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     scenario = parser.add_mutually_exclusive_group()
@@ -1045,22 +1054,27 @@ def main() -> None:
         print(f"Repository archive verified for the kit and {PACKAGE_NAME}: {count} regular files; development files excluded.")
         if arguments.consumer:
             check_consumer(archive, temporary, revision, providers=arguments.providers)
+            discard_passed_scenario(temporary / "consumer", temporary / "uxor-0.0.0.tar", temporary / "uxor-0.0.1.tar")
         if run_upgrades:
             candidate = archive_repository(archive, version=target)
             if arguments.consumer and not arguments.providers:
                 import mate_paths_acceptance
                 mate_paths_acceptance.check(temporary / "custom-paths", candidate, os.environ.get("PHP_BIN", "php"),
                                             composer_command(), operation_result, check_mate_application)
+                discard_passed_scenario(temporary / "custom-paths")
                 import flex_acceptance
                 flex_acceptance.check(temporary / "flex-consumer", os.environ.get("PHP_BIN", "php"), composer_command(),
                                       candidate, operation_result)
+                discard_passed_scenario(temporary / "flex-consumer", *temporary.glob("flex-consumer-*"))
             if arguments.consumer:
                 with operation("existing-mate"):
                     check_mate_upgrade(candidate, temporary / "mate-upgrade", revision)
+                discard_passed_scenario(temporary / "mate-upgrade")
             if test_baseline:
                 print(f"Testing the installed {BASELINE_RELEASE} release upgrading to {target} ({revision}).", flush=True)
                 with operation("release-upgrade"):
                     check_mate_upgrade(candidate, temporary / "release-upgrade", revision, released_repository(temporary))
+                discard_passed_scenario(temporary / "release-upgrade", temporary / "release.git", temporary / "uxor-0.3.2.tar")
     except BaseException:
         print(f"Failed package check retained for inspection: {temporary}", file=sys.stderr)
         raise

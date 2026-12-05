@@ -1411,8 +1411,9 @@ test('a website-only push above a verified release runs website checks with a co
         assert.equal(plan.outputs['prod-image'], 'skip');
         return plan;
     };
+    const collaboratorReleasePr = { ...releasePr, author_association: 'COLLABORATOR' };
     const otherRelease = { ...releasePr, head: branch('release/0.4.0') };
-    for (const prs of [[releasePr], [releasePr, featurePr], [releasePr, featurePr, otherRelease]]) {
+    for (const prs of [[releasePr], [collaboratorReleasePr], [releasePr, featurePr], [collaboratorReleasePr, featurePr], [releasePr, featurePr, otherRelease]]) {
         const plan = exercise(prs, verified, pass, green);
         assert.equal(plan.outputs['runtime-export'], 'skip');
         assert.equal(plan.outputs.importmap, 'skip');

@@ -1650,8 +1650,8 @@ report, 4 tests not reached. Run it on a local report with `node tools/ci/playwr
 that already passed, and the reverse, a pass carried over to inputs it never tested.
 
 A feature push normally compares with its merge base with `dev`. For an open same-repository pull request aimed at
-`main`, `dev`, or an owner’s active release branch into `main`, CI can use a closer shared commit with that target.
-Before the PR opens, a single active owner release can supply the same comparison. In both cases, that exact commit
+`main`, `dev`, or an owner’s or collaborator’s active release branch into `main`, CI can use a closer shared commit with that target.
+Before the PR opens, a single active owner or collaborator release can supply the same comparison. In both cases, that exact commit
 must have passed the target branch’s own full push CI, including *CI result*. An ambiguous target or missing evidence
 leaves the comparison at `dev`. A fork PR uses its actual target base and runs the selected jobs fresh.
 
@@ -1916,7 +1916,9 @@ When a job fails (for the browser shards, in CI, the release checks and the mont
 failed or was flaky), [`tools/ci/jev-diagnosis.mjs`](../tools/ci/jev-diagnosis.mjs) asks Jev (TypeSafe's model, pinned
 in [`tools/ci/jev-ci.json`](../tools/ci/jev-ci.json)) two questions about each failed attempt in
 `failed-attempts.json`, retry-recovered ones included: which category of the policy's rubric the cause likely belongs
-to (`environment_failure`, `product_defect`, `test_defect`, `timing_assertion`, or `unknown`), and which of the
+to (`environment_failure`, `product_defect`, `test_defect`, `timing_assertion`, or `unknown` for Playwright browser
+attempts; `environment_failure`, `dependency_advisory`, `product_defect`, `test_defect`, or `unknown` via
+`step_failure_question` for `step`, `node`, and `phpunit` attempts), and which of the
 supplied excerpts best helps investigate it (or none). It is a starting hypothesis for whoever investigates, not a
 verdict: the test result decides, nothing waits for the diagnosis, and a missing key, a provider error or an answer
 that does not validate gives an *unavailable* assessment, never a failure.
@@ -1932,10 +1934,13 @@ It runs in two places, keeping the producer's workflow and tested code away from
    `workflow_run` event loads this YAML from the default branch (`main`), so a pull request cannot replace the
    secret-bearing consumer by editing a relative reusable workflow. On a fresh runner where no package, image or
    test has run, it downloads only the source run ID and attempt's `jev-input` artifacts into the runner's temporary
-   directory. Every producer key is included: a *Release* run can also hold the nested *Pages* build's inputs.
+   directory (normalizing single-artifact flat downloads from `actions/download-artifact` into a subdirectory) and, for
+   *CI* runs, optionally downloads `ci-metrics-<run>-<attempt>` into a separate temporary directory. Every producer key
+   is included: a *Release* run can also hold the nested *Pages* build's inputs.
    Artifacts are data, never executable code, and stay outside the trusted checkout. The diagnosis runs `tools/ci`
    from the literal `main` branch when the source ran on `main`, or literal `dev` otherwise. No artifact, pull request
-   field or source SHA chooses the executable code. Its assessments are the `jev-run-<source run>-<source attempt>`
+   field or source SHA chooses the executable code. Its assessments, silent telemetry (`telemetry.json`) and silent
+   experimental triage (`experiments/*.json`) are uploaded together as the `jev-run-<source run>-<source attempt>`
    artifact. Assessment provenance identifies the source SHA, run ID and attempt; the consumer's default-branch
    commit never substitutes for the code that was tested. A change to the diagnosis script becomes active after it reaches the selected trusted branch; its
    cases run on the change itself. Fork-head runs are skipped, preserving the same-repository credential boundary.
@@ -1963,7 +1968,10 @@ status remain. The captured attempts and any Jev excerpts therefore cannot publi
   selected excerpt comes from: `test error lines a-b` or `server log lines a-b`, with its text); a *Jev diagnosis*
   section on the independent *Jev diagnosis* run's *Summary* page; and the `jev-run-<source run>-<source attempt>` artifact, kept 30
   days, with, per collected job, one `attempts/<NN>-<test>/assessment.json` per failed attempt (the request sent, the validated answer with its
-  probabilities, the policy, the model, the elapsed time) and `summary.md`.
+  probabilities, the policy, the model, the elapsed time) and `summary.md`, plus silent run-level observation data
+  written by [`tools/ci/jev-observe.mjs`](../tools/ci/jev-observe.mjs) (`telemetry.json`, `experiments/run-triage.json`,
+  `experiments/flaky-triage.json`, and `experiments/ci-slowdown.json` — strictly artifact-only with no warnings or step
+  summary entries).
 - **Confidence:** each answer comes with Jev's confidence. Below 0.65 (the policy's `min_confidence`) the category is
   shown as `unknown` and no excerpt is selected; the answer itself stays in `assessment.json`. The threshold decides
   what is shown, it is not a measured accuracy: nothing here says how often Jev is right on this repository's
@@ -1972,22 +1980,25 @@ status remain. The captured attempts and any Jev excerpts therefore cannot publi
   *not assessed: cap*. Attempts left when the 90-second budget runs out are *not assessed: deadline*. Each request
   holds at most 8 excerpts and 28,000 bytes (server log excerpts are dropped first, then error excerpts, and the
   omissions are recorded); one retry on 429 or 529, 8 seconds per request.
-  Across all collected jobs, the workflow spends at most 10 minutes diagnosing them, within its 15-minute job.
+  Across all collected jobs, the workflow spends at most 10 minutes diagnosing them, plus at most 45 seconds (in a
+  2-minute step) for silent observation, within its 17-minute job.
   Each command gets at most 110 seconds and no more than the total budget remaining. Budget exhaustion warns and
-  leaves later jobs without assessments; completed assessments are still uploaded. The diagnosis step has an
-  11-minute limit, leaving at least four minutes for setup and upload.
+  leaves later jobs without assessments; completed assessments are still uploaded. The diagnosis and silent-observation
+  steps leave at least four minutes for setup and upload.
 - **What leaves the runner:** the attempt's identity (file, line, title, project, retry, outcome), excerpts of its
   error and of the demo's server log during the attempt (`docker compose logs --timestamps php`, ±5 seconds), sent to
-  TypeSafe. For a failed step, its error is its name, its command as the workflow writes it (not the values of its
-  variables) and the selected lines of its log. They are filtered first: the key and every environment value whose name looks like a secret, bearer
+  TypeSafe. For a failed step, its error is its name, its command as the workflow writes it (resolving YAML step
+  aliases, never variable values) and the selected lines of its log. Silent observation sends bounded summaries and
+  sanitized sample excerpts already drawn from those assessments (for run-level and flaky-attempt triage), together with
+  numeric CI timing/cache metrics. They are filtered first: the key and every environment value whose name looks like a secret, bearer
   strings, and JSON fields named like credentials, passwords or tokens are replaced with `[REDACTED]`. The filter
   cannot find every secret in arbitrary text, so a test must not print one.
 
-Only the failure-diagnosis and PHP comparison assessment steps in the trusted `jev.yml` workflow receive
+Only the failure-diagnosis and silent-observation steps in the trusted `jev.yml` workflow receive
 `TYPESAFE_API_KEY`. The repository security policy limits secret use to that workflow, and the Jev workflow
-tests check the two specific steps. Without a configured key, every collected attempt is *unavailable
-(missing_credential)*. The policy's rubric and questions are written for a browser test: for the other jobs Jev reads
-them as they are. Turn the step off with `"enabled": false` in the policy. Its cases run with the summarizer's, against a local stand-in for the provider:
+tests check those specific steps. Without a configured key, every collected attempt is *unavailable
+(missing_credential)*. Browser attempts use `failure_question`, while `step`, `node` and `phpunit` attempts use
+`step_failure_question` in `tools/ci/jev-ci.json`. Turn both steps off with `"enabled": false` in the policy. Their cases run with the summarizer's, against a local stand-in for the provider:
 `node --test tools/tests/*.test.mjs`. They check what is sent and accepted, not how good the diagnosis is.
 
 **Rollout and secret scope.** The independent consumer starts only after `jev.yml` reaches the default branch through
