@@ -38,10 +38,37 @@ const COMPANION_POLICY = [
     },
 ];
 
+function extractMarkdownTargets(markdown) {
+    const urls = new Set();
+    const relativeTargets = new Set();
+    for (const [, angle, bare] of markdown.matchAll(/\[[^\]\n]+\]\(\s*(?:<([^>\n]+)>|([^\s)]+))\s*\)/g)) {
+        const raw = (angle ?? bare).trim();
+        if (/^https?:\/\//i.test(raw)) {
+            try {
+                urls.add(new URL(raw).href);
+            } catch {
+                // Ignore malformed URLs; they cannot satisfy exact URL policy checks.
+            }
+        } else {
+            relativeTargets.add(raw);
+        }
+    }
+    for (const [, autolink] of markdown.matchAll(/<(https?:\/\/[^>\s]+)>/g)) {
+        try {
+            urls.add(new URL(autolink).href);
+        } catch {
+            // Ignore malformed autolinks.
+        }
+    }
+    return { urls, relativeTargets };
+}
+
 function companionDocsPolicyProblems(docsByPath) {
     const problems = [];
     const install = docsByPath.get('INSTALL.md') ?? '';
     const security = docsByPath.get('SECURITY.md') ?? '';
+    const installUrls = extractMarkdownTargets(install).urls;
+    const securityUrls = extractMarkdownTargets(security).urls;
 
     for (const entry of COMPANION_POLICY) {
         for (const [label, value] of [
@@ -49,10 +76,10 @@ function companionDocsPolicyProblems(docsByPath) {
             ['Packagist registry', entry.packagistUrl],
             ['private security disclosure', entry.securityUrl],
         ]) {
-            if (!install.includes(value)) {
+            if (!installUrls.has(value)) {
                 problems.push(`INSTALL.md missing ${entry.packageName} ${label}: ${value}`);
             }
-            if (!security.includes(value)) {
+            if (!securityUrls.has(value)) {
                 problems.push(`SECURITY.md missing ${entry.packageName} ${label}: ${value}`);
             }
         }
@@ -72,10 +99,9 @@ function companionDocsPolicyProblems(docsByPath) {
         }
         const advertisesCompanion = /\b(?:xormania\/symfony-dev|composer\s+require\b[^\n]*xormania\/uxor|vendor\/bin\/(?:uxor|symfony-dev))\b/.test(text);
         if (advertisesCompanion && path !== 'INSTALL.md' && path !== 'SECURITY.md') {
-            const linksHandoff = text.includes('INSTALL.md#optional-companion-packages')
-                || text.includes('SECURITY.md#companion-packages')
-                || (text.includes('https://github.com/xormania/uxor-companion/security/advisories/new')
-                    && text.includes('https://github.com/xormania/symfony-dev/security/advisories/new'));
+            const { urls, relativeTargets } = extractMarkdownTargets(text);
+            const linksHandoff = [...relativeTargets].some((target) => target.endsWith('INSTALL.md#optional-companion-packages') || target.endsWith('SECURITY.md#companion-packages'))
+                || COMPANION_POLICY.every((entry) => urls.has(entry.securityUrl));
             if (!linksHandoff) {
                 problems.push(`${path} advertises executable companion tooling without linking its trust/security handoff`);
             }
@@ -228,6 +254,7 @@ test('companion-tooling docs declare canonical source, Packagist registry, priva
     assert.match(mutate('INSTALL.md', (s) => s.replaceAll('https://github.com/xormania/uxor-companion', 'https://example.invalid')), /canonical source/);
     assert.match(mutate('INSTALL.md', (s) => s.replaceAll('https://packagist.org/packages/xormania/symfony-dev', 'https://example.invalid')), /Packagist registry/);
     assert.match(mutate('SECURITY.md', (s) => s.replaceAll('https://github.com/xormania/uxor-companion/security/advisories/new', 'https://example.invalid')), /private security disclosure/);
+    assert.match(mutate('SECURITY.md', (s) => s.replaceAll('https://github.com/xormania/uxor-companion/security/advisories/new', 'https://evil.example/?next=https://github.com/xormania/uxor-companion/security/advisories/new')), /private security disclosure/);
     assert.match(mutate('INSTALL.md', (s) => s.replaceAll('inputs_sha256', 'omitted')), /provenance/);
     assert.match(mutate('README.md', (s) => `${s}\nUse the version-matched bundled references.\n`), /version-matched/);
     assert.match(mutate('docs/TESTING.md', () => 'Install `xormania/symfony-dev` to run browser diagnostics.\n'), /without linking its trust\/security handoff/);
