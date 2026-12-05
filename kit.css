@@ -10,31 +10,10 @@
     --font-mono:
         'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'Liberation Mono', 'Courier New', 'monospace';
 
-    /* TEXT VARIABLES */
-    --text-2xs: 0.625rem;
-    --spacing-8xl: 90rem;
-    --leading-9: 36px; /* rem pls */
-    --leading-7: 28px;
-    --leading-8: 32px;
-    --leading-6: 24px;
-    --leading-4: 16px;
-    --leading-none: 1px;
-    --leading-5: 20px;
-    --tracking-tighter: -0.8px;
-    --leading-heading-none: 60px;
-    --tracking-tight: -0.4px;
-
-    /* BORDER RADIUS VARIABLES */
+    /* BORDER RADIUS VARIABLES (UXor additions beyond Tailwind's defaults) */
     --radius-0: 0px;
     --radius-xxs: 2px;
-    --radius-xs: 4px;
-    --radius-sm: 6px;
-    --radius: 8px;
     --radius-base: 12px;
-    --radius-lg: 16px;
-
-    /* BORDER WIDTH VARIABLES */
-    --default-border-width: 1px;
 
     /* TEXT COLORS VARIABLES */
     /* main text color */
@@ -155,10 +134,6 @@
     --color-brand-light: var(--color-blue-600);
     --color-dark-subtle: var(--color-gray-800);
     --color-dark-backdrop: var(--color-gray-950);
-
-    /* shiki variables */
-    --color-shiki-fg-brand: #79b8ff;
-    --color-shiki-fg-brand-subtle: #9ecbff;
 }
 
 .dark {
@@ -280,6 +255,249 @@
 
     body {
         @apply bg-neutral-primary;
+    }
+
+    /* Base form-control styles (adapted from Flowbite / Tailwind Forms, MIT) using UXor's semantic tokens. */
+    input:not([type]),
+    [type="text"],
+    [type="email"],
+    [type="url"],
+    [type="password"],
+    [type="number"],
+    [type="date"],
+    [type="datetime-local"],
+    [type="month"],
+    [type="search"],
+    [type="tel"],
+    [type="time"],
+    [type="week"],
+    [multiple],
+    textarea,
+    select {
+        appearance: none;
+        background-color: var(--color-neutral-primary);
+        border-color: var(--color-body);
+        border-width: 1px;
+        border-radius: 0;
+        padding: 0.5rem 0.75rem;
+        font-size: 1rem;
+        line-height: 1.5rem;
+        --tw-shadow: 0 0 #0000;
+    }
+
+    :is(
+        input:not([type]),
+        [type="text"],
+        [type="email"],
+        [type="url"],
+        [type="password"],
+        [type="number"],
+        [type="date"],
+        [type="datetime-local"],
+        [type="month"],
+        [type="search"],
+        [type="tel"],
+        [type="time"],
+        [type="week"],
+        [multiple],
+        textarea,
+        select
+    ):focus {
+        outline: 2px solid transparent;
+        outline-offset: 2px;
+        --tw-ring-inset: var(--tw-empty, /*!*/ /*!*/);
+        --tw-ring-offset-width: 0px;
+        --tw-ring-offset-color: var(--color-neutral-primary);
+        --tw-ring-color: var(--color-brand);
+        --tw-ring-offset-shadow: var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);
+        --tw-ring-shadow: var(--tw-ring-inset) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color);
+        box-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+        border-color: var(--color-brand);
+    }
+
+    input::placeholder,
+    textarea::placeholder {
+        color: var(--color-body);
+        opacity: 1;
+    }
+
+    ::-webkit-datetime-edit-fields-wrapper {
+        padding: 0;
+    }
+
+    input[type="time"]::-webkit-calendar-picker-indicator {
+        background: none;
+    }
+
+    select:not([size]):not([multiple]) {
+        print-color-adjust: exact;
+        background-image: url("data:image/svg+xml,%3csvg aria-hidden='true' xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 10 6'%3e %3cpath stroke='oklch(55.1%25 0.027 264.364)' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m1 1 4 4 4-4'/%3e %3c/svg%3e");
+        background-position: right 0.75rem center;
+        background-repeat: no-repeat;
+        background-size: 0.75em 0.75em;
+        padding-right: 2.5rem;
+    }
+
+    [dir="rtl"] select:not([size]):not([multiple]) {
+        background-position: left 0.75rem center;
+        padding-left: 2.5rem;
+        padding-right: 0.75rem;
+    }
+
+    [type="checkbox"],
+    [type="radio"] {
+        appearance: none;
+        print-color-adjust: exact;
+        vertical-align: middle;
+        user-select: none;
+        width: 1rem;
+        height: 1rem;
+        color: var(--color-brand);
+        border-color: var(--color-default);
+        --tw-shadow: 0 0 #0000;
+        background-color: var(--color-neutral-primary);
+        background-origin: border-box;
+        border-width: 1px;
+        flex-shrink: 0;
+        padding: 0;
+        display: inline-block;
+        position: relative;
+    }
+
+    [type="checkbox"] {
+        border-radius: 0;
+    }
+
+    [type="radio"] {
+        border-radius: 100%;
+    }
+
+    [type="checkbox"]:focus,
+    [type="radio"]:focus {
+        outline: 1px solid transparent;
+        --tw-ring-inset: var(--tw-empty, /*!*/ /*!*/);
+        --tw-ring-offset-color: var(--color-neutral-primary);
+        --tw-ring-color: var(--color-brand);
+        --tw-ring-offset-shadow: var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);
+        --tw-ring-shadow: var(--tw-ring-inset) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color);
+        box-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+    }
+
+    [type="checkbox"]:checked {
+        border-color: currentColor !important;
+        background-color: currentColor !important;
+        background-image: url("data:image/svg+xml,%3csvg aria-hidden='true' xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='none' viewBox='0 0 24 24'%3e %3cpath stroke='white' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M5 11.917 9.724 16.5 19 7.5'/%3e %3c/svg%3e");
+        background-position: 50%;
+        background-repeat: no-repeat;
+        background-size: 0.85em 0.85em !important;
+    }
+
+    [type="checkbox"]:indeterminate {
+        border-color: transparent !important;
+        background-color: currentColor !important;
+        background-image: url("data:image/svg+xml,%3csvg aria-hidden='true' xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 16 12'%3e %3cpath stroke='white' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='M0.5 6h14'/%3e %3c/svg%3e");
+        background-position: 50%;
+        background-repeat: no-repeat;
+        background-size: 1.55em 1.55em;
+    }
+
+    [type="radio"]:checked {
+        background-color: currentColor !important;
+        background-position: 50%;
+        background-repeat: no-repeat;
+        background-size: 0.85em 0.85em !important;
+    }
+
+    [type="radio"]:checked::before {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 0.9em;
+        height: 0.9em;
+        border-radius: 100%;
+        background-color: var(--color-brand);
+    }
+
+    [type="radio"]:checked::after {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 0.35em;
+        height: 0.35em;
+        border-radius: 100%;
+        background-color: var(--color-knob);
+    }
+
+    [type="file"] {
+        background: unset;
+        border-color: inherit;
+        border-width: 0;
+        border-radius: 0;
+        padding: 0;
+        font-size: unset;
+        line-height: inherit;
+    }
+
+    [type="file"]:focus {
+        outline: 1px auto inherit;
+    }
+
+    input[type="file"]::file-selector-button {
+        color: var(--color-body);
+        background: var(--color-neutral-quaternary);
+        cursor: pointer;
+        border: 0;
+        margin-inline: -1rem 1rem;
+        padding: 0.625rem 1rem 0.625rem 2rem;
+        font-size: 0.875rem;
+        font-weight: 500;
+    }
+
+    [dir="rtl"] input[type="file"]::file-selector-button {
+        padding-left: 1rem;
+        padding-right: 2rem;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+        appearance: none;
+        width: 1.25rem;
+        height: 1.25rem;
+        border: 0;
+        border-radius: 9999px;
+        background: var(--color-brand);
+        cursor: pointer;
+    }
+
+    input[type="range"]:disabled::-webkit-slider-thumb {
+        background: var(--color-body);
+    }
+
+    input[type="range"]:focus::-webkit-slider-thumb {
+        outline: 2px solid transparent;
+        outline-offset: 2px;
+        box-shadow: 0 0 0 4px var(--color-brand-medium);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+        appearance: none;
+        width: 1.25rem;
+        height: 1.25rem;
+        border: 0;
+        border-radius: 9999px;
+        background: var(--color-brand);
+        cursor: pointer;
+    }
+
+    input[type="range"]:disabled::-moz-range-thumb {
+        background: var(--color-body);
+    }
+
+    input[type="range"]::-moz-range-progress {
+        background: var(--color-brand);
     }
 }
 

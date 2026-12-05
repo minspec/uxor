@@ -10,13 +10,10 @@ UXor's light and dark color roles, including text on solid fills, as one stylesh
 
 ## Usage
 
-The recipe copies `assets/styles/uxor.css`, UXor's theme, which uses Flowbite's role names and adds its own contrast and chart colors. A role is a named color used through utilities such as `bg-brand`, `text-heading` or `border-default`. The file defines the roles (`@theme`), their dark values (`.dark`) and the `dark:` variant (`@custom-variant dark`), and gives Turbo Drive's progress bar the brand color. Import it after Tailwind and Flowbite's stylesheet in `assets/styles/app.css`:
+The recipe copies `assets/styles/uxor.css`, UXor's theme stylesheet. A role is a named color used through utilities such as `bg-brand`, `text-heading` or `border-default`. The file defines the roles (`@theme`), their dark values (`.dark`), the `dark:` variant (`@custom-variant dark`), base form-control styles (native inputs, selects, checkboxes, radios, file buttons and ranges), motion tokens, and Turbo Drive's progress bar color. Import it after Tailwind in `assets/styles/app.css`:
 
 ```css
 @import "tailwindcss";
-
-/* AssetMapper: `php bin/console importmap:require "flowbite/dist/flowbite.min.css@^4.0.2"` downloads it to assets/vendor */
-@import "../vendor/flowbite/dist/flowbite.min.css";
 
 @import "./uxor.css";
 

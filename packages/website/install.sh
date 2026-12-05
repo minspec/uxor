@@ -12,7 +12,6 @@ install_website() {
     local kit='https://github.com/xormania/uxor:0.3.6'
     php bin/console ux:install theme --kit="$kit" --no-interaction
     php bin/console ux:install button --kit="$kit" --no-interaction
-    php bin/console importmap:require 'flowbite/dist/flowbite.min.css@^4.0.2' --no-interaction
     php bin/console tailwind:build --no-interaction
 }
 
