@@ -30,7 +30,7 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
   - Derived all light and dark brand roles from a single `--uxor-brand` seed via `color-mix(in oklch, ...)` so apps can
     re-theme in one line from their own stylesheet (such as `assets/styles/theme.css` imported after `uxor.css`) while
     keeping `uxor.css` unmodified for upgrades.
-  - Wrapped base form-control styles in `:where(...)` with zero specificity, removed `!important` from checked/indeterminate
+  - Moved base form-control styles into `@layer base` with element-level specificity (`input:where(...)`, matching Tailwind Preflight), removed `!important` from checked/indeterminate
     checkbox and radio rules (moving default checked/indeterminate utilities onto `Checkbox` and `DataTableLive`), exposed
     `--uxor-select-chevron`, `--uxor-checkbox-check` and `--uxor-checkbox-indeterminate`, and rendered checkbox marks as
     CSS masks colored by `--color-fg-on-brand`.

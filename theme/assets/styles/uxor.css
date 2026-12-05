@@ -232,9 +232,9 @@
         @apply bg-neutral-primary;
     }
 
-    /* Base form-control defaults (zero specificity via :where(), adapted from Flowbite / Tailwind Forms, MIT) */
-    :where(
-        input:not([type]),
+    /* Base form-control defaults (element-level specificity matching Tailwind Preflight, adapted from Flowbite / Tailwind Forms, MIT) */
+    input:where(
+        :not([type]),
         [type="text"],
         [type="email"],
         [type="url"],
@@ -246,11 +246,10 @@
         [type="search"],
         [type="tel"],
         [type="time"],
-        [type="week"],
-        [multiple],
-        textarea,
-        select
-    ) {
+        [type="week"]
+    ),
+    textarea,
+    select {
         appearance: none;
         background-color: var(--color-neutral-primary);
         border-color: var(--color-body);
@@ -261,8 +260,8 @@
         line-height: 1.5rem;
     }
 
-    :where(
-        input:not([type]),
+    input:where(
+        :not([type]),
         [type="text"],
         [type="email"],
         [type="url"],
@@ -274,11 +273,10 @@
         [type="search"],
         [type="tel"],
         [type="time"],
-        [type="week"],
-        [multiple],
-        textarea,
-        select
-    ):focus {
+        [type="week"]
+    ):focus,
+    textarea:focus,
+    select:focus {
         outline: 2px solid transparent;
         outline-offset: 2px;
         box-shadow: 0 0 0 1px var(--color-brand);
@@ -298,7 +296,7 @@
         background: none;
     }
 
-    :where(select:not([size]):not([multiple])) {
+    select:where(:not([size]):not([multiple])) {
         print-color-adjust: exact;
         background-image: var(--uxor-select-chevron);
         background-position: right 0.75rem center;
@@ -307,13 +305,13 @@
         padding-right: 2.5rem;
     }
 
-    :where([dir="rtl"] select:not([size]):not([multiple])) {
+    :where([dir="rtl"]) select:where(:not([size]):not([multiple])) {
         background-position: left 0.75rem center;
         padding-left: 2.5rem;
         padding-right: 0.75rem;
     }
 
-    :where([type="checkbox"], [type="radio"]) {
+    input:where([type="checkbox"], [type="radio"]) {
         appearance: none;
         print-color-adjust: exact;
         vertical-align: middle;
@@ -331,25 +329,25 @@
         position: relative;
     }
 
-    :where([type="checkbox"]) {
+    input:where([type="checkbox"]) {
         border-radius: 0;
     }
 
-    :where([type="radio"]) {
+    input:where([type="radio"]) {
         border-radius: 100%;
     }
 
-    :where([type="checkbox"], [type="radio"]):focus {
+    input:where([type="checkbox"], [type="radio"]):focus {
         outline: 1px solid transparent;
         box-shadow: 0 0 0 1px var(--color-brand);
     }
 
-    :where([type="checkbox"]:checked, [type="checkbox"]:indeterminate) {
+    input:where([type="checkbox"]:checked, [type="checkbox"]:indeterminate) {
         border-color: currentColor;
         background-color: currentColor;
     }
 
-    :where([type="checkbox"]:indeterminate) {
+    input:where([type="checkbox"]:indeterminate) {
         border-color: transparent;
     }
 
@@ -396,7 +394,7 @@
         background-color: var(--color-knob);
     }
 
-    :where([type="file"]) {
+    input:where([type="file"]) {
         background: unset;
         border-color: inherit;
         border-width: 0;
@@ -406,7 +404,7 @@
         line-height: inherit;
     }
 
-    :where([type="file"]):focus {
+    input:where([type="file"]):focus {
         outline: 1px auto inherit;
     }
 

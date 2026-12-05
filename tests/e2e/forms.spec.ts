@@ -309,3 +309,74 @@ test('a checked Checkbox follows --color-fg-on-brand and yields to utility overr
     expect(result.overriddenBg).toBe('rgb(4, 120, 87)');
     expect(result.overriddenBg).not.toBe(result.initialBg);
 });
+
+/*
+ * Plain HTML checkboxes and radios without component utility classes must still beat Tailwind Preflight's
+ * `(0, 0, 1)` `input { background-color: transparent; border-radius: 0; color: inherit }` reset inside `@layer base`
+ * so checked/indeterminate marks sit on the brand fill and radios stay circular, while still yielding to utilities.
+ */
+test('plain HTML checkboxes and radios apply base theme styles over Preflight and yield to utilities', async ({ page }) => {
+    await page.goto('/preview/checkbox/default?theme=light');
+
+    const result = await page.evaluate(() => {
+        const probe = document.createElement('span');
+        probe.style.backgroundColor = 'var(--color-brand)';
+        document.body.appendChild(probe);
+        const brandColor = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+
+        const box = document.createElement('input');
+        box.type = 'checkbox';
+        box.checked = true;
+        document.body.appendChild(box);
+        const checkedBg = getComputedStyle(box).backgroundColor;
+        const checkedBorder = getComputedStyle(box).borderTopColor;
+        const checkedMark = getComputedStyle(box, '::after').backgroundColor;
+
+        box.checked = false;
+        box.indeterminate = true;
+        const indeterminateBg = getComputedStyle(box).backgroundColor;
+        const indeterminateBorder = getComputedStyle(box).borderTopColor;
+        const indeterminateMark = getComputedStyle(box, '::after').backgroundColor;
+
+        const sheet = [...document.styleSheets].find((s) => s.href?.includes('.css'));
+        if (!sheet) throw new Error('No loaded stylesheet found');
+        sheet.insertRule('@layer utilities { .uxor-plain-override:checked { background-color: rgb(4, 120, 87); } }', sheet.cssRules.length);
+        box.indeterminate = false;
+        box.checked = true;
+        box.classList.add('uxor-plain-override');
+        const overriddenBg = getComputedStyle(box).backgroundColor;
+        box.remove();
+
+        const radio = document.createElement('input');
+        radio.type = 'radio';
+        document.body.appendChild(radio);
+        const radioRadius = parseFloat(getComputedStyle(radio).borderTopLeftRadius);
+        const radioColor = getComputedStyle(radio).color;
+        radio.remove();
+
+        return {
+            brandColor,
+            checkedBg,
+            checkedBorder,
+            checkedMark,
+            indeterminateBg,
+            indeterminateBorder,
+            indeterminateMark,
+            overriddenBg,
+            radioRadius,
+            radioColor,
+        };
+    });
+
+    expect(result.brandColor).not.toBe('rgba(0, 0, 0, 0)');
+    expect(result.checkedBg).toBe(result.brandColor);
+    expect(result.checkedBorder).toBe(result.brandColor);
+    expect(result.checkedMark).toBe('rgb(255, 255, 255)');
+    expect(result.indeterminateBg).toBe(result.brandColor);
+    expect(result.indeterminateBorder).toBe('rgba(0, 0, 0, 0)');
+    expect(result.indeterminateMark).toBe('rgb(255, 255, 255)');
+    expect(result.overriddenBg).toBe('rgb(4, 120, 87)');
+    expect(result.radioRadius).toBeGreaterThan(0);
+    expect(result.radioColor).toBe(result.brandColor);
+});
