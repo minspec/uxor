@@ -3,24 +3,19 @@
     "source": {
         "repository": "https://github.com/xormania/uxor",
         "ref": "0.3.6",
-        "inputs_sha256": "9dc657fec3c5ca71abe1a2208f9970970f828ccd273f210dea1f4e7f78a73266",
-        "manifest_sha256": "fd1dae52de106631279c0793f21a0d88fab2e4c2eab457cbf3c7543e9c8c00fe",
+        "inputs_sha256": "3b8926b050f177405d948da949c31526271afeeba4afb59cbe3d75f6d7a49fde",
+        "manifest_sha256": "0449856424eda9a40ab3969a9435b088609cc4ebc692e1e8a2ac0c9cf4ed42c5",
         "guide_catalog_sha256": "92b083ca3a1cb43236e66a9bf903458f9aa676bed7552cdfe6a52a8f79e302fd",
         "license": "MIT"
     },
     "kit": {
         "$schema": "https://raw.githubusercontent.com/symfony/ux/f152d0ba5b403e8086e90ce8f09bcade1405e217/src/Toolkit/schema-kit-v1.json",
         "name": "UXor",
-        "description": "UXor components, layouts, blocks and a form theme for Symfony UX, styled with Tailwind CSS v4 and Flowbite CSS v4, with Stimulus behavior for Turbo and Live Components.",
+        "description": "UXor components, layouts, blocks and a form theme for Symfony UX, styled with Tailwind CSS v4, with Stimulus behavior for Turbo and Live Components.",
         "license": "MIT",
         "homepage": "https://github.com/xormania/uxor",
         "color": "hsl(221,79%,48%)",
-        "icon": "icon.svg",
-        "dependencies": {
-            "importmap": [
-                "flowbite/dist/flowbite.min.css@^4.0.2"
-            ]
-        }
+        "icon": "icon.svg"
     },
     "components": {
         "alert": {
@@ -1686,14 +1681,14 @@
     "documents": {
         "FOR-AGENTS.md": {
             "path": "docs/FOR-AGENTS.md",
-            "sha256": "88b4ea183e41a94a67ac558a5e31bea0e38b7fc8d411f1844a7472f5221f2761",
-            "source_sha256": "8d50f8eac159ec395f9a3bc6bc13734ac762935033793bdfe3c96355bdd0658a",
+            "sha256": "acdb8d9310d7f88c2e2ce57942ece4d3a330adbd8dfbd7e16a826d6e45afc825",
+            "source_sha256": "4670e24ae190998f38ed893e7f09b34cece2ec2eeb3964e91cab458d99d2bfc9",
             "source_url": "https://github.com/xormania/uxor/blob/0.3.6/FOR-AGENTS.md"
         },
         "INSTALL.md": {
             "path": "docs/INSTALL.md",
-            "sha256": "bf2ed4947bb73107cb39b619dc0546137e1404243a1d71b52b82dbfd71360cf7",
-            "source_sha256": "410da18f5a55b9d8bfc86ee5d1d98fa2f3d03cee0f90a68ff29069b553214931",
+            "sha256": "77708a54c867d6743095f5816f6bd91ce1937b520efb0850886c050df9393efe",
+            "source_sha256": "a5d174dc6e4b50a7f1b92504971040b5589d0a50d8f166b3bdce075f47fc0426",
             "source_url": "https://github.com/xormania/uxor/blob/0.3.6/INSTALL.md"
         },
         "LICENSE": {
@@ -1830,8 +1825,8 @@
         },
         "docs/GUIDE.md": {
             "path": "docs/docs/GUIDE.md",
-            "sha256": "714d490fc8be8950068c27b7d77ebd7a4eb5ecad3c9d40b47870254f3b3ad9b9",
-            "source_sha256": "19fcb273be08a73328040fbb8b017e1a591f1e69e382f00de55363a82e0b7149",
+            "sha256": "e7b9280c9225fbe74520a5fade8dae6c41e12435d996469a66de8b86e0ffe432",
+            "source_sha256": "eb89b80bd8bf741aff4eebd635718d6fdba9c4ec1a38c29c65b335ead2695efe",
             "source_url": "https://github.com/xormania/uxor/blob/0.3.6/docs/GUIDE.md"
         },
         "docs/PROJECT-AGENTS-SNIPPET.md": {
@@ -2118,8 +2113,8 @@
         },
         "theme/README.md": {
             "path": "docs/theme/README.md",
-            "sha256": "317d78ad47683e5fc4836e67f673d2c037e92669a4c31b91c10e0a27ab24a0d2",
-            "source_sha256": "ce7e6be19edc9eddfd001a1ae7208e6e080f8a75abd0b4f2abb34898c6156555",
+            "sha256": "eec6b236e2d40c02a0dd109b361412947c5c64238df08f4a74f1075237d604ac",
+            "source_sha256": "f5b579400b879e011162f288fbdc40bc17ba04b97dbc0b5089f0f698316f62e5",
             "source_url": "https://github.com/xormania/uxor/blob/0.3.6/theme/README.md"
         },
         "toast/README.md": {

@@ -16,6 +16,16 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
   or choose an editable four-page website with a shared theme. The installer checks directory ownership and
   permissions before setup and creates new project directories with private permissions.
 
+### Removed
+
+- Removed the `flowbite/dist/flowbite.min.css` stylesheet dependency from the kit manifest, `INSTALL.md`,
+  `theme/README.md`, Fast Track website setup, demo and consumer fixtures. Base form-control styles now live
+  in UXor's own `theme` stylesheet (`assets/styles/uxor.css`) using UXor's semantic tokens, eliminating
+  Flowbite's Tailwind CSS utility overrides (`max-w-2xl`, responsive variants, and `dark:` media-query clashes)
+  and allowing removal of the `!` cascade workarounds across recipes. When updating an existing app, update
+  `assets/styles/uxor.css`, remove `@import '../vendor/flowbite/dist/flowbite.min.css';` from
+  `assets/styles/app.css`, and remove `flowbite/dist/flowbite.min.css` from `importmap.php`.
+
 ## [0.3.6]
 
 ### Changed
