@@ -14,31 +14,93 @@ final class SiteMetadataTest extends WebsiteTestCase
             $html = self::page($path.'index.html');
             $dom = \Dom\HTMLDocument::createFromString($html, LIBXML_NOERROR);
             $url = self::SITE.'/'.$path;
+            $title = $dom->querySelector('title')->textContent;
             self::assertSame($url, $dom->querySelector('link[rel="canonical"]')?->getAttribute('href'), $path);
-            self::assertSame($dom->querySelector('title')->textContent, $dom->querySelector('meta[property="og:title"]')?->getAttribute('content'), $path);
+            self::assertSame($title, $dom->querySelector('meta[property="og:title"]')?->getAttribute('content'), $path);
+            self::assertSame($title, $dom->querySelector('meta[name="twitter:title"]')?->getAttribute('content'), $path);
             self::assertSame($url, $dom->querySelector('meta[property="og:url"]')?->getAttribute('content'));
+            self::assertSame('' === $path ? 'website' : 'article', $dom->querySelector('meta[property="og:type"]')?->getAttribute('content'), $path);
+            self::assertSame('en_US', $dom->querySelector('meta[property="og:locale"]')?->getAttribute('content'));
+            self::assertSame(self::SITE.'/website-assets/og-image.jpg', $dom->querySelector('meta[property="og:image"]')?->getAttribute('content'));
+            self::assertSame('1200', $dom->querySelector('meta[property="og:image:width"]')?->getAttribute('content'));
+            self::assertSame('630', $dom->querySelector('meta[property="og:image:height"]')?->getAttribute('content'));
+            self::assertSame('summary_large_image', $dom->querySelector('meta[name="twitter:card"]')?->getAttribute('content'));
+            self::assertSame(self::SITE.'/website-assets/og-image.jpg', $dom->querySelector('meta[name="twitter:image"]')?->getAttribute('content'));
+            self::assertSame('index, follow', $dom->querySelector('meta[name="robots"]')?->getAttribute('content'));
             $markdown = $dom->querySelector('head link[rel="alternate"][type="text/markdown"]')?->getAttribute('href');
             self::assertSame('' === $path ? null : '/uxor/'.rtrim($path, '/').'.md', $markdown, $path);
+            self::assertNotNull($dom->querySelector('head link[rel="alternate"][type="text/plain"][href="/uxor/llms.txt"]'));
+            self::assertNotNull($dom->querySelector('head link[rel="alternate"][type="text/plain"][href="/uxor/llms-full.txt"]'));
             $description = $dom->querySelector('meta[name="description"]')?->getAttribute('content');
             self::assertNotEmpty($description);
             self::assertSame($description, $dom->querySelector('meta[property="og:description"]')?->getAttribute('content'));
+            self::assertSame($description, $dom->querySelector('meta[name="twitter:description"]')?->getAttribute('content'));
             self::assertStringNotContainsString('localhost', $html);
             self::assertStringNotContainsString('noindex', $html);
             self::assertStringNotContainsString('&amp;#', $html);
             $descriptions[$path] = $description;
+
+            // Single minified hashed CSS + deferred hashed JS + no separate recipe-doc.css
+            $stylesheets = $dom->querySelectorAll('head link[rel="stylesheet"]');
+            self::assertCount(1, $stylesheets, $path);
+            self::assertMatchesRegularExpression('#^/uxor/website-assets/site\.[0-9a-f]{8}\.css$#', $stylesheets[0]->getAttribute('href') ?? '', $path);
+            $externalScripts = $dom->querySelectorAll('head script[src]');
+            self::assertCount(1, $externalScripts, $path);
+            self::assertTrue($externalScripts[0]->hasAttribute('defer'), $path.': site.js must be deferred');
+            self::assertMatchesRegularExpression('#^/uxor/website-assets/site\.[0-9a-f]{8}\.js$#', $externalScripts[0]->getAttribute('src') ?? '', $path);
+
+            // Hero WebP preload on the home page only
+            $preload = $dom->querySelector('head link[rel="preload"][as="image"]');
+            if ('' === $path) {
+                self::assertNotNull($preload);
+                self::assertMatchesRegularExpression('#^/uxor/website-assets/hero\.[0-9a-f]{8}\.webp$#', $preload->getAttribute('href') ?? '');
+                self::assertSame('high', $preload->getAttribute('fetchpriority'));
+                self::assertNotNull($dom->querySelector('head link[rel="alternate"][type="application/json"][href="/uxor/recipes.json"]'));
+            } else {
+                self::assertNull($preload, $path);
+            }
         }
+        self::assertLessThanOrEqual(165, mb_strlen($descriptions['']), 'Home meta description fits search snippet length');
         self::assertSame(array_unique($descriptions), $descriptions);
         self::assertSame('Compare "debug" output for <draft> & release builds.', $descriptions['advanced/']);
         self::assertStringStartsWith('A server-driven table: search, filters', $descriptions['r/data-table/']);
     }
 
-    public function testTheSitemapListsThePublicPagesAtTheirCanonicalUrls(): void
+    public function testEachPublicPageEmitsValidSchemaOrgJsonLd(): void
+    {
+        $homeGraph = $this->jsonLd(self::page('index.html'));
+        $homeTypes = array_column($homeGraph, '@type');
+        self::assertSame(['WebSite', 'SoftwareSourceCode', 'ItemList'], $homeTypes);
+        self::assertSame(self::RELEASE, $homeGraph[1]['softwareVersion']);
+        self::assertSame(self::LASTMOD, $homeGraph[1]['dateModified']);
+        self::assertNotEmpty($homeGraph[2]['itemListElement']);
+
+        $guideGraph = $this->jsonLd(self::page('composer/index.html'));
+        self::assertSame(['TechArticle', 'BreadcrumbList'], array_column($guideGraph, '@type'));
+        self::assertSame(self::SITE.'/composer.md', $guideGraph[0]['encoding']['contentUrl']);
+        self::assertSame(self::LASTMOD, $guideGraph[0]['dateModified']);
+        self::assertCount(3, $guideGraph[1]['itemListElement']);
+
+        $recipeGraph = $this->jsonLd(self::page('r/data-table/index.html'));
+        self::assertSame(['SoftwareSourceCode', 'TechArticle', 'BreadcrumbList'], array_column($recipeGraph, '@type'));
+        self::assertContains('PHP', $recipeGraph[0]['programmingLanguage']);
+        self::assertContains('Twig', $recipeGraph[0]['programmingLanguage']);
+        self::assertSame(self::SITE.'/r/data-table.md', $recipeGraph[1]['encoding']['contentUrl']);
+        self::assertCount(4, $recipeGraph[2]['itemListElement']);
+
+        $notFound = \Dom\HTMLDocument::createFromString(self::page('404.html'), LIBXML_NOERROR);
+        self::assertSame('noindex', $notFound->querySelector('meta[name="robots"]')?->getAttribute('content'));
+        self::assertNull($notFound->querySelector('script[type="application/ld+json"]'));
+    }
+
+    public function testTheSitemapListsThePublicPagesAtTheirCanonicalUrlsWithLastmod(): void
     {
         $xml = simplexml_load_string(self::page('sitemap.xml'));
         self::assertNotFalse($xml);
         $locations = [];
         foreach ($xml->children('http://www.sitemaps.org/schemas/sitemap/0.9') as $url) {
             $locations[] = (string) $url->loc;
+            self::assertSame(self::LASTMOD, (string) $url->lastmod);
         }
         $expected = [self::SITE.'/'];
         foreach (array_keys(self::GUIDES) as $slug) {
@@ -50,19 +112,51 @@ final class SiteMetadataTest extends WebsiteTestCase
         self::assertEqualsCanonicalizing($expected, $locations, 'Only the website index, guides and recipe pages are indexed.');
     }
 
-    public function testTheSitesLlmsTxtPointsAtTheMarkdownItRenders(): void
+    public function testRobotsTxtAllowsPublicPagesDisallowsPreviewsAndLinksSitemap(): void
+    {
+        $robots = self::page('robots.txt');
+        self::assertStringContainsString("User-agent: *\nAllow: /\nDisallow: /uxor/preview/\n", $robots);
+        self::assertStringContainsString('Sitemap: '.self::SITE."/sitemap.xml\n", $robots);
+    }
+
+    public function testTheSitesLlmsTxtAndFullCorpusCoverEveryGuideAndRecipe(): void
     {
         $llms = self::page('llms.txt');
+        $full = self::page('llms-full.txt');
         self::assertStringStartsWith("# UXor\n", $llms);
+        self::assertStringContainsString('('.self::SITE.'/llms-full.txt)', $llms);
+        self::assertStringContainsString('('.self::SITE.'/recipes.json)', $llms);
+        self::assertStringStartsWith("# UXor — Full Documentation\n", $full);
         foreach (array_keys(self::GUIDES) as $slug) {
             self::assertSame(1, substr_count($llms, '('.self::SITE.'/'.$slug.'.md)'));
             self::assertStringStartsWith('# ', self::page($slug.'.md'));
+            self::assertStringContainsString('('.self::SITE.'/'.$slug.'/)', $full);
         }
         foreach (array_keys(self::kit()->getRecipes()) as $name) {
             self::assertStringNotContainsString('/'.$name.'/README.md)', $llms);
             self::assertStringContainsString('('.self::SITE.'/r/'.$name.'.md)', $llms);
             self::assertStringStartsWith('# ', self::page('r/'.$name.'.md'));
+            self::assertStringContainsString('Recipe: '.$name.' |', $full);
         }
+    }
+
+    public function testRecipesJsonCatalogDescribesEveryGuideAndRecipe(): void
+    {
+        $catalog = json_decode(self::page('recipes.json'), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertSame('UXor', $catalog['name']);
+        self::assertSame(self::RELEASE, $catalog['version']);
+        self::assertSame(self::LASTMOD, $catalog['lastmod']);
+        self::assertSame(self::SITE.'/llms.txt', $catalog['llms']);
+        self::assertSame(self::SITE.'/llms-full.txt', $catalog['llmsFull']);
+        self::assertCount(\count(self::GUIDES), $catalog['guides']);
+        self::assertCount(\count(self::kit()->getRecipes()), $catalog['recipes']);
+
+        $byName = array_column($catalog['recipes'], null, 'name');
+        self::assertArrayHasKey('button', $byName);
+        self::assertSame(self::SITE.'/r/button/', $byName['button']['url']);
+        self::assertSame(self::SITE.'/r/button.md', $byName['button']['markdownUrl']);
+        self::assertSame('php bin/console ux:install button --kit=https://github.com/xormania/uxor:0.4.0', $byName['button']['installCommand']);
+        self::assertGreaterThan(0, $byName['button']['examples']);
     }
 
     public function testThePublicUrlIsTheRepositorysGitHubPagesSite(): void
@@ -71,5 +165,17 @@ final class SiteMetadataTest extends WebsiteTestCase
         self::assertSame('https://xormania.github.io', Website::pagesUrl('https://github.com/XorMania/uxor', ''));
         $this->expectException(\InvalidArgumentException::class);
         Website::pagesUrl('https://gitlab.com/xormania/uxor', '/uxor');
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function jsonLd(string $html): array
+    {
+        $dom = \Dom\HTMLDocument::createFromString($html, LIBXML_NOERROR);
+        $node = $dom->querySelector('head script[type="application/ld+json"]');
+        self::assertNotNull($node);
+        $decoded = json_decode($node->textContent, true, flags: \JSON_THROW_ON_ERROR);
+        self::assertSame('https://schema.org', $decoded['@context']);
+
+        return $decoded['@graph'];
     }
 }

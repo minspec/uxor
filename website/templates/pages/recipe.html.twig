@@ -1,7 +1,8 @@
 {% extends 'base.html.twig' %}
 
+{% set og_type = 'article' %}
 {% set markdown_url = path('app_recipe_markdown', {recipe: recipe.name}) %}
-{% set page_title = recipe.manifest.name ~ ': ' ~ kit.manifest.name %}
+{% set page_title = recipe.manifest.name ~ ' — Symfony UX ' ~ recipe.manifest.type.value|capitalize ~ ' | ' ~ kit.manifest.name %}
 {% set description = (recipe.description ?: recipe.manifest.name)|plain_markdown %}
 
 {% block body %}
@@ -32,6 +33,10 @@
             <nav aria-label="Breadcrumb">
                 <ol class="breadcrumb">
                     <li><a href="{{ path('app_index') }}#recipes">Recipes</a></li>
+                    {% if recipe_category %}
+                        <li aria-hidden="true">/</li>
+                        <li><a href="{{ path('app_index') }}#{{ recipe_category.id }}">{{ recipe_category.title }}</a></li>
+                    {% endif %}
                     <li aria-hidden="true">/</li>
                     <li><span aria-current="page">{{ recipe.name }}</span></li>
                 </ol>
