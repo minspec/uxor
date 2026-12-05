@@ -26,7 +26,7 @@ jobs:
         # Match existing same-repository diagnostics; fork runs are not consumers of this credential.
         if: github.event.workflow_run.head_repository.full_name == github.repository
         runs-on: ubuntu-24.04
-        timeout-minutes: 15
+        timeout-minutes: 17
         steps:
             # All producer keys in this source attempt: Release can also contain Pages' collected build input.
             - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -38,15 +38,47 @@ jobs:
                   run-id: ${{ github.event.workflow_run.id }}
                   github-token: ${{ github.token }}
 
+            # Optional CI timing and retry summary for silent experimental observation on CI runs.
+            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              id: metrics
+              if: github.event.workflow_run.name == 'CI'
+              continue-on-error: true
+              with:
+                  name: ci-metrics-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}
+                  path: ${{ runner.temp }}/jev-metrics
+                  run-id: ${{ github.event.workflow_run.id }}
+                  github-token: ${{ github.token }}
+
             - name: Anything to diagnose
               id: found
               continue-on-error: true
               env:
                   INPUTS: ${{ runner.temp }}/jev-inputs
+                  METRICS: ${{ runner.temp }}/jev-metrics
               run: |
+                  # actions/download-artifact v8 extracts a single pattern match flat into path instead of a subdirectory.
+                  if [ -f "$INPUTS/failed-attempts.json" ] && [ ! -L "$INPUTS/failed-attempts.json" ]; then
+                      mkdir -p "$INPUTS/single"
+                      for f in failed-attempts.json meta.json server.log; do
+                          if [ -f "$INPUTS/$f" ] && [ ! -L "$INPUTS/$f" ]; then
+                              mv -- "$INPUTS/$f" "$INPUTS/single/$f"
+                          fi
+                      done
+                  fi
+                  any=false
                   if compgen -G "$INPUTS/*/failed-attempts.json" > /dev/null; then
-                      echo "any=true" >> "$GITHUB_OUTPUT"
+                      echo "inputs=true" >> "$GITHUB_OUTPUT"
+                      any=true
                       ls "$INPUTS"
+                  fi
+                  if [ -f "$METRICS/ci-metrics.json" ] && [ ! -L "$METRICS/ci-metrics.json" ]; then
+                      if [ "$any" = true ] || jq -e '((.retried // []) | length > 0) or ((.run.wallMs // 0) >= 360000) or any(.jobs[]?; .conclusion == "failure")' "$METRICS/ci-metrics.json" > /dev/null 2>&1; then
+                          echo "metrics=true" >> "$GITHUB_OUTPUT"
+                          any=true
+                      fi
+                  fi
+                  if [ "$any" = true ]; then
+                      echo "any=true" >> "$GITHUB_OUTPUT"
                   else
                       echo "No job collected failed attempts: nothing for Jev to diagnose"
                   fi
@@ -91,7 +123,7 @@ jobs:
             # one diagnosis per collected job, 110 s each at most (the script's own budget is 90 s), as the jobs ran it
             - name: Jev diagnosis
               id: jev
-              if: steps.trusted.outputs.ref != ''
+              if: steps.trusted.outputs.ref != '' && steps.found.outputs.inputs == 'true'
               continue-on-error: true
               timeout-minutes: 11
               env:
@@ -101,7 +133,7 @@ jobs:
                   SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
                   SOURCE_RUN_ID: ${{ github.event.workflow_run.id }}
                   SOURCE_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
-                  JEV_TOTAL_SECONDS: 600 # the entire loop, leaving five minutes of the job for setup and upload
+                  JEV_TOTAL_SECONDS: 600 # the entire loop, leaving six minutes of the job for setup, observation and upload
               run: |
                   deadline=$((SECONDS + JEV_TOTAL_SECONDS))
                   for dir in "$INPUTS"/*/; do
@@ -123,8 +155,36 @@ jobs:
                           SHARD=$shard timeout "$budget" node trusted/tools/ci/jev-diagnosis.mjs "${args[@]}" || echo "::warning::Jev diagnosis of $name ended early"
                   done
 
-            # One assessment.json per failed attempt and the summary, per collected job
-            - if: ${{ always() && steps.jev.outcome != 'skipped' }}
+            # Silent telemetry and bounded experimental assessments: no warnings or step summary; artifact data only
+            - name: Jev silent observation
+              id: observe
+              if: ${{ always() && steps.trusted.outputs.ref != '' }}
+              continue-on-error: true
+              timeout-minutes: 2
+              env:
+                  TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
+                  METRICS: ${{ runner.temp }}/jev-metrics/ci-metrics.json
+                  OUT: ${{ runner.temp }}/jev
+                  SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
+                  SOURCE_RUN_ID: ${{ github.event.workflow_run.id }}
+                  SOURCE_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+                  SOURCE_WORKFLOW: ${{ github.event.workflow_run.name }}
+                  SOURCE_BRANCH: ${{ github.event.workflow_run.head_branch }}
+                  SOURCE_EVENT: ${{ github.event.workflow_run.event }}
+                  SOURCE_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+                  JEV_OBSERVE_SECONDS: 45
+              run: |
+                  if [ ! -f trusted/tools/ci/jev-observe.mjs ]; then
+                      echo "Silent observation script not yet on trusted branch; skipping"
+                      exit 0
+                  fi
+                  args=(--assessments "$OUT" --output "$OUT")
+                  if [ -f "$METRICS" ] && [ ! -L "$METRICS" ]; then args+=(--metrics "$METRICS"); fi
+                  GITHUB_SHA="$SOURCE_SHA" GITHUB_RUN_ID="$SOURCE_RUN_ID" GITHUB_RUN_ATTEMPT="$SOURCE_RUN_ATTEMPT" \
+                      timeout 60 node trusted/tools/ci/jev-observe.mjs "${args[@]}" || echo "Jev silent observation ended early"
+
+            # One assessment.json per failed attempt, summary, silent telemetry and experiment JSON per run
+            - if: ${{ always() && (steps.jev.outcome != 'skipped' || steps.observe.outcome != 'skipped') }}
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               continue-on-error: true
               with:

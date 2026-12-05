@@ -291,7 +291,7 @@ check 'demo'                      tests/shard-timings.json
 check ''                          tools/tests/shard-plan.test.mjs
 # Jev's tools: advisory steps after a failure, and jev.yml's own checkout; their cases are Tool tests'
 check ''                          tools/ci/junit-attempts.mjs
-check ''                          tools/ci/jev-diagnosis.mjs tools/ci/jev-ci.json
+check ''                          tools/ci/jev-diagnosis.mjs tools/ci/jev-observe.mjs tools/ci/jev-ci.json
 # a failed step's log as Jev's attempts: the jobs run it only after a failure, so only its cases (Tool tests) check it
 check ''                          tools/ci/step-attempts.mjs
 # a failed step's log as Jev's attempts: the jobs run it only after a failure, so only its cases (Tool tests) check it

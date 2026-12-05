@@ -421,3 +421,42 @@ test('nothing to read or a broken setup still ends with exit status 0', async ()
         assert.equal(invalid.assessments[0].reason, 'invalid_policy', 'the key goes to an HTTPS endpoint only');
     }
 });
+
+test('non-browser projects use step_failure_question and broadened error_pattern keeps exit-code and OOM lines', async () => {
+    const stepAttempt = attempt({
+        testId: 'fasttrack-website::journey',
+        project: 'step',
+        file: '.github/workflows/ci.yml',
+        line: 1253,
+        title: 'Exercise the generated project in Chromium',
+        outcome: 'failed',
+        error: [
+            'Step "Exercise the generated project in Chromium" failed (job fasttrack-website).',
+            'Command: bash tools/ci/with-playwright-browser.sh website npx playwright test',
+            'Log lines the policy\'s pattern selects, and the last 5 (of 295):',
+            '200: 0 failed in warmup; exit 0',
+            '250: Fast Track failed while installing the website template (exit 137).',
+            '295: 1 failed',
+        ].join('\n'),
+        errorLocation: { file: '.github/workflows/ci.yml', line: 1253, column: null },
+    });
+    const run = await diagnose({
+        attempts: [stepAttempt],
+        respond: (request) => json(200, valid(request, { kind: 'environment_failure', excerpt: 'excerpt_0', confidence: 0.94 })),
+    });
+    assert.equal(run.code, 0, run.stderr);
+    const [{ body }] = run.requests;
+    assert.deepEqual(Object.keys(body.questions.failure_kind.criteria), [
+        'environment_failure', 'dependency_advisory', 'product_defect', 'test_defect', 'unknown',
+    ]);
+    assert.match(body.questions.failure_kind.instructions, /CI step or unit test/);
+    assert.equal(run.assessments[0].rubric, 'non_browser');
+    assert.equal(run.assessments[0].likely_cause, 'environment_failure');
+
+    const pattern = new RegExp(POLICY.error_pattern, 'i');
+    assert.match('Fast Track failed while installing the website template (exit 137).', pattern);
+    assert.match('container OOMKilled after memory spike', pattern);
+    assert.match('process exited with code 2', pattern);
+    assert.doesNotMatch('0 failed, 12 passed', pattern);
+    assert.doesNotMatch('completed cleanly with exit 0', pattern);
+});
