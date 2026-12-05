@@ -19,7 +19,7 @@
 
 <p align="center">
   <a href="https://xormania.github.io/uxor-demo-app/">
-    <img src="docs/images/demo-dashboard.png" width="900" alt="UXor demo application dashboard with sidebar navigation, interactive charts, pill tabs, badges, and calendar">
+    <img src="docs/images/demo-dashboard.png" width="900" alt="UXor dark-mode demo application on desktop and mobile, showing sidebar navigation, interactive charts, pill tabs, calendar, alerts, and stat cards">
   </a>
 </p>
 
