@@ -10,11 +10,15 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 
 ## [Unreleased]
 
+## [0.3.8]
+
 ### Changed
 
 - Split the Composer companion package (`xormania/uxor`) and generic Symfony developer tooling (`xormania/symfony-dev`)
   out of this repository into standalone repositories so `xormania/uxor` ships only the Symfony UX Toolkit kit,
   linting natively on `git archive HEAD` with zero Composer or provider coupling.
+- Updated `README.md`, `website/assets/og-image.jpg`, contributor skills, and repository testing documentation to
+  remove stale pre-split package and consumer-harness context.
 
 ### Security
 
@@ -568,7 +572,8 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 - `layouts`: base, app (sidebar, navbar, page header, toasts), auth, settings, error and blank.
 - Blocks: `dashboard-home`, `login`, `signup`, `forgot-password`, `settings-profile`, `not-found`.
 
-[Unreleased]: https://github.com/xormania/uxor/compare/0.3.7...HEAD
+[Unreleased]: https://github.com/xormania/uxor/compare/0.3.8...HEAD
+[0.3.8]: https://github.com/xormania/uxor/compare/0.3.7...0.3.8
 [0.3.7]: https://github.com/xormania/uxor/compare/0.3.6...0.3.7
 [0.3.6]: https://github.com/xormania/uxor/compare/0.3.5...0.3.6
 [0.3.5]: https://github.com/xormania/uxor/compare/0.3.2...0.3.5
