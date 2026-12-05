@@ -212,7 +212,10 @@ function liveSite(overrides = {}) {
         'guide/': page('guide/'),
         'preview/button/default/light/': '<meta name="robots" content="noindex">',
         'sitemap.xml': `<urlset><url><loc>${url}/</loc></url><url><loc>${url}/r/button/</loc></url></urlset>`,
+        'robots.txt': `User-agent: *\nAllow: /\nDisallow: /project/preview/\n\nSitemap: ${url}/sitemap.xml\n`,
         'llms.txt': `# Project\n\n- [button](${url}/r/button.md): a button\n`,
+        'llms-full.txt': `# Project — Full Documentation\n\n- Website: ${url}/\n`,
+        'recipes.json': JSON.stringify({ name: 'Project', recipes: [{ name: 'button', url: `${url}/r/button/` }] }),
         'r/button.md': '# Button\n\nA button.\n',
         ...overrides,
     };
@@ -238,7 +241,10 @@ test('the deploy checks the site where readers get it: the release it shows, its
         ['a guide missing', liveSite({ 'guide/': undefined }), /\/guide\/ does not answer/],
         ['a preview falling back to the site homepage', liveSite({ 'preview/button/default/light/': '<h1>UXor</h1>' }), /does not serve a runtime preview/],
         ['a sitemap under another base path', liveSite({ 'sitemap.xml': '<loc>https://example.github.io/r/button/</loc>' }), /sitemap\.xml does not list/],
+        ['robots.txt naming another sitemap', liveSite({ 'robots.txt': 'Sitemap: https://example.github.io/sitemap.xml\n' }), /robots\.txt does not link/],
         ["llms.txt linking the repository's README", liveSite({ 'llms.txt': '- [button](https://raw.githubusercontent.com/example/project/0.4.0/button/README.md)' }), /llms\.txt does not link/],
+        ['llms-full.txt naming another site URL', liveSite({ 'llms-full.txt': '# Project\n\n- Website: https://elsewhere.example/\n' }), /llms-full\.txt does not name/],
+        ['recipes.json missing button entry', liveSite({ 'recipes.json': JSON.stringify({ name: 'Project', recipes: [] }) }), /recipes\.json does not list button/],
         ["a recipe's Markdown missing", liveSite({ 'r/button.md': undefined }), /r\/button\.md does not answer/],
     ]) {
         const failed = run(Object.fromEntries(Object.entries(site).filter(([, body]) => undefined !== body)));

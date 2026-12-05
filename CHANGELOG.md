@@ -15,6 +15,12 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 - [Fast Track](fasttrack/README.md) creates a local Symfony Docker project with UXor and Mate. Start blank
   or choose an editable four-page website with a shared theme. The installer checks directory ownership and
   permissions before setup and creates new project directories with private permissions.
+- Published GitHub Pages site (`website/`) now generates automated SEO, Answer Engine Optimization (AEO),
+  and performance outputs: Schema.org JSON-LD (`WebSite`, `SoftwareSourceCode`, `TechArticle`, `BreadcrumbList`),
+  full Open Graph and Twitter large-image social cards (`og-image.jpg`), `robots.txt`, deterministic `<lastmod>`
+  dates in `sitemap.xml`, `llms-full.txt` (complete single-fetch Markdown corpus), and `recipes.json` (structured
+  catalog), alongside a single minified content-hashed stylesheet, deferred JavaScript with inline theme init,
+  and a preloaded WebP hero image.
 
 ### Changed
 
