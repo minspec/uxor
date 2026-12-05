@@ -142,7 +142,13 @@ final class ReferenceGenerator
         $documents = [];
         foreach ($paths as $path) {
             $original = $read($path);
-            $content = str_ends_with($path, '.md') ? $this->rewriteLinks($original, $path, $root, $ref, $selected) : $original;
+            if (str_ends_with($path, '.md')) {
+                $content = $this->stripBundleOmitted($original);
+                $content = $this->rewriteLinks($content, $path, $root, $ref, $selected);
+                $this->assertNoUnversionedAgentLinks($content, $path);
+            } else {
+                $content = $original;
+            }
             $files['docs/'.$path] = $content;
             $documents[$path] = [
                 'path' => 'docs/'.$path,
@@ -275,15 +281,43 @@ final class ReferenceGenerator
     }
 
     /**
+     * Removes repository-only sections wrapped in `<!-- bundle:omit:start -->` ... `<!-- bundle:omit:end -->`
+     * so unversioned live-site endpoints do not escape the release-pinned reference bundle.
+     */
+    private function stripBundleOmitted(string $content): string
+    {
+        $stripped = preg_replace('/\n?<!--\s*bundle:omit:start\s*-->.*?<!--\s*bundle:omit:end\s*-->\n?/s', "\n", $content);
+        if (null === $stripped) {
+            throw new RuntimeException('Failed to strip repository-only sections from bundled reference.');
+        }
+
+        return preg_replace("/\n{3,}/", "\n\n", $stripped) ?? $stripped;
+    }
+
+    /**
+     * Rejects unversioned agent-instruction endpoints or moving-branch repository links in bundled references,
+     * preserving the installed-version SHA-256 integrity boundary.
+     */
+    private function assertNoUnversionedAgentLinks(string $content, string $path): void
+    {
+        if (preg_match('~https://xormania\.github\.io/uxor/(?:llms(?:-full)?\.txt|recipes\.json)\b~i', $content, $match)) {
+            throw new RuntimeException('Unversioned agent-instruction link is forbidden in bundled reference '.$path.': '.$match[0]);
+        }
+        if (preg_match('~https://(?:raw\.githubusercontent\.com/xormania/uxor/|github\.com/xormania/uxor/(?:blob|tree)/)(?:main|master|dev|HEAD)/[^\s<>\)]+~', $content, $match)) {
+            throw new RuntimeException('Moving-branch repository link is forbidden in bundled reference '.$path.': '.$match[0]);
+        }
+    }
+
+    /**
      * Links to another copied document stay relative, so they resolve inside the bundle. A relative link to any other
-     * file of the repository, and a link to this repository on a moving branch (main, master, dev), point at $ref.
+     * file of the repository, and a link to this repository on a moving branch (main, master, dev, HEAD), point at $ref.
      *
      * @param array<string, bool> $selected
      */
     private function rewriteLinks(string $content, string $path, string $root, string $ref, array $selected): string
     {
         $rewrite = function (string $target, bool $image = false) use ($path, $root, $ref, $selected): string {
-            $target = preg_replace('~^(https://(?:raw\.githubusercontent\.com/xormania/uxor/|github\.com/xormania/uxor/(?:blob|tree)/))(?:main|master|dev)/~', '${1}'.$ref.'/', $target);
+            $target = preg_replace('~^(https://(?:raw\.githubusercontent\.com/xormania/uxor/|github\.com/xormania/uxor/(?:blob|tree)/))(?:main|master|dev|HEAD)/~', '${1}'.$ref.'/', $target);
             if ('' === $target || preg_match('~^(?:[a-zA-Z][a-zA-Z0-9+.-]*:|/|#)~', $target)) {
                 return $target;
             }
@@ -334,7 +368,7 @@ final class ReferenceGenerator
         $content = preg_replace_callback('/^(\s*\[[^\]\n]+\]:\s*)(\S+)/m', static fn (array $match): string => $match[1].$rewrite($match[2]), $content);
 
         // A raw Markdown autolink (FOR-AGENTS.md's) on a moving branch.
-        return preg_replace_callback('~https://(?:raw\.githubusercontent\.com/xormania/uxor/|github\.com/xormania/uxor/(?:blob|tree)/)(?:main|master|dev)/[^\s<>\)]+~', static fn (array $match): string => $rewrite($match[0]), $content);
+        return preg_replace_callback('~https://(?:raw\.githubusercontent\.com/xormania/uxor/|github\.com/xormania/uxor/(?:blob|tree)/)(?:main|master|dev|HEAD)/[^\s<>\)]+~', static fn (array $match): string => $rewrite($match[0]), $content);
     }
 
     private static function plain(string $text): string

@@ -86,7 +86,7 @@ Every recipe, as [`docs/RECIPES.md`](docs/RECIPES.md) lists it:
 
 | Install | What it is |
 |---|---|
-| [`theme`](theme/README.md) | UXor's light and dark color roles, including text on a solid fill (`fg-on-*`), as one stylesheet to import in `assets/styles/app.css`. The theme uses Flowbite's role names and adds UXor's contrast and chart colors. Use roles through utilities such as `bg-brand`, `text-heading` and `border-default`. |
+| [`theme`](theme/README.md) | UXor's light and dark color roles (derived from `--uxor-brand`), on-fill text roles (`fg-on-*`), chart series, motion tokens, and zero-specificity base form-control styles as one stylesheet (`uxor.css`) for Tailwind CSS v4. |
 | [`theme-toggle`](theme-toggle/README.md) | A button switching between the light and dark themes, remembered in `localStorage` and following the system preference until the user chooses. |
 
 **Shared code**
