@@ -156,3 +156,20 @@ test('the website category index preserves the catalog’s group and recipe orde
     assert.equal(stale.status, 1);
     assert.match(stale.stderr, /website\/resources\/recipe-categories\.json is stale/);
 });
+
+test('shipped README.md and INSTALL.md repository links stay pinned to the release ref and reject moving refs', (t) => {
+    const k = kit(t, unreleased);
+    k.write('README.md', '# Fixture\n\nSee [Guide](https://github.com/example/kit/blob/main/docs/GUIDE.md).\n');
+    k.write('INSTALL.md', '# Install\n\nSee [Catalog](https://github.com/example/kit/blob/0.9.0/docs/RECIPES.md) and [Agents](https://github.com/example/kit/blob/HEAD/FOR-AGENTS.md).\n');
+
+    const before = k.run('--check');
+    assert.equal(before.status, 1);
+    assert.match(before.stderr, /README\.md is stale/);
+    assert.match(before.stderr, /INSTALL\.md is stale/);
+
+    assert.equal(k.run().status, 0);
+    assert.match(readFileSync(join(k.dir, 'README.md'), 'utf8'), /https:\/\/github\.com\/example\/kit\/blob\/1\.2\.0\/docs\/GUIDE\.md/);
+    assert.match(readFileSync(join(k.dir, 'INSTALL.md'), 'utf8'), /https:\/\/github\.com\/example\/kit\/blob\/1\.2\.0\/docs\/RECIPES\.md/);
+    assert.match(readFileSync(join(k.dir, 'INSTALL.md'), 'utf8'), /https:\/\/github\.com\/example\/kit\/blob\/1\.2\.0\/FOR-AGENTS\.md/);
+    assert.equal(k.run('--check').status, 0);
+});

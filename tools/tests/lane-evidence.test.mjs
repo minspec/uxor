@@ -2262,7 +2262,7 @@ test('no repository code runs before the Workflows checks, and each group of fil
     assert.deepEqual(ids.slice(0, at('workflows-guard')), ['setup-node', 'setup-php']);
     assert.ok(at('workflows-guard') < at('workflows-install') && at('workflows-actionlint') < at('workflows-dry-run') && at('workflows-dry-run') < at('workflows-release-plan'));
     // the tools' file checks before their cases, each group after its guard
-    for (const id of ['tools-policy', 'tools-inventory', 'tools-names']) assert.ok(at('tools-guard') < at(id) && at(id) < at('tools-cases'), id);
+    for (const id of ['tools-policy', 'tools-inventory', 'tools-names', 'tools-kit-archive']) assert.ok(at('tools-guard') < at(id) && at(id) < at('tools-cases'), id);
     assert.ok(at('workflows-release-plan') < at('tools-guard'));
     assert.ok(at('tools-cases') < at('contrast-guard') && at('contrast-guard') < at('contrast-npm'));
     // the guard itself: a tracked file rewritten on disk fails it; an untracked file does not

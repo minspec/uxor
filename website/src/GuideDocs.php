@@ -23,7 +23,7 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
  */
 final class GuideDocs
 {
-    private const REPOSITORY_DOC_PREFIX = 'https://github.com/xormania/uxor/blob/main/';
+    private const REPOSITORY_DOC_PREFIX = 'https://github.com/xormania/uxor/blob/';
 
     /** @var array<string, array{section: string, file: string, title: string, description: string}> */
     private readonly array $guides;

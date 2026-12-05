@@ -1,9 +1,11 @@
 # For agents
 
 For a new or existing Symfony application, start with [Set up the toolkit directly](INSTALL.md).
-If the application also installs the optional `xormania/uxor` Composer companion package, use its Mate tools
+If the application also installs the optional [`xormania/uxor`](https://github.com/xormania/uxor-companion) Composer
+companion package ([Optional companion packages](INSTALL.md#optional-companion-packages)), use its Mate tools
 (`uxor_catalog`, `uxor_component`, `uxor_reference`, `uxor_doctor`) and skills (`uxor-setup`, `uxor-build`,
-`uxor-verify`) to inspect the project and read bundled recipe references.
+`uxor-verify`) to inspect the project and read bundled recipe references. Check `resources/uxor/index.json` in the
+installed package for the exact kit tag and digest its bundled references represent.
 
 Use [the documentation index](llms.txt) to find guides and recipe READMEs for this version. With `xormania/uxor`
 installed, `uxor://reference/FOR-AGENTS.md` exposes this guide to a connected agent.
@@ -60,10 +62,17 @@ explicitly requested evaluation of unreleased work.
 
 ## Optional Composer companion and application guidance
 
-The standalone `xormania/uxor` Composer dev package gives you UXor Mate skills (`uxor-setup`, `uxor-build`,
-`uxor-verify`), Mate tools (`uxor_catalog`, `uxor_component`, `uxor_reference`, `uxor_inspect`, `uxor_doctor`, …)
-and `vendor/bin/uxor` to search recipes, read their bundled READMEs and check project wiring. For generic Symfony
-development tooling (Mago/Serena static analysis and headless browser diagnostics), see `xormania/symfony-dev`.
+The independently released [`xormania/uxor`](https://github.com/xormania/uxor-companion) Composer `library`
+([Packagist](https://packagist.org/packages/xormania/uxor),
+[security advisories](https://github.com/xormania/uxor-companion/security/advisories/new)) gives you UXor Mate
+skills (`uxor-setup`, `uxor-build`, `uxor-verify`), Mate tools (`uxor_catalog`, `uxor_component`, `uxor_reference`,
+`uxor_inspect`, `uxor_doctor`, …) and `vendor/bin/uxor` to search recipes, read their bundled READMEs and check
+project wiring. For generic Symfony development tooling (Mago/Serena static analysis and headless browser
+diagnostics), see the independently released [`xormania/symfony-dev`](https://github.com/xormania/symfony-dev)
+Composer plugin ([Packagist](https://packagist.org/packages/xormania/symfony-dev),
+[security advisories](https://github.com/xormania/symfony-dev/security/advisories/new)). Review compatibility,
+execution boundaries, and bundled reference provenance in
+[Optional companion packages](INSTALL.md#optional-companion-packages).
 Recipe installation always uses Symfony UX Toolkit's `ux:install`.
 
 For a kit-only application, the short [`PROJECT-AGENTS-SNIPPET.md`](docs/PROJECT-AGENTS-SNIPPET.md) is an optional
