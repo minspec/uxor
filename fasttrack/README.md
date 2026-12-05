@@ -5,7 +5,12 @@ catalog. Choose a blank project to add your own routes, or start with an editabl
 
 ## Create a project
 
-Start Docker on your machine. The installer uses Bash, curl, tar, a SHA-256 utility (`sha256sum` or
+Use a private workspace on a development machine you control. The commands below give the script from
+UXor’s GitHub release your account’s shell and Docker access. They trust GitHub and HTTPS to deliver
+the launcher. Once running, the launcher checks its downloaded archives against the SHA-256 digests
+embedded in the script.
+
+Start Docker. The installer uses Bash, curl, tar, a SHA-256 utility (`sha256sum` or
 `shasum`), and Docker with the Compose plugin. The PHP container runs Composer and Symfony commands.
 The first build needs internet access to download the image and application dependencies.
 

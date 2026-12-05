@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { chmod, mkdtemp, mkdir, readFile, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 const run = promisify(execFile);
@@ -164,5 +165,82 @@ exit 67
                 assert.deepEqual(await readdir(projectParent), []);
             }
         });
+    }
+});
+
+test('A failed installation preserves its exit code and reports a failed cleanup step separately', async t => {
+    const dir = await mkdtemp(join(tmpdir(), 'uxor-fasttrack-cleanup-'));
+    t.after(() => rm(dir, { recursive: true, force: true }));
+    const installerPath = typeof installer === 'string' ? installer : fileURLToPath(installer);
+    const script = `
+        source <(sed '/^main "\\$@"/,$d' "$1")
+        work=$(mktemp -d "$2/work.XXXXXX")
+        project=$2/app
+        reserved=1 started=1 signal='' template=website suffix=fixture
+        distribution_url=https://example.invalid
+        HTTP_PORT=8080 HTTPS_PORT=8443 HTTP3_PORT=8443
+        operation='installing the website template'
+        compose() {
+            if [[ $1 == stop ]]; then echo stop > "$project-stop-receipt"; return 73; fi
+            return 0
+        }
+        trap finish EXIT
+        exit 41
+    `;
+    const result = spawnSync('bash', ['-c', script, 'fixture', installerPath, dir], { encoding: 'utf8' });
+    assert.ifError(result.error);
+    assert.equal(readFileSync(join(dir, 'app-stop-receipt'), 'utf8').trim(), 'stop');
+    assert.equal(result.status, 41, 'The launcher must return the original failure despite a cleanup error');
+    const report = result.stdout + result.stderr;
+    assert.match(report, /installing the website template[^\n]*\b41\b/i);
+    assert.match(report, /stop[^\n]*\b73\b/i);
+    assert.match(report, /Skipped ownership restoration/i);
+});
+
+test('Compose configuration names the /app/var volume and appends dev exclusions to .dockerignore', async t => {
+    const dir = await mkdtemp(join(tmpdir(), 'uxor-fasttrack-compose-'));
+    t.after(() => rm(dir, { recursive: true, force: true }));
+    const project = join(dir, 'app');
+    const work = join(dir, 'work');
+    await mkdir(project);
+    await mkdir(work);
+    await writeFile(join(project, 'compose.yaml'), '---\nservices:\n  php:\n    ports:\n      - published: ${HTTP_PORT:-80}\n');
+    await writeFile(join(project, 'compose.override.yaml'), `services:
+  php:
+    image: \${IMAGES_PREFIX:-}app-php-dev
+    volumes:
+      - ./:/app
+      - /app/var
+    environment:
+      XDEBUG_MODE: "\${XDEBUG_MODE:-develop}"
+`);
+    await writeFile(join(project, '.dockerignore'), 'var/\nvendor/\n');
+    const installerPath = typeof installer === 'string' ? installer : fileURLToPath(installer);
+    const script = `
+        source <(sed '/^main "\\$@"/,$d' "$1")
+        project=$2 work=$3 compose_name=fasttrack-test
+        HTTP_PORT=8080 HTTPS_PORT=8443 HTTP3_PORT=8443
+        configure_compose
+    `;
+    const result = spawnSync('bash', ['-c', script, 'fixture', installerPath, project, work], { encoding: 'utf8' });
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stderr);
+    const override = await readFile(join(project, 'compose.override.yaml'), 'utf8');
+    assert.match(override, /^      - app_var:\/app\/var$/m);
+    assert.doesNotMatch(override, /^      - \/app\/var$/m);
+    assert.match(override, /^volumes:\n  app_var:$/m);
+    const dockerignore = await readFile(join(project, '.dockerignore'), 'utf8');
+    for (const pattern of [
+        'mate/',
+        '.uxor/',
+        '.agents/',
+        '.mcp.json',
+        '.codex/',
+        '.claude/',
+        '.serena/',
+        'auth.json',
+        'config/secrets/*/*.decrypt.private.php',
+    ]) {
+        assert.ok(dockerignore.includes(pattern), `Expected .dockerignore to exclude ${pattern}`);
     }
 });

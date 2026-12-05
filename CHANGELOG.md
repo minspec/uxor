@@ -41,6 +41,12 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
   `assets/styles/uxor.css`, remove `@import '../vendor/flowbite/dist/flowbite.min.css';` from
   `assets/styles/app.css`, and remove `flowbite/dist/flowbite.min.css` from `importmap.php`.
 
+### Fixed
+
+- A failed Fast Track install preserves its original exit code and reports cleanup failures separately.
+  The project's `app_var` volume persists through recovery until an explicit Compose teardown with `--volumes`,
+  and local development, integration and credential paths are appended to `.dockerignore` for both templates.
+
 ## [0.3.6]
 
 ### Changed
