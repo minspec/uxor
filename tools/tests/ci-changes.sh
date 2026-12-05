@@ -135,7 +135,7 @@ check 'php static-site runtime-export demo prod-image' tools/kit/KitReader.php
 
 # Read by people and agents: Contrast checks the generated lists, the plans and what the markdown teaches
 check 'contrast'                  .github/pull_request_template.md
-check 'contrast'                  docs/ROADMAP.md CONTRIBUTING.md AGENTS.md docs/NOTES.md
+check 'contrast'                  docs/ROADMAP.md CONTRIBUTING.md AGENTS.md docs/NOTES.md .agents/skills/contributing-pr-review/SKILL.md .claude/skills/contributing-pr-review .codex/config.toml
 # The current release heading sets the upgrade target and the references' links.
 check 'contrast package'          CHANGELOG.md
 # Sources of the package's generated references select its documentation checks.

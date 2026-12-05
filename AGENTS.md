@@ -11,7 +11,8 @@ you are working on. UXor's contribution and publication policies do not govern a
   [*Checks*](CONTRIBUTING.md#checks), [*Commits and pull requests*](CONTRIBUTING.md#commits-and-pull-requests) and
   [*Releases*](CONTRIBUTING.md#releases).
 - [docs/TESTING.md](docs/TESTING.md), the testing patterns and how each suite is organised and run.
-- [.agents/skills/](.agents/skills/), one short procedure for each common task, as plain files.
+- [.agents/skills/](.agents/skills/), short procedures for common tasks as plain files (mirror each skill
+  in `.claude/skills/<name>` as a relative symlink).
 - [*Mago and Serena*](CONTRIBUTING.md#mago-and-serena) in CONTRIBUTING.md: Serena for PHP navigation and Mago's
   checks, provided and strongly recommended, never required.
 - [demo/AGENTS.md](demo/AGENTS.md) and [packages/uxor/dev/AGENTS.md](packages/uxor/dev/AGENTS.md), the local
@@ -31,14 +32,25 @@ you are working on. UXor's contribution and publication policies do not govern a
 - Keep Node.js out of the demo and the kit's install, build and runtime requirements. Browser packages use
   AssetMapper, CSS uses TailwindBundle's standalone CLI, and behavior lives in Stimulus controllers:
   no `import 'flowbite'` or `initFlowbite()`. Repository checks and Playwright run separately.
-- Bundled references in `packages/uxor/resources/uxor/` are generated. Follow
-  [Repository layout](CONTRIBUTING.md#repository-layout) when changing their source docs or manifests and regenerate
-  them with the change. Plans record decisions and history; current recipe READMEs describe shipped behavior.
+- Bundled references in `packages/uxor/resources/uxor/` are generated (`php packages/uxor/tools/generate-reference.php`).
+  Follow [Repository layout](CONTRIBUTING.md#repository-layout) when changing their source docs or manifests and
+  regenerate them with the change. Keep bundled references version-locked to the release and top-level `README.md`
+  security claims accurate against `layouts/README.md` and `FOR-AGENTS.md`. Plans record decisions and history; current
+  recipe READMEs describe shipped behavior.
+- Distinguish hard boundaries from revisable engineering choices. Security trust boundaries, keeping Node.js out of the
+  shipped kit runtime, legal/publication rules, and human merge authority are hard boundaries. Existing CI checks,
+  regex guards, scripts, workflow structure, doc-generation mechanics, and historical plans are not immutable —
+  earlier sessions may have made narrow or short-sighted choices. When an existing constraint forces an awkward
+  workaround, slows iteration, or gets in the way of shipping useful UXor capabilities, call it out and propose
+  simplifying or fixing the constraint itself rather than working around it.
 
 ## Verification and safety
 
 - Run the [checks](CONTRIBUTING.md#checks) relevant to the change; report failures and checks not run. CI must pass
   before merge. Use the documented [browser diagnostics](docs/TESTING.md#browser-request-profiles) for browser failures.
+- Develop in an isolated branch worktree on shared machines without disturbing another checkout's working tree or
+  running servers, keep untracked dependency files out of the worktree, and re-run committed-tree checks after
+  committing.
 - Follow the [CI and test naming standard](CONTRIBUTING.md#ci-and-test-names), and update the tooling that reads a
   name in the same change.
 - Use Mago and Serena only in a trusted checkout after reviewing their launcher, configuration and selected

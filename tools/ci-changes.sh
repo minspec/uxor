@@ -137,7 +137,7 @@ while IFS= read -r path; do
             if same_release_heading; then on package-docs; else on package; fi
             ;;
         # Read by people and agents: Contrast checks the generated lists, the plans' status and what the markdown teaches.
-        docs/* | CONTRIBUTING.md | AGENTS.md | SECURITY.md) on contrast ;;
+        docs/* | CONTRIBUTING.md | AGENTS.md | SECURITY.md | .agents/* | .claude/* | .codex/*) on contrast ;;
         .github/pull_request_template.md) on contrast ;;
         .github/dependabot.yml) ;;
 
