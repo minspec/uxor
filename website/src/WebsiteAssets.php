@@ -24,30 +24,52 @@ final class WebsiteAssets
      */
     public static function publish(string $sourceDir, string $targetDir): array
     {
-        $files = new Filesystem();
-        $files->mkdir($targetDir);
-
-        $map = [];
-        $entries = scandir($sourceDir);
-        if (false === $entries) {
+        if (is_link($sourceDir)) {
+            throw new \RuntimeException('Refusing symlink website assets directory: '.$sourceDir);
+        }
+        $sourceRoot = realpath($sourceDir);
+        if (false === $sourceRoot || !is_dir($sourceRoot)) {
             throw new \RuntimeException('Unable to read website assets directory: '.$sourceDir);
         }
 
-        // First publish non-CSS assets so CSS `url("./...")` references can be rewritten to hashed filenames.
+        $entries = scandir($sourceRoot);
+        if (false === $entries) {
+            throw new \RuntimeException('Unable to read website assets directory: '.$sourceRoot);
+        }
+
+        // Validate every entry before creating or writing anything in $targetDir.
+        $regularFiles = [];
         $cssFiles = [];
         foreach ($entries as $name) {
             if ('.' === $name || '..' === $name || str_starts_with($name, '.')) {
                 continue;
             }
-            $path = $sourceDir.'/'.$name;
-            if (!is_file($path)) {
-                continue;
+            $path = $sourceRoot.\DIRECTORY_SEPARATOR.$name;
+            if (is_link($path)) {
+                throw new \RuntimeException('Refusing symlink in website assets directory: '.$name);
+            }
+            $resolved = realpath($path);
+            if (false === $resolved || !str_starts_with($resolved, $sourceRoot.\DIRECTORY_SEPARATOR)) {
+                throw new \RuntimeException('Refusing website asset outside source directory: '.$name);
+            }
+            $stat = lstat($path);
+            if (false === $stat || 0100000 !== ($stat['mode'] & 0170000)) {
+                throw new \RuntimeException('Refusing non-regular entry in website assets directory: '.$name);
             }
             if (str_ends_with($name, '.css')) {
                 $cssFiles[] = $name;
-                continue;
+            } else {
+                $regularFiles[] = $name;
             }
-            $content = $files->readFile($path);
+        }
+
+        $files = new Filesystem();
+        $files->mkdir($targetDir);
+
+        // First publish non-CSS assets so CSS `url("./...")` references can be rewritten to hashed filenames.
+        $map = [];
+        foreach ($regularFiles as $name) {
+            $content = $files->readFile($sourceRoot.\DIRECTORY_SEPARATOR.$name);
             if (str_ends_with($name, '.js')) {
                 $content = self::minifyJs($content);
             }
@@ -57,7 +79,7 @@ final class WebsiteAssets
         }
 
         foreach ($cssFiles as $name) {
-            $content = $files->readFile($sourceDir.'/'.$name);
+            $content = $files->readFile($sourceRoot.\DIRECTORY_SEPARATOR.$name);
             foreach ($map as $logical => $emitted) {
                 $content = str_replace('url("./'.$logical.'")', 'url("./'.$emitted.'")', $content);
             }

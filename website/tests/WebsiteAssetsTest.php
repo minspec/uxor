@@ -69,4 +69,35 @@ final class WebsiteAssetsTest extends TestCase
             $fs->remove($tmp);
         }
     }
+
+    public function testPublishRejectsRelativeAndAbsoluteSymlinksWithoutPublishingCanary(): void
+    {
+        $fs = new Filesystem();
+        $root = sys_get_temp_dir().'/uxor-assets-symlink-'.bin2hex(random_bytes(6));
+        try {
+            $canary = $root.'/outside-canary.txt';
+            $fs->dumpFile($canary, 'TOP-SECRET-CANARY-VALUE');
+
+            foreach (['relative' => '../outside-canary.txt', 'absolute' => $canary] as $kind => $linkTarget) {
+                $src = $root.'/src-'.$kind;
+                $out = $root.'/out-'.$kind;
+                $fs->mkdir($src);
+                $fs->dumpFile($src.'/site.js', "console.log('ok');\n");
+                symlink($linkTarget, $src.'/og-image.jpg');
+
+                $failed = false;
+                try {
+                    WebsiteAssets::publish($src, $out);
+                } catch (\RuntimeException $exception) {
+                    $failed = true;
+                    self::assertStringContainsString('symlink', strtolower($exception->getMessage()));
+                }
+
+                self::assertTrue($failed, "Expected {$kind} symlink in website assets to be rejected");
+                self::assertDirectoryDoesNotExist($out, "Expected {$kind} rejection to leave target directory unpublished");
+            }
+        } finally {
+            $fs->remove($root);
+        }
+    }
 }
