@@ -220,7 +220,7 @@ while IFS= read -r path; do
         # every run, also runs ci-metrics.mjs and the shard plan's timings
         # Advisory steps only (after a failure, or the job metrics), Jev's diagnosis from jev.yml's own checkout, and the
         # release checks' tools: no CI job's verdict depends on them, so their cases (Tool tests) check them
-        tools/ci/junit-attempts.mjs | tools/ci/jev-diagnosis.mjs | tools/ci/jev-ci.json | tools/ci/step-attempts.mjs) ;;
+        tools/ci/junit-attempts.mjs | tools/ci/jev-diagnosis.mjs | tools/ci/jev-observe.mjs | tools/ci/jev-ci.json | tools/ci/step-attempts.mjs) ;;
         tools/ci/ci-metrics.mjs | tools/ci/release-checks.mjs | tools/ci/release-evidence.mjs | tools/ci/release-failure.mjs | tools/ci/release-timings.mjs) ;;
         tools/ci/fasttrack-release.py) on workflows ;;
         tools/ci/with-playwright-browser.sh) on static-site package fasttrack-blank fasttrack-website ;;

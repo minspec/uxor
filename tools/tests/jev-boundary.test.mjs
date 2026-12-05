@@ -35,10 +35,14 @@ test('the independent trusted workflow reads the source run and attempt outside 
     assert.match(workflow, /run-id: \$\{\{ github\.event\.workflow_run\.id \}\}/);
     assert.match(workflow, /github-token: \$\{\{ github\.token \}\}/);
     assert.match(workflow, /path: \$\{\{ runner\.temp \}\}\/jev-inputs/);
+    assert.match(workflow, /name: ci-metrics-\$\{\{ github\.event\.workflow_run\.id \}\}-\$\{\{ github\.event\.workflow_run\.run_attempt \}\}/);
+    assert.match(workflow, /path: \$\{\{ runner\.temp \}\}\/jev-metrics/);
     assert.match(workflow, /ref: main\n                  path: trusted/);
     assert.match(workflow, /ref: dev\n                  path: trusted/);
     assert.doesNotMatch(workflow, /ref:.*\$\{\{|actions\/cache@|npm (?:ci|install)|docker /);
     assert.doesNotMatch(script('Jev diagnosis'), /\$\{\{[^}]*\}\}/);
+    assert.doesNotMatch(script('Jev silent observation'), /\$\{\{[^}]*\}\}/);
+    assert.doesNotMatch(script('Anything to diagnose'), /\$\{\{[^}]*\}\}/);
 });
 
 test('source branch text selects only a literal protected checkout', () => {
@@ -98,6 +102,56 @@ fs.appendFileSync(process.env.CALLS, JSON.stringify({ args: process.argv.slice(2
             assert.equal(attempt, '2');
             assert.ok(args.includes('--server-log'));
         }
+        assert.throws(() => readFileSync(join(dir, 'executed')), { code: 'ENOENT' });
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+});
+
+test('silent observation runs only trusted jev-observe.mjs, treats metrics as data, and skips cleanly if absent', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'jev-observe-boundary-'));
+    try {
+        const bin = join(dir, 'bin');
+        const calls = join(dir, 'calls.jsonl');
+        const metricsDir = join(dir, 'metrics');
+        const outDir = join(dir, 'out');
+        mkdirSync(bin);
+        mkdirSync(metricsDir);
+        mkdirSync(outDir);
+        const payload = `$(touch ${join(dir, 'executed')})`;
+        writeFileSync(join(metricsDir, 'ci-metrics.json'), JSON.stringify({ schema: 1, run: { wallMs: 400000, longestJob: payload } }));
+        writeFileSync(join(metricsDir, 'jev-observe.mjs'), "throw new Error('artifact code ran');");
+        writeFileSync(join(bin, 'timeout'), '#!/bin/sh\nshift\nexec "$@"\n', { mode: 0o755 });
+        writeFileSync(join(bin, 'node'), `#!${process.execPath}\n` + String.raw`
+const fs = require('fs');
+if (process.argv[2] !== 'trusted/tools/ci/jev-observe.mjs') process.exit(42);
+fs.appendFileSync(process.env.CALLS, JSON.stringify({ args: process.argv.slice(2), sha: process.env.GITHUB_SHA,
+    run: process.env.GITHUB_RUN_ID, attempt: process.env.GITHUB_RUN_ATTEMPT, branch: process.env.SOURCE_BRANCH }) + '\n');
+`, { mode: 0o755 });
+
+        // 1. When trusted/tools/ci/jev-observe.mjs does not exist yet (older branch), skip with exit 0
+        const skipped = spawnSync('bash', ['-e', '-c', script('Jev silent observation')], {
+            cwd: dir, encoding: 'utf8', timeout: 5000,
+            env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, METRICS: join(metricsDir, 'ci-metrics.json'),
+                OUT: outDir, CALLS: calls, SOURCE_SHA: 'b'.repeat(40), SOURCE_RUN_ID: '101', SOURCE_RUN_ATTEMPT: '1', SOURCE_BRANCH: payload },
+        });
+        assert.equal(skipped.status, 0, skipped.stderr);
+        assert.match(skipped.stdout, /skipping/);
+        assert.throws(() => readFileSync(calls), { code: 'ENOENT' });
+
+        // 2. When trusted/tools/ci/jev-observe.mjs exists, invoke only that trusted script with metrics passed as a data flag
+        mkdirSync(join(dir, 'trusted/tools/ci'), { recursive: true });
+        writeFileSync(join(dir, 'trusted/tools/ci/jev-observe.mjs'), '// trusted placeholder\n');
+        const ran = spawnSync('bash', ['-e', '-c', script('Jev silent observation')], {
+            cwd: dir, encoding: 'utf8', timeout: 5000,
+            env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, METRICS: join(metricsDir, 'ci-metrics.json'),
+                OUT: outDir, CALLS: calls, SOURCE_SHA: 'b'.repeat(40), SOURCE_RUN_ID: '101', SOURCE_RUN_ATTEMPT: '1', SOURCE_BRANCH: payload },
+        });
+        assert.equal(ran.status, 0, ran.stderr);
+        const observed = JSON.parse(readFileSync(calls, 'utf8').trim());
+        assert.equal(observed.args[0], 'trusted/tools/ci/jev-observe.mjs');
+        assert.equal(observed.args[observed.args.indexOf('--metrics') + 1], join(metricsDir, 'ci-metrics.json'));
+        assert.equal(observed.branch, payload);
         assert.throws(() => readFileSync(join(dir, 'executed')), { code: 'ENOENT' });
     } finally {
         rmSync(dir, { recursive: true, force: true });
