@@ -341,8 +341,8 @@ jobs:
     # - Tool tests, on every run: every tool's own cases (tools/tests/*.test.mjs and tools/monthly/*.test.mjs; Node
     #   built-ins only, no install, a few seconds; no browser job runs them again; Node's JUnit report, beside the
     #   console's TAP, gives Jev each failed case), the repository security policy (the workflows, executable sinks,
-    #   tracked paths and ownership controls), and what any path can break whichever lanes the change runs: the bundled
-    #   references' links, the test inventory's names, the archive's payload, and the name check, which reads every file.
+    #   tracked paths and ownership controls), and what any path can break whichever lanes the change runs: the test
+    #   inventory's names, the archive's payload, and the name check, which reads every file.
     # - Contrast, when tools/ci-changes.sh selects it: the theme's contrast, kit.css, llms.txt, what the markdown
     #   teaches, the icons, the README examples, the READMEs' versions and the README pairing (which reads the branch's
     #   commits since the Changes job's base).

@@ -115,7 +115,7 @@ final class RecipeDocs
         return DocMarkup::resolveMarkdownLinks($markdown, $recipe->name, fn (string $path): string => null !== ($other = $this->readmeRecipe($path)) ? $other.'.md' : $this->repositoryUrl($path, $release));
     }
 
-    /** The website renders the installation directive. The catalog link and offline lookup serve raw README readers. */
+    /** The website renders the installation directive. The catalog link and revision installation guide link serve raw README readers. */
     private function withoutSourceNote(Recipe $recipe): Recipe
     {
         $doc = str_replace("\r\n", "\n", $recipe->doc ?? '');

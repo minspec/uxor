@@ -47,7 +47,7 @@
     "criteria": {
       "environment_failure": "Evidence points to the CI environment or infrastructure rather than the code under test: runner OOM or SIGKILL (exit 137), container or Docker image build or startup failure, registry or network download failure, missing external service, or timeout.",
       "dependency_advisory": "Evidence points to a dependency security audit finding (Composer, npm, importmap) or an upstream dependency lock incompatibility.",
-      "product_defect": "Evidence points to a defect in the repository code, kit recipes, PHP package, website generator, CLI tooling, or workflow configuration under test.",
+      "product_defect": "Evidence points to a defect in the repository code, kit recipes, test host (demo), website generator, CLI tooling, or workflow configuration under test.",
       "test_defect": "Evidence points to a defect in a test case, assertion, fixture, or test harness setup itself.",
       "unknown": "The supplied evidence is insufficient, ambiguous, or supports multiple unresolved causes."
     }

@@ -755,7 +755,7 @@ test('a later contradiction found by the plan itself: a failure on the same inpu
 test('identical source, consumer dependencies resolved live: a pass of the 24-hour lanes counts within a day, not after', (t) => {
     const w = world(t);
     allPassedRun(w, { hoursAgo: 25 });
-    // AGENTS.md: no lane reads its content (CHANGELOG.md is Package's input), so the source is identical for every lane
+    // AGENTS.md: no reusable lane reads its content, so the source is identical for every lane
     w.commit('AGENTS.md', '# Agents\n\nA day later.\n');
     const later = w.ciRun({ hoursAgo: 0.5 });
     for (const lane of DAY_LANES) assert.equal(later.plan.lanes[lane].decision, 'run', `${lane} after 25 hours: ${later.plan.lanes[lane].reason}`);
@@ -805,7 +805,7 @@ for (const [how, options] of [['the reuse switch off', { reuse: 'off' }], ['main
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Row: Production/package/release validation (the tool's part: the release gate's requirement)
+// Row: Production/release validation (the tool's part: the release gate's requirement)
 // Consumer-facing behavior and applicable release gates remain demonstrated
 // ---------------------------------------------------------------------------------------------------------------------
 test('the release gate: require finds an engines pass for the head only when one verifies on its inputs', (t) => {

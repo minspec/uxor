@@ -17,7 +17,7 @@ Follow `AGENTS.md` and the authorized task. This skill gives the order; each ste
    *Releases* gives for that.
 4. Bring in what the release needs, each part as an ordinary change (`contributing-commit`).
 5. Make the release commit last, at the point *Releases* gives for it: the changelog section, the compare links and
-   the two generators that *Releases* names, in one commit.
+   the generator that *Releases* names (`node tools/llms-txt.mjs`), in one commit.
 6. Wait for the checks the release pull request must pass, the release checks and the other engines among them:
    *Releases*; [docs/TESTING.md, *Release checks*](../../../docs/TESTING.md#release-checks), and
    [*Browsers*](../../../docs/TESTING.md#browsers).

@@ -1,4 +1,4 @@
-// Bound each section independently so the complete artifact fits the PHP reader’s 1 MiB limit.
+// Bound each section independently so the complete JSON diagnostic artifact stays within 1 MiB.
 const SECTION_BYTE_LIMIT = 256 * 1024;
 
 /** A standalone visit identifies the application path and third-party origins without exposing URL parameters. */
