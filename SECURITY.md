@@ -33,9 +33,9 @@ vulnerability reporting channels:
   [Packagist](https://packagist.org/packages/xormania/uxor)) — Composer `library` providing offline kit references,
   wiring checks, and Mate tools. Report vulnerabilities privately at
   <https://github.com/xormania/uxor-companion/security/advisories/new>.
-- **`xormania/symfony-dev`** ([`xormania/symfony-dev`](https://github.com/xormania/symfony-dev),
-  [Packagist](https://packagist.org/packages/xormania/symfony-dev)) — Composer `composer-plugin` providing optional
+- **`xormania/php-xor`** ([`xormania/php-xor`](https://github.com/xormania/php-xor),
+  [Packagist](https://packagist.org/packages/xormania/php-xor)) — Composer `composer-plugin` providing optional
   Mago/Serena static analysis and headless browser diagnostics. Report vulnerabilities privately at
-  <https://github.com/xormania/symfony-dev/security/advisories/new>.
+  <https://github.com/xormania/php-xor/security/advisories/new>.
 
 See [`INSTALL.md`](INSTALL.md#optional-companion-packages) for tested compatibility and bundled reference provenance.

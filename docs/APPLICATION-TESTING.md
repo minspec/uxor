@@ -48,10 +48,10 @@ environment intact. The [installation guide](../INSTALL.md) covers missing depen
 Start with the first failing response or UI observation. If markup renders but a control does nothing, check the
 installed controller, asset requests and browser console. If the server returned an error, inspect the application's
 logs or the Symfony profile for that request. If your project uses the optional
-[`xormania/symfony-dev`](../INSTALL.md#optional-companion-packages) companion plugin, run
-`vendor/bin/symfony-dev-browser http://127.0.0.1:8000/` with your page's URL to capture errors, failed requests
-and available profiler tokens, then read the capture through `vendor/bin/symfony-dev browser-diagnostics` or the
-`symfony_dev_browser_diagnostics` Mate tool. Use your application's Playwright tests to exercise interactions.
+[`xormania/php-xor`](../INSTALL.md#optional-companion-packages) companion plugin, run
+`vendor/bin/php-xor-browser http://127.0.0.1:8000/` with your page's URL to capture errors, failed requests
+and available profiler tokens, then read the capture through `vendor/bin/php-xor browser-diagnostics` or the
+`php_xor_browser_diagnostics` Mate tool. Use your application's Playwright tests to exercise interactions.
 
 Report the route, runtime, steps, expected result and actual result, including any checks you could not run.
 Review the application diff after a change. Redact sensitive URLs, profiler records and traces before sharing.

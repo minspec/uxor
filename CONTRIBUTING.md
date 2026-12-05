@@ -3,7 +3,7 @@
 This guide covers contributions to UXor's Symfony UX Toolkit kit.
 The kit lives in the root `manifest.json` and the recipe directories. The optional companion Composer packages
 ([`xormania/uxor`](https://github.com/xormania/uxor-companion) and
-[`xormania/symfony-dev`](https://github.com/xormania/symfony-dev)) live in their own repositories
+[`xormania/php-xor`](https://github.com/xormania/php-xor)) live in their own repositories
 ([Optional companion packages](INSTALL.md#optional-companion-packages)). To use the kit in a Symfony
 application, start with [INSTALL.md](INSTALL.md).
 
@@ -25,7 +25,7 @@ Use the checks relevant to your change, and describe any environment limitation 
 This repository develops and ships UXor's Symfony UX Toolkit kit (its UI recipes, static documentation website,
 and Symfony test host). The optional companion Composer packages
 ([`xormania/uxor`](https://github.com/xormania/uxor-companion) and
-[`xormania/symfony-dev`](https://github.com/xormania/symfony-dev)) live in their own repositories with independent
+[`xormania/php-xor`](https://github.com/xormania/php-xor)) live in their own repositories with independent
 release cycles, tests, and private security disclosure channels ([SECURITY.md](SECURITY.md#companion-packages)).
 
 This guide governs contributions to UXor and publication of UXor project work. It is not a policy for applications

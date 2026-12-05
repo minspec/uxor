@@ -28,7 +28,7 @@
 - **One-line light &amp; dark re-theming.** Semantic color roles in [`theme`](theme/README.md) (`uxor.css`) pass 82 automated WCAG AA contrast checks across light and dark modes. Override `--uxor-brand` once in your own stylesheet (`theme.css`) to re-theme buttons, hovers, badges, focus rings, checkboxes, radios, sliders, and Turbo progress bars — while keeping `uxor.css` untouched for clean upgrades.
 - **Built for Turbo &amp; Live Components from day one.** Every interactive recipe — modals, drawers, dropdowns, popovers, tooltips, tabs, sidebars, data tables, calendars, rich-text editors, dropzones, and toasts — connects and cleans up properly across Turbo Drive visits, Frames, Streams, Back/Forward cache, and Live re-renders.
 - **Strict CSP &amp; defense-in-depth hardening.** Component recipes emit no inline scripts, inline styles, or inline event handlers, enforce tag allowlists (`as`) and safe URL schemes (`href`, `src`, `formaction`) on declared props, and block `on…`, `srcset`, and `ping` attributes. The [`layouts`](layouts/README.md#content-security-policy) base template supports strict CSP via per-request `csp_script_nonce` and `csp_style_nonce` values for its theme bootstrap and `importmap()` scripts; `as` and attribute names remain [trusted input](INSTALL.md#security-and-trusted-input) (never pass unchecked request data).
-- **Optional Composer companions.** Independently released companion packages provide offline recipe search and wiring checks ([`xormania/uxor`](https://github.com/xormania/uxor-companion)) and Mago/Serena static analysis plus headless browser diagnostics ([`xormania/symfony-dev`](https://github.com/xormania/symfony-dev)). Review their source, compatibility, provenance, and security boundaries in [Optional companion packages](INSTALL.md#optional-companion-packages).
+- **Optional Composer companions.** Independently released companion packages provide offline recipe search and wiring checks ([`xormania/uxor`](https://github.com/xormania/uxor-companion)) and Mago/Serena static analysis plus headless browser diagnostics ([`xormania/php-xor`](https://github.com/xormania/php-xor)). Review their source, compatibility, provenance, and security boundaries in [Optional companion packages](INSTALL.md#optional-companion-packages).
 
 ---
 
@@ -55,7 +55,7 @@ Browse the full catalog in [RECIPES.md](https://github.com/xormania/uxor/blob/0.
 
 Follow **[Set up Symfony UX Toolkit](INSTALL.md)** to enable Tailwind CSS v4, AssetMapper, StimulusBundle, and `symfony/ux-toolkit` in your Symfony app.
 
-Want offline recipe search, Mate tools and skills, and static wiring checks, or Mago/Serena and headless browser diagnostics? Review [Optional companion packages](INSTALL.md#optional-companion-packages) for the independent `xormania/uxor` and `xormania/symfony-dev` repositories, Packagist packages, provenance, and security routes.
+Want offline recipe search, Mate tools and skills, and static wiring checks, or Mago/Serena and headless browser diagnostics? Review [Optional companion packages](INSTALL.md#optional-companion-packages) for the independent `xormania/uxor` and `xormania/php-xor` repositories, Packagist packages, provenance, and security routes.
 
 ### 2. Install a recipe and customize your brand
 
