@@ -16,6 +16,12 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
   or choose an editable four-page website with a shared theme. The installer checks directory ownership and
   permissions before setup and creates new project directories with private permissions.
 
+### Fixed
+
+- A failed Fast Track install preserves its original exit code and reports cleanup failures separately.
+  The project's `app_var` volume persists through recovery until an explicit Compose teardown with `--volumes`,
+  and local development, integration and credential paths are appended to `.dockerignore` for both templates.
+
 ## [0.3.6]
 
 ### Changed
