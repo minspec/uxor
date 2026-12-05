@@ -31,5 +31,6 @@ Follow `AGENTS.md` and the authorized task. This skill gives the order; each ste
    branches; verify them locally with `node --test tools/tests/jev-*.test.mjs tools/tests/step-attempts.test.mjs`.
 5. When a CI failure exposes a blind spot or overly narrow assumption in CI tooling itself (dropped artifacts, broken
    classifiers, brittle text assertions), fix or simplify the CI tooling rather than routing around it.
-6. Clean up any temporary artifact download directories under `/tmp` once the investigation is complete, and never
-   commit downloaded artifacts or browser traces.
+6. Download artifacts into a fresh `mktemp -d` directory recorded for the current task, remove only that exact,
+   verified task-owned directory once the investigation is complete (never delete unrelated paths under `/tmp`), and
+   never commit downloaded artifacts or browser traces.
