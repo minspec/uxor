@@ -60,6 +60,51 @@ function runStep(t, id, failingScript = '', job = 'package') {
     return { result, calls };
 }
 
+test('with-playwright-browser --pull verifies and pulls each pinned Playwright image', (t) => {
+    const websiteImage = JSON.parse(readFileSync(join(root, 'tools/playwright-image.json'), 'utf8')).image;
+    const consumerImage = readFileSync(join(root, 'packages/uxor/resources/browser/Dockerfile'), 'utf8').split('\n')[0].split(' ')[1];
+    const scratch = mkdtempSync(join(tmpdir(), 'uxor-browser-pull-test-'));
+    t.after(() => rmSync(scratch, { recursive: true, force: true }));
+    const log = join(scratch, 'commands.log');
+    writeFileSync(join(scratch, 'docker'), recordingStub, { mode: 0o755 });
+    for (const [suite, expected] of [['website', websiteImage], ['consumer', consumerImage]]) {
+        writeFileSync(log, '');
+        const result = spawnSync('bash', [join(root, 'tools/ci/with-playwright-browser.sh'), suite, '--pull'], {
+            cwd: root,
+            encoding: 'utf8',
+            env: { PATH: `${scratch}:${process.env.PATH}`, CONSUMER_TEST_LOG: log },
+        });
+        assert.equal(result.status, 0, result.stderr);
+        const calls = readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map((line) => JSON.parse(line));
+        assert.deepEqual(calls.map(({ tool, args }) => [tool, args]), [['docker', ['pull', expected]]]);
+    }
+    const extra = spawnSync('bash', [join(root, 'tools/ci/with-playwright-browser.sh'), 'website', '--pull', 'extra'], {
+        cwd: root,
+        encoding: 'utf8',
+    });
+    assert.equal(extra.status, 2);
+});
+
+test('Package, Static site, and Fast Track pull their pinned Playwright image in the background and wait safely', (t) => {
+    const websiteImage = JSON.parse(readFileSync(join(root, 'tools/playwright-image.json'), 'utf8')).image;
+    const consumerImage = readFileSync(join(root, 'packages/uxor/resources/browser/Dockerfile'), 'utf8').split('\n')[0].split(' ')[1];
+    for (const [job, pullId, waitId, suite, image] of [
+        ['package', 'pull-consumer-browser', 'wait-consumer-browser', 'consumer', consumerImage],
+        ['static-site', 'pull-website-browser', 'wait-website-browser', 'website', websiteImage],
+        ['fasttrack-blank', 'pull-fasttrack-browser', 'wait-fasttrack-browser', 'website', websiteImage],
+    ]) {
+        // Without a prior start step in the same RUNNER_TEMP, wait falls back to foreground with-playwright-browser --pull.
+        const fallback = runStep(t, waitId, '', job);
+        assert.equal(fallback.result.status, 0, `${job}/${waitId}: ${fallback.result.stderr}`);
+        assert.deepEqual(fallback.calls.map(({ tool, args }) => [tool, args]), [['docker', ['pull', image]]]);
+
+        // Verify the pull step invokes background.mjs with with-playwright-browser --pull.
+        const pullStep = stepIn(workflow, job, pullId);
+        assert.ok(pullStep?.run, `${job} runs the ${pullId} step`);
+        assert.match(pullStep.run, new RegExp(`node tools/ci/background\\.mjs start [a-z-]+ -- bash tools/ci/with-playwright-browser\\.sh ${suite} --pull`));
+    }
+});
+
 test('Package installs the independent consumer client from its lock', (t) => {
     const { result, calls } = runStep(t, 'consumer-browser-install');
     assert.equal(result.status, 0, result.stderr);

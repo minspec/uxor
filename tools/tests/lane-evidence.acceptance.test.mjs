@@ -30,8 +30,8 @@ const DAY = 24;
 const SELECTOR_LANES = ['lint-kit', 'php', 'static-site', 'runtime-export', 'fresh-install', 'contrast', 'demo', 'workflows', 'package-docs', 'package', 'prod-image', 'fasttrack-blank', 'fasttrack-website'];
 const ALL = Object.fromEntries(SELECTOR_LANES.map((lane) => [lane, true]));
 // the lanes whose pass can be reused (docs/TESTING.md, *Reused lanes*): 14 days, or 24 hours for those resolving live
-const REUSABLE = ['php', 'demo', 'prod-image', 'fresh-install', 'lint-kit', 'package'];
-const DAY_LANES = ['fresh-install', 'lint-kit', 'package'];
+const REUSABLE = ['php', 'demo', 'prod-image', 'fresh-install', 'lint-kit', 'package', 'fasttrack-blank', 'fasttrack-website'];
+const DAY_LANES = ['fresh-install', 'lint-kit', 'package', 'fasttrack-blank', 'fasttrack-website'];
 const CHROMIUM_SHARDS = 6;
 const toolkitChromiumJob = (shard, count = CHROMIUM_SHARDS) => `Browser checks (Toolkit browser verification, chromium ${shard}/${count})`;
 const chromiumJobs = (count) => Array.from({ length: count }, (_, i) => toolkitChromiumJob(i + 1, count));
@@ -412,24 +412,31 @@ for (const [lane, other, path] of [
     ['fasttrack-blank', 'fasttrack-website', 'tools/tests/fasttrack/blank.spec.mjs'],
     ['fasttrack-website', 'fasttrack-blank', 'packages/website/templates/site/home.html.twig'],
 ]) {
-    test(`Fasttrack changes for ${lane} run fresh and the required verdict follows that job alone`, (t) => {
+    test(`Fasttrack changes for ${lane} run fresh, record reusable evidence and the required verdict follows that job alone`, (t) => {
         const w = world(t);
         const base = w.head();
         w.commit(path, 'change\n');
         const selected = w.classifyFrom(base);
         assert.deepEqual(Object.keys(selected).filter(name => selected[name]), [lane]);
-        const passed = allPassedRun(w, { selected });
+        for (const conclusion of ['failure', 'skipped', 'cancelled']) {
+            const run = w.ciRun({ selected, conclusions: { [LANE_JOBS[lane][0]]: conclusion }, reuse: 'off', hoursAgo: 3 });
+            assert.equal(run.result.status, 1, conclusion);
+            assert.equal(run.result.verdict.lanes[lane].status, 'incomplete', conclusion);
+        }
+        const passed = allPassedRun(w, { selected, hoursAgo: 2 });
         assert.equal(passed.plan.lanes[lane].decision, 'run');
         assert.equal(passed.result.verdict.lanes[lane].status, 'fresh');
         assert.equal(passed.plan.lanes[other].decision, 'skip');
         assert.equal(passed.result.verdict.lanes[other].status, 'not_applicable');
-        assert.deepEqual(passed.result.recorded, []);
+        assert.equal(passed.result.recorded.length, 1);
+        assert.match(passed.result.recorded[0], new RegExp(`^ci-pass-v1-${lane}-`));
         assert.deepEqual(matrix(passed), []);
-        for (const conclusion of ['failure', 'skipped', 'cancelled']) {
-            const run = w.ciRun({ selected, conclusions: { [LANE_JOBS[lane][0]]: conclusion } });
-            assert.equal(run.result.status, 1, conclusion);
-            assert.equal(run.result.verdict.lanes[lane].status, 'incomplete', conclusion);
-        }
+
+        // A follow-up push on the same Fast Track inputs within 24 hours reuses the verified pass.
+        const reused = allPassedRun(w, { selected, hoursAgo: 1 });
+        assert.equal(reused.plan.lanes[lane].decision, 'reuse');
+        assert.equal(reused.result.verdict.lanes[lane].status, 'reused');
+        assert.equal(reused.result.verdict.lanes[lane].producer.run_id, passed.id);
     });
 }
 

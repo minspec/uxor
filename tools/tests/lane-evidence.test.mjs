@@ -19,7 +19,7 @@ const NOW = '2026-11-16T12:00:00Z';
 // hour before the test runs, inside every lane's limit (the shortest is 24 hours) on any date.
 const anHourAgo = () => new Date(Date.now() - 3600000).toISOString().replace(/\.\d{3}Z$/, 'Z');
 const LANES = ['lint-kit', 'php', 'static-site', 'runtime-export', 'fresh-install', 'contrast', 'demo', 'workflows', 'package-docs', 'package', 'prod-image', 'fasttrack-blank', 'fasttrack-website'];
-const REUSABLE = ['demo', 'engines', 'php', 'prod-image', 'fresh-install', 'lint-kit', 'package'];
+const REUSABLE = ['demo', 'engines', 'php', 'prod-image', 'fresh-install', 'lint-kit', 'package', 'fasttrack-blank', 'fasttrack-website'];
 const LANES_ALL = [...LANES, 'engines'];
 const EXCLUDED = ['CHANGELOG.md', 'CONTRIBUTING.md', 'AGENTS.md', 'SECURITY.md', '.github/pull_request_template.md'];
 
@@ -996,7 +996,7 @@ test('website-only edits preserve kit evidence while Package keeps possible guid
     const before = fingerprints(fx, fx.head()).lanes;
     const after = fingerprints(fx, fx.commit('website/content/guide.md', '# New guide')).lanes;
     assert.notEqual(before.package, after.package, 'the package catalog can name a guide in any directory');
-    for (const lane of ['php', 'demo', 'engines', 'prod-image', 'fresh-install', 'lint-kit']) {
+    for (const lane of ['php', 'demo', 'engines', 'prod-image', 'fresh-install', 'lint-kit', 'fasttrack-blank', 'fasttrack-website']) {
         assert.equal(before[lane], after[lane], lane);
     }
 });
@@ -1014,6 +1014,7 @@ test('the browser checkout and evidence agree on absent and present inputs', (t)
         'README.md', 'docs/PLAN-a-feature.md', 'docs/ci/issue/example.json', '.github/workflows/release.yml',
         '.github/CODEOWNERS', '.github/dependabot.yml', '.github/mention-allowlist', '.github/ISSUE_TEMPLATE/bug.yml',
         'tests/e2e/release.fuzz.spec.ts', 'tests/e2e/release.long-session.spec.ts', 'tests/e2e/leak-detector.mjs',
+        'fasttrack/install.sh', 'fasttrack/README.md', 'packages/website/templates/site/home.html.twig', 'tools/build-fasttrack',
         'tools/llms-txt.mjs', 'tools/monthly/trends.mjs', 'tools/contrast/pairs.json', 'tools/tests/prepare-tests.test.mjs',
     ];
     const present = [
@@ -1420,8 +1421,9 @@ test('a website-only push above a verified release runs website checks with a co
         assert.equal(plan.outputs['prod-image'], 'skip');
         return plan;
     };
+    const collaboratorReleasePr = { ...releasePr, author_association: 'COLLABORATOR' };
     const otherRelease = { ...releasePr, head: branch('release/0.4.0') };
-    for (const prs of [[releasePr], [releasePr, featurePr], [releasePr, featurePr, otherRelease]]) {
+    for (const prs of [[releasePr], [collaboratorReleasePr], [releasePr, featurePr], [collaboratorReleasePr, featurePr], [releasePr, featurePr, otherRelease]]) {
         const plan = exercise(prs, verified, pass, green);
         assert.equal(plan.outputs['runtime-export'], 'skip');
         assert.equal(plan.outputs.importmap, 'skip');
@@ -1729,13 +1731,15 @@ const installJobs = (base = 1100) => [
 ];
 const lintJobs = (base = 1200) => ['locked', 'minimum'].map((t, i) => ({ id: base + i, name: `Lint kit (${t} toolkit)`, conclusion: 'success', status: 'completed', run_attempt: 1, completed_at: '2026-11-15T12:00:00Z' }));
 const packageJobs = (base = 1300) => [{ id: base, name: 'Package', conclusion: 'success', status: 'completed', run_attempt: 1, completed_at: '2026-11-15T12:00:00Z' }];
+const fasttrackBlankJobs = (base = 1400) => [{ id: base, name: 'Fast Track blank', conclusion: 'success', status: 'completed', run_attempt: 1, completed_at: '2026-11-15T12:00:00Z' }];
+const fasttrackWebsiteJobs = (base = 1500) => [{ id: base, name: 'Fast Track website', conclusion: 'success', status: 'completed', run_attempt: 1, completed_at: '2026-11-15T12:00:00Z' }];
 
 test('the lanes that resolve live dependencies are reusable for 24 hours, the others for 14 days: one table', async (t) => {
     const { MAX_AGE_HOURS } = await import('../ci/lane-evidence.mjs');
-    assert.deepEqual(MAX_AGE_HOURS, { default: 14 * 24, 'fresh-install': 24, 'lint-kit': 24, package: 24 });
+    assert.deepEqual(MAX_AGE_HOURS, { default: 14 * 24, 'fresh-install': 24, 'lint-kit': 24, package: 24, 'fasttrack-blank': 24, 'fasttrack-website': 24 });
     const fx = scratch(t);
     const fp = fingerprints(fx, fx.head()).lanes;
-    for (const [lane, jobs] of [['fresh-install', installJobs()], ['lint-kit', lintJobs()], ['package', packageJobs()]]) {
+    for (const [lane, jobs] of [['fresh-install', installJobs()], ['lint-kit', lintJobs()], ['package', packageJobs()], ['fasttrack-blank', fasttrackBlankJobs()], ['fasttrack-website', fasttrackWebsiteJobs()]]) {
         const routes = (created) => routesFor(lane, fp[lane], [marker(fx, { lane, sha: fx.head(), fp: fp[lane], jobs, created, artifactId: 9700, runId: 77 })]);
         const fresh = plan(fx, routes('2026-11-15T13:00:00Z'), [lane]);
         assert.equal(fresh.outputs[lane], 'reuse', `${lane}, 23 hours old: ${fresh.plan.lanes[lane].detail}`);
@@ -1853,7 +1857,7 @@ test('CI result runs without setup-node and finishes in one step; the advisory m
     assert.doesNotMatch(result.text.replace(/^\s*#.*$/gm, ''), /ci-metrics\.mjs|shard-plan\.mjs timings/, 'no advisory work before the required check finishes');
     assert.match(result.text, /node tools\/ci\/lane-evidence\.mjs finish/);
     assert.doesNotMatch(result.text, /lane-evidence\.mjs"? (record|verdict)\b/);
-    for (const id of ['php', 'demo', 'engines', 'prod-image', 'fresh-install', 'lint-kit', 'package']) {
+    for (const id of ['php', 'demo', 'engines', 'prod-image', 'fresh-install', 'lint-kit', 'package', 'fasttrack-blank', 'fasttrack-website']) {
         for (const kind of ['pass', 'fail']) {
             const step = result.text.split(/\n(?= {12}- )/).find((s) => s.includes(`steps.finish.outputs.${id}-kind == '${kind}'`));
             assert.ok(step, `${id}: an upload for its ${kind} marker`);
