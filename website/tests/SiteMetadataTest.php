@@ -140,6 +140,47 @@ final class SiteMetadataTest extends WebsiteTestCase
         }
     }
 
+    public function testLlmsFullRebasesRelativeMarkdownLinksToAbsoluteCanonicalUrls(): void
+    {
+        $full = self::page('llms-full.txt');
+
+        // Cross-recipe links (authored for /r/<recipe>.md) rebase to /r/<target>.md at the public site URL.
+        self::assertStringContainsString('('.self::SITE.'/r/spinner.md)', $full);
+        self::assertStringContainsString('('.self::SITE.'/r/layouts.md#back-and-forms)', $full);
+        self::assertStringNotContainsString('](spinner.md)', $full);
+        self::assertStringNotContainsString('](layouts.md#back-and-forms)', $full);
+
+        // Guide links (authored for /<guide>.md) rebase to the public site URL with fragments preserved.
+        self::assertStringContainsString('('.self::SITE.'/advanced.md#local-tools)', $full);
+        self::assertStringContainsString('('.self::SITE.'/install.md)', $full);
+        self::assertStringNotContainsString('](advanced.md#local-tools)', $full);
+        self::assertStringNotContainsString('](install.md)', $full);
+
+        // Standalone Markdown exports keep their location-relative links untouched.
+        self::assertStringContainsString('](spinner.md)', self::page('r/button.md'));
+        self::assertStringContainsString('](advanced.md#local-tools)', self::page('composer.md'));
+
+        // No relative Markdown link remains outside fenced code blocks anywhere in the concatenated corpus.
+        $fence = null;
+        $relativeLinks = [];
+        foreach (explode("\n", $full) as $line) {
+            if (preg_match('/^\h*(`{3,}|~{3,})/', $line, $marker)) {
+                if (null === $fence) {
+                    $fence = $marker[1];
+                } elseif (str_starts_with(ltrim($line), $fence)) {
+                    $fence = null;
+                }
+            } elseif (null === $fence && preg_match_all('/\]\(([^)\s#]+)(#[^)\s]*)?\)/', $line, $matches, \PREG_SET_ORDER)) {
+                foreach ($matches as $match) {
+                    if (!preg_match('#^(?:[a-z][a-z0-9+.-]*:|/)#i', $match[1])) {
+                        $relativeLinks[] = $match[0];
+                    }
+                }
+            }
+        }
+        self::assertSame([], $relativeLinks, 'Every Markdown link outside code fences in llms-full.txt must be absolute.');
+    }
+
     public function testRecipesJsonCatalogDescribesEveryGuideAndRecipe(): void
     {
         $catalog = json_decode(self::page('recipes.json'), true, flags: \JSON_THROW_ON_ERROR);

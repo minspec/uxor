@@ -319,13 +319,21 @@ final class Website
             ."- Ref: {$this->ref}\n",
         ];
 
+        // Standalone Markdown files use links relative to `/` (guides) or `/r/` (recipes); rebase them to canonical
+        // absolute URLs so links remain valid when concatenated into `/llms-full.txt` or read offline.
+        $rebase = static fn (string $markdown, string $dir): string => DocMarkup::resolveMarkdownLinks(
+            $markdown,
+            $dir,
+            static fn (string $path): string => $site.'/'.$path,
+        );
+
         foreach ($this->guides->all() as $slug => $guide) {
-            $parts[] = "<!-- Guide: {$guide['title']} ({$site}/{$slug}/) -->\n\n".trim($guideMarkdown[$slug])."\n";
+            $parts[] = "<!-- Guide: {$guide['title']} ({$site}/{$slug}/) -->\n\n".trim($rebase($guideMarkdown[$slug], ''))."\n";
         }
 
         foreach ($categories as $category) {
             foreach ($category['recipes'] as $recipe) {
-                $parts[] = "<!-- Recipe: {$recipe->name} | Category: {$category['title']} ({$site}/r/{$recipe->name}/) -->\n\n".trim($recipeMarkdown[$recipe->name])."\n";
+                $parts[] = "<!-- Recipe: {$recipe->name} | Category: {$category['title']} ({$site}/r/{$recipe->name}/) -->\n\n".trim($rebase($recipeMarkdown[$recipe->name], 'r'))."\n";
             }
         }
 
