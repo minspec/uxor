@@ -31,7 +31,7 @@
 - **Zero Node.js in your Symfony app.** Built on Symfony AssetMapper, StimulusBundle, and TailwindBundle's standalone Tailwind CSS v4 compiler. No npm build step, no third-party UI CSS overriding Tailwind utilities.
 - **One-line light &amp; dark re-theming.** Semantic color roles in [`theme`](theme/README.md) (`uxor.css`) pass 82 automated WCAG AA contrast checks across light and dark modes. Override `--uxor-brand` once in your own stylesheet (`theme.css`) to re-theme buttons, hovers, badges, focus rings, checkboxes, radios, sliders, and Turbo progress bars — while keeping `uxor.css` untouched for clean upgrades.
 - **Built for Turbo &amp; Live Components from day one.** Every interactive recipe — modals, drawers, dropdowns, popovers, tooltips, tabs, sidebars, data tables, calendars, rich-text editors, dropzones, and toasts — connects and cleans up properly across Turbo Drive visits, Frames, Streams, Back/Forward cache, and Live re-renders.
-- **Strict CSP &amp; hostile-input hardened.** Recipes emit zero inline scripts, inline styles, or inline event handlers, and enforce tag allowlists (`as`) and safe URL schemes (`href`, `src`, `formaction`) on declared component props.
+- **Strict CSP &amp; defense-in-depth hardening.** Component recipes emit no inline scripts, inline styles, or inline event handlers, enforce tag allowlists (`as`) and safe URL schemes (`href`, `src`, `formaction`) on declared props, and block `on…`, `srcset`, and `ping` attributes. The [`layouts`](layouts/README.md#content-security-policy) base template supports strict CSP via per-request `csp_script_nonce` and `csp_style_nonce` values for its theme bootstrap and `importmap()` scripts; `as` and attribute names remain [trusted input](FOR-AGENTS.md#working-well) (never pass unchecked request data).
 - **Agent-ready developer tooling.** The optional `xormania/uxor` Composer dev package equips you and your coding agent with an offline searchable recipe catalog (`uxor_catalog`), Mate tools and skills, wiring diagnostics (`uxor doctor`), Mago/Serena integration, and headless Chromium checks (`uxor-browser`).
 
 ---
@@ -124,9 +124,8 @@ See [INSTALL.md](INSTALL.md#requirements) for full version constraints and setup
 | Set up `xormania/uxor` with Composer &amp; Mate | [Composer Dev Package Guide](packages/uxor/README.md) · [Operations &amp; Advanced Setup](packages/uxor/OPERATIONS.md) |
 | Install recipes directly with UX Toolkit | [Direct Toolkit Setup](INSTALL.md) · [Using &amp; Updating Recipes](docs/GUIDE.md) |
 | Browse all 64 recipes | [Recipe Directory](docs/RECIPES.md) |
-| Onboard a coding agent &amp; verify changes | [Agent Onboarding](docs/AGENT-ONBOARDING.md) · [Application Testing](docs/APPLICATION-TESTING.md) · [Composer Configuration](docs/COMPOSER-CONFIGURATION.md) |
-| Machine-readable docs for LLMs &amp; tools | [`llms.txt`](https://xormania.github.io/uxor/llms.txt) · [`llms-full.txt`](https://xormania.github.io/uxor/llms-full.txt) · [`recipes.json`](https://xormania.github.io/uxor/recipes.json) |
-| Contribute to UXor | [Contributor Guide](https://github.com/xormania/uxor/blob/HEAD/CONTRIBUTING.md) · [Changelog](https://github.com/xormania/uxor/blob/HEAD/CHANGELOG.md) · [Security Policy](https://github.com/xormania/uxor/blob/HEAD/SECURITY.md) |
+| Onboard a coding agent &amp; verify changes | [For Agents](FOR-AGENTS.md) · [Agent Onboarding](docs/AGENT-ONBOARDING.md) · [Application Testing](docs/APPLICATION-TESTING.md) · [Composer Configuration](docs/COMPOSER-CONFIGURATION.md) |
+| Contribute to UXor | [Contributor Guide](https://github.com/xormania/uxor/blob/0.3.6/CONTRIBUTING.md) · [Changelog](https://github.com/xormania/uxor/blob/0.3.6/CHANGELOG.md) · [Security Policy](https://github.com/xormania/uxor/blob/0.3.6/SECURITY.md) |
 
 ---
 
