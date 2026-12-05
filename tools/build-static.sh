@@ -46,12 +46,14 @@ stage="$work/site"
 mkdir "$stage"
 producers=()
 commit=$(git -C "$root" rev-parse --short HEAD)
+lastmod=$(TZ=UTC git -C "$root" show -s --format=%cd --date=format-local:%Y-%m-%d HEAD 2>/dev/null || true)
 branch="${branch:-$(git -C "$root" symbolic-ref --short -q HEAD || echo main)}"
 echo "Static site ($scope): $dir, base path '${base_path}', release '${release}', latest release '${latest_release}', commit $commit on '$branch'"
 
 if [ "$scope" != runtime-only ]; then
     "$composer" install --working-dir="$root/website" --no-interaction --no-progress
     args=(--base-path="$base_path" --branch="$branch" --commit="$commit" --release="$release" --latest-release="$latest_release")
+    if [ -n "$lastmod" ]; then args+=(--lastmod="$lastmod"); fi
     if [ -n "$site_url" ]; then args+=(--site-url="$site_url"); fi
     "$php" "$root/website/bin/build" "$stage" "${args[@]}"
     for reserved in assets preview; do
@@ -114,12 +116,13 @@ node "$root/tools/fence-coverage.mjs" "${coverage[@]}"
 
 if [ "$scope" != runtime-only ]; then
     # the discovery files (docs/PLAN-docs-automation.md, Stage 3): the sitemap lists every recipe page under the base path
-    # and never the export's own origin, and each Markdown file llms.txt links on the site is one the copy holds
-    for file in sitemap.xml llms.txt; do
+    # and never the export's own origin, robots.txt points at the sitemap, recipes.json is valid JSON, and each Markdown
+    # file llms.txt links on the site is one the copy holds
+    for file in sitemap.xml robots.txt llms.txt llms-full.txt recipes.json; do
         [ -s "$stage/$file" ] || { echo "::error::no $file in the site"; exit 1; }
     done
-    if grep -lE '//(localhost|127\.0\.0\.1)[:/]' "$stage/sitemap.xml" "$stage/llms.txt"; then
-        echo "::error::the sitemap or llms.txt names the export's own origin instead of the site's"
+    if grep -lE '//(localhost|127\.0\.0\.1)[:/]' "$stage/sitemap.xml" "$stage/robots.txt" "$stage/llms.txt" "$stage/recipes.json"; then
+        echo "::error::a discovery file names the export's own origin instead of the site's"
         exit 1
     fi
     for page in "$stage"/r/*/index.html; do
@@ -128,6 +131,9 @@ if [ "$scope" != runtime-only ]; then
     done
     # the site's URL is the sitemap's first entry, the index
     site_url=$(grep -oE '<loc>[^<]+</loc>' "$stage/sitemap.xml" | sed -nE '1s#^<loc>(.*)/</loc>$#\1#p')
+    grep -qF "Sitemap: ${site_url}/sitemap.xml" "$stage/robots.txt" || { echo "::error::robots.txt does not point to ${site_url}/sitemap.xml"; exit 1; }
+    grep -qF -- "- Website: ${site_url}/" "$stage/llms-full.txt" || { echo "::error::llms-full.txt does not name the site URL (${site_url}/)"; exit 1; }
+    node -e 'JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"))' "$stage/recipes.json" || { echo "::error::recipes.json is not valid JSON"; exit 1; }
     grep -oF "($site_url/" "$stage/llms.txt" >/dev/null || { echo "::error::llms.txt links no Markdown of the site ($site_url)"; exit 1; }
     missing=$(grep -oE '\([^)]+\.md\)' "$stage/llms.txt" | sed -E 's#^\((.*)\)$#\1#' | while read -r url; do
         case "$url" in
@@ -149,7 +155,7 @@ legacy_website_entries() {
     [ -f "$dir/index.html" ] && [ -f "$dir/r/button/index.html" ] && [ -f "$dir/r/button.md" ] \
         && grep -qF '/r/button/</loc>' "$dir/sitemap.xml" 2>/dev/null \
         && grep -qF '/r/button.md)' "$dir/llms.txt" 2>/dev/null || return 0
-    for name in index.html 404.html llms.txt sitemap.xml r; do
+    for name in index.html 404.html llms.txt llms-full.txt recipes.json robots.txt sitemap.xml r; do
         if [ -e "$dir/$name" ]; then echo "$name"; fi
     done
     if [ -d "$dir/website-assets" ] && grep -qF '/website-assets/' "$dir/index.html"; then echo website-assets; fi
