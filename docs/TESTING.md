@@ -1988,8 +1988,9 @@ status remain. The captured attempts and any Jev excerpts therefore cannot publi
 - **What leaves the runner:** the attempt's identity (file, line, title, project, retry, outcome), excerpts of its
   error and of the demo's server log during the attempt (`docker compose logs --timestamps php`, ±5 seconds), sent to
   TypeSafe. For a failed step, its error is its name, its command as the workflow writes it (resolving YAML step
-  aliases, never variable values) and the selected lines of its log. Silent observation sends only bounded summaries
-  derived from those assessments and numeric CI timing/cache metrics. They are filtered first: the key and every environment value whose name looks like a secret, bearer
+  aliases, never variable values) and the selected lines of its log. Silent observation sends bounded summaries and
+  sanitized sample excerpts already drawn from those assessments (for run-level and flaky-attempt triage), together with
+  numeric CI timing/cache metrics. They are filtered first: the key and every environment value whose name looks like a secret, bearer
   strings, and JSON fields named like credentials, passwords or tokens are replaced with `[REDACTED]`. The filter
   cannot find every secret in arbitrary text, so a test must not print one.
 

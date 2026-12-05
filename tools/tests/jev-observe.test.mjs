@@ -295,3 +295,67 @@ test('missing credential, fast green metrics and empty inputs stay silent, make 
     assert.equal(noKey.runTriage.reason, 'missing_credential');
     assert.equal(noKey.telemetry.assessments.total, 1);
 });
+
+test('run_triage state includes workflow_conclusion and uncaptured failed jobs alongside flaky assessments', async () => {
+    const metrics = {
+        schema: 1,
+        run: { wallMs: 180000, jobs: 2, longestJob: 'Browser checks (chromium 1/8)', longestJobMs: 120000 },
+        browsers: {},
+        shards: [],
+        retried: [{ browser: 'chromium', shard: '1/8', title: 'modal focus' }],
+        jobs: [
+            { name: 'Browser checks (chromium 1/8)', conclusion: 'success', durationMs: 120000, steps: [] },
+            { name: 'Fresh install', conclusion: 'failure', durationMs: 15000, steps: [{ name: 'Checkout', conclusion: 'failure', durationMs: 10000 }] },
+            { name: 'CI result', conclusion: 'failure', durationMs: 5000, steps: [] },
+        ],
+    };
+    const run = await runObserve({
+        jobs: {
+            'jev-input-ci-chromium-1-999-1': [
+                makeAssessment({ job: 'Browser checks (chromium 1/8)', project: 'smoke', outcome: 'flaky', rubric: 'browser', shard: 'chromium 1/8' }),
+            ],
+        },
+        metrics,
+        env: { SOURCE_CONCLUSION: 'failure' },
+        respond: (req) => {
+            if (req.questions.run_pattern) {
+                return { status: 200, body: { model: req.model, answers: {
+                    run_pattern: answer(req.questions.run_pattern, 'shared_environment_failure', 0.88),
+                    first_job_to_inspect: answer(req.questions.first_job_to_inspect, 'none', 0.82),
+                }, usage: { input_tokens: 200, output_tokens: 20 } } };
+            }
+            if (req.questions.flaky_cause) {
+                return { status: 200, body: { model: req.model, answers: {
+                    flaky_cause: answer(req.questions.flaky_cause, 'unknown', 0.8),
+                }, usage: { input_tokens: 150, output_tokens: 15 } } };
+            }
+            return { status: 200, body: { model: req.model, answers: {
+                slowdown_cause: answer(req.questions.slowdown_cause, 'unknown', 0.8),
+                primary_bottleneck: answer(req.questions.primary_bottleneck, 'none', 0.8),
+            }, usage: { input_tokens: 150, output_tokens: 15 } } };
+        },
+    });
+    assert.equal(run.code, 0, run.stderr);
+    const triageState = run.runTriage.request.state;
+    assert.equal(triageState.workflow_conclusion, 'failure');
+    assert.deepEqual(triageState.uncaptured_failed_jobs, [
+        { job: 'Fresh install', conclusion: 'failure', failed_steps: ['Checkout'] },
+    ]);
+});
+
+test('collectAssessments caps excessive job directories and attempt records cleanly', async () => {
+    const oversizedJobs = Object.fromEntries(
+        Array.from({ length: 12 }, (_, j) => [
+            `job-${String(j).padStart(2, '0')}`,
+            Array.from({ length: 30 }, () => makeAssessment()),
+        ]),
+    );
+    const run = await runObserve({
+        jobs: oversizedJobs,
+        metrics: null,
+        env: { TYPESAFE_API_KEY: '' },
+        respond: () => { throw new Error('should not call provider'); },
+    });
+    assert.equal(run.code, 0, run.stderr);
+    assert.equal(run.telemetry.assessments.total, 200, 'aggregate assessment records are capped at 200');
+});
