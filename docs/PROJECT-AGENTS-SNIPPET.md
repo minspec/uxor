@@ -23,7 +23,8 @@ The helper package's version does not prove the origin of copied or customized r
   Prefer the installed components and their documented extension points before adding a parallel implementation.
 - Keep UXor behavior in Stimulus controllers; do not load Flowbite JavaScript or call initFlowbite().
   Preserve Turbo and Live Component lifecycle behavior and use stable ids in re-rendered markup.
-- Use UXor's semantic color roles, including on-fill text roles, and its documented CSS import order.
+- Use UXor's semantic color roles, including on-fill text roles, from `assets/styles/uxor.css`, and place project
+  brand or token overrides (such as `--uxor-brand`) in a separate stylesheet imported after `uxor.css`.
   Check light and dark themes when changing presentation.
 - Preserve the recipes' accessibility, URL, escaping and rich-text sanitization contracts. Validate input and
   enforce authorization on the server; browser controls are not a security boundary.

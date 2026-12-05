@@ -3,7 +3,7 @@
     "source": {
         "repository": "https://github.com/xormania/uxor",
         "ref": "0.3.6",
-        "inputs_sha256": "9dc657fec3c5ca71abe1a2208f9970970f828ccd273f210dea1f4e7f78a73266",
+        "inputs_sha256": "5cd6aee105ee8e57861876c7ba58ac3c9fa2e5368eec4d2e007f5ed793e506c4",
         "manifest_sha256": "fd1dae52de106631279c0793f21a0d88fab2e4c2eab457cbf3c7543e9c8c00fe",
         "guide_catalog_sha256": "92b083ca3a1cb43236e66a9bf903458f9aa676bed7552cdfe6a52a8f79e302fd",
         "license": "MIT"
@@ -1553,7 +1553,7 @@
             "source_url": "https://github.com/xormania/uxor/tree/0.3.6/textarea"
         },
         "theme": {
-            "summary": "UXor's light and dark color roles, including text on a solid fill (fg-on-*), as one stylesheet to import in assets/styles/app.css. The theme uses Flowbite's role names and adds UXor's contrast and chart colors. Use roles through utilities such as bg-brand, text-heading and border-default.",
+            "summary": "UXor's light and dark color roles (derived from --uxor-brand), on-fill text roles (fg-on-*), chart series, motion tokens, and zero-specificity base form-control styles as one stylesheet (uxor.css) for Tailwind CSS v4.",
             "category": "Theme",
             "manifest": {
                 "$schema": "https://raw.githubusercontent.com/symfony/ux/f152d0ba5b403e8086e90ce8f09bcade1405e217/src/Toolkit/schema-kit-recipe-v1.json",
@@ -1686,8 +1686,8 @@
     "documents": {
         "FOR-AGENTS.md": {
             "path": "docs/FOR-AGENTS.md",
-            "sha256": "88b4ea183e41a94a67ac558a5e31bea0e38b7fc8d411f1844a7472f5221f2761",
-            "source_sha256": "8d50f8eac159ec395f9a3bc6bc13734ac762935033793bdfe3c96355bdd0658a",
+            "sha256": "e2cc4b53ee288d741c9048d2dbbf997b5ba44ebad06a723a69c51f38efa617a8",
+            "source_sha256": "e530ac4e203a31eabd85757571205f9af0d4afdc89c8113f9f6292896f4b175c",
             "source_url": "https://github.com/xormania/uxor/blob/0.3.6/FOR-AGENTS.md"
         },
         "INSTALL.md": {
@@ -1710,8 +1710,8 @@
         },
         "README.md": {
             "path": "docs/README.md",
-            "sha256": "5c9881be4b7f15ef9d44565a94ad3b0d36e00869038eeeb0510bcded7a437fc2",
-            "source_sha256": "41bcbc6bcfdbe881bc62653f43e59ead849f1759d9cbac0adf2c9929102da26a",
+            "sha256": "72336dfbf440097a5cc91ca36365aa0d09d7f984a1bf41f15d5c647e4b2e9c82",
+            "source_sha256": "ca5b2ba32d2da736f98ae6e9d250a0953dc2db185f2db9ce439d27dd560fb2c1",
             "source_url": "https://github.com/xormania/uxor/blob/0.3.6/README.md"
         },
         "alert/README.md": {
@@ -1830,20 +1830,20 @@
         },
         "docs/GUIDE.md": {
             "path": "docs/docs/GUIDE.md",
-            "sha256": "714d490fc8be8950068c27b7d77ebd7a4eb5ecad3c9d40b47870254f3b3ad9b9",
-            "source_sha256": "19fcb273be08a73328040fbb8b017e1a591f1e69e382f00de55363a82e0b7149",
+            "sha256": "2e3e2c618f8d463ce832fda458737a6da864b6756dfa583e30d2809534f5c99b",
+            "source_sha256": "a8c2ff5130086438338be2171833c8cb6d5f79109cba7dcf33b51bb56be17520",
             "source_url": "https://github.com/xormania/uxor/blob/0.3.6/docs/GUIDE.md"
         },
         "docs/PROJECT-AGENTS-SNIPPET.md": {
             "path": "docs/docs/PROJECT-AGENTS-SNIPPET.md",
-            "sha256": "55ba99d844ff35558f7e466aacc76b596f356d5f0496e8d8d4d29cdd001da7e9",
-            "source_sha256": "55ba99d844ff35558f7e466aacc76b596f356d5f0496e8d8d4d29cdd001da7e9",
+            "sha256": "6e16585f738c81fe4eb645bc83923f8d79d1fa68463684903bb9a4b48765917c",
+            "source_sha256": "6e16585f738c81fe4eb645bc83923f8d79d1fa68463684903bb9a4b48765917c",
             "source_url": "https://github.com/xormania/uxor/blob/0.3.6/docs/PROJECT-AGENTS-SNIPPET.md"
         },
         "docs/RECIPES.md": {
             "path": "docs/docs/RECIPES.md",
-            "sha256": "222c696edfcc83d70fc441a7dfb1de5c9fa2a01bf088072d55ed3790e3155a86",
-            "source_sha256": "222c696edfcc83d70fc441a7dfb1de5c9fa2a01bf088072d55ed3790e3155a86",
+            "sha256": "21be82f267fa92d0eff5ed95dc7964b0d9739b685ecd1cf69a2df4edda96b814",
+            "source_sha256": "21be82f267fa92d0eff5ed95dc7964b0d9739b685ecd1cf69a2df4edda96b814",
             "source_url": "https://github.com/xormania/uxor/blob/0.3.6/docs/RECIPES.md"
         },
         "drawer/README.md": {
