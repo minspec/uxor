@@ -291,14 +291,14 @@ test('scans the standalone publisher and its HTML while keeping Markdown source 
 });
 
 test('reads an executable without an extension in the language it names', () => {
-    const files = [{ path: 'packages/uxor/bin/uxor', source: '#!/usr/bin/env php\n<?php\nshell_exec($command);\n', extension: '.php' }];
-    assert.match(sinkProblems(files, []).join('\n'), /packages\/uxor\/bin\/uxor:3: unreviewed php-process-execution/);
+    const files = [{ path: 'website/bin/build', source: '#!/usr/bin/env php\n<?php\nshell_exec($command);\n', extension: '.php' }];
+    assert.match(sinkProblems(files, []).join('\n'), /website\/bin\/build:3: unreviewed php-process-execution/);
     assert.deepEqual(sinkProblems([{ ...files[0], extension: undefined }], []), []);
 });
 
 test('finds Symfony Process as PHP process execution', () => {
     const files = [{
-        path: 'packages/uxor/src/Runner.php',
+        path: 'data-table/src/Runner.php',
         source: '<?php\n$a = new Process($argv);\n$b = new PhpProcess($code);\n$c = Process::fromShellCommandline($line);\n$d->run();\n',
     }];
     const output = sinkProblems(files, []).join('\n');

@@ -12,7 +12,7 @@ Identify the checkout, its native or container PHP invocation and the served URL
 release or revision from the project's installation history. If that history is unavailable, report the recipe revision
 as unknown.
 
-With the development package installed, run these read-only checks from the app's root in its PHP environment.
+With the optional `xormania/uxor` companion package installed, run these read-only checks from the app's root in its PHP environment.
 This example checks an app that uses the modal recipe.
 
 ```sh

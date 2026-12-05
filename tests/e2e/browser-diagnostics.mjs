@@ -3,7 +3,7 @@ import { writeFile } from 'node:fs/promises';
 import { startBrowserDiagnostics } from './browser-capture.mjs';
 
 // Playwright resolves fixture dependencies before invoking the function. Select the implementation
-// at registration time so disabled captures in existing consumer fixtures never request a browser context.
+// at registration time so disabled captures in this repository's Playwright fixtures never request a browser context.
 export const recordBrowserDiagnostics = process.env.PROFILER_COLLECT === '1'
     ? collectBrowserDiagnostics
     : async ({}, use) => { await use(); };

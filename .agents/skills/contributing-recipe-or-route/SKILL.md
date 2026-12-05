@@ -25,7 +25,7 @@ Follow `AGENTS.md` and the authorized task. This skill gives the order; each ste
 6. A shipped name is a compatibility interface. Give it a changelog entry with its migration:
    [*Conventions*](../../../CONTRIBUTING.md#conventions) and "Changelog" in
    [*Commits and pull requests*](../../../CONTRIBUTING.md#commits-and-pull-requests).
-7. Regenerate the indexes and the bundled references the change reaches: [*Docs*](../../../CONTRIBUTING.md#docs) and
+7. Regenerate the indexes (`node tools/llms-txt.mjs`) the change reaches: [*Docs*](../../../CONTRIBUTING.md#docs) and
    [*Repository layout*](../../../CONTRIBUTING.md#repository-layout).
 8. Record new screenshots as *Adding a recipe* says, and remove a removed page's baselines in the same change
    ([*Screenshots*](../../../CONTRIBUTING.md#screenshots)).

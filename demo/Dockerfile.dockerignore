@@ -72,7 +72,7 @@ demo/assets/images/uxor-oauth-*
 **/*.log
 **/.DS_Store
 
-# never, below any re-include above: dot directories (.git, .github…), tests, node packages, the Composer package
+# never, below any re-include above: dot directories (.git, .github…), tests, node packages, website and docs
 .*
 .*/**
 **/.git
@@ -83,8 +83,6 @@ tests
 tests/**
 **/node_modules
 **/node_modules/**
-packages
-packages/**
 website
 website/**
 docs

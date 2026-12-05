@@ -9,7 +9,7 @@
 //   llms.txt, so work merged since (a recipe not released yet) never appears in it. The tags must be fetched.
 // - FOR-AGENTS.md, *Which recipe*: the table between the `recipes:start` and `recipes:end` comments.
 // - website/resources/recipe-categories.json: the current checkout’s categories and recipe names, in display order.
-// - Each recipe README: the current published page and the installed package lookup beside its Toolkit installation directive.
+// - Each recipe README: the published catalog link and revision installation guide link beside its Toolkit installation directive.
 //
 // It also checks that FOR-AGENTS.md and docs/PROJECT-AGENTS-SNIPPET.md name only recipes that exist
 // (`ux:install <name>`, `<name>/README.md` links), and the plans' status (docs/PLAN-*.md front matter and the

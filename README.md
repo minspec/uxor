@@ -1,7 +1,3 @@
-<p align="center">
-  <img src="icon.svg" width="72" height="72" alt="UXor">
-</p>
-
 <h1 align="center">UXor</h1>
 
 <p align="center">
@@ -18,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://xormania.github.io/uxor-demo-app/">
+  <a href="https://xormania.github.io/uxor/">
     <img src="docs/images/demo-dashboard.png" width="900" alt="UXor dark-mode demo application on desktop and mobile, showing sidebar navigation, interactive charts, pill tabs, calendar, alerts, and stat cards">
   </a>
 </p>

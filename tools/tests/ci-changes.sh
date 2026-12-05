@@ -242,8 +242,6 @@ check ''                          tools/ci/junit-attempts.mjs
 check ''                          tools/ci/jev-diagnosis.mjs tools/ci/jev-observe.mjs tools/ci/jev-ci.json
 # a failed step's log as Jev's attempts: the jobs run it only after a failure, so only its cases (Tool tests) check it
 check ''                          tools/ci/step-attempts.mjs
-# a failed step's log as Jev's attempts: the jobs run it only after a failure, so only its cases (Tool tests) check it
-check ''                          tools/ci/step-attempts.mjs
 # the Jev step's composite action: a passing job never runs it; actionlint (Workflows) checks every call's inputs
 check 'workflows'                 .github/actions/jev-diagnosis/action.yml
 # tools' cases and their fixtures run in Tool tests, on every run: no other job
@@ -273,8 +271,8 @@ check 'php runtime-export demo prod-image' demo/config/services.yaml
 # the demo's code, templates and assets are not the image's build inputs on their own
 check 'php runtime-export demo prod-image' demo/src/Kernel.php demo/templates/base.html.twig demo/assets/app.js
 check "$kit_contrast prod-image"             side-nav/assets/controllers/side_nav_controller.js
-# a recipe's README.md: the lint, the gallery's page of it (Kit PHP: RecipeDocsTest, RecipePageTest), the static site, the
-# browser tests' examples and Contrast
+# a recipe's README.md: the lint, Kit PHP (demo tests and preview rendering), Static site (RecipeDocsTest, RecipePageTest),
+# Runtime export, Contrast, browser examples and the production image
 check 'lint-kit php static-site runtime-export contrast demo prod-image' side-nav/README.md
 check 'lint-kit php runtime-export fresh-install contrast demo prod-image' kit.css
 # the theme recipe's copy of kit.css (contrast check) and a recipe's template (tools/docs-lint.mjs: no palette color)

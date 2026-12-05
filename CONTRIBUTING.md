@@ -56,7 +56,7 @@ local, ignored settings rather than tracked project guidance. The ignore rules c
 | `tools/sync-demo` | no | copies every recipe into `demo/` the way `ux:install --force` does |
 | `tools/demo-php` | no | runs PHP in the demo's container, for the Playwright specs (`DEMO_URL`) |
 | `tools/contrast/` | no | WCAG contrast check of the theme's color roles |
-| `tools/llms-txt.mjs` | no | writes the website’s recipe category index, `llms.txt` and the recipe table of `FOR-AGENTS.md` from `docs/RECIPES.md`'s recipe tables, and checks the plans' status. It also maintains each recipe README’s published catalog link and offline lookup beside `::: installation` |
+| `tools/llms-txt.mjs` | no | writes the website’s recipe category index, `llms.txt` and the recipe table of `FOR-AGENTS.md` from `docs/RECIPES.md`'s recipe tables, and checks the plans' status. It also maintains each recipe README’s published catalog link and revision installation guide link beside `::: installation` |
 | `tools/docs-lint.mjs`, `tools/fence-coverage.mjs` | no | what the markdown examples teach, and a gallery page for every recipe and README example (*Docs*) |
 | `tools/recipe-imports.mjs` | no | every relative import in a recipe's JavaScript names a file the recipe or its recipe dependencies install (*Checks*) |
 | `tools/js-duplication.mjs` | no | the copies of code in the recipes' JavaScript: the duplicated lines stay within a budget, and no recipe declares again a name a shared module exports (*Checks*, *Shared code*) |
@@ -200,11 +200,11 @@ it checks ([`tools/ci-changes.sh`](tools/ci-changes.sh)); pushes to `main`, and 
 Feature pushes normally use their merge base with `dev`. For a release branch with a verified CI result, CI can use the nearer shared commit on that branch. A fork pull request uses the target base supplied by GitHub
 and runs selected lanes fresh, without reusing evidence from other runs. A push to `dev` is compared with the commit
 of its last successful run, so every merge since is checked; with none, everything runs. *Tool tests* runs in every
-full CI run and checks what any path can break: bundled reference links, test inventory names and archive contents.
+full CI run and checks what any path can break: security policy, test inventory names and archive contents.
 
 On a stacked or release branch, the comparison with `dev` can include work the parent branch already validated.
 In the *Changes* job, *Plan the lanes* shows whether Chromium will run and the reason. A verified browser pass
-can cover a package or documentation follow-up even on a branch's first push. See
+can cover a website or documentation follow-up even on a branch's first push. See
 [Reused lanes](docs/TESTING.md#reused-lanes) for the inputs and evidence that decide this.
 
 Once a day on `dev`, the jobs that install freshly resolved dependencies run alone (both *Fresh install* jobs). GitHub schedules run on the default branch, `main`; each scheduled workflow starts its work on `dev`,
@@ -459,7 +459,7 @@ are on the default branch.
   lint does not read PHP: CI checks its syntax and runs PHPStan at level 8 on it (*Kit PHP* job), and the
   fresh-install tests run it in a new app. The README documents the PHP contract by hand: the generated API section
   covers Twig props and Stimulus controllers only.
-- **Never commit** `vendor/`, `demo/vendor/`, `demo/var/`, `demo/public/assets/`, `demo/assets/vendor/`, `node_modules/`,
+- **Never commit** `vendor/`, `demo/vendor/`, `website/vendor/`, `demo/var/`, `demo/public/assets/`, `demo/assets/vendor/`, `node_modules/`,
   Playwright output (`test-results/`, `playwright-report/`, `playwright-results/`).
 
 ### CI and test names

@@ -17,7 +17,7 @@
 #            and development tools.
 #
 #   context  a throwaway stage copies the build context and checks the files sent to BuildKit. The allowed tools are
-#            sync-demo and the shared kit reader. Website sources, package guides, .git, .github, node_modules and test
+#            sync-demo and the shared kit reader. Website sources, guides, .git, .github, node_modules and test
 #            directories are excluded, along with secret or machine-local files a developer's
 #            checkout may hold (Symfony's secrets decryption key, .env.local files, phpunit.xml, .agents, .idea, .vscode),
 #            which only a run in such a checkout can catch; demo/ holding only the entries the build needs (an
@@ -136,7 +136,7 @@ if docker buildx build -f "$context_dir/context.Dockerfile" --output "type=local
     listed '.git' "find . \\( -name .git -o -path '*/.git/*' \\) -print"
     listed '.github' "find . -name .github -prune -print"
     listed 'node_modules' "find . -name node_modules -prune -print"
-    listed 'website, guides or package files' "find . -maxdepth 1 \( -name website -o -name docs -o -name packages -o -name INSTALL.md -o -name llms.txt \) -print"
+    listed 'website or guide files' "find . -maxdepth 1 \( -name website -o -name docs -o -name INSTALL.md -o -name llms.txt \) -print"
     listed 'tests directory' "find . -name tests -type d -prune -print"
     listed 'unneeded tools' "find ./tools -mindepth 1 ! -path ./tools/sync-demo ! -path ./tools/kit ! -path ./tools/kit/KitReader.php -print"
     check context 'the build has the shared kit reader' test -f "$context_out/ctx/tools/kit/KitReader.php"
@@ -309,7 +309,7 @@ else
         absent 'node_modules' 'find /app -name node_modules -prune -print'
         absent 'tests directory (the root, a recipe or the demo)' 'find /app -maxdepth 2 -name tests -type d -print'
         absent '.git' 'find /app -maxdepth 2 \( -name .git -prune -print \) ; find /app/.git -mindepth 1 -maxdepth 2 -print'
-        absent 'website, guides or package files' 'find /app -maxdepth 1 \( -name website -o -name docs -o -name packages -o -name INSTALL.md -o -name llms.txt \) -print'
+        absent 'website or guide files' 'find /app -maxdepth 1 \( -name website -o -name docs -o -name INSTALL.md -o -name llms.txt \) -print'
         absent '.github' 'find /app -maxdepth 1 -name .github -print'
         absent 'build and development tools' 'find /app/tools -mindepth 1 ! -path /app/tools/kit ! -path /app/tools/kit/KitReader.php -print'
         check runtime 'the live previews have the shared kit reader' docker exec "$container" test -f /app/tools/kit/KitReader.php

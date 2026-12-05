@@ -108,7 +108,7 @@ test('a single-artifact flat download is normalized into a job directory, and fa
         const outSlow = join(dir, 'out-slow');
         mkdirSync(slowMetrics, { recursive: true });
         writeFileSync(join(slowMetrics, 'ci-metrics.json'), JSON.stringify({
-            schema: 1, run: { wallMs: 420000 }, retried: [], jobs: [{ name: 'Package', conclusion: 'success' }],
+            schema: 1, run: { wallMs: 420000 }, retried: [], jobs: [{ name: 'Kit PHP', conclusion: 'success' }],
         }));
         const slow = spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', foundShell], {
             cwd: dir,

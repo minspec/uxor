@@ -189,7 +189,7 @@ const RUN_PATTERN_QUESTION = {
     criteria: {
         shared_environment_failure: 'Failures stem from CI infrastructure, runner OOM or SIGKILL (exit 137), container or image build/start errors, network/registry failures, or timeouts.',
         shared_dependency_or_audit: 'Failures stem from dependency security audits (Composer, npm, importmap) or shared upstream dependency lock issues.',
-        shared_code_regression: 'Failures point to a shared defect in the repository code, kit recipes, PHP package, website, or tooling under test.',
+        shared_code_regression: 'Failures point to a shared defect in the repository code, kit recipes, test host (demo), website, or tooling under test.',
         test_or_fixture_issue: 'Failures point to test expectations, fixtures, locators, harnesses, or screenshot baselines.',
         mixed_or_independent: 'Failures across multiple jobs point to distinct, unrelated causes.',
         transient_flaky_only: 'Workflow succeeded with no failed job outcome or uncaptured failed jobs, and only retry-recovered (flaky) attempts were collected.',

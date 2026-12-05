@@ -99,7 +99,7 @@ signals:
    as missing evidence rather than a coverage percentage.
 2. Hostile-prop and browser fuzz tests that assert DOM structure, URL policy, CSP violations, console errors and
    accessibility invariants across Chromium, Firefox and WebKit.
-3. Fresh-install tests from the exported archive, proving the artifact users receive rather than only this monorepo's
+3. Fresh-install tests from the exported archive, proving the artifact users receive rather than only this repository's
    demo copy.
 4. A static public gallery built from a reviewed commit, and negative tests proving the dynamic development routes and
    trusted-code preview cannot enter the production artifact.

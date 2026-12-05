@@ -218,9 +218,9 @@ test('the Tailwind build record tracks its entrypoint, scanned content and input
     const omitted = ['README.md', 'demo/README.md', 'docs/GUIDE.md', 'INSTALL.md', 'website/templates/recipe.html.twig',
         'website/assets/site.css', 'website/src/Renderer.php', 'website/README.md', 'docs/README.md', 'docs/templates/snippet.html.twig', 'docs/subdir/review.md',
         'docs/PLAN-composer-package.md', '.github/workflows/release.yml', 'tests/e2e/shared.spec.ts',
-        'packages/uxor/README.md', 'packages/uxor/OPERATIONS.md', 'packages/uxor/resources/guides.json',
-        'composer.json', 'composer.lock', 'packages/uxor/dev/app/templates/widget.html.twig', 'tools/README.md',
-        'node_modules/unrelated/templates/widget.html.twig', 'demo/assets/vendor/unrelated/data.json',
+        'website/composer.json', 'website/composer.lock', 'website/resources/guides.json',
+        'package.json', 'package-lock.json', 'tools/ci/phpstan/composer.json', 'tools/README.md',
+        'vendor/unrelated/templates/widget.html.twig', 'node_modules/unrelated/templates/widget.html.twig', 'demo/assets/vendor/unrelated/data.json',
         'demo/vendor/symfony/twig-bridge/Resources/views/Form/unrelated.html.twig',
         'CHANGELOG.md', 'CONTRIBUTING.md', 'AGENTS.md', 'SECURITY.md', '.github/pull_request_template.md'];
     const cases = [
