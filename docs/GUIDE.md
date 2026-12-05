@@ -1,6 +1,6 @@
 # Use and update recipes
 
-Once you've [set up UXor with Composer](../packages/uxor/README.md) or [installed Toolkit directly](../INSTALL.md),
+Once you've [installed Toolkit](../INSTALL.md),
 you can add recipes, customize their files and update them when you choose. Run the commands below in your
 Symfony application's PHP environment.
 
@@ -108,15 +108,13 @@ unchecked. On top of escaping, the components check what shapes their markup:
   strict policy (nonces and `'strict-dynamic'`, no `'unsafe-inline'`). The layouts print their inline script and the
   importmap with your nonces: see *Content Security Policy* in [`layouts/README.md`](../layouts/README.md).
 
-`tests/e2e/hostile-props.spec.ts` renders each of these props with hostile values and checks what the browser parses.
-The kit's demo enforces a strict Content Security Policy, and every browser test fails on a violation. Report a
-vulnerability privately: see [`SECURITY.md`](https://github.com/xormania/uxor/blob/main/SECURITY.md).
+Report a vulnerability privately: see [`SECURITY.md`](../SECURITY.md).
 
 ## Verification
 
 Check the application's actual integration and changed user journey with
-[Testing an application using UXor](APPLICATION-TESTING.md). The demo is UXor's fixture; its setup and test commands
-are examples for contributors, not the consuming application's environment.
+[Testing an application using UXor](APPLICATION-TESTING.md). Verify components against your own
+application's routes, asset pipeline and browser environment.
 
 ## Versioning
 

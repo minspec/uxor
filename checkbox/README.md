@@ -20,7 +20,7 @@ A themed checkbox for an on/off field or a group of choices where the user may s
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=checkbox#recipes). To install `checkbox` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). With the Composer dev package, `vendor/bin/uxor component checkbox --format=json` reads the bundled recipe manifest offline. <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=checkbox#recipes). To install `checkbox` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 ## Usage
 

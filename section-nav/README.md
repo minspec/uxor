@@ -21,7 +21,7 @@ Vertical tabs that navigate: one link per page of a group of pages (settings, an
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=section-nav#recipes). To install `section-nav` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). With the Composer dev package, `vendor/bin/uxor component section-nav --format=json` reads the bundled recipe manifest offline. <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=section-nav#recipes). To install `section-nav` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 ## Usage
 

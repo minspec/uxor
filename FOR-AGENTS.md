@@ -1,22 +1,21 @@
 # For agents
 
-For a new or existing Symfony application, start with the [Composer setup guide](packages/uxor/README.md).
-It covers installing the development tools, finding a recipe and verifying the first rendered component.
-Use this guide to build and test further features under the application's instructions and permissions.
-For changes to UXor's kit, Composer package or repository demo and test fixtures, use
-[`CONTRIBUTING.md`](CONTRIBUTING.md) and the repository's [`AGENTS.md`](AGENTS.md).
+For a new or existing Symfony application, start with [Set up the toolkit directly](INSTALL.md).
+If the application also installs the optional `xormania/uxor` Composer companion package, use its Mate tools
+(`uxor_catalog`, `uxor_component`, `uxor_reference`, `uxor_doctor`) and skills (`uxor-setup`, `uxor-build`,
+`uxor-verify`) to inspect the project and read bundled recipe references.
 
-Use [the documentation index](llms.txt) to find guides and recipe READMEs for this version. With the package
+Use [the documentation index](llms.txt) to find guides and recipe READMEs for this version. With `xormania/uxor`
 installed, `uxor://reference/FOR-AGENTS.md` exposes this guide to a connected agent.
 
 ## What you get
 
-UXor is an independently maintained Symfony UI library, currently distributed as a
+UXor is an independently maintained Symfony UI library, distributed as a
 [Symfony UX Toolkit](https://symfony.com/bundles/ux-toolkit/current/index.html) kit: Twig
 components, Stimulus controllers, a form theme, page layouts and blocks (ready-made parts of a page), styled with
 Tailwind CSS v4 and UXor's semantic theme stylesheet (`uxor.css`). Each one is a recipe: `php bin/console ux:install <recipe>` copies its files into
-the application, which owns and may customize them. UXor's second deliverable is the optional Composer development
-package `xormania/uxor`: it supplies agent guidance, diagnostics and tools for using the kit, and installs no recipes.
+the application, which owns and may customize them. The standalone Composer package `xormania/uxor` is an optional
+companion that bundles these references, Mate tools and static wiring diagnostics; it installs no recipes.
 
 The official Symfony UX `flowbite-4` kit was an initial reference only. Use UXor's documentation and the project's
 installed code for UXor behavior; there is no requirement to match that reference kit's names, markup or tests.
@@ -32,14 +31,11 @@ UXor's requirements and compatibility commitments.
 
 ## Set up the application
 
-Inspect the application's existing dependencies, asset pipeline and installed components. Follow the
-[Composer setup guide](packages/uxor/README.md) for the recommended workflow. The same guide is available
-as `uxor://reference/packages/uxor/README.md` once the package is installed. Its catalog and component
-reference work from the application's own PHP environment, including inside a Symfony Docker container.
-
-For a kit-only application or manual asset integration, follow the [direct Toolkit setup](INSTALL.md).
-Keep the project's chosen recipe revision and customized templates. [Choosing a revision](INSTALL.md#choosing-a-revision)
-covers a first install, an existing recipe and an explicitly requested evaluation of unreleased work.
+Inspect the application's existing dependencies, asset pipeline and installed components. Follow
+[Set up the toolkit directly](INSTALL.md) to configure Symfony UX Toolkit, AssetMapper, StimulusBundle and
+Tailwind CSS v4. Keep the project's chosen recipe revision and customized templates.
+[Choosing a revision](INSTALL.md#choosing-a-revision) covers a first install, an existing recipe and an
+explicitly requested evaluation of unreleased work.
 
 ## Building with the recipes
 
@@ -62,19 +58,17 @@ covers a first install, an existing recipe and an explicitly requested evaluatio
 4. Pages extend `layouts/app.html.twig` (`ux:install layouts`), or `auth`, `settings`, `error` or `blank`. A block
    such as `dashboard-home` or `login` shows a whole page, controller included, in its README.
 
-## Composer development package and application guidance
+## Optional Composer companion and application guidance
 
-The Composer package `xormania/uxor` is a development dependency that gives you Mate skills
-(`mate-uxor-setup`, `mate-uxor-build`, `mate-uxor-verify`), Mate tools (`uxor_catalog`, `uxor_component`, `uxor_reference`, …) and
-`vendor/bin/uxor` to search the recipes, read their bundled READMEs and check the project's setup.
-Use [advanced setup and operations](packages/uxor/OPERATIONS.md) for client registration, provider hosts
-or custom integration. Recipe installation uses Symfony UX Toolkit's `ux:install`.
+The standalone `xormania/uxor` Composer dev package gives you UXor Mate skills (`uxor-setup`, `uxor-build`,
+`uxor-verify`), Mate tools (`uxor_catalog`, `uxor_component`, `uxor_reference`, `uxor_inspect`, `uxor_doctor`, …)
+and `vendor/bin/uxor` to search recipes, read their bundled READMEs and check project wiring. For generic Symfony
+development tooling (Mago/Serena static analysis and headless browser diagnostics), see `xormania/symfony-dev`.
+Recipe installation always uses Symfony UX Toolkit's `ux:install`.
 
-The helper's setup supplies package-managed consumer guidance through the application's configured integration.
-Use that guidance without duplicating it in a pasted block. For a kit-only application, the short
-[`PROJECT-AGENTS-SNIPPET.md`](docs/PROJECT-AGENTS-SNIPPET.md) is an optional starting point when the application
-wants persistent UXor guidance. Adapt it to the installed components and merge it with existing project-owned
-instructions; preserve the application's workflow and permissions.
+For a kit-only application, the short [`PROJECT-AGENTS-SNIPPET.md`](docs/PROJECT-AGENTS-SNIPPET.md) is an optional
+starting point when the application wants persistent UXor guidance. Adapt it to the installed components and merge
+it with existing project-owned instructions; preserve the application's workflow and permissions.
 
 ## Which recipe
 
@@ -261,4 +255,3 @@ unreleased test. Check the changed integration using [application testing](docs/
 | Turbo, Live Components, security | [`docs/GUIDE.md`](docs/GUIDE.md#turbo-and-live-components) |
 | Every example rendered, light and dark | <https://xormania.github.io/uxor/> |
 | Testing UXor in your application | [`docs/APPLICATION-TESTING.md`](docs/APPLICATION-TESTING.md) |
-| Developing UXor's kit, package or demo fixtures | [`CONTRIBUTING.md`](CONTRIBUTING.md), [`AGENTS.md`](AGENTS.md), [`docs/TESTING.md`](docs/TESTING.md) |

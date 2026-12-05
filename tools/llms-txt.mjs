@@ -81,14 +81,14 @@ if (missing.length || unknown.length || twice.length) {
 const ships = (name) => recipes.includes(name) && listed.includes(name);
 
 // --- llms.txt
-const guides = Object.values(JSON.parse(read('packages/uxor/resources/guides.json')));
+const guides = Object.values(JSON.parse(read('website/resources/guides.json')));
 const guideSections = Map.groupBy(guides, (guide) => guide.section ?? 'Guides');
 const lines = [
     `# ${kit.name}`,
     '',
     `> ${manifest.description}`,
     '',
-    `The Composer Dev Package provides setup, instructions and diagnostics for Symfony applications and their coding agents. The UXor Symfony UX Toolkit supplies recipes that copy source files into the application. Each recipe documents its use and any component API.`,
+    `The UXor Symfony UX Toolkit supplies recipes that copy source files directly into your Symfony application. Each recipe documents its use and any component API.`,
     '',
     `The links below point at release \`${ref}\`, the version this file was written for: install it with \`--kit=${kit.homepage}:${ref}\`.`,
     '',
@@ -119,7 +119,7 @@ lines.push(
     '',
     `- [Changelog](${raw}/CHANGELOG.md): what each version changes`,
     `- [Security](${raw}/SECURITY.md): reporting a vulnerability`,
-    `- [Contributing](${raw}/CONTRIBUTING.md): developing the kit and Composer package: project boundaries, conventions and checks`,
+    `- [Contributing](${raw}/CONTRIBUTING.md): developing the kit: project boundaries, conventions and checks`,
     '',
 );
 const llms = released ?? lines.join('\n');
@@ -235,7 +235,7 @@ for (const recipe of recipes) {
         continue;
     }
     const newline = current.match(/\r?\n/)?.[0] ?? '\n';
-    const note = `[Find this recipe in the latest published catalog](${kit.pages}?recipe=${recipe}#recipes). To install \`${recipe}\` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). With the Composer dev package, \`vendor/bin/uxor component ${recipe} --format=json\` reads the bundled recipe manifest offline. <!-- recipe-source-note -->`;
+    const note = `[Find this recipe in the latest published catalog](${kit.pages}?recipe=${recipe}#recipes). To install \`${recipe}\` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->`;
     outputs.push([path, current.replace(installation, `::: installation${newline}${newline}${note}`)]);
 }
 if (process.argv.includes('--check')) {

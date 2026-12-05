@@ -10,6 +10,12 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 
 ## [Unreleased]
 
+### Changed
+
+- Split the Composer companion package (`xormania/uxor`) and generic Symfony developer tooling (`xormania/symfony-dev`)
+  out of this repository into standalone repositories so `xormania/uxor` ships only the Symfony UX Toolkit kit,
+  linting natively on `git archive HEAD` with zero Composer or provider coupling.
+
 ## [0.3.7]
 
 ### Added

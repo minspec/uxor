@@ -1,9 +1,9 @@
 # Contributing to UXor
 
-This guide covers contributions to UXor's Symfony UX Toolkit recipes and its Composer development package.
-The kit lives in the root `manifest.json` and the recipe directories. Root `composer.json` defines
-`xormania/uxor`, with its code in `packages/uxor/`. To use either product in a Symfony application, start
-with the [Composer setup guide](packages/uxor/README.md) or the [direct Toolkit setup](INSTALL.md).
+This guide covers contributions to UXor's Symfony UX Toolkit kit.
+The kit lives in the root `manifest.json` and the recipe directories. The optional companion Composer packages
+(`xormania/uxor` and `xormania/symfony-dev`) live in their own repositories. To use the kit in a Symfony
+application, start with [INSTALL.md](INSTALL.md).
 
 The official Symfony UX `flowbite-4` kit was an initial reference only. UXor's requirements and compatibility
 commitments govern its design, APIs, documentation and tests; inherited names, markup and behavior carry no
@@ -20,8 +20,9 @@ Use the checks relevant to your change, and describe any environment limitation 
 
 ## Project boundaries
 
-UXor has two deliverables: the Toolkit kit of UI recipes and the Composer development package `xormania/uxor`,
-which supplies guidance and tools to applications using the kit. Each has its own development and verification work.
+This repository develops and ships UXor's Symfony UX Toolkit kit (its UI recipes, static documentation website,
+and Symfony test host). The optional companion Composer packages (`xormania/uxor` and `xormania/symfony-dev`)
+live in their own repositories with independent release cycles and tests.
 
 This guide governs contributions to UXor and publication of UXor project work. It is not a policy for applications
 that install UXor: those applications keep their own instructions, ownership, review and release decisions.
@@ -29,19 +30,15 @@ that install UXor: those applications keep their own instructions, ownership, re
 | Context | Source or application root | Guidance and runtime |
 |---|---|---|
 | Toolkit contribution | Root `manifest.json` and top-level recipe directories | This guide and [root agent guidance](AGENTS.md); edit recipe sources here |
-| Composer dev package development | Root `composer.json`; implementation in `packages/uxor/` | Root Composer dependencies and tests; packaged instructions and skills are product content for consuming applications |
-| Project documentation website | `website/` | Builds release guides, recipe pages, portable Markdown and discovery files from the kit and Composer package sources. See [Docs](#docs). |
+| Project documentation website | `website/` | Builds release guides, recipe pages, portable Markdown and discovery files from the kit sources. See [Docs](#docs). |
 | Toolkit test host | `demo/` | [Local Docker setup](#setup) and [demo guidance](demo/AGENTS.md). Pages uses its exported recipe previews at `/preview/`. The host also runs the local lab, layout and form fixtures. The public demo app is a separate project, linked from the kit's site. |
-| Package consumer fixture | `packages/uxor/dev/app/` | [Fixture guide](packages/uxor/dev/README.md); independent Composer application, runner and browser suite; installs the package and recipes through consumer workflows |
-| Application using UXor | The application's own root | [FOR-AGENTS.md](FOR-AGENTS.md) for kit use; the installed package's instructions and skills for its tools; the application owner's governance and runtime |
+| Application using UXor | The application's own root | [FOR-AGENTS.md](FOR-AGENTS.md) for kit use; the application owner's governance and runtime |
 
-Editing a packaged instruction or skill here is a contribution to UXor. Using that guidance in an installed
-application is an application task; it must not import this repository's branch, publication or release policies.
-The demo and package consumer fixture are separate test applications, not interchangeable environments. Diagnose
-each application through the PHP runtime, dependencies, cache and Mate installation that actually serve it.
+The demo is a test host for this repository, not a template for consuming applications. Diagnose it through the
+PHP runtime, dependencies, cache and Mate installation that actually serve `demo/`.
 
-Read task-specific contributor procedures when needed: [Setup](#setup), [Checks](#checks), [Docs](#docs),
-[Mago and Serena](#mago-and-serena) and [Releases](#releases). Keep personal preferences and work assignments in
+Read task-specific contributor procedures when needed: [Setup](#setup), [Checks](#checks), [Docs](#docs)
+and [Releases](#releases). Keep personal preferences and work assignments in
 local, ignored settings rather than tracked project guidance. The ignore rules cover `CLAUDE.local.md` and
 `.claude/settings.local.json`; use equivalent private configuration for other clients.
 
@@ -50,11 +47,7 @@ local, ignored settings rather than tracked project guidance. The ignore rules c
 | Path | In the `ux:install` download | What it is |
 |------|---------------------------|---|
 | `manifest.json`, `INSTALL.md`, `kit.css`, `kit.js`, `icon.svg`, `<recipe>/` (minus `<recipe>/tests/`), `README.md`, `LICENSE`, `NOTICE` | yes | the kit, its readme and license |
-| `composer.json` | yes | the Composer package `xormania/uxor`: its name, requirements, the autoload of `packages/uxor/src/` (`Xormania\UXor\`), the `uxor` executable and the Mate metadata. Composer and Packagist read it at the root; it has no `version`: the tags are the versions (*Releases*) |
-| `packages/uxor/` (minus `tests/`, `tools/`, `dev/`, `phpunit.xml.dist`) | yes | the package's code and what it installs: the CLI (`bin/uxor`), its services (`config/`), the PHP (`src/`: the operations, the console commands, the Mate tools and resources), the guidance agents read (`INSTRUCTIONS.md`, `OPERATIONS.md`, `README.md`), the Mate skills (`skills/`), the workflow guides (`resources/workflows/`) and the bundled references (`resources/uxor/`: the documents listed in `GUIDES` in `packages/uxor/tools/ReferenceGenerator.php` and the recipe READMEs, with an `index.json` of their SHA-256 and of their inputs', generated by `php packages/uxor/tools/generate-reference.php` from the working tree: never edit them by hand; regenerate them in the commit that changes a doc, recipe README or manifest they copy). It is not a recipe: it has no `manifest.json`, and the toolkit reads recipes one level down only |
-| `composer.lock`, `packages/uxor/tests/`, `packages/uxor/phpunit.xml.dist`, `packages/uxor/tools/` | no | the package's development: its locked dependencies (consumers resolve their own), its PHPUnit tests (`composer test`), the archive payload check (`check-package.py`) and the reference generator (`ReferenceGenerator.php`, `generate-reference.php`) |
-| `packages/uxor/dev/` | no | the package seen from an application that uses it ([`packages/uxor/dev/README.md`](packages/uxor/dev/README.md)): `app/`, an independent Symfony consumer with its own `composer.json` and lock file, which installs the package from the repository root (a path repository, `../../../..`); `run.py`, which prepares, serves and checks it natively or in UXor’s locally built image (`compose.yaml`, `Caddyfile` and the image recipe); `install-uxor.py`, which installs the workflow's recipes from this commit; the consumer's own browser check (`e2e/`, `playwright.config.mjs`, `package.json`); and the harness tests (`tests/`) |
-| `website/` | no | Static project website. It renders release documentation, including the Composer package guides, from the checkout. |
+| `website/` | no | Static project website. It renders release documentation and recipe pages from the kit sources. |
 | `demo/` | no | Symfony test host: browser fixtures, the layout fixture under `/lab/layouts` and recipe previews. Its exporter renders preview frames under `/preview/`. |
 | `tools/sync-demo` | no | copies every recipe into `demo/` the way `ux:install --force` does |
 | `tools/demo-php` | no | runs PHP in the demo's container, for the Playwright specs (`DEMO_URL`) |
@@ -79,20 +72,18 @@ local, ignored settings rather than tracked project guidance. The ignore rules c
 | `tools/check-github-mentions.mjs`, `.github/mention-allowlist`, `.github/ai-credits` | no | the required account-reference and AI-credit check on pull request metadata and commit messages (*Commits and pull requests*); this is not a complete public-attribution check |
 | `tools/security-policy.mjs`, `tools/security-sinks.json` | no | the repository trust gate: immutable Actions, read-only workflow defaults, reviewed executable rendering sinks, no tracked generated output, current release support and protected agent instructions ([`docs/AGENT-ASSURANCE.md`](docs/AGENT-ASSURANCE.md)) |
 | `tools/phpstan.neon` | no | PHPStan's level and extensions (Symfony, PHPUnit) for the recipes' PHP and the demo's tables and tests |
-| `mago.toml`, `tools/mago`, `.codex/config.toml`, `.mcp.json` | no | local PHP checks and Serena navigation in the checkout ([Mago and Serena](#mago-and-serena)) |
+| `mago.toml` | no | optional local Mago configuration for recipe and demo PHP |
 | `tools/tests/` | no | the cases of `tools/ci-changes.sh`, `tools/ci/lane-evidence.mjs`, `tools/ci/playwright-summary.mjs`, `tools/ci/ci-metrics.mjs`, `tools/ci/shard-plan.mjs`, `tools/ci/background.mjs`, `tools/ci/wait-for-job.mjs`, `tools/ci/jev-diagnosis.mjs`, `tools/ci/junit-attempts.mjs`, `tools/ci/step-attempts.mjs`, `tools/ci/release-timings.mjs`, `tools/ci/release-evidence.mjs`, `tools/prepare-tests.mjs`, `tools/icon-lint.mjs`, `tools/readme-versions.mjs`, `tools/readme-pairing.mjs`, `tools/recipe-imports.mjs` and `tools/js-duplication.mjs` (both also on the kit itself), `tools/security-policy.mjs`, `tools/check-github-mentions.mjs` and `tools/release-plan.sh`; `release.yml`'s check and release jobs, with `gh`, `git push` and the install check stubbed; that every workflow reads only build caches some build writes; `sync-demo` parity with `ux:install`; install of the kit on a fresh Symfony skeleton (exported kit, Symfony 7.4) and in a fresh Symfony Docker project (GitHub's archive, Symfony 8.1) |
 | `tests/e2e/`, `playwright.config.ts`, `<recipe>/tests/` | no | Playwright tests against the demo; screenshot baselines |
 | `tests/perf/baseline.json` | no | the release checks' timing baseline: per step and metric, the median and spread, with the commit and date ([`docs/TESTING.md`](docs/TESTING.md), *Release checks*) |
 | `tools/build-static.sh` | no | builds the documentation website and the static recipe previews, separately in CI and together for Pages (*Releases*) |
 | `tools/prepare-tests.mjs` | no | what the browser tests need, safe with several Playwright processes in one checkout: the recipe specs' runnable copies and the demo's CSS (*Checks*) |
 | `FOR-AGENTS.md`, `llms.txt` | no | the page for coding agents given the repository's URL, and the list of every page for them ([llms.txt](https://llmstxt.org/)) |
-| `docs/`, `.github/` | no | notes on the toolkit and platform behavior this repository works around ([`docs/NOTES.md`](docs/NOTES.md)), the demo's deployment boundary and route inventory ([`docs/DEMO-SECURITY.md`](docs/DEMO-SECURITY.md)), agent assurance and adversarial evaluations ([`docs/AGENT-ASSURANCE.md`](docs/AGENT-ASSURANCE.md)), a snippet that projects using the kit paste into their own `AGENTS.md` ([`docs/PROJECT-AGENTS-SNIPPET.md`](docs/PROJECT-AGENTS-SNIPPET.md)), the testing patterns ([`docs/TESTING.md`](docs/TESTING.md)), CODEOWNERS, CI, the gallery on GitHub Pages (`pages.yml`), CodeQL code scanning, the weekly npm, Composer and importmap dependency audits (`audit.yml`; all tracked npm and Composer lockfiles and the demo's and the consumer's `importmap.php`, also on relevant pull requests), the monthly coverage, mutation, cross-browser and timings reports (`monthly.yml`), the release checks (`release-checks.yml`: on the release pull request, daily on `dev` and by hand), Dependabot's update pull requests, the pull request template |
+| `docs/`, `.github/` | no | notes on the toolkit and platform behavior this repository works around ([`docs/NOTES.md`](docs/NOTES.md)), the demo's deployment boundary and route inventory ([`docs/DEMO-SECURITY.md`](docs/DEMO-SECURITY.md)), agent assurance and adversarial evaluations ([`docs/AGENT-ASSURANCE.md`](docs/AGENT-ASSURANCE.md)), a snippet that projects using the kit paste into their own `AGENTS.md` ([`docs/PROJECT-AGENTS-SNIPPET.md`](docs/PROJECT-AGENTS-SNIPPET.md)), the testing patterns ([`docs/TESTING.md`](docs/TESTING.md)), CODEOWNERS, CI, the gallery on GitHub Pages (`pages.yml`), CodeQL code scanning, the weekly npm, Composer and importmap dependency audits (`audit.yml`; all tracked npm and Composer lockfiles and `demo/importmap.php`, also on relevant pull requests), the monthly coverage, mutation, cross-browser and timings reports (`monthly.yml`), the release checks (`release-checks.yml`: on the release pull request, daily on `dev` and by hand), Dependabot's update pull requests, the pull request template |
 
-`ux:install` downloads GitHub's archive of the whole repository; `export-ignore` in `.gitattributes` keeps
-everything else out of it (the demo, tests, tools, and repository files such as this one, `AGENTS.md`,
-and `SECURITY.md`). Composer installs the package from the same archive, so it also receives the kit's files; the
-package's runtime and agent files stay in it, its development files do not. Keep any new path out of the archive the
-same way unless users of the kit or of the package need it.
+`ux:install` downloads GitHub's archive of the repository; `export-ignore` in `.gitattributes` keeps
+everything else out of it (the demo, website, tests, tools, and repository files such as this one, `AGENTS.md`,
+and `SECURITY.md`). Keep any new path out of the archive the same way unless users of the kit need it.
 
 ## Setup
 
@@ -158,33 +149,19 @@ from the checkout root:
 npm ci
 ```
 
-The contributor tools are strongly recommended and required by nothing: Serena (*Mago and Serena*), the contributing
-skills and Mago's checks (*Checks*). [`AGENTS.md`](AGENTS.md) points an agent to the guides that describe them, and
-no check fails without one.
+The contributor skills in `.agents/skills/` are optional helpers; [`AGENTS.md`](AGENTS.md) points an agent
+to the guides that describe them, and no check requires them.
 
 Playwright's browser runs in Docker in the `mcr.microsoft.com/playwright` image pinned by digest in
 `tools/playwright-image.json` so screenshots match the committed baselines. After bumping `@playwright/test`, run
 `node tools/playwright-image.mjs --refresh` and commit the new pin ([`docs/NOTES.md`](docs/NOTES.md), *Screenshots*).
-
-The Composer package is developed at the repository root, with PHP 8.4 or later and Composer, apart from the demo:
-`composer install` (the root `vendor/`, from `composer.lock`), then `composer test`, and `php packages/uxor/bin/uxor list`
-to run its CLI (Composer links `vendor/bin/uxor` in the applications that install the package, not in its own
-checkout). It has its own requirements and lock file; the demo keeps `demo/composer.json` and `demo/vendor/`. To use
-it from an application, `python3 packages/uxor/dev/run.py --native prepare` installs the independent consumer in
-`packages/uxor/dev/app/` (its own `composer.json`, lock file and `vendor/`), and `--native serve` serves it; the same
-runner builds the development PHP image from this repository ([`packages/uxor/dev/README.md`](packages/uxor/dev/README.md)).
 
 To inspect the running demo from the command line (the profile of a request, the container's services), the demo
 ships [Symfony AI Mate](https://symfony.com/doc/current/ai/components/mate.html) as a dev dependency. Set
 `PROFILER_COLLECT=1` in `demo/.env.dev.local` and use the runtime serving the demo: from `demo/`, run
 `docker compose exec php vendor/bin/mate tools:list` for the Compose stack, or `vendor/bin/mate tools:list` for a
 native setup ([`docs/TESTING.md`](docs/TESTING.md), *Counts from the profiler*). Coding agents read
-`demo/AGENTS.md`; Mate maintains the marked block, while repository guidance lives outside it. The root, the demo
-and the development application run one Mate version, the root lock's. At the root, Mate's install prints "run
-`vendor/bin/mate init`": that is expected, and nobody runs `mate init` at the root or in `demo/`, which already has
-its Mate files. Composer does not reinstall a path package whose reference is unchanged, so after a pull that changes
-`xormania/uxor`'s package type, run `composer reinstall xormania/uxor` in `packages/uxor/dev/app/` to activate UXor's
-own plugin there.
+`demo/AGENTS.md`; Mate maintains the marked block, while repository guidance lives outside it.
 
 The demo trusts the repository it serves. It compiles every `{"preview":true}` README example as a Twig template and
 runs it with the app's services, and shows the result in its own origin, where the previews' frames share the
@@ -196,70 +173,14 @@ The public gallery is the static export. The dynamic application refuses to boot
 explicitly opts in and supplies a non-default secret; that is an accident guard, not permission to expose its lab and
 trusted-code preview routes. See [`docs/DEMO-SECURITY.md`](docs/DEMO-SECURITY.md).
 
-### Mago and Serena
-
-The *Mago providers* workflow checks provider changes in pull requests against their base and on pushes to `dev`
-and `main`.
-
-Before running `tools/mago` or enabling the `uxor-mago` server in any client, review the checkout's
-launcher and `mago.toml`, including any configuration it inherits through `extends`. Use a checkout only if you
-trust those files and the programs they select. The launcher runs on your host. Inside the provider container,
-Mago can start worker programs declared under `[extension-hosts]` during analysis or language-server startup.
-Application commands require `--trust-project-code` before the command because configured workers and Serena's
-preparation checks can execute application PHP and its Composer autoloader. The default mount is read-only;
-`--write` separately permits checkout changes, including repository metadata. Offline execution does not make
-untrusted project code safe to run. Provider preparation, image/version queries and top-level help do not require
-application trust.
-[Mago extension hosts](https://mago.carthage.software/1.61.0/en/extensions/configuration/)
-
-The checkout and Composer package share the same Mago 1.61.0 pins. The CLI uses the official release binary
-in the official PHP 8.6.0 runtime. A separate UXor image builds language-server support from the same Mago
-release and pins upstream Serena at `46f5dca7`. Both recipes ship with the Composer package and build Linux
-containers for amd64 and arm64. Run `tools/mago pull` from Linux, macOS or a Windows WSL2 distribution
-with access to Docker and the checkout. See [provider host setup](packages/uxor/OPERATIONS.md#prepare-the-providers-on-the-docker-host).
-`UXOR_MAGO_IMAGE` selects a compatible custom build. [Mago 1.61.0](https://github.com/carthage-software/mago/releases/tag/1.61.0)
-
-```bash
-tools/mago pull cli
-tools/mago version
-tools/mago pull serena
-tools/mago --trust-project-code format
-tools/mago --trust-project-code lint
-tools/mago --trust-project-code analyze
-```
-
-Mago checks the package, recipe PHP and demo PHP, including their tests. The development consumer
-and test fixture apps have isolated `App\` namespaces and stay outside this shared scope. Run the
-demo's Composer install from the setup above before analysis and navigation so Mago can resolve dependency types
-from `demo/vendor/` for all three code areas. The checks run offline against a read-only checkout.
-`tools/mago --trust-project-code format` checks formatting. `tools/mago --trust-project-code check` runs the three checks in order and stops
-at the first failure. Run them individually to see every report while the existing diagnostics
-are being addressed. PHPStan and the checks below still apply.
-
-Serena is optional. The repository's `.mcp.json` and `.codex/config.toml` name the `uxor-mago` server but do not let
-it run project code, so it does not start from them alone. To use it, your client needs a server of your own that
-runs this checkout's `tools/mago` by its absolute path with `--trust-project-code serena`. Pass it for the session
-only where your client allows that, and do not save it in the client's settings: a saved entry runs whatever
-`tools/mago` that checkout holds each time the client starts it, without asking again, also after you check out code
-you have not reviewed. The image is prepared once per launcher version with `tools/mago pull serena`. One session
-per checkout can use it at a time. The server offers two tools: call `initial_instructions` first, then make queries
-through `serena_repl`.
-
-To check the integration locally, run `uv run --script packages/uxor/dev/check-mago.py --repository`.
-It looks up package, recipe and demo symbols and compares the analyzer's diagnostics with Serena's.
-
 ### Publishing consumer guides
 
-Each entry in the [guide registry](packages/uxor/resources/guides.json) names one Markdown file, its public URL
+Each entry in the [guide registry](website/resources/guides.json) names one Markdown file, its public URL
 slug, its product section and the task it helps a visitor complete. Register a guide once to publish it in the
-website directory, HTML, portable Markdown, sitemap, machine-readable index and installed agent references.
-Write onboarding and testing procedures in their source guides. Edit the recipe groupings in
-[the toolkit catalog](docs/RECIPES.md). Both the website and the installed package use those groupings.
-
-From a repository checkout with its Composer dependencies installed, run `composer docs:generate`
-after editing a source. It refreshes the command and configuration guides first, then the category and discovery
-indexes, then the installed reference bundle. Run `composer docs:check` to verify all three stages without
-writing files. The [checks below](#checks) also list the individual generators.
+website directory, HTML, portable Markdown, sitemap and machine-readable index.
+Edit the recipe groupings in [the toolkit catalog](docs/RECIPES.md). Run `node tools/llms-txt.mjs` after editing
+a recipe catalog or guide to refresh the category and discovery indexes, and `node tools/llms-txt.mjs --check` to
+verify without writing files.
 
 ## Checks
 
@@ -281,8 +202,7 @@ In the *Changes* job, *Plan the lanes* shows whether Chromium will run and the r
 can cover a package or documentation follow-up even on a branch's first push. See
 [Reused lanes](docs/TESTING.md#reused-lanes) for the inputs and evidence that decide this.
 
-Once a day on `dev`, the jobs that install freshly resolved dependencies run alone (both *Fresh install* jobs and
-*Package*). GitHub schedules run on the default branch, `main`; each scheduled workflow starts its work on `dev`,
+Once a day on `dev`, the jobs that install freshly resolved dependencies run alone (both *Fresh install* jobs). GitHub schedules run on the default branch, `main`; each scheduled workflow starts its work on `dev`,
 where fixes land. The rulesets require *CI result*, which passes when each applicable lane passed or reused valid
 evidence. Daily and engines-only runs report their own result names, so they cannot satisfy that required check
 ([`docs/TESTING.md`](docs/TESTING.md), *Reused lanes*). Other required checks depend on the target branch.
@@ -316,25 +236,9 @@ previews because its annotated examples execute as Twig. A change to the browser
 recorder affects the Playwright fixtures that import it. The *Changes* job records the paths and
 decisions for the actual run.
 
-*Lint kit* lints the kit as users download it: a copy of `git archive`'s export with only `packages/` removed. The
-toolkit's lint fails every root directory without a `manifest.json`, and `packages/` holds the Composer package, not a
-recipe; any other directory without one still fails, so a recipe missing its manifest is still caught. Never add a
-placeholder `manifest.json` to `packages/`, nor leave the package out of the archive to make the lint pass. The *Fresh
-install* jobs install from the complete archive, `packages/` included.
-
-*Quick checks* verifies that the generated references match their inputs and that `git archive HEAD` includes the
-required kit and package payload. The archive checker reads the committed tree, so commit changes before using it.
-
-*Package documentation* checks Composer metadata, the generated command guide and the reference tests when a change
-reaches the package's docs without a fresh *Package* run. The classifier uses the comparison commit to recognize
-documentation command edits in `composer.json` and prose edits under an unchanged release heading in `CHANGELOG.md`.
-
-*Package* validates, installs, lints and tests the Composer package. Its archive consumer checks Mate
-initialization and discovery, an upgrade that preserves application-owned work, and rendering without dev
-dependencies. The independent [consumer fixture](packages/uxor/dev/README.md#checks) provides the locked
-Chromium journey and production `/customers` check. Its check table lists the commands and their CI coverage.
-[*Development images*](.github/workflows/development-images.yml) checks the consumer's Docker stack on matching
-pushes and manual runs.
+*Lint kit* lints the kit exactly as users download it (`git archive HEAD`, honoring `.gitattributes` `export-ignore`).
+Every top-level directory remaining in the exported archive must be a recipe with a `manifest.json`; any unexpected
+directory fails the lint immediately. The *Fresh install* jobs install from the same exported archive.
 
 *Workflows* runs [actionlint](https://github.com/rhysd/actionlint) with ShellCheck on every workflow: YAML, expressions,
 job graph, action and reusable workflow inputs, and the shell of each `run` step. Then it runs
@@ -346,8 +250,8 @@ The PHP ones run on your machine as shown, or in the container: prefix them with
 (`docker compose exec php bash ../tools/tests/sync-demo.sh`).
 
 ```bash
-# lint the kit as users download it, without packages/ (the Composer package; see Lint kit above). git archive exports committed files only: commit first
-tmp=$(mktemp -d) && git archive HEAD | tar -x -C "$tmp" && rm -rf "$tmp/packages" && demo/vendor/bin/ux-toolkit-kit-lint "$tmp"
+# lint the kit as users download it. git archive exports committed files only: commit first
+tmp=$(mktemp -d) && git archive HEAD | tar -x -C "$tmp" && demo/vendor/bin/ux-toolkit-kit-lint "$tmp"
 demo/vendor/bin/ux-toolkit-kit-debug .              # lists each recipe with its files and dependencies: check yours
 
 node tools/contrast/check.mjs                       # every pair in tools/contrast/pairs.json meets its contrast minimum
@@ -384,17 +288,6 @@ PW_TIMINGS=1 PLAYWRIGHT_JSON_OUTPUT_NAME=coverage/timings.json npx playwright te
 PW_SCREENSHOTS=all PLAYWRIGHT_JSON_OUTPUT_NAME=coverage/screens.json npx playwright test --project=smoke-firefox --project=examples-firefox --retries=0 --reporter=json; node tools/monthly/screenshots.mjs --browser firefox --shard 1/1 --out coverage/screens coverage/screens.json   # Firefox's screenshots against the Chromium baselines (fails on any difference; the report reads it)
 node tools/monthly/trends.mjs --out coverage/trends --php coverage/php/php-coverage.json --infection coverage/php/infection-summary.json --js coverage/js/js-coverage.json --timings coverage/timings/timings.json   # the numbers in one monthly.json, against --previous <monthly.json>
 actionlint                                          # every workflow, with ShellCheck on its run steps (CI pins actionlint 1.7.12 and ShellCheck 0.11.0)
-
-python3 packages/uxor/tools/validate-composer.py    # strict Composer validation of the package and lock; allows the two release-matched native provider pins
-php packages/uxor/tools/generate-command-guide.php   # refresh the CLI and configuration references from the package (requires composer install)
-php packages/uxor/tools/generate-reference.php      # refresh the Composer install command and bundle the guides from the working tree
-php packages/uxor/tools/generate-reference.php --check   # the bundled references are up to date: lists the stale files, changes nothing
-composer test                                       # the package's PHPUnit tests (packages/uxor/tests/, packages/uxor/phpunit.xml.dist)
-python3 packages/uxor/tools/check-package.py        # the archive both installs receive holds what the script lists and composer.json declares, and nothing else: no development file, nothing outside the kit's root files, its recipes and the package's entries. It checks git archive HEAD, committed files only: commit first
-php packages/uxor/bin/uxor list                     # the CLI starts and reads the bundled references
-python3 -m unittest discover -s packages/uxor/dev/tests -p 'test_*.py'   # the consumer's development harness (roots, ownership, provider-check order), no Docker or PHP
-python3 packages/uxor/tools/check-package.py --consumer   # that archive installed, updated and run without dev dependencies in the independent consumer (downloads its dependencies)
-python3 packages/uxor/dev/run.py --native prepare && python3 packages/uxor/dev/run.py --native check   # the consumer's container, Twig and Mate (packages/uxor/dev/README.md)
 ```
 
 Run `tools/sync-demo` and `bin/console app:build-styles` first so the PHP tests render the current recipes and CSS.
@@ -429,7 +322,7 @@ shard: a warning per attempt and the `jev-run-<source run>-<source attempt>` art
 fail the job, and the attempt's sanitized error and server log excerpts are sent to TypeSafe. Every other job that can
 fail does the same on a failure: *Kit PHP* (each failed PHPUnit test), *Tool tests* (each failed case, from Node's
 JUnit report), and, from the failed step's captured log, *Lint kit*, *Importmap packages*, *Static site*, *Runtime export*, both *Fresh
-install* jobs, *Contrast*, *Workflows*, *Changes*, *Package*, the monthly PHP job, both audits, *Mentions*, the
+install* jobs, *Contrast*, *Workflows*, *Changes*, the monthly PHP job, both audits, *Mentions*, the
 release's install check, tag and release, and the gallery's build (collected by `pages.yml`'s own *Jev diagnosis* job from the build's log, since the build job checks out a release and runs no local action). The
 failed job collects its attempts with one composite action, [`.github/actions/jev-diagnosis`](.github/actions/jev-diagnosis/action.yml),
 without the key; the independent *Jev diagnosis* workflow ([`.github/workflows/jev.yml`](.github/workflows/jev.yml))
@@ -466,8 +359,7 @@ default ports. Put the HTTPS port in `DEMO_URL` (`https://localhost:8443`). For 
 For an already running native server, also set `PHP_BINARY=php` or its PHP executable. For managed native servers,
 choose a free `DEMO_PORT`. Every port a local run takes comes from a variable, with its default in the file that
 reads it: `DEMO_PORT` and `PW_BROWSER_PORT` (the Playwright browser server) in `playwright.config.ts`,
-`WEBSITE_PORT` in `website/playwright.config.ts`, `HTTP_PORT`, `HTTPS_PORT` and `HTTP3_PORT` for the Docker demo,
-and `UXOR_DEV_HTTP_PORT` in `packages/uxor/dev/run.py`. On a shared machine, choose free values
+`WEBSITE_PORT` in `website/playwright.config.ts`, and `HTTP_PORT`, `HTTPS_PORT` and `HTTP3_PORT` for the Docker demo. On a shared machine, choose free values
 (`ss -ltn` on Linux or `lsof -nP -iTCP -sTCP:LISTEN` on macOS lists the ports in use) and stop only the servers
 you started. [The Playwright configuration](playwright.config.ts) defines how the tests connect to
 the browser server. Before tests run, `tools/prepare-tests.mjs` checks the stylesheet's source digest in
@@ -487,8 +379,7 @@ preceding heading, with `default` under the recipe title and `-2`, `-3` and so o
 Hosted browser CI uses the Microsoft Playwright image pinned in
 [`tools/playwright-image.json`](tools/playwright-image.json).
 
-The [Refresh images workflow](.github/workflows/refresh-images.yml) checks the Playwright image and the packaged
-browser pins daily. It proposes pin updates through ordinary PR checks. Set the repository variable `UXOR_IMAGE_REFRESH_APP_CLIENT_ID`
+The [Refresh images workflow](.github/workflows/refresh-images.yml) checks the Playwright image pin daily. It proposes pin updates through ordinary PR checks. Set the repository variable `UXOR_IMAGE_REFRESH_APP_CLIENT_ID`
 to the client ID of an App installed only for this repository with Contents and Pull requests write access.
 Put `UXOR_IMAGE_REFRESH_APP_PRIVATE_KEY` in the `image-refresh` environment and restrict deployment branches
 for that environment to `main`. Without the App configuration the workflow reports available changes.
@@ -639,7 +530,7 @@ are on the default branch.
    If the recipe puts a text, icon or bar color on a background that `tools/contrast/pairs.json` does not cover yet,
    add a row there: `fg`, `bg`, `min` (4.5 for text, 3 for icons, bars and focus rings) and `usage`.
 7. Add a row for the recipe to the matching table in `docs/RECIPES.md` (mark it ✦ if it ships a Stimulus
-   controller), run `composer docs:generate` to refresh the website categories, agent indexes and package references,
+   controller), run `node tools/llms-txt.mjs` to refresh the website categories and agent indexes,
    and add an entry to `CHANGELOG.md` (see *Changelog*). If it is close to another recipe, say which to pick in the list under
    that table (*Which recipe*). Commit, then run
    the checks that cover a new recipe: the kit lint, `ux-toolkit-kit-debug`, `node tools/contrast/check.mjs` if you added pairs, and
@@ -663,10 +554,9 @@ Build the project website from the repository root with PHP, Composer and Node.j
 tools/build-static.sh _site --website-only --base-path=/uxor
 ```
 
-The website reads the package's guide catalog, the Markdown it references and the kit's recipe
-sources. Edit a guide at its source. The same tagged content reaches GitHub, the published
-website and the installed agent references. Website templates, styles and navigation live in
-`website/`. This build works without installing the test host.
+The website reads the guide registry (`website/resources/guides.json`), the Markdown it references and the kit's recipe
+sources. Edit a guide at its source. The same tagged content reaches GitHub and the published
+website. Website templates, styles and navigation live in `website/`. This build works without installing the test host.
 
 A complete release adds the rendered recipe previews from a second build.
 To inspect the combined site locally, serve both outputs under the same base path:
@@ -683,8 +573,7 @@ to exercise features that need a Symfony server.
 
 The recipe tables in `docs/RECIPES.md` supply the website’s category index, the recipe lists in
 `FOR-AGENTS.md` and the release index in `llms.txt`. Edit the table once, then run
-`composer docs:generate` and commit the resulting indexes and packaged references. Within that
-command, `node tools/llms-txt.mjs` generates the category and discovery indexes. CI runs its
+`node tools/llms-txt.mjs` and commit the resulting indexes. CI runs its
 `--check` mode in *Contrast*. It fails when:
 
 - a directory with a `manifest.json` is missing from the tables, listed twice, or a row names no recipe;
@@ -915,23 +804,16 @@ branch, add it to that release's numbered section so it appears in the published
 
 Versions are git tags `X.Y.Z` without a `v`, for compatibility with supported Toolkit versions
 (see [`docs/NOTES.md`](docs/NOTES.md)). The version is declared in one place: a `## [X.Y.Z]` heading in
-`CHANGELOG.md`, the number alone. The date a version was published is its tag's and its GitHub Release's. The root
-`composer.json` has no `version` field: Composer reads the version from the tag. The kit and the Composer
-development package share this version sequence.
-
-The release workflow pushes the tag to GitHub. Packagist automatically indexes that tag as a version of
-[`xormania/uxor`](https://packagist.org/packages/xormania/uxor). To verify publication, select the version on
-Packagist and compare its source commit with `git rev-list -n 1 X.Y.Z` in a checkout with the tag.
-Packagist also lists development versions such as `dev-main`. A release branch can appear there before its tag.
+`CHANGELOG.md`, the number alone. The date a version was published is its tag's and its GitHub Release's.
 
 The maintainer chooses each release number and may skip unused numbers. An agent preparing a release uses the
 number the maintainer supplied; changelog categories do not select it. UXor is in the initial `0.x` development
 stage described by [Semantic Versioning](https://semver.org/): its public interfaces are not yet stable.
 The changelog and release notes describe changes and migration needs, including anything that breaks installed
-recipes or the package's commands, Mate tools, `uxor://` resources or skills.
+recipes.
 
 The current release tools publish plain `X.Y.Z` versions. Prereleases such as `0.3.5-rc.1` need support in
-version parsing, generated references and release publication before this workflow can publish them correctly.
+version parsing and release publication before this workflow can publish them correctly.
 The public gallery currently follows the latest non-prerelease.
 
 When the maintainer decides to release, create `release/X.Y.Z` from `dev` and open its pull request
@@ -943,9 +825,9 @@ the tag and the GitHub Release record when. On the release pull request, *Releas
 pull request's merge commit (`tools/release-plan.sh --expect X.Y.Z`) and fails unless X.Y.Z is the first version
 planned, untagged, its heading added by that merge commit, with notes.
 
-Run `node tools/llms-txt.mjs` and `php packages/uxor/tools/generate-reference.php` in that commit. Both take the
-version from the new changelog heading, so the commit that release.yml tags already contains references linking
-the chosen tag. During ordinary development, the generated references keep the last release's version.
+Run `node tools/llms-txt.mjs` in that commit. It takes the version from the new changelog heading, so the commit
+that `release.yml` tags already contains `llms.txt` linking the chosen tag. During ordinary development,
+`llms.txt` keeps the last release's version.
 
 CI runs on the release pull request, as do the release checks (`release-checks.yml`: timings, harsh conditions,
 long sessions, wide matrices, fuzzing and properties; [`docs/TESTING.md`](docs/TESTING.md), *Release checks*).
@@ -980,9 +862,8 @@ hand, and a re-run publishes its Release.
 `main`'s first-parent history that adds the version's heading (the release pull request's merge commit), the notes
 are the version's section of `CHANGELOG.md` at that commit (a later edit to an old section changes no published
 notes), and an existing tag, lightweight or annotated, must point at that commit. A tag that points elsewhere is
-refused: the run fails at *Plan the tags*, before any install check, tag or release. Compare the tag, the planned
-commit and the version on Packagist with the maintainer. Packagist [locks a stable release's source and dist
-references](https://packagist.org/about/version-immutability). A correction to a published package needs a new
+refused: the run fails at *Plan the tags*, before any install check, tag or release. Compare the tag and the planned
+commit with the maintainer. A correction to a published release needs a new
 release number. See the plan before a release, or after a refusal, with
 `git fetch origin main --tags && tools/release-plan.sh --dry-run --ref origin/main`: for every version, the tag, the
 commit, whether the tag exists and where it points, the decision and the notes; it creates nothing. CI's *Workflows*

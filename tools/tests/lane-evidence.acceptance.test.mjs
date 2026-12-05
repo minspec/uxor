@@ -27,11 +27,11 @@ const HOUR = 1;
 const DAY = 24;
 
 // the selector's lanes (tools/ci-changes.sh); the engines follow the browser tests
-const SELECTOR_LANES = ['lint-kit', 'php', 'static-site', 'runtime-export', 'fresh-install', 'contrast', 'demo', 'workflows', 'package-docs', 'package', 'prod-image'];
+const SELECTOR_LANES = ['lint-kit', 'php', 'static-site', 'runtime-export', 'fresh-install', 'contrast', 'demo', 'workflows', 'prod-image'];
 const ALL = Object.fromEntries(SELECTOR_LANES.map((lane) => [lane, true]));
 // the lanes whose pass can be reused (docs/TESTING.md, *Reused lanes*): 14 days, or 24 hours for those resolving live
-const REUSABLE = ['php', 'demo', 'prod-image', 'fresh-install', 'lint-kit', 'package'];
-const DAY_LANES = ['fresh-install', 'lint-kit', 'package'];
+const REUSABLE = ['php', 'demo', 'prod-image', 'fresh-install', 'lint-kit'];
+const DAY_LANES = ['fresh-install', 'lint-kit'];
 const CHROMIUM_SHARDS = 6;
 const toolkitChromiumJob = (shard, count = CHROMIUM_SHARDS) => `Browser checks (Toolkit browser verification, chromium ${shard}/${count})`;
 const chromiumJobs = (count) => Array.from({ length: count }, (_, i) => toolkitChromiumJob(i + 1, count));
@@ -42,15 +42,13 @@ const LANE_JOBS = {
     'static-site': ['Static site'],
     'runtime-export': ['Runtime export'],
     'prod-image': ['Production image'],
-    'package-docs': ['Package documentation'],
-    package: ['Package'],
     'fresh-install': ['Fresh install', 'Fresh install (Symfony Docker, from GitHub)'],
     'lint-kit': ['Lint kit (locked)', 'Lint kit (minimum)'],
     demo: chromiumJobs(CHROMIUM_SHARDS),
     engines: ['firefox', 'webkit'].flatMap((b) => [1, 2, 3].map((s) => `Browser checks (Cross-browser verification, ${b} ${s}/3)`)),
 };
 // CI result's `needs` names for the lanes that are jobs of their own
-const NEEDS_OF = { php: ['php'], 'static-site': ['static-site'], 'runtime-export': ['runtime-export'], 'prod-image': ['prod-image'], 'package-docs': ['package-docs'], package: ['package'], 'fresh-install': ['fresh-install', 'docker-install'], 'lint-kit': ['lint-kit'] };
+const NEEDS_OF = { php: ['php'], 'static-site': ['static-site'], 'runtime-export': ['runtime-export'], 'prod-image': ['prod-image'], 'fresh-install': ['fresh-install', 'docker-install'], 'lint-kit': ['lint-kit'] };
 
 /** a store-only ZIP holding one file, as GitHub serves an artifact */
 function zip(name, data) {
@@ -97,7 +95,6 @@ function world(t, chromiumShards = CHROMIUM_SHARDS) {
         'AGENTS.md': '# Agents\n',
         'SECURITY.md': '# Security\n',
         'README.md': '# UXor\n\n```twig\n<twig:Button>Save</twig:Button>\n```\n',
-        'composer.json': '{"require":{"php":">=8.4"},"scripts":{"test":"@php vendor/bin/phpunit"}}\n',
         'INSTALL.md': '# Install\n\n`symfony console ux:install button`\n',
         'docs/GUIDE.md': '# Guide\n\nSee the [changelog](../CHANGELOG.md).\n',
         'button/README.md': '# Button\n\n```twig\n<twig:Button>Save</twig:Button>\n```\n',
@@ -112,8 +109,7 @@ function world(t, chromiumShards = CHROMIUM_SHARDS) {
         'tools/ci-changes.sh': selectorSource,
         'tools/ci/browser-checkout.patterns': readFileSync(new URL('../ci/browser-checkout.patterns', import.meta.url), 'utf8'),
         'tools/playwright-image.json': '{"image": "mcr.microsoft.com/playwright:v1.58.2-noble@sha256:bbbb"}\n',
-        'packages/uxor/resources/guides.json': '{"install":{"file":"INSTALL.md"},"guide":{"file":"docs/GUIDE.md"}}\n',
-        'packages/uxor/resources/uxor/index.json': '{"links": "0.3.1"}\n',
+        'website/resources/guides.json': '{"install":{"file":"INSTALL.md"},"guide":{"file":"docs/GUIDE.md"}}\n',
     };
     for (const [path, content] of Object.entries(files)) write(path, content);
     git('add', '-A');
@@ -334,11 +330,7 @@ test('green code, then a CHANGELOG prose correction: Toolkit Chromium and reusab
     // a branch is compared with where it left dev: the selection is still every lane the code selected
     const docs = w.ciRun({ hoursAgo: 1 });
 
-    // The older broad cumulative selection still includes Package. It conservatively fingerprints the full changelog.
-    // The verified-base comparison in the next scenario omits Package for a prose-only edit.
-    const kept = REUSABLE.filter((lane) => lane !== 'package');
-    assert.equal(docs.plan.lanes.package.decision, 'run', `package: ${docs.plan.lanes.package.reason}`);
-    for (const lane of kept) {
+    for (const lane of REUSABLE) {
         assert.equal(docs.plan.lanes[lane].decision, 'reuse', `${lane}: ${docs.plan.lanes[lane].reason} ${docs.plan.lanes[lane].detail}`);
         assert.equal(docs.plan.lanes[lane].evidence.run_id, green.id, `${lane} names the run that proved it`);
         assert.equal(docs.plan.lanes[lane].evidence.head_sha, green.sha, `${lane} names the commit that was tested`);
@@ -349,101 +341,72 @@ test('green code, then a CHANGELOG prose correction: Toolkit Chromium and reusab
 
     assert.equal(docs.result.status, 0, docs.result.stderr);
     assert.ok(docs.result.verdict.ok);
-    for (const lane of kept) {
+    for (const lane of REUSABLE) {
         assert.equal(docs.result.verdict.lanes[lane].status, 'reused');
         assert.equal(docs.result.verdict.lanes[lane].producer.run_id, green.id);
     }
-    assert.equal(docs.result.verdict.lanes.package.status, 'fresh');
-    assert.equal(docs.plan.lanes['package-docs'].reason, 'covered_by_package');
-    assert.equal(docs.result.recorded.length, 1, 'a reused lane records nothing');
-    assert.match(docs.result.recorded[0], /^ci-pass-v1-package-/);
+    assert.deepEqual(docs.result.recorded, [], 'reused lanes record nothing');
 });
 
 // First push of a branch off a release that already changed the CI workflow. No PR metadata exists yet.
 // The cumulative diff really does select Chromium; the producer must prove whether its work still applies.
-test('docs on a green release branch reuse its browsers on the first push and still validate the changed package', (t) => {
+test('docs on a green release branch reuse its browsers on the first push and still run docs and workflow checks', (t) => {
     const w = world(t, 8);
-    const docs = [
-        '.github/workflows/release.yml', 'CONTRIBUTING.md', 'README.md', 'docs/PLAN-composer-package.md',
-        'packages/uxor/README.md', 'packages/uxor/resources/uxor/docs/README.md', 'packages/uxor/resources/uxor/index.json',
-    ];
+    const docs = ['.github/workflows/release.yml', 'CONTRIBUTING.md', 'README.md', 'docs/GUIDE.md'];
     for (const path of docs) {
-        if (!existsSync(join(w.repo, path))) w.write(path, path.endsWith('.yml') ? 'name: Release\n' : '# Package guide\n');
+        if (!existsSync(join(w.repo, path))) w.write(path, path.endsWith('.yml') ? 'name: Release\n' : '# Release guide\n');
     }
     w.git('add', '-A');
     w.git('commit', '-qm', 'include publication inputs');
-    w.git('switch', '-qc', 'release/0.3.5');
+    w.git('switch', '-qc', 'release/0.3.8');
     w.commit('.github/workflows/ci.yml', w.read('.github/workflows/ci.yml') + '# release check\n');
-    const producer = allPassedRun(w, { ref: 'refs/heads/release/0.3.5', hoursAgo: 3, extra: ['--engines', 'true'] });
+    const producer = allPassedRun(w, { ref: 'refs/heads/release/0.3.8', hoursAgo: 3, extra: ['--engines', 'true'] });
 
-    w.git('switch', '-qc', 'docs/package');
+    w.git('switch', '-qc', 'docs/release-notes');
     for (const path of docs) {
-        if (path.endsWith('.json')) w.write(path, '{"links": "0.3.5"}\n');
-        else w.write(path, w.read(path) + (path.endsWith('.yml') ? '# Packagist indexes tags.\n' : '\nInstall from Packagist.\n'));
+        w.write(path, w.read(path) + (path.endsWith('.yml') ? '# Release workflow note.\n' : '\nRelease update.\n'));
     }
     w.git('add', '-A');
-    w.git('commit', '-qm', 'document package publication');
+    w.git('commit', '-qm', 'document release publication');
     assert.equal(w.classifyFrom(producer.sha).demo, false, 'the child itself changes no browser inputs');
     const selected = w.classifyFrom(w.git('merge-base', 'dev', 'HEAD'));
     assert.equal(selected.demo, true, 'the inherited workflow selected the browser lane');
-    const child = allPassedRun(w, { ref: 'refs/heads/docs/package', selected, hoursAgo: 2 });
+    const child = allPassedRun(w, { ref: 'refs/heads/docs/release-notes', selected, hoursAgo: 2 });
     assert.deepEqual(matrix(child), [], 'the inherited selection runs no browser job again');
     for (const lane of ['demo', 'engines']) {
         assert.equal(child.plan.lanes[lane].decision, 'reuse', lane);
         assert.equal(child.plan.lanes[lane].evidence.run_id, producer.id);
         assert.equal(child.plan.lanes[lane].evidence.head_sha, producer.sha);
     }
-    assert.equal(child.result.verdict.lanes.package.status, 'fresh');
     assert.equal(child.plan.lanes.contrast.decision, 'run');
     assert.equal(child.plan.lanes.workflows.decision, 'run');
 
-    // With the verified release base, a guide runs its publisher and the package documentation check.
+    // With the verified release base, a guide runs its static-site publisher and Contrast alone.
     w.commit('docs/GUIDE.md', w.read('docs/GUIDE.md') + 'A new example.\n');
-    const guide = allPassedRun(w, { ref: 'refs/heads/docs/package', selected: w.classifyFrom(producer.sha), hoursAgo: 1 });
+    const guide = allPassedRun(w, { ref: 'refs/heads/docs/release-notes', selected: w.classifyFrom(producer.sha), hoursAgo: 1 });
     assert.equal(guide.plan.lanes['static-site'].decision, 'run');
-    assert.equal(guide.result.verdict.lanes['package-docs'].status, 'fresh');
-    assert.equal(guide.plan.lanes.package.decision, 'skip');
+    assert.equal(guide.plan.lanes.contrast.decision, 'run');
     assert.deepEqual(matrix(guide), []);
 });
 
-test('a verified release with prose, Composer documentation scripts and regenerated references runs documentation checks alone', (t) => {
+test('a verified release with prose and guide edits runs static-site and contrast checks alone', (t) => {
     const w = world(t);
-    const release = allPassedRun(w, { ref: 'refs/heads/release/0.3.5', hoursAgo: 3 });
+    const release = allPassedRun(w, { ref: 'refs/heads/release/0.3.8', hoursAgo: 3 });
     w.commit('CHANGELOG.md', w.read('CHANGELOG.md').replace('- A fix.', '- A clearer description of the fix.'));
-    w.commit('composer.json', '{"require":{"php":">=8.4"},"scripts":{"test":"@php vendor/bin/phpunit","docs:check":"@php docs.php --check"}}\n');
-    w.commit('packages/uxor/resources/uxor/index.json', '{"links":"0.3.1","updated":true}\n');
     w.commit('docs/GUIDE.md', w.read('docs/GUIDE.md') + '\nA new section.\n');
     const selected = w.classifyFrom(release.sha);
     const docs = allPassedRun(w, { selected, hoursAgo: 2 });
     assert.equal(docs.result.verdict.lanes['static-site'].status, 'fresh');
-    assert.equal(docs.result.verdict.lanes['package-docs'].status, 'fresh');
-    assert.equal(docs.result.verdict.lanes.package.status, 'not_applicable');
+    assert.equal(docs.result.verdict.lanes.contrast.status, 'fresh');
+    assert.equal(docs.result.verdict.lanes.demo.status, 'not_applicable');
     assert.deepEqual(matrix(docs), []);
-    assert.deepEqual(docs.result.recorded, [], 'documentation does not create consumer proof');
-
-    const failed = w.ciRun({ selected, conclusions: { 'Package documentation': 'failure' }, hoursAgo: 1 });
-    assert.equal(failed.result.status, 1);
-    assert.equal(failed.result.verdict.lanes['package-docs'].status, 'incomplete');
-
-    w.commit('composer.json', w.read('composer.json').replace('>=8.4', '>=8.5'));
-    const runtime = allPassedRun(w, { selected: w.classifyFrom(release.sha), hoursAgo: 0.5 });
-    assert.equal(runtime.result.verdict.lanes.package.status, 'fresh', 'a dependency change still tests the consumer');
-    assert.equal(runtime.plan.lanes['package-docs'].reason, 'covered_by_package');
+    assert.deepEqual(docs.result.recorded, [], 'documentation does not create reusable lane markers');
 });
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Row: CHANGELOG release-heading or generated-reference change
-// Output/reference effects detected; affected artifact/package checks run; unrelated proof can remain usable
+// Row: CHANGELOG release-heading change
+// Reusable lanes that do not read CHANGELOG.md keep their proof
 // ---------------------------------------------------------------------------------------------------------------------
-// Was FINDING 1 (CHANGELOG.md excluded from Package's fingerprint); the per-lane exclusions of stack-review answer it
-test('a CHANGELOG release heading: the Package check, whose generated references link the latest release, runs again', (t) => {
-    const w = world(t);
-    const green = allPassedRun(w, { hoursAgo: 3 });
-    w.commit('CHANGELOG.md', w.read('CHANGELOG.md').replace('## [Unreleased]\n', '## [Unreleased]\n\n## [0.3.2] - 2026-11-16\n'));
-    const release = w.ciRun({ hoursAgo: 1 });
-    assert.equal(release.plan.lanes.package.decision, 'run', `package: ${release.plan.lanes.package.reason}, reusing run ${release.plan.lanes.package.evidence?.run_id ?? '-'} (green: ${green.id})`);
-});
-
 test('a CHANGELOG release heading: the lanes that do not read it keep their proof', (t) => {
     const w = world(t);
     const green = allPassedRun(w, { hoursAgo: 3 });
@@ -455,15 +418,6 @@ test('a CHANGELOG release heading: the lanes that do not read it keep their proo
     }
 });
 
-test('a generated-reference change from a verified base runs Package documentation', (t) => {
-    const w = world(t);
-    const green = allPassedRun(w, { hoursAgo: 3 });
-    w.commit('packages/uxor/resources/uxor/index.json', '{"links": "0.3.2"}\n');
-    const generated = allPassedRun(w, { hoursAgo: 1, selected: w.classifyFrom(green.sha) });
-    assert.equal(generated.result.verdict.lanes['package-docs'].status, 'fresh');
-    assert.equal(generated.result.verdict.lanes.package.status, 'not_applicable');
-});
-
 // ---------------------------------------------------------------------------------------------------------------------
 // Row: Rendered README example, INSTALL, or guide change
 // Actual affected consumers are validated; Markdown suffix alone never exempts them
@@ -473,7 +427,7 @@ test('editing a recipe README runs the website, runtime export and kit Chromium 
     allPassedRun(w, { hoursAgo: 3 });
     w.commit('button/README.md', w.read('button/README.md').replace('Save', 'Save changes'));
     const ran = w.ciRun({ hoursAgo: 1 });
-    for (const lane of ['php', 'static-site', 'runtime-export', 'demo', 'package', 'prod-image']) {
+    for (const lane of ['php', 'static-site', 'runtime-export', 'demo', 'prod-image']) {
         assert.equal(ran.plan.lanes[lane].decision, 'run', lane);
     }
     assert.equal(toolkitChromium(ran).length, CHROMIUM_SHARDS);
@@ -481,14 +435,13 @@ test('editing a recipe README runs the website, runtime export and kit Chromium 
 });
 
 for (const path of ['INSTALL.md', 'docs/GUIDE.md']) {
-    test(`editing the published guide ${path} runs the website and Package documentation`, (t) => {
+    test(`editing the published guide ${path} runs the website and contrast checks`, (t) => {
         const w = world(t);
         const green = allPassedRun(w, { hoursAgo: 3 });
         w.commit(path, w.read(path) + '\nA new section.\n');
         const ran = allPassedRun(w, { hoursAgo: 1, selected: w.classifyFrom(green.sha) });
         assert.equal(ran.plan.lanes['static-site'].decision, 'run');
-        assert.equal(ran.result.verdict.lanes['package-docs'].status, 'fresh');
-        assert.equal(ran.plan.lanes.package.decision, 'skip');
+        assert.equal(ran.plan.lanes.contrast.decision, 'run');
         assert.equal(ran.plan.lanes.demo.decision, 'skip');
         assert.deepEqual(matrix(ran), []);
         assert.ok(ran.result.verdict.ok);
@@ -569,7 +522,7 @@ test('a partial change to a green candidate: a browser spec reruns Chromium whil
     const partial = w.ciRun({ hoursAgo: 1 });
     assert.equal(partial.plan.lanes.demo.decision, 'run', 'the browser tests, which read the spec, run');
     assert.equal(toolkitChromium(partial).length, CHROMIUM_SHARDS);
-    for (const lane of ['php', 'package', 'prod-image', 'lint-kit', 'fresh-install']) {
+    for (const lane of ['php', 'prod-image', 'lint-kit', 'fresh-install']) {
         assert.equal(partial.plan.lanes[lane].decision, 'reuse', `${lane}: ${partial.plan.lanes[lane].reason}`);
         assert.equal(partial.plan.lanes[lane].evidence.run_id, green.id);
     }
@@ -584,7 +537,7 @@ test('a partial result on a candidate: the lanes that passed keep their proof, t
     w.commit('AGENTS.md', '# Agents\n\nOne more rule.\n');
     const next = w.ciRun({ hoursAgo: 1 });
     assert.equal(next.plan.lanes['prod-image'].decision, 'run', 'the failed lane runs');
-    for (const lane of ['php', 'demo', 'package']) {
+    for (const lane of ['php', 'demo']) {
         assert.equal(next.plan.lanes[lane].decision, 'reuse', `${lane}: ${next.plan.lanes[lane].reason}`);
         assert.equal(next.plan.lanes[lane].evidence.run_id, first.id, `${lane} names the run that passed it`);
     }
@@ -844,11 +797,9 @@ for (const [how, options] of [['the reuse switch off', { reuse: 'off' }], ['main
         assert.deepEqual(Object.keys(ran.plan.lanes), [...SELECTOR_LANES, 'engines'], "the selector's lanes, then the engines");
         assert.equal(matrix(ran).length, CHROMIUM_SHARDS + (options.ref === 'refs/heads/main' ? 6 : 0), 'Toolkit Chromium, and on main the engines too');
         assert.equal(ran.result.status, 0, ran.result.stderr);
-        for (const lane of SELECTOR_LANES.filter((lane) => lane !== 'package-docs')) {
+        for (const lane of SELECTOR_LANES) {
             assert.equal(ran.result.verdict.lanes[lane].status, 'fresh', lane);
         }
-        assert.equal(ran.plan.lanes['package-docs'].reason, 'covered_by_package');
-        assert.equal(ran.result.verdict.lanes['package-docs'].status, 'not_applicable');
         for (const lane of REUSABLE) assert.ok(ran.result.recorded.some((n) => n.startsWith(`ci-pass-v1-${lane}-`)), `${lane}: its pass is recorded`);
     });
 }

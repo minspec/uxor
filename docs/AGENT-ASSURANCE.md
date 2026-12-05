@@ -9,10 +9,9 @@ provider or agent harness. Public evidence records the tested repository commit,
 permissions and results, without identifying which AI system performed the work. Results apply only to the tested
 setup and revision. Follow [the public work attribution rule](../CONTRIBUTING.md#commits-and-pull-requests).
 
-These controls apply to work on UXor and its publications, including the demo and package consumer fixture.
-[Project boundaries](../CONTRIBUTING.md#project-boundaries) identifies those environments. Instructions and skills
-shipped in the Composer package serve the consuming application; they do not transfer UXor's contribution or
-publication governance to it. The application owner controls that project's work and tool permissions.
+These controls apply to work on UXor and its publications, including the demo and website.
+[Project boundaries](../CONTRIBUTING.md#project-boundaries) identifies those environments. Consuming
+applications own their own workflows and tool permissions; UXor's contribution governance does not transfer to them.
 
 ## Required operating boundary
 
@@ -57,9 +56,9 @@ sanitization boundary. Both the check and its manifest are code-owner paths.
 **Protected paths.** Some paths stay with the maintainer whatever component owners are added: a change to one needs the
 maintainer's review, which the ruleset for `main` requires on its pull requests. Pull requests into `dev` are not
 required to have that review, and no active ruleset covers release branches, so there the maintainer's own merging is
-what holds. Besides `.github/`, `AGENTS.md`, `SECURITY.md` and the policy's own files, they are the agent setup,
-protected since 0.3.6: the contributing skills in `.agents/`, the client folders `.claude/` and `.codex/`, the Serena
-binding `.mcp.json`, and the Mago launcher `packages/uxor/bin/uxor-mago` with its wrapper `tools/mago`. The list lives
+what holds. Besides `.github/`, `AGENTS.md`, `SECURITY.md` and the policy's own files, they include the CI change-selection and
+evidence scripts (`tools/ci-changes.sh`, `tools/ci/lane-evidence.mjs`) and the contributing agent setup: the
+contributing skills in `.agents/` and their client mirror in `.claude/`. The list lives
 in two places that change together, the final block of `.github/CODEOWNERS` and `requiredOwners` in
 `tools/security-policy.mjs`: the policy check fails unless `.github/CODEOWNERS` ends with exactly the paths
 `requiredOwners` lists, each owned by the maintainers. While the maintainer owns every path (the `*` rule

@@ -40,7 +40,7 @@ import { fileURLToPath } from 'node:url';
 import { inflateRawSync } from 'node:zlib';
 
 /** every lane of ci.yml's Changes job, in its order: the selector's, then the engines, which follow the browser tests */
-export const LANES = ['lint-kit', 'php', 'static-site', 'runtime-export', 'fresh-install', 'contrast', 'demo', 'workflows', 'package-docs', 'package', 'prod-image', 'engines'];
+export const LANES = ['lint-kit', 'php', 'static-site', 'runtime-export', 'fresh-install', 'contrast', 'demo', 'workflows', 'prod-image', 'engines'];
 const TOOLKIT_BROWSER_JOB = 'Toolkit browser verification';
 const CROSS_BROWSER_JOB = 'Cross-browser verification';
 const BROWSER_LANE_NAMES = { demo: TOOLKIT_BROWSER_JOB, engines: CROSS_BROWSER_JOB };
@@ -57,7 +57,6 @@ export const REUSABLE = {
     // the lanes that resolve dependencies live (MAX_AGE_HOURS: a day)
     'fresh-install': { names: ['Fresh install', 'Fresh install (Symfony Docker, from GitHub)'], count: 2 },
     'lint-kit': { prefix: 'Lint kit (', count: 2 },
-    package: { name: 'Package', count: 1 },
 };
 export const DEFAULT_CHROMIUM_SHARDS = 6;
 /** the browser lanes share one job (`demo` in `needs`): the verdict reads them from the run's jobs */
@@ -72,20 +71,17 @@ const DEFERRED = "NOT RUN AT THIS STAGE: Firefox and WebKit run on dev's daily r
 export const EXCLUDED = ['CHANGELOG.md', 'CONTRIBUTING.md', 'AGENTS.md', 'SECURITY.md', '.github/pull_request_template.md'];
 /**
  * The lanes each excluded file's content is left out for: those that never read it. All of them are export-ignored and
- * kept out of the production image, and the demo only links them; but Package's references step reads CHANGELOG.md's
- * latest version heading (packages/uxor/tools/ReferenceGenerator.php, releaseRef), so CHANGELOG.md's content is
- * Package's input.
+ * kept out of the production image, and the demo only links them.
  */
-export const EXCLUDED_FOR = Object.fromEntries(EXCLUDED.map((file) => [file,
-    Object.keys(REUSABLE).filter((lane) => !(file === 'CHANGELOG.md' && lane === 'package'))]));
+export const EXCLUDED_FOR = Object.fromEntries(EXCLUDED.map((file) => [file, Object.keys(REUSABLE)]));
 const excludedFor = (lane) => EXCLUDED.filter((file) => EXCLUDED_FOR[file].includes(lane));
 /**
- * How old a pass may be, per lane. The installs, Lint kit and Package resolve dependencies live (a fresh Symfony
- * skeleton and Symfony Docker, the Toolkit and the consumer's packages from Packagist): their evidence goes stale with
+ * How old a pass may be, per lane. The installs and Lint kit resolve dependencies live (a fresh Symfony
+ * skeleton and Symfony Docker, and the Toolkit from Packagist): their evidence goes stale with
  * time, not with the tree. dev's daily run checks that drift, and never reuses them; a pass on the same tree within a
  * day says what a run minutes later would say.
  */
-export const MAX_AGE_HOURS = { default: 14 * 24, 'fresh-install': 24, 'lint-kit': 24, package: 24 };
+export const MAX_AGE_HOURS = { default: 14 * 24, 'fresh-install': 24, 'lint-kit': 24 };
 const maxAge = (lane) => MAX_AGE_HOURS[lane] ?? MAX_AGE_HOURS.default;
 const WORKFLOW = '.github/workflows/ci.yml';
 const PRODUCER_EVENTS = ['push', 'workflow_dispatch'];
@@ -164,7 +160,16 @@ function browserCheckout(dir, paths, entries) {
 
 // Playwright specs in the demo suite and in recipes are outside these lanes' archives, production
 // image and Tailwind sources. They still contribute their paths and modes to each fingerprint.
-const SPEC_INDEPENDENT_LANES = ['php', 'package', 'prod-image', 'lint-kit', 'fresh-install'];
+const SPEC_INDEPENDENT_LANES = ['php', 'prod-image', 'lint-kit', 'fresh-install'];
+const SKILL_LINK = /^\.claude\/skills\/(contributing-[a-z0-9-]+)$/;
+
+function trustedSkillLink(dir, entry) {
+    const match = /^120000 blob ([0-9a-f]{40})\t(.+)$/.exec(entry);
+    const skill = match && SKILL_LINK.exec(match[2]);
+    if (!skill) return false;
+    const target = git(dir, ['cat-file', 'blob', match[1]]);
+    return target.status === 0 && target.stdout.toString('utf8') === `../../.agents/skills/${skill[1]}`;
+}
 
 function playwrightSpecs(paths) {
     const names = new Set(paths);
@@ -180,8 +185,9 @@ export function fingerprints(dir, sha) {
     const tree = git(dir, ['ls-tree', '-r', '-z', '--full-tree', sha]);
     if (tree.status !== 0) throw new Refused('producer_commit_unavailable', `git ls-tree ${sha}: ${tree.stderr.toString().trim()}`);
     const all = tree.stdout.toString('utf8').split('\0').filter(Boolean);
-    // Links or submodules can expose excluded files through another path.
-    const regularPaths = all.every((entry) => entry.startsWith('100'))
+    // Links or submodules can expose excluded files through another path. Only the repository's own
+    // .claude/skills/contributing-* symlinks into .agents/skills/ are admitted; any other link falls back.
+    const regularPaths = all.every((entry) => entry.startsWith('100') || trustedSkillLink(dir, entry))
         ? all.map((entry) => entry.slice(entry.indexOf('\t') + 1)) : null;
     const browserPaths = regularPaths && browserCheckout(dir, regularPaths, all);
     const specs = regularPaths ? playwrightSpecs(regularPaths) : new Set();
@@ -193,8 +199,8 @@ export function fingerprints(dir, sha) {
             const tab = entry.indexOf('\t');
             const path = entry.slice(tab + 1);
             // The kit's checks, install archives and production image exclude the standalone website.
-            // Package can publish a guide from any directory. Browser lanes follow their own checkout policy below.
-            if (regularPaths && !browser && lane !== 'package' && path.startsWith('website/') && !browserControl(path)) return '';
+            // Browser lanes follow their own checkout policy below.
+            if (regularPaths && !browser && path.startsWith('website/') && !browserControl(path)) return '';
             if (browser) {
                 if (!browserPaths || browserControl(path)) return entry + '\0';
                 if (!browserPaths.has(path)) return '';
@@ -675,11 +681,6 @@ async function planCommand(opts) {
             Object.assign(entry, { decision: 'defer', reason: 'deferred', detail: DEFERRED });
         }
     }
-    // A fresh Package job already validates the manifest, command reference and package tests.
-    // Only a fresh run covers this checkout's documentation job. A reused consumer result does not.
-    if (lanes.package.decision === 'run' && lanes['package-docs'].decision === 'run') {
-        Object.assign(lanes['package-docs'], { decision: 'skip', reason: 'covered_by_package', detail: 'the fresh Package job runs these checks' });
-    }
     const browserRows = [];
     if (lanes.demo.decision === 'run') {
         for (let shard = 1; shard <= ctx.chromiumShards; shard++) {
@@ -1070,7 +1071,7 @@ function verdictCommand(opts) {
             if (passed) status('fresh');
             else status('incomplete', `ended with ${results.join(', ')}`);
         } else if (entry.decision === 'skip') {
-            if (!ran) status('not_applicable', entry.reason === 'covered_by_package' ? entry.detail : '');
+            if (!ran) status('not_applicable');
             else status('incomplete', `planned to skip, ended with ${results.join(', ')}`);
         } else if (entry.decision === 'defer') {
             if (!ran) status('not_run_at_this_stage', DEFERRED);

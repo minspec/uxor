@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 
-import { startBrowserDiagnostics } from './capture.mjs';
+import { startBrowserDiagnostics } from './browser-capture.mjs';
 
 // Playwright resolves fixture dependencies before invoking the function. Select the implementation
 // at registration time so disabled captures in existing consumer fixtures never request a browser context.

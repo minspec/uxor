@@ -31,7 +31,7 @@ test('Kit PHP installs the analyzer and extensions from the committed lock', () 
 test('Kit PHP checks tracked PHP outside the website, including its scripts without an extension, before PHPUnit', () => {
     const syntax = named('Syntax');
     assert.ok(syntax.text.includes("git ls-files -z '*.php' ':(exclude)website/**'"));
-    for (const script of ['demo/bin/console', 'packages/uxor/bin/uxor', 'tools/sync-demo']) {
+    for (const script of ['demo/bin/console', 'tools/sync-demo']) {
         assert.ok(syntax.text.includes(script), `${script} (PHP without an extension)`);
     }
     assert.match(syntax.text, /php -l/);

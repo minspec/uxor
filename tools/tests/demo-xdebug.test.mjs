@@ -4,8 +4,7 @@
 // - demo/compose.override.yaml: the php service's XDEBUG_MODE resolves to off when the variable is unset, and to the
 //   developer's value when it is set (an interpolation default, not a hard-coded off);
 // - every workflow job that starts the demo with `docker compose up` pins XDEBUG_MODE off (ci.yml, monthly.yml and
-//   release-checks.yml today), so CI does not depend on the override's default;
-// - the consumer harness (packages/uxor/dev/compose.yaml) runs with it off.
+//   release-checks.yml today), so CI does not depend on the override's default.
 //
 // The values are read as text and resolved the way Compose interpolates `${VAR}`, `${VAR:-default}` and
 // `${VAR-default}`: no Docker, so Tool tests runs it.
@@ -96,12 +95,6 @@ test('every workflow job that starts the demo with docker compose up pins XDEBUG
     for (const file of ['ci.yml', 'monthly.yml', 'release-checks.yml']) {
         assert.ok(starting.includes(file), `${file}: no job found starting the demo with docker compose up`);
     }
-});
-
-test('the consumer harness runs with Xdebug off', () => {
-    const modes = phpXdebugModes('packages/uxor/dev/compose.yaml');
-    assert.equal(modes.length, 1, `packages/uxor/dev/compose.yaml: one XDEBUG_MODE for the php service, found ${modes.length}`);
-    assert.equal(interpolate(modes[0], {}), 'off', `packages/uxor/dev/compose.yaml: XDEBUG_MODE: ${modes[0]}`);
 });
 
 test('the interpolation reads Compose defaults as Compose does', () => {

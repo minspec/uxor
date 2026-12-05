@@ -23,25 +23,20 @@ const generatedPrefixes = [
     'test-results',
     'playwright-report',
     'playwright-results',
-    // the Composer package's (composer.json, packages/uxor/): its install, PHPUnit's cache and Python's bytecode
     'vendor',
-    'packages/uxor/.phpunit.cache',
     '__pycache__',
 ];
 
-// What instructs or starts an agent (the agent folders, the shared server bindings and the launcher they run) is
-// protected with the agent rules: a change to it needs the maintainer.
+// What instructs or starts an agent and the CI boundary controls are protected by maintainers.
 const requiredOwners = [
     '*',
     '/.agents/',
     '/.claude/',
-    '/.codex/',
     '/.github/',
-    '/.mcp.json',
     '/AGENTS.md',
     '/SECURITY.md',
-    '/packages/uxor/bin/uxor-mago',
-    '/tools/mago',
+    '/tools/ci-changes.sh',
+    '/tools/ci/lane-evidence.mjs',
     '/tools/security-policy.mjs',
     '/tools/security-sinks.json',
     '/tools/tests/security-policy.test.mjs',
@@ -504,8 +499,8 @@ export function securityFiles(root) {
             paths.push(path);
         }
     }
-    // The installed package and the website publisher, including the kit reader it shares with the demo.
-    for (const directory of ['packages/uxor/src', 'packages/uxor/config', 'website/src', 'website/templates', 'website/assets', 'tools/kit']) {
+    // The website publisher, including the kit reader it shares with the demo.
+    for (const directory of ['website/src', 'website/templates', 'website/assets', 'tools/kit']) {
         if (existsSync(join(root, directory))) {
             paths.push(...walk(join(root, directory)));
         }
@@ -515,7 +510,7 @@ export function securityFiles(root) {
         .filter((path) => !(path.startsWith(join(root, 'website/templates/toolkit/doc') + sep) && path.endsWith('.md.twig')))
         .filter((path) => sinkRules.some((rule) => rule.extensions.includes(extname(path))))
         .map((path) => ({ path: normalize(relative(root, path)), source: readFileSync(path, 'utf8') }));
-    for (const path of ['packages/uxor/bin/uxor', 'website/bin/build']) {
+    for (const path of ['website/bin/build']) {
         if (existsSync(join(root, path))) {
             files.push({ path, source: readFileSync(join(root, path), 'utf8'), extension: '.php' });
         }

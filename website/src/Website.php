@@ -26,7 +26,7 @@ final class Website
     private const DEMO_SITE = 'https://xormania.github.io/uxor-demo-app/';
 
     /** Concise home meta description kept within standard search snippet length (~160 chars). */
-    private const HOME_DESCRIPTION = 'Symfony UX Toolkit of Twig components, layouts, Tailwind CSS v4 themes and Stimulus controllers, paired with a Composer dev package for Mate and Chromium checks.';
+    private const HOME_DESCRIPTION = 'Symfony UX Toolkit of Twig components, layouts, Tailwind CSS v4 themes and Stimulus controllers owned directly by your Symfony application.';
 
     private const SERVER_ONLY = [
         'oauth' => 'provider sign-in, callbacks and account connections require Symfony and configured provider applications; the static examples show the presentation only',

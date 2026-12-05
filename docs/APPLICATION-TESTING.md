@@ -23,7 +23,6 @@ Confirm `data.root` in the inspection result. Read the doctor's individual `data
 in the conventional asset layout gives you a file to inspect. If the app uses its own asset layout, select
 `--asset-profile=custom` and check registration in that pipeline. The doctor can return exit code 2 for failing
 or incomplete checks. Use a served page to settle runtime findings marked `unknown`.
-[Project evidence and first-setup checks](../packages/uxor/OPERATIONS.md#project-evidence-and-first-setup-checks).
 
 ## Verify what changed
 
@@ -47,17 +46,13 @@ environment intact. The [installation guide](../INSTALL.md) covers missing depen
 
 Start with the first failing response or UI observation. If markup renders but a control does nothing, check the
 installed controller, asset requests and browser console. If the server returned an error, inspect the application's
-logs or the Symfony profile for that request. With the Composer development package installed, run
-`vendor/bin/uxor-browser http://127.0.0.1:8000/` with your page's URL to capture errors, failed requests
-and available profiler tokens. Use your application's Playwright tests to exercise interactions.
-Read either capture through `uxor_browser_diagnostics` or `vendor/bin/uxor browser-diagnostics`,
-then open an available `profileUri` in the Mate environment that served the request.
-[Browser diagnostics and fallback evidence](../packages/uxor/OPERATIONS.md#browser-diagnostics).
+logs or the Symfony profile for that request. If your project uses `xormania/symfony-dev`, run
+`vendor/bin/symfony-dev-browser http://127.0.0.1:8000/` with your page's URL to capture errors, failed requests
+and available profiler tokens, then read the capture through `vendor/bin/symfony-dev browser-diagnostics` or the
+`symfony_dev_browser_diagnostics` Mate tool. Use your application's Playwright tests to exercise interactions.
 
 Report the route, runtime, steps, expected result and actual result, including any checks you could not run.
 Review the application diff after a change. Redact sensitive URLs, profiler records and traces before sharing.
-For existing browser tests, the testing reference in UXor's repository has examples of
-[transition completion](https://github.com/xormania/uxor/blob/main/docs/TESTING.md#wait-for-the-operation-to-complete-not-for-content),
-[history restoration](https://github.com/xormania/uxor/blob/main/docs/TESTING.md#back-after-the-cache-snapshot),
-[Live Components](https://github.com/xormania/uxor/blob/main/docs/TESTING.md#live-components) and
-[accessibility](https://github.com/xormania/uxor/blob/main/docs/TESTING.md#accessibility).
+When writing browser tests for interactive recipes, wait for the operation or transition to complete (such as a
+Frame reload, Stream update, or Live re-render) rather than sleeping, check Back/Forward restoration after
+cache snapshots, and verify keyboard navigation and accessibility in both light and dark themes.
