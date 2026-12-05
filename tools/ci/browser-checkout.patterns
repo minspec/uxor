@@ -2,6 +2,9 @@
 # Keep unrecognised paths. The demo uses recipe READMEs for interactive previews.
 /*
 !/website/
+!/fasttrack/
+!/packages/website/
+!/tools/build-fasttrack
 !/INSTALL.md
 !/llms.txt
 !/tools/llms-txt.mjs

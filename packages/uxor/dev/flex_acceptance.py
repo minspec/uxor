@@ -84,7 +84,7 @@ def check(root: Path, php: str, composer: list[str], candidate: dict, operation_
         if not recipe.get("ref") or recipe.get("repo") != "github.com/symfony/recipes":
             raise RuntimeError(f"Flex did not apply the official {bundle} recipe")
 
-    check_production_install(root, php, composer, tools, "production")
+    shutil.rmtree(check_production_install(root, php, composer, tools, "production"))
 
     state_files = [root / name for name in ("composer.json", "composer.lock", "symfony.lock", "composer-updates")]
     before = [path.read_bytes() for path in state_files]
@@ -165,6 +165,7 @@ def check_monolog_ownership(root: Path, php: str, composer: list[str], tools: se
     native = run("symfony.promoted-monolog", [php, "bin/console", "debug:config", "monolog", "--format=json", "--env=prod", "--no-debug"], production)
     if not json.loads(native.stdout)["monolog"]["handlers"]:
         raise RuntimeError("The production kernel lost the Monolog handlers from the application's Flex recipe")
+    shutil.rmtree(production)
 
     # The package remains a development dependency through UXor after the root requirement is removed.
     run("composer.drop-monolog-requirement", [*composer, "remove", "--no-update", "--no-interaction", package], root)
@@ -172,7 +173,7 @@ def check_monolog_ownership(root: Path, php: str, composer: list[str], tools: se
     lock = json.loads((root / "composer.lock").read_text())
     if package not in {row["name"] for row in lock["packages-dev"]} or recipe_config().read_bytes() != customized:
         raise RuntimeError("Returning Monolog to development lost its package or customized recipe")
-    check_production_install(root, php, composer, tools, "after-demotion")
+    shutil.rmtree(check_production_install(root, php, composer, tools, "after-demotion"))
 
 
 def check_pending_requirement_preserved(root: Path, php: str, composer: list[str]) -> None:

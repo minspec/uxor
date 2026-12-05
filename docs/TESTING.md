@@ -1658,22 +1658,23 @@ report, 4 tests not reached. Run it on a local report with `node tools/ci/playwr
 that already passed, and the reverse, a pass carried over to inputs it never tested.
 
 A feature push normally compares with its merge base with `dev`. For an open same-repository pull request aimed at
-`main`, `dev`, or an owner’s active release branch into `main`, CI can use a closer shared commit with that target.
-Before the PR opens, a single active owner release can supply the same comparison. In both cases, that exact commit
+`main`, `dev`, or an owner’s or collaborator’s active release branch into `main`, CI can use a closer shared commit with that target.
+Before the PR opens, a single active owner or collaborator release can supply the same comparison. In both cases, that exact commit
 must have passed the target branch’s own full push CI, including *CI result*. An ambiguous target or missing evidence
 leaves the comparison at `dev`. A fork PR uses its actual target base and runs the selected jobs fresh.
 
 After comparing paths, the *Changes* job asks [`tools/ci/lane-evidence.mjs`](../tools/ci/lane-evidence.mjs)
 which selected jobs have already passed on the same inputs. *Kit PHP*, *Toolkit browser verification*
 (`demo` in the CI plan), *Cross-browser verification* (`engines`) and *Production image* can reuse evidence for 14 days.
-Both *Fresh install* jobs (`fresh-install`), *Lint kit*'s two jobs (`lint-kit`) and *Package* can reuse evidence for 24 hours.
+Both *Fresh install* jobs (`fresh-install`), *Lint kit*'s two jobs (`lint-kit`), *Package*, *Fast Track blank*
+(`fasttrack-blank`) and *Fast Track website* (`fasttrack-website`) can reuse evidence for 24 hours.
 CI result distinguishes browser lanes by their matrix jobs. The two static output checks, *Contrast* and *Workflows*
 run fresh when selected. *Tool tests* runs every time.
 
-**The 24-hour lanes.** The installs, Lint kit and Package resolve dependencies live: a fresh Symfony skeleton and
+**The 24-hour lanes.** The installs, Lint kit, Package and Fast Track resolve dependencies live: a fresh Symfony skeleton and
 Symfony Docker, the Toolkit and its packages, the consumer's packages from Packagist. Their evidence goes stale with
 time, not with the tree, so a pass counts for a day (`MAX_AGE_HOURS` in the tool, one table). `dev`'s daily run checks drift for
-fresh installs and Package without reusing their evidence. Lint kit runs when normal lane selection requests it. Within a day, a pass on the same tree
+fresh installs and Package without reusing their evidence. Lint kit and Fast Track run when normal lane selection requests them. Within a day, a pass on the same tree
 says what a run minutes later would say. One thing a reused *Fresh install (Symfony Docker, from GitHub)* does not
 re-prove: it downloaded GitHub's archive of another commit with the same tree, which holds the same files, so the
 download of this commit's archive is not checked again within those 24 hours.
@@ -1686,13 +1687,14 @@ download of this commit's archive is not checked again within those 24 hours.
   fingerprints. Deleting it or changing its Git mode changes the fingerprint.
 - **Browser evidence.** Chromium, Firefox and WebKit use the same [checkout rules](../tools/ci/browser-checkout.patterns).
   Git applies those rules both to the runner's checkout and to the file list used to qualify a previous pass.
-  A package-only change, a root README correction or an edit to a release workflow can therefore reuse a verified
+  A package-only change, a root README correction, a Fast Track change or an edit to a release workflow can therefore reuse a verified
   browser run, including on a release branch or a stack. The demo renders previews from recipe READMEs.
   A recipe README, the shared browser recorder, a demo Playwright spec, the demo lock or the CI workflow can
-  invalidate browser evidence. The website, including its navigation and templates, and the project guides
+  invalidate browser evidence. The website, including its navigation and templates, Fast Track sources
+  (`fasttrack/`, `packages/website/` and `tools/build-fasttrack`), and the project guides
   (`INSTALL.md` and `docs/GUIDE.md`, for example) are outside the browser checkout. New paths outside the
   exclusions are included. A symlink or submodule makes browser qualification hash the whole tree.
-- **Playwright spec edits.** Kit PHP, Package, Production image, Lint kit and Fresh install can reuse their
+- **Playwright spec edits.** Kit PHP, Package, Production image, Lint kit, Fresh install and Fast Track can reuse their
   previous passes after an edit to an existing Playwright spec under `tests/e2e/` or in a recipe's test suite.
   The spec's path and Git mode still count, so moving a spec or replacing it with a link triggers validation.
   The demo browser lanes count the contents of their specs. Release checks run the release-only specs in a separate checkout.

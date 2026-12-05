@@ -268,6 +268,7 @@ check 'contrast demo'             tabs/tests/tabs.spec.ts
 check 'demo'                      playwright.config.ts tools/prepare-tests.mjs tools/tests/prepare-tests.test.mjs
 check 'static-site demo fasttrack-blank fasttrack-website' tools/playwright-image.mjs tools/playwright-image.json
 check 'static-site package fasttrack-blank fasttrack-website' tools/ci/with-playwright-browser.sh
+check 'static-site demo package fasttrack-blank fasttrack-website' tools/ci/background.mjs
 check ''                          tools/tests/playwright-image.test.mjs
 check 'demo'                      alert/tests/screenshots/default-light.png
 check 'php runtime-export contrast demo' demo/tests/Editor/EditorTypeTest.php
