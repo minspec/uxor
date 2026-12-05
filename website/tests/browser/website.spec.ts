@@ -289,3 +289,30 @@ test.describe('recipe README links without JavaScript', () => {
         await expect(page).toHaveURL(/\/uxor\/r\/button\/$/);
     });
 });
+
+test('the site publishes SEO and AEO discovery files with streamlined assets', async ({ page, request }) => {
+    await page.goto('./');
+    await expect(page.locator('head link[rel="stylesheet"]')).toHaveCount(1);
+    await expect(page.locator('head script[src][defer]')).toHaveCount(1);
+    await expect(page.locator('head link[rel="preload"][as="image"][type="image/webp"]')).toHaveCount(1);
+
+    const jsonLd = await page.locator('head script[type="application/ld+json"]').textContent();
+    const parsed = JSON.parse(jsonLd ?? '{}');
+    expect(parsed['@context']).toBe('https://schema.org');
+    expect(parsed['@graph'].map((item: { '@type': string }) => item['@type'])).toEqual(['WebSite', 'SoftwareSourceCode', 'ItemList']);
+
+    const robots = await request.get('robots.txt');
+    expect(robots.status()).toBe(200);
+    expect(await robots.text()).toContain('Sitemap: https://xormania.github.io/uxor/sitemap.xml');
+
+    const full = await request.get('llms-full.txt');
+    expect(full.status()).toBe(200);
+    const fullText = await full.text();
+    expect(fullText).toContain('# UXor — Full Documentation');
+    expect(fullText).toContain('Recipe: button |');
+
+    const catalogResponse = await request.get('recipes.json');
+    expect(catalogResponse.status()).toBe(200);
+    const catalog = await catalogResponse.json();
+    expect(catalog.recipes.map((r: { name: string }) => r.name).sort()).toEqual(recipes);
+});

@@ -16,7 +16,7 @@
     <p class="text-sm font-medium text-body">{{ label }}</p>
     {#- a step smaller in a narrow container (a grid cell marked `@container`); a value still too long wraps rather than spill out of
         the card. `!`: Flowbite's stylesheet compiles its own `text-3xl` after Tailwind's variants (docs/NOTES.md). -#}
-    <p class="mt-2 text-3xl font-semibold tracking-tight wrap-break-word text-heading @max-3xs:text-2xl!">{{ value }}</p>
+    <p class="mt-2 text-3xl font-semibold tracking-tight wrap-break-word text-heading @max-3xs:text-2xl">{{ value }}</p>
     {%- if change or period %}
         <p class="mt-2 flex flex-wrap items-center gap-1 text-sm text-body">
             {%- if change %}

@@ -543,17 +543,9 @@ are on the default branch.
   naming. Treat changes to shipped names as compatibility changes and document any migration.
 - **Colors** only through the theme's role utilities (`bg-brand`, `text-heading`, `border-default`…); text on a solid
   fill through its on-fill role (`text-fg-on-brand` on `bg-brand`, `fg-on-dark` on `bg-dark`…).
-- **CSS order.** `flowbite.min.css` loads after Tailwind's utilities, so when both define a class, Flowbite's copy
-  wins.
-  - A variant class that Flowbite does not define loses to a plain class that it does: in `flex max-md:hidden` the
-    element stays `flex`. Write `max-md:hidden!`, or make the variant more specific
-    (`max-md:not-data-mobile-open:hidden`).
-  - Flowbite's `max-w-2xl` is 16rem, not 42rem: do not use it.
-
-  Check the computed style in the browser. Details are in [`docs/NOTES.md`](docs/NOTES.md).
 - **Motion.** A transition names the properties it animates (`transition-colors`, `transition-[translate,border-color]`,
   never `transition-all`, no layout property unless it is the point, like the sidebar's width) and stops under reduced
-  motion with `motion-reduce:transition-none!` (important, because of the CSS order above). An animation that is the
+  motion with `motion-reduce:transition-none`. An animation that is the
   content (a spinner, a skeleton's pulse) runs three times slower there instead. A controller that waits for a fade
   before hiding or removing an element does it at once under `prefers-reduced-motion`; never wait for a
   `transitionend` that may not come. Use the theme's `--uxor-motion-duration-fast` (100ms) for short feedback and

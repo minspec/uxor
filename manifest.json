@@ -1,12 +1,9 @@
 {
     "$schema": "https://raw.githubusercontent.com/symfony/ux/f152d0ba5b403e8086e90ce8f09bcade1405e217/src/Toolkit/schema-kit-v1.json",
     "name": "UXor",
-    "description": "UXor components, layouts, blocks and a form theme for Symfony UX, styled with Tailwind CSS v4 and Flowbite CSS v4, with Stimulus behavior for Turbo and Live Components.",
+    "description": "UXor components, layouts, blocks and a form theme for Symfony UX, styled with Tailwind CSS v4, with Stimulus behavior for Turbo and Live Components.",
     "license": "MIT",
     "homepage": "https://github.com/xormania/uxor",
     "color": "hsl(221,79%,48%)",
-    "icon": "icon.svg",
-    "dependencies": {
-        "importmap": ["flowbite/dist/flowbite.min.css@^4.0.2"]
-    }
+    "icon": "icon.svg"
 }

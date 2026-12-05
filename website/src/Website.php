@@ -25,6 +25,9 @@ final class Website
     /** The demo app: a separate application built with UXor, with its own site. */
     private const DEMO_SITE = 'https://xormania.github.io/uxor-demo-app/';
 
+    /** Concise home meta description kept within standard search snippet length (~160 chars). */
+    private const HOME_DESCRIPTION = 'Symfony UX Toolkit of Twig components, layouts, Tailwind CSS v4 themes and Stimulus controllers, paired with a Composer dev package for Mate and Chromium checks.';
+
     private const SERVER_ONLY = [
         'oauth' => 'provider sign-in, callbacks and account connections require Symfony and configured provider applications; the static examples show the presentation only',
         'social-login' => 'provider sign-in requires the application server; the static examples show the login and registration cards',
@@ -39,15 +42,21 @@ final class Website
     private readonly GuideDocs $guides;
     private readonly Environment $twig;
     private readonly string $ref;
+    private readonly string $basePath;
+    private readonly ?string $lastmod;
+
+    /** @var array<string, string> */
+    private array $assetMap = [];
 
     public function __construct(
         private readonly string $sourceRoot,
         string $basePath,
         private readonly string $siteUrl,
-        ?string $release = null,
-        string $branch = 'main',
-        ?string $commit = null,
+        private readonly ?string $release = null,
+        private readonly string $branch = 'main',
+        private readonly ?string $commit = null,
         ?string $latestRelease = null,
+        ?string $lastmod = null,
     ) {
         if ('' !== $basePath && !preg_match('#^(?:/[a-zA-Z0-9_-][a-zA-Z0-9._-]*)+$#D', $basePath)) {
             throw new \InvalidArgumentException('Use a base path such as /uxor, or omit it for the root.');
@@ -56,6 +65,11 @@ final class Website
             || null !== parse_url($siteUrl, PHP_URL_QUERY) || null !== parse_url($siteUrl, PHP_URL_FRAGMENT)) {
             throw new \InvalidArgumentException('The public site URL must be an absolute HTTP(S) URL without a query or fragment.');
         }
+        if (null !== $lastmod && !preg_match('/^\d{4}-\d{2}-\d{2}$/D', $lastmod)) {
+            throw new \InvalidArgumentException('The lastmod date must use YYYY-MM-DD format.');
+        }
+        $this->basePath = $basePath;
+        $this->lastmod = $lastmod;
         $this->kit = new KitReader($sourceRoot);
         $routes = new RouteCollection();
         foreach ([
@@ -70,6 +84,7 @@ final class Website
         $this->twig = new Environment($loader, ['strict_variables' => true, 'autoescape' => 'name']);
         $this->twig->addExtension(new InlineMarkdownExtension());
         $this->twig->addFunction(new TwigFunction('path', $urls->generate(...)));
+        $this->twig->addFunction(new TwigFunction('asset', $this->assetPath(...)));
         $this->twig->addTest(new TwigTest('utf8', static fn (string $value): bool => mb_check_encoding($value, 'UTF-8')));
         $this->docs = new RecipeDocs($this->kit, $this->twig, $urls);
         $this->guides = new GuideDocs($sourceRoot, $this->docs, $urls);
@@ -85,6 +100,8 @@ final class Website
         $this->twig->addGlobal('branch', $branch);
         $this->twig->addGlobal('commit', $commit);
         $this->twig->addGlobal('base_path', $basePath);
+        $this->twig->addGlobal('site_url', rtrim($siteUrl, '/'));
+        $this->twig->addGlobal('home_description', self::HOME_DESCRIPTION);
     }
 
     public static function pagesUrl(string $repository, string $basePath): string
@@ -99,35 +116,135 @@ final class Website
     public function build(string $output): void
     {
         $files = new Filesystem();
+        $site = rtrim($this->siteUrl, '/');
+        $repository = $this->kit->getManifest()->homepage;
+        $siteName = $this->kit->getManifest()->name;
+
+        // Publish minified, content-hashed assets first so HTML pages reference the exact emitted paths.
+        $this->assetMap = WebsiteAssets::publish(__DIR__.'/../assets', $output.'/website-assets');
+        $ogImage = $site.'/website-assets/'.($this->assetMap['og-image.jpg'] ?? 'og-image.jpg');
+        $this->twig->addGlobal('og_image', $ogImage);
+
         $pages = [];
-        $savePage = function (string $path, string $template, array $data) use ($output, $files, &$pages): void {
-            $canonical = rtrim($this->siteUrl, '/').$path;
+        $savePage = function (string $path, string $template, array $data) use ($output, $files, &$pages, $site): void {
+            $canonical = $site.$path;
             $files->dumpFile($output.$path.'index.html', $this->twig->render($template, $data + ['canonical' => $canonical]));
             $pages[] = $canonical;
         };
+
         $recipes = $this->kit->getRecipes();
         $categories = RecipeCategories::fromSource($this->sourceRoot, $recipes);
         $counts = array_map(fn (Recipe $recipe): int => count($this->kit->getPreviewExamples($recipe)), $recipes);
-        $savePage('/', 'index.html.twig', ['recipe_categories' => $categories, 'recipes' => $recipes, 'example_counts' => $counts]);
+
+        $categoryByRecipe = [];
+        foreach ($categories as $category) {
+            foreach ($category['recipes'] as $item) {
+                $categoryByRecipe[$item->name] = ['id' => $category['id'], 'title' => $category['title']];
+            }
+        }
+
+        $savePage('/', 'index.html.twig', [
+            'recipe_categories' => $categories,
+            'recipes' => $recipes,
+            'example_counts' => $counts,
+            'json_ld' => StructuredData::home(
+                $siteName,
+                self::HOME_DESCRIPTION,
+                $site,
+                $repository,
+                $ogImage,
+                $this->release,
+                $this->lastmod,
+                $categories,
+            ),
+        ]);
+
+        $guideMarkdown = [];
         foreach ($this->guides->all() as $slug => $guide) {
-            $savePage('/'.$slug.'/', 'guide.html.twig', ['name' => $slug] + $this->guides->render($slug, $this->ref) + $guide);
-            $files->dumpFile($output.'/'.$slug.'.md', $this->guides->markdown($slug, $this->ref));
+            $canonical = $site.'/'.$slug.'/';
+            $markdownUrl = $site.'/'.$slug.'.md';
+            $savePage('/'.$slug.'/', 'guide.html.twig', [
+                'name' => $slug,
+                'json_ld' => StructuredData::guide(
+                    $siteName,
+                    $guide['title'],
+                    $guide['description'],
+                    $canonical,
+                    $markdownUrl,
+                    $site,
+                    $ogImage,
+                    $this->lastmod,
+                ),
+            ] + $this->guides->render($slug, $this->ref) + $guide);
+            $markdown = $this->guides->markdown($slug, $this->ref);
+            $guideMarkdown[$slug] = $markdown;
+            $files->dumpFile($output.'/'.$slug.'.md', $markdown);
         }
+
+        $recipeMarkdown = [];
+        $recipeDependencies = [];
+        $sourceRef = $this->commit ?? $this->ref;
         foreach ($recipes as $recipe) {
+            $canonical = $site.'/r/'.$recipe->name.'/';
+            $markdownUrl = $site.'/r/'.$recipe->name.'.md';
+            $sourceUrl = $repository.'/tree/'.$sourceRef.'/'.$recipe->name;
+            $dependencies = $this->dependencies($recipe);
+            $recipeDependencies[$recipe->name] = $dependencies;
+            $plainDescription = InlineMarkdownExtension::plain($recipe->getDescription() ?: $recipe->manifest->name);
+            $category = $categoryByRecipe[$recipe->name] ?? null;
+
             $savePage('/r/'.$recipe->name.'/', 'recipe.html.twig', [
-                'recipe' => $recipe, 'doc' => $this->docs->page($recipe, $this->ref), 'recipe_categories' => $categories,
-                'dependencies' => $this->dependencies($recipe), 'server_notice' => self::SERVER_ONLY[$recipe->name] ?? null,
+                'recipe' => $recipe,
+                'doc' => $this->docs->page($recipe, $this->ref),
+                'recipe_categories' => $categories,
+                'recipe_category' => $category,
+                'dependencies' => $dependencies,
+                'server_notice' => self::SERVER_ONLY[$recipe->name] ?? null,
+                'json_ld' => StructuredData::recipe(
+                    $siteName,
+                    $recipe,
+                    $plainDescription,
+                    $canonical,
+                    $markdownUrl,
+                    $sourceUrl,
+                    $site,
+                    $ogImage,
+                    $category,
+                    $dependencies,
+                    $this->release,
+                    $this->lastmod,
+                ),
             ]);
-            $files->dumpFile($output.'/r/'.$recipe->name.'.md', $this->docs->markdown($recipe, $this->ref));
+            $markdown = $this->docs->markdown($recipe, $this->ref);
+            $recipeMarkdown[$recipe->name] = $markdown;
+            $files->dumpFile($output.'/r/'.$recipe->name.'.md', $markdown);
         }
+
         $xml = '<?xml version="1.0" encoding="UTF-8"?>'."\n".'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'."\n";
+        $lastmodTag = null !== $this->lastmod ? '<lastmod>'.$this->lastmod.'</lastmod>' : '';
         foreach ($pages as $canonical) {
-            $xml .= '  <url><loc>'.htmlspecialchars($canonical, \ENT_XML1).'</loc></url>'."\n";
+            $xml .= '  <url><loc>'.htmlspecialchars($canonical, \ENT_XML1).'</loc>'.$lastmodTag.'</url>'."\n";
         }
         $files->dumpFile($output.'/sitemap.xml', $xml."</urlset>\n");
-        $files->dumpFile($output.'/llms.txt', $this->llms(rtrim($this->siteUrl, '/')));
-        $files->dumpFile($output.'/404.html', $this->twig->render('404.html.twig', ['canonical' => null]));
-        $files->mirror(__DIR__.'/../assets', $output.'/website-assets', options: ['override' => true]);
+        $files->dumpFile($output.'/robots.txt', $this->robotsTxt($site));
+        $files->dumpFile($output.'/llms.txt', $this->llms($site));
+        $files->dumpFile($output.'/llms-full.txt', $this->llmsFull($site, $categories, $guideMarkdown, $recipeMarkdown));
+        $files->dumpFile($output.'/recipes.json', $this->catalogJson($site, $categories, $counts, $recipeDependencies, $sourceRef));
+        $files->dumpFile($output.'/404.html', $this->twig->render('404.html.twig', ['canonical' => null, 'json_ld' => null]));
+    }
+
+    private function assetPath(string $logicalName): string
+    {
+        $emitted = $this->assetMap[$logicalName] ?? $logicalName;
+
+        return $this->basePath.'/website-assets/'.$emitted;
+    }
+
+    private function robotsTxt(string $site): string
+    {
+        $previewPrefix = ('' !== $this->basePath ? $this->basePath : '').'/preview/';
+
+        return "User-agent: *\nAllow: /\nDisallow: {$previewPrefix}\n\nSitemap: {$site}/sitemap.xml\n";
     }
 
     /** @return array{recipes: list<RecipeDependency>, composer: list<PhpPackageDependency>, importmap: list<ImportmapPackageDependency>} */
@@ -176,6 +293,120 @@ final class Website
             $text = rtrim($text)."\n\n## More guides in this gallery\n\n".implode("\n", $additional)."\n";
         }
 
-        return $text;
+        $exports = "\n\n## Machine-readable exports\n\n"
+            ."- [Full documentation corpus]({$site}/llms-full.txt): All public guides and recipe documentation concatenated into a single Markdown file.\n"
+            ."- [Recipe catalog JSON]({$site}/recipes.json): Structured catalog of guides, recipe categories, dependencies, URLs and install commands.\n"
+            ."- [Sitemap]({$site}/sitemap.xml): Canonical HTML URLs of the site.\n";
+
+        return rtrim($text).$exports;
+    }
+
+    /**
+     * @param list<array{id: string, title: string, recipes: list<Recipe>}> $categories
+     * @param array<string, string>                                         $guideMarkdown
+     * @param array<string, string>                                         $recipeMarkdown
+     */
+    private function llmsFull(string $site, array $categories, array $guideMarkdown, array $recipeMarkdown): string
+    {
+        $manifest = $this->kit->getManifest();
+        $parts = [
+            "# {$manifest->name} — Full Documentation\n\n"
+            ."> ".self::HOME_DESCRIPTION."\n\n"
+            ."- Website: {$site}/\n"
+            ."- Index: {$site}/llms.txt\n"
+            ."- Catalog JSON: {$site}/recipes.json\n"
+            ."- Repository: {$manifest->homepage}\n"
+            ."- Ref: {$this->ref}\n",
+        ];
+
+        // Standalone Markdown files use links relative to `/` (guides) or `/r/` (recipes); rebase them to canonical
+        // absolute URLs so links remain valid when concatenated into `/llms-full.txt` or read offline.
+        $rebase = static fn (string $markdown, string $dir): string => DocMarkup::resolveMarkdownLinks(
+            $markdown,
+            $dir,
+            static fn (string $path): string => $site.'/'.$path,
+        );
+
+        foreach ($this->guides->all() as $slug => $guide) {
+            $parts[] = "<!-- Guide: {$guide['title']} ({$site}/{$slug}/) -->\n\n".trim($rebase($guideMarkdown[$slug], ''))."\n";
+        }
+
+        foreach ($categories as $category) {
+            foreach ($category['recipes'] as $recipe) {
+                $parts[] = "<!-- Recipe: {$recipe->name} | Category: {$category['title']} ({$site}/r/{$recipe->name}/) -->\n\n".trim($rebase($recipeMarkdown[$recipe->name], 'r'))."\n";
+            }
+        }
+
+        return implode("\n---\n\n", $parts);
+    }
+
+    /**
+     * @param list<array{id: string, title: string, recipes: list<Recipe>}>                                                                          $categories
+     * @param array<string, int>                                                                                                                     $counts
+     * @param array<string, array{recipes: list<RecipeDependency>, composer: list<PhpPackageDependency>, importmap: list<ImportmapPackageDependency>}> $recipeDependencies
+     */
+    private function catalogJson(string $site, array $categories, array $counts, array $recipeDependencies, string $sourceRef): string
+    {
+        $manifest = $this->kit->getManifest();
+        $guides = [];
+        foreach ($this->guides->all() as $slug => $guide) {
+            $guides[] = [
+                'slug' => $slug,
+                'section' => $guide['section'],
+                'title' => $guide['title'],
+                'description' => $guide['description'],
+                'url' => $site.'/'.$slug.'/',
+                'markdownUrl' => $site.'/'.$slug.'.md',
+            ];
+        }
+
+        $categoryList = [];
+        $recipeList = [];
+        foreach ($categories as $category) {
+            $categoryList[] = [
+                'id' => $category['id'],
+                'title' => $category['title'],
+                'recipes' => array_map(static fn (Recipe $recipe): string => $recipe->name, $category['recipes']),
+            ];
+            foreach ($category['recipes'] as $recipe) {
+                $deps = $recipeDependencies[$recipe->name] ?? ['recipes' => [], 'composer' => [], 'importmap' => []];
+                $recipeList[] = [
+                    'name' => $recipe->name,
+                    'title' => $recipe->manifest->name,
+                    'type' => $recipe->manifest->type->value,
+                    'category' => $category['title'],
+                    'description' => InlineMarkdownExtension::plain($recipe->getDescription() ?: $recipe->manifest->name),
+                    'url' => $site.'/r/'.$recipe->name.'/',
+                    'markdownUrl' => $site.'/r/'.$recipe->name.'.md',
+                    'sourceUrl' => $manifest->homepage.'/tree/'.$sourceRef.'/'.$recipe->name,
+                    'installCommand' => \sprintf('php bin/console ux:install %s --kit=%s:%s', $recipe->name, $manifest->homepage, $this->ref),
+                    'examples' => $counts[$recipe->name] ?? 0,
+                    'dependencies' => [
+                        'recipes' => array_map(static fn (RecipeDependency $dep): string => $dep->name, $deps['recipes']),
+                        'composer' => array_map(static fn (PhpPackageDependency $dep): string => (string) $dep, $deps['composer']),
+                        'importmap' => array_map(static fn (ImportmapPackageDependency $dep): string => (string) $dep, $deps['importmap']),
+                    ],
+                ];
+            }
+        }
+
+        $payload = array_filter([
+            'name' => $manifest->name,
+            'description' => self::HOME_DESCRIPTION,
+            'version' => $this->release,
+            'ref' => $this->ref,
+            'lastmod' => $this->lastmod,
+            'siteUrl' => $site.'/',
+            'repository' => $manifest->homepage,
+            'demoSite' => self::DEMO_SITE,
+            'llms' => $site.'/llms.txt',
+            'llmsFull' => $site.'/llms-full.txt',
+            'sitemap' => $site.'/sitemap.xml',
+            'guides' => $guides,
+            'categories' => $categoryList,
+            'recipes' => $recipeList,
+        ], static fn (mixed $v): bool => null !== $v);
+
+        return json_encode($payload, \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE | \JSON_THROW_ON_ERROR)."\n";
     }
 }

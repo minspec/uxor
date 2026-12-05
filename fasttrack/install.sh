@@ -110,21 +110,35 @@ restore_ownership() {
     compose run --rm -T --no-deps --entrypoint sh php "${args[@]}"
 }
 
+cleanup_step() {
+    local label=$1 status
+    shift
+    "$@" || {
+        status=$?
+        printf 'Fast Track cleanup failed at %s (exit %d).\n' "$label" "$status" >&2
+        return "$status"
+    }
+}
+
 finish() {
-    local status=$?
+    local status=$? cleanup_status
     trap - EXIT INT HUP TERM
     if (( status != 0 )); then
         if [[ -n $signal ]]; then
-            printf 'Fast Track interrupted by %s while %s.\n' "$signal" "$operation" >&2
+            printf 'Fast Track interrupted by %s while %s (exit %d).\n' "$signal" "$operation" "$status" >&2
         else
-            printf 'Fast Track failed while %s.\n' "$operation" >&2
+            printf 'Fast Track failed while %s (exit %d).\n' "$operation" "$status" >&2
         fi
     fi
     if (( status != 0 && reserved )); then
         set +e
         if (( started )); then
-            compose stop php && restore_ownership stopped
-            compose down
+            if cleanup_step 'docker compose stop php' compose stop php; then
+                cleanup_step 'restoring project file ownership' restore_ownership stopped
+            else
+                printf 'Skipped ownership restoration because the PHP service could still be writing.\n' >&2
+            fi
+            cleanup_step 'docker compose down' compose down
         fi
         printf 'Project: %s\nMove aside: mv -- %q %q\n' "$project" "$project" "$project.incomplete.$suffix" >&2
         printf 'Retry: curl -fsSL %q | HTTP_PORT=%s HTTPS_PORT=%s HTTP3_PORT=%s bash -s -- %q' \
@@ -132,7 +146,10 @@ finish() {
         if [[ $template == website ]]; then printf ' --template website' >&2; fi
         printf '\n' >&2
     fi
-    rm -rf -- "$work"
+    cleanup_step 'removing temporary installer files (rm)' rm -rf -- "$work" || {
+        cleanup_status=$?
+        if (( status == 0 )); then status=$cleanup_status; fi
+    }
     exit "$status"
 }
 
@@ -148,12 +165,19 @@ configure_compose() {
     mv -- "$work/compose.yaml" "$project/compose.yaml"
     awk -v name="$compose_name" -v cpus="${FASTTRACK_CPUS:-}" '
         /image: .*app-php-dev/ { print "    image: " name "-php-dev"; next }
+        /^      - \/app\/var$/ { print "      - app_var:/app/var"; var_volume = 1; next }
         /^  php:/ { print; if (cpus != "") print "    cpus: " cpus; next }
         /XDEBUG_MODE:/ { print "      XDEBUG_MODE: \"off\""; next }
         { print }
+        END { if (var_volume) print "\nvolumes:\n  app_var:" }
     ' "$project/compose.override.yaml" > "$work/override.yaml"
     chmod go-w "$work/override.yaml"
     mv -- "$work/override.yaml" "$project/compose.override.yaml"
+    if [[ -f $project/.dockerignore ]]; then
+        printf '%s\n' '' '# Local development state and credentials' \
+            'mate/' '.uxor/' '.agents/' '.mcp.json' '.codex/' '.claude/' '.serena/' \
+            'auth.json' 'config/secrets/*/*.decrypt.private.php' >> "$project/.dockerignore"
+    fi
 }
 
 handoff() {

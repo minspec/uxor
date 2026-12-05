@@ -7,8 +7,7 @@ Symfony application's PHP environment.
 ## Installing recipes
 
 `ux:install` also installs the recipes a recipe depends on. Run the printed `composer require` and
-`importmap:require` commands for the recipe's packages. If the importmap command repeats the Flowbite stylesheet
-from [setup](../INSTALL.md), run it for any additional packages it lists, such as the editor's Tiptap modules.
+`importmap:require` commands for the recipe's packages, such as the editor's Tiptap modules.
 `ux:install dashboard-home` brings the layouts and every component the dashboard uses.
 Install the `theme` during setup and use the dashboard recipe's README for the controller and template.
 

@@ -214,7 +214,7 @@ test('the Tailwind build record tracks its entrypoint, scanned content and input
         'demo/assets/controllers/dropzone_echo_controller.js', 'alert/README.md', 'other/README.md', 'kit.js'];
     const buildInputs = ['alert/templates/button.html.twig', 'demo/config/packages/symfonycasts_tailwind.yaml', 'demo/composer.lock',
         'demo/assets/styles/shared.css', 'demo/assets/styles/xor.css', 'kit.css',
-        'demo/assets/vendor/flowbite/dist/flowbite.min.css', 'demo/vendor/symfony/ux-live-component/assets/dist/live.min.css'];
+        'demo/vendor/symfony/ux-live-component/assets/dist/live.min.css'];
     const omitted = ['README.md', 'demo/README.md', 'docs/GUIDE.md', 'INSTALL.md', 'website/templates/recipe.html.twig',
         'website/assets/site.css', 'website/src/Renderer.php', 'website/README.md', 'docs/README.md', 'docs/templates/snippet.html.twig', 'docs/subdir/review.md',
         'docs/PLAN-composer-package.md', '.github/workflows/release.yml', 'tests/e2e/shared.spec.ts',

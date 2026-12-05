@@ -224,6 +224,7 @@ while IFS= read -r path; do
         tools/ci/ci-metrics.mjs | tools/ci/release-checks.mjs | tools/ci/release-evidence.mjs | tools/ci/release-failure.mjs | tools/ci/release-timings.mjs) ;;
         tools/ci/fasttrack-release.py) on workflows ;;
         tools/ci/with-playwright-browser.sh) on static-site package fasttrack-blank fasttrack-website ;;
+        tools/ci/background.mjs) on static-site demo package fasttrack-blank fasttrack-website ;;
         # the shard plan and the results summary (run-provenance.mjs is its import) decide the browser job's verdict
         tools/ci/*) on demo ;;
         # Tools' cases and their fixtures, and the monthly report tools: Tool tests runs them on every run

@@ -1,5 +1,4 @@
 @import "tailwindcss" source(none);
-@import "../vendor/flowbite/dist/flowbite.min.css";
 /* Include Live loading indicators in the main stylesheet for the first paint. */
 @import "../../vendor/symfony/ux-live-component/assets/dist/live.min.css";
 @import "../../../kit.css";
