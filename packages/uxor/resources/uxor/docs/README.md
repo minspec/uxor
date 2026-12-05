@@ -17,6 +17,12 @@
   <a href="https://github.com/xormania/uxor/releases"><strong>Releases</strong></a>
 </p>
 
+<p align="center">
+  <a href="https://xormania.github.io/uxor-demo-app/">
+    <img src="docs/images/demo-dashboard.png" width="900" alt="UXor demo application dashboard with sidebar navigation, interactive charts, pill tabs, badges, and calendar">
+  </a>
+</p>
+
 ---
 
 ## Why UXor?
