@@ -182,6 +182,7 @@ function deployedSite(t, files) {
     const dir = scratch(t);
     const site = join(dir, 'site');
     for (const [path, body] of Object.entries(files)) {
+        if (undefined === body) continue;
         const file = join(site, path.endsWith('/') ? `${path}index.html` : path);
         mkdirSync(dirname(file), { recursive: true });
         writeFileSync(file, body);
@@ -217,7 +218,12 @@ function liveSite(overrides = {}) {
         'robots.txt': `User-agent: *\nAllow: /\nDisallow: /project/preview/\n\nSitemap: ${url}/sitemap.xml\n`,
         'llms.txt': `# Project\n\n- [button](${url}/r/button.md): a button\n`,
         'llms-full.txt': `# Project — Full Documentation\n\n- Website: ${url}/\n`,
-        'recipes.json': JSON.stringify({ name: 'Project', recipes: [{ name: 'button', url: `${url}/r/button/` }] }),
+        'recipes.json': JSON.stringify({
+            name: 'Project',
+            entryPoints: { home: `${url}/`, install: `${url}/install/`, docs: `${url}/docs/`, changelog: `${url}/changelog/`, llms: `${url}/llms.txt` },
+            guides: [{ slug: 'install' }, { slug: 'docs' }, { slug: 'changelog' }],
+            recipes: [{ name: 'button', url: `${url}/r/button/` }],
+        }),
         'r/button.md': '# Button\n\nA button.\n',
         ...overrides,
     };
@@ -256,6 +262,32 @@ test('the deploy checks the site where readers get it: the release it shows, its
         assert.match(failed.log, message, name);
         assert.match(failed.log, /::error::The deployed site at https:\/\/example\.github\.io\/project:/, name);
     }
+
+    // a legacy release published before /docs/ and /changelog/ still verifies cleanly using its /guide/ route
+    const legacy = run(liveSite({
+        'docs/': undefined,
+        'changelog/': undefined,
+        'guide/': '<html><head><link rel="canonical" href="https://example.github.io/project/guide/"></head></html>',
+        'recipes.json': JSON.stringify({
+            name: 'Project',
+            guides: [{ slug: 'install' }, { slug: 'guide' }],
+            recipes: [{ name: 'button', url: 'https://example.github.io/project/r/button/' }],
+        }),
+    }));
+    assert.equal(legacy.status, 0, legacy.log);
+
+    const legacyMissing = run(Object.fromEntries(Object.entries(liveSite({
+        'docs/': undefined,
+        'changelog/': undefined,
+        'guide/': undefined,
+        'recipes.json': JSON.stringify({
+            name: 'Project',
+            guides: [{ slug: 'install' }, { slug: 'guide' }],
+            recipes: [{ name: 'button', url: 'https://example.github.io/project/r/button/' }],
+        }),
+    })).filter(([, body]) => undefined !== body)));
+    assert.equal(legacyMissing.status, 1, legacyMissing.log);
+    assert.match(legacyMissing.log, /\/guide\/ does not answer/);
 
     // a deployment Pages is still propagating: asked again, it passes once it answers
     const late = run(liveSite(), { ATTEMPTS: '3', READY_AFTER: '3' });
