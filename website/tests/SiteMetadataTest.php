@@ -40,14 +40,21 @@ final class SiteMetadataTest extends WebsiteTestCase
             self::assertStringNotContainsString('&amp;#', $html);
             $descriptions[$path] = $description;
 
-            // Single minified hashed CSS + deferred hashed JS + no separate recipe-doc.css
+            // Every <img> must carry a non-empty descriptive alt attribute.
+            foreach ($dom->querySelectorAll('img') as $img) {
+                self::assertNotSame('', trim($img->getAttribute('alt') ?? ''), $path.': every <img> needs a non-empty alt');
+            }
+
+            // Single minified hashed CSS + ES module hashed JS + no separate recipe-doc.css
             $stylesheets = $dom->querySelectorAll('head link[rel="stylesheet"]');
             self::assertCount(1, $stylesheets, $path);
             self::assertMatchesRegularExpression('#^/uxor/website-assets/site\.[0-9a-f]{8}\.css$#', $stylesheets[0]->getAttribute('href') ?? '', $path);
             $externalScripts = $dom->querySelectorAll('head script[src]');
             self::assertCount(1, $externalScripts, $path);
-            self::assertTrue($externalScripts[0]->hasAttribute('defer'), $path.': site.js must be deferred');
+            self::assertSame('module', $externalScripts[0]->getAttribute('type'), $path.': site.js must load as an ES module');
             self::assertMatchesRegularExpression('#^/uxor/website-assets/site\.[0-9a-f]{8}\.js$#', $externalScripts[0]->getAttribute('src') ?? '', $path);
+            self::assertStringNotContainsString('copy-btn', $html, $path.': progressive copy buttons stay out of static HTML');
+            self::assertStringNotContainsString('recipe-filter-input', $html, $path.': progressive filters stay out of static HTML');
 
             // Hero WebP preload on the home page only
             $preload = $dom->querySelector('head link[rel="preload"][as="image"]');
@@ -187,6 +194,9 @@ final class SiteMetadataTest extends WebsiteTestCase
         self::assertSame('UXor', $catalog['name']);
         self::assertSame(self::RELEASE, $catalog['version']);
         self::assertSame(self::LASTMOD, $catalog['lastmod']);
+        self::assertSame(self::SITE.'/', $catalog['entryPoints']['home']);
+        self::assertSame(self::SITE.'/install/', $catalog['entryPoints']['install']);
+        self::assertSame(self::SITE.'/llms.txt', $catalog['entryPoints']['llms']);
         self::assertSame(self::SITE.'/llms.txt', $catalog['llms']);
         self::assertSame(self::SITE.'/llms-full.txt', $catalog['llmsFull']);
         self::assertCount(\count(self::GUIDES), $catalog['guides']);

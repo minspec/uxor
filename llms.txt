@@ -8,11 +8,15 @@ The links below point at release `0.3.8`, the version this file was written for:
 
 ## Start here
 
-### UXor Symfony UX Toolkit
+### Getting started
 
 - [Set up the toolkit](https://raw.githubusercontent.com/xormania/uxor/0.3.8/INSTALL.md): Prepare Twig, Stimulus, AssetMapper and Tailwind for a Symfony UX Toolkit installation.
 - [Use and update recipes](https://raw.githubusercontent.com/xormania/uxor/0.3.8/docs/GUIDE.md): Install recipes, adapt the files in your application, and use them with Turbo and Live Components.
+
+### Guides & reference
+
 - [Test a recipe in your application](https://raw.githubusercontent.com/xormania/uxor/0.3.8/docs/APPLICATION-TESTING.md): Verify installation, exercise a user journey and record what passed in your Symfony application.
+- [Changelog](https://raw.githubusercontent.com/xormania/uxor/0.3.8/CHANGELOG.md): Release history, breaking changes and upgrade notes for every UXor version.
 
 ### Repository and agent references
 
@@ -111,6 +115,5 @@ The links below point at release `0.3.8`, the version this file was written for:
 
 ## Optional
 
-- [Changelog](https://raw.githubusercontent.com/xormania/uxor/0.3.8/CHANGELOG.md): what each version changes
 - [Security](https://raw.githubusercontent.com/xormania/uxor/0.3.8/SECURITY.md): reporting a vulnerability
 - [Contributing](https://raw.githubusercontent.com/xormania/uxor/0.3.8/CONTRIBUTING.md): developing the kit: project boundaries, conventions and checks

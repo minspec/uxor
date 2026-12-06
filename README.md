@@ -9,7 +9,8 @@
   <a href="https://xormania.github.io/uxor/"><strong>Docs &amp; Recipe Gallery</strong></a> ·
   <a href="https://xormania.github.io/uxor-demo-app/"><strong>Live Demo App</strong></a> ·
   <a href="INSTALL.md"><strong>Install Guide</strong></a> ·
-  <a href="https://xormania.github.io/uxor/guide/"><strong>Using Recipes</strong></a> ·
+  <a href="https://xormania.github.io/uxor/docs/"><strong>Docs &amp; Guide</strong></a> ·
+  <a href="https://xormania.github.io/uxor/changelog/"><strong>Changelog</strong></a> ·
   <a href="https://github.com/xormania/uxor/releases"><strong>Releases</strong></a>
 </p>
 

@@ -114,12 +114,15 @@ for (const group of groups) {
     }
     lines.push('');
 }
+const optionalDocs = [
+    ...(!guides.some((guide) => guide.file === 'CHANGELOG.md') ? [`- [Changelog](${raw}/CHANGELOG.md): what each version changes`] : []),
+    `- [Security](${raw}/SECURITY.md): reporting a vulnerability`,
+    `- [Contributing](${raw}/CONTRIBUTING.md): developing the kit: project boundaries, conventions and checks`,
+];
 lines.push(
     '## Optional',
     '',
-    `- [Changelog](${raw}/CHANGELOG.md): what each version changes`,
-    `- [Security](${raw}/SECURITY.md): reporting a vulnerability`,
-    `- [Contributing](${raw}/CONTRIBUTING.md): developing the kit: project boundaries, conventions and checks`,
+    ...optionalDocs,
     '',
 );
 const llms = released ?? lines.join('\n');

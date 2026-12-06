@@ -115,13 +115,26 @@ for (const colorScheme of ['light', 'dark'] as const) {
             const nav = page.getByRole('navigation', { name: 'Main' });
             for (const width of [320, 390]) {
                 await page.setViewportSize({ width, height: 844 });
-                for (const name of ['Install', 'Guide', 'Guides', 'Recipes', 'Demo app', 'GitHub']) {
+                for (const name of ['Install', 'Docs', 'Changelog']) {
                     const link = nav.getByRole('link', { name, exact: true });
                     await expect(link).toBeVisible();
                     const bounds = (await link.boundingBox())!;
                     expect(bounds.x).toBeGreaterThanOrEqual(0);
                     expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
                 }
+                const menuToggle = nav.locator('.nav-toggle');
+                await expect(menuToggle).toBeVisible();
+                await menuToggle.click();
+                await expect(menuToggle).toHaveAttribute('aria-expanded', 'true');
+                for (const name of ['Guides', 'Recipes', 'Demo app', 'GitHub']) {
+                    const link = nav.getByRole('link', { name, exact: true });
+                    await expect(link).toBeVisible();
+                    const bounds = (await link.boundingBox())!;
+                    expect(bounds.x).toBeGreaterThanOrEqual(0);
+                    expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+                }
+                await menuToggle.click();
+                await expect(menuToggle).toHaveAttribute('aria-expanded', 'false');
             }
             for (const path of ['', 'r/button/', 'r/data-table/']) {
                 await page.goto(path || './');
@@ -137,7 +150,7 @@ test('the public guide directory connects every registered guide to its portable
     const llms = await (await request.get('llms.txt')).text();
     await page.goto('./');
     const directory = page.locator('#guides');
-    expect(guideSlugs).toEqual(expect.arrayContaining(['install', 'guide', 'application-testing']));
+    expect(guideSlugs).toEqual(expect.arrayContaining(['install', 'docs', 'changelog', 'application-testing']));
     for (const [slug, { title }] of Object.entries(guides)) {
         await expect(directory.getByRole('link', { name: title, exact: true })).toHaveAttribute('href', `/uxor/${slug}/`);
         const markdown = await request.get(`${slug}.md`);
@@ -150,6 +163,10 @@ test('the public guide directory connects every registered guide to its portable
         expect(sitemap).toContain(`<loc>${publicSite}/${slug}/</loc>`);
         expect(llms.split(`(${publicSite}/${slug}.md)`)).toHaveLength(2);
     }
+    const legacyGuide = await request.get('guide/');
+    expect(legacyGuide.status()).toBe(200);
+    expect(await legacyGuide.text()).toContain(`href="${publicSite}/docs/"`);
+    expect((await request.get('guide.md')).status()).toBe(200);
 });
 
 test.describe('without JavaScript', () => {
@@ -164,7 +181,7 @@ test.describe('without JavaScript', () => {
         await expect(page.locator('main')).toBeFocused();
         const nav = page.getByRole('navigation', { name: 'Main' });
         for (const [name, path] of [
-            ['Install', '/uxor/install/'], ['Guide', '/uxor/guide/'], ['Guides', '/uxor/#guides'],
+            ['Install', '/uxor/install/'], ['Docs', '/uxor/docs/'], ['Changelog', '/uxor/changelog/'], ['Guides', '/uxor/#guides'],
         ]) {
             const link = nav.getByRole('link', { name, exact: true });
             await expect(link).toHaveAttribute('href', path);
@@ -181,7 +198,7 @@ test.describe('without JavaScript', () => {
     for (const width of [320, 1280]) {
         test(`a reader can use the chapter contents with the keyboard at ${width}px`, async ({ page }) => {
             await page.setViewportSize({ width, height: 800 });
-            await page.goto('guide/');
+            await page.goto('docs/');
             const toc = page.getByRole('navigation', { name: 'On this page' });
             await expect(toc).toBeVisible();
             if (width === 320) {
@@ -262,8 +279,17 @@ test.describe('recipe README links without JavaScript', () => {
 test('the site publishes SEO and AEO discovery files with streamlined assets', async ({ page, request }) => {
     await page.goto('./');
     await expect(page.locator('head link[rel="stylesheet"]')).toHaveCount(1);
-    await expect(page.locator('head script[src][defer]')).toHaveCount(1);
+    await expect(page.locator('head script[type="module"][src]')).toHaveCount(1);
     await expect(page.locator('head link[rel="preload"][as="image"][type="image/webp"]')).toHaveCount(1);
+    await expect(page.locator('img[alt=""]')).toHaveCount(0);
+
+    // Progressive recipe catalog search and code copy buttons work cleanly for human visitors
+    await page.fill('#recipe-filter-input', 'forgot-password');
+    await expect(page.locator('#recipes .card:not([hidden])')).toHaveCount(1);
+    await expect(page.locator('#recipes .card:not([hidden]) .recipe-link')).toHaveText('forgot-password');
+    await page.fill('#recipe-filter-input', '');
+    await expect(page.locator('#recipes .card:not([hidden])')).toHaveCount(recipes.length);
+    await expect(page.locator('#install .copy-btn')).toHaveText('Copy');
 
     const jsonLd = await page.locator('head script[type="application/ld+json"]').textContent();
     const parsed = JSON.parse(jsonLd ?? '{}');
@@ -283,5 +309,12 @@ test('the site publishes SEO and AEO discovery files with streamlined assets', a
     const catalogResponse = await request.get('recipes.json');
     expect(catalogResponse.status()).toBe(200);
     const catalog = await catalogResponse.json();
+    expect(catalog.entryPoints).toEqual({
+        home: 'https://xormania.github.io/uxor/',
+        install: 'https://xormania.github.io/uxor/install/',
+        docs: 'https://xormania.github.io/uxor/docs/',
+        changelog: 'https://xormania.github.io/uxor/changelog/',
+        llms: 'https://xormania.github.io/uxor/llms.txt',
+    });
     expect(catalog.recipes.map((r: { name: string }) => r.name).sort()).toEqual(recipes);
 });

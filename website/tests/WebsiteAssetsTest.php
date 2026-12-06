@@ -32,7 +32,7 @@ final class WebsiteAssetsTest extends TestCase
         self::assertStringNotContainsString(';}', $minified);
     }
 
-    public function testMinifyJsRemovesCommentsAndBlankLinesWhilePreservingUrlsInStrings(): void
+    public function testMinifyJsRemovesCommentsAndCollapsesWhitespaceWhilePreservingStrings(): void
     {
         $input = <<<'JS'
             // Leading comment
@@ -43,7 +43,7 @@ final class WebsiteAssetsTest extends TestCase
             JS;
 
         $minified = WebsiteAssets::minifyJs($input);
-        self::assertSame("const url = 'https://example.com/path';\nconst ok = true;\n", $minified);
+        self::assertSame("const url='https://example.com/path';const ok=true;\n", $minified);
     }
 
     public function testPublishHashesPageAssetsRewritesCssUrlsAndKeepsOgImageStable(): void
