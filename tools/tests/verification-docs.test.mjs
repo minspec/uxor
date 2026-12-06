@@ -6,6 +6,12 @@ import { join, posix } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { parseTarEntries } from '../check-kit-archive.mjs';
+import {
+    COMPANION_POLICY,
+    companionDocsPolicyProblems,
+    loadTrackedMarkdown,
+    validateCompanionLiveState,
+} from '../check-companions.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -19,96 +25,6 @@ function movingRefViolations(files) {
         }
     }
     return violations;
-}
-
-const COMPANION_POLICY = [
-    {
-        packageName: 'xormania/uxor',
-        sourceUrl: 'https://github.com/xormania/uxor-companion',
-        packagistUrl: 'https://packagist.org/packages/xormania/uxor',
-        securityUrl: 'https://github.com/xormania/uxor-companion/security/advisories/new',
-        provenanceFields: [/resources\/uxor\/index\.json/, /\b0\.3\.\d+\b/, /\b[0-9a-f]{40}\b/, /inputs_sha256/],
-    },
-    {
-        packageName: 'xormania/symfony-dev',
-        sourceUrl: 'https://github.com/xormania/symfony-dev',
-        packagistUrl: 'https://packagist.org/packages/xormania/symfony-dev',
-        securityUrl: 'https://github.com/xormania/symfony-dev/security/advisories/new',
-        provenanceFields: [/auto-setup:\s*false/, /--trust-project-code/],
-    },
-];
-
-function extractMarkdownTargets(markdown) {
-    const urls = new Set();
-    const relativeTargets = new Set();
-    for (const [, angle, bare] of markdown.matchAll(/\[[^\]\n]+\]\(\s*(?:<([^>\n]+)>|([^\s)]+))\s*\)/g)) {
-        const raw = (angle ?? bare).trim();
-        if (/^https?:\/\//i.test(raw)) {
-            try {
-                urls.add(new URL(raw).href);
-            } catch {
-                // Ignore malformed URLs; they cannot satisfy exact URL policy checks.
-            }
-        } else {
-            relativeTargets.add(raw);
-        }
-    }
-    for (const [, autolink] of markdown.matchAll(/<(https?:\/\/[^>\s]+)>/g)) {
-        try {
-            urls.add(new URL(autolink).href);
-        } catch {
-            // Ignore malformed autolinks.
-        }
-    }
-    return { urls, relativeTargets };
-}
-
-function companionDocsPolicyProblems(docsByPath) {
-    const problems = [];
-    const install = docsByPath.get('INSTALL.md') ?? '';
-    const security = docsByPath.get('SECURITY.md') ?? '';
-    const installUrls = extractMarkdownTargets(install).urls;
-    const securityUrls = extractMarkdownTargets(security).urls;
-
-    for (const entry of COMPANION_POLICY) {
-        for (const [label, value] of [
-            ['canonical source', entry.sourceUrl],
-            ['Packagist registry', entry.packagistUrl],
-            ['private security disclosure', entry.securityUrl],
-        ]) {
-            if (!installUrls.has(value)) {
-                problems.push(`INSTALL.md missing ${entry.packageName} ${label}: ${value}`);
-            }
-            if (!securityUrls.has(value)) {
-                problems.push(`SECURITY.md missing ${entry.packageName} ${label}: ${value}`);
-            }
-        }
-        if (!/PHP\s*8\.4/i.test(install) || !/Symfony\s*7\.4/i.test(install)) {
-            problems.push(`INSTALL.md missing tested compatibility for ${entry.packageName}`);
-        }
-        for (const pattern of entry.provenanceFields) {
-            if (!pattern.test(install)) {
-                problems.push(`INSTALL.md missing ${entry.packageName} provenance/trust field matching ${pattern}`);
-            }
-        }
-    }
-
-    for (const [path, text] of docsByPath) {
-        if (/\b(?:version-matched|shared[- ]version)\b/i.test(text)) {
-            problems.push(`${path} must not claim shared/version-matched companion versioning`);
-        }
-        const advertisesCompanion = /\b(?:xormania\/symfony-dev|composer\s+require\b[^\n]*xormania\/uxor|vendor\/bin\/(?:uxor|symfony-dev))\b/.test(text);
-        if (advertisesCompanion && path !== 'INSTALL.md' && path !== 'SECURITY.md') {
-            const { urls, relativeTargets } = extractMarkdownTargets(text);
-            const linksHandoff = [...relativeTargets].some((target) => target.endsWith('INSTALL.md#optional-companion-packages') || target.endsWith('SECURITY.md#companion-packages'))
-                || COMPANION_POLICY.every((entry) => urls.has(entry.securityUrl));
-            if (!linksHandoff) {
-                problems.push(`${path} advertises executable companion tooling without linking its trust/security handoff`);
-            }
-        }
-    }
-
-    return problems;
 }
 
 test('the test inventory diagnoses a missing cited tool script', (t) => {
@@ -232,30 +148,99 @@ test('shipped kit archive markdown contains no moving-ref links to main, dev or 
     }
 });
 
-test('companion-tooling docs declare canonical source, Packagist registry, private security route and provenance', () => {
-    const trackedDocs = [
-        'README.md',
-        'INSTALL.md',
-        'FOR-AGENTS.md',
-        'SECURITY.md',
-        'CONTRIBUTING.md',
-        'docs/APPLICATION-TESTING.md',
-        'docs/TESTING.md',
-    ];
-    const docsByPath = new Map(trackedDocs.map((path) => [path, readFileSync(join(root, path), 'utf8')]));
+test('companion-tooling docs structurally bind per-companion identity, security disclosure, provenance and reject retired identities across all tracked Markdown', () => {
+    const docsByPath = loadTrackedMarkdown(root);
+    assert.ok(docsByPath.has('AGENTS.md'), 'tracked Markdown scan includes AGENTS.md');
+    assert.ok(docsByPath.has('INSTALL.md'), 'tracked Markdown scan includes INSTALL.md');
+    assert.ok(docsByPath.has('SECURITY.md'), 'tracked Markdown scan includes SECURITY.md');
     assert.deepEqual(companionDocsPolicyProblems(docsByPath), []);
 
-    // Mutation cases: missing source, Packagist, security disclosure, provenance, handoff link, or stale version-matched claim.
+    // Mutation cases: per-row/entry binding, cross-row swap, legacy/mixed identity, unlinked AGENTS.md, and stale version-matched claim.
     const mutate = (path, transform) => {
         const copy = new Map(docsByPath);
         copy.set(path, transform(copy.get(path)));
         return companionDocsPolicyProblems(copy).join('\n');
     };
-    assert.match(mutate('INSTALL.md', (s) => s.replaceAll('https://github.com/xormania/uxor-companion', 'https://example.invalid')), /canonical source/);
-    assert.match(mutate('INSTALL.md', (s) => s.replaceAll('https://packagist.org/packages/xormania/symfony-dev', 'https://example.invalid')), /Packagist registry/);
-    assert.match(mutate('SECURITY.md', (s) => s.replaceAll('https://github.com/xormania/uxor-companion/security/advisories/new', 'https://example.invalid')), /private security disclosure/);
-    assert.match(mutate('SECURITY.md', (s) => s.replaceAll('https://github.com/xormania/uxor-companion/security/advisories/new', 'https://evil.example/?next=https://github.com/xormania/uxor-companion/security/advisories/new')), /private security disclosure/);
+    assert.match(mutate('INSTALL.md', (s) => s.replaceAll('https://github.com/xormania/uxor-companion', 'https://example.invalid')), /row for xormania\/uxor missing canonical source/);
+    assert.match(mutate('INSTALL.md', (s) => s.replaceAll('https://packagist.org/packages/xormania/php-xor', 'https://example.invalid')), /row for xormania\/php-xor missing Packagist registry/);
+    assert.match(
+        mutate('INSTALL.md', (s) => s
+            .replace('https://github.com/xormania/uxor-companion/security/advisories/new', '__SWAP__')
+            .replace('https://github.com/xormania/php-xor/security/advisories/new', 'https://github.com/xormania/uxor-companion/security/advisories/new')
+            .replace('__SWAP__', 'https://github.com/xormania/php-xor/security/advisories/new')),
+        /row for xormania\/uxor missing private security disclosure/,
+        'swapping URLs across companion rows must fail structural per-row verification',
+    );
+    assert.match(mutate('SECURITY.md', (s) => s.replaceAll('https://github.com/xormania/uxor-companion/security/advisories/new', 'https://example.invalid')), /entry for xormania\/uxor missing private security disclosure/);
+    assert.match(mutate('SECURITY.md', (s) => s.replaceAll('https://github.com/xormania/uxor-companion/security/advisories/new', 'https://evil.example/?next=https://github.com/xormania/uxor-companion/security/advisories/new')), /entry for xormania\/uxor missing private security disclosure/);
     assert.match(mutate('INSTALL.md', (s) => s.replaceAll('inputs_sha256', 'omitted')), /provenance/);
     assert.match(mutate('README.md', (s) => `${s}\nUse the version-matched bundled references.\n`), /version-matched/);
-    assert.match(mutate('docs/TESTING.md', () => 'Install `xormania/symfony-dev` to run browser diagnostics.\n'), /without linking its trust\/security handoff/);
+    assert.match(mutate('docs/TESTING.md', () => 'Install `xormania/php-xor` to run browser diagnostics.\n'), /without linking its trust\/security handoff/);
+    assert.match(mutate('AGENTS.md', () => 'Install `xormania/php-xor` for Mago.\n'), /AGENTS\.md advertises executable companion tooling without linking/);
+    assert.match(mutate('AGENTS.md', (s) => `${s}\nRun \`vendor/bin/symfony-dev-browser\` to debug.\n`), /retired companion identity/);
+    assert.match(mutate('docs/APPLICATION-TESTING.md', (s) => `${s}\nConfigure \`extra.symfony-dev\`.\n`), /retired companion identity/);
+    // Narrow migration-history exception applies only to non-instructional historical docs with explicit framing.
+    assert.equal(
+        mutate('CHANGELOG.md', (s) => `${s}\n- Note: \`xormania/php-xor\` was formerly named \`xormania/symfony-dev\`.\n`),
+        '',
+    );
+    assert.match(
+        mutate('CHANGELOG.md', (s) => `${s}\n- Run \`vendor/bin/symfony-dev setup\`.\n`),
+        /retired companion identity/,
+    );
+});
+
+test('static companion live-readiness validator catches composer.json drift, unmerged commits, missing Packagist records, and disabled private reporting', () => {
+    const phpXor = COMPANION_POLICY.find((entry) => entry.packageName === 'xormania/php-xor');
+    const uxor = COMPANION_POLICY.find((entry) => entry.packageName === 'xormania/uxor');
+    assert.ok(phpXor && uxor);
+
+    const validPhpXor = {
+        composerJson: {
+            name: 'xormania/php-xor',
+            type: 'composer-plugin',
+            bin: ['bin/php-xor', 'bin/php-xor-mago', 'bin/php-xor-browser'],
+            extra: { class: 'Xormania\\PhpXor\\Composer\\Plugin' },
+            support: { source: 'https://github.com/xormania/php-xor' },
+        },
+        defaultBranchCompare: { status: 'ahead' },
+        packagistJson: { package: { name: 'xormania/php-xor', repository: 'https://github.com/xormania/php-xor.git', abandoned: false } },
+        privateReportingJson: { enabled: true },
+    };
+    assert.deepEqual(validateCompanionLiveState(phpXor, validPhpXor), []);
+
+    assert.match(
+        validateCompanionLiveState(phpXor, {
+            ...validPhpXor,
+            composerJson: { ...validPhpXor.composerJson, name: 'xormania/symfony-dev', bin: ['bin/symfony-dev'] },
+        }).join('\n'),
+        /pinned composer\.json name is "xormania\/symfony-dev"/,
+    );
+    assert.match(
+        validateCompanionLiveState(phpXor, { ...validPhpXor, defaultBranchCompare: { status: 'diverged' } }).join('\n'),
+        /is not on main/,
+    );
+    assert.match(
+        validateCompanionLiveState(phpXor, { ...validPhpXor, packagistJson: null }).join('\n'),
+        /Packagist package metadata unavailable/,
+    );
+    assert.match(
+        validateCompanionLiveState(phpXor, { ...validPhpXor, privateReportingJson: { enabled: false } }).join('\n'),
+        /private vulnerability reporting is not enabled/,
+    );
+    assert.match(
+        validateCompanionLiveState(uxor, {
+            composerJson: {
+                name: 'xormania/uxor',
+                type: 'library',
+                bin: ['bin/uxor'],
+                support: { source: 'https://github.com/xormania/uxor-companion' },
+                suggest: { 'xormania/symfony-dev': 'stale' },
+            },
+            defaultBranchCompare: { status: 'identical' },
+            packagistJson: { package: { name: 'xormania/uxor', repository: 'https://github.com/xormania/uxor-companion' } },
+            privateReportingJson: { enabled: true },
+        }).join('\n'),
+        /still references retired xormania\/symfony-dev/,
+    );
 });

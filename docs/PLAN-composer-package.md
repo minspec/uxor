@@ -6,7 +6,7 @@ recipes: none
 # Plan: the Composer package `xormania/uxor`
 
 _Superseded: the monorepo layout recorded in this plan was later split into standalone repositories
-(`xormania/uxor` companion and `xormania/symfony-dev`) so this repository ships only the Symfony UX Toolkit kit._
+(`xormania/uxor` companion and `xormania/php-xor`) so this repository ships only the Symfony UX Toolkit kit._
 
 This historical plan records the earlier monorepo package design. [Deferred work](#deferred-and-why) records the
 decisions considered at the time.

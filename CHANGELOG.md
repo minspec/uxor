@@ -14,7 +14,7 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 
 ### Changed
 
-- Split the Composer companion package (`xormania/uxor`) and generic Symfony developer tooling (`xormania/symfony-dev`)
+- Split the Composer companion package (`xormania/uxor`) and generic Symfony developer tooling (`xormania/php-xor`)
   out of this repository into standalone repositories so `xormania/uxor` ships only the Symfony UX Toolkit kit,
   linting natively on `git archive HEAD` with zero Composer or provider coupling.
 - Updated `README.md`, `website/assets/og-image.jpg`, contributor skills, and repository testing documentation to
@@ -25,7 +25,7 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 - Pin shipped `README.md` and `INSTALL.md` operational and security documentation links to immutable release refs (and
   in-archive relative targets for trusted-input guidance), enforce a fail-closed kit release archive allowlist in CI
   (`tools/check-kit-archive.mjs`), and document canonical source, Packagist registry, private security disclosure, and
-  reference provenance for the independent `xormania/uxor` and `xormania/symfony-dev` companion packages.
+  reference provenance for the independent `xormania/uxor` and `xormania/php-xor` companion packages.
 
 ## [0.3.7]
 

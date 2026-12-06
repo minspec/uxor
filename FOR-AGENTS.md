@@ -68,9 +68,9 @@ The independently released [`xormania/uxor`](https://github.com/xormania/uxor-co
 skills (`uxor-setup`, `uxor-build`, `uxor-verify`), Mate tools (`uxor_catalog`, `uxor_component`, `uxor_reference`,
 `uxor_inspect`, `uxor_doctor`, …) and `vendor/bin/uxor` to search recipes, read their bundled READMEs and check
 project wiring. For generic Symfony development tooling (Mago/Serena static analysis and headless browser
-diagnostics), see the independently released [`xormania/symfony-dev`](https://github.com/xormania/symfony-dev)
-Composer plugin ([Packagist](https://packagist.org/packages/xormania/symfony-dev),
-[security advisories](https://github.com/xormania/symfony-dev/security/advisories/new)). Review compatibility,
+diagnostics), see the independently released [`xormania/php-xor`](https://github.com/xormania/php-xor)
+Composer plugin ([Packagist](https://packagist.org/packages/xormania/php-xor),
+[security advisories](https://github.com/xormania/php-xor/security/advisories/new)). Review compatibility,
 execution boundaries, and bundled reference provenance in
 [Optional companion packages](INSTALL.md#optional-companion-packages).
 Recipe installation always uses Symfony UX Toolkit's `ux:install`.

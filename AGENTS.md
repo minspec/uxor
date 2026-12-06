@@ -17,8 +17,8 @@ you are working on. UXor's contribution and publication policies do not govern a
 ## Scope and architecture
 
 - Recipe sources live at the repository root. The optional companion Composer packages (`xormania/uxor` and
-  `xormania/symfony-dev`) live in their own repositories; this repository ships only the Toolkit kit, its static
-  documentation website, and its test host.
+  `xormania/php-xor`; see [Optional companion packages](INSTALL.md#optional-companion-packages)) live in their own
+  repositories; this repository ships only the Toolkit kit, its static documentation website, and its test host.
 - The project documentation website lives in `website/`. It renders the kit guides from their release
   sources. The Symfony host in `demo/` is the Toolkit's test host: it serves the Toolkit fixtures at `/lab`,
   `/forms`, and `/preview`, with the layout fixture under `/lab/layouts`. Pages publishes the static website and
