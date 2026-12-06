@@ -63,10 +63,9 @@ local, ignored settings rather than tracked project guidance. The ignore rules c
 | `tools/readme-versions.mjs`, `tools/readme-pairing.mjs` | no | each recipe README renders its manifest's dependencies (`::: installation`) and writes no version table, and changes with the recipe's code unless a commit waives it (*Docs*) |
 | `tools/icon-lint.mjs` | no | every icon in the recipes' templates and the markdown is a `flowbite:` name written in full (*Docs*) |
 | `tools/ci/playwright-summary.mjs` | no | reads a CI shard's Playwright report: the job summary, annotations, `failed-attempts.json` and `durations.json` ([`docs/TESTING.md`](docs/TESTING.md), *Reading CI results*) |
-| `tools/ci/jev-diagnosis.mjs`, `tools/ci/jev-ci.json`, `tools/ci/junit-attempts.mjs`, `tools/ci/step-attempts.mjs`, `.github/actions/jev-diagnosis/` | no | the advisory Jev diagnosis of each failed attempt in `failed-attempts.json`, and its policy; `junit-attempts.mjs` writes that file from a JUnit report (*Kit PHP*'s PHPUnit, *Tool tests*' Node), `step-attempts.mjs` from a failed step's captured log; the composite action is the one Jev step every job calls, collecting without the key, and `.github/workflows/jev.yml` the one job that diagnoses with it ([`docs/TESTING.md`](docs/TESTING.md), *Jev diagnosis*) |
-| `tools/ci/ci-metrics.mjs` | no | CI's own numbers for later optimizations, report only: each browser shard's build cache and setup times (`job-metrics.json`), and in the *CI metrics* job the run's shard balance, setup and test time per shard, slowest tests and files, retried tests and every job's step times (`ci-metrics.json`) ([`docs/TESTING.md`](docs/TESTING.md), *CI metrics*) |
+| `tools/ci/plan-lanes.mjs` | no | plans CI's fresh lanes and browser matrix and evaluates *CI result*: enforces unconditional fresh runs on `release/*`, `main`, and pull requests targeting `main` with zero artifact-marker reuse ([`docs/TESTING.md`](docs/TESTING.md), *Fresh release verification*) |
 | `tools/ci/wait-for-job.mjs` | no | waits, bounded, for another job of the same run, found by its name through GitHub's API, and goes on only when it succeeded, in this attempt or in an earlier one this attempt did not re-run; it backs off (3 s to 15 s), stops after 60 requests and waits out a rate limit's reset rather than polling: the browser shards' wait for *Importmap packages* |
-| `tools/ci/background.mjs` | no | starts a command in the background of a CI job and waits for it in a later step, bounded, failing with the command's own error: the browser jobs' Playwright image pull ([`docs/TESTING.md`](docs/TESTING.md), *CI metrics*) |
+| `tools/ci/background.mjs` | no | starts a command in the background of a CI job and waits for it in a later step, bounded, failing with the command's own error: the browser jobs' Playwright image pull ([`docs/TESTING.md`](docs/TESTING.md), *Build cache*) |
 | `.agents/skills/contributing-*/`, `.claude/skills/` | no | the contributor skills, one procedure each that links into this guide, and Claude Code's links to them |
 | `tools/ci/shard-plan.mjs`, `tests/shard-timings.json` | no | splits each browser's CI shards by recorded test time (`--test-list`), checks that the shards hold every test once, falls back to `--shard` without usable timings, and refreshes the timings from a run ([`docs/TESTING.md`](docs/TESTING.md), *Shard balance*) |
 | `tools/ci/release-timings.mjs` | no | the release checks' timings against `tests/perf/baseline.json`, report only, and a new baseline from a run ([`docs/TESTING.md`](docs/TESTING.md), *Release checks*) |
@@ -78,7 +77,7 @@ local, ignored settings rather than tracked project guidance. The ignore rules c
 | `tools/security-policy.mjs`, `tools/security-sinks.json` | no | the repository trust gate: immutable Actions, read-only workflow defaults, reviewed executable rendering sinks, no tracked generated output, current release support and protected agent instructions ([`docs/AGENT-ASSURANCE.md`](docs/AGENT-ASSURANCE.md)) |
 | `tools/phpstan.neon` | no | PHPStan's level and extensions (Symfony, PHPUnit) for the recipes' PHP and the demo's tables and tests |
 | `mago.toml` | no | optional local Mago configuration for recipe and demo PHP |
-| `tools/tests/` | no | the cases of `tools/ci-changes.sh`, `tools/ci/lane-evidence.mjs`, `tools/ci/playwright-summary.mjs`, `tools/ci/ci-metrics.mjs`, `tools/ci/shard-plan.mjs`, `tools/ci/background.mjs`, `tools/ci/wait-for-job.mjs`, `tools/ci/jev-diagnosis.mjs`, `tools/ci/junit-attempts.mjs`, `tools/ci/step-attempts.mjs`, `tools/ci/release-timings.mjs`, `tools/ci/release-evidence.mjs`, `tools/prepare-tests.mjs`, `tools/icon-lint.mjs`, `tools/readme-versions.mjs`, `tools/readme-pairing.mjs`, `tools/recipe-imports.mjs` and `tools/js-duplication.mjs` (both also on the kit itself), `tools/security-policy.mjs`, `tools/check-github-mentions.mjs` and `tools/release-plan.sh`; `release.yml`'s check and release jobs, with `gh`, `git push` and the install check stubbed; that every workflow reads only build caches some build writes; `sync-demo` parity with `ux:install`; install of the kit on a fresh Symfony skeleton (exported kit, Symfony 7.4) and in a fresh Symfony Docker project (GitHub's archive, Symfony 8.1) |
+| `tools/tests/` | no | the cases of `tools/ci-changes.sh`, `tools/ci/plan-lanes.mjs`, `tools/ci/playwright-summary.mjs`, `tools/ci/shard-plan.mjs`, `tools/ci/background.mjs`, `tools/ci/wait-for-job.mjs`, `tools/ci/release-timings.mjs`, `tools/ci/release-evidence.mjs`, `tools/prepare-tests.mjs`, `tools/icon-lint.mjs`, `tools/readme-versions.mjs`, `tools/readme-pairing.mjs`, `tools/recipe-imports.mjs` and `tools/js-duplication.mjs` (both also on the kit itself), `tools/security-policy.mjs`, `tools/check-github-mentions.mjs` and `tools/release-plan.sh`; `release.yml`'s check and release jobs, with `gh`, `git push` and the install check stubbed; that every workflow reads only build caches some build writes; `sync-demo` parity with `ux:install`; install of the kit on a fresh Symfony skeleton (exported kit, Symfony 7.4) and in a fresh Symfony Docker project (GitHub's archive, Symfony 8.1) |
 | `tests/e2e/`, `playwright.config.ts`, `<recipe>/tests/` | no | Playwright tests against the demo; screenshot baselines |
 | `tests/perf/baseline.json` | no | the release checks' timing baseline: per step and metric, the median and spread, with the commit and date ([`docs/TESTING.md`](docs/TESTING.md), *Release checks*) |
 | `tools/build-static.sh` | no | builds the documentation website and the static recipe previews, separately in CI and together for Pages (*Releases*) |
@@ -272,7 +271,7 @@ node tools/readme-pairing.mjs [--base <ref>]        # each recipe whose code you
 node tools/recipe-imports.mjs                       # every relative import in a recipe's JS names a file the recipe or its dependencies.recipe install (a shared module: floating, navigation, turbo)
 node tools/js-duplication.mjs                       # the recipes' JS copies no run of 40 tokens beyond the budget it lists, and declares no name a shared module exports (see Shared code)
 node tools/security-policy.mjs                      # immutable Actions and read-only defaults; reviewed executable sinks; no generated output; current support and protected agent rules
-node --test tools/tests/*.test.mjs                  # the cases of the CI tools (tools/ci/: results summary, CI metrics, shard plan, Jev diagnosis, JUnit and step attempts), of tools/prepare-tests.mjs, of tools/icon-lint.mjs, of the README checks, of tools/recipe-imports.mjs and of tools/js-duplication.mjs, which also run them on the kit, and the repository security policy
+node --test tools/tests/*.test.mjs                  # the cases of the CI tools (tools/ci/: lane planner, results summary, shard plan), of tools/prepare-tests.mjs, of tools/icon-lint.mjs, of the README checks, of tools/recipe-imports.mjs and of tools/js-duplication.mjs, which also run them on the kit, and the repository security policy
 tools/tests/sync-demo.sh                            # tools/sync-demo copies what ux:install copies, on a test kit (needs demo/vendor)
 find ./*/src -name '*.php' -not -path './demo/*' -not -path './tools/*' -print0 | xargs -0 -n1 php -l   # the syntax of the recipes' PHP
 (cd demo && CREATE_SNAPSHOTS=false bin/phpunit)                            # the PHP tests (demo/tests/): the data tables' limits, Live and Twig components, snapshots, profiler counts
@@ -321,21 +320,8 @@ the CDN), and shared as the `importmap-packages` artifact with the active browse
 each shard checks that its install left the packages as downloaded. The shards do not queue behind that job: they
 start beside it and wait for it by name just before they need its artifact ([`tools/ci/wait-for-job.mjs`](tools/ci/wait-for-job.mjs)),
 and fail naming it when it did not succeed. The *Fresh install* jobs still download for themselves: that is part of
-what they check.
-A shard with a failed or flaky test then asks Jev (TypeSafe) for a likely cause of each failed attempt, at most 10 per
-shard: a warning per attempt and the `jev-run-<source run>-<source attempt>` artifact, kept 30 days. It is advisory: it cannot
-fail the job, and the attempt's sanitized error and server log excerpts are sent to TypeSafe. Every other job that can
-fail does the same on a failure: *Kit PHP* (each failed PHPUnit test), *Tool tests* (each failed case, from Node's
-JUnit report), and, from the failed step's captured log, *Lint kit*, *Importmap packages*, *Static site*, *Runtime export*, both *Fresh
-install* jobs, *Contrast*, *Workflows*, *Changes*, the monthly PHP job, both audits, *Mentions*, the
-release's install check, tag and release, and the gallery's build (collected by `pages.yml`'s own *Jev diagnosis* job from the build's log, since the build job checks out a release and runs no local action). The
-failed job collects its attempts with one composite action, [`.github/actions/jev-diagnosis`](.github/actions/jev-diagnosis/action.yml),
-without the key; the independent *Jev diagnosis* workflow ([`.github/workflows/jev.yml`](.github/workflows/jev.yml))
-consumes that source run and attempt's artifacts after completion. GitHub loads its YAML from the default branch;
-it runs the trusted branch's `tools/ci`, and producers never receive or forward the key. Diagnostics and assessments
-appear in that separate run, as `jev-run-<source run>-<source attempt>`. It becomes active when the consumer reaches
-the default branch through a release. See *Jev diagnosis* in the same section for rollout and the environment setting
-needed to protect a repository secret from a malicious branch writer.
+what they check. Every release (`release/* -> main` and `main`) verifies the full product fresh with no artifact-marker
+reuse or prior-run pass borrowing.
 
 - `smoke` checks Toolkit behavior, including forms, Turbo and Live Component labs, the layout fixture's layouts and
   block flows (`/lab/layouts`), hostile props, CSP and interaction counts. Its Chromium accessibility scans cover forms, labs and actual light and dark recipe
@@ -484,9 +470,9 @@ are on the default branch.
   Coordinate required check renames with the maintainer and the target branch rulesets. Reserve *CI result* for
   the required full verdict. Use distinct names for partial and skipped verdicts so they cannot satisfy that check.
 - **A CI lane's name**, an output of `tools/ci-changes.sh`, is read by that classifier and its cases
-  (`tools/tests/ci-changes.sh`), by `LANES` in `tools/ci/lane-evidence.mjs` and by the jobs in
-  `.github/workflows/ci.yml`. A browser lane's names are read further: its job names by `tools/ci/ci-metrics.mjs`,
-  its test keys by `tools/monthly/trends.mjs`, and its Playwright projects by `.github/workflows/monthly.yml`. Add,
+  (`tools/tests/ci-changes.sh`), by `LANES` in `tools/ci/plan-lanes.mjs` and by the jobs in
+  `.github/workflows/ci.yml`. A browser lane's names are read further: its test keys by `tools/monthly/trends.mjs`,
+  and its Playwright projects by `.github/workflows/monthly.yml`. Add,
   rename or remove a lane in all of them, with their tests, in one change.
 
 ## Adding a recipe

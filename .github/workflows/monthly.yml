@@ -82,7 +82,7 @@ jobs:
         needs: eligible
         if: needs.eligible.outputs.run == 'true'
         runs-on: ubuntu-24.04
-        timeout-minutes: 48 # 45 for the job, plus 3 for the advisory collector and its upload
+        timeout-minutes: 45
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -101,34 +101,24 @@ jobs:
 
             - name: The report tools' own cases
               id: report-cases
-              run: |
-                  set -o pipefail
-                  node --test 'tools/monthly/*.test.mjs' 2>&1 | tee "$RUNNER_TEMP/jev-report-cases.log"
+              run: node --test 'tools/monthly/*.test.mjs'
 
             # without a driver PHPUnit writes no coverage and Infection cannot run: say so here, before anything else
             - name: PCOV is loaded
               id: pcov
               run: |
-                  set -o pipefail
-                  {
-                      php -r 'exit(extension_loaded("pcov") ? 0 : 1);' || { echo "::error::PCOV is not loaded: no PHP coverage can be measured"; exit 1; }
-                      php --ri pcov
-                  } 2>&1 | tee "$RUNNER_TEMP/jev-pcov.log"
+                  php -r 'exit(extension_loaded("pcov") ? 0 : 1);' || { echo "::error::PCOV is not loaded: no PHP coverage can be measured"; exit 1; }
+                  php --ri pcov
 
             - name: Install the demo
               id: install
               run: |
-                  set -o pipefail
-                  {
-                      php tools/sync-demo
-                      (cd demo && composer install --no-interaction --no-progress && bin/console app:build-styles)
-                  } 2>&1 | tee "$RUNNER_TEMP/jev-install.log"
+                  php tools/sync-demo
+                  (cd demo && composer install --no-interaction --no-progress && bin/console app:build-styles)
 
             - name: Coverage scope (the recipes' src/)
               id: scope
-              run: |
-                  set -o pipefail
-                  php tools/monthly/php-scope.php coverage/php 2>&1 | tee "$RUNNER_TEMP/jev-scope.log"
+              run: php tools/monthly/php-scope.php coverage/php
 
             # PCOV watches pcov.directory only, by default the working directory's src/ (demo/src): the recipes' src/
             # are next to demo/, so it watches the whole checkout, minus the dependencies and caches
@@ -138,30 +128,22 @@ jobs:
               env:
                   CREATE_SNAPSHOTS: 'false'
               run: |
-                  set -o pipefail
-                  {
-                      php -d pcov.directory="$GITHUB_WORKSPACE" -d 'pcov.exclude=~/(vendor|var|node_modules)/~' bin/phpunit \
-                          --configuration ../coverage/php/phpunit.xml --coverage-clover ../coverage/php/clover.xml --coverage-html ../coverage/php/html
-                  } 2>&1 | tee "$RUNNER_TEMP/jev-phpunit.log"
+                  php -d pcov.directory="$GITHUB_WORKSPACE" -d 'pcov.exclude=~/(vendor|var|node_modules)/~' bin/phpunit \
+                      --configuration ../coverage/php/phpunit.xml --coverage-clover ../coverage/php/clover.xml --coverage-html ../coverage/php/html
 
             - name: PHP coverage report
               id: coverage-report
               env:
                   COVERAGE_DRIVER: pcov
-              run: |
-                  set -o pipefail
-                  node tools/monthly/php-coverage.mjs --out coverage/php coverage/php/clover.xml 2>&1 | tee "$RUNNER_TEMP/jev-coverage-report.log"
+              run: node tools/monthly/php-coverage.mjs --out coverage/php coverage/php/clover.xml
 
             # the PHAR, pinned by version and SHA-256: nothing is added to the demo's dependencies
             - name: Install Infection
               id: install-infection
               working-directory: ${{ runner.temp }}
               run: |
-                  set -o pipefail
-                  {
-                      curl -fsSLo infection.phar "https://github.com/infection/infection/releases/download/${INFECTION_VERSION}/infection.phar"
-                      printf '%s  %s\n' "$INFECTION_SHA256" infection.phar | sha256sum --check --strict
-                  } 2>&1 | tee "$RUNNER_TEMP/jev-install-infection.log"
+                  curl -fsSLo infection.phar "https://github.com/infection/infection/releases/download/${INFECTION_VERSION}/infection.phar"
+                  printf '%s  %s\n' "$INFECTION_SHA256" infection.phar | sha256sum --check --strict
 
             # A mutant gets 30 seconds (php-scope.php's --timeout); the run as a whole is bounded by the step. Its exit
             # status fails the step only when it cannot run (the initial tests fail, a bad configuration): there is no
@@ -173,28 +155,12 @@ jobs:
               env:
                   CREATE_SNAPSHOTS: 'false'
               run: |
-                  set -o pipefail
-                  {
-                      php "$RUNNER_TEMP/infection.phar" --configuration=../coverage/php/infection.json5 --threads=max --no-progress --no-interaction \
-                          --initial-tests-php-options="-d pcov.directory=$GITHUB_WORKSPACE -d pcov.exclude=~/(vendor|var|node_modules)/~"
-                  } 2>&1 | tee "$RUNNER_TEMP/jev-infection.log"
+                  php "$RUNNER_TEMP/infection.phar" --configuration=../coverage/php/infection.json5 --threads=max --no-progress --no-interaction \
+                      --initial-tests-php-options="-d pcov.directory=$GITHUB_WORKSPACE -d pcov.exclude=~/(vendor|var|node_modules)/~"
 
             - name: Mutation testing report
               id: mutation-report
-              run: |
-                  set -o pipefail
-                  node tools/monthly/infection.mjs --out coverage/php coverage/php/infection/infection.json 2>&1 | tee "$RUNNER_TEMP/jev-mutation-report.log"
-
-            # Advisory diagnosis of the step that failed (.github/actions/jev-diagnosis): never the job's verdict
-            - name: Jev diagnosis (advisory)
-              if: failure()
-              continue-on-error: true
-              timeout-minutes: 3
-              uses: ./.github/actions/jev-diagnosis
-              with:
-                  steps: ${{ toJSON(steps) }}
-                  job: PHP coverage and mutants
-                  artifact: jev-input-monthly-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+              run: node tools/monthly/infection.mjs --out coverage/php coverage/php/infection/infection.json
 
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               if: ${{ !cancelled() }}
@@ -213,10 +179,10 @@ jobs:
     # - engines: every @screenshot test in Firefox and WebKit against the Chromium baselines (PW_SCREENSHOTS=all, without
     #   retries), whose differences fail that step only and are read for the report (tools/monthly/screenshots.mjs),
     #   which compares them with last month's. Their behavior tests run in CI (dev's daily run, pushes to main) and in
-    #   Release checks' engines-only run, not here;
+    #   Release checks on every release PR, not here;
     # - timings: the interaction-count specs in Chromium, 5 runs on one worker with PW_TIMINGS set (decision 6d, report
     #   only; tools/monthly/timings.mjs).
-    # A coverage test or a count that fails fails its job, as in CI; Jev diagnoses each failed attempt, as in CI.
+    # A coverage test or a count that fails fails its job, as in CI.
     browsers:
         name: Browsers (${{ matrix.kind }}-${{ matrix.browser }}-${{ matrix.shard }})
         needs: eligible
@@ -341,21 +307,6 @@ jobs:
                   name: monthly-playwright-results-${{ matrix.kind }}-${{ matrix.browser }}-${{ matrix.shard }}
                   path: playwright-results/
                   retention-days: 30
-
-            # Advisory diagnosis of each failed attempt by Jev (TypeSafe), as in CI (ci.yml, .github/actions/jev-diagnosis):
-            # it never changes the verdict
-            - name: Jev diagnosis (advisory)
-              if: ${{ always() && (steps.results.outputs.failed > 0 || steps.results.outputs.flaky > 0) }}
-              continue-on-error: true
-              timeout-minutes: 3
-              uses: ./.github/actions/jev-diagnosis
-              with:
-                  attempts: playwright-results/failed-attempts.json
-                  compose-logs: demo
-                  job: Browsers (${{ matrix.kind }}-${{ matrix.browser }}-${{ matrix.shard }})
-                  shard: monthly ${{ matrix.kind }} ${{ matrix.browser }} ${{ matrix.shard }}
-                  dir: ${{ runner.temp }}/jev-${{ matrix.kind }}-${{ matrix.browser }}-${{ matrix.shard }}
-                  artifact: jev-input-monthly-${{ matrix.kind }}-${{ matrix.browser }}-${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}
 
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               if: ${{ !cancelled() && matrix.kind == 'coverage' }}

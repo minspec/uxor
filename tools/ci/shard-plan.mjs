@@ -21,8 +21,8 @@
  *   timings  refreshes the timings: every shard's durations.json (tools/ci/playwright-summary.mjs), one directory per
  *            shard artifact (playwright-results-<browser>-<shard>), merged over --previous: a browser whose every shard
  *            reported replaces its times, a partial one only updates what it ran; a failed test keeps its old time.
- *            Each test's time is its last attempt (the passing one of a flaky test), to 100 ms. CI result writes it
- *            into the ci-metrics artifact on every run; tests/shard-timings.json is refreshed from there by hand.
+ *            Each test's time is its last attempt (the passing one of a flaky test), to 100 ms. tests/shard-timings.json
+ *            is refreshed by hand from a green run's playwright-results-* artifacts.
  *
  * A test's unit is the test itself (every project is fullyParallel, so Playwright schedules each test on its own),
  * except a whole file goes to one shard, as `[project] › file`, when it cannot be split by test: a file that runs

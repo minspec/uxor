@@ -143,14 +143,14 @@ check 'demo'                      tests/perf/baseline.json
 check ''                          tools/tests/release-timings.test.mjs
 check 'contrast'                  tests/e2e/release.fuzz.spec.ts tests/e2e/release.long-session.spec.ts
 check ''                          tests/e2e/leak-detector.mjs tools/tests/leak-detector.test.mjs
-# jev.yml and metadata.yml run on their own events: actionlint; CODEOWNERS, the mentions' allowlist and the AI list: Tool tests
-check 'workflows'                 .github/workflows/jev.yml .github/workflows/metadata.yml
+# metadata.yml runs on its own events: actionlint; CODEOWNERS, the mentions' allowlist and the AI list: Tool tests
+check 'workflows'                 .github/workflows/metadata.yml
 check ''                          .github/CODEOWNERS .github/mention-allowlist .github/ai-credits
 check ''                          tools/monthly/js-coverage.mjs tools/monthly/php-scope.php tools/monthly/monthly.test.mjs
 check 'demo'                      tests/e2e/coverage.ts
 check "$all"                      .github/workflows/ci.yml
-# the lanes' plan and CI result's verdict (tools/ci/lane-evidence.mjs) decide what runs and what passes, as the selector does
-check "$all"                      tools/ci/lane-evidence.mjs
+# the lane planner and verdict (tools/ci/plan-lanes.mjs) decide what runs and what passes, as the selector does
+check "$all"                      tools/ci/plan-lanes.mjs
 check "$all"                      .github/workflows/nightly.yml
 check "$all"                      .github/actions/setup/action.yml
 check_git 'static-site runtime-export workflows' 'git rm -q .github/workflows/pages.yml'
@@ -231,23 +231,12 @@ check 'fresh-install'             tools/tests/live-action.php
 check 'fresh-install'             tools/tests/fixtures/fresh-app/templates/home.html.twig
 check 'demo'                      tools/tests/fixtures/sync-kit/manifest.json
 check 'demo'                      tools/ci/playwright-summary.mjs tools/ci/run-provenance.mjs
-# the job metrics run in advisory steps only (the browser job's, CI result's): their cases are Tool tests'
-check ''                          tools/ci/ci-metrics.mjs
-# the shard plan runs in the browser job (plan, verify) and in CI result (timings); the timings it reads are a test file
+# the shard plan runs in the browser job (plan, verify); the timings it reads are a test file
 check 'demo'                      tools/ci/shard-plan.mjs
 check 'demo'                      tests/shard-timings.json
 check ''                          tools/tests/shard-plan.test.mjs
-# Jev's tools: advisory steps after a failure, and jev.yml's own checkout; their cases are Tool tests'
-check ''                          tools/ci/junit-attempts.mjs
-check ''                          tools/ci/jev-diagnosis.mjs tools/ci/jev-observe.mjs tools/ci/jev-ci.json
-# a failed step's log as Jev's attempts: the jobs run it only after a failure, so only its cases (Tool tests) check it
-check ''                          tools/ci/step-attempts.mjs
-# the Jev step's composite action: a passing job never runs it; actionlint (Workflows) checks every call's inputs
-check 'workflows'                 .github/actions/jev-diagnosis/action.yml
 # tools' cases and their fixtures run in Tool tests, on every run: no other job
-check ''                          tools/tests/playwright-summary.test.mjs tools/tests/fixtures/playwright-results/timed.json
-check ''                          tools/tests/fixtures/junit/phpunit.xml tools/tests/fixtures/junit/node-test.xml
-check ''                          tools/tests/ci-metrics.test.mjs tools/tests/fixtures/ci-metrics/jobs.jsonl
+check ''                          tools/tests/playwright-summary.test.mjs tools/tests/workflow-step.mjs tools/tests/fixtures/playwright-results/timed.json
 check 'php runtime-export demo prod-image' tools/sync-demo
 # tools Tool tests runs against the real kit or its own config, on every run
 check ''                          tools/security-policy.mjs tools/security-sinks.json tools/check-github-mentions.mjs tools/check-companions.mjs
@@ -292,8 +281,7 @@ check "$kit_contrast prod-image"             alert/assets/manifest.json
 check_git "$kit_contrast prod-image"         'mkdir -p alert/templates && echo a > alert/templates/x.html.twig && git add alert'
 check 'contrast'                  tools/readme-pairing.mjs tools/readme-versions.mjs
 check ''                          tools/tests/readme-pairing.test.mjs
-check ''                          tools/tests/jev-diagnosis.test.mjs
-check ''                          tools/tests/step-attempts.test.mjs
+check ''                          tools/tests/plan-lanes.test.mjs
 check 'lint-kit php runtime-export fresh-install contrast demo prod-image' docs/NOTES.md kit.css
 
 # Published guides registered in website/resources/guides.json select static-site too.

@@ -13,7 +13,7 @@
 /tools/check-companions.mjs @xormania
 /tools/check-kit-archive.mjs @xormania
 /tools/ci-changes.sh @xormania
-/tools/ci/lane-evidence.mjs @xormania
+/tools/ci/plan-lanes.mjs @xormania
 /tools/security-policy.mjs @xormania
 /tools/security-sinks.json @xormania
 /tools/tests/check-kit-archive.test.mjs @xormania

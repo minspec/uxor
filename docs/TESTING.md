@@ -1589,100 +1589,23 @@ The script's exit status says what it found: 0 a report it read (whatever its te
 report, 4 tests not reached. Run it on a local report with `node tools/ci/playwright-summary.mjs` after
 `CI=1 npx playwright test` (CI writes the JSON report); its cases: `node --test tools/tests/*.test.mjs`.
 
-### Reused lanes
+### Fresh release verification
 
-**Catches:** a push that changes only the changelog or the contributor docs running the browser tests again on code
-that already passed, and the reverse, a pass carried over to inputs it never tested.
+**Catches:** stale passes or hand-tuned skip heuristics masking regressions when a release ships.
 
-A feature push normally compares with its merge base with `dev`. For an open same-repository pull request aimed at
-`main`, `dev`, or an owner’s or collaborator’s active release branch into `main`, CI can use a closer shared commit with that target.
-Before the PR opens, a single active owner or collaborator release can supply the same comparison. In both cases, that exact commit
-must have passed the target branch’s own full push CI, including *CI result*. An ambiguous target or missing evidence
-leaves the comparison at `dev`. A fork PR uses its actual target base and runs the selected jobs fresh.
+On feature branches and `dev`, the *Changes* job runs [`tools/ci-changes.sh`](../tools/ci-changes.sh) from the
+verified comparison base so unaffected lanes can be skipped for faster iteration. Every selected lane runs fresh via
+[`tools/ci/plan-lanes.mjs`](../tools/ci/plan-lanes.mjs) — CI never skips a lane by reusing prior artifact markers.
 
-After comparing paths, the *Changes* job asks [`tools/ci/lane-evidence.mjs`](../tools/ci/lane-evidence.mjs)
-which selected jobs have already passed on the same inputs. *Kit PHP*, *Toolkit browser verification*
-(`demo` in the CI plan), *Cross-browser verification* (`engines`) and *Production image* can reuse evidence for 14 days.
-Both *Fresh install* jobs (`fresh-install`) and *Lint kit*'s two jobs (`lint-kit`) can reuse evidence for 24 hours.
-CI result distinguishes browser lanes by their matrix jobs. The two static output checks, *Contrast* and *Workflows*
-run fresh when selected. *Tool tests* runs every time.
+On release branches (`release/*`), pushes to `main`, and pull requests targeting `main`, **every verification lane runs
+unconditionally fresh** against the exact commit under test:
 
-**The 24-hour lanes.** The installs and Lint kit resolve dependencies live: a fresh Symfony skeleton and
-Symfony Docker, and the Toolkit from Packagist. Their evidence goes stale with
-time, not with the tree, so a pass counts for a day (`MAX_AGE_HOURS` in the tool, one table). `dev`'s daily run checks drift for
-fresh installs without reusing their evidence. Lint kit runs when normal lane selection requests it. Within a day, a pass on the same tree
-says what a run minutes later would say. One thing a reused *Fresh install (Symfony Docker, from GitHub)* does not
-re-prove: it downloaded GitHub's archive of another commit with the same tree, which holds the same files, so the
-download of this commit's archive is not checked again within those 24 hours.
-
-- **Inputs:** a lane's fingerprint hashes the commit's whole tree (`git ls-tree -r`), but only the path and mode of
-  `CHANGELOG.md`, `CONTRIBUTING.md`, `AGENTS.md`, `SECURITY.md` and `.github/pull_request_template.md`, for the lanes
-  that never read their content (they are export-ignored, the production image does not hold them, and the demo only
-  links them on GitHub; `EXCLUDED_FOR` in the tool ties each file to its lanes). Editing an excluded file keeps the lanes'
-  fingerprints. Deleting it or changing its Git mode changes the fingerprint.
-- **Browser evidence.** Chromium, Firefox and WebKit use the same [checkout rules](../tools/ci/browser-checkout.patterns).
-  Git applies those rules both to the runner's checkout and to the file list used to qualify a previous pass.
-  A website-only change, a root README correction or an edit to a release workflow can therefore reuse a verified
-  browser run, including on a release branch or a stack. The demo renders previews from recipe READMEs.
-  A recipe README, the shared browser recorder, a demo Playwright spec, the demo lock or the CI workflow can
-  invalidate browser evidence. The website, including its navigation and templates, and the project guides
-  (`INSTALL.md` and `docs/GUIDE.md`, for example) are outside the browser checkout. New paths outside the
-  exclusions are included. A symlink or submodule makes browser qualification hash the whole tree.
-- **Playwright spec edits.** Kit PHP, Production image, Lint kit and Fresh install can reuse their
-  previous passes after an edit to an existing Playwright spec under `tests/e2e/` or in a recipe's test suite.
-  The spec's path and Git mode still count, so moving a spec or replacing it with a link triggers validation.
-  The demo browser lanes count the contents of their specs. Release checks run the release-only specs in a separate checkout.
-- **Age.** The runner's image version is recorded, not compared; a pass counts for 14 days, or 24 hours for the lanes above, from
-  its lane jobs' completion (the oldest job's, as GitHub's job list reports it and as the marker must say), never from
-  its marker's creation.
-- **Evidence:** CI result records one artifact per lane that ran in its run, reuse on or off:
-  `ci-pass-v1-<lane>-<fingerprint>` when every job of the lane passed in its latest attempt (a shard that passed on
-  its retry counts, its flaky count recorded), `ci-fail-v1-<lane>-<fingerprint>` when one failed, nothing when one was
-  cancelled. A browser shard that failed before its tests started (its setup) is incomplete, not a failure: it records
-  nothing. A later attempt of the run replaces its earlier marker of the same kind, so the newest attempt stands; a
-  lane whose jobs all ran in an earlier attempt is not recorded again, so a re-run cannot make an old pass look young. A
-  reused lane records nothing, so the evidence always names the run that executed the tests. A failure marker that
-  cannot be recorded or uploaded fails *CI result*'s step; a lost pass marker only warns. Without the run's job list,
-  a failed browser job makes the engines' failure marker due as well as Chromium's: which shard failed, and whether its
-  tests had started, cannot be told, so the loss is reported rather than an older pass left to stand.
-- **Reuse:** the markers for the fingerprint are read newest first. A failure from a push or manual run of `ci.yml`
-  in this repository stops the search and runs the lane, but only one verified like a pass: that run's latest attempt
-  failed a job of the lane (the tests, for the browser lanes), the marker's record agrees, and the fingerprint
-  recomputed at its commit is this one. Any job of such a run could upload a marker under the predictable name, so one
-  from anywhere else, or one that fails these checks, counts for nothing; a lookup that fails runs the lane. The first pass
-  that verifies is reused: at most 14 days old, from such a run (any branch: the tree is what was tested), whose jobs
-  of the lane all passed in its latest attempt, the same jobs the marker names (a producer whose lane ran again since
-  falls back to the next pass), and the fingerprint recomputed at that run's commit equal to this commit's. A missing
-  shard, an expired or unreadable marker, an unexpected answer or an API call that fails runs the lane. The plan
-  fetches its lookups for every lane at the same time (at most eight calls at once). The Changes job's log has one line
-  per lane: its decision, the reason and the run it reuses.
-- **Verdict:** *CI result* reports each lane as *fresh*, *reused* (with the producing run, attempt, commit and flaky
-  count), *not applicable* or *incomplete*, in its summary with the time and API calls the plan took. It checks each
-  reused lane's evidence again before passing, retrying an API error twice: evidence that disappeared or expired, a
-  producer whose lane ran again or a failure recorded since the plan fails the run. Age is decided once, by the plan,
-  so a pass planned at the edge of its age is not refused minutes later. Re-running failed jobs keeps the
-  plan, so only *Re-run all jobs* plans the lanes again. The build cache on `dev` and `main` is written whether the
-  browser lane ran or was reused.
-- **The plan's integrity:** *CI result* runs the tool from its own checkout of the run's commit (only `tools/ci`, no
-  credentials kept), never a copy from an artifact, since another job of the run could replace an artifact of a
-  predictable name. It takes only `plan.json` from the Changes job's artifact, downloaded by the artifact id Changes
-  outputs, and checks its SHA-256 against Changes' output before anything reads it. When Changes did not succeed, or
-  the digest differs, there is no record and no verdict, and *CI result* fails.
-- **Work orders:** a push to a work order's own branch runs like any branch's, its pull request a draft or not. When
-  its jobs are stacked, its tree after a job's merge is that job's, so it reuses the job's passes; a merge of jobs made
-  side by side makes a new tree, which runs what it selects (`CONTRIBUTING.md`, *Work orders*).
-- **Off:** `main` always runs every selected lane fresh. The repository variable `CI_REUSE=off`, or a manual run
-  with *reuse* unchecked, turns reuse off everywhere. Both stop only the lookups: the lanes' markers are still
-  recorded, so a failure there still counts.
-
-The Changes job runs the selector as the base branch has it (a branch could otherwise skip its own checks by editing
-it), but this tool as the branch has it: the tool and `ci.yml` are inside every fingerprint, so a branch's own copy
-can only match a pass recorded by that same copy and workflow, and a push already runs the branch's own `ci.yml`. Its
-cases: `node --test tools/tests/lane-evidence.test.mjs`. Its acceptance cases,
-`tools/tests/lane-evidence.acceptance.test.mjs`, are written from the CI performance specification's acceptance
-scenarios, one per row this tool answers for: each drives the real commands through CI runs on a scratch repository
-and a simulated GitHub, the markers being the ones the tool records. A row the tool does not meet yet is a `todo`
-case named FINDING, reported as failing without failing the suite.
+- `ci.yml` forces all lanes (`lint-kit`, `php`, `static-site`, `runtime-export`, `fresh-install`, `contrast`, `demo`,
+  `workflows`, `prod-image`, and `importmap`) to `run`, plus Firefox and WebKit on `main` (and on `dev`'s daily run).
+- `release-checks.yml` runs `Release suite` (`release`, `dark`, `harsh` + randomized PHPUnit properties), `Production
+  image` (`frankenphp_prod` build and smoke checks), and (on pull requests into `main`) `Cross-browser verification`
+  (`firefox` and `webkit`) unconditionally fresh on the release merge commit.
+- `tools/security-policy.mjs` enforces that artifact-marker reuse and release skip shortcuts cannot be reintroduced.
 
 ### Quick checks
 
@@ -1694,7 +1617,7 @@ every run; *Contrast* and *Workflows* when `tools/ci-changes.sh` selects them. E
 (`!cancelled()`), and the last step writes each check's outcome to the job's outputs and the summary page: success,
 failure (naming the failed steps), skipped (not selected) or incomplete (a selected step did not run). The job fails
 when a selected check did not pass, and *CI result* reads the outcomes per lane, so a failed Contrast is never reported
-as a failed Workflows. *Static site* builds the documentation and checks it in a browser. *Runtime export* uses the demo's importmap packages to render the recipe previews. *Lint kit* has an independent job so its results can be reused.
+as a failed Workflows. *Static site* builds the documentation and checks it in a browser. *Runtime export* uses the demo's importmap packages to render the recipe previews.
 
 The setups count: a setup that did not succeed leaves every selected check *incomplete*, since the checks then ran on
 the runner image's own Node or PHP. *CI result* requires the job itself to have passed too: a red or cancelled *Quick
@@ -1708,7 +1631,7 @@ that differs from the commit on disk, rewritten by an earlier step's repository 
 validates a restored file while Git keeps another blob for a release to run. The guards take well under a second each;
 a job of its own for *Workflows* would cost a runner admission instead.
 
-### CI metrics
+### Build cache
 
 The demo image's build cache is an image in the repository's GitHub packages, `ghcr.io/<owner>/<repo>-cache`, with
 two tags, `dev` and `main`, which every build reads (a push run could read the GitHub Actions cache only from its own
@@ -1716,41 +1639,10 @@ branch and `main`, so a new branch rebuilt from main's stale cache). CI's *Build
 `dev` and `main` only, and it is the only job that holds `packages: write`: no branch's run, and no package, image or
 test a run executes, holds a token that can write a package. A failed write never fails CI. `monthly.yml` and
 `release-checks.yml` read the same tags and write none; a workflow that reads a cache no build writes fails
-`tools/tests/workflow-cache.test.mjs`. Only CI writes it: a local build reads it, never pushes, since a local checkout can hold
-`.env.local` (`demo/Dockerfile.dockerignore` keeps it out of the image anyway). The package holds the test host's
-build-cache layers; make it public once, in the package's settings, so it does not count
-against private package storage.
-
-CI records its own numbers, report only, so a later change to the shards, workers, caches or setup can be measured
-instead of guessed. Nothing here has a threshold or changes a verdict: each step is `continue-on-error`, and the tool
-exits 0 whatever it reads ([`tools/ci/ci-metrics.mjs`](../tools/ci/ci-metrics.mjs)).
-
-- **Each browser shard** writes `job-metrics.json` next to its results (`playwright-results-<browser>-<shard>`, 30
-  days): the demo image's build records from `docker buildx history ls` (cached of total steps: whether the build
-  cache served the build), whether `setup-node` restored the npm cache, the seconds of `npm ci`, of the Playwright
-  image's pull and of *Install Playwright*'s wait for it. The Playwright browsers come from that image, pulled on every
-  run: there is no browser cache to hit. The pull starts once buildx is set up (earlier, unpacking its layers slowed
-  the builder's start from 2 to 16 s) and runs while the demo builds and starts ([`tools/ci/background.mjs`](../tools/ci/background.mjs)); *Install Playwright* waits for it, at most 5 min, and
-  fails with the pull's own error, so only the wait is on the job's path.
-- **CI metrics**, a job after *CI result* on every run (so the required check never waits for it; it may fail without
-  failing the run, and no ruleset names it), reads every shard's `durations.json` and `job-metrics.json` and the
-  run's jobs from GitHub's API (each job's queue time and each step's start and end, to the second), and writes one
-  section on the run's *Summary* page and `ci-metrics.json` in the `ci-metrics-<run>-<attempt>` artifact (90 days):
-  - per browser, the shard balance: the shards' wall times (max, min, mean), the imbalance ((max − min) / mean), the
-    tests, the mean job and setup time, and the shards that left no results or did not reach their tests;
-  - per shard, its tests, retries, failed and flaky tests, wall and summed test time, worker use (summed test time
-    over wall time × workers; the rest is idle worker time: worker start, waits, an unbalanced tail), and its job's
-    queue, setup (up to the Playwright step), tests step and the rest (reports, uploads), with its cache hits;
-  - the browser jobs' mean time per step and browser (checkout, image build, the demo's start, Playwright's install,
-    the tests' preparation, the tests, the uploads);
-  - the 20 slowest tests and 15 slowest files of the run, with their browser and shard, and every retried test;
-  - every job's queue time, duration and steps, the run's wall time and its longest job;
-  - beside them, `shard-timings.json`: `tests/shard-timings.json` refreshed from this run (*Shard balance*).
-
-What it cannot see: the runner's CPU and memory use (no sampler runs), the time inside a test spent in fixtures or a
-worker's start (Playwright's report does not split it; idle worker time is the bound), the bytes the image cache
-moves, and the *CI metrics* job itself. Comparing runs means downloading their `ci-metrics.json` artifacts
-(`gh run download <run> --pattern 'ci-metrics-*'`).
+`tools/tests/workflow-cache.test.mjs`. Only CI writes it: a local build reads it, never pushes, since a local checkout
+can hold `.env.local` (`demo/Dockerfile.dockerignore` keeps it out of the image anyway). The Playwright image pull
+starts once buildx is set up and runs in the background while the demo builds and starts
+([`tools/ci/background.mjs`](../tools/ci/background.mjs)).
 
 ### Shard balance
 
@@ -1806,20 +1698,11 @@ verdict, and a slower run only makes the split less even, never incomplete. The 
 416 s (497, 385, 364 and 326 s before), WebKit's at 364, 257 and 364 s (383, 356, 344 s) and Firefox's at 403, 300 and
 375 s (342, 404, 347 s): its fast runners finished early, its slowest shard as slow as before.
 
-**Refreshing the timings.** *CI metrics* writes `shard-timings.json` into the run's `ci-metrics-<run>-<attempt>`
-artifact: the timings the run planned from, merged with its durations (a browser whose every shard reported replaces
-its times, so a deleted test leaves; a partial one updates what it ran; a failed test keeps its old time). Each run
-plans from the newest of those: CI's *Changes* job reads `shard-timings.json` from the `ci-metrics` artifact of
-`dev`'s last green push run, checks that it is schema 1 with a time for every test, and shares it with every shard as
-the run's `shard-timings-<run>-<attempt>` artifact, so all shards plan from the same file. Without one (no green run
-yet, an expired artifact, a file that does not check out) the run plans from the committed `tests/shard-timings.json`,
-and the run's summary says which it used. The committed file is the fallback; refresh it now and then, from a green
-run on `dev`:
+**Refreshing the timings.** Each browser shard plans directly from the committed `tests/shard-timings.json`.
+Refresh it from a green run's shard artifacts whenever test durations drift:
 
 ```bash
-gh run download <run> --pattern 'ci-metrics-*' --dir /tmp/ci-metrics
-cp /tmp/ci-metrics/ci-metrics-*/shard-timings.json tests/shard-timings.json
-# or from the shards' results: gh run download <run> --pattern 'playwright-results-*' --dir /tmp/shards
+gh run download <run> --pattern 'playwright-results-*' --dir /tmp/shards
 node tools/ci/shard-plan.mjs timings --shards /tmp/shards --previous tests/shard-timings.json --out tests/shard-timings.json
 ```
 
@@ -1851,117 +1734,7 @@ fails its run). Two, the default CI already ran, is kept.
 
 These are local timings, not CI's: the demo runs in FrankenPHP there, the runner's CPUs differ, and the a11y (shard 1)
 and screenshot (shard 3) shards were not measured. Three workers in CI is untested; the shards' `durations.json`
-and the run's `ci-metrics.json` (*Reading CI results*) are where a later change would be measured, against the same
-run with two.
-
-### Jev diagnosis (advisory)
-
-When a job fails (for the browser shards, in CI, the release checks and the monthly *Browsers* jobs: when a test
-failed or was flaky), [`tools/ci/jev-diagnosis.mjs`](../tools/ci/jev-diagnosis.mjs) asks Jev (TypeSafe's model, pinned
-in [`tools/ci/jev-ci.json`](../tools/ci/jev-ci.json)) two questions about each failed attempt in
-`failed-attempts.json`, retry-recovered ones included: which category of the policy's rubric the cause likely belongs
-to (`environment_failure`, `product_defect`, `test_defect`, `timing_assertion`, or `unknown` for Playwright browser
-attempts; `environment_failure`, `dependency_advisory`, `product_defect`, `test_defect`, or `unknown` via
-`step_failure_question` for `step`, `node`, and `phpunit` attempts), and which of the
-supplied excerpts best helps investigate it (or none). It is a starting hypothesis for whoever investigates, not a
-verdict: the test result decides, nothing waits for the diagnosis, and a missing key, a provider error or an answer
-that does not validate gives an *unavailable* assessment, never a failure.
-
-It runs in two places, keeping the producer's workflow and tested code away from the key:
-
-1. **In the failed job, without the key:** the composite action
-   [`.github/actions/jev-diagnosis`](../.github/actions/jev-diagnosis/action.yml) builds the job's
-   `failed-attempts.json`, copies its server log and uploads both, with the job's name and shard, as
-   `jev-input-<workflow>-<job>-<run>-<attempt>` (kept 3 days).
-2. **In an independent *Jev diagnosis* workflow, with the key:**
-   [`.github/workflows/jev.yml`](../.github/workflows/jev.yml) runs after a producing workflow completes. GitHub's
-   `workflow_run` event loads this YAML from the default branch (`main`), so a pull request cannot replace the
-   secret-bearing consumer by editing a relative reusable workflow. On a fresh runner where no package, image or
-   test has run, it downloads only the source run ID and attempt's `jev-input` artifacts into the runner's temporary
-   directory (normalizing single-artifact flat downloads from `actions/download-artifact` into a subdirectory) and, for
-   *CI* runs, optionally downloads `ci-metrics-<run>-<attempt>` into a separate temporary directory. Every producer key
-   is included: a *Release* run can also hold the nested *Pages* build's inputs.
-   Artifacts are data, never executable code, and stay outside the trusted checkout. The diagnosis runs `tools/ci`
-   from the literal `main` branch when the source ran on `main`, or literal `dev` otherwise. No artifact, pull request
-   field or source SHA chooses the executable code. Its assessments, silent telemetry (`telemetry.json`) and silent
-   experimental triage (`experiments/*.json`) are uploaded together as the `jev-run-<source run>-<source attempt>`
-   artifact. Assessment provenance identifies the source SHA, run ID and attempt; the consumer's default-branch
-   commit never substitutes for the code that was tested. A change to the diagnosis script becomes active after it reaches the selected trusted branch; its
-   cases run on the change itself. Fork-head runs are skipped, preserving the same-repository credential boundary.
-
-The attempts come from one of three places:
-
-| Job | Its failed attempts | Server log | Artifact |
-|---|---|---|---|
-| CI browser lanes, monthly *Browsers*, *Release checks* | each failed attempt, retry-recovered ones included (`playwright-summary.mjs`) | `docker compose logs --timestamps php` | `jev-input-ci-<browser>-<shard>-…`, `jev-input-monthly-<kind>-<browser>-<shard>-…`, `jev-input-release-checks-<lane>-chromium-…` |
-| *Kit PHP* | each failed PHPUnit test, from its JUnit report ([`junit-attempts.mjs`](../tools/ci/junit-attempts.mjs)) | `demo/var/log/test.log` | `jev-input-ci-phpunit-…` |
-| *Tool tests* | each failed case, from Node's JUnit report (`--test-reporter=junit` beside the console's TAP): file and line from the failure's stack, a case named with its `describe()` and `t.test()` suites | none | `jev-input-ci-tools-…` |
-| *Changes*, *Lint kit*, *Importmap packages*, *Static site*, *Runtime export*, *Fresh install*, *Fresh install (Symfony Docker, from GitHub)*, *Contrast*, *Workflows*; monthly *PHP coverage and mutants*; `audit.yml`'s *npm audit*, *composer audit* and *importmap audit*; `metadata.yml`'s *Mentions*; `release.yml`'s install check, tag and release; `pages.yml`'s build | the step that failed the job, one attempt ([`step-attempts.mjs`](../tools/ci/step-attempts.mjs)): its name and command, read from the workflow, and the lines of its log that the policy's `error_pattern` selects, with the last 5, numbered, within the policy's 16 KiB error budget | none | `jev-input-<workflow>-<job id>-…` |
-
-A step whose log Jev reads captures it one way, which the tool's cases check in every workflow: it has an `id`, its
-`run` starts with `set -o pipefail`, and its command's output goes through `2>&1 | tee "$RUNNER_TEMP/jev-<id>.log"`.
-What the command does is unchanged; its exit status is still the step's. A job that failed in a step without a captured
-log (a checkout, a tool's download) gets no diagnosis: the step uploads nothing, and the consumer finds nothing.
-
-The newly collecting *Changes*, audit, *Mentions* and monthly PHP jobs reserve three minutes beyond their original
-job limits for the collector and its upload. *Mentions* also uses the checker's `--redact` option before capturing
-its output: rejected account tokens become a neutral marker, while the source, line, column, destination and failure
-status remain. The captured attempts and any Jev excerpts therefore cannot publish those rejected references again.
-
-- **Where:** a warning per assessed attempt at the line that failed (the category, its confidence, and where the
-  selected excerpt comes from: `test error lines a-b` or `server log lines a-b`, with its text); a *Jev diagnosis*
-  section on the independent *Jev diagnosis* run's *Summary* page; and the `jev-run-<source run>-<source attempt>` artifact, kept 30
-  days, with, per collected job, one `attempts/<NN>-<test>/assessment.json` per failed attempt (the request sent, the validated answer with its
-  probabilities, the policy, the model, the elapsed time) and `summary.md`, plus silent run-level observation data
-  written by [`tools/ci/jev-observe.mjs`](../tools/ci/jev-observe.mjs) (`telemetry.json`, `experiments/run-triage.json`,
-  `experiments/flaky-triage.json`, and `experiments/ci-slowdown.json` — strictly artifact-only with no warnings or step
-  summary entries).
-- **Confidence:** each answer comes with Jev's confidence. Below 0.65 (the policy's `min_confidence`) the category is
-  shown as `unknown` and no excerpt is selected; the answer itself stays in `assessment.json`. The threshold decides
-  what is shown, it is not a measured accuracy: nothing here says how often Jev is right on this repository's
-  failures. A timeout or an assertion alone does not prove a timing problem, and neither does a pass on retry.
-- **Bounds:** at most 10 attempts per job, first attempts of every test before their retries; the rest are listed as
-  *not assessed: cap*. Attempts left when the 90-second budget runs out are *not assessed: deadline*. Each request
-  holds at most 8 excerpts and 28,000 bytes (server log excerpts are dropped first, then error excerpts, and the
-  omissions are recorded); one retry on 429 or 529, 8 seconds per request.
-  Across all collected jobs, the workflow spends at most 10 minutes diagnosing them, plus at most 45 seconds (in a
-  2-minute step) for silent observation, within its 17-minute job.
-  Each command gets at most 110 seconds and no more than the total budget remaining. Budget exhaustion warns and
-  leaves later jobs without assessments; completed assessments are still uploaded. The diagnosis and silent-observation
-  steps leave at least four minutes for setup and upload.
-- **What leaves the runner:** the attempt's identity (file, line, title, project, retry, outcome), excerpts of its
-  error and of the demo's server log during the attempt (`docker compose logs --timestamps php`, ±5 seconds), sent to
-  TypeSafe. For a failed step, its error is its name, its command as the workflow writes it (resolving YAML step
-  aliases, never variable values) and the selected lines of its log. Silent observation sends bounded summaries and
-  sanitized sample excerpts already drawn from those assessments (for run-level and flaky-attempt triage), together with
-  numeric CI timing/cache metrics. They are filtered first: the key and every environment value whose name looks like a secret, bearer
-  strings, and JSON fields named like credentials, passwords or tokens are replaced with `[REDACTED]`. The filter
-  cannot find every secret in arbitrary text, so a test must not print one.
-
-Only the failure-diagnosis and silent-observation steps in the trusted `jev.yml` workflow receive
-`TYPESAFE_API_KEY`. The repository security policy limits secret use to that workflow, and the Jev workflow
-tests check those specific steps. Without a configured key, every collected attempt is *unavailable
-(missing_credential)*. Browser attempts use `failure_question`, while `step`, `node` and `phpunit` attempts use
-`step_failure_question` in `tools/ci/jev-ci.json`. Turn both steps off with `"enabled": false` in the policy. Their cases run with the summarizer's, against a local stand-in for the provider:
-`node --test tools/tests/*.test.mjs`. They check what is sent and accepted, not how good the diagnosis is.
-
-**Rollout and secret scope.** The independent consumer starts only after `jev.yml` reaches the default branch through
-the normal release. A branch or `dev` copy cannot register a `workflow_run` consumer; until that release, producers
-still upload their inputs but this new consumer does not run. The old secret-bearing caller jobs are removed.
-This change closes the producer's relative-workflow path; it does not make repository secrets inaccessible to a
-malicious collaborator who can add another workflow on a branch. To enforce that stronger boundary, the owner moves
-the key to a dedicated environment, restricts deployment branches to the protected default branch, removes any
-repository or organization copy available to this repository, and configures the diagnosis job to use that
-environment. Optional required reviewers add approval before secret access. Never claim that a code condition or
-trusted checkout alone enforces this repository setting.
-
-The workflow's data boundary is exercised by `tools/tests/jev-boundary.test.mjs`: hostile branch names cannot choose
-a checkout; source run and attempt select the download; both release and nested gallery inputs reach only the trusted
-script, even with executable artifact files and shell syntax in metadata. The existing diagnosis cases verify its
-request sanitization and bounded transport. The consumer restores no dependency cache and installs no project code.
-See GitHub's [reusable workflow resolution](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows),
-[workflow_run event and artifact example](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run),
-and [environment secret protection](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments).
+(*Reading CI results*) is where a later change would be measured, against the same run with two.
 
 ## Monthly job
 
@@ -2053,48 +1826,32 @@ Back, Forward and theme switches that throws or connects a controller twice, a s
 sanitized again, an overlay or an editor that breaks in the dark theme. Tier 3 of
 [`PLAN-test-tiers.md`](PLAN-test-tiers.md): Chromium only, and not on every push.
 
-[`.github/workflows/release-checks.yml`](../.github/workflows/release-checks.yml) runs on the release pull request targeting `main`, once a day on `dev` unless the release checks already passed on `dev`'s head, and by hand
-(Actions › *Release checks* › *Run workflow*). GitHub runs the schedule on the default branch, `main`; that run only
-starts the daily run on `dev` (a *Run workflow* with `daily`, by its *Start on dev* job), so the daily run is `dev`'s,
-with `dev`'s copy of the workflow, and its failures show on `dev`, never on `main`. A passing daily run uploads a
-`release-checks-passed-v2-<sha>` artifact. The daily run accepts only a successful daily run on `dev` of this workflow
-in this repository using the same workflow revision. Other manual runs, pull request runs and older markers cannot
-suppress it; a change to either the target or the workflow requires another real daily pass.
+[`.github/workflows/release-checks.yml`](../.github/workflows/release-checks.yml) runs on every pull request targeting
+`main`, once a day on `dev`, and by hand (Actions › *Release checks* › *Run workflow*). GitHub runs the schedule on the
+default branch, `main`; that run only starts the daily run on `dev` (a *Run workflow* with `daily`, by its *Start on
+dev* job), so the daily run is `dev`'s, with `dev`'s copy of the workflow, and its failures show on `dev`, never on
+`main`.
 
-On the release pull request, the verdict also requires a Firefox and WebKit pass on the head (*Browsers*): *What to
-check* asks `tools/ci/lane-evidence.mjs require --lane engines` for a pass marker of CI's engines lane on the head's
-inputs, once the merge is shown to test the head's own tree; the pull request's own copy of the tool and of this
-workflow decide its gate, as the workflow file always did. With none, *Start the engines* (a job of its own, with no
-checkout, the only one that may start a workflow) starts an engines-only CI run on the pull request's branch, unless
-one for that head is already queued or running. The verdict checks the engine result and marker itself. The
-[release workflow](../.github/workflows/release-checks.yml) defines the handoff and reports missing evidence. When
-main has commits the branch lacks, the merge tests another tree than the head and no run on the head can
-stand for it: nothing is started, and the verdict says to bring main into the branch. Marking the pull request ready
-for review runs this check too. Only the pull request publishes *Release checks*, the check main's ruleset requires:
-the daily and manual runs, which test the suite but not the engines, publish *Release checks (daily)* and *Release
-checks (manual)*.
+**Always fresh — no reuse or skip shortcuts.** Every pull request into `main` runs the full release battery fresh on
+the exact merge commit (`github.sha`):
 
-On the release pull request, the suite can reuse a verified pass from the last 14 days against the same base when
-its runtime inputs are unchanged. A passing pull request run uploads a
-`release-checks-pr-passed-v1-<base>-<head>` artifact named by the two parents of the merge commit it tested, read from
-that commit. The consumer downloads the marker as a bounded ZIP and reads its single `commit` entry without
-extracting files. It verifies the producing run's repository, workflow, event and successful conclusion through
-GitHub, then looks up the recorded merge commit's two parents. The first must be the current base; the second must
-be that producing run's immutable `head_sha` (Actions reports the PR head here, not the synthetic merge SHA).
-The artifact name must match those independently verified parents. The recorded merge's tree must match its
-producer head's tree. The next run compares that tree with its prospective merge. Changes limited to the website,
-documentation, or `tools/llms-txt.mjs` and its test can reuse the
-pass. Changes to a runtime input, including `tests/e2e/browser-diagnostics.mjs`, `tests/e2e/browser-capture.mjs`,
-the release workflow and its tools, require a fresh run. A moved base, a fork producer, stale or missing evidence,
-or a tree whose inputs cannot be compared also requires a fresh run.
+- *What to check* runs `tools/release-plan.sh --dry-run --expect` and `node tools/check-companions.mjs --live`, and
+  freezes the tested SHA.
+- *Release suite (`release`, `dark`, `harsh`)* runs the Chromium release projects and randomized PHPUnit properties.
+- *Cross-browser verification (`firefox` and `webkit`, 3 shards each)* runs directly in parallel on the pull request's
+  merge commit — no cross-workflow dispatch, polling or artifact-marker lookup.
+- *Production image* builds and runs `frankenphp_prod` fresh (`tools/tests/prod-image.sh`).
+
+Only the pull request publishes *Release checks*, the check `main`'s ruleset requires; the daily and manual runs
+publish *Release checks (daily)* and *Release checks (manual)*.
 
 The workflow resolves the expected target once. Its checkout independently trusts only the immutable triggering
 event SHA (for the daily run, the `dev` commit it was started on); the resolver output cannot select another revision
 to execute. The checkout lives under `release-checks-target/`, and its HEAD must equal the frozen expected SHA before
-setup or tests run. The runner, structural-evidence checker and diagnostic tools come from a separate checkout at
+setup or tests run. The runner, structural-evidence checker and summary tools come from a separate checkout at
 `github.workflow_sha`; the evidence checker is resolved beside the runner, independently of a missing or modified
-target helper. Event,
-workflow, resolved target and actual checkout revisions are recorded separately in the summary and JSON artifacts.
+target helper. Event, workflow, resolved target and actual checkout revisions are recorded separately in the summary
+and JSON artifacts.
 
 After preparing the demo, [`tools/ci/release-checks.mjs`](../tools/ci/release-checks.mjs) discovers the target's
 Playwright project contract before launching its assigned lane. Three jobs run concurrently on separate machines:
@@ -2112,20 +1869,16 @@ The layout fixture's timing scenario opens Settings through the keyboard, includ
 the branch wrapper intentionally rejects pointer clicks. Timing scenarios retain their repeated-measurement budget,
 with individual actions limited to 10 seconds and navigations to 30 seconds. CI's browser job never runs
 the release projects: they exist only with `RELEASE_CHECKS` set, and `smoke` ignores `release.*.spec.ts`.
-The required check is the *Release checks* job, which runs
-whatever happened before it: it fails when *What to check*, any lane or *Complete release suite* did not pass, so a skipped suite never
-reads as a pass; only a daily run that found the checks already passed, and a pull request skipped as above, pass
-without the suite. The reports, the
-result artifacts and the passed marker are advisory: their upload never decides the verdict. Each lane has distinct
-`release-checks-results-<lane>`, `release-checks-report-<lane>` and Jev input artifacts. *Complete release suite*
-independently verifies the frozen checkout again and publishes pass markers only after every lane passed; a single
-lane cannot publish a reusable suite pass. Recorded baselines are candidates in the timing lane's results artifact
-until this aggregate job publishes `release-baseline`, again only after all lanes passed.
+The required check is the *Release checks* job, which runs whatever happened before it: it fails when *What to check*,
+any release lane, *Complete release suite*, *Production image*, or (on pull requests) *Cross-browser verification* did
+not pass, so a skipped suite never reads as a pass. Each lane uploads distinct `release-checks-results-<lane>` and
+`release-checks-report-<lane>` artifacts. *Complete release suite* independently verifies the frozen checkout again
+before publishing a recorded `release-baseline` (only on manual `record=true` runs after all lanes pass).
 A daily run that fails opens one issue labeled `release-checks`, or comments on the open one; a green one closes it.
-Issue updates link the run; each lane's summary and artifacts identify its first failed step and failure category. Missing browser reports retain unavailable counts
-and seeds. A valid report with a global setup/run error and no reported failed test remains a general
-Playwright run failure; a parsed report alone does not establish that a browser test failed. A failed Playwright invocation is captured for the existing advisory Jev step even if no browser attempt
-was written; the command's original exit status remains the verdict.
+Issue updates link the run; each lane's summary and artifacts identify its first failed step and failure category.
+Missing browser reports retain unavailable counts and seeds. A valid report with a global setup/run error and no
+reported failed test remains a general Playwright run failure; a parsed report alone does not establish that a browser
+test failed.
 
 **Deployment of a repair:** the daily run uses `dev`'s copy of the workflow, so a fix to it takes effect once merged
 into `dev`. Only the *Start on dev* job comes from `main`: a change to it reaches the schedule through the normal

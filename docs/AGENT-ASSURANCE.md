@@ -57,7 +57,7 @@ sanitization boundary. Both the check and its manifest are code-owner paths.
 maintainer's review, which the ruleset for `main` requires on its pull requests. Pull requests into `dev` are not
 required to have that review, and no active ruleset covers release branches, so there the maintainer's own merging is
 what holds. Besides `.github/`, `AGENTS.md`, `SECURITY.md` and the policy's own files, they include the CI change-selection and
-evidence scripts (`tools/ci-changes.sh`, `tools/ci/lane-evidence.mjs`) and the contributing agent setup: the
+lane-planning scripts (`tools/ci-changes.sh`, `tools/ci/plan-lanes.mjs`) and the contributing agent setup: the
 contributing skills in `.agents/` and their client mirror in `.claude/`. The list lives
 in two places that change together, the final block of `.github/CODEOWNERS` and `requiredOwners` in
 `tools/security-policy.mjs`: the policy check fails unless `.github/CODEOWNERS` ends with exactly the paths

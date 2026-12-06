@@ -25,6 +25,11 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
   responsive mobile navigation, cross-document CSS View Transitions, hover/focus link prefetching, live recipe search,
   copy buttons, TOC scroll-spy, heading permalinks, reading progress bar, and back-to-top navigation while keeping
   static HTML and AEO exports clean for crawlers and coding agents.
+- Removed the advisory Jev diagnosis, CI metrics, and artifact-marker lane-reuse CI subsystems (`jev.yml`,
+  `ci-metrics.mjs`, `lane-evidence.mjs`, `release-runtime.mjs`) and enforced unconditionally fresh full-suite
+  verification on release branches (`release/*`), `main`, and release pull requests (`release-checks.yml` now runs
+  Chromium release lanes, production image, and Firefox/WebKit cross-browser verification fresh directly on every PR
+  into `main`), guarded in `tools/security-policy.mjs` and `AGENTS.md`.
 
 ### Security
 

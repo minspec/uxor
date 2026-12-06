@@ -34,9 +34,9 @@ while IFS= read -r path; do
     case "$path" in
         # The standalone website owns its templates, dependencies, static browser tests and assets.
         website/*) on static-site ;;
-        # The workflow, this script and the lanes' plan and verdict (tools/ci/lane-evidence.mjs: what runs, what is
-        # reused, what passes) decide what runs: a change to any of them runs everything
-        .github/workflows/ci.yml | tools/ci-changes.sh | tools/tests/ci-changes.sh | tools/ci/lane-evidence.mjs) all ;;
+        # The workflow, this script and the lane planner (tools/ci/plan-lanes.mjs) decide what runs: a change to any of
+        # them runs everything fresh
+        .github/workflows/ci.yml | tools/ci-changes.sh | tools/tests/ci-changes.sh | tools/ci/plan-lanes.mjs) all ;;
 
         # The production image holds these too (demo/Dockerfile.dockerignore).
         LICENSE | NOTICE) on prod-image ;;
@@ -58,16 +58,13 @@ while IFS= read -r path; do
         # monthly.yml runs on its schedule and by hand on dev, never on a push, and no job here runs what it runs (the
         # browser tests' opt-in coverage, tests/e2e/coverage.ts, is part of the browser tests below)
         .github/workflows/monthly.yml) on workflows ;;
-        # The advisory Jev step every job calls on a failure (.github/actions/jev-diagnosis): a passing job never runs
-        # it, so no job checks it by passing; actionlint checks each call's inputs against it
-        .github/actions/jev-diagnosis/*) on workflows ;;
         # release-checks.yml runs on the release pull request, daily on dev and by hand, never on a push, and no job
         # here runs it: actionlint only (it is required on the release pull request)
         .github/workflows/release-checks.yml) on workflows ;;
-        # jev.yml and metadata.yml run on their own events, never in CI: actionlint only. CODEOWNERS, the mentions'
+        # metadata.yml runs on its own events, never in CI: actionlint only. CODEOWNERS, the mentions'
         # allowlist and the AI credit list are read by Tool tests (the security policy, the mention check's cases), on
         # every run
-        .github/workflows/jev.yml | .github/workflows/metadata.yml) on workflows ;;
+        .github/workflows/metadata.yml) on workflows ;;
         .github/CODEOWNERS | .github/mention-allowlist | .github/ai-credits) ;;
         .github/*) all ;;
 
@@ -105,20 +102,15 @@ while IFS= read -r path; do
         tools/tests/live-action.php | tools/tests/fixtures/fresh-app/*) on fresh-install ;;
         tools/tests/sync-demo.sh | tools/tests/fixtures/sync-kit/*) on demo ;;
         tools/phpstan.neon | tools/ci/phpstan/composer.json | tools/ci/phpstan/composer.lock) on php ;;
-        # The jobs' own CI tools: Kit PHP turns its JUnit report into failed attempts; Jev diagnoses both jobs' failures;
-        # the rest (the results summary, the job metrics, the shard plan) is the browser job's. CI result, which runs on
-        # every run, also runs ci-metrics.mjs and the shard plan's timings
-        # Advisory steps only (after a failure, or the job metrics), Jev's diagnosis from jev.yml's own checkout, and the
-        # release checks' tools: no CI job's verdict depends on them, so their cases (Tool tests) check them
-        tools/ci/junit-attempts.mjs | tools/ci/jev-diagnosis.mjs | tools/ci/jev-observe.mjs | tools/ci/jev-ci.json | tools/ci/step-attempts.mjs) ;;
-        tools/ci/ci-metrics.mjs | tools/ci/release-checks.mjs | tools/ci/release-evidence.mjs | tools/ci/release-failure.mjs | tools/ci/release-timings.mjs) ;;
+        # The release checks' tools: no CI push job runs them, so their cases (Tool tests) check them
+        tools/ci/release-checks.mjs | tools/ci/release-evidence.mjs | tools/ci/release-failure.mjs | tools/ci/release-timings.mjs) ;;
         tools/ci/with-playwright-browser.sh) on static-site ;;
         tools/ci/background.mjs) on static-site demo ;;
         # the shard plan and the results summary (run-provenance.mjs is its import) decide the browser job's verdict
         tools/ci/*) on demo ;;
         # Tools' cases and their fixtures, and the monthly report tools: Tool tests runs them on every run
         # The name check reads every file, so Tool tests runs it on every run too
-        tools/tests/*.test.mjs | tools/tests/fixtures/playwright-results/* | tools/tests/fixtures/junit/* | tools/tests/fixtures/ci-metrics/* | tools/monthly/*) ;;
+        tools/tests/*.test.mjs | tools/tests/workflow-step.mjs | tools/tests/fixtures/playwright-results/* | tools/monthly/*) ;;
         tools/name-check.mjs) ;;
         # release.yml's plan: Workflows runs its cases and its dry run
         tools/release-plan.sh | tools/tests/release-plan.sh) on workflows ;;
