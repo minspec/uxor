@@ -35,6 +35,7 @@ const requiredOwners = [
     '/.github/',
     '/AGENTS.md',
     '/SECURITY.md',
+    '/tools/check-companions.mjs',
     '/tools/check-kit-archive.mjs',
     '/tools/ci-changes.sh',
     '/tools/ci/lane-evidence.mjs',

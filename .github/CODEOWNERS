@@ -10,6 +10,7 @@
 /.github/ @xormania
 /AGENTS.md @xormania
 /SECURITY.md @xormania
+/tools/check-companions.mjs @xormania
 /tools/check-kit-archive.mjs @xormania
 /tools/ci-changes.sh @xormania
 /tools/ci/lane-evidence.mjs @xormania

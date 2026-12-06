@@ -105,6 +105,13 @@ jobs:
                       *) tools/release-plan.sh --dry-run --ref "$GITHUB_SHA" ;;
                   esac
 
+            - name: Verify advertised companion package readiness
+              id: companion-readiness
+              if: github.event_name == 'pull_request'
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: node tools/check-companions.mjs --live
+
             - id: compare
               env:
                   # daily: the run the schedule starts on dev (a workflow_dispatch with `daily`, on dev only)
