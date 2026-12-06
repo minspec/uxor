@@ -19,6 +19,12 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
   linting natively on `git archive HEAD` with zero Composer or provider coupling.
 - Updated `README.md`, `website/assets/og-image.jpg`, contributor skills, and repository testing documentation to
   remove stale pre-split package and consumer-harness context.
+- Upgraded the static documentation website (`website/`) and GitHub Pages verification to match the four-URL entry
+  contract (`/`, `/install/`, `/docs/`, `/changelog/`, plus `/llms.txt` and backward-compatible `/guide/` redirect),
+  serve `site.<hash>.js` as a compact single-line ES module with non-empty image `alt` text, and add zero-CLS
+  responsive mobile navigation, cross-document CSS View Transitions, hover/focus link prefetching, live recipe search,
+  copy buttons, TOC scroll-spy, heading permalinks, reading progress bar, and back-to-top navigation while keeping
+  static HTML and AEO exports clean for crawlers and coding agents.
 
 ### Security
 

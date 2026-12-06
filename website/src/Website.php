@@ -25,6 +25,13 @@ final class Website
     /** The demo app: a separate application built with UXor, with its own site. */
     private const DEMO_SITE = 'https://xormania.github.io/uxor-demo-app/';
 
+    /** Ecosystem sites published alongside UXor. */
+    private const ECOSYSTEM = [
+        ['title' => 'UXor Companion (xormania/uxor)', 'url' => 'https://xormania.github.io/uxor-companion/'],
+        ['title' => 'php-xor (xormania/php-xor)', 'url' => 'https://xormania.github.io/php-xor/'],
+        ['title' => 'UXor Demo App', 'url' => self::DEMO_SITE],
+    ];
+
     /** Concise home meta description kept within standard search snippet length (~160 chars). */
     private const HOME_DESCRIPTION = 'Symfony UX Toolkit of Twig components, layouts, Tailwind CSS v4 themes and Stimulus controllers owned directly by your Symfony application.';
 
@@ -92,6 +99,7 @@ final class Website
         $this->twig->addGlobal('kit', $this->kit->getKit());
         $this->twig->addGlobal('repository', $this->kit->getManifest()->homepage);
         $this->twig->addGlobal('demo_site', self::DEMO_SITE);
+        $this->twig->addGlobal('ecosystem', self::ECOSYSTEM);
         $this->twig->addGlobal('guides', $this->guides->all());
         $this->twig->addGlobal('guide_sections', $this->guides->sections());
         $this->twig->addGlobal('ref', $this->ref);
@@ -160,7 +168,8 @@ final class Website
         ]);
 
         $guideMarkdown = [];
-        foreach ($this->guides->all() as $slug => $guide) {
+        $allGuides = $this->guides->all();
+        foreach ($allGuides as $slug => $guide) {
             $canonical = $site.'/'.$slug.'/';
             $markdownUrl = $site.'/'.$slug.'.md';
             $savePage('/'.$slug.'/', 'guide.html.twig', [
@@ -179,6 +188,17 @@ final class Website
             $markdown = $this->guides->markdown($slug, $this->ref);
             $guideMarkdown[$slug] = $markdown;
             $files->dumpFile($output.'/'.$slug.'.md', $markdown);
+        }
+
+        // Keep legacy /guide/ and /guide.md URLs returning HTTP 200 when /docs/ is the canonical guide route.
+        if (isset($allGuides['docs']) && !isset($allGuides['guide'])) {
+            $files->dumpFile($output.'/guide/index.html', $this->twig->render('redirect.html.twig', [
+                'page_title' => $allGuides['docs']['title'].' · '.$siteName,
+                'target_title' => $allGuides['docs']['title'],
+                'target_canonical' => $site.'/docs/',
+                'target_path' => $this->basePath.'/docs/',
+            ]));
+            $files->dumpFile($output.'/guide.md', $guideMarkdown['docs']);
         }
 
         $recipeMarkdown = [];
@@ -390,6 +410,15 @@ final class Website
             }
         }
 
+        $allGuides = $this->guides->all();
+        $entryPoints = array_filter([
+            'home' => $site.'/',
+            'install' => isset($allGuides['install']) ? $site.'/install/' : null,
+            'docs' => isset($allGuides['docs']) ? $site.'/docs/' : (isset($allGuides['guide']) ? $site.'/guide/' : null),
+            'changelog' => isset($allGuides['changelog']) ? $site.'/changelog/' : null,
+            'llms' => $site.'/llms.txt',
+        ], static fn (?string $v): bool => null !== $v);
+
         $payload = array_filter([
             'name' => $manifest->name,
             'description' => self::HOME_DESCRIPTION,
@@ -397,6 +426,7 @@ final class Website
             'ref' => $this->ref,
             'lastmod' => $this->lastmod,
             'siteUrl' => $site.'/',
+            'entryPoints' => $entryPoints,
             'repository' => $manifest->homepage,
             'demoSite' => self::DEMO_SITE,
             'llms' => $site.'/llms.txt',

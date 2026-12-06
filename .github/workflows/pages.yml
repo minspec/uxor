@@ -234,20 +234,29 @@ jobs:
                       release=$(get release.json) || { problem='release.json does not answer'; return 1; }
                       [ "$(jq -r .version <<<"$release")" = "$VERSION" ] && [ "$(jq -r .commit <<<"$release")" = "$COMMIT" ] \
                           || { problem="release.json is $(jq -c '{version, commit}' <<<"$release"), not $VERSION at $COMMIT"; return 1; }
-                      for page in '' r/button/ install/ guide/; do
+                      for page in '' r/button/ install/ docs/ changelog/; do
                           html=$(get "$page") || { problem="/$page does not answer"; return 1; }
                           grep -qF "<link rel=\"canonical\" href=\"$site/$page\">" <<<"$html" \
                               || { problem="/$page does not name $site/$page as its canonical URL"; return 1; }
                       done
+                      legacy_guide=$(get guide/) || { problem='/guide/ does not answer'; return 1; }
+                      grep -qF "<link rel=\"canonical\" href=\"$site/docs/\">" <<<"$legacy_guide" \
+                          || { problem='/guide/ does not redirect to /docs/'; return 1; }
                       preview=$(get preview/button/default/light/) || { problem='the button preview does not answer'; return 1; }
                       grep -qF '<meta name="robots" content="noindex">' <<<"$preview" || { problem='the preview URL does not serve a runtime preview'; return 1; }
-                      get sitemap.xml | grep -qF "<loc>$site/r/button/</loc>" || { problem="sitemap.xml does not list $site/r/button/"; return 1; }
-                      get robots.txt | grep -qF "Sitemap: $site/sitemap.xml" || { problem="robots.txt does not link $site/sitemap.xml"; return 1; }
-                      get llms.txt | grep -qF "($site/r/button.md)" || { problem="llms.txt does not link $site/r/button.md"; return 1; }
-                      get llms-full.txt | grep -qF -- "- Website: $site/" || { problem="llms-full.txt does not name $site/"; return 1; }
-                      get recipes.json | jq -e --arg url "$site/r/button/" '.recipes[] | select(.name == "button" and .url == $url)' >/dev/null \
+                      sitemap=$(get sitemap.xml) || { problem='sitemap.xml does not answer'; return 1; }
+                      grep -qF "<loc>$site/r/button/</loc>" <<<"$sitemap" || { problem="sitemap.xml does not list $site/r/button/"; return 1; }
+                      robots=$(get robots.txt) || { problem='robots.txt does not answer'; return 1; }
+                      grep -qF "Sitemap: $site/sitemap.xml" <<<"$robots" || { problem="robots.txt does not link $site/sitemap.xml"; return 1; }
+                      llms=$(get llms.txt) || { problem='llms.txt does not answer'; return 1; }
+                      grep -qF "($site/r/button.md)" <<<"$llms" || { problem="llms.txt does not link $site/r/button.md"; return 1; }
+                      llms_full=$(get llms-full.txt) || { problem='llms-full.txt does not answer'; return 1; }
+                      grep -qF -- "- Website: $site/" <<<"$llms_full" || { problem="llms-full.txt does not name $site/"; return 1; }
+                      recipes_json=$(get recipes.json) || { problem='recipes.json does not answer'; return 1; }
+                      jq -e --arg url "$site/r/button/" '.recipes[] | select(.name == "button" and .url == $url)' <<<"$recipes_json" >/dev/null \
                           || { problem="recipes.json does not list button at $site/r/button/"; return 1; }
-                      get r/button.md | grep -q '^# Button' || { problem='r/button.md does not answer the recipe'"'"'s Markdown'; return 1; }
+                      button_md=$(get r/button.md) || { problem='r/button.md does not answer'; return 1; }
+                      grep -q '^# Button' <<<"$button_md" || { problem='r/button.md does not answer the recipe'"'"'s Markdown'; return 1; }
                   }
                   for attempt in $(seq "$ATTEMPTS"); do
                       if live; then
