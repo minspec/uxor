@@ -18,7 +18,7 @@ function kit(t, changelog) {
         mkdirSync(dirname(join(dir, path)), { recursive: true });
         writeFileSync(join(dir, path), content);
     };
-    for (const tool of ['tools/llms-txt.mjs', 'tools/kit-identity.mjs', 'tools/lib/kit.mjs', 'tools/lib/companions.mjs']) {
+    for (const tool of ['tools/llms-txt.mjs', 'tools/kit-identity.mjs', 'tools/lib/kit.mjs', 'tools/lib/companions.mjs', 'tools/lib/ontology.mjs']) {
         mkdirSync(dirname(join(dir, tool)), { recursive: true });
         copyFileSync(join(root, tool), join(dir, tool));
     }

@@ -30,6 +30,7 @@ import {
     replaceMarkedBlock,
 } from './lib/companions.mjs';
 import { REPO_ROOT as root, listRecipes } from './lib/kit.mjs';
+import { loadOntology, renderLlmsOntologyLines } from './lib/ontology.mjs';
 const read = (path) => readFileSync(join(root, path), 'utf8');
 // table text as plain markdown: links keep their text, the ✦ marker goes
 const plain = (text) => text.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\s*✦\s*/g, ' ').trim();
@@ -117,13 +118,16 @@ for (const group of groups) {
     lines.push('');
 }
 const companions = existsSync(join(root, 'tools/companions.json')) ? loadCompanions(root) : null;
+const ontology = existsSync(join(root, 'tools/ontology.json')) ? loadOntology(root) : null;
 const optionalDocs = [
     ...(!guides.some((guide) => guide.file === 'CHANGELOG.md') ? [`- [Changelog](${raw}/CHANGELOG.md): what each version changes`] : []),
     `- [Security](${raw}/SECURITY.md): reporting a vulnerability`,
+    ...(ontology ? [`- [Ontology](${raw}/docs/ONTOLOGY.md): canonical project terms, boundaries, relationships, and retired vocabulary`] : []),
     `- [Contributing](${raw}/CONTRIBUTING.md): developing the kit: project boundaries, conventions and checks`,
 ];
 lines.push(
     ...renderLlmsCompanionsLines(companions, `${raw}/INSTALL.md#optional-companion-packages`),
+    ...renderLlmsOntologyLines(ontology, `${raw}/docs/ONTOLOGY.md`),
     '## Optional',
     '',
     ...optionalDocs,

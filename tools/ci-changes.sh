@@ -87,8 +87,8 @@ while IFS= read -r path; do
         # Repository tools, each with the jobs that run it
         tools/ci/image-refresh*) ;;
         tools/lib/kit.mjs) on contrast static-site runtime-export ;;
-        tools/companions.json) on static-site contrast ;;
-        tools/contrast/* | tools/lib/* | tools/llms-txt.mjs | tools/docs-lint.mjs | tools/test-inventory.mjs) on contrast ;;
+        tools/companions.json | tools/ontology.json) on static-site contrast ;;
+        tools/contrast/* | tools/lib/* | tools/llms-txt.mjs | tools/ontology.mjs | tools/docs-lint.mjs | tools/test-inventory.mjs) on contrast ;;
         llms.txt) on static-site contrast ;;
         # The kit's name and repository from manifest.json: llms-txt (Contrast) writes them, name-check reads them; the
         # test-host reads manifest.json itself
@@ -134,7 +134,7 @@ while IFS= read -r path; do
 
         # The remaining lab templates and OAuth fixture are exercised by the Toolkit projects.
         # The shared fallback still covers eagerly loaded controllers, including the lab's Dropzone listener.
-        test-host/templates/lab/* | test-host/templates/oauth/* | test-host/src/Controller/OAuthDemoController.php) on php runtime-export test-host prod-image ;;
+        test-host/templates/lab/* | test-host/templates/oauth/* | test-host/src/Controller/OAuthFixtureController.php) on php runtime-export test-host prod-image ;;
 
         # Shared Symfony host and build inputs. docker-install.sh copies
         # the test host's Compose file and Caddyfile into a fresh Symfony Docker project. The test host image's build inputs also

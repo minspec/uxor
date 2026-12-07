@@ -36,7 +36,7 @@ const CSS_ENTRYPOINTS = {
             'test-host/templates/forms', 'test-host/templates/lab', 'test-host/templates/oauth',
             'test-host/src/DataTable', 'test-host/src/Kit', 'test-host/src/OAuth',
             'test-host/src/Controller/FormsController.php', 'test-host/src/Controller/LabController.php',
-            'test-host/src/Controller/OAuthDemoController.php', 'test-host/src/Controller/PreviewController.php',
+            'test-host/src/Controller/OAuthFixtureController.php', 'test-host/src/Controller/PreviewController.php',
         ],
         readsExamples: true,
     },

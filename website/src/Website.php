@@ -113,6 +113,8 @@ final class Website
     private readonly ?string $lastmod;
     /** @var list<array<string, mixed>> */
     private readonly array $companions;
+    /** @var array{boundaries: list<array{id: string, title: string, rule: string}>, terms: list<array<string, mixed>>} */
+    private readonly array $ontology;
 
     /** @var array<string, string> */
     private array $assetMap = [];
@@ -158,6 +160,7 @@ final class Website
         $this->docs = new RecipeDocs($this->kit, $this->twig, $urls);
         $this->guides = new GuideDocs($sourceRoot, $this->docs, $urls);
         $this->companions = Companions::fromSource($sourceRoot);
+        $this->ontology = Ontology::fromSource($sourceRoot);
         $ecosystem = [] !== $this->companions
             ? [
                 ...array_map(
@@ -448,6 +451,26 @@ final class Website
             $text = rtrim($text)."\n\n".implode("\n", $companionLines)."\n";
         }
 
+        if (([] !== $this->ontology['boundaries'] || [] !== $this->ontology['terms']) && !str_contains($text, '## Terminology and boundaries')) {
+            $ontologyLines = [
+                '## Terminology and boundaries',
+                '',
+                'Canonical project boundaries and terms:',
+                '',
+            ];
+            foreach ($this->ontology['boundaries'] as $boundary) {
+                $ontologyLines[] = "- **{$boundary['title']}:** {$boundary['rule']}";
+            }
+            if ([] !== $this->ontology['terms']) {
+                $ontologyLines[] = '';
+                foreach ($this->ontology['terms'] as $term) {
+                    $scope = true === $term['inKitArchive'] ? 'ships in kit archive' : 'outside kit archive';
+                    $ontologyLines[] = "- **{$term['term']}** (`{$term['id']}`, {$scope}): {$term['definition']}";
+                }
+            }
+            $text = rtrim($text)."\n\n".implode("\n", $ontologyLines)."\n";
+        }
+
         $exports = "\n\n## Machine-readable exports\n\n"
             ."- [Full documentation corpus]({$site}/llms-full.txt): All public guides and recipe documentation concatenated into a single Markdown file.\n"
             ."- [Recipe catalog JSON]({$site}/recipes.json): Structured catalog of guides, recipe categories, dependencies, URLs and install commands.\n"
@@ -585,6 +608,7 @@ final class Website
             'llmsFull' => $site.'/llms-full.txt',
             'sitemap' => $site.'/sitemap.xml',
             'companions' => [] !== $companionCatalog ? $companionCatalog : null,
+            'ontology' => ([] !== $this->ontology['boundaries'] || [] !== $this->ontology['terms']) ? $this->ontology : null,
             'guides' => $guides,
             'categories' => $categoryList,
             'recipes' => $recipeList,

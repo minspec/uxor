@@ -77,7 +77,7 @@ check 'contrast test-host'   tests/e2e/examples/baselines.spec.ts
 check 'contrast test-host'   tests/e2e/lab.section-nav.spec.ts
 check 'php runtime-export test-host prod-image' test-host/assets/styles/toolkit-fixtures.css
 check 'php runtime-export test-host prod-image'     test-host/templates/lab/components/LiveAutocomplete.html.twig
-check 'php runtime-export test-host prod-image'     test-host/src/Controller/OAuthDemoController.php
+check 'php runtime-export test-host prod-image'     test-host/src/Controller/OAuthFixtureController.php
 check 'php runtime-export test-host prod-image'     test-host/templates/oauth/account.html.twig
 for path in test-host/templates/lab/{nav_menu,_nav_menu_items,_header}.html.twig \
     test-host/src/Controller/{Forms,Preview}Controller.php test-host/assets/controllers/dropzone_echo_controller.js; do
@@ -223,8 +223,8 @@ check 'test-host'                      alert/tests/screenshots/default-light.png
 check 'php runtime-export contrast test-host' test-host/tests/Editor/EditorTypeTest.php
 check 'php runtime-export test-host prod-image' test-host/src/Controller/LabController.php
 check 'static-site contrast test-host' package.json package-lock.json
-check 'contrast'                  tools/contrast/pairs.json tools/lib/companions.mjs tools/lib/markdown.mjs
-check 'static-site contrast'      tools/companions.json
+check 'contrast'                  tools/contrast/pairs.json tools/lib/companions.mjs tools/lib/markdown.mjs tools/lib/ontology.mjs tools/ontology.mjs docs/ONTOLOGY.md
+check 'static-site contrast'      tools/companions.json tools/ontology.json
 check 'static-site runtime-export contrast' tools/lib/kit.mjs
 check 'php runtime-export test-host prod-image' test-host/src/DataTable/DataTableCollector.php
 check 'php'                       tools/phpstan.neon tools/ci/phpstan/composer.json tools/ci/phpstan/composer.lock

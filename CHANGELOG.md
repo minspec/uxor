@@ -17,6 +17,9 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 - `attributes`: shared Twig extension (`App\UXor\Attributes\SafeAttributesExtension`) providing `|uxor_safe_attributes`
   and `|uxor_safe_url` filters, installed automatically by all 55 Twig component recipes instead of repeating inline
   attribute/URL sanitization expressions in every template.
+- Project ontology (`tools/ontology.json`, `tools/ontology.mjs`, generated `docs/ONTOLOGY.md`): single
+  CODEOWNERS-protected source of canonical terms, standing boundaries, relationships, and retired-term checks wired
+  into CI, `llms.txt`, and `recipes.json`.
 
 ### Changed
 
