@@ -127,7 +127,9 @@ jobs:
                           exit 1
                       fi
                       base=$PR_BASE_SHA
-                  elif [ "$EVENT" = push ] && [ "$REF" != refs/heads/main ] && [ "$REF" != refs/heads/dev ] && [[ "$REF" != refs/heads/release/* ]]; then
+                  elif [ "$EVENT" = push ] && [[ "$REF" == refs/heads/release/* ]]; then
+                      base=$(git merge-base HEAD origin/main 2>/dev/null || true)
+                  elif [ "$EVENT" = push ] && [ "$REF" != refs/heads/main ] && [ "$REF" != refs/heads/dev ]; then
                       base=$(git merge-base HEAD origin/dev 2>/dev/null || true)
                       target=
                       if pulls=$(gh api --paginate "repos/$REPO/pulls?state=open&per_page=100"); then
@@ -164,7 +166,9 @@ jobs:
                   fi
                   echo "base=$base" >> "$GITHUB_OUTPUT"
                   from=$base
-                  if [ "$EVENT" = push ] && [ "$REF" = refs/heads/dev ]; then
+                  if [ "$EVENT" = push ] && [[ "$REF" == refs/heads/release/* ]]; then
+                      from=
+                  elif [ "$EVENT" = push ] && [ "$REF" = refs/heads/dev ]; then
                       green=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?branch=dev&event=push&status=success&per_page=10" \
                           --jq ".workflow_runs[] | select(.head_repository.full_name == \"$REPO\") | .head_sha" 2>/dev/null | head -n1 || true)
                       if [ -n "$green" ] && git merge-base --is-ancestor "$green" HEAD 2>/dev/null; then
@@ -426,7 +430,7 @@ jobs:
               run: node tools/readme-versions.mjs
 
 
-            # The Changes job's base: none for main, dev or a run by hand, which compares nothing
+            # The Changes job's base: merge-base with main on release/*; none for main, dev or a run by hand, which compares nothing
             - name: A recipe whose code changed has its README changed, or a Docs-waiver trailer
               id: contrast-readme-pairing
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
@@ -864,7 +868,8 @@ jobs:
     # linux/amd64 only, then run by tools/tests/prod-image.sh: it refuses to boot without the explicit opt-in, holds no
     # baked secret, development package or Xdebug, runs as www-data, turns healthy, serves the demo's pages and a live
     # preview of each recipe in both themes, and holds nothing the allow-list leaves out. It runs when the image's build
-    # inputs change (tools/ci-changes.sh); a plain build, with no cache shared with the dev image's bake.
+    # inputs change (tools/ci-changes.sh); it imports read-only layers from the shared build cache (frankenphp_base) while
+    # always building the production target and running its smoke checks fresh.
     prod-image:
         name: Production image
         needs: changes
@@ -878,9 +883,25 @@ jobs:
 
             - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
+            - name: Name the build cache
+              id: cache
+              env:
+                  REPO: ${{ github.repository }}
+              run: |
+                  image="ghcr.io/${REPO,,}-cache"
+                  echo "image=$image" >> "$GITHUB_OUTPUT"
+
             - name: Build the production image
               id: build
-              run: docker buildx build --platform linux/amd64 --target frankenphp_prod --load --progress plain -t uxor-demo-prod:ci -f demo/Dockerfile .
+              run: |
+                  docker buildx build \
+                      --platform linux/amd64 \
+                      --target frankenphp_prod \
+                      --cache-from=type=registry,ref=${{ steps.cache.outputs.image }}:dev \
+                      --cache-from=type=registry,ref=${{ steps.cache.outputs.image }}:main \
+                      --load --progress plain \
+                      -t uxor-demo-prod:ci \
+                      -f demo/Dockerfile .
 
             - name: Run the production image
               id: prod-image

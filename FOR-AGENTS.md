@@ -3,7 +3,7 @@
 For a new or existing Symfony application, start with [Set up the toolkit directly](INSTALL.md).
 If the application also installs the optional [`xormania/uxor`](https://github.com/xormania/uxor-companion) Composer
 companion package ([Optional companion packages](INSTALL.md#optional-companion-packages)), use its Mate tools
-(`uxor_catalog`, `uxor_component`, `uxor_reference`, `uxor_doctor`) and skills (`uxor-setup`, `uxor-build`,
+(`uxor_catalog`, `uxor_component`, `uxor_project`, `uxor_reference`, `uxor_workflow`, `uxor_doctor`) and skills (`uxor-setup`, `uxor-build`,
 `uxor-verify`) to inspect the project and read bundled recipe references. Check `resources/uxor/index.json` in the
 installed package for the exact kit tag and digest its bundled references represent.
 
@@ -65,8 +65,8 @@ explicitly requested evaluation of unreleased work.
 The independently released [`xormania/uxor`](https://github.com/xormania/uxor-companion) Composer `library`
 ([Packagist](https://packagist.org/packages/xormania/uxor),
 [security advisories](https://github.com/xormania/uxor-companion/security/advisories/new)) gives you UXor Mate
-skills (`uxor-setup`, `uxor-build`, `uxor-verify`), Mate tools (`uxor_catalog`, `uxor_component`, `uxor_reference`,
-`uxor_inspect`, `uxor_doctor`, …) and `vendor/bin/uxor` to search recipes, read their bundled READMEs and check
+skills (`uxor-setup`, `uxor-build`, `uxor-verify`), Mate tools (`uxor_catalog`, `uxor_component`, `uxor_project`,
+`uxor_reference`, `uxor_workflow`, `uxor_doctor`) and `vendor/bin/uxor` to search recipes, read their bundled READMEs and check
 project wiring. For generic Symfony development tooling (Mago/Serena static analysis and headless browser
 diagnostics), see the independently released [`xormania/php-xor`](https://github.com/xormania/php-xor)
 Composer plugin ([Packagist](https://packagist.org/packages/xormania/php-xor),

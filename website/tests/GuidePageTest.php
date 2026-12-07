@@ -128,4 +128,40 @@ final class GuidePageTest extends WebsiteTestCase
         }
         self::assertStringContainsString('](https://github.com/xormania/uxor/releases)', $install);
     }
+
+    public function testLegacyCompanionGuideUrlsEmitRedirectsAndMarkdownHandoffsWhenSplitOut(): void
+    {
+        $fs = new \Symfony\Component\Filesystem\Filesystem();
+        $tmp = sys_get_temp_dir().'/uxor-legacy-guides-'.bin2hex(random_bytes(6));
+        try {
+            $repository = dirname(__DIR__, 2);
+            $output = $tmp.'/site';
+            (new \UXor\Website\Website($repository, '/uxor', self::SITE, '0.3.8', 'main', 'abc1234', '0.3.7', self::LASTMOD))->build($output);
+
+            $sitemap = $fs->readFile($output.'/sitemap.xml');
+            $expected = [
+                'guide' => self::SITE.'/docs/',
+                'composer' => 'https://xormania.github.io/uxor-companion/',
+                'agent-onboarding' => 'https://xormania.github.io/uxor-companion/',
+                'configuration' => 'https://xormania.github.io/php-xor/',
+                'advanced' => 'https://xormania.github.io/php-xor/',
+            ];
+            foreach ($expected as $slug => $target) {
+                $html = $fs->readFile($output.'/'.$slug.'/index.html');
+                self::assertStringContainsString('<meta name="robots" content="noindex">', $html, $slug);
+                self::assertStringContainsString('<link rel="canonical" href="'.$target.'">', $html, $slug);
+                self::assertStringContainsString('http-equiv="refresh"', $html, $slug);
+                self::assertStringNotContainsString('<loc>'.self::SITE.'/'.$slug.'/</loc>', $sitemap, $slug);
+
+                $md = $fs->readFile($output.'/'.$slug.'.md');
+                self::assertStringStartsWith('# ', $md, $slug);
+                if ('guide' !== $slug) {
+                    self::assertStringContainsString($target, $md, $slug);
+                    self::assertStringContainsString(self::SITE.'/install/#optional-companion-packages', $md, $slug);
+                }
+            }
+        } finally {
+            $fs->remove($tmp);
+        }
+    }
 }

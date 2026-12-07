@@ -3,8 +3,9 @@
 //
 // GitHub's release archives (`archive/<version>.zip`) honor `.gitattributes` `export-ignore` identically to
 // `git archive`. `ux-toolkit-kit-lint` rejects unexpected top-level directories, not arbitrary root files,
-// symlinks, or non-regular tar entries. This check inspects the raw POSIX tar stream from `git archive` and
-// permits only the exact shipped root files and derived recipe payload (excluding `<recipe>/tests/**`).
+// stray files inside a recipe, symlinks, or non-regular tar entries. This check inspects the raw POSIX tar stream
+// from `git archive` and permits only the exact shipped root files and each recipe's declared metadata
+// (`manifest.json`, `README.md`) plus files matched by its `manifest.json` `copy-files` sources.
 //
 //   node tools/check-kit-archive.mjs [--root <dir>] [--revision <rev>]
 import { execFileSync } from 'node:child_process';
@@ -277,6 +278,90 @@ export function verifyKitArchive(entries, expected) {
 }
 
 /**
+ * Derive permitted and required recipe files from each recipe's declared manifest.json `copy-files` sources
+ * plus the recipe metadata files (`manifest.json`, `README.md`). Stray files inside a recipe directory are
+ * excluded from the allowlist and therefore rejected if exported.
+ *
+ * @param {Iterable<string>} recipes
+ * @param {Iterable<string>} trackedPaths
+ * @param {Map<string, string>} manifestsByRecipe Map of recipe name -> raw manifest.json text
+ * @returns {{ expectedRecipeFiles: Set<string>, problems: string[] }}
+ */
+export function deriveExpectedRecipeFiles(recipes, trackedPaths, manifestsByRecipe) {
+    const problems = [];
+    const expectedRecipeFiles = new Set();
+    const trackedByRecipe = new Map();
+
+    for (const recipe of recipes) {
+        trackedByRecipe.set(recipe, []);
+    }
+    for (const path of trackedPaths) {
+        const slash = path.indexOf('/');
+        if (slash <= 0) continue;
+        const recipe = path.slice(0, slash);
+        const list = trackedByRecipe.get(recipe);
+        if (list) {
+            list.push(path.slice(slash + 1));
+        }
+    }
+
+    for (const recipe of recipes) {
+        expectedRecipeFiles.add(`${recipe}/manifest.json`);
+        expectedRecipeFiles.add(`${recipe}/README.md`);
+
+        const rawManifest = manifestsByRecipe.get(recipe);
+        if (typeof rawManifest !== 'string') {
+            problems.push(`Unable to read ${recipe}/manifest.json to derive allowed recipe files.`);
+            continue;
+        }
+        let manifest;
+        try {
+            manifest = JSON.parse(rawManifest);
+        } catch (error) {
+            problems.push(`Invalid JSON in ${recipe}/manifest.json: ${error.message}`);
+            continue;
+        }
+        const copyFiles = manifest?.['copy-files'];
+        if (copyFiles === undefined) {
+            continue;
+        }
+        if (!copyFiles || typeof copyFiles !== 'object' || Array.isArray(copyFiles)) {
+            problems.push(`${recipe}/manifest.json "copy-files" must be an object mapping source paths to destinations.`);
+            continue;
+        }
+
+        const relFiles = trackedByRecipe.get(recipe) ?? [];
+        for (const source of Object.keys(copyFiles)) {
+            if (!source || source.startsWith('/') || source.includes('\\') || source.includes('\0')) {
+                problems.push(`${recipe}/manifest.json declares unsafe copy-files source: ${JSON.stringify(source)}`);
+                continue;
+            }
+            const trimmed = source.replace(/\/+$/, '');
+            const segments = trimmed.split('/');
+            if (segments.some((part) => part === '' || part === '.' || part === '..') || segments[0] === 'tests') {
+                problems.push(`${recipe}/manifest.json declares disallowed copy-files source: ${JSON.stringify(source)}`);
+                continue;
+            }
+
+            let matched = 0;
+            for (const rel of relFiles) {
+                if (rel === 'tests' || rel.startsWith('tests/')) continue;
+                const matches = source.endsWith('/') ? rel.startsWith(source) : rel === source;
+                if (matches) {
+                    expectedRecipeFiles.add(`${recipe}/${rel}`);
+                    matched += 1;
+                }
+            }
+            if (matched === 0) {
+                problems.push(`${recipe}/manifest.json copy-files source "${source}" matches no tracked files.`);
+            }
+        }
+    }
+
+    return { expectedRecipeFiles, problems };
+}
+
+/**
  * Inspect `git archive --format=tar <revision>` in a repository checkout.
  */
 export function checkRepositoryArchive(root = defaultRoot, revision = 'HEAD') {
@@ -300,19 +385,40 @@ export function checkRepositoryArchive(root = defaultRoot, revision = 'HEAD') {
         }
     }
 
-    const expectedRecipeFiles = new Set();
-    for (const path of tracked) {
-        const parts = path.split('/');
-        if (parts.length >= 2 && recipes.has(parts[0]) && parts[1] !== 'tests') {
-            expectedRecipeFiles.add(path);
+    const manifestsByRecipe = new Map();
+    if (recipes.size > 0) {
+        const orderedRecipes = [...recipes].sort();
+        const batchInput = orderedRecipes.map((recipe) => `${resolved}:${recipe}/manifest.json\n`).join('');
+        const batchOut = execFileSync('git', ['-C', root, 'cat-file', '--batch'], {
+            input: batchInput,
+            maxBuffer: 16 * 1024 * 1024,
+        });
+        let offset = 0;
+        for (const recipe of orderedRecipes) {
+            const nl = batchOut.indexOf(0x0a, offset);
+            if (nl < 0) break;
+            const header = batchOut.subarray(offset, nl).toString('utf8');
+            offset = nl + 1;
+            const parts = header.split(' ');
+            if (parts[1] === 'missing') continue;
+            const size = Number.parseInt(parts[2], 10);
+            if (!Number.isFinite(size) || size < 0) continue;
+            manifestsByRecipe.set(recipe, batchOut.subarray(offset, offset + size).toString('utf8'));
+            offset += size + 1; // trailing newline after blob payload
         }
     }
+
+    const derived = deriveExpectedRecipeFiles(recipes, tracked, manifestsByRecipe);
 
     const tarBuffer = execFileSync('git', ['-C', root, 'archive', '--format=tar', resolved], {
         maxBuffer: 64 * 1024 * 1024,
     });
     const entries = parseTarEntries(tarBuffer);
-    return verifyKitArchive(entries, { recipes, expectedRecipeFiles });
+    const verified = verifyKitArchive(entries, { recipes, expectedRecipeFiles: derived.expectedRecipeFiles });
+    return {
+        ...verified,
+        problems: [...derived.problems, ...verified.problems],
+    };
 }
 
 function parseCli(argv) {

@@ -47,7 +47,11 @@ function makeRepo(t) {
     write('icon.svg', '<svg></svg>\n');
     write('kit.css', '/* css */\n');
     write('kit.js', '// js\n');
-    write('button/manifest.json', JSON.stringify({ type: 'component', name: 'Button' }));
+    write('button/manifest.json', JSON.stringify({
+        type: 'component',
+        name: 'Button',
+        'copy-files': { 'templates/': 'templates/' },
+    }));
     write('button/README.md', '# Button\n');
     write('button/templates/components/Button.html.twig', '<button></button>\n');
     write('button/tests/button.spec.ts', '// ignored recipe test\n');
@@ -88,6 +92,19 @@ test('rejects an unexpected root executable or metadata file (e.g. agent-status,
     const result = checkRepositoryArchive(repo.dir, 'HEAD');
     assert.ok(result.problems.some((p) => p.includes('Unexpected root file exported in kit archive: agent-status')), result.problems.join('\n'));
     assert.ok(result.problems.some((p) => p.includes('Unexpected root file exported in kit archive: .env')), result.problems.join('\n'));
+});
+
+test('rejects unrelated files committed inside a recipe directory outside manifest.json copy-files', (t) => {
+    const repo = makeRepo(t);
+    repo.write('button/maintainer-notes.txt', 'internal scratch note\n');
+    repo.write('button/notes/todo.md', '# not part of recipe payload\n');
+    repo.git('add', '-A');
+    repo.git('commit', '-q', '-m', 'add stray files inside recipe');
+
+    const result = checkRepositoryArchive(repo.dir, 'HEAD');
+    const joined = result.problems.join('\n');
+    assert.match(joined, /Unexpected file inside recipe directory exported in kit archive: button\/maintainer-notes\.txt/);
+    assert.match(joined, /Unexpected file inside recipe directory exported in kit archive: button\/notes\/todo\.md/);
 });
 
 test('rejects unignored agent, tool, or recipe test directories', (t) => {

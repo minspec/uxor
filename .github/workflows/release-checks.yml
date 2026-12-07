@@ -538,6 +538,14 @@ jobs:
                       Start the browser server=${{ steps.browser-server.outcome }}
               run: node "$RELEASE_TOOLS/playwright-summary.mjs" playwright-results/results.json
 
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              if: ${{ !cancelled() }}
+              continue-on-error: true # a report, never the verdict
+              with:
+                  name: release-engines-results-${{ matrix.browser }}-${{ matrix.shard }}
+                  path: release-checks-target/playwright-results/
+                  retention-days: 30
+
             - name: Demo logs
               if: failure()
               working-directory: release-checks-target/demo
@@ -595,9 +603,25 @@ jobs:
 
             - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
+            - name: Name the build cache
+              id: cache
+              env:
+                  REPO: ${{ github.repository }}
+              run: |
+                  image="ghcr.io/${REPO,,}-cache"
+                  echo "image=$image" >> "$GITHUB_OUTPUT"
+
             - name: Build the production image
               id: build
-              run: docker buildx build --platform linux/amd64 --target frankenphp_prod --load --progress plain -t uxor-demo-prod:release -f demo/Dockerfile .
+              run: |
+                  docker buildx build \
+                      --platform linux/amd64 \
+                      --target frankenphp_prod \
+                      --cache-from=type=registry,ref=${{ steps.cache.outputs.image }}:dev \
+                      --cache-from=type=registry,ref=${{ steps.cache.outputs.image }}:main \
+                      --load --progress plain \
+                      -t uxor-demo-prod:release \
+                      -f demo/Dockerfile .
 
             - name: Run the production image
               id: prod-image

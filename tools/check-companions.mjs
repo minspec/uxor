@@ -17,27 +17,35 @@ export const COMPANION_POLICY = [
         packageName: 'xormania/uxor',
         repo: 'xormania/uxor-companion',
         defaultBranch: 'main',
-        pinnedSha: 'f3f6b31e05d76385892d7d74a97e0516f80cde38',
+        pinnedSha: 'b7b9e677159753b3ae7be9671518836527d7563f',
         composerType: 'library',
         expectedBins: ['bin/uxor'],
         expectedPluginClass: null,
+        requiredComposerPlugins: ['symfony/ai-mate-composer-plugin'],
+        expectedMateTools: ['uxor_catalog', 'uxor_component', 'uxor_doctor', 'uxor_project', 'uxor_reference', 'uxor_workflow'],
+        bundledIndexPath: 'resources/uxor/index.json',
+        capabilitiesPath: 'src/Mate/Capabilities.php',
         sourceUrl: 'https://github.com/xormania/uxor-companion',
         packagistUrl: 'https://packagist.org/packages/xormania/uxor',
         securityUrl: 'https://github.com/xormania/uxor-companion/security/advisories/new',
-        provenanceFields: [/resources\/uxor\/index\.json/, /\b0\.3\.\d+\b/, /\b[0-9a-f]{40}\b/, /inputs_sha256/],
+        provenanceFields: [/resources\/uxor\/index\.json/, /symfony\/ai-mate-composer-plugin/, /kit ref `\d+\.\d+\.\d+`/, /`inputs_sha256` `[0-9a-f]{64}`/],
     },
     {
         packageName: 'xormania/php-xor',
         repo: 'xormania/php-xor',
         defaultBranch: 'main',
-        pinnedSha: 'e79e8967c04926fe16988d61cb771734113c4ad4',
+        pinnedSha: 'af0e8b0699fa205973e86f0ac870d70227359619',
         composerType: 'composer-plugin',
         expectedBins: ['bin/php-xor', 'bin/php-xor-mago', 'bin/php-xor-browser'],
         expectedPluginClass: 'Xormania\\PhpXor\\Composer\\Plugin',
+        requiredComposerPlugins: ['symfony/ai-mate-composer-plugin'],
+        expectedMateTools: null,
+        bundledIndexPath: null,
+        capabilitiesPath: null,
         sourceUrl: 'https://github.com/xormania/php-xor',
         packagistUrl: 'https://packagist.org/packages/xormania/php-xor',
         securityUrl: 'https://github.com/xormania/php-xor/security/advisories/new',
-        provenanceFields: [/extra\.php-xor\.auto-setup:\s*false/, /--trust-project-code/],
+        provenanceFields: [/extra\.php-xor\.auto-setup:\s*false/, /symfony\/ai-mate-composer-plugin/, /--trust-project-code/],
     },
 ];
 
@@ -57,7 +65,7 @@ const MIGRATION_HISTORY_LINE_RE = /\b(?:formerly|renamed\s+from|replaced\s+by|su
 // (they are still checked for stale version-matched claims and actionable legacy identities).
 const HISTORICAL_DOC_RE = /^(?:CHANGELOG\.md|docs\/PLAN-[^/]+\.md|docs\/ROADMAP\.md)$/;
 
-const ALLOWED_LIVE_HOSTS = new Set(['raw.githubusercontent.com', 'api.github.com', 'packagist.org']);
+const ALLOWED_LIVE_HOSTS = new Set(['raw.githubusercontent.com', 'api.github.com', 'packagist.org', 'repo.packagist.org']);
 
 export function extractMarkdownTargets(markdown) {
     const urls = new Set();
@@ -241,6 +249,21 @@ export function companionDocsPolicyProblems(docsByPath) {
                     problems.push(`INSTALL.md row for ${entry.packageName} missing provenance/trust field matching ${pattern}`);
                 }
             }
+            if ((entry.requiredComposerPlugins ?? []).length > 0 && /no install-time Composer plugin/i.test(installRow.detailsCell)) {
+                problems.push(`INSTALL.md row for ${entry.packageName} falsely claims no install-time Composer plugin despite requiring ${entry.requiredComposerPlugins.join(', ')}`);
+            }
+        }
+
+        if (Array.isArray(entry.expectedMateTools)) {
+            const allowedTools = new Set(entry.expectedMateTools);
+            for (const docPath of ['FOR-AGENTS.md', 'INSTALL.md']) {
+                const text = docsByPath.get(docPath) ?? '';
+                for (const match of text.matchAll(/`(uxor_[a-z0-9_]+)`/g)) {
+                    if (!allowedTools.has(match[1])) {
+                        problems.push(`${docPath} names unregistered ${entry.packageName} Mate tool \`${match[1]}\` (registered: ${[...allowedTools].sort().join(', ')})`);
+                    }
+                }
+            }
         }
 
         const securityEntry = parsedSecurity.entries.get(entry.packageName);
@@ -291,7 +314,138 @@ function normalizeGitHubRepoUrl(url) {
     return url.trim().replace(/\.git$/i, '').replace(/\/+$/, '');
 }
 
-export function validateCompanionLiveState(entry, observed) {
+export function parseComposerRequireConstraint(readmeText, packageName) {
+    if (typeof readmeText !== 'string' || !readmeText) return null;
+    const escaped = packageName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const pinned = new RegExp(`\\bcomposer\\s+require\\b[^\\n]*?['"]?${escaped}:([^\\s'"\`]+)['"]?`).exec(readmeText);
+    if (pinned) return pinned[1];
+    const bare = new RegExp(`\\bcomposer\\s+require\\b[^\\n]*?['"]?${escaped}(?:['"]|\\s|$)`).exec(readmeText);
+    return bare ? '*' : null;
+}
+
+export function parseStableSemver(version) {
+    if (typeof version !== 'string') return null;
+    const match = /^v?(\d+)\.(\d+)(?:\.(\d+))?(?:\.(\d+))?$/.exec(version.trim());
+    if (!match) return null;
+    return [
+        Number.parseInt(match[1], 10),
+        Number.parseInt(match[2], 10),
+        match[3] !== undefined ? Number.parseInt(match[3], 10) : 0,
+        match[4] !== undefined ? Number.parseInt(match[4], 10) : 0,
+    ];
+}
+
+function compareSemver(a, b) {
+    for (let i = 0; i < 4; i += 1) {
+        if (a[i] !== b[i]) return a[i] - b[i];
+    }
+    return 0;
+}
+
+function satisfiesSingleConstraint(parsedVersion, token) {
+    const raw = token.trim();
+    if (!raw || raw === '*' || raw === 'x' || raw === 'X') return true;
+
+    const caret = /^\^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:\.(\d+))?$/.exec(raw);
+    if (caret) {
+        const major = Number.parseInt(caret[1], 10);
+        const minor = caret[2] !== undefined ? Number.parseInt(caret[2], 10) : null;
+        const patch = caret[3] !== undefined ? Number.parseInt(caret[3], 10) : null;
+        const lower = [major, minor ?? 0, patch ?? 0, caret[4] !== undefined ? Number.parseInt(caret[4], 10) : 0];
+        let upper;
+        if (major > 0) {
+            upper = [major + 1, 0, 0, 0];
+        } else if (minor !== null && minor > 0) {
+            upper = [0, minor + 1, 0, 0];
+        } else if (patch !== null) {
+            upper = [0, 0, patch + 1, 0];
+        } else if (minor !== null) {
+            upper = [0, 1, 0, 0];
+        } else {
+            upper = [1, 0, 0, 0];
+        }
+        return compareSemver(parsedVersion, lower) >= 0 && compareSemver(parsedVersion, upper) < 0;
+    }
+
+    const tilde = /^~v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:\.(\d+))?$/.exec(raw);
+    if (tilde) {
+        const major = Number.parseInt(tilde[1], 10);
+        const minor = tilde[2] !== undefined ? Number.parseInt(tilde[2], 10) : null;
+        const patch = tilde[3] !== undefined ? Number.parseInt(tilde[3], 10) : null;
+        const lower = [major, minor ?? 0, patch ?? 0, tilde[4] !== undefined ? Number.parseInt(tilde[4], 10) : 0];
+        const upper = patch !== null ? [major, (minor ?? 0) + 1, 0, 0] : [major + 1, 0, 0, 0];
+        return compareSemver(parsedVersion, lower) >= 0 && compareSemver(parsedVersion, upper) < 0;
+    }
+
+    const wildcard = /^v?(\d+)(?:\.(\d+|[*xX]))?(?:\.(\d+|[*xX]))?$/.exec(raw);
+    if (wildcard && (wildcard[2] === '*' || wildcard[2]?.toLowerCase() === 'x' || wildcard[3] === '*' || wildcard[3]?.toLowerCase() === 'x')) {
+        const major = Number.parseInt(wildcard[1], 10);
+        if (wildcard[2] === '*' || wildcard[2]?.toLowerCase() === 'x') {
+            return compareSemver(parsedVersion, [major, 0, 0, 0]) >= 0 && compareSemver(parsedVersion, [major + 1, 0, 0, 0]) < 0;
+        }
+        const minor = Number.parseInt(wildcard[2], 10);
+        return compareSemver(parsedVersion, [major, minor, 0, 0]) >= 0 && compareSemver(parsedVersion, [major, minor + 1, 0, 0]) < 0;
+    }
+
+    const opMatch = /^(>=|<=|>|<|==|=)?v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:\.(\d+))?$/.exec(raw);
+    if (!opMatch) return false;
+    const op = opMatch[1] || '=';
+    const target = [
+        Number.parseInt(opMatch[2], 10),
+        opMatch[3] !== undefined ? Number.parseInt(opMatch[3], 10) : 0,
+        opMatch[4] !== undefined ? Number.parseInt(opMatch[4], 10) : 0,
+        opMatch[5] !== undefined ? Number.parseInt(opMatch[5], 10) : 0,
+    ];
+    const cmp = compareSemver(parsedVersion, target);
+    if (op === '>=') return cmp >= 0;
+    if (op === '>') return cmp > 0;
+    if (op === '<=') return cmp <= 0;
+    if (op === '<') return cmp < 0;
+    return cmp === 0;
+}
+
+export function satisfiesComposerConstraint(version, constraint) {
+    const parsedVersion = parseStableSemver(version);
+    if (!parsedVersion || typeof constraint !== 'string' || !constraint.trim()) return false;
+    const orClauses = constraint.split(/\|\||\|/).map((part) => part.trim()).filter(Boolean);
+    if (orClauses.length === 0) return false;
+    return orClauses.some((clause) => {
+        const normalized = clause.replace(/(>=|<=|>|<|==|=)\s+/g, '$1');
+        const andTokens = normalized.split(/[\s,]+/).filter(Boolean);
+        return andTokens.length > 0 && andTokens.every((token) => satisfiesSingleConstraint(parsedVersion, token));
+    });
+}
+
+export function expandPackagistP2Versions(rawVersions) {
+    if (!Array.isArray(rawVersions)) return [];
+    const expanded = [];
+    let prev = {};
+    for (const item of rawVersions) {
+        if (!item || typeof item !== 'object') continue;
+        const next = { ...prev };
+        for (const [key, value] of Object.entries(item)) {
+            if (value === '__unset') {
+                delete next[key];
+            } else {
+                next[key] = value;
+            }
+        }
+        expanded.push(next);
+        prev = next;
+    }
+    return expanded;
+}
+
+export function extractMateToolsFromPhp(phpSource) {
+    if (typeof phpSource !== 'string') return [];
+    const tools = new Set();
+    for (const match of phpSource.matchAll(/#\[MateTool\(\s*['"]([a-z0-9_]+)['"]/g)) {
+        tools.add(match[1]);
+    }
+    return [...tools].sort();
+}
+
+export function validateCompanionLiveState(entry, observed, docsByPath = null) {
     const problems = [];
     const prefix = `${entry.packageName} (${entry.repo})`;
 
@@ -322,6 +476,11 @@ export function validateCompanionLiveState(entry, observed) {
         if (supportSource !== normalizeGitHubRepoUrl(entry.sourceUrl)) {
             problems.push(`${prefix}: pinned composer.json support.source is ${JSON.stringify(supportSource)}, expected ${JSON.stringify(entry.sourceUrl)}`);
         }
+        const actualRequiredPlugins = Object.keys(composer.require ?? {}).filter((name) => /composer-plugin$/i.test(name)).sort();
+        const expectedRequiredPlugins = [...(entry.requiredComposerPlugins ?? [])].sort();
+        if (JSON.stringify(actualRequiredPlugins) !== JSON.stringify(expectedRequiredPlugins)) {
+            problems.push(`${prefix}: pinned composer.json required Composer plugins are ${JSON.stringify(actualRequiredPlugins)}, expected ${JSON.stringify(expectedRequiredPlugins)}`);
+        }
         for (const section of ['require', 'require-dev', 'suggest']) {
             const deps = composer[section];
             if (deps && typeof deps === 'object' && Object.keys(deps).some((name) => /^xormania\/symfony-dev$/i.test(name))) {
@@ -333,6 +492,11 @@ export function validateCompanionLiveState(entry, observed) {
     const compareStatus = observed.defaultBranchCompare?.status;
     if (compareStatus !== 'identical' && compareStatus !== 'ahead') {
         problems.push(`${prefix}: pinned commit ${entry.pinnedSha} is not on ${entry.defaultBranch} (compare status: ${JSON.stringify(compareStatus ?? 'unavailable')})`);
+    }
+
+    const advertisedConstraint = parseComposerRequireConstraint(observed.readmeText, entry.packageName);
+    if (!advertisedConstraint) {
+        problems.push(`${prefix}: pinned README.md at ${entry.pinnedSha} has no parseable "composer require" command for ${entry.packageName}`);
     }
 
     if (!observed.packagistJson || typeof observed.packagistJson !== 'object' || !observed.packagistJson.package) {
@@ -347,6 +511,54 @@ export function validateCompanionLiveState(entry, observed) {
         }
         if (pkg.abandoned) {
             problems.push(`${prefix}: Packagist package is marked abandoned`);
+        }
+
+        if (advertisedConstraint) {
+            const expectedRepo = normalizeGitHubRepoUrl(entry.sourceUrl);
+            const p2List = expandPackagistP2Versions(observed.packagistP2Json?.packages?.[entry.packageName]);
+            const apiVersions = pkg.versions && typeof pkg.versions === 'object' ? Object.values(pkg.versions) : [];
+            const candidates = p2List.length > 0 ? p2List : apiVersions;
+            const stableVersions = candidates.filter((item) => parseStableSemver(item?.version) !== null);
+            const matchingStable = stableVersions.filter((item) => {
+                if (!satisfiesComposerConstraint(item.version, advertisedConstraint)) return false;
+                const versionSource = normalizeGitHubRepoUrl(item.source?.url || pkg.repository);
+                return versionSource === expectedRepo;
+            });
+            if (p2List.length === 0) {
+                problems.push(`${prefix}: Packagist Composer v2 metadata (repo.packagist.org/p2/${entry.packageName}.json) publishes no stable releases for advertised constraint "${advertisedConstraint}"`);
+            } else if (matchingStable.length === 0) {
+                const listed = stableVersions.map((item) => `${item.version} (${normalizeGitHubRepoUrl(item.source?.url || pkg.repository) || 'unknown'})`).join(', ') || 'none';
+                problems.push(`${prefix}: no published stable Packagist release from ${expectedRepo} satisfies advertised constraint "${advertisedConstraint}" (published stable: ${listed})`);
+            }
+        }
+    }
+
+    if (entry.bundledIndexPath) {
+        const sourceMeta = observed.bundledIndexJson?.source;
+        const ref = typeof sourceMeta?.ref === 'string' ? sourceMeta.ref : '';
+        const sha = typeof sourceMeta?.inputs_sha256 === 'string' ? sourceMeta.inputs_sha256 : '';
+        if (!ref || !/^[0-9a-f]{64}$/.test(sha)) {
+            problems.push(`${prefix}: pinned ${entry.bundledIndexPath} missing valid source.ref or source.inputs_sha256`);
+        } else if (docsByPath) {
+            const installRow = parseInstallCompanionRows(docsByPath.get('INSTALL.md') ?? '').rows.get(entry.packageName);
+            if (installRow) {
+                if (!installRow.detailsCell.includes(`kit ref \`${ref}\``)) {
+                    problems.push(`INSTALL.md row for ${entry.packageName} does not match pinned ${entry.bundledIndexPath} source.ref \`${ref}\``);
+                }
+                if (!installRow.detailsCell.includes(`\`${sha}\``)) {
+                    problems.push(`INSTALL.md row for ${entry.packageName} does not match pinned ${entry.bundledIndexPath} source.inputs_sha256 \`${sha}\``);
+                }
+            }
+        }
+    }
+
+    if (entry.capabilitiesPath) {
+        const registeredTools = extractMateToolsFromPhp(observed.capabilitiesPhp);
+        const expectedTools = [...(entry.expectedMateTools ?? [])].sort();
+        if (registeredTools.length === 0) {
+            problems.push(`${prefix}: pinned ${entry.capabilitiesPath} missing or declares no #[MateTool] registrations`);
+        } else if (JSON.stringify(registeredTools) !== JSON.stringify(expectedTools)) {
+            problems.push(`${prefix}: pinned ${entry.capabilitiesPath} registers Mate tools ${JSON.stringify(registeredTools)}, expected ${JSON.stringify(expectedTools)}`);
         }
     }
 
@@ -366,45 +578,69 @@ export function loadTrackedMarkdown(dir = root) {
     return docsByPath;
 }
 
-async function fetchJson(url, { token } = {}) {
+async function fetchAllowed(url, { token, accept } = {}) {
     const parsed = new URL(url);
     if (parsed.protocol !== 'https:' || !ALLOWED_LIVE_HOSTS.has(parsed.hostname)) {
         throw new Error(`Refusing disallowed URL: ${url}`);
     }
     const headers = {
-        Accept: parsed.hostname === 'api.github.com' ? 'application/vnd.github+json' : 'application/json',
+        Accept: accept ?? (parsed.hostname === 'api.github.com' ? 'application/vnd.github+json' : 'application/json'),
         'User-Agent': 'xormania-uxor-companion-check',
     };
     if (parsed.hostname === 'api.github.com' && token) {
         headers.Authorization = `Bearer ${token}`;
         headers['X-GitHub-Api-Version'] = '2022-11-28';
     }
-    const response = await fetch(url, { headers, signal: AbortSignal.timeout(15_000) });
+    return fetch(url, { headers, signal: AbortSignal.timeout(15_000) });
+}
+
+async function fetchJson(url, { token } = {}) {
+    const response = await fetchAllowed(url, { token });
     if (!response.ok) {
         return { ok: false, status: response.status, json: null };
     }
     return { ok: true, status: response.status, json: await response.json() };
 }
 
-export async function checkCompanionsLive({ token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || '' } = {}) {
+async function fetchText(url, { token } = {}) {
+    const response = await fetchAllowed(url, { token, accept: 'text/plain' });
+    if (!response.ok) {
+        return { ok: false, status: response.status, text: null };
+    }
+    return { ok: true, status: response.status, text: await response.text() };
+}
+
+export async function checkCompanionsLive({ token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || '', docsByPath = null } = {}) {
     const problems = [];
     for (const entry of COMPANION_POLICY) {
         if (!/^[0-9a-f]{40}$/.test(entry.pinnedSha)) {
             problems.push(`${entry.packageName}: pinnedSha must be a 40-char commit SHA`);
             continue;
         }
-        const [composerRes, compareRes, packagistRes, pvrRes] = await Promise.all([
+        const [composerRes, readmeRes, compareRes, packagistRes, packagistP2Res, pvrRes, indexRes, capabilitiesRes] = await Promise.all([
             fetchJson(`https://raw.githubusercontent.com/${entry.repo}/${entry.pinnedSha}/composer.json`),
+            fetchText(`https://raw.githubusercontent.com/${entry.repo}/${entry.pinnedSha}/README.md`),
             fetchJson(`https://api.github.com/repos/${entry.repo}/compare/${entry.pinnedSha}...${entry.defaultBranch}`, { token }),
             fetchJson(`https://packagist.org/packages/${entry.packageName}.json`),
+            fetchJson(`https://repo.packagist.org/p2/${entry.packageName}.json`),
             fetchJson(`https://api.github.com/repos/${entry.repo}/private-vulnerability-reporting`, { token }),
+            entry.bundledIndexPath
+                ? fetchJson(`https://raw.githubusercontent.com/${entry.repo}/${entry.pinnedSha}/${entry.bundledIndexPath}`)
+                : Promise.resolve({ ok: true, status: 200, json: null }),
+            entry.capabilitiesPath
+                ? fetchText(`https://raw.githubusercontent.com/${entry.repo}/${entry.pinnedSha}/${entry.capabilitiesPath}`)
+                : Promise.resolve({ ok: true, status: 200, text: null }),
         ]);
         problems.push(...validateCompanionLiveState(entry, {
             composerJson: composerRes.ok ? composerRes.json : null,
+            readmeText: readmeRes.ok ? readmeRes.text : null,
             defaultBranchCompare: compareRes.ok ? compareRes.json : { status: `http-${compareRes.status}` },
             packagistJson: packagistRes.ok ? packagistRes.json : null,
+            packagistP2Json: packagistP2Res.ok ? packagistP2Res.json : null,
             privateReportingJson: pvrRes.ok ? pvrRes.json : { enabled: false, status: pvrRes.status },
-        }));
+            bundledIndexJson: indexRes.ok ? indexRes.json : null,
+            capabilitiesPhp: capabilitiesRes.ok ? capabilitiesRes.text : null,
+        }, docsByPath));
     }
     return problems;
 }
@@ -414,7 +650,7 @@ async function main(argv) {
     const docsByPath = loadTrackedMarkdown(root);
     const problems = companionDocsPolicyProblems(docsByPath);
     if (live) {
-        problems.push(...await checkCompanionsLive());
+        problems.push(...await checkCompanionsLive({ docsByPath }));
     }
     if (problems.length > 0) {
         for (const problem of problems) {

@@ -196,36 +196,32 @@ expression for this skipped job. Read the branch push's *CI result* for its verd
 Each job runs when the change could affect what
 it checks ([`tools/ci-changes.sh`](tools/ci-changes.sh)); pushes to `main`, and a full run by hand, run everything.
 
-Feature pushes normally use their merge base with `dev`. For a release branch with a verified CI result, CI can use the nearer shared commit on that branch. A fork pull request uses the target base supplied by GitHub
-and runs selected lanes fresh, without reusing evidence from other runs. A push to `dev` is compared with the commit
-of its last successful run, so every merge since is checked; with none, everything runs. *Tool tests* runs in every
-full CI run and checks what any path can break: security policy, test inventory names and archive contents.
+Feature pushes normally use their merge base with `dev`. For a release branch with a verified CI result, a branch
+targeting it can compare against the nearer shared commit on that release branch. A fork pull request uses the target
+base supplied by GitHub and runs selected lanes fresh. A push to `dev` is compared with the commit of its last
+successful run, so every merge since is checked; with none, everything runs. Pushes to `main` or `release/*`, pull
+requests targeting `main`, and full manual runs execute every lane unconditionally fresh without skipping or reusing
+prior-run results (see [Fresh release verification](docs/TESTING.md#fresh-release-verification)). *Tool tests* runs in
+every full CI run and checks what any path can break: security policy, test inventory names and archive contents.
 
-On a stacked or release branch, the comparison with `dev` can include work the parent branch already validated.
-In the *Changes* job, *Plan the lanes* shows whether Chromium will run and the reason. A verified browser pass
-can cover a website or documentation follow-up even on a branch's first push. See
-[Reused lanes](docs/TESTING.md#reused-lanes) for the inputs and evidence that decide this.
-
-Once a day on `dev`, the jobs that install freshly resolved dependencies run alone (both *Fresh install* jobs). GitHub schedules run on the default branch, `main`; each scheduled workflow starts its work on `dev`,
-where fixes land. The rulesets require *CI result*, which passes when each applicable lane passed or reused valid
-evidence. Daily and engines-only runs report their own result names, so they cannot satisfy that required check
-([`docs/TESTING.md`](docs/TESTING.md), *Reused lanes*). Other required checks depend on the target branch.
+In the *Changes* job, *Plan the lanes* records which lanes run for the commit and why. Once a day on `dev`, the jobs
+that install freshly resolved dependencies run alone (both *Fresh install* jobs). GitHub schedules run on the default
+branch, `main`; each scheduled workflow starts its work on `dev`, where fixes land. The rulesets require *CI result*,
+which passes only when every selected lane runs fresh and passes. Daily and engines-only runs report their own result
+names, so they cannot satisfy that required check. Other required checks depend on the target branch.
 
 `main` requires the branch to be up to date before merge. The current `dev` ruleset does not; maintainers may ask
-for an update when another change affects the contribution. There is no merge queue. If *CI result* rejects reused
-evidence that expired, disappeared or was superseded by a failure, use *Re-run all jobs*: it replans and runs the
-lane. *Re-run failed jobs* keeps the first plan. The classifier is read from the comparison base, so a change cannot
-alter its own lane selection; a lane that base does not know runs. A path with no classification counts as kit
-input until the classifier and its tests say otherwise. A deletion counts as a change to its path, and a rename
-as a change to both paths.
+for an update when another change affects the contribution. There is no merge queue. The classifier is read from the
+comparison base on feature and `dev` runs, so a change cannot alter its own lane selection; a lane that base does not
+know runs. A path with no classification counts as kit input until the classifier and its tests say otherwise. A
+deletion counts as a change to its path, and a rename as a change to both paths.
 
 *Tool tests*, *Contrast* and *Workflows* below are checks, run as the steps of one job, *Quick checks*: Tool tests on
-every run, the other two when selected. *Toolkit browser verification* runs the Toolkit's Chromium shards when selected
-with no reusable result. Firefox and WebKit run on `dev`'s daily run, on
-`main`, in a manual run with *engines* and before a release, a trial set by `ENGINES_ON` in `ci.yml`
-(`docs/TESTING.md`, *Browsers*). This staging is deliberate: a pull request runs the lanes its paths select, and the
-other engines, the daily jobs and the release checks follow on `dev`, on `main` and before a release, so a check
-that runs later than the change is not a defect.
+every run, the other two when selected. *Toolkit browser verification* runs the Toolkit's Chromium shards fresh
+whenever selected. Firefox and WebKit run on `dev`'s daily run, on `main`, on `release/*`, in a manual run with
+*engines*, and directly inside *Release checks* on every pull request targeting `main`, a trial set by `ENGINES_ON` in
+`ci.yml` (`docs/TESTING.md`, *Browsers*). This staging is deliberate: a feature pull request runs the lanes its paths
+select, and the other engines, the daily jobs and the release checks follow on `dev`, on `main` and on every release.
 
 To see which jobs a path selects, run the classifier from the repository root:
 
@@ -709,8 +705,8 @@ integration branch will make review easier. Ordinary contributions need no work 
   `work/<name>--sync`. Contributors should not push directly to the protected integration branch.
 - Its draft pull request into `dev` records the objective, completion criteria, links to the jobs and remaining
   work. Each job receives normal review and includes the documentation, changelog and test evidence its change needs.
-- CI runs on each integration merge. Existing lane evidence can be reused only under the ordinary CI rules
-  ([`docs/TESTING.md`](docs/TESTING.md), *Reused lanes*).
+- CI runs fresh for every selected lane on each integration merge
+  ([`docs/TESTING.md`](docs/TESTING.md#fresh-release-verification)).
 - Mark the final pull request ready when its agreed scope is complete, it includes current `dev`, its checks pass
   and the description explains how the completion criteria were met. Record deferred or superseded work with links.
   The maintainer decides when to merge and when completed branches can be removed.
