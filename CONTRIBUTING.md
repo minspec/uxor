@@ -254,7 +254,6 @@ tmp=$(mktemp -d) && git archive HEAD | tar -x -C "$tmp" && demo/vendor/bin/ux-to
 demo/vendor/bin/ux-toolkit-kit-debug .              # lists each recipe with its files and dependencies: check yours
 
 node tools/contrast/check.mjs                       # every pair in tools/contrast/pairs.json meets its contrast minimum
-cmp kit.css theme/assets/styles/uxor.css            # the theme recipe ships kit.css unchanged
 node tools/llms-txt.mjs --check                     # website categories, llms.txt and the FOR-AGENTS.md recipe table match their sources (see Docs)
 node tools/name-check.mjs                           # no file names a former repository of the kit (tools/kit-former-names.json) by its github.com, raw or gallery URL (see Renaming the kit)
 node tools/docs-lint.mjs                            # no markdown example teaches palette colors, dark: overrides, inline handlers or styles; no recipe template uses a palette color (see Docs)
@@ -578,7 +577,7 @@ tags (`git fetch --tags` in a shallow clone); `--check` says when the file diffe
 
 **What the docs teach.** Agents copy examples from the markdown, so `node tools/docs-lint.mjs` (also in *Contrast*)
 fails a code block, in any markdown file outside `demo/`, that shows a palette color (a color utility naming a Tailwind palette color that is not a theme role, from
-`tailwindcss/theme.css` and `kit.css` as the contrast check reads them: `bg-blue-700`, `text-white`); a `dark:` color
+`tailwindcss/theme.css` and `theme/assets/styles/uxor.css` as the contrast check reads them: `bg-blue-700`, `text-white`); a `dark:` color
 override; an inline `on…=` handler; or a `style=` attribute. Raw HTML in prose counts too. Inline code does not: the rules quote what they forbid there. Every line of a recipe's templates
 (`<recipe>/templates/**/*.twig`) is checked for palette colors too: text on a solid fill uses its `fg-on-*` role. A
 block that shows what not to do says so after its language:

@@ -4,7 +4,7 @@
 //
 // - palette colors: a color utility (`bg-`, `text-`, `border-`, `ring-`, `fill-`…) naming a color of Tailwind's
 //   palette (tailwindcss/theme.css, as tools/contrast/check.mjs reads it) that is not one of the theme's roles
-//   (kit.css): `bg-blue-700` and `text-white` fail, `bg-brand`, `text-fg-danger-strong` and `text-fg-on-brand` pass;
+//   (theme/assets/styles/uxor.css): `bg-blue-700` and `text-white` fail, `bg-brand`, `text-fg-danger-strong` and `text-fg-on-brand` pass;
 // - `dark:` color overrides (`dark:bg-…`, `dark:text-…`): the roles already switch with the theme;
 // - inline event handlers (`onclick="…"`, any `on…=` attribute) and `style="…"` attributes.
 //
@@ -21,11 +21,12 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { scanMarkdown, stripInlineCode } from './lib/markdown.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const require = createRequire(import.meta.url);
 const colors = (css) => new Set([...css.matchAll(/--color-([\w-]+)\s*:/g)].map((match) => match[1]));
-const roles = colors(readFileSync(join(root, 'kit.css'), 'utf8'));
+const roles = colors(readFileSync(join(root, 'theme/assets/styles/uxor.css'), 'utf8'));
 const palette = [...colors(readFileSync(require.resolve('tailwindcss/theme.css'), 'utf8'))]
     .filter((name) => !roles.has(name))
     // longest first, so `blue-700` is matched before a shorter name could be
@@ -40,7 +41,6 @@ const rules = [
     ['style attribute, use classes', /(?<![\w.$-])style\s*=\s*["'{]/],
 ];
 
-const fence = /^(\s*)(`{3,}|~{3,})(.*)$/;
 const problems = [];
 
 // text: what is checked, shown: the line as written, only: the rules to apply
@@ -53,33 +53,15 @@ function check(file, line, text, shown = text, only = rules) {
     }
 }
 
-// lines: the file's lines, offset: the line number of lines[0] minus 1; inner: inside a markdown block
-function scan(file, lines, offset, inner) {
-    for (let i = 0; i < lines.length; i++) {
-        const open = lines[i].match(fence);
-        // a backtick fence's info string has no backtick (CommonMark): "```` ```twig ````" is inline code
-        if (!open || open[2][0] === '`' && open[3].includes('`')) {
-            if (!inner) {
-                // prose: raw HTML is markup, inline code is quoted
-                check(file, offset + i + 1, lines[i].replace(/(`+)[^`]*?\1/g, ''), lines[i]);
-            }
-            continue;
-        }
-        const [, , marks, info] = open;
-        const close = new RegExp(`^\\s*${marks[0] === '`' ? '`' : '~'}{${marks.length},}\\s*$`);
-        let end = i + 1;
-        while (end < lines.length && !close.test(lines[end])) {
-            end++;
-        }
-        const body = lines.slice(i + 1, end);
-        const words = info.trim().split(/\s+/);
-        if (/^(markdown|md)$/i.test(words[0])) {
-            scan(file, body, offset + i + 1, true);
-        } else if (!words.includes('do-not')) {
-            body.forEach((text, index) => check(file, offset + i + index + 2, text));
-        }
-        i = end;
-    }
+function scan(file, markdown) {
+    scanMarkdown(markdown, {
+        onProseLine(line, lineNumber) {
+            check(file, lineNumber, stripInlineCode(line), line);
+        },
+        onCodeBlock({ lines, startLine }) {
+            lines.forEach((text, index) => check(file, startLine + index, text));
+        },
+    });
 }
 
 function markdownFiles(dir) {
@@ -108,11 +90,11 @@ for (const file of files.sort()) {
     if (!existsSync(join(root, file))) {
         continue;
     }
-    const lines = readFileSync(join(root, file), 'utf8').split('\n');
+    const content = readFileSync(join(root, file), 'utf8');
     if (file.endsWith('.twig')) {
-        lines.forEach((text, index) => check(file, index + 1, text, text, [paletteRule]));
+        content.split('\n').forEach((text, index) => check(file, index + 1, text, text, [paletteRule]));
     } else {
-        scan(file, lines, 0, false);
+        scan(file, content);
     }
 }
 

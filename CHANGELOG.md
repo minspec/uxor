@@ -32,6 +32,8 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
   - Migration: reinstall updated recipes (or rename your local controllers, `twig.form_themes`, `block_prefix`,
     Twig filter/test calls, and Stimulus attributes/event listeners to their `uxor` names) and remove the old
     unprefixed controller and form-template files.
+- Eliminated the duplicated `kit.css` stylesheet by importing `theme/assets/styles/uxor.css` directly as the single
+  source of truth, and extracted shared Markdown fence/heading/link scanning into `tools/lib/markdown.mjs`.
 - Removed remaining Flowbite placeholder URLs, documentation references, lint rules, and internal development plan
   documents (`docs/PLAN-*.md`, `docs/ROADMAP.md`), while preserving legal attribution in `NOTICE`.
 - Split the Composer companion package (`xormania/uxor`) and generic Symfony developer tooling (`xormania/php-xor`)

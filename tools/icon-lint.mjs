@@ -21,6 +21,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { scanMarkdown, stripInlineCode } from './lib/markdown.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const lucide = /^lucide:[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -208,33 +209,15 @@ function check(file, text, line) {
     }
 }
 
-// docs-lint's reading of a markdown file: code blocks (a markdown block as a document of its own, a do-not block
-// skipped) and the prose outside inline code
-const fence = /^(\s*)(`{3,}|~{3,})(.*)$/;
-function scan(file, lines, offset, inner) {
-    for (let i = 0; i < lines.length; i++) {
-        const open = lines[i].match(fence);
-        if (!open || open[2][0] === '`' && open[3].includes('`')) {
-            if (!inner) {
-                check(file, lines[i].replace(/(`+)[^`]*?\1/g, ''), offset + i + 1);
-            }
-            continue;
-        }
-        const [, , marks, info] = open;
-        const close = new RegExp(`^\\s*${marks[0] === '`' ? '`' : '~'}{${marks.length},}\\s*$`);
-        let end = i + 1;
-        while (end < lines.length && !close.test(lines[end])) {
-            end++;
-        }
-        const body = lines.slice(i + 1, end);
-        const words = info.trim().split(/\s+/);
-        if (/^(markdown|md)$/i.test(words[0])) {
-            scan(file, body, offset + i + 1, true);
-        } else if (!words.includes('do-not')) {
-            check(file, body.join('\n'), offset + i + 2);
-        }
-        i = end;
-    }
+function scan(file, markdown) {
+    scanMarkdown(markdown, {
+        onProseLine(line, lineNumber) {
+            check(file, stripInlineCode(line), lineNumber);
+        },
+        onCodeBlock({ text, startLine }) {
+            check(file, text, startLine);
+        },
+    });
 }
 
 function walk(dir, keep) {
@@ -264,7 +247,7 @@ for (const file of files.sort()) {
     }
     const text = readFileSync(join(root, file), 'utf8');
     if (file.endsWith('.md')) {
-        scan(file, text.split('\n'), 0, false);
+        scan(file, text);
     } else {
         check(file, text, 1);
     }

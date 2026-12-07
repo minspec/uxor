@@ -98,7 +98,7 @@ check 'contrast'                  docs/RECIPES.md docs/PROJECT-AGENTS-SNIPPET.md
 check 'contrast'                  docs/GUIDE.md
 check 'prod-image'                LICENSE
 check 'prod-image'                NOTICE
-check 'contrast'                  tools/docs-lint.mjs tools/llms-txt.mjs
+check 'contrast'                  tools/docs-lint.mjs tools/llms-txt.mjs tools/lib/markdown.mjs
 # The standalone publisher exports llms.txt and Contrast checks its source.
 check 'static-site contrast' llms.txt
 check 'contrast'                  tools/test-inventory.mjs
