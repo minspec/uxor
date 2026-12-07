@@ -217,7 +217,7 @@ test('the Tailwind build record tracks its entrypoint, scanned content and input
         'demo/vendor/symfony/ux-live-component/assets/dist/live.min.css'];
     const omitted = ['README.md', 'demo/README.md', 'docs/GUIDE.md', 'INSTALL.md', 'website/templates/recipe.html.twig',
         'website/assets/site.css', 'website/src/Renderer.php', 'website/README.md', 'docs/README.md', 'docs/templates/snippet.html.twig', 'docs/subdir/review.md',
-        'docs/PLAN-composer-package.md', '.github/workflows/release.yml', 'tests/e2e/shared.spec.ts',
+        'docs/NOTES.md', '.github/workflows/release.yml', 'tests/e2e/shared.spec.ts',
         'website/composer.json', 'website/composer.lock', 'website/resources/guides.json',
         'package.json', 'package-lock.json', 'tools/ci/phpstan/composer.json', 'tools/README.md',
         'vendor/unrelated/templates/widget.html.twig', 'node_modules/unrelated/templates/widget.html.twig', 'demo/assets/vendor/unrelated/data.json',

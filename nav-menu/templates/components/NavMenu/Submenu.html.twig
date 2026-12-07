@@ -21,16 +21,16 @@
         ? 'absolute start-0 top-full z-50 mt-1 w-max min-w-48 max-w-[calc(100vw-2rem)] space-y-1 rounded-base border border-default-medium bg-neutral-primary-medium p-2 shadow-lg data-flip:start-auto data-flip:end-0'
         : 'absolute start-full -top-2 z-50 ms-3 w-max min-w-48 max-w-[calc(100vw-2rem)] space-y-1 rounded-base border border-default-medium bg-neutral-primary-medium p-2 shadow-lg data-flip:start-auto data-flip:end-full data-flip:ms-0 data-flip:me-3 data-flip-y:top-auto data-flip-y:-bottom-2') -%}
 <li {{ attributes.defaults({class: (_vertical ? '' : 'relative')|tailwind_classes}) }}>
-    <button type="button" aria-expanded="false" aria-controls="{{ _submenu_id }}" data-nav-menu-target="button" data-action="nav-menu#toggle"
+    <button type="button" aria-expanded="false" aria-controls="{{ _submenu_id }}" data-uxor-nav-menu-target="button" data-action="uxor-nav-menu#toggle"
             class="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-base text-start font-medium text-body hover:text-heading focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-medium [li:has([aria-current=page])>&]:font-semibold [li:has([aria-current=page])>&]:text-fg-brand-strong {{ not _vertical and _level > 0 ? 'hover:bg-neutral-tertiary-medium' : 'hover:bg-neutral-secondary-medium' }}{{ _vertical ? ' px-2' : ' px-3 whitespace-nowrap' }}">
         <span class="min-w-0 flex-1">{{ label }}</span>
         {%- if _vertical %}
             {#- as a SideNav branch: a drawer often holds both -#}
-            <twig:ux:icon name="flowbite:chevron-right-outline" class="size-4 shrink-0 transition-transform motion-reduce:transition-none rtl:rotate-180 [[aria-expanded=true]>&]:rotate-90" aria-hidden="true" />
+            <twig:ux:icon name="lucide:chevron-right" class="size-4 shrink-0 transition-transform motion-reduce:transition-none rtl:rotate-180 [[aria-expanded=true]>&]:rotate-90" aria-hidden="true" />
         {%- elseif _level > 0 %}
-            <twig:ux:icon name="flowbite:chevron-right-outline" class="size-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
+            <twig:ux:icon name="lucide:chevron-right" class="size-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
         {%- else %}
-            <twig:ux:icon name="flowbite:chevron-down-outline" class="size-4 shrink-0 transition-transform motion-reduce:transition-none [[aria-expanded=true]>&]:rotate-180" aria-hidden="true" />
+            <twig:ux:icon name="lucide:chevron-down" class="size-4 shrink-0 transition-transform motion-reduce:transition-none [[aria-expanded=true]>&]:rotate-180" aria-hidden="true" />
         {%- endif %}
     </button>
     {#- shown while the button is expanded: its aria-expanded is the only state -#}

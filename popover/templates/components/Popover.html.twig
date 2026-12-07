@@ -16,14 +16,14 @@
 {%- do provide('popover.open', open) -%}
 <div
     data-state="{{ open ? 'open' : 'closed' }}"
-    data-popover-open-value="{{ open ? 'true' : 'false' }}"
-    data-popover-name-value="{{ name }}"
-    data-popover-placement-value="{{ placement }}"
-    data-popover-offset-distance-value="{{ offsetDistance }}"
+    data-uxor-popover-open-value="{{ open ? 'true' : 'false' }}"
+    data-uxor-popover-name-value="{{ name }}"
+    data-uxor-popover-placement-value="{{ placement }}"
+    data-uxor-popover-offset-distance-value="{{ offsetDistance }}"
     {{ attributes.defaults({
         class: 'relative inline-block'|tailwind_classes,
-        'data-controller': 'popover',
-        'data-action': 'popover:open@window->popover#closeIfGrouped keydown.esc->popover#escape focusout->popover#closeOnFocusOut turbo:before-cache@document->popover#closeSilently',
+        'data-controller': 'uxor-popover',
+        'data-action': 'uxor-popover:open@window->uxor-popover#closeIfGrouped keydown.esc->uxor-popover#escape focusout->uxor-popover#closeOnFocusOut turbo:before-cache@document->uxor-popover#closeSilently',
     }) }}
 >
     {##- A `Popover:Trigger` and a `Popover:Content`. -#}

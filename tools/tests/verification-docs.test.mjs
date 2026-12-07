@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, posix } from 'node:path';
 import { test } from 'node:test';
@@ -36,7 +36,7 @@ test('the test inventory diagnoses a missing cited tool script', (t) => {
     t.after(() => rmSync(scratch, { recursive: true, force: true }));
     const checkout = join(scratch, 'checkout');
     execFileSync('git', ['clone', '--quiet', '--shared', root, checkout]);
-    for (const path of ['tools/test-inventory.mjs', 'docs/TEST-INVENTORY.md']) {
+    for (const path of ['tools/test-inventory.mjs', 'docs/TEST-INVENTORY.md', 'FOR-AGENTS.md']) {
         cpSync(join(root, path), join(checkout, path));
     }
 
@@ -68,7 +68,7 @@ test('the test inventory names a browser spec or a demo PHPUnit class it does no
     t.after(() => rmSync(scratch, { recursive: true, force: true }));
     const checkout = join(scratch, 'checkout');
     execFileSync('git', ['clone', '--quiet', '--shared', root, checkout]);
-    for (const path of ['tools/test-inventory.mjs', 'docs/TEST-INVENTORY.md']) {
+    for (const path of ['tools/test-inventory.mjs', 'docs/TEST-INVENTORY.md', 'FOR-AGENTS.md']) {
         cpSync(join(root, path), join(checkout, path));
     }
     const verify = () => spawnSync(process.execPath, ['tools/test-inventory.mjs'], { cwd: checkout, encoding: 'utf8', timeout: 15_000 });
@@ -350,4 +350,102 @@ test('static companion live-readiness validator catches missing stable Packagist
         }, docsByPath).join('\n'),
         /still references retired xormania\/symfony-dev/,
     );
+});
+
+function stripFencedCode(markdown) {
+    const lines = markdown.replace(/\r\n/g, '\n').split('\n');
+    const out = [];
+    let fence = null;
+    for (const line of lines) {
+        if (fence) {
+            if (fence.test(line)) fence = null;
+            out.push('');
+            continue;
+        }
+        const open = line.match(/^\s*(`{3,}|~{3,})(.*)$/);
+        if (open && !(open[1][0] === '`' && open[2].includes('`'))) {
+            const ch = open[1][0] === '`' ? '`' : '~';
+            fence = new RegExp(`^\\s*${ch}{${open[1].length},}\\s*$`);
+            out.push('');
+            continue;
+        }
+        out.push(line);
+    }
+    return out.join('\n');
+}
+
+function githubHeadingSlugs(markdown) {
+    const counts = new Map();
+    const slugs = new Set();
+    for (const line of stripFencedCode(markdown).split('\n')) {
+        const match = line.match(/^#{1,6}\s+(.+?)\s*#*\s*$/);
+        if (!match) continue;
+        const plain = match[1]
+            .replace(/`([^`]*)`/g, '$1')
+            .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+            .replace(/<[^>]+>/g, '')
+            .replace(/[*_~]/g, '')
+            .trim()
+            .toLowerCase();
+        const base = plain
+            .replace(/[^\p{L}\p{N}\s-]/gu, '')
+            .replace(/\s+/g, '-')
+            .replace(/^-+|-+$/g, '');
+        if (!base) continue;
+        const seen = counts.get(base) ?? 0;
+        counts.set(base, seen + 1);
+        slugs.add(seen === 0 ? base : `${base}-${seen}`);
+    }
+    return slugs;
+}
+
+function brokenRelativeMarkdownLinks(docsByPath, fileExists) {
+    const slugCache = new Map();
+    const slugsFor = (path) => {
+        if (!slugCache.has(path)) {
+            const text = docsByPath.get(path) ?? (fileExists(path) ? readFileSync(join(root, path), 'utf8') : '');
+            slugCache.set(path, githubHeadingSlugs(text));
+        }
+        return slugCache.get(path);
+    };
+    const broken = [];
+    for (const [path, raw] of docsByPath) {
+        const body = stripFencedCode(raw).replace(/(`+)[^`]*?\1/g, '');
+        for (const [, angle, bare] of body.matchAll(/!?\[[^\]\n]+\]\(\s*(?:<([^>\n]+)>|([^\s)]+))/g)) {
+            const target = angle ?? bare;
+            if (/^(?:[?]|\/\/|[a-z][a-z0-9+.-]*:)/i.test(target)) continue;
+            const [relPart, fragment] = target.split('#', 2);
+            const cleanRel = decodeURIComponent(relPart.split('?', 1)[0]);
+            const destination = cleanRel === ''
+                ? path
+                : posix.normalize(posix.join(posix.dirname(path), cleanRel)).replace(/\/$/, '');
+            if (destination.startsWith('..') || (!docsByPath.has(destination) && !fileExists(destination))) {
+                broken.push(`${path} -> ${target} (missing target ${destination})`);
+                continue;
+            }
+            if (fragment && destination.endsWith('.md')) {
+                const decodedFragment = decodeURIComponent(fragment).toLowerCase();
+                if (!slugsFor(destination).has(decodedFragment)) {
+                    broken.push(`${path} -> ${target} (missing anchor #${decodedFragment} in ${destination})`);
+                }
+            }
+        }
+    }
+    return broken;
+}
+
+test('tracked markdown relative links and heading anchors resolve across the repository', () => {
+    const docsByPath = loadTrackedMarkdown(root);
+    const existsInRepo = (rel) => existsSync(join(root, rel));
+    assert.deepEqual(brokenRelativeMarkdownLinks(docsByPath, existsInRepo), []);
+
+    // Mutation cases: broken relative file target and broken heading anchor fail immediately.
+    const brokenFile = new Map([['docs/a.md', 'See [missing](missing.md).\n']]);
+    assert.match(brokenRelativeMarkdownLinks(brokenFile, () => false).join('\n'), /missing target docs\/missing\.md/);
+
+    const brokenAnchor = new Map([
+        ['docs/a.md', 'See [section](b.md#does-not-exist).\n'],
+        ['docs/b.md', '# Guide\n\n## Real Section\n'],
+    ]);
+    assert.match(brokenRelativeMarkdownLinks(brokenAnchor, () => false).join('\n'), /missing anchor #does-not-exist in docs\/b\.md/);
 });

@@ -108,7 +108,7 @@ test("the Dropzone markup is the kit's: no style attribute, never UX Dropzone's 
         const response = await page.request.get(path);
         expect(response.status()).toBe(200);
         const html = await response.text();
-        expect(html).toContain('data-controller="symfony--ux-dropzone--dropzone dropzone-assist"');
+        expect(html).toContain('data-controller="symfony--ux-dropzone--dropzone uxor-dropzone-assist"');
         expect(html, path).not.toContain('dropzone-container');
         expect(html, path).not.toMatch(/\sstyle=/);
     }
@@ -119,7 +119,7 @@ test("the Editor's markup has no style attribute, and the mounted editor adds no
         const response = await page.request.get(path);
         expect(response.status()).toBe(200);
         const html = await response.text();
-        expect(html, path).toContain('data-controller="editor"');
+        expect(html, path).toContain('data-controller="uxor-editor"');
         expect(html, path).not.toMatch(/\sstyle=/);
     }
     await gotoAndCheckPolicy(page, '/preview/editor/default?theme=light');

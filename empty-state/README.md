@@ -22,7 +22,7 @@ For this example, install the [button](../button/README.md) recipe.
 
 ```twig
 <twig:EmptyState title="Nothing here" description="Optional hint">
-    <twig:block name="icon"><twig:ux:icon name="flowbite:inbox-outline" class="size-6" aria-hidden="true" /></twig:block>
+    <twig:block name="icon"><twig:ux:icon name="lucide:inbox" class="size-6" aria-hidden="true" /></twig:block>
     <twig:block name="actions">…</twig:block>
 </twig:EmptyState>
 ```

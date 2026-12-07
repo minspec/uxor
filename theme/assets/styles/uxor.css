@@ -232,7 +232,7 @@
         @apply bg-neutral-primary;
     }
 
-    /* Base form-control defaults (element-level specificity matching Tailwind Preflight, adapted from Flowbite / Tailwind Forms, MIT) */
+    /* Base form-control defaults (element-level specificity matching Tailwind Preflight, adapted from Tailwind Forms, MIT) */
     input:where(
         :not([type]),
         [type="text"],

@@ -38,7 +38,7 @@ For this example, install the [button](../button/README.md) recipe and run `comp
 
 ```twig {"preview":true}
 <twig:Button class="relative">
-    <twig:ux:icon name="flowbite:inbox-full-outline" class="size-4 me-1.5 -ms-0.5" aria-hidden="true" />
+    <twig:ux:icon name="lucide:mail" class="size-4 me-1.5 -ms-0.5" aria-hidden="true" />
     <span class="sr-only">Notifications</span>
     Messages
     <twig:Indicator variant="danger" size="lg" class="absolute -top-2 -end-2 border-2 border-buffer">8</twig:Indicator>

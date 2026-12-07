@@ -11,7 +11,7 @@
     role="dialog"
     tabindex="-1"
     {% if label is not null %}aria-label="{{ label }}"{% else %}aria-labelledby="{{ _popover_id }}-trigger"{% endif %}
-    data-popover-target="content"
+    data-uxor-popover-target="content"
     data-state="{{ _popover_open ? 'open' : 'closed' }}"
     {% if not _popover_open %}hidden{% endif %}
     {{ attributes.defaults({

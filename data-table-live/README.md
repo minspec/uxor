@@ -115,7 +115,7 @@ The search, filters, sort, page and page size are in the URL, with the parameter
 without adding a history entry: Back leaves the page, and coming back, or reloading, or opening a copied URL, shows
 the same state, in every field too: a search typed and not yet sent when the page was left is not shown (the live
 controller sets the fields from the component's state as it connects). The selection is not in the URL: leaving the
-page drops it, so Back and Forward show no row selected (the recipe's `data-table-live` controller clears the
+page drops it, so Back and Forward show no row selected (the recipe's `uxor-data-table-live` controller clears the
 selection of the copy Turbo shows, through the table's `clearSelection` action). For Back and Forward through every
 state, use the `data-table` recipe in its Turbo Frame.
 

@@ -14,7 +14,7 @@
 {%- set _icon %}{##- The item's icon, kept visible when a `Sidebar` around the tree is collapsed. -#}{% block icon %}{% endblock %}{% endset -%}
 <li role="none">
     <a href="{{ _href }}" role="treeitem"
-       data-side-nav-target="item"
+       data-uxor-side-nav-target="item"
        {%- if _active %} aria-current="page"{% endif %}
        {%- if active is not null %} data-side-nav-active-fixed{% endif %}
        {{ attributes.defaults({class: 'flex min-h-11 items-center gap-3 rounded-base px-2 font-medium text-body hover:bg-neutral-secondary-medium hover:text-heading focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-medium aria-[current=page]:bg-brand-softer aria-[current=page]:text-fg-brand-strong'|tailwind_classes}) }}>

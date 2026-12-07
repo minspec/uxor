@@ -7,11 +7,9 @@ The kit lives in the root `manifest.json` and the recipe directories. The option
 ([Optional companion packages](INSTALL.md#optional-companion-packages)). To use the kit in a Symfony
 application, start with [INSTALL.md](INSTALL.md).
 
-The official Symfony UX `flowbite-4` kit was an initial reference only. UXor's requirements and compatibility
-commitments govern its design, APIs, documentation and tests; inherited names, markup and behavior carry no
-requirement to match that kit. Toolkit installation support, Flowbite CSS and the icon set are current integration
-choices, which can change as UXor's needs change. Preserve legal attribution in `NOTICE` and assess changes to
-shipped interfaces for compatibility, regardless of where their implementation began.
+UXor's requirements and compatibility commitments govern its design, APIs, documentation and tests. Toolkit
+installation support and the icon set (`lucide`) are current integration choices that can evolve as UXor's needs
+change. Preserve legal attribution in `NOTICE` and assess changes to shipped interfaces for compatibility.
 
 For a first contribution, fork the repository, create a descriptive branch from `dev`, and open a pull request
 back to `dev`. A draft is welcome while you investigate or finish checks. Small fixes do not need a work order.
@@ -56,12 +54,12 @@ local, ignored settings rather than tracked project guidance. The ignore rules c
 | `tools/sync-demo` | no | copies every recipe into `demo/` the way `ux:install --force` does |
 | `tools/demo-php` | no | runs PHP in the demo's container, for the Playwright specs (`DEMO_URL`) |
 | `tools/contrast/` | no | WCAG contrast check of the theme's color roles |
-| `tools/llms-txt.mjs` | no | writes the website’s recipe category index, `llms.txt` and the recipe table of `FOR-AGENTS.md` from `docs/RECIPES.md`'s recipe tables, and checks the plans' status. It also maintains each recipe README’s published catalog link and revision installation guide link beside `::: installation` |
+| `tools/llms-txt.mjs` | no | writes the website’s recipe category index, `llms.txt` and the recipe table of `FOR-AGENTS.md` from `docs/RECIPES.md`'s recipe tables, and maintains each recipe README’s published catalog link and revision installation guide link beside `::: installation` |
 | `tools/docs-lint.mjs`, `tools/fence-coverage.mjs` | no | what the markdown examples teach, and a gallery page for every recipe and README example (*Docs*) |
 | `tools/recipe-imports.mjs` | no | every relative import in a recipe's JavaScript names a file the recipe or its recipe dependencies install (*Checks*) |
 | `tools/js-duplication.mjs` | no | the copies of code in the recipes' JavaScript: the duplicated lines stay within a budget, and no recipe declares again a name a shared module exports (*Checks*, *Shared code*) |
 | `tools/readme-versions.mjs`, `tools/readme-pairing.mjs` | no | each recipe README renders its manifest's dependencies (`::: installation`) and writes no version table, and changes with the recipe's code unless a commit waives it (*Docs*) |
-| `tools/icon-lint.mjs` | no | every icon in the recipes' templates and the markdown is a `flowbite:` name written in full (*Docs*) |
+| `tools/icon-lint.mjs` | no | every icon in the recipes' templates and the markdown is a `lucide:` name written in full (*Docs*) |
 | `tools/ci/playwright-summary.mjs` | no | reads a CI shard's Playwright report: the job summary, annotations, `failed-attempts.json` and `durations.json` ([`docs/TESTING.md`](docs/TESTING.md), *Reading CI results*) |
 | `tools/ci/plan-lanes.mjs` | no | plans CI's fresh lanes and browser matrix and evaluates *CI result*: enforces unconditional fresh runs on `release/*`, `main`, and pull requests targeting `main` with zero artifact-marker reuse ([`docs/TESTING.md`](docs/TESTING.md), *Fresh release verification*) |
 | `tools/ci/wait-for-job.mjs` | no | waits, bounded, for another job of the same run, found by its name through GitHub's API, and goes on only when it succeeded, in this attempt or in an earlier one this attempt did not re-run; it backs off (3 s to 15 s), stops after 60 requests and waits out a rate limit's reset rather than polling: the browser shards' wait for *Importmap packages* |
@@ -73,7 +71,8 @@ local, ignored settings rather than tracked project guidance. The ignore rules c
 | `tools/release-plan.sh` | no | what `release.yml` tags and publishes for each version: the commit, the tag's state, the notes; refuses a tag on another commit (*Releases*) |
 | `tools/monthly/` | no | the monthly job's scope and reports: PHP coverage of the recipes' `src/` and Infection's surviving mutants, the controllers' JS coverage, the Firefox and WebKit screenshots against the Chromium baselines, the interaction timings, and the trends against the previous run ([`docs/TESTING.md`](docs/TESTING.md), *Monthly job*) |
 | `tools/check-github-mentions.mjs`, `.github/mention-allowlist`, `.github/ai-credits` | no | the required account-reference and AI-credit check on pull request metadata and commit messages (*Commits and pull requests*); this is not a complete public-attribution check |
-| `tools/check-kit-archive.mjs` | no | fail-closed allowlist check for `git archive HEAD`: permits only the shipped root files and derived recipe payload (excluding `<recipe>/tests/`), rejecting unexpected files, directories, symlinks, hardlinks, non-regular entries and path traversal (*Checks*) |
+| `tools/check-companions.mjs` | no | verifies companion package references (`xormania/uxor` and `xormania/php-xor`), and with `--live` validates their published Packagist releases, repository metadata, bundled reference digest, and Mate tools (*Checks*) |
+| `tools/check-kit-archive.mjs` | no | fail-closed allowlist check for `git archive HEAD`: permits only the shipped root files plus each recipe's `manifest.json`, `README.md`, and declared `copy-files` sources (excluding `<recipe>/tests/`), rejecting unexpected files, directories, symlinks, hardlinks, non-regular entries and path traversal (*Checks*) |
 | `tools/security-policy.mjs`, `tools/security-sinks.json` | no | the repository trust gate: immutable Actions, read-only workflow defaults, reviewed executable rendering sinks, no tracked generated output, current release support and protected agent instructions ([`docs/AGENT-ASSURANCE.md`](docs/AGENT-ASSURANCE.md)) |
 | `tools/phpstan.neon` | no | PHPStan's level and extensions (Symfony, PHPUnit) for the recipes' PHP and the demo's tables and tests |
 | `mago.toml` | no | optional local Mago configuration for recipe and demo PHP |
@@ -258,8 +257,8 @@ node tools/contrast/check.mjs                       # every pair in tools/contra
 cmp kit.css theme/assets/styles/uxor.css            # the theme recipe ships kit.css unchanged
 node tools/llms-txt.mjs --check                     # website categories, llms.txt and the FOR-AGENTS.md recipe table match their sources (see Docs)
 node tools/name-check.mjs                           # no file names a former repository of the kit (tools/kit-former-names.json) by its github.com, raw or gallery URL (see Renaming the kit)
-node tools/docs-lint.mjs                            # no markdown example teaches Flowbite JS, palette colors, dark: overrides, inline handlers or styles; no recipe template uses a palette color (see Docs)
-node tools/icon-lint.mjs                            # every icon in the recipes' templates and the markdown is a flowbite: name written in full; lists the names chosen by a Twig expression (see Docs)
+node tools/docs-lint.mjs                            # no markdown example teaches palette colors, dark: overrides, inline handlers or styles; no recipe template uses a palette color (see Docs)
+node tools/icon-lint.mjs                            # every icon in the recipes' templates and the markdown is a lucide: name written in full; lists the names chosen by a Twig expression (see Docs)
 node tools/fence-coverage.mjs                       # every README example is one the demo reads; after tools/build-static.sh _site, --site _site checks every recipe and example
 node tools/test-inventory.mjs                       # docs/TEST-INVENTORY.md has a matrix row per recipe with a controller, a row per rule of FOR-AGENTS.md's Working well, names existing tests and cites every tests/e2e spec and demo PHPUnit class
 node tools/readme-versions.mjs                      # each recipe README renders its manifest.json with ::: installation and has no version table (see Docs)
@@ -375,7 +374,8 @@ are on the default branch.
 
 ## Conventions
 
-- **Behavior in Stimulus only.** No `import 'flowbite'` and no `initFlowbite()`. A controller's `connect()` must work
+- **Behavior in Stimulus only.** Name every kit controller `assets/controllers/uxor_<name>_controller.js`
+  (`data-controller="uxor-<name>"`). A controller's `connect()` must work
   when it runs again on the same element, since Turbo and Live Components reconnect controllers. `disconnect()` undoes
   everything `connect()` set up. No global state, and no `DOMContentLoaded` or `turbo:load` listeners. A Stimulus action on
   `turbo:before-cache@document` is allowed, to reset state before Turbo snapshots the page (`popover` closes). A frame
@@ -415,8 +415,8 @@ are on the default branch.
   - root element `attributes.defaults({...|tailwind_classes})`, variants with `html_cva`;
   - a controller's `@target`, `@value` and `@action` comment tags, if it has any, match its code.
 - **Naming.** Recipe folders in lower kebab case (`stat-card`), components in PascalCase (`StatCard`, parts
-  `Sidebar:Item`), controller files in snake case and used in kebab case (`theme_toggle_controller.js`,
-  `data-controller="theme-toggle"`). Recipe and controller names are UXor interfaces; their origin does not constrain
+  `Sidebar:Item`), controller files in snake case and used in kebab case (`uxor_theme_toggle_controller.js`,
+  `data-controller="uxor-theme-toggle"`). Recipe and controller names are UXor interfaces; their origin does not constrain
   naming. Treat changes to shipped names as compatibility changes and document any migration.
 - **Colors** only through the theme's role utilities (`bg-brand`, `text-heading`, `border-default`…); text on a solid
   fill through its on-fill role (`text-fg-on-brand` on `bg-brand`, `fg-on-dark` on `bg-dark`…).
@@ -488,7 +488,7 @@ are on the default branch.
    the constraints in a `composer require` command users paste, and the shell reads `|` as a pipe.
 2. Add the files: the component in `<recipe>/templates/components/<Name>.html.twig`, each part `<Name>:<Part>` in
    `<recipe>/templates/components/<Name>/<Part>.html.twig`, and a controller in
-   `<recipe>/assets/controllers/<snake_name>_controller.js` (`theme_toggle_controller.js` for `theme-toggle`).
+   `<recipe>/assets/controllers/<snake_name>_controller.js` (`uxor_theme_toggle_controller.js` for `theme-toggle`).
 3. Write `<recipe>/README.md` in this order: `# Title`, a one-line summary, a first example, `## Installation` holding
    only the line `::: installation` (the toolkit replaces it with the install steps), `## Usage`, then more examples
    under `##` or `###` headings. Open each example with ```` ```twig {"preview":true} ````: the demo renders it and
@@ -498,7 +498,7 @@ are on the default branch.
    To review the rendered documentation and its embedded previews together, build the complete [local site](#docs)
    and open `/uxor/r/<recipe>/`.
    - Icons: Iconify on demand is off in the demo, so import each icon the recipe uses
-     (`(cd demo && php bin/console ux:icons:import flowbite:<name>)`) and commit it under `demo/assets/icons/`.
+     (`(cd demo && php bin/console ux:icons:import lucide:<name>)`) and commit it under `demo/assets/icons/`.
    - A block that takes a Symfony form gets one for its previews in `demo/src/Kit/PreviewForms.php`.
 5. Record the recipe's screenshots with `npx playwright test --project=examples --update-snapshots=missing`. It writes
    only the baselines that do not exist yet, as `<recipe>/tests/screenshots/<example>-light.png` and `-dark.png`.
@@ -577,8 +577,7 @@ is the copy the tag holds, so a recipe merged since never appears in it before i
 tags (`git fetch --tags` in a shallow clone); `--check` says when the file differs.
 
 **What the docs teach.** Agents copy examples from the markdown, so `node tools/docs-lint.mjs` (also in *Contrast*)
-fails a code block, in any markdown file outside `demo/`, that shows `initFlowbite`, `import 'flowbite'` or a
-`flowbite.js` file; a palette color (a color utility naming a Tailwind palette color that is not a theme role, from
+fails a code block, in any markdown file outside `demo/`, that shows a palette color (a color utility naming a Tailwind palette color that is not a theme role, from
 `tailwindcss/theme.css` and `kit.css` as the contrast check reads them: `bg-blue-700`, `text-white`); a `dark:` color
 override; an inline `on…=` handler; or a `style=` attribute. Raw HTML in prose counts too. Inline code does not: the rules quote what they forbid there. Every line of a recipe's templates
 (`<recipe>/templates/**/*.twig`) is checked for palette colors too: text on a solid fill uses its `fg-on-*` role. A
@@ -594,9 +593,9 @@ A `markdown` block is read as a document: its code blocks are checked, its prose
 
 **Icons.** `node tools/icon-lint.mjs` (in *Contrast*) reads every `<twig:ux:icon>` and `ux_icon()` in the recipes'
 templates and in the markdown, as docs-lint reads it, and fails a name that is not a quoted name of UX Icons'
-`flowbite` set written in full (`flowbite:search-outline`): `ux:icons:lock` only finds those. A name chosen by a Twig
+`lucide` set written in full (`lucide:search`): `ux:icons:lock` only finds those. A name chosen by a Twig
 expression (`name="{{ icons[variant] }}"`) passes when it builds no name (no `~`, no text around `{{ }}`), changes
-none with a filter other than `default`, every quoted value it can take is a `flowbite:` name written in full (keys
+none with a filter other than `default`, every quoted value it can take is a `lucide:` name written in full (keys
 and compared strings are not values), and its template or code block writes the names in full (Toast's `icons` map);
 the check lists each one. Its cases are in `tools/tests/icon-lint.test.mjs`.
 
@@ -631,20 +630,6 @@ Docs-waiver: alert class order only, nothing the README shows changes
 still holds. A waiver for another recipe, or without a reason, fails. Each accepted waiver is printed and listed in
 the job summary, so reviewers see them; prefer updating the README. Run it before pushing:
 `node tools/readme-pairing.mjs`, or `--base <ref>` for another base.
-
-**Plans.** `docs/PLAN-*.md` and `docs/ROADMAP.md` record decisions; they are not instructions. Each plan opens
-with front matter naming its status and the recipes it adds:
-
-```yaml
----
-status: open        # open, shipped or abandoned
-recipes: chart      # comma-separated, or none for a plan that adds no recipe
----
-```
-
-The roadmap's *Sequence* table has the same two columns per package. `--check` fails an `open` plan or roadmap row
-whose recipes are all in `docs/RECIPES.md`'s tables, and a `shipped` one naming a recipe that is not: the pull request
-that adds a plan's last recipe marks the plan `shipped`. `llms.txt` never links a plan that is not `open`.
 
 **Renaming the kit.** `manifest.json`'s `name` (the display name) and `homepage` (the repository,
 `https://github.com/<owner>/<repo>`) are the only place the tools and the demo read them: `tools/llms-txt.mjs`
@@ -687,7 +672,7 @@ finish under their current names. Maintainers review and merge contributions. Co
 and need only the permissions to open a pull request.
 
 **Trying unreleased work in an app.** The consumer documentation (README, `INSTALL.md`, the guide, `FOR-AGENTS.md`,
-`llms.txt`, the gallery) names a release ([`docs/PLAN-docs-automation.md`](docs/PLAN-docs-automation.md)).
+`llms.txt`, the gallery) names a release.
 Installing from a branch is for contributors: `--kit=https://github.com/xormania/uxor:dev` takes the work merged
 since the last release, and a full 40-character commit SHA takes one commit (a branch name holding `/`, such as
 `feat/x`, does not work: use its SHA). Without a version, `ux:install` takes `main`.
@@ -860,8 +845,8 @@ script changes. If GitHub refuses the workflow's tag push
 whose commit's workflows differed from `main`'s), push the tag by hand
 (`git tag -a X.Y.Z <merge commit> -m "UXor X.Y.Z" && git push origin X.Y.Z`) and re-run the workflow: it
 checks the tag and publishes the Release. After a release, it publishes the gallery on GitHub Pages (`pages.yml`,
-given the version it released). The gallery always shows the latest published release
-([`docs/PLAN-docs-automation.md`](docs/PLAN-docs-automation.md)): `pages.yml` reads GitHub's latest Release (never a
+given the version it released). The gallery always shows the latest published release:
+`pages.yml` reads GitHub's latest Release (never a
 draft or a prerelease) and the commit its tag points at from the API alone, and stops if release.yml's version is not
 that one; no input chooses what is checked out, since the build runs in the default branch's context (CodeQL's cache
 poisoning). It builds that commit, checks the pages install that version, writes `release.json` (the version and the

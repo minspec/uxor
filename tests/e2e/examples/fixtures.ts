@@ -70,7 +70,7 @@ export const test = guardedTest.extend<Fixtures>({
                 await page.clock.runFor(1000);
             }
             // lazy controllers load after the page: an editor replaces its server-rendered content once mounted
-            await expect(page.locator('[data-editor-target="preview"]')).toHaveCount(0);
+            await expect(page.locator('[data-uxor-editor-target="preview"]')).toHaveCount(0);
         });
     },
 });

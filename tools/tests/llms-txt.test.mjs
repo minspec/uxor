@@ -34,7 +34,6 @@ function kit(t, changelog) {
     write('docs/RECIPES.md', '# Recipes\n\n## Basic\n\n| Install | Description |\n|---|---|\n| [`button`](../button/README.md) | A button. |\n');
     write('FOR-AGENTS.md', '# Agents\n\n<!-- recipes:start -->\n<!-- recipes:end -->\n');
     write('docs/PROJECT-AGENTS-SNIPPET.md', '# Snippet\n');
-    write('docs/ROADMAP.md', '# Roadmap\n\n| # | Package | Decision | Recipes | Status |\n|---|---|---|---|---|\n');
     const run = (...args) => spawnSync('node', ['tools/llms-txt.mjs', ...args], { cwd: dir, encoding: 'utf8' });
     const git = (...args) => {
         const out = spawnSync('git', ['-c', 'user.name=Local proof', '-c', 'user.email=proof@example.invalid', ...args], { cwd: dir, encoding: 'utf8' });

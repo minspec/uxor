@@ -406,13 +406,13 @@ jobs:
               run: node tools/llms-txt.mjs --check
 
 
-            - name: The markdown teaches no Flowbite JS, palette color, inline handler or style
+            - name: The markdown teaches no palette color, inline handler or style
               id: contrast-docs-lint
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
               run: node tools/docs-lint.mjs
 
 
-            - name: Icons are flowbite names written in full, in the recipes' templates and the markdown
+            - name: Icons are lucide names written in full, in the recipes' templates and the markdown
               id: contrast-icons
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
               run: node tools/icon-lint.mjs

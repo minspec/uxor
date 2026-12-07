@@ -112,7 +112,7 @@ You can use this modal example to show a pop-up decision dialog to your users es
         <twig:Modal:Content class="sm:max-w-md" :showCloseButton="false">
 
             <twig:Modal:Body class="text-center">
-                <twig:ux:icon name="flowbite:exclamation-circle-outline" class="mx-auto size-12 text-fg-disabled" aria-hidden="true" />
+                <twig:ux:icon name="lucide:circle-alert" class="mx-auto size-12 text-fg-disabled" aria-hidden="true" />
                 <twig:Modal:Title>Are you sure you want to delete this product from your account?</twig:Modal:Title>
                 <div class="flex items-center space-x-4 justify-center">
                     <twig:Button variant="danger">

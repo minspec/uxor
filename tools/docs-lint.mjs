@@ -2,7 +2,6 @@
 // Fails when the repository's markdown teaches what the kit exists to prevent. In every code block of every
 // markdown file (outside demo/), and in the prose outside inline code, it looks for:
 //
-// - Flowbite's JavaScript: `initFlowbite`, `import 'flowbite'`, `from 'flowbite'`, a `flowbite(.min).js` file;
 // - palette colors: a color utility (`bg-`, `text-`, `border-`, `ring-`, `fill-`…) naming a color of Tailwind's
 //   palette (tailwindcss/theme.css, as tools/contrast/check.mjs reads it) that is not one of the theme's roles
 //   (kit.css): `bg-blue-700` and `text-white` fail, `bg-brand`, `text-fg-danger-strong` and `text-fg-on-brand` pass;
@@ -35,7 +34,6 @@ const utilities = 'bg|text|border(?:-[trblxyse])?|ring(?:-offset)?|outline|divid
 
 const paletteRule = ['palette color, use a theme role', new RegExp(`(?<![\\w-])(?:[\\w-]+:)*(?:${utilities})-(?:${palette.join('|')})(?:/\\d+)?(?![\\w-])`)];
 const rules = [
-    ['Flowbite JavaScript', /initFlowbite|\bimport\s+['"]flowbite['"]|\bfrom\s+['"]flowbite['"]|\brequire\(\s*['"]flowbite['"]\s*\)|flowbite(?:\.min)?\.js\b/],
     paletteRule,
     ['dark: color override, roles switch with the theme', new RegExp(`(?<![\\w-])dark:(?:${utilities})-`)],
     ['inline event handler, use a Stimulus action', /(?<![\w.$-])on[a-zA-Z]{3,}\s*=\s*["'{]/],
@@ -124,4 +122,4 @@ if (problems.length) {
     process.exit(1);
 }
 const templates = files.filter((file) => file.endsWith('.twig')).length;
-console.log(`docs-lint: ${files.length - templates} markdown files teach no Flowbite JavaScript, palette color, dark: override or inline handler or style; ${templates} recipe templates use no palette color.`);
+console.log(`docs-lint: ${files.length - templates} markdown files teach no palette color, dark: override or inline handler or style; ${templates} recipe templates use no palette color.`);

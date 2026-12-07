@@ -2,11 +2,11 @@ import { test, expect, turboVisitDone } from './fixtures';
 import { advanceFrame, back, reloadFrames, sendStream, turboOperation, visit } from './transitions';
 import { chartCount, chartState, roleColor, toggleDark } from './chart-helpers';
 
-// counts the charts the theme redraws (chart:themed bubbles to the document)
+// counts the charts the theme redraws (uxor-chart:themed bubbles to the document)
 test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
         (window as any).__themed = 0;
-        document.addEventListener('chart:themed', () => (window as any).__themed++);
+        document.addEventListener('uxor-chart:themed', () => (window as any).__themed++);
     });
 });
 const themed = (page: import('@playwright/test').Page) => page.evaluate(() => (window as any).__themed as number);
@@ -57,7 +57,7 @@ test('a server color is kept through theme switches, and its swatch shows it', a
     await toggleDark(page);
     await expect.poll(async () => (await chartState(page, 'lab-bar'))?.colors?.[0]).toBe(await roleColor(page, 'chart-1'));
     expect((await chartState(page, 'lab-bar'))!.colors[1]).toBe('rgb(0, 128, 0)');
-    await expect(page.locator('#lab-bar [data-chart-target="swatch"][data-index="1"]')).toHaveCSS('background-color', 'rgb(0, 128, 0)');
+    await expect(page.locator('#lab-bar [data-uxor-chart-target="swatch"][data-index="1"]')).toHaveCSS('background-color', 'rgb(0, 128, 0)');
 });
 
 test('inside a Turbo Frame reloaded three times, one chart is left and it is drawn', async ({ page }) => {

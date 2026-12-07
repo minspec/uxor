@@ -21,7 +21,7 @@
     {%- endfor -%}
 {%- endfor -%}
 {#- data-table-live: leaving the page drops the selection, which Turbo's copy of the page would show again on Back -#}
-<div {{ attributes.defaults({class: 'block min-w-0'|tailwind_classes, 'data-controller': 'data-table-live', 'data-action': 'turbo:before-cache@document->data-table-live#cache'}) }}>
+<div {{ attributes.defaults({class: 'block min-w-0'|tailwind_classes, 'data-controller': 'uxor-data-table-live', 'data-action': 'turbo:before-cache@document->uxor-data-table-live#cache'}) }}>
     <div class="mb-4 flex flex-wrap items-end gap-3" role="search" aria-label="{{ table.label ? table.label ~ ': search and filters' : 'Search and filters' }}">
         <div class="min-w-48 grow">
             <label for="{{ id }}-search" class="mb-1 block text-sm font-medium text-heading">Search</label>
@@ -91,7 +91,7 @@
                                     <button type="button" class="inline-flex items-center gap-1 font-medium text-heading hover:underline" data-action="live#action" data-live-action-param="sortBy" data-live-column-param="{{ column.key }}">
                                         {{- column.label -}}
                                         {%- if sorted %}
-                                            <twig:ux:icon name="{{ query.direction == 'asc' ? 'flowbite:arrow-up-outline' : 'flowbite:arrow-down-outline' }}" class="size-3.5" aria-hidden="true" />
+                                            <twig:ux:icon name="{{ query.direction == 'asc' ? 'lucide:arrow-up' : 'lucide:arrow-down' }}" class="size-3.5" aria-hidden="true" />
                                         {%- endif -%}
                                     </button>
                                 {%- else %}

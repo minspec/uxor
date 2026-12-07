@@ -16,15 +16,15 @@
 <dialog
     id="{{ _drawer_id }}"
     aria-labelledby="{{ _drawer_title_id }}"
-    data-drawer-target="dialog"
-    data-action="keydown.esc->drawer#close:prevent click->drawer#closeOnClickOutside close->drawer#closed"
+    data-uxor-drawer-target="dialog"
+    data-action="keydown.esc->uxor-drawer#close:prevent click->uxor-drawer#closeOnClickOutside close->uxor-drawer#closed"
     class="{{ (style.apply({placement: _drawer_placement}) ~ ' ' ~ attributes.render('class'))|tailwind_merge }}"
 >
     {##- The drawer content, typically `Drawer:Header` and `Drawer:Body`. -#}
     {%- block content %}{% endblock -%}
     {%- if showCloseButton %}
-        <twig:Button type="button" variant="ghost" size="icon-xs" class="absolute top-4 right-4" data-action="click->drawer#close">
-            <twig:ux:icon name="flowbite:close-outline" class="size-4" aria-hidden="true" />
+        <twig:Button type="button" variant="ghost" size="icon-xs" class="absolute top-4 right-4" data-action="click->uxor-drawer#close">
+            <twig:ux:icon name="lucide:x" class="size-4" aria-hidden="true" />
             <span class="sr-only">Close</span>
         </twig:Button>
     {%- endif %}

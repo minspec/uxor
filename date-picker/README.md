@@ -12,7 +12,7 @@ For this example, install the [button](../button/README.md) and [label](../label
             <twig:DatePicker:Trigger>
                 <twig:Button variant="outline" class="w-full justify-between gap-2 font-normal" {{ ...date_picker_trigger_attrs }}>
                     <twig:DatePicker:Value placeholder="Pick a date" />
-                    <twig:ux:icon name="flowbite:calendar-month-outline" class="size-4 text-body" aria-hidden="true" />
+                    <twig:ux:icon name="lucide:calendar" class="size-4 text-body" aria-hidden="true" />
                 </twig:Button>
             </twig:DatePicker:Trigger>
             <twig:DatePicker:Content>
@@ -63,7 +63,7 @@ The `form-theme` recipe renders a `DateType` as a date picker when you opt in, w
 ```php
 $builder->add('startsOn', DateType::class, [
     'widget' => 'single_text',
-    'block_prefix' => 'flowbite_date_picker',
+    'block_prefix' => 'uxor_date_picker',
     'attr' => ['min' => '2026-01-01'],          // the calendar's bounds; validate with constraints too
     'constraints' => [new GreaterThanOrEqual('2026-01-01')],
 ]);
@@ -95,7 +95,7 @@ For this example, install the [button](../button/README.md), [input](../input/RE
                 </twig:DatePicker:Input>
                 <twig:DatePicker:Trigger>
                     <twig:Button variant="outline" size="icon" aria-label="Choose date" {{ ...date_picker_trigger_attrs }}>
-                        <twig:ux:icon name="flowbite:calendar-month-outline" class="size-5" aria-hidden="true" />
+                        <twig:ux:icon name="lucide:calendar" class="size-5" aria-hidden="true" />
                     </twig:Button>
                 </twig:DatePicker:Trigger>
             </div>
@@ -124,7 +124,7 @@ For this example, install the [button](../button/README.md) recipe.
     <twig:DatePicker id="date-picker-range" :selected="['2026-03-09', '2026-03-13']" dateStyle="medium" open>
         <twig:DatePicker:Trigger>
             <twig:Button variant="outline" class="w-64 justify-start gap-2 font-normal" {{ ...date_picker_trigger_attrs }}>
-                <twig:ux:icon name="flowbite:calendar-month-outline" class="size-4 text-body" aria-hidden="true" />
+                <twig:ux:icon name="lucide:calendar" class="size-4 text-body" aria-hidden="true" />
                 <twig:DatePicker:Value placeholder="Pick dates" />
             </twig:Button>
         </twig:DatePicker:Trigger>
@@ -145,7 +145,7 @@ For this example, install the [button](../button/README.md) recipe.
         <twig:DatePicker:Trigger>
             <twig:Button variant="outline" class="w-60 justify-between gap-2 font-normal" {{ ...date_picker_trigger_attrs }}>
                 <twig:DatePicker:Value placeholder="Date of birth" />
-                <twig:ux:icon name="flowbite:chevron-down-outline" class="size-4 text-body" aria-hidden="true" />
+                <twig:ux:icon name="lucide:chevron-down" class="size-4 text-body" aria-hidden="true" />
             </twig:Button>
         </twig:DatePicker:Trigger>
         <twig:DatePicker:Content>

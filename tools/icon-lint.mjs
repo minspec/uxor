@@ -1,16 +1,16 @@
 #!/usr/bin/env node
-// Fails when an icon is not from UX Icons' `flowbite` set, written in full. It reads every `<twig:ux:icon>` tag and
+// Fails when an icon is not from UX Icons' `lucide` set, written in full. It reads every `<twig:ux:icon>` tag and
 // `ux_icon()` call in the recipes' templates (`<recipe>/templates/`) and in the markdown (outside demo/: code blocks,
 // and the prose outside inline code, as tools/docs-lint.mjs reads it), and checks the name:
 //
-// - a literal (`name="flowbite:search-outline"`, `ux_icon('flowbite:search-outline')`, `:name="'flowbite:…'"`) is
-//   a quoted `flowbite:` name: `tabler:search`, `search-outline` or `flowbite:Search` fail;
+// - a literal (`name="lucide:search"`, `ux_icon('lucide:search')`, `:name="'lucide:…'"`) is
+//   a quoted `lucide:` name: `tabler:search`, `search` or `lucide:Search` fail;
 // - a Twig expression (`name="{{ icons[variant] }}"`, `:name="_icon"`, `ux_icon(item.icon)`) only chooses between
 //   names written in full, where `ux:icons:lock` finds them: it fails when it builds a name (`~`, `#{…}`, text
-//   around `{{ }}` as in `flowbite:arrow-{{ dir }}-outline`), changes one with a filter other than `default`
-//   (`|upper`), quotes a value that is not a `flowbite:` name written in full (`'search-outline'`, `'flowbite:'`;
+//   around `{{ }}` as in `lucide:arrow-{{ dir }}`), changes one with a filter other than `default`
+//   (`|upper`), quotes a value that is not a `lucide:` name written in full (`'search'`, `'lucide:'`;
 //   a map's or a lookup's key and a side of a comparison are not values), or is a variable with no quoted
-//   `flowbite:` name in its template or code block (Toast's `icons` map). It passes otherwise, and is listed. The
+//   `lucide:` name in its template or code block (Toast's `icons` map). It passes otherwise, and is listed. The
 //   values of a map are not traced to the variable;
 // - a tag or call without a name fails.
 //
@@ -23,7 +23,7 @@ import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const flowbite = /^flowbite:[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const lucide = /^lucide:[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const problems = [];
 const expressions = [];
 
@@ -121,7 +121,7 @@ const unquoted = (expression) => {
 // what is wrong with a name: a literal, or a Twig expression (`expression` true) read in text; null when it is fine
 function fault(name, expression, text) {
     if (!expression) {
-        return name === '' ? 'icon without a name' : flowbite.test(name) ? null : `icon not a flowbite: name written in full (${name})`;
+        return name === '' ? 'icon without a name' : lucide.test(name) ? null : `icon not a lucide: name written in full (${name})`;
     }
     if (name === '') {
         return 'icon without a name';
@@ -133,14 +133,14 @@ function fault(name, expression, text) {
     if (/\|\s*(?!default\b)[a-z_]/i.test(unquoted(name))) {
         return `icon name changed by a filter, ux:icons:lock misses it (${name})`;
     }
-    const other = candidates(name).filter((value) => !flowbite.test(value));
+    const other = candidates(name).filter((value) => !lucide.test(value));
     if (other.length) {
-        return `icon not a flowbite: name written in full (${other.join(', ')})`;
+        return `icon not a lucide: name written in full (${other.join(', ')})`;
     }
     // a variable or a lookup: the names it takes are written in full in the same template or code block
-    return candidates(name).some((value) => flowbite.test(value)) || strings(text).some((value) => flowbite.test(value))
+    return candidates(name).some((value) => lucide.test(value)) || strings(text).some((value) => lucide.test(value))
         ? null
-        : `icon name from a variable, and no flowbite: name written in full beside it for ux:icons:lock to find (${name})`;
+        : `icon name from a variable, and no lucide: name written in full beside it for ux:icons:lock to find (${name})`;
 }
 
 // file: shown path, text: what is read, line: the line number of text's first line
@@ -181,7 +181,7 @@ function check(file, text, line) {
             }
         }
         if (expression && name.length >= 2 && quoted(name, 0)?.end === name.length) {
-            // :name="'flowbite:…'" is a literal
+            // :name="'lucide:…'" is a literal
             [name, expression] = [quoted(name, 0).value, false];
         }
         const message = fault(name ?? '', expression, text);
@@ -272,8 +272,8 @@ for (const file of files.sort()) {
 
 if (problems.length) {
     console.error(problems.join('\n'));
-    console.error(`\n${problems.length} problem(s). Use a name of UX Icons' flowbite set written in full, quoted (flowbite:search-outline), so ux:icons:lock finds it (FOR-AGENTS.md, *Working well*).`);
+    console.error(`\n${problems.length} problem(s). Use a name of UX Icons' lucide set written in full, quoted (lucide:search), so ux:icons:lock finds it (FOR-AGENTS.md, *Working well*).`);
     process.exit(1);
 }
-console.log(`icon-lint: ${files.length} templates and markdown files show only flowbite: icons written in full; ${expressions.length} names are Twig expressions choosing between them:`);
+console.log(`icon-lint: ${files.length} templates and markdown files show only lucide: icons written in full; ${expressions.length} names are Twig expressions choosing between them:`);
 console.log(expressions.map((line) => `  ${line}`).join('\n'));

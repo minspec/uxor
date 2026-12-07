@@ -18,7 +18,7 @@
 {%- set _forgot_password_href = (forgotPasswordHref ~ '')|replace({"\t": '', "\n": '', "\r": ''})|trim("\x00..\x20", 'left') matches '/^(?:(?:https?|mailto|tel):|(?![a-z][a-z0-9+.-]*:))/i' ? forgotPasswordHref ~ '' : '#' -%}
 {%- set _signup_href = (signupHref ~ '')|replace({"\t": '', "\n": '', "\r": ''})|trim("\x00..\x20", 'left') matches '/^(?:(?:https?|mailto|tel):|(?![a-z][a-z0-9+.-]*:))/i' ? signupHref ~ '' : '#' -%}
 {#- the block renders its form through the form-theme recipe, whatever twig.form_themes says -#}
-{%- form_theme form 'form/flowbite_layout.html.twig' -%}
+{%- form_theme form 'form/uxor_layout.html.twig' -%}
 <div {{ attributes.defaults({class: 'w-full'|tailwind_classes}) }}>
     <twig:Card>
         <twig:Card:Header>

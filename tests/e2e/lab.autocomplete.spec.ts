@@ -523,7 +523,7 @@ for (const bare of [false, true]) {
         if (bare) {
             await expect(page.locator('body')).not.toHaveAttribute('data-controller');
         } else {
-            await expect(page.locator('body')).toHaveAttribute('data-controller', 'form-reset');
+            await expect(page.locator('body')).toHaveAttribute('data-controller', 'uxor-form-reset');
         }
         await expect(wrappers(page)).toHaveCount(fields);
         for (const field of resetFields) {
@@ -628,9 +628,9 @@ test('a reset syncs the current Tom Select once, after the controller reconnects
     expect(await syncs()).toBe(0);
 
     // connected again, twice: one listener
-    await setControllers('symfony--ux-autocomplete--autocomplete autocomplete-sync');
+    await setControllers('symfony--ux-autocomplete--autocomplete uxor-autocomplete-sync');
     await setControllers('symfony--ux-autocomplete--autocomplete');
-    await setControllers('symfony--ux-autocomplete--autocomplete autocomplete-sync');
+    await setControllers('symfony--ux-autocomplete--autocomplete uxor-autocomplete-sync');
     await pick(page, control(page, 'Pet'), 'fis', 'Fish');
     await spySync();
     await resetPets();

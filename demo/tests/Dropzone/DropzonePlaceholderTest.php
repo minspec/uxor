@@ -115,7 +115,7 @@ final class DropzonePlaceholderTest extends KernelTestCase
         self::assertNull($input->attr('data-controller'), 'no controller on the file input');
         $box = $zone->filter('[data-controller~="symfony--ux-dropzone--dropzone"]');
         self::assertCount(1, $box);
-        self::assertSame('symfony--ux-dropzone--dropzone dropzone-assist', $box->attr('data-controller'));
+        self::assertSame('symfony--ux-dropzone--dropzone uxor-dropzone-assist', $box->attr('data-controller'));
         self::assertStringNotContainsString('dropzone-container', (string) $box->attr('class'), "UX Dropzone's container_attr is not rendered");
     }
 

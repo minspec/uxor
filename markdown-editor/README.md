@@ -41,10 +41,10 @@ $builder->add('body', MarkdownType::class, [
 - `getData()` gives the Markdown with Windows line breaks made `\n`, or `null` when blank, so `NotBlank` works.
 - `max_bytes` (default 100000, at most 1000000) and `max_chars` (default 20000) limit the Markdown: longer input is a
   field error, and the content stays as typed.
-- Print stored Markdown with the `flowbite_markdown_html` filter, the same rendering as the preview. Never with `|raw`:
+- Print stored Markdown with the `uxor_markdown_html` filter, the same rendering as the preview. Never with `|raw`:
 
   ```twig
-  <div class="space-y-2">{{ post.body|flowbite_markdown_html }}</div>
+  <div class="space-y-2">{{ post.body|uxor_markdown_html }}</div>
   ```
 
 Outside a form, `<twig:MarkdownEditor id="…" name="…" />` submits its Markdown under `name`; render it with
@@ -98,7 +98,7 @@ deeper than 20 levels and more than 500 emphasis markers on a line are kept as t
 ## Security
 
 - The server renders: CommonMark strips raw HTML and refuses unsafe links, and a sanitizer keeps only the table above.
-  The preview and `flowbite_markdown_html` use the same `MarkdownRenderer`.
+  The preview and `uxor_markdown_html` use the same `MarkdownRenderer`.
 
 ## Examples
 

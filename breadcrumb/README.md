@@ -5,7 +5,7 @@ A trail of links showing where the current page sits in the site hierarchy.
 ```twig {"preview":true}
 <twig:Breadcrumb>
     <twig:Breadcrumb:Item href="#">
-        <twig:ux:icon name="flowbite:home-solid" class="size-4" aria-hidden="true" />
+        <twig:ux:icon name="lucide:house" class="size-4" aria-hidden="true" />
         Home
     </twig:Breadcrumb:Item>
     <twig:Breadcrumb:Item href="#">Projects</twig:Breadcrumb:Item>

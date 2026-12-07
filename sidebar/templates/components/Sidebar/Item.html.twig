@@ -15,7 +15,7 @@
 {%- set _active = active ?? (route is not null and app.current_route == route) -%}
 <li>
     <a href="{{ _href }}"
-       data-sidebar-target="item"
+       data-uxor-sidebar-target="item"
        {%- if _active %} aria-current="page"{% endif %}
        {%- if active is not null %} data-sidebar-active-fixed{% endif %}
        {{ attributes.defaults({class: 'group/item flex min-h-11 items-center gap-3 rounded-base px-2 text-sm font-medium text-body hover:bg-neutral-secondary-medium hover:text-heading focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-medium aria-[current=page]:bg-brand-softer aria-[current=page]:text-fg-brand-strong'|tailwind_classes}) }}>

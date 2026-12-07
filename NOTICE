@@ -22,6 +22,11 @@ Flowbite (https://github.com/themesberg/flowbite)
 
 All are distributed under the MIT License; its text is in LICENSE.
 
+Lucide (https://lucide.dev, https://github.com/lucide-icons/lucide)
+    Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2023 as part of Feather (MIT).
+    All other copyright (c) for Lucide are held by Lucide Contributors 2026.
+    demo/assets/icons/lucide/*.svg are distributed under the ISC License.
+
 Google Identity sign-in artwork (https://developers.google.com/identity/branding-guidelines)
     oauth-provider-button/assets/images/uxor-oauth-google-light.png and
     oauth-provider-button/assets/images/uxor-oauth-google-dark.png are the unmodified,

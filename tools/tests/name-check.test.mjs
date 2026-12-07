@@ -33,7 +33,7 @@ const passes = {
     'the gallery': 'Gallery: <https://acme.github.io/kit/>.',
     'a raw file': 'https://raw.githubusercontent.com/acme/kit/dev/FOR-AGENTS.md',
     'a clone URL': 'git clone https://github.com/acme/kit.git',
-    'another project': 'Built on https://github.com/themesberg/flowbite and https://github.com/symfony/ux.',
+    'another project': 'Built on https://github.com/example/other-kit and https://github.com/symfony/ux.',
     'the owner alone': 'Maintained by https://github.com/acme.',
     'the old name outside a URL': 'Commands naming the old repository (`acme/old-kit`) stop working.',
     "a sibling repository of the owner": 'The runner: https://github.com/acme/another-project and https://acme.github.io/another-project/.',

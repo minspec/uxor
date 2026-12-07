@@ -29,16 +29,16 @@
 <div
     data-state="{{ open ? 'open' : 'closed' }}"
     data-empty="{{ _selected is empty ? 'true' : 'false' }}"
-    data-popover-open-value="{{ open ? 'true' : 'false' }}"
-    data-popover-placement-value="{{ placement }}"
-    data-date-picker-locale-value="{{ _locale }}"
-    data-date-picker-date-style-value="{{ dateStyle }}"
-    data-date-picker-separator-value="{{ separator }}"
-    data-date-picker-close-on-select-value="{{ closeOnSelect ? 'true' : 'false' }}"
+    data-uxor-popover-open-value="{{ open ? 'true' : 'false' }}"
+    data-uxor-popover-placement-value="{{ placement }}"
+    data-uxor-date-picker-locale-value="{{ _locale }}"
+    data-uxor-date-picker-date-style-value="{{ dateStyle }}"
+    data-uxor-date-picker-separator-value="{{ separator }}"
+    data-uxor-date-picker-close-on-select-value="{{ closeOnSelect ? 'true' : 'false' }}"
     {{ attributes.defaults({
         class: 'relative inline-block'|tailwind_classes,
-        'data-controller': 'popover date-picker',
-        'data-action': 'popover:open@window->popover#closeIfGrouped keydown.esc->popover#escape focusout->popover#closeOnFocusOut turbo:before-cache@document->popover#closeSilently calendar:select->date-picker#select popover:focus->date-picker#focusDay',
+        'data-controller': 'uxor-popover uxor-date-picker',
+        'data-action': 'uxor-popover:open@window->uxor-popover#closeIfGrouped keydown.esc->uxor-popover#escape focusout->uxor-popover#closeOnFocusOut turbo:before-cache@document->uxor-popover#closeSilently uxor-calendar:select->uxor-date-picker#select uxor-popover:focus->uxor-date-picker#focusDay',
     }) }}
 >
     {##- A `DatePicker:Trigger` (or a `DatePicker:Input` beside one) and a `DatePicker:Content` holding a `Calendar`. -#}

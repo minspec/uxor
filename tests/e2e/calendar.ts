@@ -13,5 +13,5 @@ export const dayCell = (scope: Locator, date: string): Locator => scope.locator(
 /** The button of `date` (`YYYY-MM-DD`) inside `scope`: the one a pick clicks, focused, disabled or selected. */
 export const day = (scope: Locator, date: string): Locator => dayCell(scope, date).locator('button');
 
-/** Counts, from now on, the change events of the calendars' hidden inputs (`data-calendar-target="input"`). */
-export const countCalendarChanges = (page: Page) => countEvents(page, ['change'], '[data-calendar-target="input"]');
+/** Counts, from now on, the change events of the calendars' hidden inputs (`data-uxor-calendar-target="input"`). */
+export const countCalendarChanges = (page: Page) => countEvents(page, ['change'], '[data-uxor-calendar-target="input"]');

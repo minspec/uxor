@@ -23,18 +23,17 @@ you are working on. UXor's contribution and publication policies do not govern a
   sources. The Symfony host in `demo/` is the Toolkit's test host: it serves the Toolkit fixtures at `/lab`,
   `/forms`, and `/preview`, with the layout fixture under `/lab/layouts`. Pages publishes the static website and
   runtime export together. The public demo app is a separate project, linked from the kit's site.
-- UXor's requirements govern its design and compatibility. The original reference kit, Flowbite CSS and icon set
-  do not fix future design choices. Preserve legal attribution.
+- UXor's requirements govern its design and compatibility. Preserve legal attribution in `NOTICE`.
 - Keep Node.js out of the demo and the kit's install, build and runtime requirements. Browser packages use
-  AssetMapper, CSS uses TailwindBundle's standalone CLI, and behavior lives in Stimulus controllers:
-  no `import 'flowbite'` or `initFlowbite()`. Repository checks and Playwright run separately.
+  AssetMapper, CSS uses TailwindBundle's standalone CLI, and interactive behavior lives in Stimulus controllers.
+  Repository checks and Playwright run separately.
 - Keep top-level `README.md` security claims accurate against `layouts/README.md` and `FOR-AGENTS.md`, and
   regenerate `llms.txt`, `FOR-AGENTS.md` recipe tables, `website/resources/recipe-categories.json`, and recipe
-  README notes (`node tools/llms-txt.mjs`) when changing recipe catalogs or metadata. Plans record decisions and
-  history; current recipe READMEs describe shipped behavior.
+  README notes (`node tools/llms-txt.mjs`) when changing recipe catalogs or metadata. Current recipe READMEs describe
+  shipped behavior.
 - Distinguish hard boundaries from revisable engineering choices. Security trust boundaries, keeping Node.js out of the
   shipped kit runtime, legal/publication rules, and human merge authority are hard boundaries. Existing CI checks,
-  regex guards, scripts, workflow structure, doc-generation mechanics, and historical plans are not immutable —
+  regex guards, scripts, workflow structure, and doc-generation mechanics are not immutable —
   earlier sessions may have made narrow or short-sighted choices. When an existing constraint forces an awkward
   workaround, slows iteration, or gets in the way of shipping useful UXor capabilities, call it out and propose
   simplifying or fixing the constraint itself rather than working around it.

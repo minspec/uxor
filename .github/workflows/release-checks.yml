@@ -1,6 +1,6 @@
 name: Release checks
 
-# Tier 3 of docs/PLAN-test-tiers.md (docs/TESTING.md, *Release checks*): the full release verification suite that
+# Tier 3 release checks (docs/TESTING.md, *Release checks*): the full release verification suite that
 # proves a release has not broken UXor — always run fresh against the tested commit with no artifact-marker reuse,
 # no prior-run pass borrowing, and no doc-only skipping:
 # - Release suite (`release`, `dark`, `harsh` in Chromium) + randomized PHPUnit property tests

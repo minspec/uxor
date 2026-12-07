@@ -11,7 +11,7 @@ For this example, install the [button](../button/README.md) recipe and run `comp
     </twig:Tooltip>
     <twig:Tooltip content="Delete the draft" placement="bottom" id="tooltip-delete">
         <twig:Button variant="outline" size="icon" aria-label="Delete">
-            <twig:ux:icon name="flowbite:close-outline" class="size-5" aria-hidden="true" />
+            <twig:ux:icon name="lucide:x" class="size-5" aria-hidden="true" />
         </twig:Button>
     </twig:Tooltip>
 </div>

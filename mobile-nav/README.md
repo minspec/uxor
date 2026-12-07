@@ -14,16 +14,16 @@ For this example, install the [side-nav](../side-nav/README.md) recipe.
         <twig:block name="header"><span class="text-lg font-semibold text-heading">[Product name]</span></twig:block>
         <twig:SideNav label="Pages" storageKey="mobile-nav-preview">
             <twig:SideNav:Item href="#dashboard" :active="true">
-                <twig:block name="icon"><twig:ux:icon name="flowbite:chart-pie-outline" class="size-5" /></twig:block>
+                <twig:block name="icon"><twig:ux:icon name="lucide:chart-pie" class="size-5" /></twig:block>
                 Dashboard
             </twig:SideNav:Item>
             <twig:SideNav:Branch label="Orders" open>
-                <twig:block name="icon"><twig:ux:icon name="flowbite:cart-outline" class="size-5" /></twig:block>
+                <twig:block name="icon"><twig:ux:icon name="lucide:shopping-cart" class="size-5" /></twig:block>
                 <twig:SideNav:Item href="#orders">All orders</twig:SideNav:Item>
                 <twig:SideNav:Item href="#returns">Returns</twig:SideNav:Item>
             </twig:SideNav:Branch>
             <twig:SideNav:Item href="#profile">
-                <twig:block name="icon"><twig:ux:icon name="flowbite:user-outline" class="size-5" /></twig:block>
+                <twig:block name="icon"><twig:ux:icon name="lucide:user" class="size-5" /></twig:block>
                 Profile
             </twig:SideNav:Item>
         </twig:SideNav>

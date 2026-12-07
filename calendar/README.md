@@ -42,7 +42,7 @@ With `name`, the calendar renders hidden inputs that the form submits:
 `inputAttr` adds attributes to them, e.g. `:inputAttr="{form: 'booking'}"` for a form elsewhere on the page (inline event handlers, `on…`, are left out: behavior belongs in a Stimulus controller). Each pick
 dispatches `input` and `change` on the inputs, as a typed field would. The day and navigation buttons are
 `type="button"`: they never submit the form. A reset of the form (a reset button, or Back to a GET form through
-the layouts' [`form-reset`](../layouts/README.md#back-and-forms)) brings back the month and dates the server rendered,
+the layouts' [`uxor-form-reset`](../layouts/README.md#back-and-forms)) brings back the month and dates the server rendered,
 with no `input` or `change`, in the same task (a `FormData` taken right after `form.reset()` holds them): a reset
 another listener cancels (`preventDefault()` on the `reset` event) changes nothing, as for the native fields; one
 cancelled by a window listener added after the calendar's is put back as soon as the event is over. That holds for inputs tied to a form outside the calendar (`inputAttr: {form: …}`), even
@@ -71,12 +71,12 @@ them with a Live action that reads the form.
 
 ### Events and other controllers
 
-- `calendar:select` (detail: `selected`, `mode`, `source`: `click`, `key`, `api`, or `reset` when the form holding
+- `uxor-calendar:select` (detail: `selected`, `mode`, `source`: `click`, `key`, `api`, or `reset` when the form holding
   its inputs is reset) after each change, and
-  `calendar:month-change` (detail: `month`) on navigation. Both bubble.
+  `uxor-calendar:month-change` (detail: `month`) on navigation. Both bubble.
 - From another Stimulus controller: `calendar.canSelect('2026-03-20')` and `calendar.select(['2026-03-20'])`, which
   refuses disabled dates and, in range mode, a range over a disabled day.
-- A button inside the calendar with `data-action="click->calendar#selectDate"` and `data-calendar-date-param` selects
+- A button inside the calendar with `data-action="click->uxor-calendar#selectDate"` and `data-uxor-calendar-date-param` selects
   that date (presets below).
 
 ## Examples
@@ -129,7 +129,7 @@ For this example, install the [button](../button/README.md) recipe.
 >
     <div class="mt-3 flex gap-2 border-t border-default pt-3">
         {% for preset in [{label: 'Today', date: '2026-03-15'}, {label: 'Tomorrow', date: '2026-03-16'}, {label: 'In a week', date: '2026-03-22'}] %}
-            <twig:Button variant="outline" size="xs" class="flex-1" data-action="click->calendar#selectDate" data-calendar-date-param="{{ preset.date }}">{{ preset.label }}</twig:Button>
+            <twig:Button variant="outline" size="xs" class="flex-1" data-action="click->uxor-calendar#selectDate" data-uxor-calendar-date-param="{{ preset.date }}">{{ preset.label }}</twig:Button>
         {% endfor %}
     </div>
 </twig:Calendar>

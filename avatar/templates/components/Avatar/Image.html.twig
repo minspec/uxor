@@ -9,5 +9,5 @@
 <img
     data-avatar-image
     {%- if _src is not null %} src="{{ _src }}"{% endif %}
-    {{ attributes.defaults({class: 'hidden rounded-[inherit] aspect-square size-full object-cover'|tailwind_classes, alt: '', 'data-controller': 'avatar', 'data-action': 'load->avatar#show error->avatar#hide'}) }}
+    {{ attributes.defaults({class: 'hidden rounded-[inherit] aspect-square size-full object-cover'|tailwind_classes, alt: '', 'data-controller': 'uxor-avatar', 'data-action': 'load->uxor-avatar#show error->uxor-avatar#hide'}) }}
 />

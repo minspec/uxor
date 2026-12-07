@@ -159,7 +159,7 @@ final class ComponentsTest extends KernelTestCase
         self::assertSame($ids, $crawler->filter('ul[id]')->extract(['id']));
         self::assertSame($ids, $crawler->filter('button')->extract(['aria-controls']));
         self::assertSame(['false'], array_values(array_unique($crawler->filter('button')->extract(['aria-expanded']))));
-        self::assertSame(['horizontal', 'vertical'], $crawler->filter('[data-controller="nav-menu"]')->extract(['data-nav-menu-orientation-value']));
+        self::assertSame(['horizontal', 'vertical'], $crawler->filter('[data-controller="uxor-nav-menu"]')->extract(['data-uxor-nav-menu-orientation-value']));
         // only the link given `active` is current; a rejected scheme renders `#`
         self::assertSame(['Tools', 'Tools'], $crawler->filter('a[aria-current="page"]')->each(static fn ($link) => trim($link->text())));
         self::assertSame(['#', '#'], $crawler->filterXPath('//a[normalize-space()="Slack"]')->extract(['href']));
@@ -185,7 +185,7 @@ final class ComponentsTest extends KernelTestCase
 
         $nav = $crawler->filter('nav');
         self::assertSame('Settings', $nav->attr('aria-label'));
-        self::assertSame('section-nav', $nav->attr('data-controller'));
+        self::assertSame('uxor-section-nav', $nav->attr('data-controller'));
         // an orientation it does not know is the responsive one
         self::assertStringContainsString('lg:flex-col', (string) $crawler->filter('nav > ul')->attr('class'));
         self::assertCount(6, $crawler->filter('nav > ul > li > a'));

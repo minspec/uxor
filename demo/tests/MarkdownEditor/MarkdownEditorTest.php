@@ -25,7 +25,7 @@ final class MarkdownEditorTest extends KernelTestCase
     public function testTheCounterCountsAWindowsLineBreakAsOneCharacter(): void
     {
         $component = $this->editor("a\r\nb");
-        $counter = $component->render()->crawler()->filter('[data-markdown-editor-target="counter"]');
+        $counter = $component->render()->crawler()->filter('[data-uxor-markdown-editor-target="counter"]');
 
         $editor = $component->component();
         self::assertInstanceOf(MarkdownEditor::class, $editor);
@@ -37,7 +37,7 @@ final class MarkdownEditorTest extends KernelTestCase
     public function testTheCounterCountsCharactersNotBytes(): void
     {
         // 2 characters, 6 bytes, 3 UTF-16 units: the browser's counter spreads the string into its code points
-        $counter = $this->editor('é😀', 2)->render()->crawler()->filter('[data-markdown-editor-target="counter"]');
+        $counter = $this->editor('é😀', 2)->render()->crawler()->filter('[data-uxor-markdown-editor-target="counter"]');
 
         self::assertSame('2 / 2 characters', trim($counter->text()));
         self::assertNull($counter->attr('data-over'));
@@ -45,7 +45,7 @@ final class MarkdownEditorTest extends KernelTestCase
 
     public function testTheCounterIsMarkedOverTheLimit(): void
     {
-        $counter = $this->editor("a\r\nbc")->render()->crawler()->filter('[data-markdown-editor-target="counter"]');
+        $counter = $this->editor("a\r\nbc")->render()->crawler()->filter('[data-uxor-markdown-editor-target="counter"]');
 
         self::assertSame('4 / 3 characters', trim($counter->text()));
         self::assertNotNull($counter->attr('data-over'));

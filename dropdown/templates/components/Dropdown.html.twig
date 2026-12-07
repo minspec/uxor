@@ -20,13 +20,13 @@
 {%- set _dropdown_trigger_id = _dropdown_id ~ '-trigger' -%}
 
 <div
-    data-dropdown-placement-value="{{ placement }}"
-    data-dropdown-trigger-type-value="{{ triggerType }}"
-    data-dropdown-open-value="{{ open ? 'true' : 'false' }}"
-    data-dropdown-delay-value="{{ delay }}"
-    data-dropdown-offset-distance-value="{{ offsetDistance }}"
+    data-uxor-dropdown-placement-value="{{ placement }}"
+    data-uxor-dropdown-trigger-type-value="{{ triggerType }}"
+    data-uxor-dropdown-open-value="{{ open ? 'true' : 'false' }}"
+    data-uxor-dropdown-delay-value="{{ delay }}"
+    data-uxor-dropdown-offset-distance-value="{{ offsetDistance }}"
     {{ attributes.defaults({
-        'data-controller': 'dropdown',
+        'data-controller': 'uxor-dropdown',
     }) }}
 >
     {##- The dropdown structure (Dropdown:Trigger and Dropdown:Content). -#}

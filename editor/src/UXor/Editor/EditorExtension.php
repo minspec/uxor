@@ -7,9 +7,9 @@ use Twig\TwigFilter;
 use Twig\TwigTest;
 
 /**
- * `{{ post.body|flowbite_editor_html }}`: prints HTML written with the editor, sanitized again with
+ * `{{ post.body|uxor_editor_html }}`: prints HTML written with the editor, sanitized again with
  * {@see EditorHtmlPolicy}, so content saved by another path is safe too. Never print it with `|raw`. The filter throws
- * a `LengthException` for HTML longer than the policy reads; `value is flowbite_editor_readable` tells it first (the
+ * a `LengthException` for HTML longer than the policy reads; `value is uxor_editor_readable` tells it first (the
  * `Editor` shows such a value, a refused submit, empty).
  */
 final class EditorExtension extends AbstractExtension
@@ -20,11 +20,11 @@ final class EditorExtension extends AbstractExtension
 
     public function getFilters(): array
     {
-        return [new TwigFilter('flowbite_editor_html', fn (?string $html): string => null === $html ? '' : $this->policy->sanitize($html), ['is_safe' => ['html']])];
+        return [new TwigFilter('uxor_editor_html', fn (?string $html): string => null === $html ? '' : $this->policy->sanitize($html), ['is_safe' => ['html']])];
     }
 
     public function getTests(): array
     {
-        return [new TwigTest('flowbite_editor_readable', static fn (?string $html): bool => null === $html || EditorHtmlPolicy::isReadable($html))];
+        return [new TwigTest('uxor_editor_readable', static fn (?string $html): bool => null === $html || EditorHtmlPolicy::isReadable($html))];
     }
 }

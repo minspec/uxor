@@ -135,7 +135,7 @@ test('a DropzoneType renders through the dropzone recipe, labelled and described
     await expect(photo).toHaveAttribute('type', 'file');
     await expect(photo).toHaveAttribute('name', 'demo[photo]');
     await expect(photo).toHaveAccessibleDescription('PNG or JPG, up to 1 MB.');
-    await expect(page.locator('[data-controller~="dropzone-assist"]:has(#demo_photo)')).toContainText('Drop a photo or browse');
+    await expect(page.locator('[data-controller~="uxor-dropzone-assist"]:has(#demo_photo)')).toContainText('Drop a photo or browse');
     const attachments = page.locator('#demo_attachments');
     await expect(attachments).toHaveAttribute('name', 'demo[attachments][]');
     await expect(attachments).toHaveAttribute('multiple', '');

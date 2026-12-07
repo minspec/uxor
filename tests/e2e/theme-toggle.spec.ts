@@ -170,9 +170,9 @@ test.describe('a switch', () => {
         await expect(page.getByRole('button', { name: 'Collapse sidebar' })).toBeVisible();
         // the sidebar starts collapsing (a 200 ms width transition), then the theme switches in the same task
         const running = await page.evaluate(() => {
-            document.querySelector<HTMLElement>('[data-action~="sidebar#toggle"]')!.click();
+            document.querySelector<HTMLElement>('[data-action~="uxor-sidebar#toggle"]')!.click();
             getComputedStyle(document.body).width;
-            document.querySelector<HTMLElement>('[data-controller~="theme-toggle"]')!.click();
+            document.querySelector<HTMLElement>('[data-controller~="uxor-theme-toggle"]')!.click();
 
             return document
                 .getAnimations()

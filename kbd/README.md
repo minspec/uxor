@@ -37,22 +37,22 @@ For this example, install Symfony UX Icons with `composer require symfony/ux-ico
 ```twig {"preview":true}
 <div>
     <twig:Kbd>
-        <twig:ux:icon name="flowbite:caret-up-solid" class="h-3 w-3" aria-hidden="true" />
+        <twig:ux:icon name="lucide:arrow-up" class="h-3 w-3" aria-hidden="true" />
         <span class="sr-only">Arrow key up</span>
     </twig:Kbd>
 
     <twig:Kbd>
-        <twig:ux:icon name="flowbite:caret-down-solid" class="h-3 w-3" aria-hidden="true" />
+        <twig:ux:icon name="lucide:arrow-down" class="h-3 w-3" aria-hidden="true" />
         <span class="sr-only">Arrow key down</span>
     </twig:Kbd>
 
     <twig:Kbd>
-        <twig:ux:icon name="flowbite:caret-left-solid" class="h-3 w-3" aria-hidden="true" />
+        <twig:ux:icon name="lucide:arrow-left" class="h-3 w-3" aria-hidden="true" />
         <span class="sr-only">Arrow key left</span>
     </twig:Kbd>
 
     <twig:Kbd>
-        <twig:ux:icon name="flowbite:caret-right-solid" class="h-3 w-3" aria-hidden="true" />
+        <twig:ux:icon name="lucide:arrow-right" class="h-3 w-3" aria-hidden="true" />
         <span class="sr-only">Arrow key right</span>
     </twig:Kbd>
 </div>

@@ -115,7 +115,7 @@ if [ "$scope" != all ]; then coverage+=("--$scope"); fi
 node "$root/tools/fence-coverage.mjs" "${coverage[@]}"
 
 if [ "$scope" != runtime-only ]; then
-    # the discovery files (docs/PLAN-docs-automation.md, Stage 3): the sitemap lists every recipe page under the base path
+    # the discovery files: the sitemap lists every recipe page under the base path
     # and never the export's own origin, robots.txt points at the sitemap, recipes.json is valid JSON, and each Markdown
     # file llms.txt links on the site is one the copy holds
     for file in sitemap.xml robots.txt llms.txt llms-full.txt recipes.json; do

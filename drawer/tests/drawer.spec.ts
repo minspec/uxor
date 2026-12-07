@@ -8,7 +8,7 @@ import { describeRecipe, expect, test } from '../../tests/e2e/examples/fixtures'
 
 /** Takes the drawer out of the DOM and puts it back in place a moment later, as Turbo and Live morphs do. */
 async function moveInTheDom(page: Page): Promise<void> {
-    await page.locator('[data-controller="drawer"]').evaluate(async (element) => {
+    await page.locator('[data-controller="uxor-drawer"]').evaluate(async (element) => {
         const parent = element.parentNode!;
         const next = element.nextSibling;
         element.remove();

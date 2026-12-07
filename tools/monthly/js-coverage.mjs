@@ -21,7 +21,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const INTERNAL = new Set(['', '<static_initializer>', '<instance_members_initializer>']);
 
-/** Every recipe controller of the kit at `root`: { name: 'tooltip_controller', file: 'tooltip/assets/controllers/tooltip_controller.js' } */
+/** Every recipe controller of the kit at `root`: { name: 'tooltip_controller', file: 'tooltip/assets/controllers/uxor_tooltip_controller.js' } */
 export function recipeControllers(root) {
     const controllers = [];
     for (const recipe of readdirSync(root, { withFileTypes: true })) {

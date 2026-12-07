@@ -62,7 +62,7 @@ Tabs switch between panels on the same page. Use the arrow keys to move between 
   and End select the first and last. Disabled tabs are skipped.
 - **Ids:** each tab is `<idPrefix>-<value>` and its panel `<idPrefix>-<value>-description`. Give each `Tabs` of a
   page its own `idPrefix` when their values repeat.
-- **Turbo:** the selected tab is kept in the element's `data-tabs-active-tab-value`, so Back shows the copy Turbo
+- **Turbo:** the selected tab is kept in the element's `data-uxor-tabs-active-tab-value`, so Back shows the copy Turbo
   cached with the tab that was selected. A new visit or a reload starts from `defaultValue`: render the tab to
   select from the request (`defaultValue="{{ app.request.query.get('tab', 'account') }}"`, checked against your
   values) when it must be linkable.
@@ -97,19 +97,19 @@ For this example, install Symfony UX Icons with `composer require symfony/ux-ico
 <twig:Tabs defaultValue="dashboard" class="max-w-[800px] w-full">
     <twig:Tabs:List variant="line">
         <twig:Tabs:Trigger value="profile">
-            <twig:ux:icon name="flowbite:user-circle-outline" class="size-4 me-2" aria-hidden="true"/>
+            <twig:ux:icon name="lucide:circle-user" class="size-4 me-2" aria-hidden="true"/>
             Profile
         </twig:Tabs:Trigger>
         <twig:Tabs:Trigger value="dashboard">
-            <twig:ux:icon name="flowbite:grid-outline" class="size-4 me-2" aria-hidden="true"/>
+            <twig:ux:icon name="lucide:layout-grid" class="size-4 me-2" aria-hidden="true"/>
             Dashboard
         </twig:Tabs:Trigger>
         <twig:Tabs:Trigger value="settings">
-            <twig:ux:icon name="flowbite:adjustments-vertical-outline" class="size-4 me-2" aria-hidden="true"/>
+            <twig:ux:icon name="lucide:sliders-vertical" class="size-4 me-2" aria-hidden="true"/>
             Settings
         </twig:Tabs:Trigger>
         <twig:Tabs:Trigger value="contacts">
-            <twig:ux:icon name="flowbite:user-headset-outline" class="size-4 me-2" aria-hidden="true"/>
+            <twig:ux:icon name="lucide:headset" class="size-4 me-2" aria-hidden="true"/>
             Contacts
         </twig:Tabs:Trigger>
         <twig:Tabs:Trigger value="disabled" disabled>

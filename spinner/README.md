@@ -116,11 +116,11 @@ For this example, install Symfony UX Icons with `composer require symfony/ux-ico
     <h2 class="mb-4 text-lg font-medium text-heading">Converting your image:</h2>
     <ul class="max-w-md space-y-3 text-body list-inside">
         <li class="flex items-center">
-            <twig:ux:icon name="flowbite:check-circle-outline" class="size-5 text-fg-success shrink-0 me-2" />
+            <twig:ux:icon name="lucide:circle-check" class="size-5 text-fg-success shrink-0 me-2" />
             Upload your file to our website
         </li>
         <li class="flex items-center">
-            <twig:ux:icon name="flowbite:check-circle-outline" class="size-5 text-fg-success shrink-0 me-2" />
+            <twig:ux:icon name="lucide:circle-check" class="size-5 text-fg-success shrink-0 me-2" />
             Choose your file format
         </li>
         <li class="flex items-center">

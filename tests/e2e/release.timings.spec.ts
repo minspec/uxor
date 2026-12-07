@@ -6,7 +6,7 @@ import { follow, turboOperation } from './transitions';
 import { layoutPages } from './inventory';
 
 /*
- * Release checks (docs/PLAN-test-tiers.md, tier 3), timings: the key transitions of each scenario, each run RUNS times
+ * Release checks (tier 3), timings: the key transitions of each scenario, each run RUNS times
  * on a fresh page, every step timed by the interaction-count harness (tests/e2e/counts.ts, `time`): its duration until
  * the update it waits for has landed, its longest interaction (INP), its total blocking time and, in Chromium, the
  * renderer's style, layout and script time. Report only: each step leaves a `timing` annotation that
@@ -79,7 +79,7 @@ test.describe('release timings', () => {
         const field = page.locator('textarea[name="editor_demo[body]"]');
         await timeRuns(page, async () => {
             await page.goto('/lab/editor-turbo');
-            await expect(page.locator('[data-editor-target="preview"]')).toHaveCount(0); // every editor mounted
+            await expect(page.locator('[data-uxor-editor-target="preview"]')).toHaveCount(0); // every editor mounted
             await page.getByRole('textbox', { name: 'Body' }).click();
         }, [
             ['editor typing', async () => {
