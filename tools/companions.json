@@ -1,0 +1,69 @@
+[
+    {
+        "packageName": "xormania/uxor",
+        "repo": "xormania/uxor-companion",
+        "defaultBranch": "main",
+        "pinnedSha": "b7b9e677159753b3ae7be9671518836527d7563f",
+        "composerType": "library",
+        "expectedBins": [
+            "bin/uxor"
+        ],
+        "expectedPluginClass": null,
+        "requiredComposerPlugins": [
+            "symfony/ai-mate-composer-plugin"
+        ],
+        "expectedMateTools": [
+            "uxor_catalog",
+            "uxor_component",
+            "uxor_doctor",
+            "uxor_project",
+            "uxor_reference",
+            "uxor_workflow"
+        ],
+        "bundledIndexPath": "resources/uxor/index.json",
+        "capabilitiesPath": "src/Mate/Capabilities.php",
+        "bundledReference": {
+            "kitRef": "0.3.7",
+            "inputsSha256": "8b97b4840de16afc623d01156f801ff0740479b9ea5b9bd8e8c96c91405b7906"
+        },
+        "installQualifier": "installs no recipes; requires `symfony/ai-mate-composer-plugin` to register Mate extensions",
+        "testedCompatibility": "PHP 8.4+ and Symfony 7.4 LTS / 8.x (`symfony/ux-toolkit` `^3.8`)",
+        "installSummary": "Bundles offline kit references whose `resources/uxor/index.json` records `source.ref` and `source.inputs_sha256` (currently kit ref `{{kitRef}}`, `inputs_sha256` `{{inputsSha256}}`).",
+        "securitySummary": "providing offline kit references, wiring checks, and Mate tools",
+        "provenancePatterns": [
+            "resources/uxor/index\\.json",
+            "symfony/ai-mate-composer-plugin",
+            "kit ref `\\d+\\.\\d+\\.\\d+`",
+            "`inputs_sha256` `[0-9a-f]{64}`"
+        ]
+    },
+    {
+        "packageName": "xormania/php-xor",
+        "repo": "xormania/php-xor",
+        "defaultBranch": "main",
+        "pinnedSha": "af0e8b0699fa205973e86f0ac870d70227359619",
+        "composerType": "composer-plugin",
+        "expectedBins": [
+            "bin/php-xor",
+            "bin/php-xor-mago",
+            "bin/php-xor-browser"
+        ],
+        "expectedPluginClass": "Xormania\\PhpXor\\Composer\\Plugin",
+        "requiredComposerPlugins": [
+            "symfony/ai-mate-composer-plugin"
+        ],
+        "expectedMateTools": null,
+        "bundledIndexPath": null,
+        "capabilitiesPath": null,
+        "bundledReference": null,
+        "installQualifier": "`extra.php-xor.auto-setup: false` by default; also requires `symfony/ai-mate-composer-plugin`",
+        "testedCompatibility": "PHP 8.4+ and Symfony 7.4 LTS / 8.x",
+        "installSummary": "Provides optional Mago/Serena static analysis and headless browser diagnostics; commands that execute project code require explicit `--trust-project-code`.",
+        "securitySummary": "providing optional Mago/Serena static analysis and headless browser diagnostics",
+        "provenancePatterns": [
+            "extra\\.php-xor\\.auto-setup:\\s*false",
+            "symfony/ai-mate-composer-plugin",
+            "--trust-project-code"
+        ]
+    }
+]

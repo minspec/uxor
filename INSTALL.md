@@ -99,10 +99,12 @@ Companion Composer packages are optional, live in independent repositories with 
 release schedules, and are outside this kit archive's trust boundary. Install them only after reviewing their
 source and execution model:
 
+<!-- companions:start: written by tools/llms-txt.mjs from tools/companions.json; edit that file, then run it -->
 | Package | Canonical source &amp; registry | Private security disclosure | Type, compatibility &amp; provenance |
 | --- | --- | --- | --- |
 | `xormania/uxor` | [xormania/uxor-companion](https://github.com/xormania/uxor-companion) · [Packagist](https://packagist.org/packages/xormania/uxor) | [Report privately](https://github.com/xormania/uxor-companion/security/advisories/new) | Composer `library` (installs no recipes; requires `symfony/ai-mate-composer-plugin` to register Mate extensions). Tested on PHP 8.4+ and Symfony 7.4 LTS / 8.x (`symfony/ux-toolkit` `^3.8`). Bundles offline kit references whose `resources/uxor/index.json` records `source.ref` and `source.inputs_sha256` (currently kit ref `0.3.7`, `inputs_sha256` `8b97b4840de16afc623d01156f801ff0740479b9ea5b9bd8e8c96c91405b7906`). |
 | `xormania/php-xor` | [xormania/php-xor](https://github.com/xormania/php-xor) · [Packagist](https://packagist.org/packages/xormania/php-xor) | [Report privately](https://github.com/xormania/php-xor/security/advisories/new) | Composer `composer-plugin` (`extra.php-xor.auto-setup: false` by default; also requires `symfony/ai-mate-composer-plugin`). Tested on PHP 8.4+ and Symfony 7.4 LTS / 8.x. Provides optional Mago/Serena static analysis and headless browser diagnostics; commands that execute project code require explicit `--trust-project-code`. |
+<!-- companions:end -->
 
 ## Application-owned files and guidance
 

@@ -12,6 +12,12 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 
 ## [0.3.8]
 
+### Added
+
+- `attributes`: shared Twig extension (`App\UXor\Attributes\SafeAttributesExtension`) providing `|uxor_safe_attributes`
+  and `|uxor_safe_url` filters, installed automatically by all 55 Twig component recipes instead of repeating inline
+  attribute/URL sanitization expressions in every template.
+
 ### Changed
 
 - Ported every recipe icon, template, example, and test-host icon from the legacy icon set to UX Icons' `lucide` set
@@ -32,8 +38,10 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
   - Migration: reinstall updated recipes (or rename your local controllers, `twig.form_themes`, `block_prefix`,
     Twig filter/test calls, and Stimulus attributes/event listeners to their `uxor` names) and remove the old
     unprefixed controller and form-template files.
-- Eliminated the duplicated `kit.css` stylesheet by importing `theme/assets/styles/uxor.css` directly as the single
-  source of truth, and extracted shared Markdown fence/heading/link scanning into `tools/lib/markdown.mjs`.
+- Eliminated duplicated stylesheets, inline template sanitizers, filesystem walkers, and hand-maintained companion
+  metadata: root `kit.css` now imports `theme/assets/styles/uxor.css` directly; shared Markdown and kit discovery
+  helpers live in `tools/lib/markdown.mjs` and `tools/lib/kit.mjs`; and `tools/companions.json` is the single source of
+  truth driving `tools/check-companions.mjs` and the companion sections of `INSTALL.md` and `SECURITY.md`.
 - Removed remaining Flowbite placeholder URLs, documentation references, lint rules, and internal development plan
   documents (`docs/PLAN-*.md`, `docs/ROADMAP.md`), while preserving legal attribution in `NOTICE`.
 - Split the Composer companion package (`xormania/uxor`) and generic Symfony developer tooling (`xormania/php-xor`)

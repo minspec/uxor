@@ -16,15 +16,11 @@
 //   node tools/fence-coverage.mjs --list       # prints <recipe>/<example> for each example
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { REPO_ROOT as root, listRecipes } from './lib/kit.mjs';
 
-const root = fileURLToPath(new URL('..', import.meta.url));
 const problems = [];
 
-const recipes = readdirSync(root, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && existsSync(join(root, entry.name, 'manifest.json')))
-    .map((entry) => entry.name)
-    .sort();
+const recipes = listRecipes(root);
 
 // AsciiSlugger without a locale (UnicodeString::ascii(), then every run of other characters one "-", trimmed, then
 // lowercased). Accents go with NFKD; the Latin letters NFKD keeps whole are mapped as ascii() maps them. Any other

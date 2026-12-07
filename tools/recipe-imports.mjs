@@ -6,9 +6,10 @@
 // compared where `copy-files` puts them in the app, so `../lib/x.js` from `assets/controllers/` is `assets/lib/x.js`.
 //
 //   node tools/recipe-imports.mjs
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, posix } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
+import { REPO_ROOT, listRecipes, walkFiles } from './lib/kit.mjs';
 
 // static `import … from '…'`, a bare `import '…'`, `export … from '…'` and `import('…')`, with a relative path
 const IMPORT = /(?:\bimport\s*(?:[\w\s{},*$]+?\s*from\s*)?|\bexport\s*(?:\*(?:\s*as\s+\w+)?|\{[^}]*\})\s*from\s*|\bimport\s*\(\s*)['"`](\.{1,2}\/[^'"`\n]+)['"`]/g;
@@ -65,39 +66,24 @@ export function checkRecipeImports(recipes) {
 /** The kit's recipes as `checkRecipeImports()` reads them: each file of each `copy-files` entry, at its path in the app. */
 export function loadKit(root) {
     const recipes = {};
-    for (const entry of readdirSync(root, { withFileTypes: true })) {
-        const manifestPath = join(root, entry.name, 'manifest.json');
-        if (!entry.isDirectory() || !existsSync(manifestPath)) {
-            continue;
-        }
-        const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    for (const recipe of listRecipes(root)) {
+        const manifest = JSON.parse(readFileSync(join(root, recipe, 'manifest.json'), 'utf8'));
         const files = {};
         for (const [source, destination] of Object.entries(manifest['copy-files'] ?? {})) {
-            const from = join(root, entry.name, source);
-            const walk = (dir, relative) => {
-                for (const child of readdirSync(dir, { withFileTypes: true })) {
-                    if (child.name.startsWith('.')) {
-                        continue;
-                    }
-                    const rel = relative ? `${relative}/${child.name}` : child.name;
-                    if (child.isDirectory()) {
-                        walk(join(dir, child.name), rel);
-                    } else {
-                        files[posix.join(destination, rel)] = readFileSync(join(dir, child.name), 'utf8');
-                    }
-                }
-            };
+            const from = join(root, recipe, source);
             if (existsSync(from) && statSync(from).isDirectory()) {
-                walk(from, '');
+                for (const rel of walkFiles(from, '', () => true, { skipDotDirs: true, skipDotFiles: true })) {
+                    files[posix.join(destination, rel)] = readFileSync(join(from, rel), 'utf8');
+                }
             }
         }
-        recipes[entry.name] = { recipes: manifest.dependencies?.recipe ?? [], files };
+        recipes[recipe] = { recipes: manifest.dependencies?.recipe ?? [], files };
     }
     return recipes;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-    const problems = checkRecipeImports(loadKit(fileURLToPath(new URL('..', import.meta.url))));
+    const problems = checkRecipeImports(loadKit(REPO_ROOT));
     problems.forEach((problem) => console.error(problem));
     if (problems.length) {
         process.exit(1);

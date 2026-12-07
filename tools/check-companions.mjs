@@ -8,46 +8,11 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
+import { loadCompanions } from './lib/companions.mjs';
+import { REPO_ROOT as root } from './lib/kit.mjs';
 
-const root = fileURLToPath(new URL('../', import.meta.url));
-
-export const COMPANION_POLICY = [
-    {
-        packageName: 'xormania/uxor',
-        repo: 'xormania/uxor-companion',
-        defaultBranch: 'main',
-        pinnedSha: 'b7b9e677159753b3ae7be9671518836527d7563f',
-        composerType: 'library',
-        expectedBins: ['bin/uxor'],
-        expectedPluginClass: null,
-        requiredComposerPlugins: ['symfony/ai-mate-composer-plugin'],
-        expectedMateTools: ['uxor_catalog', 'uxor_component', 'uxor_doctor', 'uxor_project', 'uxor_reference', 'uxor_workflow'],
-        bundledIndexPath: 'resources/uxor/index.json',
-        capabilitiesPath: 'src/Mate/Capabilities.php',
-        sourceUrl: 'https://github.com/xormania/uxor-companion',
-        packagistUrl: 'https://packagist.org/packages/xormania/uxor',
-        securityUrl: 'https://github.com/xormania/uxor-companion/security/advisories/new',
-        provenanceFields: [/resources\/uxor\/index\.json/, /symfony\/ai-mate-composer-plugin/, /kit ref `\d+\.\d+\.\d+`/, /`inputs_sha256` `[0-9a-f]{64}`/],
-    },
-    {
-        packageName: 'xormania/php-xor',
-        repo: 'xormania/php-xor',
-        defaultBranch: 'main',
-        pinnedSha: 'af0e8b0699fa205973e86f0ac870d70227359619',
-        composerType: 'composer-plugin',
-        expectedBins: ['bin/php-xor', 'bin/php-xor-mago', 'bin/php-xor-browser'],
-        expectedPluginClass: 'Xormania\\PhpXor\\Composer\\Plugin',
-        requiredComposerPlugins: ['symfony/ai-mate-composer-plugin'],
-        expectedMateTools: null,
-        bundledIndexPath: null,
-        capabilitiesPath: null,
-        sourceUrl: 'https://github.com/xormania/php-xor',
-        packagistUrl: 'https://packagist.org/packages/xormania/php-xor',
-        securityUrl: 'https://github.com/xormania/php-xor/security/advisories/new',
-        provenanceFields: [/extra\.php-xor\.auto-setup:\s*false/, /symfony\/ai-mate-composer-plugin/, /--trust-project-code/],
-    },
-];
+export const COMPANION_POLICY = loadCompanions(root);
 
 // Retired actionable identities that must not reappear in docs or companion manifests.
 export const LEGACY_COMPANION_PATTERNS = [
@@ -541,14 +506,24 @@ export function validateCompanionLiveState(entry, observed, docsByPath = null) {
         const sha = typeof sourceMeta?.inputs_sha256 === 'string' ? sourceMeta.inputs_sha256 : '';
         if (!ref || !/^[0-9a-f]{64}$/.test(sha)) {
             problems.push(`${prefix}: pinned ${entry.bundledIndexPath} missing valid source.ref or source.inputs_sha256`);
-        } else if (docsByPath) {
-            const installRow = parseInstallCompanionRows(docsByPath.get('INSTALL.md') ?? '').rows.get(entry.packageName);
-            if (installRow) {
-                if (!installRow.detailsCell.includes(`kit ref \`${ref}\``)) {
-                    problems.push(`INSTALL.md row for ${entry.packageName} does not match pinned ${entry.bundledIndexPath} source.ref \`${ref}\``);
+        } else {
+            if (entry.bundledReference) {
+                if (entry.bundledReference.kitRef !== ref) {
+                    problems.push(`tools/companions.json bundledReference.kitRef for ${entry.packageName} (${entry.bundledReference.kitRef}) does not match pinned ${entry.bundledIndexPath} source.ref \`${ref}\``);
                 }
-                if (!installRow.detailsCell.includes(`\`${sha}\``)) {
-                    problems.push(`INSTALL.md row for ${entry.packageName} does not match pinned ${entry.bundledIndexPath} source.inputs_sha256 \`${sha}\``);
+                if (entry.bundledReference.inputsSha256 !== sha) {
+                    problems.push(`tools/companions.json bundledReference.inputsSha256 for ${entry.packageName} does not match pinned ${entry.bundledIndexPath} source.inputs_sha256 \`${sha}\``);
+                }
+            }
+            if (docsByPath) {
+                const installRow = parseInstallCompanionRows(docsByPath.get('INSTALL.md') ?? '').rows.get(entry.packageName);
+                if (installRow) {
+                    if (!installRow.detailsCell.includes(`kit ref \`${ref}\``)) {
+                        problems.push(`INSTALL.md row for ${entry.packageName} does not match pinned ${entry.bundledIndexPath} source.ref \`${ref}\``);
+                    }
+                    if (!installRow.detailsCell.includes(`\`${sha}\``)) {
+                        problems.push(`INSTALL.md row for ${entry.packageName} does not match pinned ${entry.bundledIndexPath} source.inputs_sha256 \`${sha}\``);
+                    }
                 }
             }
         }

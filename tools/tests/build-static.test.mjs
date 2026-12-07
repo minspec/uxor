@@ -29,8 +29,8 @@ function repository(t) {
     const success = (result) => assert.equal(result.status, 0, result.stdout + result.stderr);
     const build = (out, flags = [], env = {}) => run('bash', ['tools/build-static.sh', out, '--base-path=/project', '--release-from-tags', '--branch=main', ...flags], env);
 
-    mkdirSync(join(root, 'tools'));
-    for (const name of ['build-static.sh', 'fence-coverage.mjs']) copyFileSync(join(tools, name), join(root, 'tools', name));
+    mkdirSync(join(root, 'tools/lib'), { recursive: true });
+    for (const name of ['build-static.sh', 'fence-coverage.mjs', 'lib/kit.mjs']) copyFileSync(join(tools, name), join(root, 'tools', name));
     put('button/README.md', '# Button\n\n```twig {"preview":true}\n<button>OK</button>\n```\n');
     put('button/manifest.json', '{}');
     put('composer', `#!/bin/sh
