@@ -14,16 +14,16 @@ For this example, install the [side-nav](../side-nav/README.md) recipe.
         <twig:block name="header"><span class="text-lg font-semibold text-heading">[Product name]</span></twig:block>
         <twig:SideNav label="Pages" storageKey="mobile-nav-preview">
             <twig:SideNav:Item href="#dashboard" :active="true">
-                <twig:block name="icon"><twig:ux:icon name="flowbite:chart-pie-outline" class="size-5" /></twig:block>
+                <twig:block name="icon"><twig:ux:icon name="lucide:chart-pie" class="size-5" /></twig:block>
                 Dashboard
             </twig:SideNav:Item>
             <twig:SideNav:Branch label="Orders" open>
-                <twig:block name="icon"><twig:ux:icon name="flowbite:cart-outline" class="size-5" /></twig:block>
+                <twig:block name="icon"><twig:ux:icon name="lucide:shopping-cart" class="size-5" /></twig:block>
                 <twig:SideNav:Item href="#orders">All orders</twig:SideNav:Item>
                 <twig:SideNav:Item href="#returns">Returns</twig:SideNav:Item>
             </twig:SideNav:Branch>
             <twig:SideNav:Item href="#profile">
-                <twig:block name="icon"><twig:ux:icon name="flowbite:user-outline" class="size-5" /></twig:block>
+                <twig:block name="icon"><twig:ux:icon name="lucide:user" class="size-5" /></twig:block>
                 Profile
             </twig:SideNav:Item>
         </twig:SideNav>
@@ -35,7 +35,7 @@ For this example, install the [side-nav](../side-nav/README.md) recipe.
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=mobile-nav#recipes). To install `mobile-nav` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). With the Composer dev package, `vendor/bin/uxor component mobile-nav --format=json` reads the bundled recipe manifest offline. <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=mobile-nav#recipes). To install `mobile-nav` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 ## Usage
 
@@ -83,3 +83,7 @@ The `layouts` recipe's `app.html.twig` does this already: its navbar holds a `Mo
 
 Telling a link this tab follows and closing the drawer when the screen grows are the `navigation` recipe's module
 (`assets/lib/uxor-navigation.js`), which `ux:install mobile-nav` installs with it.
+
+## API Reference
+
+::: api-reference

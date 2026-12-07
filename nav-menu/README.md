@@ -38,7 +38,7 @@ For this example, install the [navbar](../navbar/README.md) recipe.
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=nav-menu#recipes). To install `nav-menu` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). With the Composer dev package, `vendor/bin/uxor component nav-menu --format=json` reads the bundled recipe manifest offline. <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=nav-menu#recipes). To install `nav-menu` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 ## Usage
 
@@ -134,3 +134,7 @@ For this example, install the [mobile-nav](../mobile-nav/README.md) and [navbar]
 Marking the current link, giving the links their rendered `aria-current` back on disconnect and telling a link this
 tab follows are the `navigation` recipe's module (`assets/lib/uxor-navigation.js`), which `ux:install
 nav-menu` installs with it.
+
+## API Reference
+
+::: api-reference

@@ -98,9 +98,8 @@ test('no timed step fails (no report, never an empty one); bad usage and an unre
 test('a baseline recorded with another timing harness is not compared with: the report says to re-record it', () => {
     const dir = scratch();
     writeFileSync(join(dir, 'results.json'), JSON.stringify(fiveRuns([200, 200, 200, 200, 200])));
-    // what the checked-in baseline was before the harness version: the duration ended before the presented frame
     const old = baseline(gather([fiveRuns([100, 100, 100, 100, 100])]), { commit: 'abcdef1234567890', date: '2026-10-10' });
-    delete old.harness;
+    old.harness = 1;
     writeFileSync(join(dir, 'old.json'), JSON.stringify(old));
     const result = run(['--baseline', join(dir, 'old.json'), join(dir, 'results.json')]);
     assert.equal(result.status, 0, result.stderr);
@@ -134,8 +133,7 @@ test('--record refuses a partial baseline: a step with fewer runs than asked, or
     assert.throws(() => readFileSync(join(dir, 'partial.json')));
 
     // a baseline of another harness is not compared with, but its steps still count: none may be left out
-    const old = { ...base };
-    delete old.harness;
+    const old = { ...base, harness: 1 };
     writeFileSync(join(dir, 'old.json'), JSON.stringify(old));
     const oldMissing = run(['--baseline', join(dir, 'old.json'), '--record', join(dir, 'old-partial.json'), '--commit', 'abc', join(dir, 'five.json')]);
     assert.equal(oldMissing.status, 2, oldMissing.stdout + oldMissing.stderr);

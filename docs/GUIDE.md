@@ -1,6 +1,6 @@
 # Use and update recipes
 
-Once you've [set up UXor with Composer](../packages/uxor/README.md) or [installed Toolkit directly](../INSTALL.md),
+Once you've [installed Toolkit](../INSTALL.md),
 you can add recipes, customize their files and update them when you choose. Run the commands below in your
 Symfony application's PHP environment.
 
@@ -70,8 +70,8 @@ How the recipes behave with Turbo and Live Components, and what your own pages a
   navbar too.
 - **Back shows a GET form as the URL says, a POST form as the user left it.** A GET form reflects the URL, so after
   Back and Forward it shows the values the server rendered; a POST form keeps what was typed and picked. Autocomplete
-  and date picker fields follow their form. The `form-reset` controller on the layouts' `<body>` does it: with a layout
-  of your own, add `data-controller="form-reset"` to its `<body>` ([`layouts`](../layouts/README.md#back-and-forms)).
+  and date picker fields follow their form. The `uxor-form-reset` controller on the layouts' `<body>` does it: with a layout
+  of your own, add `data-controller="uxor-form-reset"` to its `<body>` ([`layouts`](../layouts/README.md#back-and-forms)).
 - **Overlays come back closed.** A dropdown, modal or drawer left open by a link inside it shows closed after Back,
   and opens again as before (a dialog as a modal).
 - **Stable ids in re-rendered markup.** Give a `<twig:Tooltip>` an explicit `id` inside a Live Component or a
@@ -91,7 +91,8 @@ unchecked. On top of escaping, the components check what shapes their markup:
   `Pagination:Link`, `Sidebar:Item`, `SideNav:Item`, `SectionNav:Item` and `NavMenu:Link` `href`, `LoginForm`
   `forgotPasswordHref` and `signupHref`, `ForgotPasswordForm` and `SignupForm` `loginHref`, and `NotFound` `homeHref`)
   keep a relative, `http(s)`, `mailto` or `tel` URL, read as browsers read it (in any case, after leading spaces and
-  control characters, with tabs and newlines inside). Any other scheme, `javascript:` and `data:` but also `sms:` or
+  control characters, with tabs and newlines inside); `OAuthProviderButton` `href` and `SocialLogin` `alternativeHref`
+  keep only a relative or `http(s)` URL. Any other scheme, `javascript:` and `data:` but also `sms:` or
   an app's `slack://`, silently renders `#`, and a sidebar, side nav or section nav item linking to `#` is never marked as the current page.
   The value is printed as text, even a `Markup` one (`|raw`).
 - **Image props.** `Avatar:Image` keeps a relative or `http(s)` `src`; another scheme renders no `src`, so the
@@ -108,15 +109,13 @@ unchecked. On top of escaping, the components check what shapes their markup:
   strict policy (nonces and `'strict-dynamic'`, no `'unsafe-inline'`). The layouts print their inline script and the
   importmap with your nonces: see *Content Security Policy* in [`layouts/README.md`](../layouts/README.md).
 
-`tests/e2e/hostile-props.spec.ts` renders each of these props with hostile values and checks what the browser parses.
-The kit's demo enforces a strict Content Security Policy, and every browser test fails on a violation. Report a
-vulnerability privately: see [`SECURITY.md`](https://github.com/xormania/uxor/blob/main/SECURITY.md).
+Report a vulnerability privately: see [`SECURITY.md`](../SECURITY.md).
 
 ## Verification
 
 Check the application's actual integration and changed user journey with
-[Testing an application using UXor](APPLICATION-TESTING.md). The demo is UXor's fixture; its setup and test commands
-are examples for contributors, not the consuming application's environment.
+[Testing an application using UXor](APPLICATION-TESTING.md). Verify components against your own
+application's routes, asset pipeline and browser environment.
 
 ## Versioning
 

@@ -3,8 +3,8 @@
 namespace UXor\Website;
 
 /**
- * What the gallery does to documentation written for the repository (a recipe's README, INSTALL.md, the guide) before
- * it shows it (RecipeDocs, GuideDocs): its relative links name files in the repository, which the gallery serves under
+ * What the website does to documentation written for the repository (recipe READMEs and guides) before
+ * it shows it (RecipeDocs, GuideDocs): its relative links name files in the repository, which the website serves under
  * other URLs, and its code blocks and tables can scroll sideways.
  */
 final class DocMarkup
@@ -76,17 +76,20 @@ final class DocMarkup
     private static function linkPath(string $target, string $dir, ?string $repositoryPrefix): ?string
     {
         if (null !== $repositoryPrefix && str_starts_with($target, $repositoryPrefix)) {
+            $rest = substr($target, \strlen($repositoryPrefix));
+            if (str_ends_with($repositoryPrefix, '/blob/')) {
+                if (!preg_match('#^(?:main|\d+\.\d+\.\d+|[0-9a-f]{40})/(.+)$#', $rest, $match)) {
+                    return null;
+                }
+                $rest = $match[1];
+            }
             $dir = '';
-            $target = substr($target, \strlen($repositoryPrefix));
+            $target = $rest;
         } elseif (preg_match('#^(?:[a-z][a-z0-9+.-]*:|/)#i', $target)) {
             return null;
         }
 
-        $path = self::repositoryPath($dir, $target);
-        // The Composer guides link to offline copies. The gallery renders or links the originals at its release.
-        $bundle = 'packages/uxor/resources/uxor/docs/';
-
-        return str_starts_with($path, $bundle) ? substr($path, \strlen($bundle)) : $path;
+        return self::repositoryPath($dir, $target);
     }
 
     /**

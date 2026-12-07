@@ -2,12 +2,12 @@
     "$schema": "https://raw.githubusercontent.com/symfony/ux/f152d0ba5b403e8086e90ce8f09bcade1405e217/src/Toolkit/schema-kit-recipe-v1.json",
     "type": "block",
     "name": "SignupForm",
-    "description": "A registration card rendering a Symfony form through the form theme.",
     "copy-files": {
         "templates/": "templates/"
     },
     "dependencies": {
         "recipe": [
+            "attributes",
             "card",
             "button",
             "form-theme"

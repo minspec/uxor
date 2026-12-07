@@ -1,8 +1,8 @@
 {% extends 'base.html.twig' %}
 
-{% set page_title = kit.manifest.name ~ ' — Symfony UX Toolkit & Composer Dev Package' %}
+{% set page_title = kit.manifest.name ~ ' — Symfony UX Toolkit' %}
 {% set description = home_description %}
-{% set hero_lead = 'The Composer Dev Package installs Symfony UX Toolkit and UXor’s agent tools together. Use Mate to find recipes, check a served page with headless Chromium, and install Twig components, layouts and a form theme in your application.' %}
+{% set hero_lead = 'A Symfony UX Toolkit of accessible Twig components, page layouts, Tailwind CSS v4 themes and Stimulus controllers copied directly into your application.' %}
 
 {% block head_extra %}
     <link rel="alternate" type="application/json" href="{{ base_path }}/recipes.json" title="{{ kit.manifest.name }} recipe catalog">
@@ -12,10 +12,19 @@
 {% block hero %}
     <section class="xor-hero" aria-labelledby="kit-heading">
         <div class="wrap hero-inner">
+            <p class="hero-kicker">Symfony UX Toolkit Kit</p>
             <h1 id="kit-heading">{{ kit.manifest.name }}</h1>
             <p class="hero-lead">{{ hero_lead }}</p>
+            <div class="pill-row">
+                <span class="badge">{{ recipes|length }} Recipes</span>
+                <span class="badge">Tailwind CSS v4</span>
+                <span class="badge">Stimulus &amp; Turbo</span>
+                <span class="badge">Zero Node.js</span>
+                <span class="badge">Strict CSP</span>
+                <span class="badge">MIT License</span>
+            </div>
             <div class="actions">
-                <a href="{{ path('app_guide', {name: 'composer'}) }}" class="action">Get started with Composer</a>
+                <a href="{{ path('app_guide', {name: 'install'}) }}" class="action">Get started</a>
                 <a href="#recipes" class="action secondary">Browse the recipes</a>
                 <a href="{{ demo_site }}" class="action secondary">Open the demo app</a>
             </div>
@@ -24,8 +33,24 @@
 {% endblock %}
 
 {% block body %}
-    <section id="guides" class="section" aria-labelledby="why-heading">
-        <h2 id="why-heading">Guides</h2>
+    <div class="section examples-overview">
+        <section id="install" aria-labelledby="install-heading">
+            <h2 id="install-heading">Install a recipe</h2>
+            <p>Once your application is <a href="{{ path('app_guide', {name: 'install'}) }}">configured for Symfony UX Toolkit</a>, add the button component with this command.</p>
+            <pre tabindex="0"><code>php bin/console ux:install button \
+    --kit={{ kit.manifest.homepage }}:{{ ref }}</code></pre>
+        </section>
+        <section aria-labelledby="demo-heading">
+            <h2 id="demo-heading">See the recipes together</h2>
+            <p>The <a href="{{ demo_site }}">demo app</a> is a small application built with UXor, with its own site: its dashboard and account pages show how the recipes fit together.</p>
+            {% if companions|length > 0 %}
+                <p>Want offline recipe search, Mate tools, or Mago/Serena browser diagnostics? Pair the kit with the optional <a href="#companions">companion Composer packages</a>.</p>
+            {% endif %}
+        </section>
+    </div>
+
+    <section id="guides" class="section" aria-labelledby="guides-heading">
+        <h2 id="guides-heading">Guides</h2>
         <div class="guide-directory">
             {% for section in guide_sections %}
                 <section>
@@ -43,22 +68,48 @@
         </div>
     </section>
 
-    <div class="section examples-overview">
-        <section id="install" aria-labelledby="install-heading">
-            <h2 id="install-heading">Install a recipe</h2>
-            <p>Once your application is <a href="{{ path('app_guide', {name: 'install'}) }}">configured for Symfony UX Toolkit</a>, add the button component with this command.</p>
-            <pre tabindex="0"><code>php bin/console ux:install button \
-    --kit={{ kit.manifest.homepage }}:{{ ref }}</code></pre>
+    {% if companions|length > 0 %}
+        <section id="companions" class="section" aria-labelledby="companions-heading">
+            <h2 id="companions-heading">Optional companion packages</h2>
+            <p>UXor recipes are copied straight into your application with zero runtime dependency. When you want offline recipe search, coding-agent workflows, or Symfony static analysis and browser diagnostics during development, pair the kit with these independent <code>require-dev</code> Composer packages. Review tested compatibility, provenance, and security boundaries in <a href="{{ path('app_guide', {name: 'install'}) }}#optional-companion-packages">Optional companion packages</a>.</p>
+            <ul class="cards companion-cards">
+                {% for companion in companions %}
+                    <li class="card companion-card">
+                        <div class="companion-header">
+                            <h3>
+                                {% if companion.docsUrl %}
+                                    <a href="{{ companion.docsUrl }}">{{ companion.title }}</a>
+                                {% else %}
+                                    <a href="{{ companion.sourceUrl }}">{{ companion.title }}</a>
+                                {% endif %}
+                            </h3>
+                            <span class="badge"><code>{{ companion.packageName }}</code> · {{ companion.composerType }}</span>
+                        </div>
+                        <p>{{ companion.role }}</p>
+                        {% if companion.boundaries|length > 0 %}
+                            <ul class="companion-boundaries">
+                                {% for boundary in companion.boundaries %}
+                                    <li>{{ boundary|inline_markdown(false) }}</li>
+                                {% endfor %}
+                            </ul>
+                        {% endif %}
+                        <p class="companion-links">
+                            {% if companion.docsUrl %}<a href="{{ companion.docsUrl }}">Docs</a>{% endif %}
+                            {% for link in companion.links %}
+                                <a href="{{ link.url }}">{{ link.label }}</a>
+                            {% endfor %}
+                            <a href="{{ companion.sourceUrl }}">GitHub</a>
+                            <a href="{{ companion.packagistUrl }}">Packagist</a>
+                        </p>
+                    </li>
+                {% endfor %}
+            </ul>
         </section>
-        <section aria-labelledby="demo-heading">
-            <h2 id="demo-heading">See the recipes together</h2>
-            <p>The <a href="{{ demo_site }}">demo app</a> is a small application built with UXor, with its own site: its dashboard and account pages show how the recipes fit together.</p>
-        </section>
-    </div>
+    {% endif %}
 
     <section id="recipes" class="section" aria-labelledby="recipes-heading">
         <h2 id="recipes-heading">Recipes <span data-testid="recipe-count">({{ recipes|length }})</span></h2>
-        <p>Choose a recipe to see its code, previews and installation instructions.</p>
+        <p>Choose a recipe to see its code, live light and dark previews, dependencies and installation instructions.</p>
         <nav aria-label="Recipe categories">
             <ul class="category-links">
                 {% for category in recipe_categories %}

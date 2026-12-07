@@ -24,7 +24,7 @@ ref="${KIT_REF:?set KIT_REF to a tag or a full commit SHA of the kit}"
 repository="${KIT_REPOSITORY:-$(sed -n 's#^ *"homepage": *"https://github\.com/\([^/"]*/[^/"]*\)".*#\1#p' "$root/manifest.json")}"
 [ -n "$repository" ] || { echo "manifest.json has no https://github.com/<owner>/<name> homepage: set KIT_REPOSITORY" >&2; exit 1; }
 export SYMFONY_VERSION="${SYMFONY_VERSION:-8.1.*}"
-# the template commit docs/NOTES.md records for the demo
+# the template commit docs/NOTES.md records for the test host
 template_commit=422756611d61e0108600ed7ec1370ec677d0e8d0
 work="$(mktemp -d)"
 app="$work/app"
@@ -44,12 +44,12 @@ trap cleanup EXIT
 git clone --quiet https://github.com/dunglas/symfony-docker "$app"
 git -C "$app" checkout --quiet "$template_commit"
 cd "$app"
-# FrankenPHP 1.13 (Mercure 1.0) refuses the template's Mercure configuration: the demo's Caddyfile and no
+# FrankenPHP 1.13 (Mercure 1.0) refuses the template's Mercure configuration: the test host's Caddyfile and no
 # `demo` directive, as in docs/NOTES.md's Symfony Docker section
-cp "$root/demo/frankenphp/Caddyfile" frankenphp/Caddyfile
+cp "$root/test-host/frankenphp/Caddyfile" frankenphp/Caddyfile
 sed -i '/MERCURE_EXTRA_DIRECTIVES/d' compose.override.yaml
-# the demo's compose.yaml: the template's, with its ports published on loopback only
-cp "$root/demo/compose.yaml" compose.yaml
+# the test host's compose.yaml: the template's, with its ports published on loopback only
+cp "$root/test-host/compose.yaml" compose.yaml
 
 docker compose build --pull
 # the first start creates the Symfony project (the template's entrypoint)

@@ -4,7 +4,7 @@ import { turboOperation } from './transitions';
 import { leakDetectorRuns } from './leak-detector.mjs';
 
 /*
- * Release checks (docs/PLAN-test-tiers.md, tier 3), long sessions: 50 Turbo visits and Backs across the demo, then
+ * Release checks (tier 3), long sessions: 50 Turbo visits and Backs across the test host, then
  * Chromium's leak-detection counters back at their level after the first visits. A controller that keeps a listener,
  * a timer or a reference to its element after `disconnect()` keeps its whole detached page alive, which one visit hides
  * and fifty show (a window listener planted in the date picker's connect() without its removal: nodes 26,352 to
@@ -19,7 +19,7 @@ import { leakDetectorRuns } from './leak-detector.mjs';
  * random and the heap's slow growth; a leak of one detached page per visit is far above it.
  */
 
-// One layout family: Turbo replaces the page in place between them. A visit between the gallery and lab layout and the
+// One layout family: Turbo replaces the page in place between them. A visit between the website and lab layout and the
 // kit's app layout (the layout fixture, /lab/layouts/app) is a full load (their tracked assets differ), which starts a
 // new document and so leaks nothing.
 const PAGES = [
@@ -84,7 +84,7 @@ test.describe('release long session', () => {
         const leakDetector = await leakDetectorRuns(browser);
         const prepared = leakDetector ? 'Memory.prepareForLeakDetection' : 'Memory.simulatePressureNotification (the leak detector crashes this Chromium)';
         await page.goto(HOME);
-        // The demo runs Symfony's dev environment, where Stimulus logs each connect with its element; with the console
+        // The test host runs Symfony's dev environment, where Stimulus logs each connect with its element; with the console
         // recorded (as Playwright records it), every logged element and its detached page would stay alive. Off for the
         // session: what is measured is what the page keeps, not what a debug log keeps.
         await page.evaluate(() => {

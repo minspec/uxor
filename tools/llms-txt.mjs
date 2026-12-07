@@ -3,28 +3,34 @@
 // reads), checked against the directories holding a manifest.json, so a recipe cannot be left out or listed twice:
 //
 // - llms.txt (https://llmstxt.org/): the kit's pages for agents, one line each, linked as raw markdown. It describes a
-//   published release, never a branch (docs/PLAN-docs-automation.md): the version of CHANGELOG.md's latest
+//   published release, never a branch: the version of CHANGELOG.md's latest
 //   `## [X.Y.Z]` heading, the tag release.yml puts on the commit that adds the heading. On that commit, before the tag
 //   exists, it is written from the working tree with its links at the version; once the tag exists, it is the tag's own
 //   llms.txt, so work merged since (a recipe not released yet) never appears in it. The tags must be fetched.
 // - FOR-AGENTS.md, *Which recipe*: the table between the `recipes:start` and `recipes:end` comments.
+// - INSTALL.md and SECURITY.md: the companion-package table and list between `companions:start` and `companions:end`,
+//   rendered from tools/companions.json.
 // - website/resources/recipe-categories.json: the current checkout’s categories and recipe names, in display order.
-// - Each recipe README: the current published page and the installed package lookup beside its Toolkit installation directive.
+// - Each recipe README: the published catalog link and revision installation guide link beside its Toolkit installation directive.
 //
 // It also checks that FOR-AGENTS.md and docs/PROJECT-AGENTS-SNIPPET.md name only recipes that exist
-// (`ux:install <name>`, `<name>/README.md` links), and the plans' status (docs/PLAN-*.md front matter and the
-// docs/ROADMAP.md table, see CONTRIBUTING.md *Plans*): an `open` plan whose recipes all ship, or a `shipped` one
-// whose recipe is missing, fails.
+// (`ux:install <name>`, `<name>/README.md` links).
 //
-//   node tools/llms-txt.mjs           # writes the release index, agent table, website categories and recipe source notes
+//   node tools/llms-txt.mjs           # writes the release index, agent table, companion sections, website categories and recipe source notes
 //   node tools/llms-txt.mjs --check   # compares every generated file and validates the sources (CI)
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { kitIdentity } from './kit-identity.mjs';
-
-const root = fileURLToPath(new URL('..', import.meta.url));
+import {
+    loadCompanions,
+    renderInstallCompanionsBlock,
+    renderLlmsCompanionsLines,
+    renderSecurityCompanionsBlock,
+    replaceMarkedBlock,
+} from './lib/companions.mjs';
+import { REPO_ROOT as root, listRecipes } from './lib/kit.mjs';
+import { loadOntology, renderLlmsOntologyLines } from './lib/ontology.mjs';
 const read = (path) => readFileSync(join(root, path), 'utf8');
 // table text as plain markdown: links keep their text, the ✦ marker goes
 const plain = (text) => text.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\s*✦\s*/g, ' ').trim();
@@ -45,10 +51,7 @@ const manifest = JSON.parse(read('manifest.json'));
 // the kit's name and repository: manifest.json's name and homepage (tools/kit-identity.mjs)
 const kit = kitIdentity(manifest);
 const raw = kit.raw(ref);
-const recipes = readdirSync(root, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && existsSync(join(root, entry.name, 'manifest.json')))
-    .map((entry) => entry.name)
-    .sort();
+const recipes = listRecipes(root);
 
 // docs/RECIPES.md: each "## Group" heading, then rows "| [`name`](../name/README.md) … | description |"
 const groups = [];
@@ -81,14 +84,14 @@ if (missing.length || unknown.length || twice.length) {
 const ships = (name) => recipes.includes(name) && listed.includes(name);
 
 // --- llms.txt
-const guides = Object.values(JSON.parse(read('packages/uxor/resources/guides.json')));
+const guides = Object.values(JSON.parse(read('website/resources/guides.json')));
 const guideSections = Map.groupBy(guides, (guide) => guide.section ?? 'Guides');
 const lines = [
     `# ${kit.name}`,
     '',
     `> ${manifest.description}`,
     '',
-    `The Composer Dev Package provides setup, instructions and diagnostics for Symfony applications and their coding agents. The UXor Symfony UX Toolkit supplies recipes that copy source files into the application. Each recipe documents its use and any component API.`,
+    `The UXor Symfony UX Toolkit supplies recipes that copy source files directly into your Symfony application. Each recipe documents its use and any component API.`,
     '',
     `The links below point at release \`${ref}\`, the version this file was written for: install it with \`--kit=${kit.homepage}:${ref}\`.`,
     '',
@@ -114,12 +117,20 @@ for (const group of groups) {
     }
     lines.push('');
 }
+const companions = existsSync(join(root, 'tools/companions.json')) ? loadCompanions(root) : null;
+const ontology = existsSync(join(root, 'tools/ontology.json')) ? loadOntology(root) : null;
+const optionalDocs = [
+    ...(!guides.some((guide) => guide.file === 'CHANGELOG.md') ? [`- [Changelog](${raw}/CHANGELOG.md): what each version changes`] : []),
+    `- [Security](${raw}/SECURITY.md): reporting a vulnerability`,
+    ...(ontology ? [`- [Ontology](${raw}/docs/ONTOLOGY.md): canonical project terms, boundaries, relationships, and retired vocabulary`] : []),
+    `- [Contributing](${raw}/CONTRIBUTING.md): developing the kit: project boundaries, conventions and checks`,
+];
 lines.push(
+    ...renderLlmsCompanionsLines(companions, `${raw}/INSTALL.md#optional-companion-packages`),
+    ...renderLlmsOntologyLines(ontology, `${raw}/docs/ONTOLOGY.md`),
     '## Optional',
     '',
-    `- [Changelog](${raw}/CHANGELOG.md): what each version changes`,
-    `- [Security](${raw}/SECURITY.md): reporting a vulnerability`,
-    `- [Contributing](${raw}/CONTRIBUTING.md): developing the kit and Composer package: project boundaries, conventions and checks`,
+    ...optionalDocs,
     '',
 );
 const llms = released ?? lines.join('\n');
@@ -136,13 +147,13 @@ for (const group of groups) {
 }
 table.push('', end);
 const forAgents = read('FOR-AGENTS.md');
-const from = forAgents.indexOf('<!-- recipes:start');
-const to = forAgents.indexOf(end);
-if (from < 0 || to < from) {
-    console.error(`FOR-AGENTS.md has no "<!-- recipes:start" … "${end}" pair: put them where the recipe table goes.`);
+let forAgentsOutput;
+try {
+    forAgentsOutput = replaceMarkedBlock(forAgents, 'recipes', table.join('\n'), 'FOR-AGENTS.md');
+} catch (error) {
+    console.error(`${error.message} Put them where the recipe table goes.`);
     process.exit(1);
 }
-const forAgentsOutput = forAgents.slice(0, from) + table.join('\n') + forAgents.slice(to + end.length);
 
 // --- the agent pages name only recipes that exist
 for (const path of ['FOR-AGENTS.md', 'docs/PROJECT-AGENTS-SNIPPET.md']) {
@@ -155,63 +166,6 @@ for (const path of ['FOR-AGENTS.md', 'docs/PROJECT-AGENTS-SNIPPET.md']) {
         if (!ships(name)) {
             errors.push(`${path} names \`${name}\`, which is not a recipe (no ${name}/manifest.json, or not in docs/RECIPES.md's tables).`);
         }
-    }
-}
-
-// --- plans: docs/PLAN-*.md front matter, docs/ROADMAP.md's *Sequence* table
-const statuses = ['open', 'shipped', 'abandoned'];
-const checkStatus = (where, status, names) => {
-    if (!statuses.includes(status)) {
-        errors.push(`${where}: status "${status ?? ''}" is not one of ${statuses.join(', ')}.`);
-        return;
-    }
-    if (status === 'open' && names.length > 0 && names.every(ships)) {
-        errors.push(`${where}: status open, but ${names.join(', ')} ${names.length > 1 ? 'ship' : 'ships'} (docs/RECIPES.md's tables): mark it shipped.`);
-    }
-    if (status === 'shipped') {
-        const gone = names.filter((name) => !ships(name));
-        if (gone.length) {
-            errors.push(`${where}: status shipped, but ${gone.join(', ')} ${gone.length > 1 ? 'are' : 'is'} not a recipe in docs/RECIPES.md's tables.`);
-        }
-    }
-};
-const recipeList = (text) => (/^\s*(none|—|-)?\s*$/.test(text) ? [] : text.split(',').map((name) => name.trim().replace(/`/g, '')));
-const plans = readdirSync(join(root, 'docs')).filter((file) => /^PLAN-.+\.md$/.test(file)).sort();
-const closedPlans = [];
-for (const file of plans) {
-    const front = read(`docs/${file}`).match(/^---\n([\s\S]*?)\n---\n/);
-    if (!front) {
-        errors.push(`docs/${file}: no front matter (---, status: open|shipped|abandoned, recipes: …, ---) on its first lines.`);
-        continue;
-    }
-    // "key: value", a trailing "# comment" left out
-    const field = (key) => front[1].match(new RegExp(`^${key}:[ \\t]*(.*?)[ \\t]*(#.*)?$`, 'm'))?.[1];
-    if (field('recipes') === undefined) {
-        errors.push(`docs/${file}: no "recipes:" line in the front matter (the recipes it adds, or none).`);
-        continue;
-    }
-    checkStatus(`docs/${file}`, field('status'), recipeList(field('recipes')));
-    if (field('status') !== 'open') {
-        closedPlans.push(`docs/${file}`);
-    }
-}
-const roadmap = read('docs/ROADMAP.md');
-const header = roadmap.match(/^\| # \|.*\| Recipes \| Status \|$/m);
-if (!header) {
-    errors.push('docs/ROADMAP.md: the *Sequence* table has no "Recipes" and "Status" columns (last two).');
-} else {
-    for (const line of roadmap.slice(header.index).split('\n').slice(2)) {
-        if (!line.startsWith('|')) {
-            break;
-        }
-        const cells = line.split('|').slice(1, -1).map((cell) => cell.trim());
-        checkStatus(`docs/ROADMAP.md, ${plain(cells[1]).replace(/\*/g, '')}`, cells.at(-1).replace(/\*/g, ''), recipeList(cells.at(-2)));
-    }
-}
-// a plan that is no longer open is a record, not an instruction: llms.txt never offers one
-for (const page of closedPlans) {
-    if (llms.includes(`/${page}`)) {
-        errors.push(`llms.txt links ${page}, which is not an open plan: agents would take it as instructions.`);
     }
 }
 
@@ -235,8 +189,32 @@ for (const recipe of recipes) {
         continue;
     }
     const newline = current.match(/\r?\n/)?.[0] ?? '\n';
-    const note = `[Find this recipe in the latest published catalog](${kit.pages}?recipe=${recipe}#recipes). To install \`${recipe}\` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). With the Composer dev package, \`vendor/bin/uxor component ${recipe} --format=json\` reads the bundled recipe manifest offline. <!-- recipe-source-note -->`;
+    const note = `[Find this recipe in the latest published catalog](${kit.pages}?recipe=${recipe}#recipes). To install \`${recipe}\` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->`;
     outputs.push([path, current.replace(installation, `::: installation${newline}${newline}${note}`)]);
+}
+// Shipped kit entry docs (README.md, INSTALL.md) keep repository links pinned to the release ref, never moving refs.
+// When tools/companions.json is present, INSTALL.md and SECURITY.md also render their companion sections from it.
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const repoBlobRef = new RegExp(`(${escapeRegex(kit.homepage)}/blob/)(?:\\d+\\.\\d+\\.\\d+|main|master|dev|HEAD)(/)`, 'g');
+for (const entryDoc of ['README.md', 'INSTALL.md']) {
+    if (!existsSync(join(root, entryDoc))) {
+        continue;
+    }
+    let next = read(entryDoc).replace(repoBlobRef, `$1${ref}$2`);
+    if (entryDoc === 'INSTALL.md' && companions && next.includes('<!-- companions:start')) {
+        next = replaceMarkedBlock(next, 'companions', renderInstallCompanionsBlock(companions), 'INSTALL.md');
+    } else if (entryDoc === 'INSTALL.md' && companions && /^## Optional companion packages$/m.test(next)) {
+        errors.push('INSTALL.md has "## Optional companion packages" without "<!-- companions:start" … "<!-- companions:end -->" markers.');
+    }
+    outputs.push([entryDoc, next]);
+}
+if (companions && existsSync(join(root, 'SECURITY.md'))) {
+    const current = read('SECURITY.md');
+    if (current.includes('<!-- companions:start')) {
+        outputs.push(['SECURITY.md', replaceMarkedBlock(current, 'companions', renderSecurityCompanionsBlock(companions), 'SECURITY.md')]);
+    } else if (/^## Companion packages$/m.test(current)) {
+        errors.push('SECURITY.md has "## Companion packages" without "<!-- companions:start" … "<!-- companions:end -->" markers.');
+    }
 }
 if (process.argv.includes('--check')) {
     for (const [path, output] of outputs) {
@@ -249,7 +227,7 @@ if (process.argv.includes('--check')) {
         errors.forEach((error) => console.error(error));
         process.exit(1);
     }
-    console.log(`Website categories, recipe source notes, llms.txt and FOR-AGENTS.md are up to date (${listed.length} recipes, llms.txt ${released ? `as tag ${ref} holds it` : `links at ${ref}`}); ${plans.length} plans and the roadmap checked.`);
+    console.log(`Website categories, recipe source notes, llms.txt and FOR-AGENTS.md are up to date (${listed.length} recipes, llms.txt ${released ? `as tag ${ref} holds it` : `links at ${ref}`}).`);
 } else {
     for (const [path, output] of outputs) {
         const file = join(root, path);

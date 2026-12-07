@@ -1,0 +1,10 @@
+{% extends 'layouts/oauth-auth.html.twig' %}
+
+{% block head %}{{ parent() }}<link rel="icon" href="data:,">{% endblock %}
+{% block stylesheets %}<link rel="stylesheet" href="{{ asset('styles/toolkit-fixtures.css') }}">{% endblock %}
+{% block title %}Provider sign-in — UXor{% endblock %}
+{% block brand %}{{ include('shared/_brand.html.twig') }}{% endblock %}
+{% block content %}
+    <twig:SocialLogin :providers="providers" :feedback="feedback" description="Choose a provider to try the complete sign-in journey." />
+    <p class="mt-4 text-center text-sm text-body">Local test providers run in-process. No external account or credentials are needed.</p>
+{% endblock %}

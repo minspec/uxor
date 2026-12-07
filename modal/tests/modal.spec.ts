@@ -29,7 +29,7 @@ describeRecipe('uxor/modal', () => {
         example: 'opened-by-default',
         state: 'open-after-move',
         act: async (page) => {
-            await page.locator('[data-controller="flowbite-modal"]').evaluate(async (element) => {
+            await page.locator('[data-controller="uxor-modal"]').evaluate(async (element) => {
                 const parent = element.parentNode!;
                 const next = element.nextSibling;
                 element.remove();
@@ -50,7 +50,7 @@ describeRecipe('uxor/modal', () => {
             await page.keyboard.press('Escape');
             await expect(page.getByRole('dialog')).toBeHidden();
 
-            await page.locator('[data-controller="flowbite-modal"]').evaluate(async (element) => {
+            await page.locator('[data-controller="uxor-modal"]').evaluate(async (element) => {
                 const parent = element.parentNode!;
                 const next = element.nextSibling;
                 element.remove();

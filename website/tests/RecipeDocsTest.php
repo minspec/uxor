@@ -17,7 +17,7 @@ final class RecipeDocsTest extends WebsiteTestCase
             self::assertStringContainsString('>'.htmlspecialchars($heading, \ENT_QUOTES).'</h', $html, $heading);
         }
 
-        // each example is the gallery's preview page, in both themes
+        // each example is the website's preview page, in both themes
         $examples = self::kit()->getExamples($recipe);
         self::assertCount(\count($examples), $previews = array_filter($examples, fn (array $example): bool => true === ($example['options']['preview'] ?? null)));
         self::assertSame(\count($previews), substr_count($html, 'data-testid="example"'));
@@ -99,7 +99,7 @@ final class RecipeDocsTest extends WebsiteTestCase
         self::assertStringContainsString("```shell\nphp bin/console ux:install badge --kit=https://github.com/xormania/uxor:0.4.0\n```", self::page('r/badge.md'));
     }
 
-    public function testTheManualTabRegistersChartWithAssetMapperAndOmitsFlowbiteCss(): void
+    public function testTheManualTabRegistersChartWithAssetMapper(): void
     {
         $dom = \Dom\HTMLDocument::createFromString(self::recipeHtml('chart'), LIBXML_NOERROR);
         $manualId = null;
@@ -118,7 +118,6 @@ final class RecipeDocsTest extends WebsiteTestCase
         }
         $commands = implode("\n", $commands);
 
-        self::assertDoesNotMatchRegularExpression('~\bflowbite/dist/flowbite\.min\.css\b~', $commands);
         self::assertMatchesRegularExpression('~^php bin/console importmap:require [^\n]*\bchart\.js(?:@\S+)?(?=\s|$)~m', $commands);
         self::assertDoesNotMatchRegularExpression('/^\h*npm\h+install\b/m', $commands);
     }

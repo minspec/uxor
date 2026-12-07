@@ -10,6 +10,91 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 
 ## [Unreleased]
 
+## [0.3.8]
+
+### Added
+
+- `attributes`: shared Twig extension (`App\UXor\Attributes\SafeAttributesExtension`) providing `|uxor_safe_attributes`
+  (for `ComponentAttributes` and plain attribute arrays) and `|uxor_safe_url` filters, installed automatically by
+  all Twig component recipes and `form-theme` instead of repeating inline sanitization expressions in every template.
+- Project ontology (`tools/ontology.json`, `tools/ontology.mjs`, generated `docs/ONTOLOGY.md`): single
+  CODEOWNERS-protected source of canonical terms, standing boundaries, relationships, and retired-term checks wired
+  into CI, `llms.txt`, and `recipes.json`.
+- Generated `## API Reference` (`::: api-reference`) sections across all 57 component and block recipe READMEs.
+
+### Changed
+
+- Ported every recipe icon, template, example, and test-host icon from the legacy icon set to UX Icons' `lucide` set
+  (`lucide:*`, 63 locked SVGs under `test-host/assets/icons/lucide/`) and updated `tools/icon-lint.mjs` to enforce `lucide:`
+  icon names written in full. Migration: replace any copied `flowbite:*` icon names with `lucide:*` equivalents and
+  re-run `php bin/console ux:icons:lock`.
+- Standardized all UXor runtime identifiers under the `uxor` namespace (breaking):
+  - All 27 Stimulus controllers now ship as `assets/controllers/uxor_<name>_controller.js` (`data-controller="uxor-<name>"`),
+    including `uxor_modal_controller.js` (`uxor-modal`), with corresponding `data-uxor-<name>-*` targets, values,
+    params, and actions, and standardized controller events (`uxor-calendar:select`, `uxor-calendar:month-change`,
+    `uxor-chart:themed`, `uxor-popover:focus`, `uxor-popover:open`, `uxor-sidebar:toggle`).
+  - Renamed the Symfony form theme, form widget templates, block prefixes, Twig filters/tests, and editor animation
+    keyframe to `uxor`: `form/uxor_layout.html.twig` (`uxor_row`, `uxor_control`),
+    `form/uxor_date_picker_widget.html.twig` (`block_prefix: 'uxor_date_picker'`),
+    `form/uxor_dropzone_widget.html.twig`, `form/uxor_editor_widget.html.twig` (`uxor_editor`,
+    `|uxor_editor_html`, `is uxor_editor_readable`, `uxor-editor-cursor-blink`), and
+    `form/uxor_markdown_widget.html.twig` (`uxor_markdown`, `|uxor_markdown_html`).
+  - Migration: reinstall updated recipes (or rename your local controllers, `twig.form_themes`, `block_prefix`,
+    Twig filter/test calls, and Stimulus attributes/event listeners to their `uxor` names) and remove the old
+    unprefixed controller and form-template files.
+- Eliminated duplicated stylesheets, inline template sanitizers, filesystem walkers, and hand-maintained companion
+  metadata: root `kit.css` now imports `theme/assets/styles/uxor.css` directly; shared Markdown and kit discovery
+  helpers live in `tools/lib/markdown.mjs` and `tools/lib/kit.mjs`; and `tools/companions.json` is the single source of
+  truth driving `tools/check-companions.mjs`, the companion sections of `INSTALL.md`, `SECURITY.md`, and `llms.txt`,
+  and the published website's homepage companion cards, `llms.txt`, and `recipes.json`.
+- Removed remaining Flowbite placeholder URLs, documentation references, lint rules, and internal development plan
+  documents (`docs/PLAN-*.md`, `docs/ROADMAP.md`), while preserving legal attribution in `NOTICE`.
+- Split the Composer companion package (`xormania/uxor`) and generic Symfony developer tooling (`xormania/php-xor`)
+  out of this repository into standalone repositories so `xormania/uxor` ships only the Symfony UX Toolkit kit,
+  linting natively on `git archive HEAD` with zero Composer or provider coupling.
+- Updated `README.md`, `website/assets/og-image.jpg`, contributor skills, and repository testing documentation to
+  remove stale pre-split package and consumer-harness context.
+- Upgraded the static documentation website (`website/`) and GitHub Pages verification to match the four-URL entry
+  contract (`/`, `/install/`, `/docs/`, `/changelog/`, plus `/llms.txt` and `/recipes.json`),
+  serve `site.<hash>.js` as a compact single-line ES module with non-empty image `alt` text, and add zero-CLS
+  responsive mobile navigation, cross-document CSS View Transitions, hover/focus link prefetching, live recipe search,
+  copy buttons, TOC scroll-spy, heading permalinks, reading progress bar, and back-to-top navigation while keeping
+  static HTML and AEO exports clean for crawlers and coding agents.
+- Raised the minimum supported `symfony/ux-toolkit` version to `^3.8`, aligned `Dropdown` placement attributes to
+  `data-placement` (matching `Popover` and `Tooltip`), pruned 17 unused CSS tokens from `theme/assets/styles/uxor.css`,
+  reused `--uxor-select-chevron` in `autocomplete` and `--uxor-motion-*` tokens across `alert`, `modal`, `sidebar`,
+  and `toast`, standardized all 65 recipe `manifest.json` files to the UX Toolkit recipe schema, and added Tailwind CSS
+  Forms attribution to `NOTICE`.
+- Removed the advisory Jev diagnosis, CI metrics, and artifact-marker lane-reuse CI subsystems (`jev.yml`,
+  `ci-metrics.mjs`, `lane-evidence.mjs`, `release-runtime.mjs`) and enforced unconditionally fresh full-suite
+  verification on release branches (`release/*`), `main`, and release pull requests (`release-checks.yml` now runs
+  Chromium release lanes, production image, and Firefox/WebKit cross-browser verification fresh directly on every PR
+  into `main`), guarded in `tools/security-policy.mjs` and `AGENTS.md`.
+- Renamed the internal Symfony Toolkit test host from `demo/` to `test-host/` (with `tools/sync-test-host`,
+  `tools/test-host-php`, `tools/test-host-router.php`, `docs/TEST-HOST-SECURITY.md`, `TEST_HOST_URL` /
+  `TEST_HOST_PORT`, `App\DataTable`, and internal form/OAuth fixture classes and routes), retired legacy
+  `"gallery"` and removed-subsystem wording across the website and contributor docs, removed unlinked pre-split
+  notes in `docs/experiments/`, and narrowed `tools/ci-changes.sh` so repository metadata, documentation, and
+  offline tool edits skip the browser shards.
+
+### Fixed
+
+- Added missing `button`, `input`, and `form-theme` recipe dependencies to `date-picker/manifest.json` and `attributes`
+  to `form-theme/manifest.json`, and included `attributes/src` in `mago.toml`.
+- Removed Flowbite `aria-hidden="true"` and `tabindex="-1"` attributes from native `<dialog>` in `Modal:Content`,
+  forwarded `|uxor_safe_attributes` on `Modal:Content` and `Drawer:Content`, preserved caller `class` on
+  `Pagination:Link`, merged `data-controller` inside `attributes.defaults()` on `Alert` and `Tabs`, routed `labelAttr`
+  and `helpAttr` through `|uxor_safe_attributes` (and forwarded non-class `help_attr` on standalone `form_help`),
+  removed duplicate close labels on `Alert` and undocumented `triggerType="none"` on `Dropdown`, dropped redundant
+  `turbo:before-cache` cleanup on `MobileNav`, and added `aria-hidden="true"` to five decorative icons.
+
+### Security
+
+- Pin shipped `README.md` and `INSTALL.md` operational and security documentation links to immutable release refs (and
+  in-archive relative targets for trusted-input guidance), enforce a fail-closed kit release archive allowlist in CI
+  (`tools/check-kit-archive.mjs`), and document canonical source, Packagist registry, private security disclosure, and
+  reference provenance for the independent `xormania/uxor` and `xormania/php-xor` companion packages.
+
 ## [0.3.7]
 
 ### Added
@@ -133,9 +218,9 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
   Charts share one 1×1 canvas to resolve theme colors on load and when switching themes.
 - The Composer development package moves from Symfony AI Mate 0.14 to the 1.x line, starting at `1.0.0-BETA1`.
   While the required Mate packages are in beta, the application allows beta dependencies and prefers stable versions.
-  Allow the UXor and Mate Composer plugins, then require `xormania/uxor` for development. See the [installation instructions](packages/uxor/README.md#install-in-a-symfony-application).
+  Allow the UXor and Mate Composer plugins, then require `xormania/uxor` for development. See the [installation instructions](https://github.com/xormania/uxor/blob/0.3.7/packages/uxor/README.md#install-in-a-symfony-application).
 - The Composer package names its Mate skills `mate-uxor-setup`, `mate-uxor-build` and `mate-uxor-verify` so
-  application skills can use the original generic names. See the [migration steps](packages/uxor/README.md#upgrade-from-the-old-skill-names)
+  application skills can use the original generic names. See the [migration steps](https://github.com/xormania/uxor/blob/0.3.7/packages/uxor/README.md#upgrade-from-the-old-skill-names)
   for custom overrides and disable settings.
 - Kit installation uses the documented Symfony AssetMapper and TailwindBundle setup without requiring Node.js.
   The installer drops the Flowbite npm suggestion, and the demo's Manual tab now shows the AssetMapper command
@@ -555,7 +640,8 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 - `layouts`: base, app (sidebar, navbar, page header, toasts), auth, settings, error and blank.
 - Blocks: `dashboard-home`, `login`, `signup`, `forgot-password`, `settings-profile`, `not-found`.
 
-[Unreleased]: https://github.com/xormania/uxor/compare/0.3.7...HEAD
+[Unreleased]: https://github.com/xormania/uxor/compare/0.3.8...HEAD
+[0.3.8]: https://github.com/xormania/uxor/compare/0.3.7...0.3.8
 [0.3.7]: https://github.com/xormania/uxor/compare/0.3.6...0.3.7
 [0.3.6]: https://github.com/xormania/uxor/compare/0.3.5...0.3.6
 [0.3.5]: https://github.com/xormania/uxor/compare/0.3.2...0.3.5

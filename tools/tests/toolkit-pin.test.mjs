@@ -1,4 +1,4 @@
-// The Symfony UX Toolkit versions ci.yml installs to lint and install the kit: one lane on the version demo/composer.lock
+// The Symfony UX Toolkit versions ci.yml installs to lint and install the kit: one lane on the version test-host/composer.lock
 // holds (pinned, or read from the lock by a step at run time), and one lane on the minimum supported version, labelled
 // as such, whose comment does not claim it is the lock's.
 // Run: node --test tools/tests/toolkit-pin.test.mjs
@@ -12,12 +12,12 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const workflowPath = '.github/workflows/ci.yml';
 const lines = readFileSync(join(root, workflowPath), 'utf8').split('\n');
-const MINIMUM = '3.5.1';
+const MINIMUM = '3.8.0';
 
 const lockVersion = (() => {
-    const lock = JSON.parse(readFileSync(join(root, 'demo/composer.lock'), 'utf8'));
+    const lock = JSON.parse(readFileSync(join(root, 'test-host/composer.lock'), 'utf8'));
     const toolkit = [...lock.packages, ...(lock['packages-dev'] ?? [])].find((pkg) => pkg.name === 'symfony/ux-toolkit');
-    assert.ok(toolkit, 'demo/composer.lock holds symfony/ux-toolkit');
+    assert.ok(toolkit, 'test-host/composer.lock holds symfony/ux-toolkit');
     return toolkit.version.replace(/^v/, '');
 })();
 
@@ -51,10 +51,10 @@ function requiredVariables() {
 /** The steps of a workflow's text (steps at 12 spaces), their comment lines left out. */
 const stepsOf = (text) => text.split(/^ {12}- /m).slice(1).map((step) => step.split('\n').filter((line) => !/^\s*#/.test(line)).join('\n'));
 const steps = stepsOf(lines.join('\n'));
-const readsLock = (step) => /demo\/composer\.lock/.test(step);
+const readsLock = (step) => /test-host\/composer\.lock/.test(step);
 
 /**
- * Whether a step sets `name` at run time from demo/composer.lock: it reads the lock and writes `name=` to $GITHUB_ENV
+ * Whether a step sets `name` at run time from test-host/composer.lock: it reads the lock and writes `name=` to $GITHUB_ENV
  * or $GITHUB_OUTPUT (for a step output, the step with that id, to $GITHUB_OUTPUT).
  */
 function setFromLock(source, stepList = steps) {
@@ -86,21 +86,21 @@ function installedLanes() {
     return [...variables].flatMap((name) => definitions(name));
 }
 
-test('ci.yml installs the toolkit version demo/composer.lock holds, pinned or read from the lock at run time', () => {
+test('ci.yml installs the toolkit version test-host/composer.lock holds, pinned or read from the lock at run time', () => {
     const versions = installedLanes().map(({ version }) => version);
     const fromLock = requiredVersions().filter((source) => setFromLock(source));
     assert.ok(
         versions.includes(lockVersion) || fromLock.length > 0,
-        `a toolkit lane installs ${lockVersion} (demo/composer.lock), pinned or set at run time from demo/composer.lock; pinned: ${versions.join(', ') || 'none'}`,
+        `a toolkit lane installs ${lockVersion} (test-host/composer.lock), pinned or set at run time from test-host/composer.lock; pinned: ${versions.join(', ') || 'none'}`,
     );
 });
 
-test('a version set at run time counts as the lock lane only when its step reads demo/composer.lock', () => {
+test('a version set at run time counts as the lock lane only when its step reads test-host/composer.lock', () => {
     const step = (id, reads, line) => [
         '            - name: The toolkit version',
         ...(id ? [`              id: ${id}`] : []),
         '              run: |',
-        `                  version=$(${reads ? "jq -r '.packages[] | select(.name == \"symfony/ux-toolkit\") | .version' demo/composer.lock" : 'echo 3.7.0'})`,
+        `                  version=$(${reads ? "jq -r '.packages[] | select(.name == \"symfony/ux-toolkit\") | .version' test-host/composer.lock" : 'echo 3.7.0'})`,
         '                  [ -n "$version" ] || exit 1',
         `                  ${line}`,
         '',
@@ -108,7 +108,7 @@ test('a version set at run time counts as the lock lane only when its step reads
     const cases = [
         ['env, lock read', { name: 'UX_TOOLKIT_VERSION' }, step(null, true, 'echo "UX_TOOLKIT_VERSION=$version" >> "$GITHUB_ENV"'), true],
         ['env, lock not read', { name: 'UX_TOOLKIT_VERSION' }, step(null, false, 'echo "UX_TOOLKIT_VERSION=$version" >> "$GITHUB_ENV"'), false],
-        ['env, lock named only in a comment', { name: 'UX_TOOLKIT_VERSION' }, step(null, false, '# the version of demo/composer.lock\n                  echo "UX_TOOLKIT_VERSION=$version" >> "$GITHUB_ENV"'), false],
+        ['env, lock named only in a comment', { name: 'UX_TOOLKIT_VERSION' }, step(null, false, '# the version of test-host/composer.lock\n                  echo "UX_TOOLKIT_VERSION=$version" >> "$GITHUB_ENV"'), false],
         ['env, another name written', { name: 'UX_TOOLKIT_VERSION' }, step(null, true, 'echo "OTHER=$version" >> "$GITHUB_ENV"'), false],
         ['env, not written to the runner', { name: 'UX_TOOLKIT_VERSION' }, step(null, true, 'UX_TOOLKIT_VERSION=$version'), false],
         ['step output, lock read', { step: 'toolkit', output: 'version' }, step('toolkit', true, 'echo "version=$version" >> "$GITHUB_OUTPUT"'), true],
@@ -126,10 +126,10 @@ test(`ci.yml keeps a minimum-supported toolkit lane on ${MINIMUM}, labelled mini
     }
 });
 
-test('no toolkit pin claims to be the version of demo/composer.lock unless it is', () => {
+test('no toolkit pin claims to be the version of test-host/composer.lock unless it is', () => {
     for (const { version, line, comment } of installedLanes()) {
         if (version === lockVersion) continue;
-        assert.doesNotMatch(comment, /composer\.lock/, `${workflowPath}:${line} pins ${version} but its comment names demo/composer.lock (${lockVersion})`);
+        assert.doesNotMatch(comment, /composer\.lock/, `${workflowPath}:${line} pins ${version} but its comment names test-host/composer.lock (${lockVersion})`);
     }
 });
 
@@ -191,15 +191,15 @@ test('the locked and the minimum installs each run in a lane, and the locked one
     assert.ok(versions.has(MINIMUM), `a toolkit install takes ${MINIMUM}`);
 });
 
-test('a change to demo/composer.lock alone runs the job that reads the toolkit version from it', () => {
+test('a change to test-host/composer.lock alone runs the job that reads the toolkit version from it', () => {
     const readers = jobs().filter((job) => job.steps.some((step) => installs(step) || readsLock(step)) && job.steps.some(readsLock));
     if (readers.length === 0) return; // a literal lock lane: the lock's version is checked by the first test
-    const selected = spawnSync('bash', ['tools/ci-changes.sh'], { cwd: root, input: 'demo/composer.lock\n', encoding: 'utf8' });
+    const selected = spawnSync('bash', ['tools/ci-changes.sh'], { cwd: root, input: 'test-host/composer.lock\n', encoding: 'utf8' });
     assert.equal(selected.status, 0, selected.stderr);
     const outputs = new Set(selected.stdout.split('\n').filter((line) => line.endsWith('=true')).map((line) => line.slice(0, -'=true'.length)));
     for (const job of readers) {
         const gate = /^ {8}if:.*\bneeds\.changes\.outputs\.([a-z0-9_-]+)\b/m.exec(job.text)?.[1];
         if (!gate) continue;
-        assert.ok(outputs.has(gate), `${job.id} reads demo/composer.lock but tools/ci-changes.sh does not select it (${gate}) for a change to that lock alone`);
+        assert.ok(outputs.has(gate), `${job.id} reads test-host/composer.lock but tools/ci-changes.sh does not select it (${gate}) for a change to that lock alone`);
     }
 });

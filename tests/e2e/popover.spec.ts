@@ -34,7 +34,7 @@ test('popovers of a group close each other', async ({ page }) => {
     await page.getByRole('button', { name: 'Owner' }).click();
     await expect(page.getByRole('dialog', { name: 'Owner' })).toBeVisible();
     // opened through its attribute (as a Live re-render or a script would): no outside click, no focus change
-    await page.locator('#popover-status-trigger').evaluate((trigger) => trigger.closest('[data-controller="popover"]')!.setAttribute('data-popover-open-value', 'true'));
+    await page.locator('#popover-status-trigger').evaluate((trigger) => trigger.closest('[data-controller="uxor-popover"]')!.setAttribute('data-uxor-popover-open-value', 'true'));
     await expect(page.getByRole('dialog', { name: 'Status' })).toBeVisible();
     await expect(page.getByRole('dialog', { name: 'Owner' })).toBeHidden();
 });
@@ -72,7 +72,7 @@ test('the trigger does not submit a surrounding form', async ({ page }) => {
             event.preventDefault();
             document.body.dataset.submitted = 'yes';
         });
-        const popover = document.querySelector('[data-controller="popover"]')!;
+        const popover = document.querySelector('[data-controller="uxor-popover"]')!;
         popover.replaceWith(form);
         form.append(popover);
     });
@@ -81,7 +81,7 @@ test('the trigger does not submit a surrounding form', async ({ page }) => {
     await expect(page.locator('body')).not.toHaveAttribute('data-submitted', 'yes');
 });
 
-test('opening skips hidden controls, and a canceled popover:focus leaves the focus to the page', async ({ page }) => {
+test('opening skips hidden controls, and a canceled uxor-popover:focus leaves the focus to the page', async ({ page }) => {
     await page.goto(previewUrl('popover', 'default'));
     const trigger = page.getByRole('button', { name: 'Dimensions' });
     await trigger.click();
@@ -101,7 +101,7 @@ test('opening skips hidden controls, and a canceled popover:focus leaves the foc
     await expect(page.getByLabel('Width')).toBeFocused();
 
     await trigger.click();
-    await page.evaluate(() => document.addEventListener('popover:focus', (event) => event.preventDefault()));
+    await page.evaluate(() => document.addEventListener('uxor-popover:focus', (event) => event.preventDefault()));
     await trigger.click();
     await expect(page.getByRole('dialog', { name: 'Dimensions' })).toBeVisible();
     await expect(trigger).toBeFocused();

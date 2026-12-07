@@ -17,7 +17,7 @@ For this example, install the [badge](../badge/README.md) recipe.
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=data-table#recipes). To install `data-table` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). With the Composer dev package, `vendor/bin/uxor component data-table --format=json` reads the bundled recipe manifest offline. <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=data-table#recipes). To install `data-table` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 Run `ux:install` from your project's root directory: besides its template, this recipe copies PHP classes into
 `src/UXor/DataTable/`, in the `App\UXor\DataTable` namespace. If your project's root namespace is not
@@ -162,7 +162,7 @@ toolbar and the pager wrap, and a table wider than the screen scrolls sideways i
 
 The search, filters and page size apply when the form is submitted (the Apply button, or Enter in the search field).
 After Back or Forward, the form shows the state of the URL on screen, never an edit made before leaving: its
-`data-table` controller resets the fields to the values the server rendered when a copy Turbo restores connects.
+`uxor-data-table` controller resets the fields to the values the server rendered when a copy Turbo restores connects.
 Back or Forward cancels a pending change when history navigation starts. Even if a page link has already changed
 the URL and its frame is still rendering, the rows and controls match the history entry you chose.
 
@@ -170,3 +170,7 @@ Changing the search, a filter, the sort or the page size goes back to the first 
 
 Whether a `turbo:before-cache` comes from a frame visit promoted to history (nothing is cancelled then) is answered by
 the `turbo` recipe's module (`assets/lib/uxor-turbo.js`), which `ux:install data-table` installs with it.
+
+## API Reference
+
+::: api-reference

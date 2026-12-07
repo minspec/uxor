@@ -3,10 +3,10 @@
 namespace App\UXor\OAuth;
 
 use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\DependencyInjection\Attribute\Exclude;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\DependencyInjection\Attribute\Exclude;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
@@ -34,16 +34,16 @@ final class OAuthAuthenticator extends AbstractAuthenticator implements Authenti
 
     public function supports(Request $request): bool
     {
-        return $request->attributes->get('_route') === 'uxor_oauth_check';
+        return 'uxor_oauth_check' === $request->attributes->get('_route');
     }
 
     public function authenticate(Request $request): Passport
     {
         try {
             $result = $this->client->complete($request);
-            if ($result->attempt->intent === 'link') {
+            if ('link' === $result->attempt->intent) {
                 $user = $this->security->getUser();
-                if ($user === null || !$this->authorization->isGranted('IS_AUTHENTICATED_FULLY')
+                if (null === $user || !$this->authorization->isGranted('IS_AUTHENTICATED_FULLY')
                     || !hash_equals($result->attempt->userIdentifier ?? '', $user->getUserIdentifier())) {
                     throw new CustomUserMessageAuthenticationException('Sign in to the same account before connecting a provider.');
                 }
@@ -75,7 +75,7 @@ final class OAuthAuthenticator extends AbstractAuthenticator implements Authenti
         $request->getSession()->set(SecurityRequestAttributes::AUTHENTICATION_ERROR, $exception);
         $attempt = $request->attributes->get('_uxor_oauth_attempt');
         $user = $this->security->getUser();
-        if ($attempt instanceof OAuthAttempt && $attempt->intent === 'link' && $user !== null
+        if ($attempt instanceof OAuthAttempt && 'link' === $attempt->intent && null !== $user
             && $this->authorization->isGranted('IS_AUTHENTICATED_FULLY')
             && hash_equals($attempt->userIdentifier ?? '', $user->getUserIdentifier())) {
             return new RedirectResponse($attempt->target, Response::HTTP_SEE_OTHER);

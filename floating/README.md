@@ -6,7 +6,7 @@ The positioning that `dropdown`, `popover` (and so `date-picker`) and `tooltip` 
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=floating#recipes). To install `floating` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). With the Composer dev package, `vendor/bin/uxor component floating --format=json` reads the bundled recipe manifest offline. <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=floating#recipes). To install `floating` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 ## Usage
 
@@ -53,8 +53,8 @@ It exports:
   on `left` or `right` with room on neither side (a phone), it goes below the reference, or above it, so it never
   pushes the page sideways. It then shifts along the reference to stay in the viewport, never leaving the reference
   (with no room on any side, a `left` or `right` element is kept inside the viewport's width, over its reference). It
-  returns the placement used, the side after the flip: write it where your CSS reads it (`Dropdown` writes `data-popper-placement`,
-  `Popover` `data-placement`).
+  returns the placement used, the side after the flip: write it where your CSS reads it (`Dropdown` and `Popover` write
+  `data-placement`).
 - `follow(reposition)` calls `reposition` on every scroll, of the page or of any scrolling element (a capture
   listener on `window`), and on every resize; it returns the function that removes both listeners. Follow only while
   the element is open, and stop when it closes and in `disconnect()`.

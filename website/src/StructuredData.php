@@ -149,6 +149,9 @@ final class StructuredData
         foreach ($dependencies['composer'] as $dep) {
             $requirements[] = (string) $dep;
         }
+        foreach ($dependencies['importmap'] as $dep) {
+            $requirements[] = (string) $dep;
+        }
         foreach ($dependencies['recipes'] as $dep) {
             $requirements[] = $siteName.' recipe: '.$dep->name;
         }
@@ -212,19 +215,21 @@ final class StructuredData
         $languages = [];
         foreach (array_keys($recipe->manifest->copyFiles) as $sourcePath) {
             $normalized = trim((string) $sourcePath, '/');
-            if (str_starts_with($normalized, 'templates')) {
-                $languages['Twig'] = true;
-                $languages['HTML'] = true;
-            }
-            if (str_starts_with($normalized, 'src')) {
-                $languages['PHP'] = true;
-            }
-            if (str_starts_with($normalized, 'assets')) {
-                if ('theme' === $recipe->name) {
-                    $languages['CSS'] = true;
-                } else {
-                    $languages['JavaScript'] = true;
+            $fullPath = $recipe->absolutePath.'/'.$normalized;
+            $files = is_dir($fullPath)
+                ? new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($fullPath, \FilesystemIterator::SKIP_DOTS))
+                : (is_file($fullPath) ? [new \SplFileInfo($fullPath)] : []);
+            foreach ($files as $file) {
+                if (!$file instanceof \SplFileInfo || !$file->isFile()) {
+                    continue;
                 }
+                match (strtolower($file->getExtension())) {
+                    'twig' => ($languages['Twig'] = $languages['HTML'] = true),
+                    'php' => ($languages['PHP'] = true),
+                    'js', 'mjs' => ($languages['JavaScript'] = true),
+                    'css' => ($languages['CSS'] = true),
+                    default => null,
+                };
             }
         }
         if ([] === $languages) {

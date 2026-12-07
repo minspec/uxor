@@ -3,7 +3,7 @@ import { test, expect, countEvents } from './fixtures';
 import { day, dayCell } from './calendar';
 
 // counts the input and change events the calendar in `selector` dispatches on its hidden inputs
-const countInputEvents = (page: Page, selector: string) => countEvents(page, ['input', 'change'], `${selector} [data-calendar-target="input"]`);
+const countInputEvents = (page: Page, selector: string) => countEvents(page, ['input', 'change'], `${selector} [data-uxor-calendar-target="input"]`);
 
 test('arrow, Home, End and Page keys move the focus; right to left swaps the arrows', async ({ page }) => {
     await page.goto('/preview/calendar/default?theme=light');
@@ -42,8 +42,8 @@ test('the dropdowns stay within startMonth and endMonth', async ({ page }) => {
     await page.goto('/preview/calendar/default?theme=light');
     const calendar = page.getByRole('group', { name: 'Calendar' });
     await calendar.evaluate((node) => {
-        node.setAttribute('data-calendar-start-month-value', '2026-06-01');
-        node.setAttribute('data-calendar-end-month-value', '2026-09-01');
+        node.setAttribute('data-uxor-calendar-start-month-value', '2026-06-01');
+        node.setAttribute('data-uxor-calendar-end-month-value', '2026-09-01');
     });
     await calendar.getByLabel('Month', { exact: true }).selectOption('12');
     await expect(calendar.getByRole('grid')).toHaveAccessibleName('September 2026');
@@ -54,9 +54,9 @@ test('the dropdowns stay within startMonth and endMonth', async ({ page }) => {
 test('a modifier gone from a re-render leaves no attribute on the days', async ({ page }) => {
     await page.goto('/preview/calendar/default?theme=light');
     const calendar = page.getByRole('group', { name: 'Calendar' });
-    await calendar.evaluate((node) => node.setAttribute('data-calendar-modifiers-value', '{"booked":["2026-03-12"]}'));
+    await calendar.evaluate((node) => node.setAttribute('data-uxor-calendar-modifiers-value', '{"booked":["2026-03-12"]}'));
     await expect(calendar.locator('[data-day="2026-03-12"][data-booked="true"]')).toHaveCount(1);
-    await calendar.evaluate((node) => node.setAttribute('data-calendar-modifiers-value', '{}'));
+    await calendar.evaluate((node) => node.setAttribute('data-uxor-calendar-modifiers-value', '{}'));
     await expect(calendar.locator('[data-booked]')).toHaveCount(0);
 });
 
@@ -64,10 +64,10 @@ test('a date that does not exist is never selected', async ({ page }) => {
     await page.goto('/lab/calendar-turbo');
     const calendar = page.getByRole('group', { name: 'Day' });
     const input = page.locator('input[name="day"]');
-    await calendar.evaluate((node) => node.setAttribute('data-calendar-selected-value', '["2026-02-31"]'));
-    await calendar.evaluate((node) => node.setAttribute('data-calendar-selected-value', '["2026-03-11"]'));
+    await calendar.evaluate((node) => node.setAttribute('data-uxor-calendar-selected-value', '["2026-02-31"]'));
+    await calendar.evaluate((node) => node.setAttribute('data-uxor-calendar-selected-value', '["2026-03-11"]'));
     await expect(input).toHaveValue('2026-03-11');
-    await calendar.evaluate((node) => node.setAttribute('data-calendar-selected-value', '["2026-02-30"]'));
+    await calendar.evaluate((node) => node.setAttribute('data-uxor-calendar-selected-value', '["2026-02-30"]'));
     await expect(input).toHaveValue('');
 });
 
@@ -175,7 +175,7 @@ test('a reset another listener cancels leaves the selection; the next one brings
         const element = document.getElementById('cal-day')!;
         const form = element.closest('form')!;
         (window as any).__sources = [];
-        element.addEventListener('calendar:select', (event) => (window as any).__sources.push((event as CustomEvent).detail.source));
+        element.addEventListener('uxor-calendar:select', (event) => (window as any).__sources.push((event as CustomEvent).detail.source));
         (window as any).__cancel = 'capture';
         // a capture listener on the window, and one on the form added after the calendar's: the calendar's runs first
         window.addEventListener('reset', (event) => 'capture' === (window as any).__cancel && event.preventDefault(), true);
@@ -215,7 +215,7 @@ test('a reset another listener cancels leaves the selection; the next one brings
     await expectSelected('2026-03-12', '2026-03-10');
     expect(await sources()).toEqual([]);
 
-    // not cancelled: back to the date rendered, as the README lists it (`calendar:select` with the source `reset`)
+    // not cancelled: back to the date rendered, as the README lists it (`uxor-calendar:select` with the source `reset`)
     await page.evaluate(() => ((window as any).__cancel = null));
     await page.getByRole('button', { name: 'Reset the calendars' }).click();
     await expectSelected('2026-03-10', '2026-03-12');

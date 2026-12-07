@@ -31,11 +31,9 @@ pushing, replying on GitHub, or resolving threads):
 5. Never execute untrusted PR-controlled scripts, generators or test suites inside a credentialed write session.
    Inspect the diff first; for untrusted revisions, run candidate code only in a disposable, credential-free,
    network-restricted environment, and keep push/comment credentials outside that execution context.
-6. When an authorized fix changes generated documentation or bundled references (`README.md`, `FOR-AGENTS.md`,
-   `docs/RECIPES.md`, `docs/APPLICATION-TESTING.md`, `packages/uxor/README.md`, `packages/uxor/OPERATIONS.md`, recipe
-   READMEs), regenerate the outputs in the same commit (`php packages/uxor/tools/generate-reference.php` and, when
-   catalog or recipe tables change, `node tools/llms-txt.mjs`) and add or tighten a regression test covering the
-   defect.
+6. When an authorized fix changes generated documentation (`README.md`, `FOR-AGENTS.md`, `docs/RECIPES.md`,
+   recipe READMEs), regenerate the outputs in the same commit (`node tools/llms-txt.mjs`) and add or tighten a
+   regression test covering the defect.
 7. Run the checks the change selects (`contributing-run-tests`), re-running committed-tree checks
    (`node --test 'tools/tests/*.test.mjs'`, including `verification-docs.test.mjs`) **after** committing so
    `git archive` and tracked-file checks see the new commit.

@@ -1,7 +1,7 @@
 name: Pages
 
 # Publish the project documentation and the live recipe previews.
-# website/bin/build reads the tagged kit and Composer package sources. The test host exports /preview/
+# website/bin/build reads the tagged kit sources. The test host exports /preview/
 # and its runtime assets. tools/build-static.sh assembles and checks both outputs. release.yml requests
 # publication after a release. A manual run on main rebuilds the latest release for repair.
 #
@@ -84,7 +84,7 @@ jobs:
         name: Build the site
         needs: resolve
         runs-on: ubuntu-24.04
-        timeout-minutes: 18 # 15, plus 3 for the advisory Jev step (.github/actions/jev-diagnosis)
+        timeout-minutes: 15
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -112,9 +112,7 @@ jobs:
             # The combined check validates every documented preview link before the artifact is uploaded.
             - name: Build and check the site
               id: build
-              run: |
-                  set -o pipefail
-                  tools/build-static.sh _site --base-path="/${GITHUB_REPOSITORY#*/}" --release-from-tags --branch=main 2>&1 | tee "$RUNNER_TEMP/jev-build.log"
+              run: tools/build-static.sh _site --base-path="/${GITHUB_REPOSITORY#*/}" --release-from-tags --branch=main
             # The site the deploy uploads names this release: its install command installs it, and release.json
             # records the version and the commit for the deploy's own check and for anyone reading the site
             - name: Verify the built site's release identity
@@ -131,56 +129,9 @@ jobs:
                   jq -n --arg version "$VERSION" --arg commit "$COMMIT" --arg repository "$(jq -r .homepage manifest.json)" \
                       '{version: $version, commit: $commit, repository: $repository}' > _site/release.json
                   cat _site/release.json
-            # The failed build's log, for the *Jev diagnosis* job below: no local action runs in this job, which checks
-            # out a commit chosen at run time in the default branch's context (CodeQL: cache poisoning)
-            - if: failure() && steps.build.outcome == 'failure'
-              continue-on-error: true # a report, never the verdict
-              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-              with:
-                  name: pages-build-log-${{ github.run_id }}-${{ github.run_attempt }}
-                  path: ${{ runner.temp }}/jev-build.log
-                  retention-days: 1
-                  if-no-files-found: ignore
             - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
               with:
                   path: _site
-
-    # Advisory diagnosis of a failed build (.github/actions/jev-diagnosis): never the verdict. On its own runner, with
-    # this workflow's own tools and no checkout of the release: it reads the build's log from the artifact above and
-    # collects it as the build job's step `build`. Called from release.yml, the run's workflow is release.yml's, so it
-    # names this file; the key comes from the caller (jev.yml).
-    diagnose:
-        name: Jev diagnosis (advisory)
-        needs: build
-        if: failure() && needs.build.result == 'failure'
-        runs-on: ubuntu-24.04
-        timeout-minutes: 5
-        continue-on-error: true
-        steps:
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              with:
-                  persist-credentials: false
-                  ref: ${{ github.workflow_sha }}
-                  sparse-checkout: |
-                      tools/ci
-                      .github/actions/jev-diagnosis
-                      .github/workflows/pages.yml
-                  sparse-checkout-cone-mode: false
-            - id: log
-              continue-on-error: true
-              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-              with:
-                  name: pages-build-log-${{ github.run_id }}-${{ github.run_attempt }}
-                  path: ${{ runner.temp }}
-            - if: steps.log.outcome == 'success'
-              timeout-minutes: 3
-              uses: ./.github/actions/jev-diagnosis
-              with:
-                  steps: '{"build":{"outcome":"failure","conclusion":"failure","outputs":{}}}'
-                  job-id: build
-                  workflow: .github/workflows/pages.yml
-                  job: Build the site
-                  artifact: jev-input-pages-build-${{ github.run_id }}-${{ github.run_attempt }}
 
     deploy:
         name: Deploy
@@ -234,20 +185,26 @@ jobs:
                       release=$(get release.json) || { problem='release.json does not answer'; return 1; }
                       [ "$(jq -r .version <<<"$release")" = "$VERSION" ] && [ "$(jq -r .commit <<<"$release")" = "$COMMIT" ] \
                           || { problem="release.json is $(jq -c '{version, commit}' <<<"$release"), not $VERSION at $COMMIT"; return 1; }
-                      for page in '' r/button/ install/ guide/; do
+                      recipes_json=$(get recipes.json) || { problem='recipes.json does not answer'; return 1; }
+                      jq -e --arg url "$site/r/button/" '.recipes[] | select(.name == "button" and .url == $url)' <<<"$recipes_json" >/dev/null \
+                          || { problem="recipes.json does not list button at $site/r/button/"; return 1; }
+                      for page in '' r/button/ install/ docs/ changelog/; do
                           html=$(get "$page") || { problem="/$page does not answer"; return 1; }
                           grep -qF "<link rel=\"canonical\" href=\"$site/$page\">" <<<"$html" \
                               || { problem="/$page does not name $site/$page as its canonical URL"; return 1; }
                       done
                       preview=$(get preview/button/default/light/) || { problem='the button preview does not answer'; return 1; }
                       grep -qF '<meta name="robots" content="noindex">' <<<"$preview" || { problem='the preview URL does not serve a runtime preview'; return 1; }
-                      get sitemap.xml | grep -qF "<loc>$site/r/button/</loc>" || { problem="sitemap.xml does not list $site/r/button/"; return 1; }
-                      get robots.txt | grep -qF "Sitemap: $site/sitemap.xml" || { problem="robots.txt does not link $site/sitemap.xml"; return 1; }
-                      get llms.txt | grep -qF "($site/r/button.md)" || { problem="llms.txt does not link $site/r/button.md"; return 1; }
-                      get llms-full.txt | grep -qF -- "- Website: $site/" || { problem="llms-full.txt does not name $site/"; return 1; }
-                      get recipes.json | jq -e --arg url "$site/r/button/" '.recipes[] | select(.name == "button" and .url == $url)' >/dev/null \
-                          || { problem="recipes.json does not list button at $site/r/button/"; return 1; }
-                      get r/button.md | grep -q '^# Button' || { problem='r/button.md does not answer the recipe'"'"'s Markdown'; return 1; }
+                      sitemap=$(get sitemap.xml) || { problem='sitemap.xml does not answer'; return 1; }
+                      grep -qF "<loc>$site/r/button/</loc>" <<<"$sitemap" || { problem="sitemap.xml does not list $site/r/button/"; return 1; }
+                      robots=$(get robots.txt) || { problem='robots.txt does not answer'; return 1; }
+                      grep -qF "Sitemap: $site/sitemap.xml" <<<"$robots" || { problem="robots.txt does not link $site/sitemap.xml"; return 1; }
+                      llms=$(get llms.txt) || { problem='llms.txt does not answer'; return 1; }
+                      grep -qF "($site/r/button.md)" <<<"$llms" || { problem="llms.txt does not link $site/r/button.md"; return 1; }
+                      llms_full=$(get llms-full.txt) || { problem='llms-full.txt does not answer'; return 1; }
+                      grep -qF -- "- Website: $site/" <<<"$llms_full" || { problem="llms-full.txt does not name $site/"; return 1; }
+                      button_md=$(get r/button.md) || { problem='r/button.md does not answer'; return 1; }
+                      grep -q '^# Button' <<<"$button_md" || { problem='r/button.md does not answer the recipe'"'"'s Markdown'; return 1; }
                   }
                   for attempt in $(seq "$ATTEMPTS"); do
                       if live; then

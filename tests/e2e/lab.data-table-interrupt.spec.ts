@@ -119,7 +119,7 @@ async function instrument(page: Page) {
 
 const log = (page: Page): Promise<string[]> => page.evaluate(() => (window as any).__log);
 
-/** The demo's requests in flight, per page (start() tracks them). */
+/** The test host's requests in flight, per page (start() tracks them). */
 const inFlight = new WeakMap<Page, Set<Request>>();
 
 function trackRequests(page: Page) {

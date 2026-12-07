@@ -22,7 +22,11 @@ describeRecipe('uxor/oauth-provider-button', () => {
             await gotoExample('uxor/oauth-provider-button/default', { theme });
             await page.emulateMedia({ colorScheme: system });
 
-            await expect(page.locator('html')).toHaveAttribute('data-bs-theme', theme);
+            if (theme === 'dark') {
+                await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+            } else {
+                await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
+            }
             const link = page.getByRole('link', { name: 'Sign in with Google', exact: true });
             await expect(link.locator(`img[src*="uxor-oauth-google-${theme}"]`)).toBeVisible();
             await expect(link.locator(`img[src*="uxor-oauth-google-${system}"]`)).toBeHidden();

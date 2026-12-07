@@ -8,7 +8,10 @@
         "templates/": "templates/"
     },
     "dependencies": {
-        "recipe": ["form-theme"],
+        "recipe": [
+            "attributes",
+            "form-theme"
+        ],
         "composer": [
             "league/commonmark:^2.8",
             "symfony/form",

@@ -67,6 +67,6 @@ test('a path that resolves elsewhere in the app fails, whatever its file name', 
 
 test("the kit's recipes import only what they install", () => {
     const kit = loadKit(fileURLToPath(new URL('../..', import.meta.url)));
-    assert.ok(kit.dropdown.files['assets/controllers/dropdown_controller.js'], 'loadKit reads the recipes at their path in the app');
+    assert.ok(kit.dropdown.files['assets/controllers/uxor_dropdown_controller.js'], 'loadKit reads the recipes at their path in the app');
     assert.deepEqual(checkRecipeImports(kit), []);
 });

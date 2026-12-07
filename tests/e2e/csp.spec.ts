@@ -4,10 +4,10 @@ import { jpeg, png, svg } from './files';
 import { layoutPages } from './inventory';
 
 /*
- * The demo's browser hardening headers and its enforced Content Security Policy
- * (demo/src/EventListener/SecurityHeadersListener.php). The fixtures fail every test on a policy violation, so the
+ * The test host's browser hardening headers and its enforced Content Security Policy
+ * (test-host/src/EventListener/SecurityHeadersListener.php). The fixtures fail every test on a policy violation, so the
  * whole suite runs the kit under this policy. Each page's headers, policy and nonced markup are a PHPUnit test
- * (demo/tests/Security/SecurityHeadersTest.php); these tests check what only a browser shows: fresh nonces per response,
+ * (test-host/tests/Security/SecurityHeadersTest.php); these tests check what only a browser shows: fresh nonces per response,
  * and what a blocked inline script or style would silently break (the theme before the first paint, Turbo's progress
  * bar, the Progress bars).
  */
@@ -108,7 +108,7 @@ test("the Dropzone markup is the kit's: no style attribute, never UX Dropzone's 
         const response = await page.request.get(path);
         expect(response.status()).toBe(200);
         const html = await response.text();
-        expect(html).toContain('data-controller="symfony--ux-dropzone--dropzone dropzone-assist"');
+        expect(html).toContain('data-controller="symfony--ux-dropzone--dropzone uxor-dropzone-assist"');
         expect(html, path).not.toContain('dropzone-container');
         expect(html, path).not.toMatch(/\sstyle=/);
     }
@@ -119,7 +119,7 @@ test("the Editor's markup has no style attribute, and the mounted editor adds no
         const response = await page.request.get(path);
         expect(response.status()).toBe(200);
         const html = await response.text();
-        expect(html, path).toContain('data-controller="editor"');
+        expect(html, path).toContain('data-controller="uxor-editor"');
         expect(html, path).not.toMatch(/\sstyle=/);
     }
     await gotoAndCheckPolicy(page, '/preview/editor/default?theme=light');

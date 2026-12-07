@@ -13,11 +13,11 @@ A multi-level navigation tree: links grouped in branches that open and close, at
     <nav aria-label="Documentation">
         <twig:SideNav label="Documentation" storageKey="side-nav-preview">
             <twig:SideNav:Item href="#overview">
-                <twig:block name="icon"><twig:ux:icon name="flowbite:chart-pie-outline" class="size-5" /></twig:block>
+                <twig:block name="icon"><twig:ux:icon name="lucide:chart-pie" class="size-5" /></twig:block>
                 Overview
             </twig:SideNav:Item>
             <twig:SideNav:Branch label="Guides">
-                <twig:block name="icon"><twig:ux:icon name="flowbite:file-code-outline" class="size-5" /></twig:block>
+                <twig:block name="icon"><twig:ux:icon name="lucide:file-code" class="size-5" /></twig:block>
                 <twig:SideNav:Item href="#installation">Installation</twig:SideNav:Item>
                 <twig:SideNav:Branch label="Forms">
                     <twig:SideNav:Item href="#fields" :active="true">Fields</twig:SideNav:Item>
@@ -25,7 +25,7 @@ A multi-level navigation tree: links grouped in branches that open and close, at
                 </twig:SideNav:Branch>
             </twig:SideNav:Branch>
             <twig:SideNav:Branch label="Reference">
-                <twig:block name="icon"><twig:ux:icon name="flowbite:list-outline" class="size-5" /></twig:block>
+                <twig:block name="icon"><twig:ux:icon name="lucide:list" class="size-5" /></twig:block>
                 <twig:SideNav:Item href="#components">Components</twig:SideNav:Item>
                 <twig:SideNav:Item href="#controllers">Controllers</twig:SideNav:Item>
             </twig:SideNav:Branch>
@@ -38,7 +38,7 @@ A multi-level navigation tree: links grouped in branches that open and close, at
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=side-nav#recipes). To install `side-nav` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). With the Composer dev package, `vendor/bin/uxor component side-nav --format=json` reads the bundled recipe manifest offline. <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=side-nav#recipes). To install `side-nav` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 ## Usage
 
@@ -48,11 +48,11 @@ Use your application’s route names for the `path()` calls and matching `route`
 <nav aria-label="Main">
     <twig:SideNav label="Main" storageKey="main-nav">
         <twig:SideNav:Item href="{{ path('app_dashboard') }}" route="app_dashboard">
-            <twig:block name="icon"><twig:ux:icon name="flowbite:chart-pie-outline" class="size-5" /></twig:block>
+            <twig:block name="icon"><twig:ux:icon name="lucide:chart-pie" class="size-5" /></twig:block>
             Dashboard
         </twig:SideNav:Item>
         <twig:SideNav:Branch label="Orders">
-            <twig:block name="icon"><twig:ux:icon name="flowbite:cart-outline" class="size-5" /></twig:block>
+            <twig:block name="icon"><twig:ux:icon name="lucide:shopping-cart" class="size-5" /></twig:block>
             <twig:SideNav:Item href="{{ path('app_orders') }}" route="app_orders">All orders</twig:SideNav:Item>
             <twig:SideNav:Branch label="Returns">
                 <twig:SideNav:Item href="{{ path('app_returns_open') }}" route="app_returns_open">Open</twig:SideNav:Item>
@@ -109,3 +109,7 @@ page, tree included; or render the same tree, with the same `storageKey`, in a
 
 Marking the current item is the `navigation` recipe's module (`assets/lib/uxor-navigation.js`), which
 `ux:install side-nav` installs with it.
+
+## API Reference
+
+::: api-reference

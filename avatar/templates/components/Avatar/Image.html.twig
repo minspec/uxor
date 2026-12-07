@@ -2,12 +2,10 @@
     ## string|null The image URL; a URL other than relative or http(s) renders no `src`.
     src = null
 -%}
-{#- the attributes given, in any case: no `on…` handler, `srcset` or `ping`; `href` and `formaction` through the link policy, `src` through the image policy -#}
-{%- set attributes = attributes.without(...attributes.all|keys).defaults(attributes.all|filter((value, name) => not ((name ~ '')|trim("\x00..\x20", 'left')|lower matches '/^(?:on|(?:srcset|ping)$)/'))|map((value, name) => (name ~ '')|trim("\x00..\x20", 'left')|lower not in ['href', 'formaction', 'src'] or value is null or value is same as(false) or value is same as(true) ? value : ((value ~ '')|replace({"\t": '', "\n": '', "\r": ''})|trim("\x00..\x20", 'left') matches ((name ~ '')|trim("\x00..\x20", 'left')|lower == 'src' ? '/^(?:https?:|(?![a-z][a-z0-9+.-]*:))/i' : '/^(?:(?:https?|mailto|tel):|(?![a-z][a-z0-9+.-]*:))/i') ? value ~ '' : ((name ~ '')|trim("\x00..\x20", 'left')|lower == 'src' ? null : '#')))) -%}
-{#- Read image URLs as browsers do. Unlike links, mailto and tel are not image sources. -#}
-{%- set _src = src is not null and (src ~ '')|replace({"\t": '', "\n": '', "\r": ''})|trim("\x00..\x20", 'left') matches '/^(?:https?:|(?![a-z][a-z0-9+.-]*:))/i' ? src ~ '' : null -%}
+{%- set attributes = attributes|uxor_safe_attributes -%}
+{%- set _src = src|uxor_safe_url('http', null) -%}
 <img
     data-avatar-image
     {%- if _src is not null %} src="{{ _src }}"{% endif %}
-    {{ attributes.defaults({class: 'hidden rounded-[inherit] aspect-square size-full object-cover'|tailwind_classes, alt: '', 'data-controller': 'avatar', 'data-action': 'load->avatar#show error->avatar#hide'}) }}
+    {{ attributes.defaults({class: 'hidden rounded-[inherit] aspect-square size-full object-cover'|tailwind_classes, alt: '', 'data-controller': 'uxor-avatar', 'data-action': 'load->uxor-avatar#show error->uxor-avatar#hide'}) }}
 />

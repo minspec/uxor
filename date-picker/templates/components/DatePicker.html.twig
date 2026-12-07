@@ -16,8 +16,7 @@
     ## 'bottom'|'top'|'left'|'right'|'bottom-start'|'bottom-end'|'top-start'|'top-end'|'left-start'|'left-end'|'right-start'|'right-end' Where the calendar opens.
     placement = 'bottom-start'
 -%}
-{#- the attributes given, in any case: no `on…` handler, `srcset` or `ping`; `href` and `formaction` through the link policy, `src` through the image policy -#}
-{%- set attributes = attributes.without(...attributes.all|keys).defaults(attributes.all|filter((value, name) => not ((name ~ '')|trim("\x00..\x20", 'left')|lower matches '/^(?:on|(?:srcset|ping)$)/'))|map((value, name) => (name ~ '')|trim("\x00..\x20", 'left')|lower not in ['href', 'formaction', 'src'] or value is null or value is same as(false) or value is same as(true) ? value : ((value ~ '')|replace({"\t": '', "\n": '', "\r": ''})|trim("\x00..\x20", 'left') matches ((name ~ '')|trim("\x00..\x20", 'left')|lower == 'src' ? '/^(?:https?:|(?![a-z][a-z0-9+.-]*:))/i' : '/^(?:(?:https?|mailto|tel):|(?![a-z][a-z0-9+.-]*:))/i') ? value ~ '' : ((name ~ '')|trim("\x00..\x20", 'left')|lower == 'src' ? null : '#')))) -%}
+{%- set attributes = attributes|uxor_safe_attributes -%}
 {%- set _isDate = '/^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$/' -%}
 {%- set _locale = locale ?? app.request.locale|default(null) -%}
 {%- set _selected = null == selected ? [] : ((selected is iterable ? selected : [selected])|filter(value => value is not null and value matches _isDate and value|date('Y-m-d') == value)) -%}
@@ -29,16 +28,16 @@
 <div
     data-state="{{ open ? 'open' : 'closed' }}"
     data-empty="{{ _selected is empty ? 'true' : 'false' }}"
-    data-popover-open-value="{{ open ? 'true' : 'false' }}"
-    data-popover-placement-value="{{ placement }}"
-    data-date-picker-locale-value="{{ _locale }}"
-    data-date-picker-date-style-value="{{ dateStyle }}"
-    data-date-picker-separator-value="{{ separator }}"
-    data-date-picker-close-on-select-value="{{ closeOnSelect ? 'true' : 'false' }}"
+    data-uxor-popover-open-value="{{ open ? 'true' : 'false' }}"
+    data-uxor-popover-placement-value="{{ placement }}"
+    data-uxor-date-picker-locale-value="{{ _locale }}"
+    data-uxor-date-picker-date-style-value="{{ dateStyle }}"
+    data-uxor-date-picker-separator-value="{{ separator }}"
+    data-uxor-date-picker-close-on-select-value="{{ closeOnSelect ? 'true' : 'false' }}"
     {{ attributes.defaults({
         class: 'relative inline-block'|tailwind_classes,
-        'data-controller': 'popover date-picker',
-        'data-action': 'popover:open@window->popover#closeIfGrouped keydown.esc->popover#escape focusout->popover#closeOnFocusOut turbo:before-cache@document->popover#closeSilently calendar:select->date-picker#select popover:focus->date-picker#focusDay',
+        'data-controller': 'uxor-popover uxor-date-picker',
+        'data-action': 'uxor-popover:open@window->uxor-popover#closeIfGrouped keydown.esc->uxor-popover#escape focusout->uxor-popover#closeOnFocusOut turbo:before-cache@document->uxor-popover#closeSilently uxor-calendar:select->uxor-date-picker#select uxor-popover:focus->uxor-date-picker#focusDay',
     }) }}
 >
     {##- A `DatePicker:Trigger` (or a `DatePicker:Input` beside one) and a `DatePicker:Content` holding a `Calendar`. -#}

@@ -8,7 +8,14 @@
         "templates/": "templates/"
     },
     "dependencies": {
-        "recipe": ["form-theme", "popover", "button", "input", "label"],
+        "recipe": [
+            "attributes",
+            "form-theme",
+            "popover",
+            "button",
+            "input",
+            "label"
+        ],
         "composer": [
             "symfony/form",
             "symfony/html-sanitizer",

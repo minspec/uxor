@@ -11,7 +11,7 @@ import { previewUrl } from './inventory';
 /** Opens a preview and waits for its editors to mount (the controller is lazy: Tiptap loads after the page). */
 async function open(page: Page, id: string) {
     await page.goto(previewUrl('editor', id));
-    await expect(page.locator('[data-editor-target="preview"]')).toHaveCount(0);
+    await expect(page.locator('[data-uxor-editor-target="preview"]')).toHaveCount(0);
 }
 const value = (page: Page, name: string) => page.locator(`textarea[name="${name}"]`).inputValue();
 
@@ -37,10 +37,10 @@ test('the editor replaces the server-rendered content, named by its label, with 
     await expect(editor).toHaveAttribute('contenteditable', 'true');
     await expect(editor).toHaveAttribute('aria-multiline', 'true');
     await expect(editor.locator('strong')).toHaveText('spring collection');
-    await expect(page.locator('[data-editor-target="preview"]')).toHaveCount(0);
+    await expect(page.locator('[data-uxor-editor-target="preview"]')).toHaveCount(0);
     // Tiptap's own CSS (a <style> with ProseMirror's rules) is never injected
     expect(await page.locator('style').evaluateAll((styles) => styles.filter((style) => style.textContent!.includes('ProseMirror')).length)).toBe(0);
-    await expect(page.locator('[data-editor-target="counter"]')).toHaveText(/^\d+ \/ 20000 characters$/);
+    await expect(page.locator('[data-uxor-editor-target="counter"]')).toHaveText(/^\d+ \/ 20000 characters$/);
 });
 
 test('the toolbar is one tab stop with arrow keys, and its buttons say what applies to the selection', async ({ page }) => {
@@ -149,7 +149,7 @@ test('pasted HTML keeps only the preset: no style, class, image, script or event
 test('the counter turns red past maxChars; an empty editor stores nothing', async ({ page }) => {
     await open(page, 'placeholder-and-help');
     const editor = page.getByRole('textbox', { name: 'Your message' });
-    const counter = page.locator('[data-editor-target="counter"]');
+    const counter = page.locator('[data-uxor-editor-target="counter"]');
     await expect(counter).toHaveText('0 / 500 characters');
     await editor.click();
     await page.keyboard.insertText('x'.repeat(501));

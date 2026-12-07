@@ -8,27 +8,19 @@
 // what ux:install reads). The root manifest.json is the kit's, not a recipe's, and is not read here.
 //
 //   node tools/readme-versions.mjs
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
+import { REPO_ROOT as root, listRecipes } from './lib/kit.mjs';
+import { scanMarkdown } from './lib/markdown.mjs';
 
 /** The README's lines outside fenced code blocks (``` or ~~~), with their line numbers: what renders as the README */
 export function unfenced(readme) {
     const kept = [];
-    let fence = null;
-    readme.split('\n').forEach((text, i) => {
-        const marker = text.match(/^\s*(`{3,}|~{3,})/);
-        if (marker) {
-            if (fence === null) {
-                fence = marker[1];
-            } else if (text.trim().startsWith(fence)) {
-                fence = null;
-            }
-            return;
-        }
-        if (fence === null) {
-            kept.push({ line: i + 1, text });
-        }
+    scanMarkdown(readme, {
+        onProseLine(text, line) {
+            kept.push({ line, text });
+        },
     });
     return kept;
 }
@@ -54,11 +46,7 @@ export function checkReadme(recipe, readme) {
 }
 
 function main() {
-    const root = fileURLToPath(new URL('..', import.meta.url));
-    const recipes = readdirSync(root, { withFileTypes: true })
-        .filter((entry) => entry.isDirectory() && existsSync(join(root, entry.name, 'manifest.json')))
-        .map((entry) => entry.name)
-        .sort();
+    const recipes = listRecipes(root);
     const problems = [];
     for (const recipe of recipes) {
         const readmePath = join(root, recipe, 'README.md');

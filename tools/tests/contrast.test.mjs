@@ -7,7 +7,7 @@ import { checkContrast } from '../contrast/check.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const require = createRequire(import.meta.url);
-const kitCss = () => readFileSync(`${root}kit.css`, 'utf8');
+const kitCss = () => readFileSync(`${root}theme/assets/styles/uxor.css`, 'utf8');
 
 // Tailwind CSS v4 OKLCH palette subset used when tools-cases runs before `npm ci`.
 const fallbackPalette = {
@@ -75,7 +75,7 @@ function testPalette() {
     }
 }
 
-test('kit.css passes every WCAG contrast pair in light and dark modes', () => {
+test('theme/assets/styles/uxor.css passes every WCAG contrast pair in light and dark modes', () => {
     const { failures, results } = checkContrast(kitCss(), undefined, {}, testPalette());
     assert.equal(failures, 0, results.filter((r) => !r.ok).map((r) => `${r.theme} ${r.pair.fg}/${r.pair.bg}=${r.value.toFixed(2)}`).join('\n'));
     assert.ok(results.length > 0);

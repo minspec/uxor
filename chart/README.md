@@ -18,12 +18,12 @@ Charts drawn with Symfony UX Chart.js in the theme's colors, light and dark, eac
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=chart#recipes). To install `chart` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). With the Composer dev package, `vendor/bin/uxor component chart --format=json` reads the bundled recipe manifest offline. <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=chart#recipes). To install `chart` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 Run the `composer require` command `ux:install` prints: Symfony Flex registers UX Chart.js and its Stimulus controller,
 and adds `chart.js` to the import map. If `importmap.php` has no `chart.js` entry afterwards, run
 `php bin/console importmap:require chart.js`. There is no stylesheet: the colors are the theme's `chart-1` to
-`chart-6` and `chart-other` roles (reinstall the `theme` recipe if your `uxor.css` has no `--color-chart-1`).
+`chart-6` and `chart-other` roles.
 
 ## Usage
 
@@ -71,7 +71,7 @@ $chart = $chartBuilder->createChart(Chart::TYPE_LINE)
 <twig:Chart :chart="chart" title="Visits this week" />
 ```
 
-`render_chart(chart, {'data-controller': 'chart'})` themes a chart drawn with UX Chart.js's own function, without the
+`render_chart(chart, {'data-controller': 'uxor-chart'})` themes a chart drawn with UX Chart.js's own function, without the
 title, description and table.
 
 ### A color of your own
@@ -186,3 +186,7 @@ For this example, install the [card](../card/README.md) recipe.
 `type`, `size` and `table` fall back to their defaults for any other value. Labels and values are printed escaped in
 the table, and the chart's data reaches the canvas as JSON in an attribute: Chart.js callbacks cannot come from the
 server.
+
+## API Reference
+
+::: api-reference

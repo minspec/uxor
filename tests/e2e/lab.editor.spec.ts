@@ -10,7 +10,7 @@ import { back, reloadFrames, visit, visitAndBack } from './transitions';
  */
 
 const editors = (page: Page) => page.locator('.ProseMirror');
-const mounted = (page: Page) => expect(page.locator('[data-editor-target="preview"]')).toHaveCount(0);
+const mounted = (page: Page) => expect(page.locator('[data-uxor-editor-target="preview"]')).toHaveCount(0);
 
 test('a form posts sanitized HTML through Turbo, or answers 422 with the field errors', async ({ page, allowHttpError }) => {
     allowHttpError(/\/lab\/editor-turbo$/, 422);
@@ -28,15 +28,15 @@ test('a form posts sanitized HTML through Turbo, or answers 422 with the field e
     await expect(page.getByRole('textbox', { name: 'Body' })).toHaveAccessibleDescription(/This text is too long: it holds more than 200 characters\.$/);
     // the content comes back as typed, to be shortened
     await mounted(page);
-    expect(await page.locator('textarea[name="editor_demo[body]"]').inputValue()).toBe(`<p>${'x'.repeat(201)}</p>`);
+    expect(await page.locator('textarea[name="editor_fixture[body]"]').inputValue()).toBe(`<p>${'x'.repeat(201)}</p>`);
 
     await page.getByRole('textbox', { name: 'Body' }).click();
     await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.type('Big news');
     // a hostile body posted as it is, without the editor: the server sanitizes it
-    await page.locator('textarea[name="editor_demo[body]"]').evaluate((textarea: HTMLTextAreaElement) => {
+    await page.locator('textarea[name="editor_fixture[body]"]').evaluate((textarea: HTMLTextAreaElement) => {
         textarea.value = '<p onclick="x()" style="color:red">Big <b>news</b> <a href="javascript:alert(1)">bad</a> <a href="/pricing" target="_blank">ok</a></p><script>x()</script><img src=x onerror=x()>';
-        textarea.closest('[data-controller~="editor"]')!.removeAttribute('data-controller');
+        textarea.closest('[data-controller~="uxor-editor"]')!.removeAttribute('data-controller');
     });
     await page.getByRole('button', { name: 'Publish' }).click();
     await expect(page.getByTestId('saved-html')).toHaveText('<p>Big news <a rel="noopener noreferrer nofollow">bad</a> <a href="/pricing" rel="noopener noreferrer nofollow">ok</a></p>');
@@ -65,7 +65,7 @@ test('after a visit and Back, the content and selection come back in one editor'
     await expect(restored).toHaveText('Hello world');
     await restored.focus();
     await page.keyboard.type('there');
-    expect(await page.locator('textarea[name="editor_demo[body]"]').inputValue()).toBe('<p>Hello there</p>');
+    expect(await page.locator('textarea[name="editor_fixture[body]"]').inputValue()).toBe('<p>Hello there</p>');
 });
 
 test('repeated visits leave one editor per field', async ({ page }) => {
@@ -78,7 +78,7 @@ test('repeated visits leave one editor per field', async ({ page }) => {
         await mounted(page);
         await expect(editors(page)).toHaveCount(3);
     }
-    await expect(page.locator('[data-controller~="editor"]')).toHaveCount(3);
+    await expect(page.locator('[data-controller~="uxor-editor"]')).toHaveCount(3);
 });
 
 test('a Turbo Frame reloaded three times gives a fresh editor each time', async ({ page }) => {
@@ -151,7 +151,7 @@ test('a frame visit promoted to history leaves the editor beside the frame worki
     await page.getByRole('textbox', { name: 'Body' }).click();
     await page.keyboard.press('ControlOrMeta+End');
     await page.keyboard.type(' and after');
-    expect(await page.locator('textarea[name="editor_demo[body]"]').inputValue()).toBe('<p>Before the step and after</p>');
+    expect(await page.locator('textarea[name="editor_fixture[body]"]').inputValue()).toBe('<p>Before the step and after</p>');
 
     await back(page, { step: 0 });
     await mounted(page);
@@ -161,5 +161,5 @@ test('a frame visit promoted to history leaves the editor beside the frame worki
     await page.getByRole('textbox', { name: 'Body' }).click();
     await page.keyboard.press('ControlOrMeta+End');
     await page.keyboard.type(', again');
-    expect(await page.locator('textarea[name="editor_demo[body]"]').inputValue()).toBe('<p>Before the step, again</p>');
+    expect(await page.locator('textarea[name="editor_fixture[body]"]').inputValue()).toBe('<p>Before the step, again</p>');
 });

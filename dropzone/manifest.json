@@ -8,7 +8,11 @@
         "templates/": "templates/"
     },
     "dependencies": {
-        "recipe": ["form-theme", "turbo"],
+        "recipe": [
+            "attributes",
+            "form-theme",
+            "turbo"
+        ],
         "composer": [
             "symfony/ux-dropzone:^3.8",
             "symfony/ux-icons",

@@ -6,12 +6,12 @@ import { test, expect } from './fixtures';
 
 /*
  * The props that shape markup, given hostile values: `bin/console app:hostile-props`
- * (demo/src/Command/HostilePropsCommand.php) renders the components through the demo's Twig, and the browser
+ * (test-host/src/Command/HostilePropsCommand.php) renders the components through the test host's Twig, and the browser
  * parses each rendering. No value may add an element or an event handler, `as` renders only the tags a component
  * accepts, a link prop keeps a relative, http(s), mailto or tel URL, any other rendering `#`, and no component renders
  * an attribute named `on…` (docs/GUIDE.md, Security).
  * The server-only rules behind the Editor and the MarkdownEditor (what EditorHtmlPolicy and MarkdownRenderer return)
- * are PHPUnit tests: demo/tests/Editor/EditorHtmlPolicyTest.php, demo/tests/MarkdownEditor/MarkdownRendererTest.php.
+ * are PHPUnit tests: test-host/tests/Editor/EditorHtmlPolicyTest.php, test-host/tests/MarkdownEditor/MarkdownRendererTest.php.
  */
 type TagCase = { component: string; input: string; expected: string; html: string };
 type UrlCase = { component: string; prop: string; link: string; input: string; text: string; hostile: boolean; html: string };
@@ -35,7 +35,7 @@ const root = fileURLToPath(new URL('../..', import.meta.url));
 // the command renders every component under several hostile sets: well past PHP's default 128M
 const cases: Cases = JSON.parse(
     execFileSync(process.env.PHP_BINARY ?? 'php', ['-d', 'memory_limit=512M', 'bin/console', 'app:hostile-props'], {
-        cwd: join(root, 'demo'),
+        cwd: join(root, 'test-host'),
         encoding: 'utf8',
         maxBuffer: 64 * 1024 * 1024,
     }),
@@ -422,10 +422,10 @@ test('the Calendar drops dates, modifier names and input attribute names it cann
     const found = await parse(page, cases.calendar.html);
     const root = page.getByTestId('root');
     // the one real date is kept, as the selection, the hidden input and a disabled day
-    await expect(root).toHaveAttribute('data-calendar-selected-value', '["2026-03-12"]');
-    await expect(root).toHaveAttribute('data-calendar-disabled-value', '["2026-03-12"]');
-    await expect(root).toHaveAttribute('data-calendar-min-date-value', '');
-    const input = page.locator('input[data-calendar-target="input"]');
+    await expect(root).toHaveAttribute('data-uxor-calendar-selected-value', '["2026-03-12"]');
+    await expect(root).toHaveAttribute('data-uxor-calendar-disabled-value', '["2026-03-12"]');
+    await expect(root).toHaveAttribute('data-uxor-calendar-min-date-value', '');
+    const input = page.locator('input[data-uxor-calendar-target="input"]');
     await expect(input).toHaveCount(1);
     expect(await input.evaluate((node) => Object.fromEntries(node.getAttributeNames().map((name) => [name, node.getAttribute(name)])))).toMatchObject({
         type: 'hidden',

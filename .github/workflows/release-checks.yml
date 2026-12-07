@@ -1,32 +1,22 @@
 name: Release checks
 
-# Tier 3 of docs/PLAN-test-tiers.md (docs/TESTING.md, *Release checks*): the heavier behavior and performance tests a
-# release needs, in CI's setup (the demo's FrankenPHP container, Chromium in the pinned Playwright image), Chromium only:
-# the Playwright projects `release`, `release-dark` and `release-harsh` (the timings, a long session, fuzzing, the
-# overlay and editor specs in the dark theme, the heavy recipes under harsh conditions) and the PHPUnit property tests
-# with a random seed and more runs. Those projects exist only with RELEASE_CHECKS set, so CI (ci.yml) never runs them.
+# Tier 3 release checks (docs/TESTING.md, *Release checks*): the full release verification suite that
+# proves a release has not broken UXor — always run fresh against the tested commit with no artifact-marker reuse,
+# no prior-run pass borrowing, and no doc-only skipping:
+# - Release suite (`release`, `dark`, `harsh` in Chromium) + randomized PHPUnit property tests
+# - Cross-browser verification (`firefox` and `webkit` behavior suites, on every pull request into main)
+# - Production image (`frankenphp_prod` build and live smoke checks)
+# - Release plan dry-run (`tools/release-plan.sh --dry-run --expect`) and companion readiness (`tools/check-companions.mjs --live`)
 #
-# - On the release pull request (dev to main): main's ruleset requires this check from 0.2.0 (decision 4 of the plan;
-#   its timings report and fail nothing until their tolerances are set, step 8).
-# - Once a day on dev, when dev changed since the last successful daily run: it first compares dev's head with the
-#   commit that run tested (GitHub API) and stops in seconds when nothing was merged. A failure opens one issue labeled
-#   `release-checks`, or comments on the open one, instead of failing anyone's pull request after the fact; a green run
-#   closes it. GitHub runs the schedule on the default branch, main: that run only starts the daily run on dev (the
-#   Start on dev job: a workflow_dispatch with `daily`), so the daily run is dev's, with dev's copy of this file, and
-#   a failure shows on dev, never main.
+# - On a pull request into main (every release PR): main's ruleset requires this check (`Release checks`).
+# - Once a day on dev (`Start on dev` dispatches `workflow_dispatch` with `daily=true` so failures show on dev, not main):
+#   a failure opens or comments on one issue labeled `release-checks`; a pass closes it.
 # - By hand (Actions › Release checks › Run workflow), on the branch it is started from; with `record`, it also uploads
-#   the run's timings as a new tests/perf/baseline.json (artifact release-baseline), which changes only through a pull
-#   request that shows the old and new numbers.
-#
-# Report only for the timings: each metric is printed against tests/perf/baseline.json in the job summary and never
-# fails the run, until the tolerances are set (the plan's step 8). A behavior test that fails fails the run, as in CI;
-# Jev diagnoses each failed attempt, as in CI. Actions are pinned by commit; Dependabot proposes their updates
-# (.github/dependabot.yml).
+#   the run's timings as a new tests/perf/baseline.json (artifact release-baseline).
 on:
     pull_request:
         branches: [main]
         types: [opened, synchronize, reopened, ready_for_review]
-        # ready_for_review too: marking the release pull request ready checks its Firefox and WebKit pass (What to check)
     schedule:
         - cron: '43 2 * * *' # daily, 02:43 UTC, on dev
     workflow_dispatch:
@@ -36,7 +26,7 @@ on:
                 type: boolean
                 default: false
             daily:
-                description: 'The daily run (what the schedule starts): on dev only, skipped when the checks already passed on its head'
+                description: 'The daily run (what the schedule starts): runs fresh on dev'
                 type: boolean
                 default: false
 
@@ -63,11 +53,8 @@ jobs:
                   REPO: ${{ github.repository }}
               run: gh workflow run release-checks.yml --repo "$REPO" --ref dev -f daily=true
 
-    # What to check: dev's head for the daily run, unless the release checks already passed on that commit (an unexpired
-    # release-checks-passed-v2-<sha> artifact, which a passing daily run uploads); the pull request's or the branch's own commit
-    # otherwise. A pull request skips the suite when it passed on an earlier head of a pull request in this repository,
-    # merged with the same base (its release-checks-pr-passed-v1-<base>-<head> marker), and every path changed since is
-    # one the suite never reads (the allowlist below), such as CHANGELOG.md and package-only development files.
+    # Validate the release plan and companion readiness on pull requests, and freeze the target revision.
+    # Release checks never skip via artifact markers or doc-only filters.
     changed:
         name: What to check
         if: github.event_name != 'schedule'
@@ -75,16 +62,10 @@ jobs:
         timeout-minutes: 5
         permissions:
             contents: read
-            actions: read # the release-checks-passed-v2-<sha> and release-checks-pr-passed-v1-<base>-<head> artifacts, CI's lane markers
         outputs:
-            run: ${{ steps.compare.outputs.run }}
-            ref: ${{ steps.compare.outputs.ref }}
-            target_ref: ${{ steps.compare.outputs.target_ref }}
-            engines: ${{ steps.engines.outputs.engines }}
+            ref: ${{ steps.resolve.outputs.ref }}
+            target_ref: ${{ steps.resolve.outputs.target_ref }}
         steps:
-            # the history to compare a pull request's head with the head of its last pass, and the merge commit's copy of
-            # tools/ci/lane-evidence.mjs, which the engines step below runs (read-only token): the pull request's own
-            # workflow and tools decide its gate, as this workflow file always did
             - if: github.event_name == 'pull_request'
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -105,169 +86,34 @@ jobs:
                       *) tools/release-plan.sh --dry-run --ref "$GITHUB_SHA" ;;
                   esac
 
-            - id: compare
-              env:
-                  # daily: the run the schedule starts on dev (a workflow_dispatch with `daily`, on dev only)
-                  EVENT: ${{ github.event_name == 'workflow_dispatch' && inputs.daily && github.ref == 'refs/heads/dev' && 'daily' || github.event_name }}
-                  GH_TOKEN: ${{ github.token }}
-                  REPO: ${{ github.repository }}
-                  WORKFLOW_SHA: ${{ github.workflow_sha }}
-              run: |
-                  if [ "$EVENT" = pull_request ]; then
-                      run=true
-                      # The merge commit under test: its first parent is the base, its second the pull request's head
-                      read -r base head extra <<< "$(git cat-file -p "$GITHUB_SHA" 2>/dev/null | sed -n 's/^parent //p' | tr '\n' ' ')" || true
-                      # The newest successful pull request run of this repository that passed the suite on the same
-                      # base: its pass marker (release-checks-pr-passed-v1-<base>-<head>, below) names the parents of
-                      # the merge commit it tested
-                      runs=$(gh api "repos/$REPO/actions/workflows/release-checks.yml/runs?event=pull_request&status=success&per_page=20" \
-                          --jq '.workflow_runs[] | select(.head_repository.full_name == "'"$REPO"'") | .id' || true)
-                      for id in $runs; do
-                          [ -n "$base" ] && [ -n "$head" ] && [ -z "$extra" ] || break
-                          producer=$(gh api "repos/$REPO/actions/runs/$id" \
-                              --jq 'select(.path == ".github/workflows/release-checks.yml" and .event == "pull_request" and .conclusion == "success" and .repository.full_name == env.REPO and .head_repository.full_name == env.REPO) | .head_sha' 2>/dev/null) || continue
-                          [[ "$producer" =~ ^[0-9a-f]{40}$ ]] || continue
-                          candidate=$(gh api "repos/$REPO/actions/runs/$id/artifacts?per_page=100" \
-                              --jq '[.artifacts[] | select(.expired | not) | select(.name | startswith("release-checks-pr-passed-v1-'"$base"'-")) | select((now - (.created_at | fromdateiso8601)) | . >= 0 and . <= 1209600)] | first // empty | [.id, .name] | join(" ")' 2>/dev/null) || continue
-                          read -r artifact marker unexpected <<< "$candidate"
-                          [[ "$artifact" =~ ^[0-9]+$ ]] && [ -z "$unexpected" ] || continue
-                          # Names are claims, not proof. Read only a bounded commit file from the ZIP, without
-                          # extracting it; then ask GitHub for that immutable merge commit's parents. Actions' REST
-                          # head_sha is the PR head (not its synthetic merge), so its second parent must be producer.
-                          recorded=$(gh api "repos/$REPO/actions/artifacts/$artifact/zip" 2>/dev/null | python3 -c '
-                  import io, re, sys, zipfile
-                  raw = sys.stdin.buffer.read(65537)
-                  if len(raw) > 65536: sys.exit(1)
-                  with zipfile.ZipFile(io.BytesIO(raw)) as archive:
-                      entries = archive.infolist()
-                      if len(entries) != 1 or entries[0].filename != "commit" or entries[0].file_size not in (40, 41): sys.exit(1)
-                      data = archive.read(entries[0])
-                  if not re.fullmatch(rb"[0-9a-f]{40}\n?", data): sys.exit(1)
-                  print(data.decode("ascii").strip())
-                  ' 2>/dev/null) || continue
-                          merge=$(RECORDED_MERGE="$recorded" gh api "repos/$REPO/git/commits/$recorded" \
-                              --jq 'select(.sha == env.RECORDED_MERGE and (.parents | length) == 2) | [.parents[0].sha, .parents[1].sha, .tree.sha] | join(" ")' 2>/dev/null) || continue
-                          read -r proved_base sha prior_tree unexpected <<< "$merge"
-                          [ -z "$unexpected" ] && [ "$proved_base" = "$base" ] && [ "$sha" = "$producer" ] || continue
-                          [ "$marker" = "release-checks-pr-passed-v1-$proved_base-$sha" ] || continue
-                          [[ "$prior_tree" =~ ^[0-9a-f]{40}$ ]] || continue
-                          # The producer actually tested the recorded merge's tree. Requiring its head to have
-                          # that tree guarantees this object belongs to the available history.
-                          previous_head_tree=$(git rev-parse --verify "$sha^{tree}" 2>/dev/null) || continue
-                          [ "$prior_tree" = "$previous_head_tree" ] || continue
-                          current_tree=$(git rev-parse --verify "$GITHUB_SHA^{tree}") || break
-                          other=$(node tools/ci/release-runtime.mjs changed "$prior_tree" "$current_tree") || break
-                          if [ -z "$other" ]; then
-                              run=false
-                              echo "Run $id passed the release suite on $sha against $base. The release runtime inputs are unchanged on $head."
-                              echo "Reused release suite from [run $id](https://github.com/$REPO/actions/runs/$id) on $sha against the same base ($base)." >> "$GITHUB_STEP_SUMMARY"
-                          else
-                              echo "Changed since $sha (run $id), read by the suite:"
-                              echo "$other"
-                          fi
-                          break
-                      done
-                      printf 'run=%s\nref=%s\ntarget_ref=%s\n' "$run" "$GITHUB_SHA" "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
-                      exit 0
-                  fi
-                  if [ "$EVENT" != daily ]; then
-                      printf 'run=true\nref=%s\ntarget_ref=%s\n' "$GITHUB_SHA" "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
-                      exit 0
-                  fi
-                  # the daily run tests the dev commit it was started on, which the checkout below checks out
-                  head=$GITHUB_SHA
-                  # Only a successful daily run on dev using this workflow revision counts. Other manual runs, and
-                  # old-format markers, cannot hide a broken daily entry point.
-                  passed=0
-                  ids=$(gh api "repos/$REPO/actions/artifacts?name=release-checks-passed-v2-$head&per_page=100" \
-                      --jq '.artifacts[] | select(.expired | not) | select(.workflow_run.head_repository_id == .workflow_run.repository_id) | .workflow_run.id')
-                  for id in $ids; do
-                      if [ -n "$(gh api "repos/$REPO/actions/runs/$id" --jq 'select(.path == ".github/workflows/release-checks.yml" and .event == "workflow_dispatch" and .head_branch == "dev" and .head_sha == "'"$WORKFLOW_SHA"'" and .conclusion == "success") | .id')" ]; then
-                          passed=1
-                          echo "run $id passed the release checks on $head"
-                          break
-                      fi
-                  done
-                  echo "dev is at $head; a trusted pass on it: $passed"
-                  if [ "$passed" = 1 ]; then
-                      echo "run=false" >> "$GITHUB_OUTPUT"
-                      echo "Nothing was merged into dev since the release checks last passed on it: none today" >> "$GITHUB_STEP_SUMMARY"
-                  else
-                      echo "run=true" >> "$GITHUB_OUTPUT"
-                  fi
-                  echo "ref=$head" >> "$GITHUB_OUTPUT"
-                  echo "target_ref=dev" >> "$GITHUB_OUTPUT"
-
-            # The release needs a Firefox and WebKit pass on its head: CI defers them on pushes (ENGINES_ON in ci.yml,
-            # docs/TESTING.md, *Browsers*), so this check requires their evidence, a pass marker of CI's engines lane for
-            # the head's inputs (tools/ci/lane-evidence.mjs require). With none, Start the engines dispatches CI on the
-            # release branch and the verdict waits for verified evidence. The merge must test the head's tree:
-            # main changes only by a release, so it does; a merge with another tree is refused rather than judged by the head.
-            - name: A Firefox and WebKit pass for the head
-              id: engines
+            - name: Verify advertised companion package readiness
+              id: companion-readiness
               if: github.event_name == 'pull_request'
               env:
                   GH_TOKEN: ${{ github.token }}
-                  REPO: ${{ github.repository }}
-                  PR_HEAD: ${{ github.event.pull_request.head.sha }}
-              # engines=pass, missing: … or tree: … (a merge that tests another tree than its head: nothing is started for it)
-              run: node tools/ci/lane-evidence.mjs require --lane engines --repo "$REPO" --merge "$GITHUB_SHA" --head "$PR_HEAD" --github-output "$GITHUB_OUTPUT"
+              run: node tools/check-companions.mjs --live
 
-    # Starts Firefox and WebKit on the pull request's head branch when its head has no pass of theirs (What to check). A job of
-    # its own, with no checkout: the token that may start a workflow never runs the pull request's code.
-    start-engines:
-        name: Start the engines
-        needs: changed
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && needs.changed.result == 'success' && startsWith(needs.changed.outputs.engines, 'missing')
-        runs-on: ubuntu-24.04
-        timeout-minutes: 5
-        permissions:
-            actions: write # start ci.yml on the pull request's head branch
-            contents: read # confirm the branch still points to the event's head
-        outputs:
-            started: ${{ steps.start.outputs.started }}
-            run-id: ${{ steps.start.outputs.run-id }}
-            since: ${{ steps.start.outputs.since }}
-        steps:
-            # An engines-only run on the pull request's head branch (ci.yml's engines_only: its own concurrency group, so it
-            # never cancels a push run, and Firefox and WebKit only), unless one for this head is already queued or running
-            - id: start
+            - name: Freeze target revision
+              id: resolve
               env:
-                  GH_TOKEN: ${{ github.token }}
-                  REPO: ${{ github.repository }}
-                  BRANCH: ${{ github.head_ref }}
-                  HEAD: ${{ github.event.pull_request.head.sha }}
+                  EVENT: ${{ github.event_name == 'workflow_dispatch' && inputs.daily && github.ref == 'refs/heads/dev' && 'daily' || github.event_name }}
               run: |
-                  branch_query=$(jq -nr --arg branch "$BRANCH" '$branch | @uri')
-                  running=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?branch=$branch_query&event=workflow_dispatch&head_sha=$HEAD&per_page=20" \
-                      --jq '[.workflow_runs[] | select(.display_title == "CI: Firefox and WebKit only" and .status != "completed") | .id] | first // empty')
-                  if [ -n "$running" ]; then
-                      echo "A Firefox and WebKit run for $HEAD is already queued or running"
-                      echo "started=running" >> "$GITHUB_OUTPUT"
-                      echo "run-id=$running" >> "$GITHUB_OUTPUT"
-                      exit 0
+                  target_ref=$GITHUB_REF_NAME
+                  if [ "$EVENT" = daily ]; then
+                      target_ref=dev
                   fi
-                  tip=$(gh api "repos/$REPO/git/ref/heads/$branch_query" --jq '.object.sha')
-                  if [ "$tip" != "$HEAD" ]; then
-                      echo "::error::The release branch moved from $HEAD before Firefox and WebKit could be dispatched"
-                      exit 1
-                  fi
-                  since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-                  gh workflow run ci.yml --repo "$REPO" --ref "$BRANCH" -f engines_only=true
-                  echo "started=dispatched" >> "$GITHUB_OUTPUT"
-                  echo "since=$since" >> "$GITHUB_OUTPUT"
+                  printf 'ref=%s\ntarget_ref=%s\n' "$GITHUB_SHA" "$target_ref" >> "$GITHUB_OUTPUT"
 
     checks:
         name: Release suite (${{ matrix.lane }})
         needs: changed
-        if: needs.changed.outputs.run == 'true'
         runs-on: ubuntu-24.04
-        # Each lane keeps its own demo and browser; measurements never share a runner with other tests.
+        # Each lane keeps its own test host and browser; measurements never share a runner with other tests.
         strategy:
             fail-fast: false
             matrix:
                 lane: [release, dark, harsh]
-        timeout-minutes: 48
+        timeout-minutes: 45
         defaults:
             run:
                 working-directory: release-checks-target
@@ -275,10 +121,9 @@ jobs:
             RELEASE_LANE: ${{ matrix.lane }}
             RELEASE_RUNNER: ../tools/ci/release-checks.mjs
             RELEASE_TOOLS: ../tools/ci
-            XDEBUG_MODE: 'off' # the demo starts with it off by default (compose.override.yaml); set here so CI does not depend on that default, and the tests do not use it
+            XDEBUG_MODE: 'off' # the test host starts with it off by default (compose.override.yaml); set here so CI does not depend on that default, and the tests do not use it
         steps:
             # Orchestration is pinned to the workflow; implementation/configuration live in their own checkout.
-            # Local actions remain at their normal path, including when the target is the older main revision.
             - id: control
               name: Check out the workflow tools
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -287,8 +132,6 @@ jobs:
                   ref: ${{ github.workflow_sha }}
                   sparse-checkout: |
                       tools/ci
-                      .github/actions/jev-diagnosis
-                      .github/workflows/release-checks.yml
                   sparse-checkout-cone-mode: false
 
             - id: checkout
@@ -296,9 +139,6 @@ jobs:
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   persist-credentials: false
-                  # Every event executes its immutable event revision: the daily run, the dev commit it was started on.
-                  # Resolver output is a comparison, not checkout authority: a resolved target that differs fails
-                  # provenance before any target code runs.
                   ref: ${{ github.sha }}
                   path: release-checks-target
 
@@ -319,11 +159,11 @@ jobs:
             # no npm cache: a run by hand, the daily one included, must not save a cache from the branch it was started
             # on that other branches' runs would read (as monthly.yml)
             - id: node
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
               with:
                   node-version: 26
 
-            # The demo runs in Symfony Docker (demo/compose.yaml): FrankenPHP in worker mode, PHP 8.5
+            # The test host runs in Symfony Docker (test-host/compose.yaml): FrankenPHP in worker mode, PHP 8.5
             - id: buildx
               uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
@@ -337,7 +177,7 @@ jobs:
                   image="ghcr.io/${REPO,,}-cache"
                   echo "image=$image" >> "$GITHUB_OUTPUT"
 
-            - name: Build the demo image
+            - name: Build the test host image
               id: image
               uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
               env:
@@ -348,8 +188,8 @@ jobs:
                   # directory, not the file's: *.context=. below names the same repository root compose means
                   source: ./release-checks-target
                   files: |
-                      demo/compose.yaml
-                      demo/compose.override.yaml
+                      test-host/compose.yaml
+                      test-host/compose.override.yaml
                   load: true
                   pull: true
                   set: |
@@ -357,15 +197,15 @@ jobs:
                       *.cache-from=type=registry,ref=${{ steps.cache.outputs.image }}:dev
                       *.cache-from=type=registry,ref=${{ steps.cache.outputs.image }}:main
 
-            - name: Start the demo (composer install on first start)
+            - name: Start the test host (composer install on first start)
               id: start
-              working-directory: release-checks-target/demo
+              working-directory: release-checks-target/test-host
               run: docker compose up --wait --no-build
 
-            - name: Sync recipes into the demo
+            - name: Sync recipes into the test host
               id: sync
-              working-directory: release-checks-target/demo
-              run: docker compose exec -T php php ../tools/sync-demo
+              working-directory: release-checks-target/test-host
+              run: docker compose exec -T php php ../tools/sync-test-host
 
             # The browser runs in the Playwright image pinned by UXor (see playwright.config.ts), as in CI
             - name: Install Playwright
@@ -379,7 +219,7 @@ jobs:
             - name: Prepare the tests
               id: prepare
               env:
-                  DEMO_URL: https://localhost
+                  TEST_HOST_URL: https://localhost
               run: node tools/prepare-tests.mjs
 
             # One project per lane: release (timings, fuzz, long session) has one worker; dark and harsh have two.
@@ -387,11 +227,9 @@ jobs:
             - name: Playwright (release checks)
               id: tests
               env:
-                  DEMO_URL: https://localhost
+                  TEST_HOST_URL: https://localhost
                   RELEASE_CHECKS: '1' # adds the release, release-dark and release-harsh projects
-              run: |
-                  set -o pipefail
-                  node "$RELEASE_RUNNER" run 2>&1 | tee "$RUNNER_TEMP/jev-tests.log"
+              run: node "$RELEASE_RUNNER" run
 
             # Verify the pre-run selection and a passed attempt for every selected case, including the required files
             # in each release project. An incomplete run fails here even if Playwright exited successfully.
@@ -402,12 +240,12 @@ jobs:
                   RELEASE_SELECTION_SHA256: ${{ steps.tests.outputs.selection-sha256 }}
               run: node "$RELEASE_RUNNER" evidence
 
-            # The PHP properties (demo/tests/Property) with a random seed and more runs than CI's fixed one; the seed is
+            # The PHP properties (test-host/tests/Property) with a random seed and more runs than CI's fixed one; the seed is
             # printed, and SEED=<seed> PROPERTY_RUNS=2000 bin/phpunit --group property replays it
             - name: PHPUnit properties (random seed)
               id: properties
               if: ${{ !cancelled() && matrix.lane == 'release' && steps.start.outcome == 'success' }}
-              working-directory: release-checks-target/demo
+              working-directory: release-checks-target/test-host
               run: |
                   seed=$(( (RANDOM << 15) | RANDOM ))
                   echo "Property tests: SEED=$seed PROPERTY_RUNS=2000"
@@ -427,9 +265,9 @@ jobs:
                   SETUP_STEPS: |
                       Verify the tested revision=${{ steps.provenance.outcome }}
                       Check out the workflow tools=${{ steps.control.outcome }}
-                      Build the demo image=${{ steps.image.outcome }}
-                      Start the demo=${{ steps.start.outcome }}
-                      Sync recipes into the demo=${{ steps.sync.outcome }}
+                      Build the test host image=${{ steps.image.outcome }}
+                      Start the test host=${{ steps.start.outcome }}
+                      Sync recipes into the test host=${{ steps.sync.outcome }}
                       Install Playwright=${{ steps.install.outcome }}
                       Prepare the tests=${{ steps.prepare.outcome }}
               run: node "$RELEASE_TOOLS/playwright-summary.mjs" playwright-results/results.json
@@ -444,9 +282,7 @@ jobs:
               run: node "$RELEASE_TOOLS/release-failure.mjs"
 
             # Report only: each timed step's metrics against tests/perf/baseline.json, in the job summary; with
-            # `record`, the run's timings as a new baseline, only from a run where every test passed: a failed timed spec
-            # leaves its scenario out, and a partial baseline would replace the whole one. A missing timing (the timed
-            # specs did not pass) is said here, never a pass
+            # `record`, the run's timings as a new baseline, only from a run where every test passed.
             - name: Timings against the baseline (report only)
               id: timings
               if: ${{ !cancelled() && matrix.lane == 'release' && steps.tests.outcome != 'skipped' }}
@@ -476,13 +312,13 @@ jobs:
                   retention-days: 30
 
             # the end of the server log here, after the test results; the whole log in test-results/ (uploaded below)
-            - name: Demo logs
+            - name: Test host logs
               if: failure()
-              working-directory: release-checks-target/demo
+              working-directory: release-checks-target/test-host
               run: |
                   mkdir -p ../test-results
-                  docker compose logs php > ../test-results/demo-php.log
-                  tail -n 300 ../test-results/demo-php.log
+                  docker compose logs php > ../test-results/test-host-php.log
+                  tail -n 300 ../test-results/test-host-php.log
 
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               if: ${{ failure() || steps.results.outputs.flaky > 0 }}
@@ -494,70 +330,35 @@ jobs:
                       release-checks-target/test-results/
                   retention-days: 7
 
-            # Advisory diagnosis of each failed attempt by Jev (TypeSafe), as in CI: collected here, without the key, and
-            # diagnosed by the jev job below (.github/actions/jev-diagnosis, .github/workflows/jev.yml)
-            - name: Jev diagnosis (advisory)
-              if: ${{ always() && (steps.results.outputs.failed > 0 || steps.results.outputs.flaky > 0) }}
-              continue-on-error: true
-              timeout-minutes: 2
-              uses: ./.github/actions/jev-diagnosis
-              with:
-                  attempts: release-checks-target/playwright-results/failed-attempts.json
-                  compose-logs: release-checks-target/demo
-                  job: Release suite (${{ matrix.lane }})
-                  shard: release-checks ${{ matrix.lane }} chromium
-                  dir: ${{ runner.temp }}/jev-release-checks
-                  artifact: jev-input-release-checks-${{ matrix.lane }}-chromium-${{ github.run_id }}-${{ github.run_attempt }}
-
-            # A discovery/configuration failure may write no browser attempts. Collect its captured command
-            # instead, preserving the failed step's exit status and leaving diagnosis advisory and key-free.
-            - name: Collect failed release steps
-              id: step-attempts
-              if: ${{ failure() && !(steps.results.outputs.failed > 0 || steps.results.outputs.flaky > 0) }}
-              continue-on-error: true
-              env:
-                  RELEASE_STEPS: ${{ toJSON(steps) }}
-              working-directory: .
-              run: |
-                  node tools/ci/step-attempts.mjs --steps "$RELEASE_STEPS" --logs "$RUNNER_TEMP" \
-                      --workflow .github/workflows/release-checks.yml "$RUNNER_TEMP/release-step-attempts.json"
-
-            - name: Jev diagnosis of release steps (advisory)
-              if: ${{ always() && steps.step-attempts.outcome == 'success' && !(steps.results.outputs.failed > 0 || steps.results.outputs.flaky > 0) }}
-              continue-on-error: true
-              timeout-minutes: 2
-              uses: ./.github/actions/jev-diagnosis
-              with:
-                  attempts: ${{ runner.temp }}/release-step-attempts.json
-                  compose-logs: release-checks-target/demo
-                  job: Release suite (${{ matrix.lane }})
-                  shard: release-checks ${{ matrix.lane }} chromium
-                  dir: ${{ runner.temp }}/jev-release-steps
-                  artifact: jev-input-release-checks-${{ matrix.lane }}-chromium-${{ github.run_id }}-${{ github.run_attempt }}
-
-            # Last, so the end of the job log names what failed (after the demo's logs)
+            # Last, so the end of the job log names what failed (after the test host's logs)
             - name: Playwright summary
               if: ${{ !cancelled() }}
               run: |
                   cat playwright-results/summary.md 2>/dev/null || echo "No summary, the Read the results step did not run to the end"
 
-    # Only a complete matrix may publish a reusable pass or a recorded baseline. A lane can never clear another lane.
-    # The demo's production image (demo/Dockerfile, target frankenphp_prod) on the release target: built from the
-    # target's repository for linux/amd64 and run by its tools/tests/prod-image.sh (boot refused without the opt-in, no
-    # baked secret or development package, healthy as www-data, the demo's pages and each recipe's live preview served,
-    # nothing beyond the allow-list). The workflow's own tools and the target live in separate checkouts, as for the suite.
-    prod-image:
-        name: Production image
+    # Cross-browser verification (Firefox and WebKit) runs directly and fresh on every pull request into main,
+    # in parallel with the Chromium release lanes — no cross-workflow dispatch, polling or marker reuse.
+    engines:
+        name: Cross-browser verification (${{ matrix.browser }} ${{ matrix.shard }}/3)
         needs: changed
-        if: needs.changed.outputs.run == 'true'
+        if: github.event_name == 'pull_request'
         runs-on: ubuntu-24.04
-        timeout-minutes: 23 # 20, plus 3 for the advisory Jev step (.github/actions/jev-diagnosis): a diagnosis must never be what times the job out
-        permissions:
-            contents: read
-            actions: read # the same-repository CI push's actual production image job
+        strategy:
+            fail-fast: false
+            matrix:
+                browser: [firefox, webkit]
+                shard: [1, 2, 3]
+        timeout-minutes: 25
         defaults:
             run:
                 working-directory: release-checks-target
+        env:
+            XDEBUG_MODE: 'off'
+            RELEASE_TOOLS: ../tools/ci
+            BROWSER_NAME: ${{ matrix.browser }}
+            BROWSER_SHARD: ${{ matrix.shard }}
+            BROWSER_SHARD_COUNT: '3'
+            BROWSER_PROJECTS: --project=smoke-${{ matrix.browser }} --project=examples-${{ matrix.browser }}
         steps:
             - id: control
               name: Check out the workflow tools
@@ -566,9 +367,7 @@ jobs:
                   persist-credentials: false
                   ref: ${{ github.workflow_sha }}
                   sparse-checkout: |
-                      .github/actions/jev-diagnosis
-                      .github/workflows/release-checks.yml
-                      tools/ci/release-runtime.mjs
+                      tools/ci
                   sparse-checkout-cone-mode: false
 
             - id: checkout
@@ -576,88 +375,6 @@ jobs:
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   persist-credentials: false
-                  ref: ${{ github.sha }}
-                  fetch-depth: 2 # the merge and its parents, to prove that CI tested this tree
-                  path: release-checks-target
-
-            - name: Verify the tested revision
-              id: provenance
-              env:
-                  RESOLVED_SHA: ${{ needs.changed.outputs.ref }}
-              run: |
-                  tested=$(git rev-parse HEAD)
-                  if [ "$tested" != "$RESOLVED_SHA" ]; then
-                      echo "::error::Checkout $tested differs from resolved target $RESOLVED_SHA"
-                      exit 1
-                  fi
-
-            - name: Check matching CI push evidence
-              id: reuse
-              if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-              timeout-minutes: 3
-              env:
-                  GH_TOKEN: ${{ github.token }}
-                  REPO: ${{ github.repository }}
-                  PR_HEAD: ${{ github.event.pull_request.head.sha }}
-                  PR_BRANCH: ${{ github.head_ref }}
-              run: |
-                  if evidence=$(node ../tools/ci/release-runtime.mjs production "$REPO" "$GITHUB_SHA" "$PR_HEAD" "$PR_BRANCH"); then
-                      echo "$evidence" | tee -a "$GITHUB_STEP_SUMMARY"
-                      echo 'pass=true' >> "$GITHUB_OUTPUT"
-                  else
-                      echo "$evidence Running the release image check."
-                  fi
-
-            - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-              if: steps.reuse.outputs.pass != 'true'
-
-            # (the output also goes to $RUNNER_TEMP/jev-build.log, for the Jev step)
-            - name: Build the production image
-              id: build
-              if: steps.reuse.outputs.pass != 'true'
-              run: |
-                  set -o pipefail
-                  {
-                      docker buildx build --platform linux/amd64 --target frankenphp_prod --load --progress plain -t uxor-demo-prod:release -f demo/Dockerfile .
-                  } 2>&1 | tee "$RUNNER_TEMP/jev-build.log"
-
-            # (the output also goes to $RUNNER_TEMP/jev-prod-image.log, for the Jev step)
-            - name: Run the production image
-              id: prod-image
-              if: steps.reuse.outputs.pass != 'true'
-              run: |
-                  set -o pipefail
-                  tools/tests/prod-image.sh uxor-demo-prod:release 2>&1 | tee "$RUNNER_TEMP/jev-prod-image.log"
-
-            # Advisory diagnosis of the step that failed (.github/actions/jev-diagnosis): never the job's verdict
-            - name: Jev diagnosis (advisory)
-              if: failure()
-              continue-on-error: true
-              timeout-minutes: 3
-              uses: ./.github/actions/jev-diagnosis
-              with:
-                  steps: ${{ toJSON(steps) }}
-                  job: Production image
-                  artifact: jev-input-release-checks-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
-
-    complete:
-        name: Complete release suite
-        needs: [changed, checks]
-        if: needs.changed.outputs.run == 'true' && needs.checks.result == 'success'
-        runs-on: ubuntu-24.04
-        timeout-minutes: 5
-        defaults:
-            run:
-                working-directory: release-checks-target
-        steps:
-            - id: checkout
-              name: Check out the target
-              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              with:
-                  persist-credentials: false
-                  # Every event executes its immutable event revision: the daily run, the dev commit it was started on.
-                  # Resolver output is a comparison, not checkout authority: a resolved target that differs fails
-                  # provenance before any target code runs.
                   ref: ${{ github.sha }}
                   path: release-checks-target
 
@@ -675,50 +392,272 @@ jobs:
                   printf 'TESTED_SHA=%s\nTESTED_REF=%s\nRESOLVED_SHA=%s\nRESOLVED_REF=%s\n' \
                       "$tested" "$RESOLVED_REF" "$RESOLVED_SHA" "$RESOLVED_REF" >> "$GITHUB_ENV"
 
-            # The commit this run tested, read by the next daily run's first job: a successful daily run's only (never
-            # a pull request's or another manual run's), and advisory: without it the next daily run tests again
-            - name: Record the tested commit
-              id: tested
-              if: ${{ success() && inputs.daily && github.ref == 'refs/heads/dev' }}
-              continue-on-error: true
-              run: |
-                  mkdir -p "$RUNNER_TEMP/tested"
-                  git rev-parse HEAD | tee "$RUNNER_TEMP/tested/commit"
-                  echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+            - id: node
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version: 26
 
-            # named by the commit: the next daily run asks for this name, one API call, nothing downloaded
+            - id: buildx
+              uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+            - name: Start pulling the Playwright image
+              id: pull
+              run: |
+                  image=$(node tools/playwright-image.mjs)
+                  node "$RELEASE_TOOLS/background.mjs" start playwright-image -- docker pull "$image"
+
+            - name: Name the build cache
+              id: cache
+              env:
+                  REPO: ${{ github.repository }}
+              run: |
+                  image="ghcr.io/${REPO,,}-cache"
+                  echo "image=$image" >> "$GITHUB_OUTPUT"
+
+            - name: Build the test host image
+              id: image
+              uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+              env:
+                  DOCKER_BUILD_SUMMARY: 'false'
+                  DOCKER_BUILD_RECORD_UPLOAD: 'false'
+              with:
+                  source: ./release-checks-target
+                  files: |
+                      test-host/compose.yaml
+                      test-host/compose.override.yaml
+                  load: true
+                  pull: true
+                  set: |
+                      *.context=.
+                      *.cache-from=type=registry,ref=${{ steps.cache.outputs.image }}:dev
+                      *.cache-from=type=registry,ref=${{ steps.cache.outputs.image }}:main
+
+            - name: Start the test host (composer install on first start)
+              id: start
+              working-directory: release-checks-target/test-host
+              run: docker compose up --wait --no-build
+
+            - name: Sync recipes into the test host
+              id: sync
+              working-directory: release-checks-target/test-host
+              run: docker compose exec -T php php ../tools/sync-test-host
+
+            - name: Install Playwright
+              id: install
+              run: |
+                  npm ci
+                  status=0
+                  node "$RELEASE_TOOLS/background.mjs" wait playwright-image --timeout 300 || status=$?
+                  if [ "$status" -eq 2 ]; then
+                      docker pull "$(node tools/playwright-image.mjs)"
+                  elif [ "$status" -ne 0 ]; then
+                      exit "$status"
+                  fi
+
+            - name: Prepare the tests
+              id: prepare
+              env:
+                  TEST_HOST_URL: https://localhost
+              run: node tools/prepare-tests.mjs
+
+            - name: Plan the shard's tests
+              id: plan
+              env:
+                  TEST_HOST_URL: https://localhost
+                  PLAN_DIR: ${{ runner.temp }}/shard-plan
+              run: |
+                  mkdir -p "$PLAN_DIR"
+                  read -r -a projects <<< "$BROWSER_PROJECTS"
+                  PLAYWRIGHT_JSON_OUTPUT_FILE="$PLAN_DIR/all.json" npx playwright test --list --reporter=json "${projects[@]}" \
+                      > "$PLAN_DIR/all.log" 2>&1 || { cat "$PLAN_DIR/all.log"; exit 1; }
+                  node "$RELEASE_TOOLS/shard-plan.mjs" plan --list "$PLAN_DIR/all.json" --timings tests/shard-timings.json \
+                      --shard "$BROWSER_SHARD" --shards "$BROWSER_SHARD_COUNT" --out "$PLAN_DIR"
+                  mkdir -p playwright-results
+                  cp "$PLAN_DIR/plan.json" playwright-results/shard-plan.json
+                  if [ -f "$PLAN_DIR/shard-$BROWSER_SHARD.txt" ]; then
+                      PLAYWRIGHT_JSON_OUTPUT_FILE="$PLAN_DIR/mine.json" npx playwright test --list --reporter=json "${projects[@]}" \
+                          --test-list "$PLAN_DIR/shard-$BROWSER_SHARD.txt" > "$PLAN_DIR/mine.log" 2>&1 || { cat "$PLAN_DIR/mine.log"; exit 1; }
+                      node "$RELEASE_TOOLS/shard-plan.mjs" verify --plan "$PLAN_DIR/plan.json" --shard "$BROWSER_SHARD" --list "$PLAN_DIR/mine.json"
+                  fi
+
+            - name: Start the browser server
+              id: browser-server
+              run: |
+                  if ss -Hltn 'sport = :3000' | grep -q .; then
+                      echo "::error::port 3000 is already in use: the browser server cannot start"; ss -ltnp 'sport = :3000'; exit 1
+                  fi
+                  image=$(node tools/playwright-image.mjs)
+                  version=$(node -p "require('@playwright/test/package.json').version")
+                  mounts=() override=() rm=(--rm)
+                  if [ "$BROWSER_NAME" = firefox ]; then
+                      mounts=(-v "$GITHUB_WORKSPACE/tools/ci/firefox-override.json:/opt/uxor-firefox/firefox-override.json:ro"
+                          -v "$GITHUB_WORKSPACE/tools/ci/firefox-override.sh:/opt/uxor-firefox/firefox-override.sh:ro")
+                      override=(sh /opt/uxor-firefox/firefox-override.sh) rm=()
+                  fi
+                  docker run -d "${rm[@]}" --init --name playwright-browser --network host "${mounts[@]}" "$image" \
+                      "${override[@]}" npx -y "playwright@$version" run-server --port 3000 --host 127.0.0.1 > /dev/null
+                  for _ in $(seq 1 120); do
+                      if [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/)" != 000 ]; then
+                          echo "browser server up: $image"; docker logs playwright-browser 2>&1 | grep '^firefox-override:' || true; exit 0
+                      fi
+                      [ "$(docker inspect --format '{{.State.Running}}' playwright-browser 2>/dev/null)" = true ] || break
+                      sleep 1
+                  done
+                  echo "::error::the browser server did not answer on port 3000"; docker logs playwright-browser 2>&1 | tail -50 || true
+                  docker rm -f playwright-browser > /dev/null 2>&1 || true; exit 1
+
+            - name: Playwright (cross-browser)
+              id: tests
+              env:
+                  TEST_HOST_URL: https://localhost
+                  PW_BROWSER_WS_ENDPOINT: ws://127.0.0.1:3000/
+                  PW_DIRECT_NETWORK: '1'
+              run: |
+                  read -r -a projects <<< "$BROWSER_PROJECTS"
+                  npx playwright test "${projects[@]}" ${{ steps.plan.outputs.args }} --workers=2
+
+            - name: Read the results
+              id: results
+              if: ${{ !cancelled() }}
+              env:
+                  SHARD: ${{ matrix.shard }}/3
+                  BROWSER: ${{ matrix.browser }}
+                  RESULTS_ARTIFACT: release-engines-results-${{ matrix.browser }}-${{ matrix.shard }}
+                  REPORT_ARTIFACT: release-engines-report-${{ matrix.browser }}-${{ matrix.shard }}
+                  TESTS_OUTCOME: ${{ steps.tests.outcome }}
+                  SETUP_STEPS: |
+                      Verify the tested revision=${{ steps.provenance.outcome }}
+                      Check out the workflow tools=${{ steps.control.outcome }}
+                      Start pulling the Playwright image=${{ steps.pull.outcome }}
+                      Build the test host image=${{ steps.image.outcome }}
+                      Start the test host=${{ steps.start.outcome }}
+                      Sync recipes into the test host=${{ steps.sync.outcome }}
+                      Install Playwright=${{ steps.install.outcome }}
+                      Prepare the tests=${{ steps.prepare.outcome }}
+                      Plan the shard's tests=${{ steps.plan.outcome }}
+                      Start the browser server=${{ steps.browser-server.outcome }}
+              run: node "$RELEASE_TOOLS/playwright-summary.mjs" playwright-results/results.json
+
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-              if: ${{ success() && inputs.daily && github.ref == 'refs/heads/dev' && steps.tested.outcome == 'success' }}
+              if: ${{ !cancelled() }}
+              continue-on-error: true # a report, never the verdict
+              with:
+                  name: release-engines-results-${{ matrix.browser }}-${{ matrix.shard }}
+                  path: release-checks-target/playwright-results/
+                  retention-days: 30
+
+            - name: Test host logs
+              if: failure()
+              working-directory: release-checks-target/test-host
+              run: |
+                  mkdir -p ../test-results
+                  docker compose logs php > ../test-results/test-host-php.log
+                  tail -n 300 ../test-results/test-host-php.log
+
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              if: ${{ failure() || steps.results.outputs.flaky > 0 }}
               continue-on-error: true
               with:
-                  name: release-checks-passed-v2-${{ steps.tested.outputs.sha }}
-                  path: ${{ runner.temp }}/tested/commit
-                  retention-days: 90
+                  name: release-engines-report-${{ matrix.browser }}-${{ matrix.shard }}
+                  path: |
+                      release-checks-target/playwright-report/
+                      release-checks-target/test-results/
+                  retention-days: 7
 
-            # The base and head this pull request run tested: the merge commit's parents, read from the commit object
-            # itself (the checkout is shallow). Read by the next run on a pull request in What to check, and advisory:
-            # without it that run tests again
-            - name: Record the tested base and head
-              id: tested-pr
-              if: ${{ success() && github.event_name == 'pull_request' }}
-              continue-on-error: true
+            - name: Playwright summary
+              if: ${{ !cancelled() }}
               run: |
-                  read -r base head extra <<< "$(git cat-file -p HEAD | sed -n 's/^parent //p' | tr '\n' ' ')"
-                  if [ -z "$head" ] || [ -n "$extra" ]; then
-                      echo "::warning::The tested commit is not a two-parent merge: no pass marker"
+                  cat playwright-results/summary.md 2>/dev/null || echo "No summary, the Read the results step did not run to the end"
+
+    # The test host's production image (test-host/Dockerfile, target frankenphp_prod) on the release target:
+    # always built and tested fresh with no CI pass borrowing.
+    prod-image:
+        name: Production image
+        needs: changed
+        runs-on: ubuntu-24.04
+        timeout-minutes: 20
+        permissions:
+            contents: read
+        defaults:
+            run:
+                working-directory: release-checks-target
+        steps:
+            - id: checkout
+              name: Check out the target
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+                  ref: ${{ github.sha }}
+                  path: release-checks-target
+
+            - name: Verify the tested revision
+              id: provenance
+              env:
+                  RESOLVED_SHA: ${{ needs.changed.outputs.ref }}
+              run: |
+                  tested=$(git rev-parse HEAD)
+                  if [ "$tested" != "$RESOLVED_SHA" ]; then
+                      echo "::error::Checkout $tested differs from resolved target $RESOLVED_SHA"
                       exit 1
                   fi
-                  mkdir -p "$RUNNER_TEMP/tested-pr"
-                  git rev-parse HEAD | tee "$RUNNER_TEMP/tested-pr/commit"
-                  printf 'base=%s\nhead=%s\n' "$base" "$head" >> "$GITHUB_OUTPUT"
 
-            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-              if: ${{ success() && github.event_name == 'pull_request' && steps.tested-pr.outcome == 'success' }}
-              continue-on-error: true
+            - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+            - name: Name the build cache
+              id: cache
+              env:
+                  REPO: ${{ github.repository }}
+              run: |
+                  image="ghcr.io/${REPO,,}-cache"
+                  echo "image=$image" >> "$GITHUB_OUTPUT"
+
+            - name: Build the production image
+              id: build
+              run: |
+                  docker buildx build \
+                      --platform linux/amd64 \
+                      --target frankenphp_prod \
+                      --cache-from=type=registry,ref=${{ steps.cache.outputs.image }}:dev \
+                      --cache-from=type=registry,ref=${{ steps.cache.outputs.image }}:main \
+                      --load --progress plain \
+                      -t uxor-test-host-prod:release \
+                      -f test-host/Dockerfile .
+
+            - name: Run the production image
+              id: prod-image
+              run: tools/tests/prod-image.sh uxor-test-host-prod:release
+
+    complete:
+        name: Complete release suite
+        needs: [changed, checks]
+        if: needs.checks.result == 'success'
+        runs-on: ubuntu-24.04
+        timeout-minutes: 5
+        defaults:
+            run:
+                working-directory: release-checks-target
+        steps:
+            - id: checkout
+              name: Check out the target
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  name: release-checks-pr-passed-v1-${{ steps.tested-pr.outputs.base }}-${{ steps.tested-pr.outputs.head }}
-                  path: ${{ runner.temp }}/tested-pr/commit
-                  retention-days: 30
+                  persist-credentials: false
+                  ref: ${{ github.sha }}
+                  path: release-checks-target
+
+            - name: Verify the tested revision
+              id: provenance
+              env:
+                  RESOLVED_SHA: ${{ needs.changed.outputs.ref }}
+                  RESOLVED_REF: ${{ needs.changed.outputs.target_ref }}
+              run: |
+                  tested=$(git rev-parse HEAD)
+                  if [ "$tested" != "$RESOLVED_SHA" ]; then
+                      echo "::error::Checkout $tested differs from resolved target $RESOLVED_SHA"
+                      exit 1
+                  fi
+                  printf 'TESTED_SHA=%s\nTESTED_REF=%s\nRESOLVED_SHA=%s\nRESOLVED_REF=%s\n' \
+                      "$tested" "$RESOLVED_REF" "$RESOLVED_SHA" "$RESOLVED_REF" >> "$GITHUB_ENV"
 
             # The candidate is data only, written by the isolated timing lane; publish it only after every lane passed.
             - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -736,98 +675,32 @@ jobs:
                   if-no-files-found: error
                   retention-days: 90
 
-    # The required check (main's ruleset: *Release checks*): it runs whatever happened before it and fails unless the
-    # suite passed, so a failed or skipped suite, or a failed What to check, can never read as a pass. Only a daily
-    # run that found the checks already passed on dev's head, and a pull request whose suite passed on an earlier head
-    # with nothing it reads changed since, pass without the suite.
+    # The required check (main's ruleset: *Release checks*): every release check runs fresh and must pass.
     verdict:
-        # main's ruleset requires this name: only the release pull request publishes it. The daily and manual runs test the
-        # suite only, not the engines, and report under names of their own, so a later green one can never stand in for
-        # a red pull request check on the same head
         name: ${{ github.event_name == 'pull_request' && 'Release checks' || inputs.daily && github.ref == 'refs/heads/dev' && 'Release checks (daily)' || 'Release checks (manual)' }}
-        needs: [changed, checks, complete, prod-image, start-engines]
+        needs: [changed, checks, complete, prod-image, engines]
         if: ${{ always() && github.event_name != 'schedule' }}
         runs-on: ubuntu-24.04
-        timeout-minutes: 22
+        timeout-minutes: 5
         permissions:
             contents: read
-            actions: read # CI's engines markers and their runs, when What to check found none
         steps:
-            # The read-only verdict requalifies early passes and waits for a dispatch while GitHub publishes its marker.
-            # Qualifying evidence still binds the immutable merge tree to its PR head. If a heavy lane failed, check once.
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              if: github.event_name == 'pull_request' && needs.changed.result == 'success' && !startsWith(needs.changed.outputs.engines, 'tree')
-              with:
-                  persist-credentials: false
-                  fetch-depth: 2 # the merge commit and its parents: the head's tree, and the merge's to compare it with
-                  sparse-checkout: |
-                      tools/ci
-
-            - id: recheck
-              if: github.event_name == 'pull_request' && needs.changed.result == 'success' && !startsWith(needs.changed.outputs.engines, 'tree')
-              env:
-                  GH_TOKEN: ${{ github.token }}
-                  REPO: ${{ github.repository }}
-                  PR_HEAD: ${{ github.event.pull_request.head.sha }}
-                  BRANCH: ${{ github.head_ref }}
-                  START: ${{ needs.start-engines.outputs.started }}
-                  START_RUN: ${{ needs.start-engines.outputs.run-id }}
-                  START_SINCE: ${{ needs.start-engines.outputs.since }}
-                  HEAVY_READY: ${{ needs.changed.outputs.run == 'false' || (needs.checks.result == 'success' && needs.complete.result == 'success' && needs.prod-image.result == 'success') }}
-              run: |
-                  args=(--lane engines --repo "$REPO" --merge "$GITHUB_SHA" --head "$PR_HEAD" --github-output "$GITHUB_OUTPUT")
-                  if [ "$HEAVY_READY" = true ] && [ "$START" = running ] && [ -n "$START_RUN" ]; then
-                      args+=(--wait-seconds 1200 --branch "$BRANCH" --run-id "$START_RUN")
-                  elif [ "$HEAVY_READY" = true ] && [ "$START" = dispatched ] && [ -n "$START_SINCE" ]; then
-                      args+=(--wait-seconds 1200 --branch "$BRANCH" --since "$START_SINCE")
-                  fi
-                  node tools/ci/lane-evidence.mjs require "${args[@]}"
-
             - id: decide
               env:
                   EVENT: ${{ github.event_name == 'workflow_dispatch' && inputs.daily && github.ref == 'refs/heads/dev' && 'daily' || github.event_name }}
                   CHANGED: ${{ needs.changed.result }}
-                  RUN: ${{ needs.changed.outputs.run }}
-                  ENGINES: ${{ startsWith(needs.changed.outputs.engines, 'tree') && needs.changed.outputs.engines || steps.recheck.outputs.engines }}
-                  START: ${{ needs.start-engines.outputs.started }}
-                  BRANCH: ${{ github.head_ref }}
                   SUITE: ${{ needs.checks.result }}
                   COMPLETE: ${{ needs.complete.result }}
                   PROD_IMAGE: ${{ needs.prod-image.result }}
+                  ENGINES: ${{ needs.engines.result }}
               run: |
                   if [ "$CHANGED" != success ]; then
-                      echo "::error::What to check ended with $CHANGED: no verdict on the release checks"
+                      echo "::error::What to check ended with ${CHANGED:-no result}: no verdict on the release checks"
                       exit 1
                   fi
-                  # a release head without a Firefox and WebKit pass fails, whatever else passed
-                  if [ "$EVENT" = pull_request ] && [ "$ENGINES" != pass ]; then
-                      case "$ENGINES" in
-                          tree:*)
-                              echo "::error::no Firefox/WebKit pass can stand for this release: ${ENGINES#tree: }. Bring main into $BRANCH and push; this check then runs again" ;;
-                          failed:* | timed_out:* | incomplete:*)
-                              echo "::error::no Firefox/WebKit pass for this release's head: $ENGINES" ;;
-                          *)
-                              case "$START" in
-                                  dispatched) started="started a Firefox and WebKit run on $BRANCH (Actions › CI: Firefox and WebKit only)" ;;
-                                  running) started="a Firefox/WebKit run for this head is already queued or running (Actions › CI: Firefox and WebKit only)" ;;
-                                  *) started="could not start one (Start the engines did not run to the end): run CI by hand on $BRANCH with engines_only" ;;
-                              esac
-                              echo "::error::no Firefox/WebKit pass for this release's head: ${ENGINES#missing: }; $started; re-run Release checks when it passes" ;;
-                      esac
+                  if [ "$EVENT" = pull_request ] && [ "$ENGINES" != success ]; then
+                      echo "::error::Cross-browser verification (Firefox and WebKit) ended with ${ENGINES:-no result}"
                       exit 1
-                  fi
-                  # a trusted skip skips the production image too; one that failed or was cancelled still fails
-                  if [ "$RUN" = false ] && { [ "$PROD_IMAGE" = failure ] || [ "$PROD_IMAGE" = cancelled ]; }; then
-                      echo "::error::The production image ended with $PROD_IMAGE"
-                      exit 1
-                  fi
-                  if [ "$EVENT" = daily ] && [ "$RUN" = false ]; then
-                      echo "The release checks already passed on dev's head: nothing to run today"
-                      exit 0
-                  fi
-                  if [ "$EVENT" = pull_request ] && [ "$RUN" = false ]; then
-                      echo "The release suite passed on an earlier head against the same base, and nothing it reads changed since"
-                      exit 0
                   fi
                   if [ "$PROD_IMAGE" != success ]; then
                       echo "::error::The production image ended with ${PROD_IMAGE:-no result}"
@@ -837,11 +710,10 @@ jobs:
                       echo "::error::The release lanes ended with ${SUITE:-no result}; completion: ${COMPLETE:-no result}"
                       exit 1
                   fi
-                  echo "The release suite passed"
+                  echo "All release checks passed fresh"
 
-    # The daily run's verdict on one issue labeled release-checks: a failure (of the suite, or of What to check: no
-    # verdict) opens it or comments on the open one; a pass, or the checks found already passed on dev's head, closes
-    # it. Pull requests and runs by hand show their result where they ran.
+    # The daily run's verdict on one issue labeled release-checks: a failure opens it or comments on the open one;
+    # a pass closes it. Pull requests and runs by hand show their result where they ran.
     issue:
         name: Release checks issue
         needs: [changed, checks, complete, prod-image]
@@ -855,22 +727,20 @@ jobs:
                   GH_TOKEN: ${{ github.token }}
                   REPO: ${{ github.repository }}
                   CHANGED: ${{ needs.changed.result }}
-                  RUN: ${{ needs.changed.outputs.run }}
                   RESULT: ${{ needs.checks.result }}
                   COMPLETE: ${{ needs.complete.result }}
                   PROD_IMAGE: ${{ needs.prod-image.result }}
                   COMMIT: ${{ needs.changed.outputs.ref }}
                   RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
               run: |
-                  if [ "$RUN" = true ] && [ "$RESULT" = success ] && [ "$COMPLETE" != success ]; then
+                  if [ "$RESULT" = success ] && [ "$COMPLETE" != success ]; then
                       RESULT=$COMPLETE
                   fi
-                  # the suite passed but the production image did not: no close, a comment naming it
-                  if [ "$RUN" = true ] && [ "$RESULT" = success ] && [ "$COMPLETE" = success ] && [ "$PROD_IMAGE" != success ]; then
+                  if [ "$RESULT" = success ] && [ "$COMPLETE" = success ] && [ "$PROD_IMAGE" != success ]; then
                       RESULT="production image ${PROD_IMAGE:-no result}"
                   fi
                   open=$(gh issue list --repo "$REPO" --label release-checks --state open --limit 1 --json number --jq '.[0].number // empty')
-                  if [ "$CHANGED" = success ] && { { [ "$RESULT" = success ] && [ "$COMPLETE" = success ]; } || [ "$RUN" = false ]; }; then
+                  if [ "$CHANGED" = success ] && [ "$RESULT" = success ] && [ "$COMPLETE" = success ] && [ "$PROD_IMAGE" = success ]; then
                       if [ -n "$open" ]; then
                           gh issue close "$open" --repo "$REPO" --comment "The release checks passed on dev at $COMMIT: $RUN_URL"
                       fi

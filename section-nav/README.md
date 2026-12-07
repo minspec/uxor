@@ -21,7 +21,7 @@ Vertical tabs that navigate: one link per page of a group of pages (settings, an
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=section-nav#recipes). To install `section-nav` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). With the Composer dev package, `vendor/bin/uxor component section-nav --format=json` reads the bundled recipe manifest offline. <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=section-nav#recipes). To install `section-nav` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 ## Usage
 
@@ -71,3 +71,7 @@ The `layouts` recipe's `settings.html.twig` renders one: fill its `settings_nav`
 
 Marking the current section and giving the links their rendered `aria-current` back on disconnect are the `navigation`
 recipe's module (`assets/lib/uxor-navigation.js`), which `ux:install section-nav` installs with it.
+
+## API Reference
+
+::: api-reference

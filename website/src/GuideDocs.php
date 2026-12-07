@@ -15,16 +15,14 @@ use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 /**
- * The consumer guides the gallery publishes from the repository's own files, as HTML and portable Markdown.
+ * The consumer guides the website publishes from the repository's own files, as HTML and portable Markdown.
  *
- * Their links name files in the repository: a recipe's README becomes its gallery page (r/<recipe>.md in Markdown),
- * the other guide its page, the recipe list the gallery's own, any other file its page on GitHub at the ref the copy
- * installs. On a copy of a release, the install commands' `:<version>` names it.
+ * Their links name files in the repository: a recipe's README becomes its website page (r/<recipe>.md in Markdown),
+ * another published guide becomes its page, the recipe list becomes the catalog section, and any other file points
+ * to GitHub at the ref the copy installs. On a copy of a release, the install commands' `:<version>` names it.
  */
 final class GuideDocs
 {
-    private const REPOSITORY_DOC_PREFIX = 'https://github.com/xormania/uxor/blob/main/';
-
     /** @var array<string, array{section: string, file: string, title: string, description: string}> */
     private readonly array $guides;
 
@@ -33,7 +31,7 @@ final class GuideDocs
         private readonly RecipeDocs $recipes,
         private readonly UrlGeneratorInterface $urls,
     ) {
-        $guides = json_decode((new Filesystem())->readFile($kitDir.'/packages/uxor/resources/guides.json'), true, flags: \JSON_THROW_ON_ERROR);
+        $guides = json_decode((new Filesystem())->readFile($kitDir.'/website/resources/guides.json'), true, flags: \JSON_THROW_ON_ERROR);
         foreach ($guides as $slug => $guide) {
             if (!preg_match('/^[a-z][a-z0-9-]*$/D', (string) $slug) || in_array($slug, ['r', 'preview', 'assets', 'website-assets'], true)
                 || !isset($guide['file'], $guide['title'], $guide['description'], $guide['section']) || !is_string($guide['section']) || '' === trim($guide['section'])) {
@@ -63,10 +61,10 @@ final class GuideDocs
     }
 
     /**
-     * @param string|null $ref the release (or a development copy's branch) the copy installs; null for the default branch
+     * @param string $ref the release (or a development copy's branch) the copy installs
      * @return array{doc: string, guide_toc: list<array{id: string, title: string}>}
      */
-    public function render(string $name, ?string $ref = null): array
+    public function render(string $name, string $ref): array
     {
         $environment = new Environment(['heading_permalink' => ['insert' => 'none', 'apply_id_to_heading' => true, 'id_prefix' => '', 'fragment_prefix' => '']]);
         $environment->addExtension(new CommonMarkCoreExtension());
@@ -88,7 +86,7 @@ final class GuideDocs
             null !== $guide = $this->slugForFile($path) => $this->urls->generate('app_guide', ['name' => $guide]),
             'docs/RECIPES.md' === $path => $this->urls->generate('app_index').'#recipes',
             default => $this->recipes->repositoryUrl($path, $ref),
-        }, self::REPOSITORY_DOC_PREFIX);
+        }, $this->recipes->repositoryBlobPrefix());
 
         return ['doc' => $html, 'guide_toc' => $contents];
     }
@@ -102,13 +100,13 @@ final class GuideDocs
             null !== $recipe = $this->recipes->readmeRecipe($path) => 'r/'.$recipe.'.md',
             null !== $guide = $this->slugForFile($path) => $guide.'.md',
             default => $this->recipes->repositoryUrl($path, $ref),
-        }, self::REPOSITORY_DOC_PREFIX);
+        }, $this->recipes->repositoryBlobPrefix());
     }
 
     /**
      * The guide's Markdown, its `:<version>` naming the release a copy of one installs.
      */
-    private function source(string $name, ?string $ref): string
+    private function source(string $name, string $ref): string
     {
         $path = realpath($this->kitDir).'/'.$this->guides[$name]['file'];
         if (!str_ends_with($path, '.md') || realpath($path) !== $path || !is_file($path)) {
@@ -116,7 +114,7 @@ final class GuideDocs
         }
         $markdown = (new Filesystem())->readFile($path);
 
-        return null !== $ref && preg_match('/^\d+\.\d+\.\d+$/', $ref) ? str_replace('uxor:<version>', 'uxor:'.$ref, $markdown) : $markdown;
+        return preg_match('/^\d+\.\d+\.\d+$/', $ref) ? str_replace('uxor:<version>', 'uxor:'.$ref, $markdown) : $markdown;
     }
 
     /**

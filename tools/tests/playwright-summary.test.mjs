@@ -35,7 +35,7 @@ function summarize(fixture, env = {}) {
             GITHUB_STEP_SUMMARY: summaryFile,
             GITHUB_OUTPUT: outputFile,
             GITHUB_SHA: '0123456789abcdef0123456789abcdef01234567',
-            GITHUB_REF_NAME: 'claude/ci-evidence',
+            GITHUB_REF_NAME: 'ci/evidence',
             SHARD: '1/3',
             RUNTIME: 'PHP=8.5.11\nSymfony=8.1.8\nTurbo=8.0.23',
             ...env,
@@ -65,7 +65,7 @@ test('a clean pass: counts, event context, runtime versions, no annotation', () 
     assert.match(run.summary, /\| 3 \| 0 \| 0 \| 0 \|/);
     assert.match(run.summary, /0123456789abcdef0123456789abcdef01234567/);
     assert.match(run.summary, /- Tested commit: unknown \(TESTED_SHA not supplied\)/);
-    assert.match(run.summary, /- Event commit: `0123456789abcdef0123456789abcdef01234567` \(claude\/ci-evidence\)/);
+    assert.match(run.summary, /- Event commit: `0123456789abcdef0123456789abcdef01234567` \(ci\/evidence\)/);
     assert.match(run.summary, /smoke, examples/);
     for (const version of [`Node ${process.version}`, 'Playwright 1.58.2', 'PHP 8.5.11', 'Symfony 8.1.8', 'Turbo 8.0.23']) {
         assert.ok(run.summary.includes(version), `the summary names ${version}`);
@@ -78,9 +78,9 @@ test('a clean pass: counts, event context, runtime versions, no annotation', () 
     assert.equal(run.attempts.status, 'valid');
     assert.equal(run.attempts.shard, '2/3');
     assert.equal(run.attempts.sha, '0123456789abcdef0123456789abcdef01234567');
-    assert.equal(run.attempts.ref, 'claude/ci-evidence');
+    assert.equal(run.attempts.ref, 'ci/evidence');
     assert.deepEqual(run.attempts.provenance, {
-        event: { sha: '0123456789abcdef0123456789abcdef01234567', ref: 'claude/ci-evidence' },
+        event: { sha: '0123456789abcdef0123456789abcdef01234567', ref: 'ci/evidence' },
         workflow: { sha: null, ref: null },
         resolved: { sha: null, ref: null },
         checkout: { sha: null, ref: null },
@@ -254,26 +254,26 @@ test('a report whose config is null is invalid, not a crash', () => {
 
 test('a failed setup step is named: tests not reached, not a report error', () => {
     const run = summarize(null, {
-        SETUP_STEPS: 'Build the demo image=success\nStart the demo=failure\nInstall Playwright=skipped',
+        SETUP_STEPS: 'Build the test host image=success\nStart the test host=failure\nInstall Playwright=skipped',
         TESTS_OUTCOME: 'skipped',
     });
     assert.equal(run.code, EXIT.notReached);
-    assert.match(run.summary, /tests not reached: setup failed at Start the demo/);
+    assert.match(run.summary, /tests not reached: setup failed at Start the test host/);
     assert.doesNotMatch(run.summary, /report/);
-    assert.match(annotations(run.stdout, 'error')[0] ?? '', /tests not reached: setup failed at Start the demo/);
+    assert.match(annotations(run.stdout, 'error')[0] ?? '', /tests not reached: setup failed at Start the test host/);
     assert.deepEqual(run.outputs, { status: 'not-reached' });
     assert.equal(run.attempts.status, 'not-reached');
-    assert.equal(run.attempts.reason, 'tests not reached: setup failed at Start the demo');
+    assert.equal(run.attempts.reason, 'tests not reached: setup failed at Start the test host');
 });
 
 test('a skipped Playwright step with no failed setup step is not reached either', () => {
-    const run = summarize(null, { SETUP_STEPS: 'Build the demo image=success', TESTS_OUTCOME: 'skipped' });
+    const run = summarize(null, { SETUP_STEPS: 'Build the test host image=success', TESTS_OUTCOME: 'skipped' });
     assert.equal(run.code, EXIT.notReached);
     assert.match(run.summary, /tests not reached: the Playwright step did not run/);
 });
 
 test('setup that passed leaves the report to decide', () => {
-    const run = summarize('clean.json', { SETUP_STEPS: 'Build the demo image=success\nStart the demo=success', TESTS_OUTCOME: 'success' });
+    const run = summarize('clean.json', { SETUP_STEPS: 'Build the test host image=success\nStart the test host=success', TESTS_OUTCOME: 'success' });
     assert.equal(run.code, EXIT.valid, run.stderr);
     assert.equal(run.outputs.status, 'valid');
 });

@@ -2,7 +2,7 @@
 /*
  * The monthly job's JS coverage report (docs/TESTING.md, *Monthly job*): merges the V8 coverage the browser tests
  * record with JS_COVERAGE (tests/e2e/coverage.ts), one file per test and retry, possibly from several shards, and maps
- * it to the kit's controllers, <recipe>/assets/controllers/*.js. Scripts that are not a recipe's controller (the demo's
+ * it to the kit's controllers, <recipe>/assets/controllers/*.js. Scripts that are not a recipe's controller (the test host's
  * own controllers) are left out; vendor and importmap packages were never recorded.
  *
  * Per controller: lines run (a line counts when its first non-blank character, outside comments, ran), functions run,
@@ -21,7 +21,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const INTERNAL = new Set(['', '<static_initializer>', '<instance_members_initializer>']);
 
-/** Every recipe controller of the kit at `root`: { name: 'tooltip_controller', file: 'tooltip/assets/controllers/tooltip_controller.js' } */
+/** Every recipe controller of the kit at `root`: { name: 'uxor_tooltip_controller', file: 'tooltip/assets/controllers/uxor_tooltip_controller.js' } */
 export function recipeControllers(root) {
     const controllers = [];
     for (const recipe of readdirSync(root, { withFileTypes: true })) {
@@ -40,7 +40,7 @@ export function recipeControllers(root) {
     return controllers.sort((a, b) => a.file.localeCompare(b.file));
 }
 
-/** '/assets/controllers/tooltip_controller-a_bKK47.js' (AssetMapper's 7-character digest) => 'tooltip_controller' */
+/** '/assets/controllers/uxor_tooltip_controller-a_bKK47.js' (AssetMapper's 7-character digest) => 'uxor_tooltip_controller' */
 export function controllerName(url) {
     const match = new URL(url).pathname.match(/\/assets\/controllers\/(.+)-[\w-]{7}\.js$/) ?? new URL(url).pathname.match(/\/assets\/controllers\/(.+)\.js$/);
 
@@ -166,10 +166,10 @@ export function report(root, recordings) {
             };
             continue;
         }
-        // the copy the demo served must be the recipe's file, or the offsets do not map to its lines
+        // the copy the test host served must be the recipe's file, or the offsets do not map to its lines
         const matching = recorded.filter((script) => script.sha256 === sha256);
         if (matching.length !== recorded.length) {
-            result.notes.push(`${file}: ${recorded.length - matching.length} of ${recorded.length} recordings served another copy (run tools/sync-demo); only the recipe's own copy is counted`);
+            result.notes.push(`${file}: ${recorded.length - matching.length} of ${recorded.length} recordings served another copy (run tools/sync-test-host); only the recipe's own copy is counted`);
         }
         const ran = new Uint8Array(source.length);
         const functions = new Map(); // "start:end" => { name, ran }

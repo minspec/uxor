@@ -6,7 +6,7 @@ import { follow, turboOperation } from './transitions';
 import { layoutPages } from './inventory';
 
 /*
- * Release checks (docs/PLAN-test-tiers.md, tier 3), timings: the key transitions of each scenario, each run RUNS times
+ * Release checks (tier 3), timings: the key transitions of each scenario, each run RUNS times
  * on a fresh page, every step timed by the interaction-count harness (tests/e2e/counts.ts, `time`): its duration until
  * the update it waits for has landed, its longest interaction (INP), its total blocking time and, in Chromium, the
  * renderer's style, layout and script time. Report only: each step leaves a `timing` annotation that
@@ -76,10 +76,10 @@ test.describe('release timings', () => {
     });
 
     test('editor: typing a sentence, then bold from the keyboard', async ({ page }) => {
-        const field = page.locator('textarea[name="editor_demo[body]"]');
+        const field = page.locator('textarea[name="editor_fixture[body]"]');
         await timeRuns(page, async () => {
             await page.goto('/lab/editor-turbo');
-            await expect(page.locator('[data-editor-target="preview"]')).toHaveCount(0); // every editor mounted
+            await expect(page.locator('[data-uxor-editor-target="preview"]')).toHaveCount(0); // every editor mounted
             await page.getByRole('textbox', { name: 'Body' }).click();
         }, [
             ['editor typing', async () => {
@@ -98,7 +98,7 @@ test.describe('release timings', () => {
 
     test('markdown-editor: typing, then the preview', async ({ page }) => {
         const body = page.getByRole('textbox', { name: 'Body' });
-        const preview = page.locator('#markdown_demo_body_preview');
+        const preview = page.locator('#markdown_fixture_body_preview');
         await timeRuns(page, async () => {
             await page.goto('/lab/markdown-turbo');
             await body.click();
@@ -108,7 +108,7 @@ test.describe('release timings', () => {
                 await expect(body).toHaveValue(/## Big news$/);
             }],
             ['markdown-editor preview', async () => {
-                await page.locator('#markdown_demo_body_preview_tab').click();
+                await page.locator('#markdown_fixture_body_preview_tab').click();
                 await expect(preview.getByRole('heading', { name: 'Big news' })).toBeVisible();
             }],
         ]);

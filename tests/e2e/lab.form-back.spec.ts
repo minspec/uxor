@@ -4,7 +4,7 @@ import { back, turboOperation, visit } from './transitions';
 import { day } from './calendar';
 
 /*
- * What Back shows in a form (the `form-reset` controller of the layouts, on the demo's <body>) beyond the value matrix
+ * What Back shows in a form (the `uxor-form-reset` controller of the layouts, on the test host's <body>) beyond the value matrix
  * (lab.value-matrix: each widget of a GET or a POST form changed, then Back): the month a date picker shows, text typed
  * before the page's scripts start, and Tom Select kept in step with the reset without an event.
  */
@@ -49,7 +49,7 @@ for (const focused of [true, false]) {
     test(`a GET form ${focused ? 'holding' : 'not holding'} the focus when the page's scripts start ${focused ? 'keeps' : 'loses'} what was typed`, async ({ page }) => {
         let release: () => void = () => {};
         const held = new Promise<void>((resolve) => (release = resolve));
-        await page.route('**/assets/controllers/form_reset_controller*.js', async (route) => {
+        await page.route('**/assets/controllers/uxor_form_reset_controller*.js', async (route) => {
             await held;
             await route.fallback();
         });
@@ -67,7 +67,7 @@ for (const focused of [true, false]) {
     });
 }
 
-// the layouts' form-reset syncs Tom Select after its reset, and the autocomplete's own controller syncs it too
+// the layouts' uxor-form-reset syncs Tom Select after its reset, and the autocomplete's own controller syncs it too
 test('a GET form after Back: the two syncs of Tom Select leave one item and no event; a later reset still syncs it', async ({ page }) => {
     await page.goto(rendered.replace('%s', 'get'));
     await autocomplete.change(page);

@@ -3,13 +3,13 @@
         "description": "A click or Enter on a day selects nothing. Moved: day, dayCell (calendar.ts).",
         "edits": [
             {
-                "path": "calendar/assets/controllers/calendar_controller.js",
+                "path": "calendar/assets/controllers/uxor_calendar_controller.js",
                 "search": "if (!this.canSelect(date)) {",
                 "replace": "if (true || !this.canSelect(date)) {"
             }
         ],
         "confirm": {
-            "asset": "/assets/controllers/calendar_controller.js",
+            "asset": "/assets/controllers/uxor_calendar_controller.js",
             "contains": "if (true || !this.canSelect(date)) {"
         }
     },
@@ -17,13 +17,13 @@
         "description": "A pick dispatches its change event twice. Moved: countEvents (fixtures.ts).",
         "edits": [
             {
-                "path": "calendar/assets/controllers/calendar_controller.js",
+                "path": "calendar/assets/controllers/uxor_calendar_controller.js",
                 "search": "element.dispatchEvent(new Event('change', { bubbles: true }));",
                 "replace": "element.dispatchEvent(new Event('change', { bubbles: true })); element.dispatchEvent(new Event('change', { bubbles: true, composed: false }));"
             }
         ],
         "confirm": {
-            "asset": "/assets/controllers/calendar_controller.js",
+            "asset": "/assets/controllers/uxor_calendar_controller.js",
             "contains": "composed: false"
         }
     },
@@ -31,13 +31,13 @@
         "description": "Deselecting the last date of a multiple calendar dispatches no change event. Moved: countEvents (fixtures.ts), the calendar's root listener now on document.",
         "edits": [
             {
-                "path": "calendar/assets/controllers/calendar_controller.js",
+                "path": "calendar/assets/controllers/uxor_calendar_controller.js",
                 "search": "surplus[0].dispatchEvent(new Event('change', { bubbles: true }));",
                 "replace": "surplus[0].dispatchEvent(new Event('planted-no-change', { bubbles: true }));"
             }
         ],
         "confirm": {
-            "asset": "/assets/controllers/calendar_controller.js",
+            "asset": "/assets/controllers/uxor_calendar_controller.js",
             "contains": "planted-no-change"
         }
     },
@@ -59,13 +59,13 @@
         "description": "Escape closes the popover without returning the focus to the trigger. Moved: previewUrl (inventory.ts).",
         "edits": [
             {
-                "path": "popover/assets/controllers/popover_controller.js",
+                "path": "popover/assets/controllers/uxor_popover_controller.js",
                 "search": "this.hasTriggerTarget && this.triggerTarget.focus();",
                 "replace": "this.hasTriggerTarget && this.triggerTarget.blur();"
             }
         ],
         "confirm": {
-            "asset": "/assets/controllers/popover_controller.js",
+            "asset": "/assets/controllers/uxor_popover_controller.js",
             "contains": "this.hasTriggerTarget && this.triggerTarget.blur();"
         }
     },
@@ -132,13 +132,13 @@
         "description": "A disconnected dropdown keeps its listeners (turbo:before-cache on document among them). Moved: reloadFrames, sendStream (transitions.ts), the global view of the listener tracker (fixtures.ts).",
         "edits": [
             {
-                "path": "dropdown/assets/controllers/dropdown_controller.js",
+                "path": "dropdown/assets/controllers/uxor_dropdown_controller.js",
                 "search": "this.listeners.forEach((remove) => remove());",
                 "replace": "this.listeners.forEach((remove) => remove.length);"
             }
         ],
         "confirm": {
-            "asset": "/assets/controllers/dropdown_controller.js",
+            "asset": "/assets/controllers/uxor_dropdown_controller.js",
             "contains": "this.listeners.forEach((remove) => remove.length);"
         }
     },
@@ -146,13 +146,13 @@
         "description": "Closing a dropdown leaves its capture click listener on document. Moved: the listener tracker's two views (fixtures.ts, read by trackCounts and trackGlobalListeners).",
         "edits": [
             {
-                "path": "dropdown/assets/controllers/dropdown_controller.js",
+                "path": "dropdown/assets/controllers/uxor_dropdown_controller.js",
                 "search": "document.removeEventListener('click', this.onClickOutside, true);",
                 "replace": "document.removeEventListener('click', this.onClickOutside, false);"
             }
         ],
         "confirm": {
-            "asset": "/assets/controllers/dropdown_controller.js",
+            "asset": "/assets/controllers/uxor_dropdown_controller.js",
             "contains": "this.onClickOutside, false);"
         }
     },
@@ -160,13 +160,13 @@
         "description": "The modal opens with show(): open, not modal. Moved: dialogState (fixtures.ts).",
         "edits": [
             {
-                "path": "modal/assets/controllers/flowbite_modal_controller.js",
+                "path": "modal/assets/controllers/uxor_modal_controller.js",
                 "search": "this.modalTarget.showModal();",
                 "replace": "this.modalTarget.show();"
             }
         ],
         "confirm": {
-            "asset": "/assets/controllers/flowbite_modal_controller.js",
+            "asset": "/assets/controllers/uxor_modal_controller.js",
             "contains": "this.modalTarget.show();"
         }
     },
@@ -174,13 +174,13 @@
         "description": "A modal drawer opens with show(): open, not modal. Moved: dialogState (fixtures.ts).",
         "edits": [
             {
-                "path": "drawer/assets/controllers/drawer_controller.js",
+                "path": "drawer/assets/controllers/uxor_drawer_controller.js",
                 "search": "this.modalValue ? this.dialogTarget.showModal() : this.dialogTarget.show()",
                 "replace": "this.modalValue ? this.dialogTarget.show() : this.dialogTarget.show()"
             }
         ],
         "confirm": {
-            "asset": "/assets/controllers/drawer_controller.js",
+            "asset": "/assets/controllers/uxor_drawer_controller.js",
             "contains": "this.modalValue ? this.dialogTarget.show() : this.dialogTarget.show()"
         }
     },
@@ -193,7 +193,7 @@
                 "replace": "addEventListener('DOMContentLoaded', () => document.documentElement.classList.toggle('dark', 'dark' === theme || ('light' !== theme && matchMedia('(prefers-color-scheme: dark)').matches)));"
             },
             {
-                "path": "demo/templates/base.html.twig",
+                "path": "test-host/templates/base.html.twig",
                 "search": "document.documentElement.classList.toggle('dark', 'dark' === theme || ('light' !== theme && matchMedia('(prefers-color-scheme: dark)').matches));",
                 "replace": "addEventListener('DOMContentLoaded', () => document.documentElement.classList.toggle('dark', 'dark' === theme || ('light' !== theme && matchMedia('(prefers-color-scheme: dark)').matches)));"
             }
@@ -204,10 +204,10 @@
         }
     },
     "lab-link-full-load": {
-        "description": "The demo's Main navigation links to the lab with data-turbo=\"false\": a full page load, the page right. Moved: markDocument (fixtures.ts).",
+        "description": "The test host's Main navigation links to the lab with data-turbo=\"false\": a full page load, the page right. Moved: markDocument (fixtures.ts).",
         "edits": [
             {
-                "path": "demo/templates/base.html.twig",
+                "path": "test-host/templates/base.html.twig",
                 "search": "<a href=\"{{ path('app_lab') }}\" class=\"text-sm font-medium",
                 "replace": "<a href=\"{{ path('app_lab') }}\" data-turbo=\"false\" class=\"text-sm font-medium"
             }

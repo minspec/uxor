@@ -13,7 +13,7 @@ The textarea component is a multi-line text field input that can be used to rece
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=textarea#recipes). To install `textarea` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). With the Composer dev package, `vendor/bin/uxor component textarea --format=json` reads the bundled recipe manifest offline. <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=textarea#recipes). To install `textarea` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 ## Usage
 
@@ -40,19 +40,19 @@ For this example, install the [button](../button/README.md) recipe and run `comp
             <twig:Button type="submit" size="sm">Post comment</twig:Button>
             <div class="flex ps-0 space-x-1 rtl:space-x-reverse sm:ps-2">
                 <twig:Button type="button" size="icon-sm" variant="ghost" class="shrink-0 text-body cursor-pointer hover:bg-neutral-tertiary-medium hover:text-heading">
-                    <twig:ux:icon name="flowbite:face-grin-outline" class="size-5" aria-hidden="true" />
+                    <twig:ux:icon name="lucide:face-grinning" class="size-5" aria-hidden="true" />
                     <span class="sr-only">Add emoji</span>
                 </twig:Button>
                 <twig:Button type="button" size="icon-sm" variant="ghost" class="shrink-0 text-body cursor-pointer hover:bg-neutral-tertiary-medium hover:text-heading">
-                    <twig:ux:icon name="flowbite:paper-clip-outline" class="size-5" aria-hidden="true" />
+                    <twig:ux:icon name="lucide:paperclip" class="size-5" aria-hidden="true" />
                     <span class="sr-only">Attach file</span>
                 </twig:Button>
                 <twig:Button type="button" size="icon-sm" variant="ghost" class="shrink-0 text-body cursor-pointer hover:bg-neutral-tertiary-medium hover:text-heading">
-                    <twig:ux:icon name="flowbite:map-pin-alt-outline" class="size-5" aria-hidden="true" />
+                    <twig:ux:icon name="lucide:map-pin" class="size-5" aria-hidden="true" />
                     <span class="sr-only">Set location</span>
                 </twig:Button>
                 <twig:Button type="button" size="icon-sm" variant="ghost" class="shrink-0 text-body cursor-pointer hover:bg-neutral-tertiary-medium hover:text-heading">
-                    <twig:ux:icon name="flowbite:file-image-outline" class="size-5" aria-hidden="true" />
+                    <twig:ux:icon name="lucide:file-image" class="size-5" aria-hidden="true" />
                     <span class="sr-only">Upload image</span>
                 </twig:Button>
             </div>
@@ -74,48 +74,48 @@ For this example, install the [button](../button/README.md) recipe and run `comp
             <div class="flex flex-wrap items-center divide-default-medium sm:divide-x sm:rtl:divide-x-reverse">
                 <div class="flex items-center space-x-1 rtl:space-x-reverse sm:pe-4">
                     <twig:Button type="button" size="icon-sm" variant="ghost" class="shrink-0 text-body cursor-pointer hover:bg-neutral-tertiary-medium hover:text-heading">
-                        <twig:ux:icon name="flowbite:paper-clip-outline" class="size-5" aria-hidden="true"/>
+                        <twig:ux:icon name="lucide:paperclip" class="size-5" aria-hidden="true"/>
                         <span class="sr-only">Attach file</span>
                     </twig:Button>
                     <twig:Button type="button" size="icon-sm" variant="ghost" class="shrink-0 text-body cursor-pointer hover:bg-neutral-tertiary-medium hover:text-heading">
-                        <twig:ux:icon name="flowbite:map-pin-alt-outline" class="size-5" aria-hidden="true"/>
+                        <twig:ux:icon name="lucide:map-pin" class="size-5" aria-hidden="true"/>
                         <span class="sr-only">Embed map</span>
                     </twig:Button>
                     <twig:Button type="button" size="icon-sm" variant="ghost" class="shrink-0 text-body cursor-pointer hover:bg-neutral-tertiary-medium hover:text-heading">
-                        <twig:ux:icon name="flowbite:file-image-outline" class="size-5" aria-hidden="true"/>
+                        <twig:ux:icon name="lucide:file-image" class="size-5" aria-hidden="true"/>
                         <span class="sr-only">Upload image</span>
                     </twig:Button>
                     <twig:Button type="button" size="icon-sm" variant="ghost" class="shrink-0 text-body cursor-pointer hover:bg-neutral-tertiary-medium hover:text-heading">
-                        <twig:ux:icon name="flowbite:file-code-outline" class="size-5" aria-hidden="true"/>
+                        <twig:ux:icon name="lucide:file-code" class="size-5" aria-hidden="true"/>
                         <span class="sr-only">Format code</span>
                     </twig:Button>
                     <twig:Button type="button" size="icon-sm" variant="ghost" class="shrink-0 text-body cursor-pointer hover:bg-neutral-tertiary-medium hover:text-heading">
-                        <twig:ux:icon name="flowbite:face-grin-outline" class="size-5" aria-hidden="true"/>
+                        <twig:ux:icon name="lucide:face-grinning" class="size-5" aria-hidden="true"/>
                         <span class="sr-only">Add emoji</span>
                     </twig:Button>
                 </div>
                 <div class="flex flex-wrap items-center space-x-1 rtl:space-x-reverse sm:ps-4">
                     <twig:Button type="button" size="icon-sm" variant="ghost" class="shrink-0 text-body cursor-pointer hover:bg-neutral-tertiary-medium hover:text-heading">
-                        <twig:ux:icon name="flowbite:ordered-list-outline" class="size-5" aria-hidden="true"/>
+                        <twig:ux:icon name="lucide:list-ordered" class="size-5" aria-hidden="true"/>
                         <span class="sr-only">Add list</span>
                     </twig:Button>
                     <twig:Button type="button" size="icon-sm" variant="ghost" class="shrink-0 text-body cursor-pointer hover:bg-neutral-tertiary-medium hover:text-heading">
-                        <twig:ux:icon name="flowbite:adjustments-vertical-outline" class="size-5"
+                        <twig:ux:icon name="lucide:sliders-vertical" class="size-5"
                                       aria-hidden="true"/>
                         <span class="sr-only">Settings</span>
                     </twig:Button>
                     <twig:Button type="button" size="icon-sm" variant="ghost" class="shrink-0 text-body cursor-pointer hover:bg-neutral-tertiary-medium hover:text-heading">
-                        <twig:ux:icon name="flowbite:calendar-edit-outline" class="size-5" aria-hidden="true"/>
+                        <twig:ux:icon name="lucide:calendar-days" class="size-5" aria-hidden="true"/>
                         <span class="sr-only">Timeline</span>
                     </twig:Button>
                     <twig:Button type="button" size="icon-sm" variant="ghost" class="shrink-0 text-body cursor-pointer hover:bg-neutral-tertiary-medium hover:text-heading">
-                        <twig:ux:icon name="flowbite:download-outline" class="size-5" aria-hidden="true"/>
+                        <twig:ux:icon name="lucide:download" class="size-5" aria-hidden="true"/>
                         <span class="sr-only">Download</span>
                     </twig:Button>
                 </div>
             </div>
             <twig:Button type="button" size="icon-sm" variant="ghost" class="shrink-0 text-body cursor-pointer hover:bg-neutral-tertiary-medium hover:text-heading">
-                <twig:ux:icon name="flowbite:expand-outline" class="size-5" aria-hidden="true"/>
+                <twig:ux:icon name="lucide:maximize-2" class="size-5" aria-hidden="true"/>
                 <span class="sr-only">Full screen</span>
             </twig:Button>
         </div>
@@ -140,16 +140,16 @@ For this example, install the [button](../button/README.md) recipe and run `comp
     <label for="chat" class="sr-only">Your message</label>
     <div class="flex items-center px-3 py-2 rounded-base bg-neutral-secondary-soft">
         <twig:Button type="button" size="icon-sm" variant="ghost" class="shrink-0 text-body cursor-pointer hover:bg-neutral-tertiary-medium hover:text-heading">
-            <twig:ux:icon name="flowbite:paper-clip-outline" class="size-5" aria-hidden="true" />
+            <twig:ux:icon name="lucide:paperclip" class="size-5" aria-hidden="true" />
             <span class="sr-only">Attach file</span>
         </twig:Button>
         <twig:Button type="button" size="icon-sm" variant="ghost" class="shrink-0 text-body cursor-pointer hover:bg-neutral-tertiary-medium hover:text-heading">
-            <twig:ux:icon name="flowbite:file-image-outline" class="size-5" aria-hidden="true" />
+            <twig:ux:icon name="lucide:file-image" class="size-5" aria-hidden="true" />
             <span class="sr-only">Upload image</span>
         </twig:Button>
         <twig:Textarea id="chat" rows="1" class="mx-4 bg-neutral-primary-medium py-2.5 px-3" placeholder="Your message..." />
         <twig:Button type="button" size="icon" variant="ghost" class="shrink-0 text-fg-brand rounded-full cursor-pointer hover:bg-brand-softer">
-            <twig:ux:icon name="flowbite:paper-plane-outline" class="size-6 rotate-90 rtl:-rotate-90" aria-hidden="true" />
+            <twig:ux:icon name="lucide:send" class="size-6 rotate-90 rtl:-rotate-90" aria-hidden="true" />
             <span class="sr-only">Send message</span>
         </twig:Button>
     </div>

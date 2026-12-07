@@ -2,7 +2,7 @@
 
 namespace App\UXor\OAuth;
 
-/** The external boundary shared by real clients and the demo's local providers. */
+/** The external boundary shared by real clients and local test providers. */
 interface ProviderInterface
 {
     public function key(): string;

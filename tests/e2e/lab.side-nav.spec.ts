@@ -49,7 +49,7 @@ test('the tree has the ARIA tree structure, and the branch of the current page r
     await expect(treeitem(page, 'Reference').getByRole('group')).toBeHidden();
     // the server opened them: the page's HTML, before any controller
     const html = await (await page.request.get('/lab/side-nav/three')).text();
-    expect(html).toMatch(/aria-expanded="false" tabindex="-1"\s+data-side-nav-target="branch" data-side-nav-name="Guides"/); // the lab marks the current page from the URL only
+    expect(html).toMatch(/aria-expanded="false" tabindex="-1"\s+data-uxor-side-nav-target="branch" data-side-nav-name="Guides"/); // the lab marks the current page from the URL only
 });
 
 test('the keyboard moves through the shown treeitems, opens and closes branches and follows links', async ({ page }) => {
@@ -177,7 +177,7 @@ test('repeated Turbo visits leave one controller on the tree', async ({ page }) 
     for (const [link, heading] of [['Go to page two', 'Page two'], ['Go to page three', 'Page three'], ['Go to page one', 'Page one'], ['Go to page four', 'Page four'], ['Go to page one', 'Page one']]) {
         await visit(page, link, heading);
     }
-    await expect(page.locator('[data-controller~="side-nav"]')).toHaveCount(1);
+    await expect(page.locator('[data-controller~="uxor-side-nav"]')).toHaveCount(1);
     // one toggle per click and one step per key: a second controller would close it again, or move twice
     await treeitem(page, 'Guides').locator(':scope > [data-side-nav-toggle]').click();
     await expect(treeitem(page, 'Guides')).toHaveAttribute('aria-expanded', 'false');
@@ -221,7 +221,7 @@ test('in the layout fixture\'s data-turbo-permanent sidebar, the tree follows th
 
 test('collapsing the layout fixture\'s sidebar moves the Tab stop off a hidden current item to its shown branch', async ({ page }) => {
     const html = await (await page.request.get(layoutPages['settings-profile'])).text();
-    expect(html).toMatch(/aria-expanded="true" tabindex="-1"\s+data-side-nav-target="branch" data-side-nav-name="Settings"/); // `route` marks it on the server
+    expect(html).toMatch(/aria-expanded="true" tabindex="-1"\s+data-uxor-side-nav-target="branch" data-side-nav-name="Settings"/); // `route` marks it on the server
     expect((await page.goto(layoutPages['settings-profile']))?.status()).toBe(200);
     const nav = page.getByRole('tree', { name: 'Layouts' });
     await expect(nav.getByRole('treeitem', { name: 'Profile' })).toHaveAttribute('tabindex', '0');

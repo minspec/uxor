@@ -1,0 +1,22 @@
+{#- The app layout with the dashboard-home block. No page_title: the block renders the page's h1. -#}
+{% extends 'layouts/app.html.twig' %}
+
+{% block body_class %}{{ parent() }} uxor-page-transition{% endblock %}
+{% block head %}<link rel="icon" href="data:,">{% endblock %}
+{% block stylesheets %}<link rel="stylesheet" href="{{ asset('styles/toolkit-fixtures.css') }}">{% endblock %}
+
+{% block title %}Dashboard — Lab{% endblock %}
+{% block brand %}{{ include('lab/layouts/_brand.html.twig') }}{% endblock %}
+{% block sidebar %}{{ include('lab/layouts/_sidebar.html.twig') }}{% endblock %}
+{% block navbar_nav %}{{ include('lab/layouts/_navbar_nav.html.twig') }}{% endblock %}
+{% block navbar_actions %}{{ include('lab/layouts/_navbar_actions.html.twig') }}{% endblock %}
+
+{% block content %}
+    {#- long values, so the stat cards are tested holding them (examples/fit.spec.ts) -#}
+    <twig:DashboardHome :stats="[
+        {label: 'Revenue', value: '$3,141,592', trend: 'up', change: '420%', period: 'vs last month'},
+        {label: 'Orders', value: '1,284,000', trend: 'up', change: '9,001%', period: 'vs last month'},
+        {label: 'Refunds', value: '$12', trend: 'down', change: '99.9%', period: 'vs last month'},
+    ]" />
+    <p class="mt-6 min-h-40 text-sm text-body">Room to scroll: this page is tall enough to scroll at 1280 × 500.</p>
+{% endblock %}

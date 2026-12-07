@@ -6,15 +6,14 @@
     ## string The prefix of the tabs' and panels' ids (`<idPrefix>-<value>`); give each Tabs of a page its own when their values repeat.
     idPrefix = 'tab'
 -%}
-{#- the attributes given, in any case: no `on…` handler, `srcset` or `ping`; `href` and `formaction` through the link policy, `src` through the image policy -#}
-{%- set attributes = attributes.without(...attributes.all|keys).defaults(attributes.all|filter((value, name) => not ((name ~ '')|trim("\x00..\x20", 'left')|lower matches '/^(?:on|(?:srcset|ping)$)/'))|map((value, name) => (name ~ '')|trim("\x00..\x20", 'left')|lower not in ['href', 'formaction', 'src'] or value is null or value is same as(false) or value is same as(true) ? value : ((value ~ '')|replace({"\t": '', "\n": '', "\r": ''})|trim("\x00..\x20", 'left') matches ((name ~ '')|trim("\x00..\x20", 'left')|lower == 'src' ? '/^(?:https?:|(?![a-z][a-z0-9+.-]*:))/i' : '/^(?:(?:https?|mailto|tel):|(?![a-z][a-z0-9+.-]*:))/i') ? value ~ '' : ((name ~ '')|trim("\x00..\x20", 'left')|lower == 'src' ? null : '#')))) -%}
+{%- set attributes = attributes|uxor_safe_attributes -%}
 
 <div
-    data-controller="tabs"
-    data-tabs-active-tab-value="{{ defaultValue }}"
+    data-uxor-tabs-active-tab-value="{{ defaultValue }}"
     data-orientation="{{ orientation }}"
     {{ attributes.defaults({
         class: 'gap-4 group/tabs flex data-[orientation=horizontal]:flex-col'|tailwind_classes,
+        'data-controller': 'uxor-tabs',
     }) }}
 >
     {## The default block. -#}

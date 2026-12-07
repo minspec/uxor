@@ -13,20 +13,19 @@
     ## int The dropdown content offset.
     offsetDistance = 10
 -%}
-{#- the attributes given, in any case: no `on…` handler, `srcset` or `ping`; `href` and `formaction` through the link policy, `src` through the image policy -#}
-{%- set attributes = attributes.without(...attributes.all|keys).defaults(attributes.all|filter((value, name) => not ((name ~ '')|trim("\x00..\x20", 'left')|lower matches '/^(?:on|(?:srcset|ping)$)/'))|map((value, name) => (name ~ '')|trim("\x00..\x20", 'left')|lower not in ['href', 'formaction', 'src'] or value is null or value is same as(false) or value is same as(true) ? value : ((value ~ '')|replace({"\t": '', "\n": '', "\r": ''})|trim("\x00..\x20", 'left') matches ((name ~ '')|trim("\x00..\x20", 'left')|lower == 'src' ? '/^(?:https?:|(?![a-z][a-z0-9+.-]*:))/i' : '/^(?:(?:https?|mailto|tel):|(?![a-z][a-z0-9+.-]*:))/i') ? value ~ '' : ((name ~ '')|trim("\x00..\x20", 'left')|lower == 'src' ? null : '#')))) -%}
+{%- set attributes = attributes|uxor_safe_attributes -%}
 
 {%- set _dropdown_id = 'dropdown-' ~ id -%}
 {%- set _dropdown_trigger_id = _dropdown_id ~ '-trigger' -%}
 
 <div
-    data-dropdown-placement-value="{{ placement }}"
-    data-dropdown-trigger-type-value="{{ triggerType }}"
-    data-dropdown-open-value="{{ open ? 'true' : 'false' }}"
-    data-dropdown-delay-value="{{ delay }}"
-    data-dropdown-offset-distance-value="{{ offsetDistance }}"
+    data-uxor-dropdown-placement-value="{{ placement }}"
+    data-uxor-dropdown-trigger-type-value="{{ triggerType }}"
+    data-uxor-dropdown-open-value="{{ open ? 'true' : 'false' }}"
+    data-uxor-dropdown-delay-value="{{ delay }}"
+    data-uxor-dropdown-offset-distance-value="{{ offsetDistance }}"
     {{ attributes.defaults({
-        'data-controller': 'dropdown',
+        'data-controller': 'uxor-dropdown',
     }) }}
 >
     {##- The dropdown structure (Dropdown:Trigger and Dropdown:Content). -#}

@@ -81,6 +81,6 @@ final class EditorType extends AbstractType
 
     public function getBlockPrefix(): string
     {
-        return 'flowbite_editor';
+        return 'uxor_editor';
     }
 }

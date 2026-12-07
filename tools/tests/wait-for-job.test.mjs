@@ -76,7 +76,7 @@ test('a job that ends any other way fails the wait with an error naming it and i
 });
 
 test('the job is found by its exact name on any page, never by position', async (t) => {
-    const many = Array.from({ length: 100 }, (_, i) => job(`Demo + Playwright (chromium ${i + 1}/100)`, 'completed', 'failure'));
+    const many = Array.from({ length: 100 }, (_, i) => job(`Test host + Playwright (chromium ${i + 1}/100)`, 'completed', 'failure'));
     const server = await api([{ total: 101, jobs: many, page2: [job(`${NAME} (old)`, 'completed', 'failure'), job(NAME, 'completed', 'success')] }]);
     t.after(server.close);
     const result = await wait(server.url, '--name', NAME, '--timeout', '30', '--interval', '0.05');
@@ -128,7 +128,7 @@ test("ci.yml: every job that downloads the importmap packages without needing th
     const importmap = jobs.find((j) => j.id === 'importmap');
     assert.ok(importmap, 'the importmap job');
     const waiting = jobs.filter((j) => j.text.includes('name: importmap-packages') && !/\bimportmap\b/.test(j.needs) && j.id !== 'importmap');
-    assert.ok(waiting.some((j) => j.id === 'demo'), 'the browser job no longer needs the importmap job');
+    assert.ok(waiting.some((j) => j.id === 'test-host'), 'the browser job no longer needs the importmap job');
     for (const j of waiting) {
         const steps = j.text.split(/\n(?= {12}- )/);
         const wait = steps.findIndex((s) => /run: node tools\/ci\/wait-for-job\.mjs/.test(s));
@@ -140,9 +140,7 @@ test("ci.yml: every job that downloads the importmap packages without needing th
     }
 });
 
-// the stack's review: items 3 (requests) and 7 (attempts)
-
-test('the wait backs off, and gives up after its cap of requests (3)', async (t) => {
+test('the wait backs off, and gives up after its cap of requests', async (t) => {
     const server = await api([{ jobs: [job(NAME, 'in_progress')] }]);
     t.after(server.close);
     const result = await wait(server.url, '--name', NAME, '--timeout', '60', '--interval', '0.05', '--max-interval', '0.4', '--max-requests', '6');
@@ -153,7 +151,7 @@ test('the wait backs off, and gives up after its cap of requests (3)', async (t)
     assert.ok(gaps.at(-1) > gaps[0] * 2, `the interval grows (${gaps.join(', ')} ms)`);
 });
 
-test('a rate-limit answer waits for the reset the API reports, then asks again (3)', async (t) => {
+test('a rate-limit answer waits for the reset the API reports, then asks again', async (t) => {
     const reset = () => ({ 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(Math.ceil(Date.now() / 1000) + 1) });
     const server = await api([{ status: 403, headers: reset }, { jobs: [job(NAME, 'completed', 'success')] }]);
     t.after(server.close);
@@ -170,7 +168,7 @@ test('a rate-limit answer waits for the reset the API reports, then asks again (
     assert.equal(later.requests.length, 2);
 });
 
-test('a sustained 403 ends the wait at once: a reset past the timeout, or no rate limit at all (3)', async (t) => {
+test('a sustained 403 ends the wait at once: a reset past the timeout, or no rate limit at all', async (t) => {
     const far = await api([{ status: 403, headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(Math.ceil(Date.now() / 1000) + 3600) } }]);
     t.after(far.close);
     const begin = Date.now();
@@ -187,7 +185,7 @@ test('a sustained 403 ends the wait at once: a reset past the timeout, or no rat
     assert.match(refused.stdout, /::error::.*403/);
 });
 
-test("the job's result counts only from this attempt, or from an earlier one this attempt did not re-run (7)", async (t) => {
+test("the job's result counts only from this attempt, or from an earlier one this attempt did not re-run", async (t) => {
     // Re-run all jobs: Changes ran again in attempt 2, so the target will too; its attempt-1 success is not this attempt's
     const all = await api([
         { jobs: [job('Changes', 'completed', 'success', 2), job(NAME, 'completed', 'success', 1)] },
