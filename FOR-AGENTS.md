@@ -1,30 +1,30 @@
 # For agents
 
-For a new or existing Symfony application, start with the [Composer setup guide](packages/uxor/README.md).
-It covers installing the development tools, finding a recipe and verifying the first rendered component.
-Use this guide to build and test further features under the application's instructions and permissions.
-For changes to UXor's kit, Composer package or repository demo and test fixtures, use
-[`CONTRIBUTING.md`](CONTRIBUTING.md) and the repository's [`AGENTS.md`](AGENTS.md).
+For a new or existing Symfony application, start with [Set up the toolkit](INSTALL.md).
+If the application also installs the optional [`xormania/uxor`](https://github.com/xormania/uxor-companion) Composer
+companion package ([Optional companion packages](INSTALL.md#optional-companion-packages)), use its Mate tools
+(`uxor_catalog`, `uxor_component`, `uxor_project`, `uxor_reference`, `uxor_workflow`, `uxor_doctor`) and skills (`uxor-setup`, `uxor-build`,
+`uxor-verify`) to inspect the project and read bundled recipe references. Check `resources/uxor/index.json` in the
+installed package for the exact kit tag and digest its bundled references represent.
 
-Use [the documentation index](llms.txt) to find guides and recipe READMEs for this version. With the package
+Use [the documentation index](llms.txt) to find guides and recipe READMEs for this version. With `xormania/uxor`
 installed, `uxor://reference/FOR-AGENTS.md` exposes this guide to a connected agent.
 
 ## What you get
 
-UXor is an independently maintained Symfony UI library, currently distributed as a
+UXor is an independently maintained Symfony UI library, distributed as a
 [Symfony UX Toolkit](https://symfony.com/bundles/ux-toolkit/current/index.html) kit: Twig
 components, Stimulus controllers, a form theme, page layouts and blocks (ready-made parts of a page), styled with
 Tailwind CSS v4 and UXor's semantic theme stylesheet (`uxor.css`). Each one is a recipe: `php bin/console ux:install <recipe>` copies its files into
-the application, which owns and may customize them. UXor's second deliverable is the optional Composer development
-package `xormania/uxor`: it supplies agent guidance, diagnostics and tools for using the kit, and installs no recipes.
+the application, which owns and may customize them. The standalone Composer package `xormania/uxor` is an optional
+companion that bundles these references, Mate tools and static wiring diagnostics; it installs no recipes.
 
-The official Symfony UX `flowbite-4` kit was an initial reference only. Use UXor's documentation and the project's
-installed code for UXor behavior; there is no requirement to match that reference kit's names, markup or tests.
-Toolkit installation support and the icon set describe current integrations that can evolve with
-UXor's requirements and compatibility commitments.
+Use UXor's documentation and the project's installed code as the source of truth for UXor behavior. Toolkit
+installation support and the icon set (`lucide`) describe current integrations that can evolve with UXor's
+requirements and compatibility commitments.
 
-- Every behavior is a Stimulus controller, so components keep working through Turbo visits, Turbo Frames and
-  Streams, and Live Component re-renders. There is no Flowbite JavaScript.
+- Every interactive behavior is a `uxor-*` Stimulus controller, so components keep working through Turbo visits,
+  Turbo Frames and Streams, and Live Component re-renders.
 - Colors come from the theme's color roles, which switch with light and dark and pass contrast checks.
 - The components print no inline script, style or event handler: they work under a strict Content Security Policy.
 - Each recipe's README describes its props, examples, forms, Live Components and Turbo Frames. Read the relevant
@@ -32,19 +32,16 @@ UXor's requirements and compatibility commitments.
 
 ## Set up the application
 
-Inspect the application's existing dependencies, asset pipeline and installed components. Follow the
-[Composer setup guide](packages/uxor/README.md) for the recommended workflow. The same guide is available
-as `uxor://reference/packages/uxor/README.md` once the package is installed. Its catalog and component
-reference work from the application's own PHP environment, including inside a Symfony Docker container.
-
-For a kit-only application or manual asset integration, follow the [direct Toolkit setup](INSTALL.md).
-Keep the project's chosen recipe revision and customized templates. [Choosing a revision](INSTALL.md#choosing-a-revision)
-covers a first install, an existing recipe and an explicitly requested evaluation of unreleased work.
+Inspect the application's existing dependencies, asset pipeline and installed components. Follow
+[Set up the toolkit](INSTALL.md) to configure Symfony UX Toolkit, AssetMapper, StimulusBundle and
+Tailwind CSS v4. Keep the project's chosen recipe revision and customized templates.
+[Choosing a revision](INSTALL.md#choosing-a-revision) covers a first install, an existing recipe and an
+explicitly requested evaluation of unreleased work.
 
 ## Building with the recipes
 
 1. Establish the installed recipe revision from the application's recorded installation or update history.
-   If it is unknown, say so; the helper package's version and the current documentation do not establish the
+   If it is unknown, say so; the optional companion package's version and the current documentation do not establish the
    origin of copied or customized recipe files.
 2. Install the recipes the task needs. `ux:install` brings the recipes a recipe depends on. Run the printed
    `composer require` and `importmap:require` commands for the recipe's packages.
@@ -62,19 +59,24 @@ covers a first install, an existing recipe and an explicitly requested evaluatio
 4. Pages extend `layouts/app.html.twig` (`ux:install layouts`), or `auth`, `settings`, `error` or `blank`. A block
    such as `dashboard-home` or `login` shows a whole page, controller included, in its README.
 
-## Composer development package and application guidance
+## Optional Composer companion and application guidance
 
-The Composer package `xormania/uxor` is a development dependency that gives you Mate skills
-(`mate-uxor-setup`, `mate-uxor-build`, `mate-uxor-verify`), Mate tools (`uxor_catalog`, `uxor_component`, `uxor_reference`, …) and
-`vendor/bin/uxor` to search the recipes, read their bundled READMEs and check the project's setup.
-Use [advanced setup and operations](packages/uxor/OPERATIONS.md) for client registration, provider hosts
-or custom integration. Recipe installation uses Symfony UX Toolkit's `ux:install`.
+The independently released [`xormania/uxor`](https://github.com/xormania/uxor-companion) Composer `library`
+([Packagist](https://packagist.org/packages/xormania/uxor),
+[security advisories](https://github.com/xormania/uxor-companion/security/advisories/new)) gives you UXor Mate
+skills (`uxor-setup`, `uxor-build`, `uxor-verify`), Mate tools (`uxor_catalog`, `uxor_component`, `uxor_project`,
+`uxor_reference`, `uxor_workflow`, `uxor_doctor`) and `vendor/bin/uxor` to search recipes, read their bundled READMEs and check
+project wiring. For generic Symfony development tooling (Mago/Serena static analysis and headless browser
+diagnostics), see the independently released [`xormania/php-xor`](https://github.com/xormania/php-xor)
+Composer plugin ([Packagist](https://packagist.org/packages/xormania/php-xor),
+[security advisories](https://github.com/xormania/php-xor/security/advisories/new)). Review compatibility,
+execution boundaries, and bundled reference provenance in
+[Optional companion packages](INSTALL.md#optional-companion-packages).
+Recipe installation always uses Symfony UX Toolkit's `ux:install`.
 
-The helper's setup supplies package-managed consumer guidance through the application's configured integration.
-Use that guidance without duplicating it in a pasted block. For a kit-only application, the short
-[`PROJECT-AGENTS-SNIPPET.md`](docs/PROJECT-AGENTS-SNIPPET.md) is an optional starting point when the application
-wants persistent UXor guidance. Adapt it to the installed components and merge it with existing project-owned
-instructions; preserve the application's workflow and permissions.
+For a kit-only application, the short [`PROJECT-AGENTS-SNIPPET.md`](docs/PROJECT-AGENTS-SNIPPET.md) is an optional
+starting point when the application wants persistent UXor guidance. Adapt it to the installed components and merge
+it with existing project-owned instructions; preserve the application's workflow and permissions.
 
 ## Which recipe
 
@@ -93,6 +95,7 @@ Every recipe, as [`docs/RECIPES.md`](docs/RECIPES.md) lists it:
 
 | Install | What it is |
 |---|---|
+| [`attributes`](attributes/README.md) | Shared Twig filters (`uxor_safe_attributes`, `uxor_safe_url`) enforcing UXor's HTML attribute and URL policy across all Twig component recipes. Copies PHP classes into `src/UXor/`. |
 | [`floating`](floating/README.md) | The positioning shared by `dropdown`, `popover` (so `date-picker`) and `tooltip`, one JavaScript module: a floating element placed next to the element it belongs to, flipped to the other side when it does not fit, kept in the viewport and following it on scroll and resize. |
 | [`navigation`](navigation/README.md) | What the navigation recipes (`nav-menu`, `sidebar`, `side-nav`, `section-nav`, `mobile-nav`) share, one JavaScript module: the current page's link marked `aria-current="page"`, whether a click on a link navigates this tab, a navigation opened over the page closed once the screen grows. |
 | [`turbo`](turbo/README.md) | What the recipes ask about Turbo's copies of a page, one JavaScript module: whether a `turbo:before-cache` leaves the page on screen (a frame visit promoted to history) or an element is moved into the next page (`data-turbo-permanent`), and whether a controller connects in a cached copy. |
@@ -158,8 +161,8 @@ Every recipe, as [`docs/RECIPES.md`](docs/RECIPES.md) lists it:
 | [`form-field`](form-field/README.md) | A labelled form control with its help text and error message, wired by id (used by the form theme). |
 | [`autocomplete`](autocomplete/README.md) | Searchable selects with Symfony UX Autocomplete (Tom Select), styled with the theme: one choice, several, values typed by the user, options searched on the server. Works through the form theme (`'autocomplete' => true`) and as an `Autocomplete` component outside forms. |
 | [`dropzone`](dropzone/README.md) | File uploads with Symfony UX Dropzone, styled with the theme: drag and drop or browse, a preview of the picked image, several files that add up across picks, keyboard focus kept after a pick or a removal; a `DropzoneType` renders as one through the form theme. |
-| [`editor`](editor/README.md) | A rich text editor (Tiptap) that stores restricted HTML: paragraphs, bold, italic, strike, code, headings, lists, quotes, links; a keyboard-friendly toolbar, a link dialog, a counter. `EditorType` sanitizes every submit (symfony/html-sanitizer), and `flowbite_editor_html` prints stored HTML. |
-| [`markdown-editor`](markdown-editor/README.md) | A Markdown field: a native textarea with a small toolbar, and a Preview tab rendered on the server (a Live Component) exactly as the stored Markdown will print; raw HTML, images and unsafe links never reach the page. `MarkdownType` limits the source, and `flowbite_markdown_html` prints it. |
+| [`editor`](editor/README.md) | A rich text editor (Tiptap) that stores restricted HTML: paragraphs, bold, italic, strike, code, headings, lists, quotes, links; a keyboard-friendly toolbar, a link dialog, a counter. `EditorType` sanitizes every submit (symfony/html-sanitizer), and `uxor_editor_html` prints stored HTML. |
+| [`markdown-editor`](markdown-editor/README.md) | A Markdown field: a native textarea with a small toolbar, and a Preview tab rendered on the server (a Live Component) exactly as the stored Markdown will print; raw HTML, images and unsafe links never reach the page. `MarkdownType` limits the source, and `uxor_markdown_html` prints it. |
 
 **Authentication**
 
@@ -204,18 +207,17 @@ Where two recipes are close:
 
 ## Working well
 
-- **Install a recipe, never write raw Flowbite HTML** for something the kit has. Never `import 'flowbite'` or call
-  `initFlowbite()`.
+- **Install a recipe rather than hand-coding component markup** for something the kit already provides.
 - **Colors through the theme's roles only** (`bg-brand`, `text-heading`, `text-body`, `border-default`…), never
   palette colors such as `bg-blue-700` or `text-white`, and no `dark:` color overrides. Text on a solid fill uses that
   fill's on-fill role: `text-fg-on-brand` on `bg-brand`, and `fg-on-success`, `fg-on-danger`, `fg-on-warning`,
   `fg-on-dark` on theirs.
-- **Icons from UX Icons' `flowbite` set**, each name written in full (`flowbite:check-circle-outline`), then
+- **Icons from UX Icons' `lucide` set**, each name written in full (`lucide:circle-check`), then
   `php bin/console ux:icons:lock` and commit `assets/icons/`.
 - **Form controllers answer 303 or 422**: redirect with `Response::HTTP_SEE_OTHER` on success, render the invalid
   form (422) on errors. Turbo Drive rejects a 200 after a submit.
 - **Opt form fields in, with no template code**: `'autocomplete' => true` on a choice field;
-  `'widget' => 'single_text', 'block_prefix' => 'flowbite_date_picker'` on a `DateType`.
+  `'widget' => 'single_text', 'block_prefix' => 'uxor_date_picker'` on a `DateType`.
 - **No colors in chart data**: the theme's chart roles apply; for a color of your own, write a role as
   `'var(--color-…)'`.
 - **Stable ids in re-rendered markup**: inside a Live Component or a Turbo Frame, give `Tooltip`, `Popover`,
@@ -223,7 +225,7 @@ Where two recipes are close:
 - **Toasts go through Turbo Streams**: render `<twig:Toast:Stream>` in the page or in a Stream response, never
   inside the permanent toast region.
 - **Back shows a GET form as the URL says, a POST form as the user left it**: the layouts' `<body>` carries
-  `data-controller="form-reset"`; keep it in a layout of your own. Use GET for filters and searches, POST for edits.
+  `data-controller="uxor-form-reset"`; keep it in a layout of your own. Use GET for filters and searches, POST for edits.
 - **One owner per region**: a Live Component or a Turbo Frame or Stream, not both.
 - **Props and attributes are trusted input**: give `as` and attribute names values the code chose, never request or
   user data unchecked. The kit's declared link props keep relative, http(s), mailto and tel URLs, and
@@ -261,4 +263,3 @@ unreleased test. Check the changed integration using [application testing](docs/
 | Turbo, Live Components, security | [`docs/GUIDE.md`](docs/GUIDE.md#turbo-and-live-components) |
 | Every example rendered, light and dark | <https://xormania.github.io/uxor/> |
 | Testing UXor in your application | [`docs/APPLICATION-TESTING.md`](docs/APPLICATION-TESTING.md) |
-| Developing UXor's kit, package or demo fixtures | [`CONTRIBUTING.md`](CONTRIBUTING.md), [`AGENTS.md`](AGENTS.md), [`docs/TESTING.md`](docs/TESTING.md) |

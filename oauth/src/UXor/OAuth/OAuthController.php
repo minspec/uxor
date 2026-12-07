@@ -3,12 +3,12 @@
 namespace App\UXor\OAuth;
 
 use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\DependencyInjection\Attribute\Exclude;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\DependencyInjection\Attribute\Exclude;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Attribute\AsController;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
@@ -57,7 +57,7 @@ final class OAuthController
     public function link(Request $request, string $provider): Response
     {
         $user = $this->security->getUser();
-        if ($user === null || !$this->authorization->isGranted('IS_AUTHENTICATED_FULLY')) {
+        if (null === $user || !$this->authorization->isGranted('IS_AUTHENTICATED_FULLY')) {
             throw new AccessDeniedHttpException('Sign in before connecting a provider.');
         }
         $this->checkCsrf($request, 'uxor_oauth_link');
@@ -76,7 +76,7 @@ final class OAuthController
     public function unlink(Request $request, string $provider): Response
     {
         $user = $this->security->getUser();
-        if ($user === null || !$this->authorization->isGranted('IS_AUTHENTICATED_FULLY')) {
+        if (null === $user || !$this->authorization->isGranted('IS_AUTHENTICATED_FULLY')) {
             throw new AccessDeniedHttpException('Sign in before disconnecting a provider.');
         }
         $this->checkCsrf($request, 'uxor_oauth_unlink');
@@ -99,16 +99,16 @@ final class OAuthController
     private function target(Request $request): string
     {
         $target = $request->query->all()['returnTo'] ?? $request->request->all()['returnTo'] ?? null;
-        if (is_string($target) && OAuthAttemptStore::isSafeTarget($target)) {
+        if (\is_string($target) && OAuthAttemptStore::isSafeTarget($target)) {
             return $target;
         }
         $firewall = $this->security->getFirewallConfig($request)?->getName();
-        $saved = $firewall === null ? null : $request->getSession()->get('_security.'.$firewall.'.target_path');
-        if (is_string($saved)) {
+        $saved = null === $firewall ? null : $request->getSession()->get('_security.'.$firewall.'.target_path');
+        if (\is_string($saved)) {
             // Symfony records absolute URLs. Accept only this origin, then store a local path for the callback.
             $origin = $request->getSchemeAndHttpHost();
             if (str_starts_with($saved, $origin.'/')) {
-                $saved = substr($saved, strlen($origin));
+                $saved = substr($saved, \strlen($origin));
             }
             if (OAuthAttemptStore::isSafeTarget($saved)) {
                 return $saved;

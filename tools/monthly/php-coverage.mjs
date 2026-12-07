@@ -2,7 +2,7 @@
 /*
  * The monthly job's PHP coverage report (docs/TESTING.md, *Monthly job*): reads the Clover XML that PHPUnit writes
  * with the scope of tools/monthly/php-scope.php (the recipes' src/) and reports, per recipe class, the lines (Clover's
- * statements) and the methods run by the demo's PHPUnit tests, and the methods no test runs. pcov measures lines, not
+ * statements) and the methods run by the test host's PHPUnit tests, and the methods no test runs. pcov measures lines, not
  * branches.
  *
  * Usage: node tools/monthly/php-coverage.mjs --out <dir> <clover.xml>
@@ -56,7 +56,7 @@ const show = (value) => (null === value ? '—' : `${value}%`);
 export function markdown(result) {
     const { totals } = result;
     const out = [
-        '## PHP coverage of the recipes\' src/ (PHPUnit, demo/tests)',
+        '## PHP coverage of the recipes\' src/ (PHPUnit, test-host/tests)',
         '',
         `${totals.files} files${result.driver ? `, measured with ${result.driver}` : ''}. Lines: **${show(totals.lines.pct)}** (${totals.lines.covered}/${totals.lines.total}). ` +
             `Methods run: **${totals.methods.run}/${totals.methods.total}**. Branches are not measured (pcov measures lines).`,

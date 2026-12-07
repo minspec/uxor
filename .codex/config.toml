@@ -1,5 +1,0 @@
-[mcp_servers.uxor-mago]
-command = "sh"
-args = ["-c", 'root=$(git rev-parse --show-toplevel) || exit; exec "$root/tools/mago" serena']
-env_vars = ["UXOR_MAGO_IMAGE"]
-required = false

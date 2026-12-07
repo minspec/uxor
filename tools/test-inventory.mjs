@@ -5,11 +5,11 @@
 //   inventory's matrix (its first column, `sidebar, navbar` naming two);
 // - a test the inventory names does not exist: a spec named in a matrix cell or anywhere as `lab.<name>`
 //   (`tests/e2e/<name>.spec.ts`), `recipe:<name>` (a spec in `<name>/tests/`), `shot:<recipe>` (a recipe), a PHPUnit
-//   class (`FooTest`, `FooTest::testBar`, in `demo/tests/` or `website/tests/`), a spec, test file, `tools/` script or consumer check path. Struck text
+//   class (`FooTest`, `FooTest::testBar`, in `test-host/tests/` or `website/tests/`), a spec, test file, or `tools/` script. Struck text
 //   (`~~…~~`) is history and is not read;
 // - a test the inventory does not name: every `tests/e2e/*.spec.ts` must be cited (as `tests/e2e/<name>.spec.ts`,
 //   `` `<name>` ``, a `lab.<name>` anywhere, a matrix cell, or a name in a table row's last cell, its tests column)
-//   and every PHPUnit class in `demo/tests/` as `` `FooTest` ``;
+//   and every PHPUnit class in `test-host/tests/` as `` `FooTest` ``;
 // - a rule of FOR-AGENTS.md's "Working well" (a bullet's bold lead-in) has no row in the inventory's "Rules and their
 //   tests" (its first column, the lead-in as written), a row names a rule that is gone, or a row names no test and is
 //   not marked `advice` or `gap`.
@@ -19,15 +19,12 @@
 //   node tools/test-inventory.mjs
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { REPO_ROOT as root, listRecipes, walkFiles } from './lib/kit.mjs';
 
-const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (path) => readFileSync(join(root, path), 'utf8');
 const errors = [];
 
-const recipes = readdirSync(root, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && existsSync(join(root, entry.name, 'manifest.json')))
-    .map((entry) => entry.name);
+const recipes = listRecipes(root);
 const inventory = read('docs/TEST-INVENTORY.md').replace(/~~[^~]*~~/g, '');
 
 // A section's text, by the start of its heading
@@ -87,39 +84,34 @@ for (const [, name] of inventory.matchAll(/\bshot:([a-z0-9-]+)/g)) {
     }
 }
 const phpTests = new Map();
-const demoPhpTests = [];
-const walk = (dir) => {
-    for (const entry of readdirSync(join(root, dir), { withFileTypes: true })) {
-        const path = `${dir}/${entry.name}`;
-        if (entry.isDirectory()) {
-            walk(path);
-        } else if (entry.name.endsWith('Test.php')) {
-            phpTests.set(entry.name.slice(0, -4), read(path));
-            if (path.startsWith('demo/')) {
-                demoPhpTests.push(path);
-            }
-        }
+const testHostPhpTests = [];
+for (const path of [
+    ...walkFiles(root, 'test-host/tests', (file) => file.endsWith('Test.php')),
+    ...walkFiles(root, 'website/tests', (file) => file.endsWith('Test.php')),
+]) {
+    const className = path.split('/').at(-1).slice(0, -4);
+    phpTests.set(className, read(path));
+    if (path.startsWith('test-host/')) {
+        testHostPhpTests.push(path);
     }
-};
-walk('demo/tests');
-walk('website/tests');
+}
 const citedPhpTests = new Set();
 for (const [, test, method] of inventory.matchAll(/`([A-Z]\w*Test)(?:::(test\w+))?`/g)) {
     citedPhpTests.add(test);
     const source = phpTests.get(test);
     if (undefined === source) {
-        errors.push(`docs/TEST-INVENTORY.md: ${test} is not a test class in demo/tests/ or website/tests/`);
+        errors.push(`docs/TEST-INVENTORY.md: ${test} is not a test class in test-host/tests/ or website/tests/`);
     } else if (undefined !== method && !new RegExp(`function ${method}\\(`).test(source)) {
         errors.push(`docs/TEST-INVENTORY.md: ${test} has no ${method}()`);
     }
 }
-for (const [, path] of inventory.matchAll(/`([\w./-]+(?:\.spec\.ts|Test\.php)|tools\/[\w./-]+\.(?:mjs|sh)|packages\/uxor\/dev\/[\w./-]+\.(?:mjs|php|py|sh))`/g)) {
+for (const [, path] of inventory.matchAll(/`([\w./-]+(?:\.spec\.ts|Test\.php)|tools\/[\w./-]+\.(?:mjs|sh))`/g)) {
     if (!existsSync(join(root, path))) {
         errors.push(`docs/TEST-INVENTORY.md: ${path} does not exist`);
     }
 }
 
-// 3. Every browser spec and every demo PHPUnit class is cited
+// 3. Every browser spec and every test-host PHPUnit class is cited
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const testsColumns = [
     ...matrix.flatMap(([, ...cells]) => cells),
@@ -135,7 +127,7 @@ for (const file of specFiles) {
         errors.push(`docs/TEST-INVENTORY.md: tests/e2e/${file} is cited nowhere: add a row naming what it covers`);
     }
 }
-for (const path of demoPhpTests.sort()) {
+for (const path of testHostPhpTests.sort()) {
     const test = path.split('/').at(-1).slice(0, -4);
     if (!citedPhpTests.has(test)) {
         errors.push(`docs/TEST-INVENTORY.md: ${path} is cited nowhere: add a row naming \`${test}\``);
@@ -167,4 +159,4 @@ if (errors.length > 0) {
     console.error([...new Set(errors)].join('\n'));
     process.exit(1);
 }
-console.log(`test-inventory: ${rows.size} matrix rows, ${rules.length} rules, ${phpTests.size} PHPUnit classes checked; ${specFiles.length} specs and ${demoPhpTests.length} demo PHPUnit classes cited`);
+console.log(`test-inventory: ${rows.size} matrix rows, ${rules.length} rules, ${phpTests.size} PHPUnit classes checked; ${specFiles.length} specs and ${testHostPhpTests.length} test-host PHPUnit classes cited`);

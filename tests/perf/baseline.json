@@ -2,7 +2,7 @@
   "commit": "4845132672b810edef0f1a0b0c8e9c1b14721eb0",
   "date": "2026-11-29",
   "harness": 2,
-  "note": "Medians of the release checks' timed steps (tools/ci/release-timings.mjs --record). Report only until the tolerances are set (docs/PLAN-test-tiers.md, step 8).",
+  "note": "Medians of the release checks' timed steps (tools/ci/release-timings.mjs --record). Report only until tolerances are set.",
   "steps": {
     "data-table filter": {
       "durationMs": {

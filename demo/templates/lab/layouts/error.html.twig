@@ -1,9 +1,0 @@
-{% extends 'layouts/error.html.twig' %}
-
-{% block head %}<link rel="icon" href="data:,">{% endblock %}
-{% block stylesheets %}{{ include('_toolkit_stylesheets.html.twig') }}{% endblock %}
-
-{% block title %}Page not found — Lab{% endblock %}
-{% block content %}
-    <twig:NotFound homeHref="{{ path('app_lab') }}" />
-{% endblock %}

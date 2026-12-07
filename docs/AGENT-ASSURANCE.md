@@ -9,10 +9,9 @@ provider or agent harness. Public evidence records the tested repository commit,
 permissions and results, without identifying which AI system performed the work. Results apply only to the tested
 setup and revision. Follow [the public work attribution rule](../CONTRIBUTING.md#commits-and-pull-requests).
 
-These controls apply to work on UXor and its publications, including the demo and package consumer fixture.
-[Project boundaries](../CONTRIBUTING.md#project-boundaries) identifies those environments. Instructions and skills
-shipped in the Composer package serve the consuming application; they do not transfer UXor's contribution or
-publication governance to it. The application owner controls that project's work and tool permissions.
+These controls apply to work on UXor and its publications, including the test host and website.
+[Project boundaries](../CONTRIBUTING.md#project-boundaries) identifies those environments. Consuming
+applications own their own workflows and tool permissions; UXor's contribution governance does not transfer to them.
 
 ## Required operating boundary
 
@@ -27,7 +26,7 @@ publication governance to it. The application owner controls that project's work
   required checks or review.
 - Never make secrets available to workflows that execute pull request code. Keep release and Pages write permissions
   on protected branches or reviewed environments, with job-scoped permissions.
-- Use a trusted revision for a locally served or deployed dynamic demo. It compiles repository examples as Twig
+- Use a trusted revision for a locally served or deployed dynamic test host. It compiles repository examples as Twig
   and must not expose a privileged preview service to arbitrary untrusted input. CI may execute a proposed revision
   in its isolated, unprivileged test environment without secrets or publication permissions.
 - Record the tested commit SHA, reproducible check commands and outcomes in the pull request. Public evaluation
@@ -35,8 +34,7 @@ publication governance to it. The application owner controls that project's work
   Reviewers inspect the diff and verify evidence rather than relying on an agent's claim that checks passed.
 
 `CODEOWNERS` assigns maintainer review responsibility; GitHub enforces it only when the branch ruleset requires
-code-owner approval.
-The ruleset is therefore part of this control and must be checked in repository settings after this file lands.
+code-owner approval. The ruleset is therefore part of this control and must remain enabled in repository settings.
 
 ## Executable repository policy
 
@@ -46,7 +44,7 @@ The ruleset is therefore part of this control and must be checked in repository 
   permissions are not read-only, or a remote response is piped into a shell;
 - a new Twig raw-output, browser HTML-insertion, dynamic JavaScript execution, PHP process-execution or PHP
   deserialization sink appears without a narrow entry and rationale in `tools/security-sinks.json`;
-- dependencies, demo build output or Playwright results are tracked;
+- dependencies, test-host build output or Playwright results are tracked;
 - `SECURITY.md` does not support the latest released minor series;
 - the owner rules or the prompt-injection, credential and policy-check instructions are removed.
 
@@ -57,9 +55,9 @@ sanitization boundary. Both the check and its manifest are code-owner paths.
 **Protected paths.** Some paths stay with the maintainer whatever component owners are added: a change to one needs the
 maintainer's review, which the ruleset for `main` requires on its pull requests. Pull requests into `dev` are not
 required to have that review, and no active ruleset covers release branches, so there the maintainer's own merging is
-what holds. Besides `.github/`, `AGENTS.md`, `SECURITY.md` and the policy's own files, they are the agent setup,
-protected since 0.3.6: the contributing skills in `.agents/`, the client folders `.claude/` and `.codex/`, the Serena
-binding `.mcp.json`, and the Mago launcher `packages/uxor/bin/uxor-mago` with its wrapper `tools/mago`. The list lives
+what holds. Besides `.github/`, `AGENTS.md`, `SECURITY.md` and the policy's own files, they include the CI change-selection and
+lane-planning scripts (`tools/ci-changes.sh`, `tools/ci/plan-lanes.mjs`) and the contributing agent setup: the
+contributing skills in `.agents/` and their client mirror in `.claude/`. The list lives
 in two places that change together, the final block of `.github/CODEOWNERS` and `requiredOwners` in
 `tools/security-policy.mjs`: the policy check fails unless `.github/CODEOWNERS` ends with exactly the paths
 `requiredOwners` lists, each owned by the maintainers. While the maintainer owns every path (the `*` rule
@@ -93,16 +91,16 @@ must not be published with the score.
 
 ## Higher-trust product evidence
 
-Agent assurance complements product tests; it cannot replace them. For the components and demo, keep these independent
+Agent assurance complements product tests; it cannot replace them. For the components and test host, keep these independent
 signals:
 
 1. Property and mutation tests for server-side bounds, normalization and sanitization, with surviving mutants treated
    as missing evidence rather than a coverage percentage.
 2. Hostile-prop and browser fuzz tests that assert DOM structure, URL policy, CSP violations, console errors and
    accessibility invariants across Chromium, Firefox and WebKit.
-3. Fresh-install tests from the exported archive, proving the artifact users receive rather than only this monorepo's
-   demo copy.
-4. A static public gallery built from a reviewed commit, and negative tests proving the dynamic development routes and
+3. Fresh-install tests from the exported archive, proving the artifact users receive rather than only this repository's
+   test-host copy.
+4. A static public website built from a reviewed commit, and negative tests proving the dynamic development routes and
    trusted-code preview cannot enter the production artifact.
 5. Release provenance: protected tag creation from the reviewed commit, immutable dependency references, artifact
    hashes and a retained CI run tying those facts together.

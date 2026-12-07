@@ -16,18 +16,18 @@ Follow `AGENTS.md` and the authorized task. This skill gives the order; each ste
    or build artifacts.
 3. Choose the checks from what the change touches. [*Checks*](../../../CONTRIBUTING.md#checks) lists each check with
    what it proves, and the classifier described there shows which CI jobs a path selects. Run at least those.
-4. Before a browser or PHP run, bring the demo's recipes and styles up to date and make sure the demo serves current
+4. Before a browser or PHP run, bring the test host's recipes and styles up to date and make sure the test host serves current
    assets, not an earlier compile: [*Checks*](../../../CONTRIBUTING.md#checks), the paragraph on
    `tools/prepare-tests.mjs`.
 5. Give every server you start a free port, using the port variables [*Checks*](../../../CONTRIBUTING.md#checks)
    lists. Stop only the servers and containers you started.
-6. Run the browser projects against the demo you are serving as
+6. Run the browser projects against the test host you are serving as
    [docs/TESTING.md, *Browsers*](../../../docs/TESTING.md#browsers) describes, with the worker count of
    [*Worker budget*](../../../docs/TESTING.md#worker-budget).
 7. Run the website's tests as the opening of [docs/TESTING.md](../../../docs/TESTING.md#testing-patterns) describes.
 8. Run the PHP tests as [*PHP tests (PHPUnit)*](../../../docs/TESTING.md#php-tests-phpunit) describes.
 9. Checks that read the committed tree (`tools/tests/verification-docs.test.mjs`, `git archive HEAD` entry-page link
-   checks, and the archive and package checks in *Checks*) need a commit first; re-run `node --test 'tools/tests/*.test.mjs'`
+   checks) need a commit first; re-run `node --test 'tools/tests/*.test.mjs'`
    after committing any new file or README/INSTALL link change.
 10. Read a failure with [*Every test*](../../../docs/TESTING.md#every-test-fail-on-what-the-user-would-not-see) and
     [*Browser request profiles*](../../../docs/TESTING.md#browser-request-profiles). A test that passes only on its

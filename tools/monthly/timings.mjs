@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * The monthly job's timings (docs/TESTING.md, *Monthly job*), report-only (owner decision 6d): reads the Playwright
+ * The monthly job's timings (docs/TESTING.md, *Monthly job*), report-only: reads the Playwright
  * JSON reports of the interaction-count specs run with PW_TIMINGS set and repeated, where each counted step left a
  * `timing` annotation ({ step, durationMs, inpMs, metrics? }, tests/e2e/counts.ts), and gives per step the median, the
  * spread (25th to 75th percentile), min and max over every passed run, the median INP and its spread, and for a
@@ -26,15 +26,11 @@ function* testsOf(suites = []) {
     }
 }
 
-/** The timings each passed run recorded: the run's own annotations, or the test's when the runs carry none. */
+/** The timings each passed run recorded. */
 function* timingsOf(test) {
-    const results = test.results ?? [];
-    const perResult = results.some((result) => Array.isArray(result.annotations));
-    const sources = perResult
-        ? results.filter((result) => 'passed' === result.status).map((result) => result.annotations ?? [])
-        : results.length && results.every((result) => 'passed' === result.status) ? [test.annotations ?? []] : [];
-    for (const annotations of sources) {
-        for (const annotation of annotations) {
+    for (const result of test.results ?? []) {
+        if ('passed' !== result.status) continue;
+        for (const annotation of result.annotations ?? []) {
             if ('timing' === annotation.type && annotation.description) {
                 yield JSON.parse(annotation.description);
             }

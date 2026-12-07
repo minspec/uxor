@@ -15,7 +15,7 @@ use Symfony\Component\OptionsResolver\OptionsResolver;
  * A Markdown field: the `markdown-editor` recipe's `MarkdownEditor`, through the form theme. Its data is the Markdown
  * source with Windows line breaks made `\n`, or null when blank (so `NotBlank` works). Longer than `max_bytes` bytes or
  * `max_chars` characters, the field gets an error and keeps its data: nothing is cut. Print the stored Markdown with
- * the `flowbite_markdown_html` filter.
+ * the `uxor_markdown_html` filter.
  *
  * @extends AbstractType<string|null>
  */
@@ -72,6 +72,6 @@ final class MarkdownType extends AbstractType
 
     public function getBlockPrefix(): string
     {
-        return 'flowbite_markdown';
+        return 'uxor_markdown';
     }
 }

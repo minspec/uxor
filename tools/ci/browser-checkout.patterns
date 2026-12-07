@@ -1,5 +1,5 @@
 # Non-cone Git sparse-checkout rules shared by the browser runner and its evidence.
-# Keep unrecognised paths. The demo uses recipe READMEs for interactive previews.
+# Keep unrecognised paths. The test host uses recipe READMEs for interactive previews.
 /*
 !/website/
 !/INSTALL.md
@@ -15,20 +15,9 @@
 !/.github/CODEOWNERS
 !/.github/dependabot.yml
 !/.github/mention-allowlist
-!/.github/ISSUE_TEMPLATE/
 !/.github/workflows/*
 /.github/workflows/.gitattributes
 /.github/workflows/ci.yml
-
-# Demo tests import the browser recorder. Website guides are outside this checkout.
-!/composer.json
-!/composer.lock
-!/packages/uxor/*
-/packages/uxor/.gitattributes
-/packages/uxor/resources/
-!/packages/uxor/resources/*
-/packages/uxor/resources/.gitattributes
-/packages/uxor/resources/browser/
 
 # Release checks run these specs in their own full checkout. Normal browser projects ignore them.
 !/tests/e2e/release.*.spec.ts
@@ -42,8 +31,8 @@
 !/tools/tests/*
 /tools/tests/.gitattributes
 /tools/tests/ci-changes.sh
-/tools/tests/sync-demo.sh
+/tools/tests/sync-test-host.sh
 /tools/tests/fixtures/
 !/tools/tests/fixtures/*
 /tools/tests/fixtures/.gitattributes
-/tools/tests/fixtures/sync-kit/
+/tools/tests/fixtures/sync-test-host/

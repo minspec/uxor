@@ -10,7 +10,7 @@ The `data-table` recipe as a Live Component: search while typing, filters, sorta
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=data-table-live#recipes). To install `data-table-live` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). With the Composer dev package, `vendor/bin/uxor component data-table-live --format=json` reads the bundled recipe manifest offline. <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=data-table-live#recipes). To install `data-table-live` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 Run `ux:install` from your project's root directory: this recipe copies `AbstractLiveDataTable` into
 `src/UXor/DataTableLive/` (namespace `App\UXor\DataTableLive`), and installs the `data-table` recipe,
@@ -115,7 +115,7 @@ The search, filters, sort, page and page size are in the URL, with the parameter
 without adding a history entry: Back leaves the page, and coming back, or reloading, or opening a copied URL, shows
 the same state, in every field too: a search typed and not yet sent when the page was left is not shown (the live
 controller sets the fields from the component's state as it connects). The selection is not in the URL: leaving the
-page drops it, so Back and Forward show no row selected (the recipe's `data-table-live` controller clears the
+page drops it, so Back and Forward show no row selected (the recipe's `uxor-data-table-live` controller clears the
 selection of the copy Turbo shows, through the table's `clearSelection` action). For Back and Forward through every
 state, use the `data-table` recipe in its Turbo Frame.
 
@@ -129,3 +129,7 @@ at once. Turbo 8's refresh with morphing is not supported.
 Whether a `turbo:before-cache` leaves the table as it is (a frame visit promoted to history, a `data-turbo-permanent`
 element) is answered by the `turbo` recipe's module (`assets/lib/uxor-turbo.js`), which `ux:install
 data-table-live` installs with it.
+
+## API Reference
+
+::: api-reference

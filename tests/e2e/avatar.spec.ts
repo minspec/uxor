@@ -37,7 +37,7 @@ test('shows an image that loaded before the controller connected', async ({ page
     await expect(avatar.locator('[data-avatar-fallback]')).toBeVisible();
 
     // the image is complete when the controller connects again: no load event follows
-    await image.evaluate((element) => element.setAttribute('data-controller', 'avatar'));
+    await image.evaluate((element) => element.setAttribute('data-controller', 'uxor-avatar'));
     await expect(image).toBeVisible();
     await expect(avatar.locator('[data-avatar-fallback]')).toBeHidden();
 });
@@ -83,7 +83,7 @@ test('shows the fallback again when a new image fails to load', async ({ page, a
 
     // what a Live Component re-render with another picture does
     const avatar = page.locator('.group\\/avatar').first();
-    await avatar.locator('img').evaluate((image: HTMLImageElement) => (image.src = 'https://flowbite.com/missing-picture.jpg'));
+    await avatar.locator('img').evaluate((image: HTMLImageElement) => (image.src = 'https://example.com/missing-picture.jpg'));
     await expect(avatar.locator('[data-avatar-fallback]')).toBeVisible();
     await expect(avatar.locator('img')).toBeHidden();
 });

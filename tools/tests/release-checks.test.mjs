@@ -38,7 +38,7 @@ function fixture(t, overrides = {}) {
     const dir = mkdtempSync(join(tmpdir(), 'release-checks-'));
     t.after(() => rmSync(dir, { recursive: true, force: true }));
     const inherited = { ...process.env };
-    for (const key of ['GITHUB_ACTIONS', 'GITHUB_OUTPUT', 'RELEASE_SELECTION_SHA256']) delete inherited[key];
+    for (const key of ['GITHUB_ACTIONS', 'GITHUB_OUTPUT', 'RELEASE_SELECTION_SHA256', 'SEED']) delete inherited[key];
     mkdirSync(join(dir, 'node_modules/@playwright/test'), { recursive: true });
     mkdirSync(join(dir, 'tools/ci'), { recursive: true });
     copyFileSync(evidenceScript, join(dir, 'tools/ci/release-evidence.mjs'));
@@ -52,7 +52,7 @@ const fs = require('node:fs');
 const args = process.argv.slice(2);
 const scenario = JSON.parse(fs.readFileSync('scenario.json', 'utf8'));
 const listing = args.includes('--list');
-fs.appendFileSync('calls.jsonl', JSON.stringify({ args, release: process.env.RELEASE_CHECKS, output: process.env.PLAYWRIGHT_JSON_OUTPUT_FILE, name: process.env.PLAYWRIGHT_JSON_OUTPUT_NAME, githubOutput: process.env.GITHUB_OUTPUT, selectionExists: fs.existsSync('playwright-results/release-selection.json') }) + '\\n');
+fs.appendFileSync('calls.jsonl', JSON.stringify({ args, release: process.env.RELEASE_CHECKS, seed: process.env.SEED, output: process.env.PLAYWRIGHT_JSON_OUTPUT_FILE, name: process.env.PLAYWRIGHT_JSON_OUTPUT_NAME, githubOutput: process.env.GITHUB_OUTPUT, selectionExists: fs.existsSync('playwright-results/release-selection.json') }) + '\\n');
 if (listing) {
     const selection = args.filter((arg) => arg.startsWith('--project=')).map((arg) => arg.split('=')[1]);
     if (selection.length && Array.isArray(scenario.discovery?.suites)) {
@@ -94,6 +94,7 @@ test('control runner selects the pinned checkout contract, then checks the same 
     assert.equal(calls[1].selectionExists, false);
     assert.deepEqual(calls[2].args, ['test', ...projects.map((project) => `--project=${project}`), '--workers=1', '--reporter=list,html,json']);
     assert.equal(calls[2].release, '1');
+    assert.match(calls[2].seed ?? '', /^\d+$/, 'release lane pins one numeric fuzz seed per run so retries replay it');
     assert.equal(calls[2].selectionExists, true);
     assert.equal(calls[2].output, join(fx.dir, 'playwright-results/results.json'));
     assert.deepEqual(fx.selection().projects, projects);
@@ -311,6 +312,14 @@ test('the three lanes partition the whole project contract and retain their own 
         assert.equal(fx.run('evidence', script, lane).status, 1, 'an empty lane fails structural evidence');
     }
     assert.deepEqual(selected, projects, 'all required projects run once across the matrix');
+});
+
+test('an explicit SEED is preserved across the release lane run', (t) => {
+    const fx = fixture(t, { results: report('release') });
+    const run = fx.run('run', script, 'release', { SEED: '1430321236' });
+    assert.equal(run.status, 0, run.stdout + run.stderr);
+    assert.equal(fx.calls().at(-1).seed, '1430321236');
+    assert.match(run.stdout, /Release fuzz seed: SEED=1430321236/);
 });
 
 test('an unsupported lane cannot launch a suite or accept another saved contract', (t) => {

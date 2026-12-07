@@ -1,7 +1,7 @@
 # Recipes
 
-Choose a recipe by the kind of interface you are building. For first-time setup, follow the
-[Composer package guide](../packages/uxor/README.md) or [set up the toolkit directly](../INSTALL.md).
+Choose a recipe by the kind of interface you are building. For first-time setup,
+[set up the toolkit](../INSTALL.md).
 In a configured application, install your chosen recipe at the [revision your application uses](../INSTALL.md#choosing-a-revision).
 
 ```sh
@@ -24,6 +24,7 @@ Installed with the recipes that use it; install it yourself only for code of you
 
 | Recipe | |
 |---|---|
+| [`attributes`](../attributes/README.md) | Shared Twig filters (`uxor_safe_attributes`, `uxor_safe_url`) enforcing UXor's HTML attribute and URL policy across all Twig component recipes. Copies PHP classes into `src/UXor/`. |
 | [`floating`](../floating/README.md) | The positioning shared by `dropdown`, `popover` (so `date-picker`) and `tooltip`, one JavaScript module: a floating element placed next to the element it belongs to, flipped to the other side when it does not fit, kept in the viewport and following it on scroll and resize. |
 | [`navigation`](../navigation/README.md) | What the navigation recipes (`nav-menu`, `sidebar`, `side-nav`, `section-nav`, `mobile-nav`) share, one JavaScript module: the current page's link marked `aria-current="page"`, whether a click on a link navigates this tab, a navigation opened over the page closed once the screen grows. |
 | [`turbo`](../turbo/README.md) | What the recipes ask about Turbo's copies of a page, one JavaScript module: whether a `turbo:before-cache` leaves the page on screen (a frame visit promoted to history) or an element is moved into the next page (`data-turbo-permanent`), and whether a controller connects in a cached copy. |
@@ -89,8 +90,8 @@ Installed with the recipes that use it; install it yourself only for code of you
 | [`form-field`](../form-field/README.md) | A labelled form control with its help text and error message, wired by id (used by the form theme). |
 | [`autocomplete`](../autocomplete/README.md) | Searchable selects with Symfony UX Autocomplete (Tom Select), styled with the theme: one choice, several, values typed by the user, options searched on the server. Works through the form theme (`'autocomplete' => true`) and as an `Autocomplete` component outside forms. |
 | [`dropzone`](../dropzone/README.md) ✦ | File uploads with Symfony UX Dropzone, styled with the theme: drag and drop or browse, a preview of the picked image, several files that add up across picks, keyboard focus kept after a pick or a removal; a `DropzoneType` renders as one through the form theme. |
-| [`editor`](../editor/README.md) ✦ | A rich text editor (Tiptap) that stores restricted HTML: paragraphs, bold, italic, strike, code, headings, lists, quotes, links; a keyboard-friendly toolbar, a link dialog, a counter. `EditorType` sanitizes every submit (symfony/html-sanitizer), and `flowbite_editor_html` prints stored HTML. |
-| [`markdown-editor`](../markdown-editor/README.md) ✦ | A Markdown field: a native textarea with a small toolbar, and a Preview tab rendered on the server (a Live Component) exactly as the stored Markdown will print; raw HTML, images and unsafe links never reach the page. `MarkdownType` limits the source, and `flowbite_markdown_html` prints it. |
+| [`editor`](../editor/README.md) ✦ | A rich text editor (Tiptap) that stores restricted HTML: paragraphs, bold, italic, strike, code, headings, lists, quotes, links; a keyboard-friendly toolbar, a link dialog, a counter. `EditorType` sanitizes every submit (symfony/html-sanitizer), and `uxor_editor_html` prints stored HTML. |
+| [`markdown-editor`](../markdown-editor/README.md) ✦ | A Markdown field: a native textarea with a small toolbar, and a Preview tab rendered on the server (a Live Component) exactly as the stored Markdown will print; raw HTML, images and unsafe links never reach the page. `MarkdownType` limits the source, and `uxor_markdown_html` prints it. |
 
 ## Authentication
 
@@ -107,9 +108,10 @@ Installed with the recipes that use it; install it yourself only for code of you
 ## Blocks
 
 A block is a ready-made part of a page, built from the components above. Each one is a Twig component with
-its own name: `dashboard-home` renders as `<twig:DashboardHome>`, `login` as `<twig:LoginForm>`, `signup` as
-`<twig:SignupForm>`, `forgot-password` as `<twig:ForgotPasswordForm>`, `settings-profile` as
-`<twig:SettingsProfile>` and `not-found` as `<twig:NotFound>`.
+its own name: `dashboard-home` renders as `<twig:DashboardHome>`, `login` as `<twig:LoginForm>`, `social-login`
+as `<twig:SocialLogin>`, `signup` as `<twig:SignupForm>`, `forgot-password` as `<twig:ForgotPasswordForm>`,
+`settings-profile` as `<twig:SettingsProfile>`, `connected-accounts` as `<twig:ConnectedAccounts>` and
+`not-found` as `<twig:NotFound>`.
 
 | Recipe | |
 |---|---|

@@ -26,7 +26,7 @@ final class Website
     private const DEMO_SITE = 'https://xormania.github.io/uxor-demo-app/';
 
     /** Concise home meta description kept within standard search snippet length (~160 chars). */
-    private const HOME_DESCRIPTION = 'Symfony UX Toolkit of Twig components, layouts, Tailwind CSS v4 themes and Stimulus controllers, paired with a Composer dev package for Mate and Chromium checks.';
+    private const HOME_DESCRIPTION = 'Symfony UX Toolkit of Twig components, layouts, Tailwind CSS v4 themes and Stimulus controllers owned directly by your Symfony application.';
 
     private const SERVER_ONLY = [
         'oauth' => 'provider sign-in, callbacks and account connections require Symfony and configured provider applications; the static examples show the presentation only',
@@ -44,6 +44,10 @@ final class Website
     private readonly string $ref;
     private readonly string $basePath;
     private readonly ?string $lastmod;
+    /** @var list<array<string, mixed>> */
+    private readonly array $companions;
+    /** @var array{boundaries: list<array{id: string, title: string, rule: string}>, terms: list<array<string, mixed>>} */
+    private readonly array $ontology;
 
     /** @var array<string, string> */
     private array $assetMap = [];
@@ -88,10 +92,24 @@ final class Website
         $this->twig->addTest(new TwigTest('utf8', static fn (string $value): bool => mb_check_encoding($value, 'UTF-8')));
         $this->docs = new RecipeDocs($this->kit, $this->twig, $urls);
         $this->guides = new GuideDocs($sourceRoot, $this->docs, $urls);
+        $this->companions = Companions::fromSource($sourceRoot);
+        $this->ontology = Ontology::fromSource($sourceRoot);
+        $ecosystem = [
+            ...array_map(
+                static fn (array $companion): array => [
+                    'title' => \sprintf('%s (%s)', $companion['title'], $companion['packageName']),
+                    'url' => '' !== $companion['docsUrl'] ? $companion['docsUrl'] : $companion['sourceUrl'],
+                ],
+                $this->companions,
+            ),
+            ['title' => 'UXor Demo App', 'url' => self::DEMO_SITE],
+        ];
         $this->ref = $release ?? $branch;
         $this->twig->addGlobal('kit', $this->kit->getKit());
         $this->twig->addGlobal('repository', $this->kit->getManifest()->homepage);
         $this->twig->addGlobal('demo_site', self::DEMO_SITE);
+        $this->twig->addGlobal('ecosystem', $ecosystem);
+        $this->twig->addGlobal('companions', $this->companions);
         $this->twig->addGlobal('guides', $this->guides->all());
         $this->twig->addGlobal('guide_sections', $this->guides->sections());
         $this->twig->addGlobal('ref', $this->ref);
@@ -160,7 +178,8 @@ final class Website
         ]);
 
         $guideMarkdown = [];
-        foreach ($this->guides->all() as $slug => $guide) {
+        $allGuides = $this->guides->all();
+        foreach ($allGuides as $slug => $guide) {
             $canonical = $site.'/'.$slug.'/';
             $markdownUrl = $site.'/'.$slug.'.md';
             $savePage('/'.$slug.'/', 'guide.html.twig', [
@@ -242,7 +261,7 @@ final class Website
 
     private function robotsTxt(string $site): string
     {
-        $previewPrefix = ('' !== $this->basePath ? $this->basePath : '').'/preview/';
+        $previewPrefix = $this->basePath.'/preview/';
 
         return "User-agent: *\nAllow: /\nDisallow: {$previewPrefix}\n\nSitemap: {$site}/sitemap.xml\n";
     }
@@ -271,17 +290,19 @@ final class Website
         $text = (string) preg_replace_callback(
             '#\]\('.preg_quote(str_replace('https://github.com/', 'https://raw.githubusercontent.com/', $this->kit->getManifest()->homepage), '#').'/[^/)]+/([^)\s]+)\)#',
             function (array $match) use ($site): string {
-                if (null !== $recipe = $this->docs->readmeRecipe($match[1])) {
-                    return ']('.$site.'/r/'.$recipe.'.md)';
+                [$path, $fragment] = array_pad(explode('#', $match[1], 2), 2, null);
+                $suffix = null !== $fragment ? '#'.$fragment : '';
+                if (null !== $recipe = $this->docs->readmeRecipe($path)) {
+                    return ']('.$site.'/r/'.$recipe.'.md'.$suffix.')';
                 }
 
-                $slug = $this->guides->slugForFile($match[1]);
-                return null !== $slug ? ']('.$site.'/'.$slug.'.md)' : $match[0];
+                $slug = $this->guides->slugForFile($path);
+                return null !== $slug ? ']('.$site.'/'.$slug.'.md'.$suffix.')' : $match[0];
             },
             (new Filesystem())->readFile(Path::join($this->sourceRoot, 'llms.txt')),
         );
 
-        // A branch can build against the last release's frozen index while its gallery already serves new guides.
+        // A branch can build against the last release's frozen index while its website already serves new guides.
         $additional = [];
         foreach ($this->guides->all() as $slug => $guide) {
             $target = '('.$site.'/'.$slug.'.md)';
@@ -290,7 +311,7 @@ final class Website
             }
         }
         if ([] !== $additional) {
-            $text = rtrim($text)."\n\n## More guides in this gallery\n\n".implode("\n", $additional)."\n";
+            $text = rtrim($text)."\n\n## More guides on this site\n\n".implode("\n", $additional)."\n";
         }
 
         $exports = "\n\n## Machine-readable exports\n\n"
@@ -390,6 +411,32 @@ final class Website
             }
         }
 
+        $allGuides = $this->guides->all();
+        $entryPoints = array_filter([
+            'home' => $site.'/',
+            'install' => isset($allGuides['install']) ? $site.'/install/' : null,
+            'docs' => isset($allGuides['docs']) ? $site.'/docs/' : null,
+            'changelog' => isset($allGuides['changelog']) ? $site.'/changelog/' : null,
+            'llms' => $site.'/llms.txt',
+        ], static fn (?string $v): bool => null !== $v);
+
+        $companionCatalog = array_map(
+            static fn (array $companion): array => array_filter([
+                'package' => $companion['packageName'],
+                'title' => $companion['title'],
+                'composerType' => $companion['composerType'],
+                'description' => $companion['role'],
+                'docsUrl' => '' !== $companion['docsUrl'] ? $companion['docsUrl'] : null,
+                'llmsUrl' => '' !== $companion['llmsUrl'] ? $companion['llmsUrl'] : null,
+                'llmsFullUrl' => '' !== $companion['llmsFullUrl'] ? $companion['llmsFullUrl'] : null,
+                'repositoryUrl' => $companion['sourceUrl'],
+                'packagistUrl' => $companion['packagistUrl'],
+                'securityUrl' => $companion['securityUrl'],
+                'guides' => $companion['links'],
+            ], static fn (mixed $v): bool => null !== $v && [] !== $v),
+            $this->companions,
+        );
+
         $payload = array_filter([
             'name' => $manifest->name,
             'description' => self::HOME_DESCRIPTION,
@@ -397,11 +444,14 @@ final class Website
             'ref' => $this->ref,
             'lastmod' => $this->lastmod,
             'siteUrl' => $site.'/',
+            'entryPoints' => $entryPoints,
             'repository' => $manifest->homepage,
             'demoSite' => self::DEMO_SITE,
             'llms' => $site.'/llms.txt',
             'llmsFull' => $site.'/llms-full.txt',
             'sitemap' => $site.'/sitemap.xml',
+            'companions' => [] !== $companionCatalog ? $companionCatalog : null,
+            'ontology' => ([] !== $this->ontology['boundaries'] || [] !== $this->ontology['terms']) ? $this->ontology : null,
             'guides' => $guides,
             'categories' => $categoryList,
             'recipes' => $recipeList,

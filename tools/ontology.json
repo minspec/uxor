@@ -1,0 +1,340 @@
+{
+  "version": 1,
+  "authority": "Repository maintainers (.github/CODEOWNERS)",
+  "stabilityRule": "Low-entropy carrier: define only durable architectural boundaries, deliverables, trust splits, and retired collisions — never enumerations of individual recipes, layouts, routes, PHP classes, or transient scripts. Routine feature, bugfix, and refactor PRs must never modify this file, coin canonical terms mid-task, or widen allowPaths/exemptPaths. If work hits a genuine naming gap or boundary change, flag it to the maintainer and proceed without editing the ontology.",
+  "amendmentRule": "Dedicated maintainer-ratified change only (.github/CODEOWNERS); never piggyback onto unrelated work. After maintainer approval, edit tools/ontology.json, regenerate docs/ONTOLOGY.md (`node tools/ontology.mjs --write`) and root indexes (`node tools/llms-txt.mjs`), and verify with `node tools/ontology.mjs --check`.",
+  "boundaries": [
+    {
+      "id": "kit-vs-repo-tooling",
+      "title": "Shipped kit vs. repository tooling",
+      "rule": "Only recipe directories and kit metadata exported by `git archive HEAD` ship to applications via `ux:install`; `test-host/`, `website/`, `tools/`, `tests/`, and `docs/` are contributor and publishing infrastructure excluded via `.gitattributes` `export-ignore`.",
+      "public": true
+    },
+    {
+      "id": "test-host-vs-demo-app",
+      "title": "Internal test host vs. public demo app",
+      "rule": "`test-host/` is this repository's internal Symfony fixture host for PHPUnit, Playwright, and preview export; the public showcase application lives in a separate repository (`xormania/uxor-demo-app`).",
+      "public": true
+    },
+    {
+      "id": "website-vs-runtime-export",
+      "title": "Static documentation website vs. runtime export vs. live test host",
+      "rule": "`website/` generates static documentation, portable Markdown, and machine-readable indexes; `runtime-export` captures static recipe preview snapshots from `test-host/`; GitHub Pages publishes only static files and never runs PHP.",
+      "public": true
+    },
+    {
+      "id": "kit-vs-companions",
+      "title": "UXor kit vs. optional companion packages",
+      "rule": "The UXor Toolkit kit ships zero Composer or Node.js dependencies; `xormania/uxor` (UXor Companion) and `xormania/php-xor` are independent `require-dev` Composer packages in separate repositories with their own release cycles and security boundaries.",
+      "public": true
+    },
+    {
+      "id": "repo-governance-vs-consuming-app",
+      "title": "Repository governance vs. consuming applications",
+      "rule": "UXor's contributor policies, CI lanes, ontology checks, and test-host fixtures govern this repository only and never transfer to a consuming Symfony application.",
+      "public": true
+    }
+  ],
+  "terms": [
+    {
+      "id": "kit",
+      "term": "UXor kit",
+      "kind": "deliverable",
+      "public": true,
+      "location": "manifest.json",
+      "inKitArchive": true,
+      "definition": "The Tailwind CSS v4 Symfony UX Toolkit kit shipped by this repository via `git archive` and installed into Symfony applications with `ux:install`.",
+      "aliases": ["kit"],
+      "relations": [
+        { "type": "ships", "target": "recipe" },
+        { "type": "verified_by", "target": "test-host" },
+        { "type": "documented_by", "target": "website" },
+        { "type": "extended_by", "target": "uxor-companion" },
+        { "type": "extended_by", "target": "php-xor" },
+        { "type": "installed_into", "target": "consuming-application" }
+      ],
+      "not": [
+        { "prior": "the internal Symfony fixture app", "use": "test-host" },
+        { "prior": "the optional Composer companion package (`xormania/uxor`)", "use": "uxor-companion" },
+        { "prior": "the separate public showcase site", "use": "demo-app" }
+      ]
+    },
+    {
+      "id": "recipe",
+      "term": "recipe",
+      "kind": "deliverable",
+      "public": true,
+      "location": "docs/RECIPES.md",
+      "inKitArchive": true,
+      "definition": "An installable top-level kit directory containing a `manifest.json` whose templates, styles, Stimulus controllers, or PHP classes are copied directly into a consuming application by `ux:install`.",
+      "aliases": [],
+      "relations": [
+        { "type": "part_of", "target": "kit" },
+        { "type": "installed_into", "target": "consuming-application" }
+      ],
+      "not": [
+        { "prior": "a runtime Composer library", "use": "uxor-companion" }
+      ]
+    },
+    {
+      "id": "component",
+      "term": "Twig component",
+      "kind": "concept",
+      "public": true,
+      "location": "docs/RECIPES.md",
+      "inKitArchive": true,
+      "definition": "A reusable UI recipe invoked with `<twig:...>` syntax, with optional `uxor-*` Stimulus behavior.",
+      "aliases": ["component"],
+      "relations": [
+        { "type": "kind_of", "target": "recipe" }
+      ],
+      "not": [
+        { "prior": "a multi-component page composition", "use": "block" },
+        { "prior": "a dependency-only helper recipe", "use": "shared-code" }
+      ]
+    },
+    {
+      "id": "block",
+      "term": "page block",
+      "kind": "concept",
+      "public": true,
+      "location": "docs/RECIPES.md",
+      "inKitArchive": true,
+      "definition": "A higher-level recipe composing multiple Twig components into a page section or screen.",
+      "aliases": ["block"],
+      "relations": [
+        { "type": "kind_of", "target": "recipe" },
+        { "type": "composes", "target": "component" }
+      ],
+      "not": [
+        { "prior": "a single reusable UI primitive", "use": "component" }
+      ]
+    },
+    {
+      "id": "shared-code",
+      "term": "shared recipe",
+      "kind": "concept",
+      "public": true,
+      "location": "docs/RECIPES.md",
+      "inKitArchive": true,
+      "definition": "A dependency-only recipe supplying shared Twig, PHP, CSS, or JavaScript helpers installed automatically by dependent recipes.",
+      "aliases": ["shared code"],
+      "relations": [
+        { "type": "kind_of", "target": "recipe" },
+        { "type": "supports", "target": "component" }
+      ],
+      "not": [
+        { "prior": "a standalone UI component", "use": "component" }
+      ]
+    },
+    {
+      "id": "test-host",
+      "term": "test host",
+      "kind": "internal",
+      "public": false,
+      "location": "test-host",
+      "inKitArchive": false,
+      "definition": "The internal Symfony application under `test-host/` that mounts repository recipes to run PHPUnit, PHPStan, Playwright fixtures, and static preview export.",
+      "aliases": ["Symfony test host"],
+      "relations": [
+        { "type": "verifies", "target": "kit" },
+        { "type": "exports", "target": "runtime-export" },
+        { "type": "separate_from", "target": "demo-app" }
+      ],
+      "not": [
+        { "prior": "the separate public showcase application (`xormania/uxor-demo-app`)", "use": "demo-app" },
+        { "prior": "the static documentation builder (`website/`)", "use": "website" },
+        { "prior": "a shipped kit deliverable", "use": "kit" }
+      ]
+    },
+    {
+      "id": "website",
+      "term": "documentation website",
+      "kind": "deliverable",
+      "public": true,
+      "location": "website",
+      "inKitArchive": false,
+      "definition": "The standalone static site generator under `website/` that builds UXor's GitHub Pages documentation, recipe catalog, portable Markdown, and machine-readable indexes.",
+      "aliases": ["website"],
+      "relations": [
+        { "type": "documents", "target": "kit" },
+        { "type": "embeds", "target": "runtime-export" },
+        { "type": "links_to", "target": "demo-app" },
+        { "type": "links_to", "target": "uxor-companion" },
+        { "type": "links_to", "target": "php-xor" }
+      ],
+      "not": [
+        { "prior": "the legacy term \"gallery\" for the published site", "use": "website" },
+        { "prior": "the dynamic Symfony fixture host", "use": "test-host" }
+      ]
+    },
+    {
+      "id": "runtime-export",
+      "term": "runtime export",
+      "kind": "deliverable",
+      "public": true,
+      "location": "tools/build-static.sh",
+      "inKitArchive": false,
+      "definition": "Static HTML recipe preview snapshots and compiled assets exported from `test-host/` and published alongside `website/` on GitHub Pages.",
+      "aliases": [],
+      "relations": [
+        { "type": "exported_by", "target": "test-host" },
+        { "type": "embedded_by", "target": "website" }
+      ],
+      "not": [
+        { "prior": "a live PHP server on GitHub Pages", "use": "test-host" }
+      ]
+    },
+    {
+      "id": "demo-app",
+      "term": "UXor Demo App",
+      "kind": "external",
+      "public": true,
+      "location": "https://xormania.github.io/uxor-demo-app/",
+      "inKitArchive": false,
+      "definition": "The separate standalone Symfony showcase application (`xormania/uxor-demo-app`) demonstrating UXor recipes together in an end-user site.",
+      "aliases": ["public demo app"],
+      "relations": [
+        { "type": "showcases", "target": "kit" },
+        { "type": "separate_from", "target": "test-host" }
+      ],
+      "not": [
+        { "prior": "this repository's internal `test-host/` application", "use": "test-host" }
+      ]
+    },
+    {
+      "id": "uxor-companion",
+      "term": "UXor Companion",
+      "kind": "external",
+      "public": true,
+      "location": "https://xormania.github.io/uxor-companion/",
+      "inKitArchive": false,
+      "definition": "The optional independent `require-dev` Composer package (`xormania/uxor`, repository `xormania/uxor-companion`) providing Symfony AI Mate skills, bundled reference resources, and catalog tooling for UXor.",
+      "aliases": ["xormania/uxor companion"],
+      "relations": [
+        { "type": "extends", "target": "kit" },
+        { "type": "separate_from", "target": "kit" }
+      ],
+      "not": [
+        { "prior": "the UXor Toolkit kit itself", "use": "kit" },
+        { "prior": "a monorepo `packages/uxor/` directory inside this repository", "use": "uxor-companion" }
+      ]
+    },
+    {
+      "id": "php-xor",
+      "term": "php-xor",
+      "kind": "external",
+      "public": true,
+      "location": "https://xormania.github.io/php-xor/",
+      "inKitArchive": false,
+      "definition": "The optional independent `require-dev` Composer plugin (`xormania/php-xor`) providing general Symfony static-analysis and headless browser diagnostic tooling.",
+      "aliases": ["xormania/php-xor"],
+      "relations": [
+        { "type": "extends", "target": "kit" },
+        { "type": "separate_from", "target": "kit" },
+        { "type": "separate_from", "target": "uxor-companion" }
+      ],
+      "not": [
+        { "prior": "UXor-specific UI documentation or catalog tooling", "use": "uxor-companion" }
+      ]
+    },
+    {
+      "id": "consuming-application",
+      "term": "consuming application",
+      "kind": "external",
+      "public": true,
+      "location": "INSTALL.md",
+      "inKitArchive": false,
+      "definition": "An independent Symfony application that installs UXor recipes and owns its own code, design choices, tests, and contributor workflow.",
+      "aliases": ["application"],
+      "relations": [
+        { "type": "installs", "target": "recipe" },
+        { "type": "separate_from", "target": "test-host" }
+      ],
+      "not": [
+        { "prior": "UXor's internal `test-host/` fixture app", "use": "test-host" }
+      ]
+    }
+  ],
+  "banned": [
+    {
+      "id": "legacy-demo-dir",
+      "term": "demo/ (repository directory)",
+      "pattern": "(?:^|[\\s(`'\"/])demo/|\\bcd demo\\b",
+      "flags": "",
+      "use": "test-host",
+      "reason": "Collides with the separate public demo application (`xormania/uxor-demo-app`) and misnames the internal Symfony test host.",
+      "allowPaths": [],
+      "allowPatterns": []
+    },
+    {
+      "id": "legacy-demo-symbols",
+      "term": "legacy Demo* internal fixture classes, routes, and env vars",
+      "pattern": "\\b(?:OAuthDemoController|DemoIdentityStore|DemoProviders|DemoUser|AutocompleteDemoType|EditorDemoType|MarkdownDemoType|UploadDemoType|DemoType|DemoExportTest|leavingTheDemo|DEMO_URL|DEMO_PORT|UXOR_DEMO_ALLOW_PRODUCTION|uxor-demo-prod|oauth-demo|oauth_demo|uxor\\.demo\\.)\\b",
+      "flags": "",
+      "use": "test-host",
+      "reason": "Reintroduces retired `Demo*` class names, `/oauth-demo/*` routes, or `DEMO_*` environment variables removed in favor of `test-host` and `*Fixture*` names.",
+      "allowPaths": [],
+      "allowPatterns": []
+    },
+    {
+      "id": "legacy-tools-and-docs",
+      "term": "sync-demo, demo-php, plant-router.php, sync-kit, DEMO-SECURITY.md",
+      "pattern": "\\b(?:sync-demo|demo-php|plant-router\\.php|sync-kit|DEMO-SECURITY\\.md)\\b",
+      "flags": "",
+      "use": "test-host",
+      "reason": "Names retired internal scripts, fixtures, or docs replaced by `sync-test-host`, `test-host-php`, `test-host-router.php`, `fixtures/sync-test-host`, and `TEST-HOST-SECURITY.md`.",
+      "allowPaths": [],
+      "allowPatterns": []
+    },
+    {
+      "id": "legacy-gallery",
+      "term": "gallery (for UXor's documentation website)",
+      "pattern": "\\bgallery\\b",
+      "flags": "i",
+      "use": "website",
+      "reason": "Obscures that `website/` publishes UXor's full documentation, guides, and machine-readable indexes, not only a visual gallery.",
+      "allowPaths": [],
+      "allowPatterns": []
+    },
+    {
+      "id": "legacy-flowbite",
+      "term": "flowbite (outside legal attribution and changelog history)",
+      "pattern": "\\bflowbite\\b",
+      "flags": "i",
+      "use": "kit",
+      "reason": "UXor no longer uses the Flowbite CSS/JS/icon namespace; all shipped identifiers live under `uxor` and `lucide:` (legal attribution stays in `NOTICE`).",
+      "allowPaths": [],
+      "allowPatterns": []
+    },
+    {
+      "id": "legacy-monorepo-package",
+      "term": "packages/uxor",
+      "pattern": "\\bpackages/uxor\\b",
+      "flags": "",
+      "use": "uxor-companion",
+      "reason": "The Composer companion package moved out of this repository into `xormania/uxor-companion`.",
+      "allowPaths": [],
+      "allowPatterns": []
+    },
+    {
+      "id": "legacy-jev",
+      "term": "Jev (retired advisory CI diagnosis subsystem)",
+      "pattern": "\\bjev\\b",
+      "flags": "i",
+      "use": "standard fresh CI lanes",
+      "reason": "Advisory Jev diagnosis plumbing was removed; referencing it suggests a subsystem that no longer exists.",
+      "allowPaths": [],
+      "allowPatterns": []
+    }
+  ],
+  "exemptPaths": [
+    "CHANGELOG.md",
+    "NOTICE",
+    "docs/ONTOLOGY.md",
+    "tools/ontology.json",
+    "tools/ontology.mjs",
+    "tools/lib/ontology.mjs",
+    "tools/tests/ontology.test.mjs"
+  ]
+}

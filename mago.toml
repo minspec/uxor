@@ -3,31 +3,25 @@ php-version = "8.4"
 
 [source]
 paths = [
-    "packages/uxor/bin/uxor",
-    "packages/uxor/config",
-    "packages/uxor/src",
-    "packages/uxor/tests",
-    "packages/uxor/tools",
+    "attributes/src",
     "data-table/src",
     "data-table-live/src",
     "dropzone/src",
     "editor/src",
     "markdown-editor/src",
     "oauth/src",
-    "demo/bin/console",
-    "demo/config",
-    "demo/importmap.php",
-    "demo/mate/config.php",
-    "demo/public/index.php",
-    "demo/src",
-    "demo/tests",
+    "test-host/bin/console",
+    "test-host/config",
+    "test-host/importmap.php",
+    "test-host/mate/config.php",
+    "test-host/public/index.php",
+    "test-host/src",
+    "test-host/tests",
 ]
-# The demo's dependencies supply type information for the package and recipes too.
-# Use one dependency tree so shared Composer packages have a single definition.
-includes = ["demo/vendor"]
+includes = ["test-host/vendor"]
 excludes = [
-    "demo/config/reference.php",
-    "demo/config/secrets/**",
-    "demo/src/UXor/**",
-    "demo/vendor/composer/**",
+    "test-host/config/reference.php",
+    "test-host/config/secrets/**",
+    "test-host/src/UXor/**",
+    "test-host/vendor/composer/**",
 ]

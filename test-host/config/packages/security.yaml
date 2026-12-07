@@ -1,0 +1,72 @@
+security:
+    # https://symfony.com/doc/current/security.html#registering-the-user-hashing-passwords
+    password_hashers:
+        Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface: 'auto'
+
+    # https://symfony.com/doc/current/security.html#loading-the-user-the-user-provider
+    providers:
+        oauth_fixture:
+            id: App\OAuth\FixtureIdentityStore
+        users_in_memory:
+            memory:
+                users:
+                    # "fixture-pass", hashed so the reference configuration never teaches a plaintext password hasher
+                    user@example.com: { password: '$2y$12$.q3dAWVnn.q5cJPPU58blunnoPUdQdouL1VBTBj0GnsR0i/xu8.7e', roles: ['ROLE_USER'] }
+
+    firewalls:
+        dev:
+            # Ensure dev tools and static assets are always allowed
+            pattern: ^/(_profiler|_wdt|assets|build)/
+            security: false
+        oauth_fixture:
+            pattern: ^/(oauth|oauth-fixture)(/|$)
+            lazy: true
+            provider: oauth_fixture
+            custom_authenticators: [App\UXor\OAuth\OAuthAuthenticator]
+            entry_point: App\UXor\OAuth\OAuthAuthenticator
+            logout:
+                path: app_oauth_fixture_logout
+                target: app_oauth_fixture_login
+                enable_csrf: true
+        main:
+            lazy: true
+            provider: users_in_memory
+            # the layout fixture's auth pages (/lab/layouts, LabLayoutsController) sign the user in and out
+            form_login:
+                login_path: app_lab_layouts_login
+                check_path: app_lab_layouts_login
+                enable_csrf: true
+                default_target_path: app_lab_layouts_app
+            logout:
+                path: app_lab_layouts_logout
+                target: app_lab_layouts_login
+                # a cross-site request (or a typed URL) cannot sign the user out: the sign-out form carries a
+                # session-bound token. `sign_out` is not a stateless token id (csrf.yaml), so it needs no script and
+                # holds from the first click, also on a page loaded in full
+                enable_csrf: true
+                csrf_token_id: sign_out
+
+            # Activate different ways to authenticate:
+            # https://symfony.com/doc/current/security.html#the-firewall
+
+            # https://symfony.com/doc/current/security/impersonating_user.html
+            # switch_user: true
+
+    # Note: Only the *first* matching rule is applied
+    access_control:
+        - { path: '^/oauth/[a-z][a-z0-9_-]{0,31}/(start|check)$', roles: PUBLIC_ACCESS }
+        - { path: '^/oauth-fixture/(login$|provider/)', roles: PUBLIC_ACCESS }
+        - { path: '^/(oauth|oauth-fixture)(/|$)', roles: ROLE_USER }
+        # - { path: ^/admin, roles: ROLE_ADMIN }
+        # - { path: ^/profile, roles: ROLE_USER }
+
+when@test:
+    security:
+        password_hashers:
+            # Password hashers are resource-intensive by design to ensure security.
+            # In tests, it's safe to reduce their cost to improve performance.
+            Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface:
+                algorithm: auto
+                cost: 4 # Lowest possible value for bcrypt
+                time_cost: 3 # Lowest possible value for argon
+                memory_cost: 10 # Lowest possible value for argon

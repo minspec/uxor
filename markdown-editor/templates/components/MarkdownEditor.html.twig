@@ -1,5 +1,4 @@
-{# the attributes given, in any case: no `on…` handler, `srcset` or `ping`; `href` and `formaction` through the link policy, `src` through the image policy #}
-{% set attributes = attributes.without(...attributes.all|keys).defaults(attributes.all|filter((value, name) => not ((name ~ '')|trim("\x00..\x20", 'left')|lower matches '/^(?:on|(?:srcset|ping)$)/'))|map((value, name) => (name ~ '')|trim("\x00..\x20", 'left')|lower not in ['href', 'formaction', 'src'] or value is null or value is same as(false) or value is same as(true) ? value : ((value ~ '')|replace({"\t": '', "\n": '', "\r": ''})|trim("\x00..\x20", 'left') matches ((name ~ '')|trim("\x00..\x20", 'left')|lower == 'src' ? '/^(?:https?:|(?![a-z][a-z0-9+.-]*:))/i' : '/^(?:(?:https?|mailto|tel):|(?![a-z][a-z0-9+.-]*:))/i') ? value ~ '' : ((name ~ '')|trim("\x00..\x20", 'left')|lower == 'src' ? null : '#')))) %}
+{% set attributes = attributes|uxor_safe_attributes %}
 {#- The template of App\UXor\MarkdownEditor\MarkdownEditor, a Live Component: its props are LiveProps (see the
     class). `aria-describedby`, `aria-invalid` and `aria-required` go to the textarea; everything else to the root. The
     fields are plain elements with the Textarea component's classes: inside a Live Component, `data-model` on a Twig
@@ -16,20 +15,20 @@
         class: ('w-full overflow-hidden rounded-base border border-default-medium bg-neutral-secondary-medium shadow-xs has-[textarea[aria-invalid=true]]:border-danger-subtle has-[textarea:focus]:border-brand has-[textarea:focus]:ring-1 has-[textarea:focus]:ring-brand' ~ (disabled ? ' cursor-not-allowed opacity-60' : ''))|tailwind_classes,
     }) }}
 >
-<div data-controller="markdown-editor" data-action="turbo:before-cache@document->markdown-editor#cache" data-markdown-editor-max-chars-value="{{ maxChars }}">
+<div data-controller="uxor-markdown-editor" data-action="turbo:before-cache@document->uxor-markdown-editor#cache" data-uxor-markdown-editor-max-chars-value="{{ maxChars }}">
     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-default-medium bg-neutral-primary-soft px-2">
-        <div role="tablist" aria-label="{{ label ?? 'Markdown' }}" class="flex" data-action="keydown->markdown-editor#switchTab">
-            <button type="button" role="tab" id="{{ id }}_write_tab" aria-controls="{{ id }}_write" aria-selected="{{ previewing ? 'false' : 'true' }}" tabindex="{{ previewing ? '-1' : '0' }}" class="{{ _tab }}" data-markdown-editor-target="tab" data-action="markdown-editor#sync live#action" data-live-action-param="write">Write</button>
-            <button type="button" role="tab" id="{{ id }}_preview_tab" aria-controls="{{ id }}_preview" aria-selected="{{ previewing ? 'true' : 'false' }}" tabindex="{{ previewing ? '0' : '-1' }}" class="{{ _tab }}" data-markdown-editor-target="tab" data-action="markdown-editor#sync live#action" data-live-action-param="preview">Preview</button>
+        <div role="tablist" aria-label="{{ label ?? 'Markdown' }}" class="flex" data-action="keydown->uxor-markdown-editor#switchTab">
+            <button type="button" role="tab" id="{{ id }}_write_tab" aria-controls="{{ id }}_write" aria-selected="{{ previewing ? 'false' : 'true' }}" tabindex="{{ previewing ? '-1' : '0' }}" class="{{ _tab }}" data-uxor-markdown-editor-target="tab" data-action="uxor-markdown-editor#sync live#action" data-live-action-param="write">Write</button>
+            <button type="button" role="tab" id="{{ id }}_preview_tab" aria-controls="{{ id }}_preview" aria-selected="{{ previewing ? 'true' : 'false' }}" tabindex="{{ previewing ? '0' : '-1' }}" class="{{ _tab }}" data-uxor-markdown-editor-target="tab" data-action="uxor-markdown-editor#sync live#action" data-live-action-param="preview">Preview</button>
         </div>
         {%- if _editable and not previewing %}
-        <div role="toolbar" aria-label="{{ toolbarLabel }}" aria-controls="{{ id }}" class="flex flex-wrap items-center gap-0.5 py-1.5" data-action="keydown->markdown-editor#navigate">
-            <button type="button" tabindex="0" class="{{ _button }}" data-markdown-editor-target="button" data-action="markdown-editor#format" data-markdown-editor-syntax-param="heading" aria-label="Heading"><span aria-hidden="true">H</span></button>
-            <button type="button" tabindex="-1" class="{{ _button }}" data-markdown-editor-target="button" data-action="markdown-editor#format" data-markdown-editor-syntax-param="bold" aria-label="Bold"><twig:ux:icon name="flowbite:letter-bold-outline" class="size-5" aria-hidden="true" /></button>
-            <button type="button" tabindex="-1" class="{{ _button }}" data-markdown-editor-target="button" data-action="markdown-editor#format" data-markdown-editor-syntax-param="italic" aria-label="Italic"><twig:ux:icon name="flowbite:letter-italic-outline" class="size-5" aria-hidden="true" /></button>
-            <button type="button" tabindex="-1" class="{{ _button }}" data-markdown-editor-target="button" data-action="markdown-editor#format" data-markdown-editor-syntax-param="link" aria-label="Link"><twig:ux:icon name="flowbite:link-outline" class="size-5" aria-hidden="true" /></button>
-            <button type="button" tabindex="-1" class="{{ _button }}" data-markdown-editor-target="button" data-action="markdown-editor#format" data-markdown-editor-syntax-param="bulletList" aria-label="Bulleted list"><twig:ux:icon name="flowbite:list-outline" class="size-5" aria-hidden="true" /></button>
-            <button type="button" tabindex="-1" class="{{ _button }}" data-markdown-editor-target="button" data-action="markdown-editor#format" data-markdown-editor-syntax-param="orderedList" aria-label="Numbered list"><twig:ux:icon name="flowbite:ordered-list-outline" class="size-5" aria-hidden="true" /></button>
+        <div role="toolbar" aria-label="{{ toolbarLabel }}" aria-controls="{{ id }}" class="flex flex-wrap items-center gap-0.5 py-1.5" data-action="keydown->uxor-markdown-editor#navigate">
+            <button type="button" tabindex="0" class="{{ _button }}" data-uxor-markdown-editor-target="button" data-action="uxor-markdown-editor#format" data-uxor-markdown-editor-syntax-param="heading" aria-label="Heading"><span aria-hidden="true">H</span></button>
+            <button type="button" tabindex="-1" class="{{ _button }}" data-uxor-markdown-editor-target="button" data-action="uxor-markdown-editor#format" data-uxor-markdown-editor-syntax-param="bold" aria-label="Bold"><twig:ux:icon name="lucide:bold" class="size-5" aria-hidden="true" /></button>
+            <button type="button" tabindex="-1" class="{{ _button }}" data-uxor-markdown-editor-target="button" data-action="uxor-markdown-editor#format" data-uxor-markdown-editor-syntax-param="italic" aria-label="Italic"><twig:ux:icon name="lucide:italic" class="size-5" aria-hidden="true" /></button>
+            <button type="button" tabindex="-1" class="{{ _button }}" data-uxor-markdown-editor-target="button" data-action="uxor-markdown-editor#format" data-uxor-markdown-editor-syntax-param="link" aria-label="Link"><twig:ux:icon name="lucide:link" class="size-5" aria-hidden="true" /></button>
+            <button type="button" tabindex="-1" class="{{ _button }}" data-uxor-markdown-editor-target="button" data-action="uxor-markdown-editor#format" data-uxor-markdown-editor-syntax-param="bulletList" aria-label="Bulleted list"><twig:ux:icon name="lucide:list" class="size-5" aria-hidden="true" /></button>
+            <button type="button" tabindex="-1" class="{{ _button }}" data-uxor-markdown-editor-target="button" data-action="uxor-markdown-editor#format" data-uxor-markdown-editor-syntax-param="orderedList" aria-label="Numbered list"><twig:ux:icon name="lucide:list-ordered" class="size-5" aria-hidden="true" /></button>
         </div>
         {%- endif %}
     </div>
@@ -47,8 +46,8 @@
             {%- if readonly %} readonly{% endif %}
             {%- if disabled %} disabled{% endif %}
             data-model="norender|value"
-            data-markdown-editor-target="source"
-            data-action="input->markdown-editor#record"
+            data-uxor-markdown-editor-target="source"
+            data-action="input->uxor-markdown-editor#record"
         >{{ value }}</textarea>
     </div>
     <div id="{{ id }}_preview" role="tabpanel" aria-labelledby="{{ id }}_preview_tab" tabindex="0" class="{{ _content_class }}"{% if not previewing %} hidden{% endif %}>
@@ -64,6 +63,6 @@
             {%- endif -%}
         {%- endif -%}
     </div>
-    <p class="border-t border-default-medium px-4 py-1.5 text-end text-xs text-body data-over:font-medium data-over:text-fg-danger-strong" data-markdown-editor-target="counter" data-template="{{ counterText }}"{% if this.length > maxChars %} data-over{% endif %}>{{ counterText|replace({'%count%': this.length, '%max%': maxChars}) }}</p>
+    <p class="border-t border-default-medium px-4 py-1.5 text-end text-xs text-body data-over:font-medium data-over:text-fg-danger-strong" data-uxor-markdown-editor-target="counter" data-template="{{ counterText }}"{% if this.length > maxChars %} data-over{% endif %}>{{ counterText|replace({'%count%': this.length, '%max%': maxChars}) }}</p>
 </div>
 </div>

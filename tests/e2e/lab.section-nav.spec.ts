@@ -142,8 +142,8 @@ for (const [viewportName, viewport] of Object.entries(viewports)) {
             await page.goBack();
             await expect(page.getByTestId('page')).toHaveText('Section integrations');
             await turboVisitDone(page);
-            expect(await stimulusControllers(page, 'section-nav')).toEqual({ controllers: 2, elements: 2, distinctElements: 2 });
-            expect(await stimulusControllers(page, 'tabs')).toEqual({ controllers: 1, elements: 1, distinctElements: 1 });
+            expect(await stimulusControllers(page, 'uxor-section-nav')).toEqual({ controllers: 2, elements: 2, distinctElements: 2 });
+            expect(await stimulusControllers(page, 'uxor-tabs')).toEqual({ controllers: 1, elements: 1, distinctElements: 1 });
             // one step per key
             await tab(page, 'General').focus();
             await page.keyboard.press('ArrowDown');
@@ -199,14 +199,14 @@ test('the vertical tabs follow the keyboard of the tabs pattern: Up, Down, Home,
 
 test('a selected tab already disabled when the controller connects hands the selection on', async ({ page }) => {
     await page.goto('/preview/tabs/default?theme=light');
-    const list = page.locator('[data-controller="tabs"]').first();
+    const list = page.locator('[data-controller="uxor-tabs"]').first();
     const handle = await list.elementHandle();
     await expect(page.getByRole('tab', { name: 'Profile', exact: true })).toHaveAttribute('aria-selected', 'true');
     // disabled while no controller watches (rendered so), then connected
     await handle!.evaluate((element) => element.removeAttribute('data-controller'));
     await expect(page.locator('[role="tab"][tabindex]')).toHaveCount(0); // disconnected
     await handle!.evaluate((element) => element.querySelector('[role="tab"]')!.setAttribute('disabled', ''));
-    await handle!.evaluate((element) => element.setAttribute('data-controller', 'tabs'));
+    await handle!.evaluate((element) => element.setAttribute('data-controller', 'uxor-tabs'));
     const dashboard = page.getByRole('tab', { name: 'Dashboard', exact: true });
     await expect(dashboard).toHaveAttribute('aria-selected', 'true');
     await expect(dashboard).toHaveAttribute('tabindex', '0');
@@ -236,7 +236,7 @@ test('horizontal tabs take Left and Right instead, and a list without a selected
 
     // a selected value matching no tab: the first enabled tab is the Tab stop
     await page.goto('/preview/tabs/tabs-with-underline?theme=light');
-    await page.locator('[data-controller="tabs"]').evaluate((element) => element.setAttribute('data-tabs-active-tab-value', 'none'));
+    await page.locator('[data-controller="uxor-tabs"]').evaluate((element) => element.setAttribute('data-uxor-tabs-active-tab-value', 'none'));
     await expect(page.locator('[role="tab"][tabindex="0"]')).toHaveText(['Profile']);
     await expect(page.locator('[role="tab"][aria-selected="true"]')).toHaveCount(0);
 
@@ -248,7 +248,7 @@ test('horizontal tabs take Left and Right instead, and a list without a selected
     // the controller disconnected from a list that stays: the tabs get back their rendered tabindex (none), all reachable
     await page.goto('/preview/tabs/default?theme=light');
     await expect(page.locator('[role="tab"][tabindex="-1"]')).not.toHaveCount(0);
-    await page.locator('[data-controller="tabs"]').evaluate((element) => element.removeAttribute('data-controller'));
+    await page.locator('[data-controller="uxor-tabs"]').evaluate((element) => element.removeAttribute('data-controller'));
     await expect(page.locator('[role="tab"][tabindex]')).toHaveCount(0);
 });
 
@@ -258,7 +258,7 @@ test('a controller disconnected from a navigation that stays gives the links bac
     await expect(nav.locator('a[aria-current="page"]')).toHaveText(['Billing']); // marked from the URL, not rendered
     await nav.evaluate((element) => element.removeAttribute('data-controller'));
     await expect(nav.locator('a[aria-current="page"]')).toHaveCount(0);
-    await nav.evaluate((element) => element.setAttribute('data-controller', 'section-nav'));
+    await nav.evaluate((element) => element.setAttribute('data-controller', 'uxor-section-nav'));
     await expect(nav.locator('a[aria-current="page"]')).toHaveText(['Billing']);
 });
 

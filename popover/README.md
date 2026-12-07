@@ -32,7 +32,7 @@ For this example, install the [button](../button/README.md), [input](../input/RE
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=popover#recipes). To install `popover` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). With the Composer dev package, `vendor/bin/uxor component popover --format=json` reads the bundled recipe manifest offline. <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=popover#recipes). To install `popover` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 ## Usage
 
@@ -62,8 +62,8 @@ For this example, install the [button](../button/README.md) recipe.
 - Popovers with the same `name` close each other.
 - `open` renders it open, without taking the focus.
 - `Popover:Content` takes `label` for the dialog's name; without it, the trigger's text names it.
-- Before moving the focus, the popover dispatches a cancelable `popover:focus` event: a controller of yours that
-  places the focus itself (`data-action="popover:focus->picker#focusDay"`) cancels it, and the popover stays open.
+- Before moving the focus, the popover dispatches a cancelable `uxor-popover:focus` event: a controller of yours that
+  places the focus itself (`data-action="uxor-popover:focus->picker#focusDay"`) cancels it, and the popover stays open.
 
 Popover or dropdown: use `dropdown` for a menu of actions (`role="menu"`, arrow keys between items), `popover` for
 anything else next to a control.
@@ -135,3 +135,7 @@ For this example, install the [button](../button/README.md) recipe.
 
 Built from the `popover` recipe of the Symfony UX Toolkit shadcn kit (3.5.1, MIT), with this kit's colors and its
 shared positioning (the `floating` recipe).
+
+## API Reference
+
+::: api-reference

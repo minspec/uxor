@@ -1,4 +1,4 @@
-// Kit PHP runs PHP with assertions on, as the demo's dev container does (zend.assertions=1, assert.exception=1): PHPUnit
+// Kit PHP runs PHP with assertions on, as the test host's dev container does (zend.assertions=1, assert.exception=1): PHPUnit
 // and the code it tests check their own assert() calls, so a defect the container's run finds (a test leaving a PCRE
 // limit that makes PHPUnit's own preg_replace fail its assert) fails CI too. The settings go in php.ini through
 // setup-php: a `php -d` flag would not reach the tests PHPUnit runs in their own processes.

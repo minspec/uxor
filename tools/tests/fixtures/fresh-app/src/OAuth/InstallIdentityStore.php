@@ -11,7 +11,7 @@ use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Security\Core\User\UserProviderInterface;
 
 /**
- * The fresh application's account integration. Only the install sign-in is exercised here; the demo owns account
+ * The fresh application's account integration. Only the install sign-in is exercised here; the test host owns account
  * connection scenarios. This session-backed fixture is never copied into the kit download.
  *
  * @implements UserProviderInterface<InstallUser>
@@ -62,11 +62,11 @@ final class InstallIdentityStore implements IdentityStoreInterface, UserProvider
 
     public function link(UserInterface $user, RemoteIdentity $identity): void
     {
-        throw new \LogicException('Account connection scenarios belong to the demo, outside the install smoke test.');
+        throw new \LogicException('Account connection scenarios belong to the test host, outside the install smoke test.');
     }
 
     public function unlink(UserInterface $user, string $provider, string $subject): void
     {
-        throw new \LogicException('Account connection scenarios belong to the demo, outside the install smoke test.');
+        throw new \LogicException('Account connection scenarios belong to the test host, outside the install smoke test.');
     }
 }

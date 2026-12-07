@@ -193,7 +193,7 @@ async function expectSelectedDay(calendar: Locator, state: State) {
 }
 
 function datePicker(method: 'get' | 'post'): Pick<Component, 'change' | 'shows'> {
-    const picker = (scope: Locator) => group(scope, method).locator('[data-controller~="date-picker"]');
+    const picker = (scope: Locator) => group(scope, method).locator('[data-controller~="uxor-date-picker"]');
     return {
         change: async (scope) => {
             await picker(scope).getByRole('button', { name: 'Due date: choose date' }).click();
@@ -224,7 +224,7 @@ function calendar(method: 'get' | 'post'): Pick<Component, 'change' | 'shows'> {
 const editor: Pick<Component, 'change' | 'shows' | 'undo'> = {
     change: async (scope) => {
         const box = group(scope, 'post').getByRole('textbox', { name: 'Body' });
-        await expect(group(scope, 'post').locator('[data-editor-target="preview"]')).toHaveCount(0);
+        await expect(group(scope, 'post').locator('[data-uxor-editor-target="preview"]')).toHaveCount(0);
         await box.click();
         await box.press('ControlOrMeta+End');
         await box.pressSequentially(' Changed');
@@ -232,7 +232,7 @@ const editor: Pick<Component, 'change' | 'shows' | 'undo'> = {
     },
     shows: async (scope, state) => {
         const text = pick(state, { rendered: 'Draft.', changed: 'Draft. Changed', server: 'Set by the server.' });
-        await expect(group(scope, 'post').locator('[data-editor-target="preview"]')).toHaveCount(0);
+        await expect(group(scope, 'post').locator('[data-uxor-editor-target="preview"]')).toHaveCount(0);
         // one editor, with its one toolbar: an editor set up twice shows two
         await expect(group(scope, 'post').locator('.ProseMirror')).toHaveCount(1);
         await expect(group(scope, 'post').getByRole('toolbar', { name: 'Formatting' })).toHaveCount(1);
@@ -270,7 +270,7 @@ const markdownEditor: Pick<Component, 'change' | 'shows' | 'undo'> = {
     shows: async (scope, state) => expect(group(scope, 'post').getByRole('textbox', { name: 'Notes' })).toHaveValue(pick(state, { rendered: 'Draft.', changed: 'Changed.', server: 'Changed.' })),
     // its preview still renders what the field holds, then the field takes typing
     undo: async (scope) => {
-        const notes = group(scope, 'post').locator('[data-controller~="markdown-editor"]');
+        const notes = group(scope, 'post').locator('[data-controller~="uxor-markdown-editor"]');
         await openTab(notes, 'Preview');
         await expect(notes.locator('[role="tabpanel"][id$="_preview"]')).toContainText('Changed.');
         await openTab(notes, 'Write');
@@ -369,7 +369,7 @@ const popover: Pick<Component, 'change' | 'shows' | 'keeps' | 'undo' | 'listener
     ...overlay('Popover', (scope) => group(scope, 'ui').getByRole('dialog', { name: 'Popover' })),
     // opening it focused its field
     keeps: (scope) => expect(group(scope, 'ui').getByRole('textbox', { name: 'Popover note' })).toBeFocused(),
-    // popover_controller.js, while open
+    // uxor_popover_controller.js, while open
     listeners: { 'document click capture': 1, 'window scroll capture': 1, 'window resize': 1 },
 };
 
@@ -456,7 +456,7 @@ async function settled(page: Page) {
         .poll(() =>
             page.evaluate(() => {
                 const selects = [...document.querySelectorAll<HTMLSelectElement>('select[data-controller~="symfony--ux-autocomplete--autocomplete"]')];
-                return selects.every((select) => (select as any).tomselect) && document.querySelectorAll('.ts-wrapper').length === selects.length && !document.querySelector('[data-editor-target="preview"]');
+                return selects.every((select) => (select as any).tomselect) && document.querySelectorAll('.ts-wrapper').length === selects.length && !document.querySelector('[data-uxor-editor-target="preview"]');
             }),
             { message: 'the widgets are set up: one Tom Select per autocomplete field, the editors mounted' },
         )
@@ -768,41 +768,41 @@ const GET_IN_LIVE = 'a Live Component binds its fields to properties, whatever f
 const COMPONENTS: Component[] = [
     { row: 'a text field in a GET form (input)', widget: 'get-name', kind: 'get-field', site: matrixSite, ...textField('get'), na: { live: GET_IN_LIVE } },
     { row: 'a checkbox in a GET form (checkbox)', widget: 'get-agree', kind: 'get-field', site: matrixSite, ...checkbox('get', 'Agree') },
-    { row: 'an autocomplete in a GET form', widget: 'get-fruit', kind: 'get-field', site: matrixSite, ...autocomplete('get'), controllers: ['symfony--ux-autocomplete--autocomplete', 'autocomplete-sync'], na: { live: GET_IN_LIVE } },
-    { row: 'a date picker in a GET form', widget: 'get-due', kind: 'get-field', site: matrixSite, ...datePicker('get'), controllers: ['date-picker', 'calendar'], na: { live: GET_IN_LIVE } },
-    { row: 'a calendar in a GET form', widget: 'get-day', kind: 'get-field', site: matrixSite, ...calendar('get'), controllers: ['calendar'] },
+    { row: 'an autocomplete in a GET form', widget: 'get-fruit', kind: 'get-field', site: matrixSite, ...autocomplete('get'), controllers: ['symfony--ux-autocomplete--autocomplete', 'uxor-autocomplete-sync'], na: { live: GET_IN_LIVE } },
+    { row: 'a date picker in a GET form', widget: 'get-due', kind: 'get-field', site: matrixSite, ...datePicker('get'), controllers: ['uxor-date-picker', 'uxor-calendar'], na: { live: GET_IN_LIVE } },
+    { row: 'a calendar in a GET form', widget: 'get-day', kind: 'get-field', site: matrixSite, ...calendar('get'), controllers: ['uxor-calendar'] },
     { row: 'a text field in a POST form (input)', widget: 'post-name', kind: 'post-field', site: matrixSite, ...textField('post') },
     { row: 'a toggle in a POST form', widget: 'post-notify', kind: 'post-field', site: matrixSite, ...checkbox('post', 'Notify me') },
-    { row: 'an autocomplete in a POST form', widget: 'post-fruit', kind: 'post-field', site: matrixSite, ...autocomplete('post'), controllers: ['symfony--ux-autocomplete--autocomplete', 'autocomplete-sync'] },
-    { row: 'a date picker in a POST form', widget: 'post-due', kind: 'post-field', site: matrixSite, ...datePicker('post'), controllers: ['date-picker', 'calendar'] },
-    { row: 'an editor in a POST form', widget: 'post-body', kind: 'post-field', site: matrixSite, ...editor, controllers: ['editor'] },
+    { row: 'an autocomplete in a POST form', widget: 'post-fruit', kind: 'post-field', site: matrixSite, ...autocomplete('post'), controllers: ['symfony--ux-autocomplete--autocomplete', 'uxor-autocomplete-sync'] },
+    { row: 'a date picker in a POST form', widget: 'post-due', kind: 'post-field', site: matrixSite, ...datePicker('post'), controllers: ['uxor-date-picker', 'uxor-calendar'] },
+    { row: 'an editor in a POST form', widget: 'post-body', kind: 'post-field', site: matrixSite, ...editor, controllers: ['uxor-editor'] },
     {
         row: 'a markdown editor in a POST form', widget: 'post-notes',
         kind: 'post-field',
         site: matrixSite,
         ...markdownEditor,
-        controllers: ['markdown-editor', 'live'],
+        controllers: ['uxor-markdown-editor', 'live'],
         // it is a Live Component itself: its Preview tab re-renders it
         rerender: async (_page, scope) => {
-            const notes = group(scope, 'post').locator('[data-controller~="markdown-editor"]');
+            const notes = group(scope, 'post').locator('[data-controller~="uxor-markdown-editor"]');
             await openTab(notes, 'Preview');
             await expect(notes.locator('[role="tabpanel"][id$="_preview"]')).toContainText('Changed.');
             await openTab(notes, 'Write');
         },
     },
-    { row: 'a dropzone in a POST form', widget: 'post-file', kind: 'post-field', site: matrixSite, ...dropzone, controllers: ['symfony--ux-dropzone--dropzone', 'dropzone-assist'], liveProp: false },
-    { row: 'tabs (the selected tab)', widget: 'tabs', kind: 'chosen-ui', site: matrixSite, ...tabs, controllers: ['tabs'] },
-    { row: 'a dropdown left open', widget: 'menu', kind: 'open-ui', site: matrixSite, ...overlay('Menu', (scope) => group(scope, 'ui').getByRole('menuitem', { name: 'Menu item' })), controllers: ['dropdown'] },
-    { row: 'a popover left open', widget: 'popover', kind: 'open-ui', site: matrixSite, ...popover, controllers: ['popover'] },
-    { row: 'a modal left open', widget: 'dialog', kind: 'open-ui', site: matrixSite, ...dialog('Dialog', 'In a modal.'), controllers: ['flowbite-modal'] },
-    { row: 'a drawer left open', widget: 'drawer', kind: 'open-ui', site: matrixSite, ...dialog('Drawer', 'In a drawer.'), controllers: ['drawer'] },
-    { row: 'a side-nav branch opened', widget: 'tree', kind: 'stored', site: matrixSite, ...sideNav, controllers: ['side-nav'], fresh: 'changed' },
-    { row: 'the theme toggle', widget: 'theme', kind: 'stored', site: matrixSite, ...themeToggle, controllers: ['theme-toggle'], fresh: 'changed' },
+    { row: 'a dropzone in a POST form', widget: 'post-file', kind: 'post-field', site: matrixSite, ...dropzone, controllers: ['symfony--ux-dropzone--dropzone', 'uxor-dropzone-assist'], liveProp: false },
+    { row: 'tabs (the selected tab)', widget: 'tabs', kind: 'chosen-ui', site: matrixSite, ...tabs, controllers: ['uxor-tabs'] },
+    { row: 'a dropdown left open', widget: 'menu', kind: 'open-ui', site: matrixSite, ...overlay('Menu', (scope) => group(scope, 'ui').getByRole('menuitem', { name: 'Menu item' })), controllers: ['uxor-dropdown'] },
+    { row: 'a popover left open', widget: 'popover', kind: 'open-ui', site: matrixSite, ...popover, controllers: ['uxor-popover'] },
+    { row: 'a modal left open', widget: 'dialog', kind: 'open-ui', site: matrixSite, ...dialog('Dialog', 'In a modal.'), controllers: ['uxor-modal'] },
+    { row: 'a drawer left open', widget: 'drawer', kind: 'open-ui', site: matrixSite, ...dialog('Drawer', 'In a drawer.'), controllers: ['uxor-drawer'] },
+    { row: 'a side-nav branch opened', widget: 'tree', kind: 'stored', site: matrixSite, ...sideNav, controllers: ['uxor-side-nav'], fresh: 'changed' },
+    { row: 'the theme toggle', widget: 'theme', kind: 'stored', site: matrixSite, ...themeToggle, controllers: ['uxor-theme-toggle'], fresh: 'changed' },
     {
         row: 'a data table form edited and not applied (data-table)',
         kind: 'get-field',
         site: dataTableSite,
-        controllers: ['data-table'],
+        controllers: ['uxor-data-table'],
         // every control of the table's form: the search, the filter and the page size
         change: async (scope) => {
             await scope.getByLabel('Search', { exact: true }).fill('bonnie');
@@ -831,7 +831,7 @@ const COMPONENTS: Component[] = [
         row: 'a Live data table page (data-table-live, in the URL)',
         kind: 'live-table-url',
         site: dataTableLiveSite,
-        controllers: ['data-table-live', 'live'],
+        controllers: ['uxor-data-table-live', 'live'],
         na: { 'frame-advance': LIVE_TABLE_ADVANCE },
         url: 'changed',
         change: async (scope) => {
@@ -855,7 +855,7 @@ const COMPONENTS: Component[] = [
         row: 'a Live data table selection (data-table-live)',
         kind: 'live-table-selection',
         site: dataTableLiveSite,
-        controllers: ['data-table-live', 'live'],
+        controllers: ['uxor-data-table-live', 'live'],
         na: { 'frame-advance': LIVE_TABLE_ADVANCE },
         change: async (scope) => {
             await scope.getByRole('checkbox', { name: 'Select row 57' }).check();

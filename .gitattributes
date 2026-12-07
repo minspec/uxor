@@ -1,20 +1,16 @@
-# The UX Toolkit kit and the Composer development package install from GitHub's
-# archive of this repository (archive/<version>.zip). Keep their shipped files;
-# exclude contributor configuration, fixtures, development tools and build output.
+# The UX Toolkit kit installs from GitHub's archive of this repository
+# (archive/<version>.zip). Keep shipped kit files; exclude contributor
+# configuration, test host, website, tests, tools and build output.
 /.github export-ignore
-/demo export-ignore
+/test-host export-ignore
 /website export-ignore
 /docs export-ignore
 /tests export-ignore
 /tools export-ignore
-# PHP development tools and project MCP configuration
-/.codex export-ignore
 /.claude export-ignore
 /.agents export-ignore
-# Personal instructions and local client settings stay out of working-tree archives too
 CLAUDE.local.md export-ignore
 **/.claude/settings.local.json export-ignore
-/.mcp.json export-ignore
 /mago.toml export-ignore
 # Recipe tests and screenshot baselines are not installed by ux:install
 /*/tests export-ignore
@@ -31,21 +27,22 @@ CLAUDE.local.md export-ignore
 /.editorconfig export-ignore
 /.gitignore export-ignore
 /.gitattributes export-ignore
-# The Composer package (composer.json, packages/uxor/) installs from the same archive: its runtime and agent files
-# stay in it, its development files do not
-/composer.lock export-ignore
-/packages/uxor/tests export-ignore
-/packages/uxor/tools export-ignore
-/packages/uxor/dev export-ignore
-/packages/uxor/phpunit.xml.dist export-ignore
-# Local build and test output is never tracked, but `composer archive` reads the working tree, not git: keep it out
+# Local build and test output
 /vendor export-ignore
 /var export-ignore
 /node_modules export-ignore
 /.phpunit.cache export-ignore
-/packages/uxor/.phpunit.cache export-ignore
 /test-results export-ignore
 /playwright-report export-ignore
 /playwright-results export-ignore
 /blob-report export-ignore
 /coverage export-ignore
+
+# Keep GitHub's language detection focused on the Symfony UX Toolkit kit and Symfony host
+# rather than CI workflows, Playwright/PHPUnit test suites, Node tools, and the static website.
+.github/** linguist-detectable=false
+tests/** linguist-detectable=false
+*/tests/** linguist-detectable=false
+tools/** linguist-detectable=false
+website/** linguist-documentation
+playwright.config.ts linguist-detectable=false

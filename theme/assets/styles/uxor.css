@@ -18,12 +18,10 @@
     --font-sans:
         'Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'system-ui', 'Segoe UI', 'Roboto', 'Helvetica Neue',
         'Arial', 'Noto Sans', 'sans-serif', 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
-    --font-body: var(--font-sans);
     --font-mono:
         'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'Liberation Mono', 'Courier New', 'monospace';
 
     /* Border radius additions beyond Tailwind's defaults */
-    --radius-0: 0px;
     --radius-xxs: 2px;
     --radius-base: 12px;
 
@@ -37,20 +35,17 @@
     --color-brand: var(--uxor-brand);
     --color-brand-strong: color-mix(in oklch, var(--color-brand) 86%, black);
     --color-brand-medium: color-mix(in oklch, var(--color-brand) 82%, white);
-    --color-brand-light: color-mix(in oklch, var(--color-brand) 88%, white);
     --color-brand-subtle: color-mix(in oklch, var(--color-brand) 24%, white);
     --color-brand-soft: color-mix(in oklch, var(--color-brand) 14%, white);
     --color-brand-softer: color-mix(in oklch, var(--color-brand) 6%, white);
     --color-fg-brand: var(--color-brand);
     --color-fg-brand-strong: color-mix(in oklch, var(--color-brand) 76%, black);
-    --color-fg-brand-subtle: var(--color-brand-subtle);
 
     /* Status text roles */
     --color-fg-success: var(--color-emerald-700);
     --color-fg-success-strong: var(--color-emerald-900);
     --color-fg-danger: var(--color-rose-700);
     --color-fg-danger-strong: var(--color-rose-900);
-    --color-fg-warning-subtle: var(--color-orange-600);
     --color-fg-warning: var(--color-orange-900);
 
     /* On-fill roles: text (and the toggle knob / checkbox mark) on solid fills.
@@ -67,17 +62,13 @@
     --color-neutral-primary: var(--color-white);
     --color-neutral-primary-soft: var(--color-neutral-primary);
     --color-neutral-primary-medium: var(--color-neutral-primary);
-    --color-neutral-primary-strong: var(--color-neutral-primary);
     --color-neutral-secondary: var(--color-gray-50);
     --color-neutral-secondary-soft: var(--color-neutral-secondary);
     --color-neutral-secondary-medium: var(--color-neutral-secondary);
     --color-neutral-secondary-strong: var(--color-neutral-secondary);
-    --color-neutral-secondary-strongest: var(--color-neutral-secondary);
     --color-neutral-tertiary: var(--color-gray-100);
-    --color-neutral-tertiary-soft: var(--color-neutral-tertiary);
     --color-neutral-tertiary-medium: var(--color-neutral-tertiary);
     --color-neutral-quaternary: var(--color-gray-200);
-    --color-neutral-quaternary-medium: var(--color-neutral-quaternary);
     --color-gray: var(--color-gray-300);
 
     /* Status fills */
@@ -93,7 +84,6 @@
     --color-warning: var(--color-orange-700);
     --color-warning-medium: var(--color-orange-100);
     --color-warning-strong: var(--color-orange-800);
-    --color-dark-soft: var(--color-gray-800);
     --color-dark: var(--color-gray-800);
     --color-dark-strong: var(--color-gray-900);
     --color-disabled: var(--color-gray-100);
@@ -109,20 +99,13 @@
 
     /* Border roles (chained in light mode) */
     --color-buffer: var(--color-neutral-primary);
-    --color-buffer-medium: var(--color-buffer);
-    --color-buffer-strong: var(--color-buffer);
-    --color-muted: var(--color-neutral-secondary);
     --color-light: var(--color-neutral-tertiary);
-    --color-light-subtle: var(--color-light);
-    --color-light-medium: var(--color-light);
     --color-default: var(--color-gray-200);
-    --color-default-subtle: var(--color-default);
     --color-default-medium: var(--color-default);
     --color-default-strong: var(--color-default);
     --color-success-subtle: var(--color-emerald-200);
     --color-danger-subtle: var(--color-rose-200);
     --color-warning-subtle: var(--color-orange-200);
-    --color-dark-subtle: var(--color-gray-800);
     --color-dark-backdrop: var(--color-gray-950);
 }
 
@@ -140,37 +123,30 @@
     --color-brand: color-mix(in oklch, var(--uxor-brand) 93%, white);
     --color-brand-strong: color-mix(in oklch, var(--color-brand) 86%, black);
     --color-brand-medium: color-mix(in oklch, var(--color-brand) 72%, white);
-    --color-brand-light: var(--color-brand);
     --color-brand-subtle: color-mix(in oklch, var(--color-brand) 40%, var(--color-neutral-primary));
     --color-brand-soft: var(--color-brand-subtle);
     --color-brand-softer: color-mix(in oklch, var(--color-brand) 22%, var(--color-neutral-primary));
     --color-fg-brand: color-mix(in oklch, var(--color-brand) 62%, white);
     --color-fg-brand-strong: color-mix(in oklch, var(--color-brand) 45%, white);
-    --color-fg-brand-subtle: color-mix(in oklch, var(--color-brand) 24%, white);
 
     /* Status text roles */
     --color-fg-success: var(--color-emerald-600);
     --color-fg-success-strong: var(--color-emerald-300);
     --color-fg-danger: var(--color-rose-500);
     --color-fg-danger-strong: var(--color-rose-300);
-    --color-fg-warning-subtle: var(--color-orange-500);
     --color-fg-warning: var(--color-orange-300);
 
     /* Neutral surfaces */
     --color-neutral-primary-soft: var(--color-gray-900);
     --color-neutral-primary: var(--color-gray-950);
     --color-neutral-primary-medium: var(--color-gray-800);
-    --color-neutral-primary-strong: var(--color-gray-700);
     --color-neutral-secondary-soft: var(--color-gray-900);
     --color-neutral-secondary: var(--color-gray-950);
     --color-neutral-secondary-medium: var(--color-gray-800);
     --color-neutral-secondary-strong: var(--color-gray-700);
-    --color-neutral-secondary-strongest: var(--color-gray-600);
-    --color-neutral-tertiary-soft: var(--color-gray-900);
     --color-neutral-tertiary: var(--color-gray-800);
     --color-neutral-tertiary-medium: var(--color-gray-700);
     --color-neutral-quaternary: var(--color-gray-700);
-    --color-neutral-quaternary-medium: var(--color-gray-600);
     --color-gray: var(--color-gray-600);
 
     /* Status fills */
@@ -180,7 +156,6 @@
     --color-danger-medium: var(--color-rose-900);
     --color-warning-soft: var(--color-orange-950);
     --color-warning-medium: var(--color-orange-900);
-    --color-dark-soft: var(--color-gray-700);
     --color-dark-strong: var(--color-gray-700);
     --color-disabled: var(--color-gray-800);
 
@@ -193,20 +168,13 @@
 
     /* Border roles */
     --color-buffer: var(--color-gray-950);
-    --color-buffer-medium: var(--color-gray-900);
-    --color-buffer-strong: var(--color-gray-800);
-    --color-muted: var(--color-gray-900);
-    --color-light-subtle: var(--color-gray-900);
     --color-light: var(--color-gray-800);
-    --color-light-medium: var(--color-gray-700);
-    --color-default-subtle: var(--color-gray-900);
     --color-default: var(--color-gray-800);
     --color-default-medium: var(--color-gray-700);
     --color-default-strong: var(--color-gray-600);
     --color-success-subtle: var(--color-emerald-900);
     --color-danger-subtle: var(--color-rose-900);
     --color-warning-subtle: var(--color-orange-900);
-    --color-dark-subtle: var(--color-gray-700);
 }
 
 @layer base {
@@ -232,7 +200,7 @@
         @apply bg-neutral-primary;
     }
 
-    /* Base form-control defaults (element-level specificity matching Tailwind Preflight, adapted from Flowbite / Tailwind Forms, MIT) */
+    /* Base form-control defaults (element-level specificity matching Tailwind Preflight, adapted from Tailwind Forms, MIT) */
     input:where(
         :not([type]),
         [type="text"],

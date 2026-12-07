@@ -75,7 +75,7 @@ test('Home and End move to the first and last item, the arrows wrap, ArrowUp on 
 test('Tab and Shift+Tab from an item close the menu and move on from its trigger', async ({ page }) => {
     await page.goto(previewUrl('dropdown', 'default'));
     // a control on each side of the dropdown, so where the focus goes is the page's next and previous Tab stop
-    await page.locator('[data-controller="dropdown"]').evaluate((dropdown) => {
+    await page.locator('[data-controller="uxor-dropdown"]').evaluate((dropdown) => {
         const button = (name: string) => Object.assign(document.createElement('button'), { type: 'button', textContent: name });
         dropdown.before(button('Before'));
         dropdown.after(button('After'));
@@ -162,7 +162,7 @@ const box = async (page: Page) => (await menu(page).boundingBox())!;
 
 test('the menu flips above its trigger when it does not fit below', async ({ page }) => {
     await page.goto(previewUrl('dropdown', 'default'));
-    await expect(menu(page)).toHaveAttribute('data-popper-placement', 'bottom');
+    await expect(menu(page)).toHaveAttribute('data-placement', 'bottom');
     const below = await box(page);
     expect(below.y).toBeGreaterThan((await trigger(page).boundingBox())!.y);
 
@@ -171,7 +171,7 @@ test('the menu flips above its trigger when it does not fit below', async ({ pag
         document.body.style.paddingTop = `${window.innerHeight - 80}px`;
         window.dispatchEvent(new Event('resize'));
     });
-    await expect(menu(page)).toHaveAttribute('data-popper-placement', 'top');
+    await expect(menu(page)).toHaveAttribute('data-placement', 'top');
     const above = await box(page);
     expect(above.y + above.height).toBeLessThanOrEqual((await trigger(page).boundingBox())!.y);
 });
@@ -179,7 +179,7 @@ test('the menu flips above its trigger when it does not fit below', async ({ pag
 test('the menu follows its trigger when a scrolling box around them scrolls', async ({ page }) => {
     await page.goto(previewUrl('dropdown', 'default'));
     // a box that scrolls and is not the menu's containing block: the menu does not move with it on its own
-    await page.locator('[data-controller="dropdown"]').evaluate((dropdown) => {
+    await page.locator('[data-controller="uxor-dropdown"]').evaluate((dropdown) => {
         const scroller = Object.assign(document.createElement('div'), { tabIndex: 0 });
         Object.assign(scroller.style, { overflow: 'auto', height: '300px' });
         const spacer = document.createElement('div');
@@ -195,7 +195,7 @@ test('the menu follows its trigger when a scrolling box around them scrolls', as
     };
     await expect.poll(gap).toBe(10);
 
-    await page.locator('[data-controller="dropdown"]').evaluate((dropdown) => (dropdown.parentElement!.scrollTop = 50));
+    await page.locator('[data-controller="uxor-dropdown"]').evaluate((dropdown) => (dropdown.parentElement!.scrollTop = 50));
     await expect.poll(gap).toBe(10);
 });
 
@@ -204,7 +204,7 @@ test('a menu wider than the room beside its trigger is shifted back into the vie
     const width = await page.evaluate(() => document.documentElement.clientWidth);
     // a menu wider than its trigger, centered under it (`bottom`), with the trigger at either edge of the viewport
     const place = (edge: 'left' | 'right') =>
-        page.locator('[data-controller="dropdown"]').evaluate((dropdown, edge) => {
+        page.locator('[data-controller="uxor-dropdown"]').evaluate((dropdown, edge) => {
             const content = dropdown.querySelector<HTMLElement>('[role="menu"]')!;
             content.style.minWidth = '400px';
             Object.assign((dropdown as HTMLElement).style, { position: 'fixed', top: '100px', left: 'left' === edge ? '0px' : '', right: 'right' === edge ? '0px' : '' });
@@ -222,5 +222,5 @@ test('a menu wider than the room beside its trigger is shifted back into the vie
     const right = await box(page);
     const rightTrigger = (await trigger(page).boundingBox())!;
     expect(right.x).toBeLessThan(rightTrigger.x);
-    await expect(menu(page)).toHaveAttribute('data-popper-placement', 'bottom');
+    await expect(menu(page)).toHaveAttribute('data-placement', 'bottom');
 });

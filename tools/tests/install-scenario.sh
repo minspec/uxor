@@ -1,6 +1,6 @@
 # shellcheck shell=bash disable=SC2154 # app_composer and app_dir: set by the script that sources this file
 # What a fresh install of the kit does, the same on a Symfony skeleton (fresh-install.sh) and in a Symfony Docker
-# project (docker-install.sh): README.md's install steps, the recipes it installs, and the app a user writes. Both
+# project (docker-install.sh): INSTALL.md's install steps, the recipes it installs, and the app a user writes. Both
 # source it from the app's directory. The Docker smoke check selects a subset of the recipes and fixture files.
 #
 #   app <command> [args...]   runs a command in the app (on the host, or in its container)
@@ -12,9 +12,9 @@
 # Composer packages of its own
 install_recipes=(dashboard-home signup data-table data-table-live autocomplete date-picker chart dropzone editor markdown-editor oauth)
 # the minimum supported Toolkit by default, as CI's fresh installs pass it (UX_TOOLKIT_VERSION=… for another one)
-toolkit_version="${UX_TOOLKIT_VERSION:-3.5.1}"
+toolkit_version="${UX_TOOLKIT_VERSION:-3.8.0}"
 
-# README.md's install steps, command for command:
+# INSTALL.md's install steps, command for command:
 # - contrib recipes: tales-from-a-dev/twig-tailwind-extra (the `tailwind_classes` filter of every recipe) registers
 #   its bundle through one
 # - symfony/ux-twig-component as a regular dependency, with TwigBundle (its bundle needs it): required only through
@@ -27,7 +27,7 @@ require_kit_packages() {
     # shellcheck disable=SC2086 # app_composer may be several words
     {
         app $app_composer config extra.symfony.allow-contrib true
-        app $app_composer require --no-interaction --no-progress symfony/twig-bundle "symfony/ux-twig-component:^3.5"
+        app $app_composer require --no-interaction --no-progress symfony/twig-bundle "symfony/ux-twig-component:^3.8"
         app $app_composer require --no-interaction --no-progress --dev "symfony/ux-toolkit:$toolkit_version" symfony/http-client
         app $app_composer require --no-interaction --no-progress symfony/asset-mapper symfony/stimulus-bundle
     }
@@ -55,16 +55,12 @@ install_kit_recipes() {
         done
     done
 
-    # Register Chart's browser dependency using the arguments printed by the installer (and confirm no Flowbite CSS).
+    # Register Chart's browser dependency using the arguments printed by the installer.
     local -a packages
     read -ra packages <<< "$(sed -n 's/^ *\$ php bin\/console importmap:require //p' "$logs/install-chart.log")"
     local package chart=''
     for package in "${packages[@]}"; do
         case "${package%%@*}" in
-            flowbite/dist/flowbite.min.css)
-                echo "FAIL: ux:install chart must not suggest registering flowbite.min.css"
-                return 1
-                ;;
             chart.js) chart="$package" ;;
         esac
     done
@@ -74,7 +70,7 @@ install_kit_recipes() {
     fi
     app_console importmap:require -- "$chart"
     # shellcheck disable=SC2016 # PHP reads the application's import map.
-    app "${php:-php}" -r '$map = require "importmap.php"; exit(!isset($map["flowbite/dist/flowbite.min.css"]) && isset($map["chart.js"]) ? 0 : 1);'
+    app "${php:-php}" -r '$map = require "importmap.php"; exit(isset($map["chart.js"]) ? 0 : 1);'
 }
 
 # The app a user writes: a dashboard page and a registration page (tools/tests/fixtures/fresh-app), then a cache built

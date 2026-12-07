@@ -10,7 +10,7 @@ An indicator that can be used to show a loading state.
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=spinner#recipes). To install `spinner` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). With the Composer dev package, `vendor/bin/uxor component spinner --format=json` reads the bundled recipe manifest offline. <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=spinner#recipes). To install `spinner` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 ## Usage
 
@@ -116,11 +116,11 @@ For this example, install Symfony UX Icons with `composer require symfony/ux-ico
     <h2 class="mb-4 text-lg font-medium text-heading">Converting your image:</h2>
     <ul class="max-w-md space-y-3 text-body list-inside">
         <li class="flex items-center">
-            <twig:ux:icon name="flowbite:check-circle-outline" class="size-5 text-fg-success shrink-0 me-2" />
+            <twig:ux:icon name="lucide:circle-check" class="size-5 text-fg-success shrink-0 me-2" />
             Upload your file to our website
         </li>
         <li class="flex items-center">
-            <twig:ux:icon name="flowbite:check-circle-outline" class="size-5 text-fg-success shrink-0 me-2" />
+            <twig:ux:icon name="lucide:circle-check" class="size-5 text-fg-success shrink-0 me-2" />
             Choose your file format
         </li>
         <li class="flex items-center">

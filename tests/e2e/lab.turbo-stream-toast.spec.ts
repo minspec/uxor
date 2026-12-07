@@ -13,7 +13,7 @@ test('a toast pushed by a Turbo Stream appears, dismisses itself and leaves focu
     await expect(timeout).toBeFocused();
     await expect(region).toHaveAttribute('aria-live', 'polite');
     await expect(toast).toBeHidden({ timeout: 4000 });
-    await expect(region.locator('[data-controller="toast"]')).toHaveCount(0);
+    await expect(region.locator('[data-controller="uxor-toast"]')).toHaveCount(0);
 });
 
 /*
@@ -39,7 +39,7 @@ test('a toast pauses while hovered and closes from its button', async ({ page })
     await expect(page.getByRole('button', { name: 'Notify' })).toBeVisible();
     await pauseClock(page);
 
-    const first = region.locator('[data-controller="toast"]', { hasText: 'Notification 1 sent.' });
+    const first = region.locator('[data-controller="uxor-toast"]', { hasText: 'Notification 1 sent.' });
     await notify(page, first);
     await first.hover();
     await page.clock.runFor(2000); // past its 1500 ms timeout
@@ -49,7 +49,7 @@ test('a toast pauses while hovered and closes from its button', async ({ page })
     await expect(first).toBeHidden();
 
     await page.getByLabel('Timeout (ms)').fill('0');
-    const second = region.locator('[data-controller="toast"]', { hasText: 'Notification 2 sent.' });
+    const second = region.locator('[data-controller="uxor-toast"]', { hasText: 'Notification 2 sent.' });
     await notify(page, second);
     await expect(second).toBeVisible();
     await second.getByRole('button', { name: 'Close' }).click();
@@ -64,7 +64,7 @@ test('a toast stays paused while it is still hovered or focused', async ({ page 
     await expect(page.getByRole('button', { name: 'Notify' })).toBeVisible();
     await pauseClock(page);
 
-    const toast = region.locator('[data-controller="toast"]', { hasText: 'Notification 1 sent.' });
+    const toast = region.locator('[data-controller="uxor-toast"]', { hasText: 'Notification 1 sent.' });
     await notify(page, toast);
     const close = toast.getByRole('button', { name: 'Close' });
     await close.hover();
@@ -89,7 +89,7 @@ test('a toast in the permanent region still dismisses itself after a Turbo visit
 
     await page.getByLabel('Timeout (ms)').fill('2000');
     await page.getByRole('button', { name: 'Notify' }).click();
-    const toast = region.locator('[data-controller="toast"]', { hasText: 'Notification 1 sent.' });
+    const toast = region.locator('[data-controller="uxor-toast"]', { hasText: 'Notification 1 sent.' });
     await expect(toast).toBeVisible();
 
     await visit(page, 'Go to turbo-nav', 'Page one');

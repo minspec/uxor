@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /*
- * Token contrast gate: resolves the color roles of kit.css (root seed, light: @theme, dark: .dark) through
+ * Token contrast gate: resolves the color roles of theme/assets/styles/uxor.css (root seed, light: @theme, dark: .dark) through
  * Tailwind's palette (tailwindcss/theme.css, OKLCH) and CSS color-mix(in oklch, ...), converts them to sRGB and
  * checks every pair of pairs.json against its WCAG 2 contrast minimum, in both themes. Exits 1 on any failure.
  *
- * Usage: node tools/contrast/check.mjs [kit.css]
+ * Usage: node tools/contrast/check.mjs [theme/assets/styles/uxor.css]
  */
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -199,7 +199,7 @@ export function checkContrast(kitCss, pairs = defaultPairs, overrides = {}, pale
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
-    const kitCss = readFileSync(process.argv[2] ?? `${root}kit.css`, 'utf8');
+    const kitCss = readFileSync(process.argv[2] ?? `${root}theme/assets/styles/uxor.css`, 'utf8');
     const { failures, results } = checkContrast(kitCss);
     for (const { ok, theme, value, pair } of results) {
         console.log(`${ok ? 'ok  ' : 'FAIL'} ${theme.padEnd(5)} ${value.toFixed(2).padStart(5)} ≥ ${pair.min}  ${pair.fg} on ${pair.bg}  (${pair.usage})`);

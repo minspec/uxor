@@ -14,11 +14,11 @@
         "reason": "The value is the already-rendered and escaped output of a caller-owned Twig cell block."
     },
     {
-        "path": "demo/templates/preview.html.twig",
+        "path": "test-host/templates/preview.html.twig",
         "rule": "twig-raw",
         "contains": "html|raw",
         "count": 1,
-        "reason": "The dynamic demo deliberately executes previews compiled from trusted repository examples; it is not an untrusted-code sandbox."
+        "reason": "The dynamic test host deliberately executes previews compiled from trusted repository examples; it is not an untrusted-code sandbox."
     },
     {
         "path": "dropdown/templates/components/Dropdown/Sub.html.twig",
@@ -28,7 +28,7 @@
         "reason": "The value is the output of this component's rendered Twig content block."
     },
     {
-        "path": "editor/assets/controllers/editor_controller.js",
+        "path": "editor/assets/controllers/uxor_editor_controller.js",
         "rule": "dom-html-write",
         "contains": "preview.innerHTML = this.#editor.isEmpty ? '' : this.#editor.getHTML()",
         "count": 1,
@@ -42,7 +42,7 @@
         "reason": "The separator is a constant HTML fragment declared in the same template."
     },
     {
-        "path": "form-theme/templates/form/flowbite_layout.html.twig",
+        "path": "form-theme/templates/form/uxor_layout.html.twig",
         "rule": "twig-raw",
         "contains": "separator|raw",
         "count": 1,
@@ -54,41 +54,6 @@
         "contains": "_html|raw",
         "count": 1,
         "reason": "MarkdownRenderer disables raw HTML and images, then sanitizes the CommonMark output before this template receives it."
-    },
-    {
-        "path": "packages/uxor/src/NativeTools.php",
-        "rule": "php-process-execution",
-        "contains": "new Process($argv, $root, timeout: 30)",
-        "count": 1,
-        "reason": "Runs the bound project's own bin/console or configured Composer Mate entry point, only after the caller sets trust_project_code: a fixed argv from a closed list of commands (no shell), the project root as working directory, a 30-second timeout and a 1 MiB output bound."
-    },
-    {
-        "path": "packages/uxor/src/Composer/MateVendorLink.php",
-        "rule": "php-process-execution",
-        "contains": "(new Process(['/bin/ln', '-P', $alias, $witness]))->run();",
-        "count": 1,
-        "reason": "On macOS the fixed /bin/ln executable records the identity of the newly created symbolic link. The two absolute application-local paths are separate arguments. The command runs under the project lock and has no force flag."
-    },
-    {
-        "path": "packages/uxor/src/Composer/Plugin.php",
-        "rule": "php-process-execution",
-        "contains": "$process = new Process([PHP_BINARY, __DIR__.'/../../resources/composer/run-mate.php', $root.'/'.$vendor.'/autoload.php', ...$arguments, '--no-interaction'], $root);",
-        "count": 1,
-        "reason": "During an authorized Composer development install, PHP runs the package's own Mate entry point with the configured project-local autoloader. The plugin supplies fixed init or discover arguments and the working directory."
-    },
-    {
-        "path": "packages/uxor/src/EnvironmentStatus.php",
-        "rule": "php-process-execution",
-        "contains": "$process = new Process($argv, $root, ['APP_ENV' => 'dev', 'APP_DEBUG' => '1'], timeout: 30);",
-        "count": 1,
-        "reason": "An explicit trusted-project probe invokes fixed native readiness commands in the selected application; static inspection executes nothing. Commands use argv, a 30-second timeout and disabled output. Provider-version evidence does not establish an MCP session or a healthy request."
-    },
-    {
-        "path": "packages/uxor/src/SymfonyPreparation.php",
-        "rule": "php-process-execution",
-        "contains": "$process = new Process($argv, $root, ['APP_ENV' => 'dev', 'APP_DEBUG' => '1'], timeout: 120);",
-        "count": 1,
-        "reason": "Explicit trusted-project preparation runs fixed Symfony Console/exporter argv with the application's PHP and selected root. Capture is bounded in private temporary files; raw stderr is withheld, only sanitized validated wiring is published, and request profiles/logs are not cleared."
     },
     {
         "path": "website/templates/pages/base.html.twig",

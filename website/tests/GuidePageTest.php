@@ -59,7 +59,7 @@ final class GuidePageTest extends WebsiteTestCase
 
     public function testTheContentsLinksUseTheRenderedChapterHeadingsAndTheirUniqueIds(): void
     {
-        $dom = \Dom\HTMLDocument::createFromString(self::page('advanced/index.html'), LIBXML_NOERROR);
+        $dom = \Dom\HTMLDocument::createFromString(self::page('nested-detail/index.html'), LIBXML_NOERROR);
         $headings = [];
         foreach ($dom->querySelectorAll('[data-testid="guide"] h2[id]') as $heading) {
             $headings['#'.$heading->getAttribute('id')] = trim($heading->textContent);
@@ -78,7 +78,7 @@ final class GuidePageTest extends WebsiteTestCase
 
     public function testTheInstallCommandsNameTheReleaseACopyOfOneShows(): void
     {
-        foreach (['install/index.html', 'guide/index.html', 'install.md', 'guide.md'] as $page) {
+        foreach (['install/index.html', 'docs/index.html', 'install.md', 'docs.md'] as $page) {
             $content = self::page($page);
             self::assertStringContainsString('--kit=https://github.com/xormania/uxor:0.4.0', $content, $page);
             self::assertStringNotContainsString('uxor:&lt;version&gt;', $content);
@@ -88,13 +88,13 @@ final class GuidePageTest extends WebsiteTestCase
         self::assertStringContainsString('uxor:<version>', self::page('install.md', null, 'dev'));
     }
 
-    public function testTheGuidesLinksReachTheGallerysPagesOrGitHub(): void
+    public function testTheGuidesLinksReachTheWebsitesPagesOrGitHub(): void
     {
-        $guide = self::page('guide/index.html');
+        $guide = self::page('docs/index.html');
         self::assertStringContainsString('href="/uxor/install/"', $guide);
         self::assertStringContainsString('href="/uxor/r/dropzone/#in-a-live-component"', $guide);
         self::assertStringContainsString('id="in-a-live-component"', self::recipeHtml('dropzone'));
-        self::assertStringContainsString('href="https://github.com/xormania/uxor/blob/0.4.0/CHANGELOG.md"', $guide);
+        self::assertStringContainsString('href="/uxor/changelog/"', $guide);
         $install = self::page('install/index.html');
         self::assertStringContainsString('href="/uxor/#recipes"', $install);
         self::assertStringContainsString('href="https://github.com/xormania/uxor/releases"', $install);
@@ -103,23 +103,22 @@ final class GuidePageTest extends WebsiteTestCase
 
     public function testNestedGuidesResolveSiblingAndRootLinksInHtmlAndMarkdown(): void
     {
-        $start = self::page('composer/index.html');
-        self::assertStringContainsString('href="/uxor/advanced/#local-tools"', $start);
-        self::assertStringContainsString('id="local-tools"', self::page('advanced/index.html'));
-        self::assertStringContainsString('href="/uxor/install/">Offline install guide</a>', $start);
-        $portable = self::page('composer.md');
-        self::assertStringContainsString('](advanced.md#local-tools)', $portable);
+        $start = self::page('nested-start/index.html');
+        self::assertStringContainsString('href="/uxor/nested-detail/#local-tools"', $start);
+        self::assertStringContainsString('id="local-tools"', self::page('nested-detail/index.html'));
+        self::assertStringContainsString('href="/uxor/install/">Install</a>', $start);
+        $portable = self::page('nested-start.md');
+        self::assertStringContainsString('](nested-detail.md#local-tools)', $portable);
         self::assertStringContainsString('[Install](install.md)', $portable);
-        self::assertStringContainsString('[Offline install guide](install.md)', $portable);
-        self::assertStringContainsString('](composer.md)', self::page('advanced.md'));
+        self::assertStringContainsString('](nested-start.md)', self::page('nested-detail.md'));
     }
 
     public function testEachGuideIsPortableMarkdownBesideTheRecipes(): void
     {
-        $markdown = self::page('guide.md');
+        $markdown = self::page('docs.md');
         self::assertStringContainsString('](install.md)', $markdown);
         self::assertStringContainsString('](r/dropzone.md#in-a-live-component)', $markdown);
-        self::assertStringContainsString('](https://github.com/xormania/uxor/blob/0.4.0/CHANGELOG.md)', $markdown);
+        self::assertStringContainsString('](changelog.md)', $markdown);
         $guideSlugs = implode('|', array_keys(self::GUIDES));
         self::assertDoesNotMatchRegularExpression('#\]\((?!https?:|mailto:|/|\#|(?:'.$guideSlugs.')\.md|r/[a-z0-9-]+\.md)#', $markdown);
         $install = self::page('install.md');

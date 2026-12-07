@@ -5,7 +5,7 @@ A trail of links showing where the current page sits in the site hierarchy.
 ```twig {"preview":true}
 <twig:Breadcrumb>
     <twig:Breadcrumb:Item href="#">
-        <twig:ux:icon name="flowbite:home-solid" class="size-4" aria-hidden="true" />
+        <twig:ux:icon name="lucide:house" class="size-4" aria-hidden="true" />
         Home
     </twig:Breadcrumb:Item>
     <twig:Breadcrumb:Item href="#">Projects</twig:Breadcrumb:Item>
@@ -17,7 +17,7 @@ A trail of links showing where the current page sits in the site hierarchy.
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=breadcrumb#recipes). To install `breadcrumb` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). With the Composer dev package, `vendor/bin/uxor component breadcrumb --format=json` reads the bundled recipe manifest offline. <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=breadcrumb#recipes). To install `breadcrumb` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 ## Usage
 
@@ -29,3 +29,7 @@ A trail of links showing where the current page sits in the site hierarchy.
 ```
 
 An item without `href` is the current page (`aria-current="page"`). Separators are drawn by the items, so the trail can wrap.
+
+## API Reference
+
+::: api-reference

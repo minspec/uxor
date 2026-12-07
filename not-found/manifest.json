@@ -2,12 +2,12 @@
     "$schema": "https://raw.githubusercontent.com/symfony/ux/f152d0ba5b403e8086e90ce8f09bcade1405e217/src/Toolkit/schema-kit-recipe-v1.json",
     "type": "block",
     "name": "NotFound",
-    "description": "The content of a 404 (or any error) page: status, title, explanation and a way back.",
     "copy-files": {
         "templates/": "templates/"
     },
     "dependencies": {
         "recipe": [
+            "attributes",
             "button"
         ],
         "composer": [

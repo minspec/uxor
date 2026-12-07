@@ -5,7 +5,7 @@ test('the trigger opens the calendar on the selected day; a pick closes it and s
     await page.goto('/preview/date-picker/default?theme=light');
     // named by its label; the date is its value
     const trigger = page.getByRole('button', { name: 'Due date' });
-    const value = page.locator('[data-date-picker-target="value"]');
+    const value = page.locator('[data-uxor-date-picker-target="value"]');
     await expect(value).toHaveText('Mar 12, 2026');
     const dialog = page.getByRole('dialog', { name: 'Choose a date' });
     // rendered open (`open`): close it, then open it from the trigger

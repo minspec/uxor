@@ -17,7 +17,7 @@ final class OAuthAttemptStore
 
     public function begin(string $provider, string $target, string $intent = 'login', ?string $userIdentifier = null): OAuthAttempt
     {
-        if (!in_array($intent, ['login', 'link'], true) || ($intent === 'link' && $userIdentifier === null)) {
+        if (!\in_array($intent, ['login', 'link'], true) || ('link' === $intent && null === $userIdentifier)) {
             throw new \InvalidArgumentException('A link attempt requires an authenticated user.');
         }
         if (!self::isSafeTarget($target)) {
@@ -31,7 +31,7 @@ final class OAuthAttemptStore
                 unset($records[$state]);
             }
         }
-        while (count($records) >= self::MAX_ATTEMPTS) {
+        while (\count($records) >= self::MAX_ATTEMPTS) {
             array_shift($records);
         }
 
@@ -54,7 +54,7 @@ final class OAuthAttemptStore
         unset($records[$state]);
         $this->requests->getSession()->set(self::SESSION_KEY, $records);
 
-        if ($attempt === null || $attempt->provider !== $provider || $attempt->expiresAt <= time()) {
+        if (null === $attempt || $attempt->provider !== $provider || $attempt->expiresAt <= time()) {
             throw new CustomUserMessageAuthenticationException('This sign-in link expired or was already used. Please try again.');
         }
 
@@ -71,7 +71,7 @@ final class OAuthAttemptStore
     private function records(): array
     {
         $records = $this->requests->getSession()->get(self::SESSION_KEY, []);
-        if (!is_array($records)) {
+        if (!\is_array($records)) {
             return [];
         }
 

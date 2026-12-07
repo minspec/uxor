@@ -1,0 +1,26 @@
+{
+    "install": {
+        "section": "Getting started",
+        "file": "INSTALL.md",
+        "title": "Set up the toolkit",
+        "description": "Prepare Twig, Stimulus, AssetMapper and Tailwind for a Symfony UX Toolkit installation."
+    },
+    "docs": {
+        "section": "Getting started",
+        "file": "docs/GUIDE.md",
+        "title": "Use and update recipes",
+        "description": "Install recipes, adapt the files in your application, and use them with Turbo and Live Components."
+    },
+    "application-testing": {
+        "section": "Guides & reference",
+        "file": "docs/APPLICATION-TESTING.md",
+        "title": "Test a recipe in your application",
+        "description": "Verify installation, exercise a user journey and record what passed in your Symfony application."
+    },
+    "changelog": {
+        "section": "Guides & reference",
+        "file": "CHANGELOG.md",
+        "title": "Changelog",
+        "description": "Release history, breaking changes and upgrade notes for every UXor version."
+    }
+}

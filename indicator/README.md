@@ -16,7 +16,7 @@ Use the indicator component to show a number count, account status, or as a load
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=indicator#recipes). To install `indicator` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). With the Composer dev package, `vendor/bin/uxor component indicator --format=json` reads the bundled recipe manifest offline. <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=indicator#recipes). To install `indicator` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 ## Usage
 
@@ -38,7 +38,7 @@ For this example, install the [button](../button/README.md) recipe and run `comp
 
 ```twig {"preview":true}
 <twig:Button class="relative">
-    <twig:ux:icon name="flowbite:inbox-full-outline" class="size-4 me-1.5 -ms-0.5" aria-hidden="true" />
+    <twig:ux:icon name="lucide:mail" class="size-4 me-1.5 -ms-0.5" aria-hidden="true" />
     <span class="sr-only">Notifications</span>
     Messages
     <twig:Indicator variant="danger" size="lg" class="absolute -top-2 -end-2 border-2 border-buffer">8</twig:Indicator>

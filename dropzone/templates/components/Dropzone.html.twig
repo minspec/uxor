@@ -12,17 +12,16 @@
     ## int|null The most files a zone for several files keeps: files over it are left out with `dropzone:reject` (reason `max_files`). Without `multiple` it does nothing.
     maxFiles = null
 -%}
-{#- the attributes given, in any case: no `on…` handler, `srcset` or `ping`; `href` and `formaction` through the link policy, `src` through the image policy -#}
-{%- set attributes = attributes.without(...attributes.all|keys).defaults(attributes.all|filter((value, name) => not ((name ~ '')|trim("\x00..\x20", 'left')|lower matches '/^(?:on|(?:srcset|ping)$)/'))|map((value, name) => (name ~ '')|trim("\x00..\x20", 'left')|lower not in ['href', 'formaction', 'src'] or value is null or value is same as(false) or value is same as(true) ? value : ((value ~ '')|replace({"\t": '', "\n": '', "\r": ''})|trim("\x00..\x20", 'left') matches ((name ~ '')|trim("\x00..\x20", 'left')|lower == 'src' ? '/^(?:https?:|(?![a-z][a-z0-9+.-]*:))/i' : '/^(?:(?:https?|mailto|tel):|(?![a-z][a-z0-9+.-]*:))/i') ? value ~ '' : ((name ~ '')|trim("\x00..\x20", 'left')|lower == 'src' ? null : '#')))) -%}
+{%- set attributes = attributes|uxor_safe_attributes -%}
 {%- set controller = 'symfony--ux-dropzone--dropzone' -%}
 {#- `class`, `data-controller`, `data-action` and the attributes of the controllers passed (but their targets) go to the
     wrapper, where UX Dropzone dispatches its events; every other attribute goes to the file input. Pass a stable `id`,
     which the label's `for` names -#}
 {%- set _id = attributes.all.id ?? ('dropzone-' ~ random()) -%}
 {%- set _own = (attributes.all['data-controller'] ?? '')|split(' ')|filter((name) => name) -%}
-{%- set _controllers = ([controller, 'dropzone-assist']|merge(_own))|join(' ') -%}
+{%- set _controllers = ([controller, 'uxor-dropzone-assist']|merge(_own))|join(' ') -%}
 {%- set _wrapperKeys = ['class']|merge(attributes.all|keys|filter((key) => _own|filter((name) => key starts with ('data-' ~ name ~ '-') and key != ('data-' ~ name ~ '-target'))|length > 0)) -%}
-{%- set _actions = 'dragenter->dropzone-assist#dragOver dragover->dropzone-assist#dragOver dragleave->dropzone-assist#dragLeave drop->dropzone-assist#drop change->dropzone-assist#remember:capture dropzone:change->dropzone-assist#changed dropzone:clear->dropzone-assist#cleared dropzone:remove->dropzone-assist#removed click->dropzone-assist#clearing:capture turbo:before-cache@document->dropzone-assist#cache' -%}
+{%- set _actions = 'dragenter->uxor-dropzone-assist#dragOver dragover->uxor-dropzone-assist#dragOver dragleave->uxor-dropzone-assist#dragLeave drop->uxor-dropzone-assist#drop change->uxor-dropzone-assist#remember:capture dropzone:change->uxor-dropzone-assist#changed dropzone:clear->uxor-dropzone-assist#cleared dropzone:remove->uxor-dropzone-assist#removed click->uxor-dropzone-assist#clearing:capture turbo:before-cache@document->uxor-dropzone-assist#cache' -%}
 {#- the limit as written, only a positive integer's digits (not a boolean, whose text "1" would pass), only with `multiple`;
     its text is read once, so what is written is what was checked -#}
 {%- set _maxText = multiple and maxFiles is not null and maxFiles is not same as(true) and maxFiles is not same as(false) and maxFiles is not iterable ? maxFiles ~ '' : null -%}
@@ -46,13 +45,13 @@
             {%- if _describedby %} aria-describedby="{{ _describedby }}"{% endif %}
             class="absolute inset-0 z-10 size-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
             data-symfony--ux-dropzone--dropzone-target="input"
-            data-dropzone-assist-target="input"
+            data-uxor-dropzone-assist-target="input"
         >
         <div data-symfony--ux-dropzone--dropzone-target="placeholder">
             <div class="flex flex-col items-center gap-2">
                 {##- The inside of the box before a pick, above the hint: the icon and the placeholder, for a custom look. -#}
                 {%- block content -%}
-                    <twig:ux:icon name="flowbite:cloud-arrow-up-outline" class="size-8 text-body group-has-[input:disabled]:text-fg-disabled" aria-hidden="true" />
+                    <twig:ux:icon name="lucide:cloud-upload" class="size-8 text-body group-has-[input:disabled]:text-fg-disabled" aria-hidden="true" />
                     {%- if placeholder %}
                         <p class="text-sm font-semibold text-heading">{{ placeholder }}</p>
                     {%- endif %}
@@ -66,7 +65,7 @@
             </div>
         </div>
         {%- if not multiple %}
-            <div class="w-full" hidden data-symfony--ux-dropzone--dropzone-target="preview" data-dropzone-assist-target="preview">
+            <div class="w-full" hidden data-symfony--ux-dropzone--dropzone-target="preview" data-uxor-dropzone-assist-target="preview">
                 {#- with a `preview_item` block, UX Dropzone fills the preview from it -#}
                 {%- if not _previewItem %}
                 <div class="flex w-full items-center gap-3 text-start">
@@ -77,10 +76,10 @@
                         class="relative z-20 inline-flex size-8 shrink-0 items-center justify-center rounded-base text-body hover:bg-neutral-tertiary-medium hover:text-heading focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-medium"
                         aria-labelledby="{{ _id }}_remove {{ _id }}_filename"
                         data-symfony--ux-dropzone--dropzone-target="previewClearButton"
-                        data-dropzone-assist-target="clearButton"
+                        data-uxor-dropzone-assist-target="clearButton"
                     >
                         <span id="{{ _id }}_remove" class="sr-only">{{ removeLabel }}</span>
-                        <twig:ux:icon name="flowbite:close-outline" class="size-5" aria-hidden="true" />
+                        <twig:ux:icon name="lucide:x" class="size-5" aria-hidden="true" />
                     </button>
                 </div>
                 {%- endif %}
@@ -88,7 +87,7 @@
         {%- endif %}
     </div>
     {%- if multiple %}
-        <ul class="mt-3 space-y-2 empty:hidden" aria-live="polite" data-symfony--ux-dropzone--dropzone-target="previewList" data-dropzone-assist-target="list" data-action="click->dropzone-assist#removing:capture"></ul>
+        <ul class="mt-3 space-y-2 empty:hidden" aria-live="polite" data-symfony--ux-dropzone--dropzone-target="previewList" data-uxor-dropzone-assist-target="list" data-action="click->uxor-dropzone-assist#removing:capture"></ul>
     {%- endif %}
     {%- if _previewItem %}
         <template data-symfony--ux-dropzone--dropzone-target="previewItemTemplate">

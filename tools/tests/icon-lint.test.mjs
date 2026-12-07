@@ -19,19 +19,19 @@ function run(body) {
 }
 
 const passes = {
-    'a literal': "{{ ux_icon('flowbite:search-outline') }}",
-    'a ternary between names, with a string compared in its condition': "<twig:ux:icon :name=\"query.direction == 'asc' ? 'flowbite:arrow-up-outline' : 'flowbite:arrow-down-outline'\" />",
-    'a map of names looked up by key': "<twig:ux:icon :name=\"{up: 'flowbite:arrow-up-outline', 'down': 'flowbite:arrow-down-outline'}[trend]\" />",
-    'a lookup by a quoted key': "{% set icons = {info: 'flowbite:info-circle-outline'} %}{{ ux_icon(icons['info']) }}",
-    'a default that is a name': "{{ ux_icon(icon|default('flowbite:search-outline')) }}",
+    'a literal': "{{ ux_icon('lucide:search') }}",
+    'a ternary between names, with a string compared in its condition': "<twig:ux:icon :name=\"query.direction == 'asc' ? 'lucide:arrow-up' : 'lucide:arrow-down'\" />",
+    'a map of names looked up by key': "<twig:ux:icon :name=\"{up: 'lucide:arrow-up', 'down': 'lucide:arrow-down'}[trend]\" />",
+    'a lookup by a quoted key': "{% set icons = {info: 'lucide:info'} %}{{ ux_icon(icons['info']) }}",
+    'a default that is a name': "{{ ux_icon(icon|default('lucide:search')) }}",
 };
 
 const fails = {
-    'a filter that transforms a name': "{{ ux_icon('flowbite:search-outline'|upper) }}",
-    'a filter on a chosen name': "<twig:ux:icon :name=\"(flag ? 'flowbite:a-outline' : 'flowbite:b-outline')|lower\" />",
-    'an unqualified alternative': "{{ ux_icon(flag ? 'flowbite:search-outline' : 'search-outline') }}",
+    'a filter that transforms a name': "{{ ux_icon('lucide:search'|upper) }}",
+    'a filter on a chosen name': "<twig:ux:icon :name=\"(flag ? 'lucide:arrow-up' : 'lucide:arrow-down')|lower\" />",
+    'an unqualified alternative': "{{ ux_icon(flag ? 'lucide:search' : 'search') }}",
     'an unqualified default': "{{ ux_icon(icon|default('search')) }}",
-    'an unqualified map value': "<twig:ux:icon :name=\"{up: 'flowbite:arrow-up-outline', down: 'arrow-down'}[trend]\" />",
+    'an unqualified map value': "<twig:ux:icon :name=\"{up: 'lucide:arrow-up', down: 'arrow-down'}[trend]\" />",
     'another set as an alternative': "{{ ux_icon(icon ?? 'tabler:search') }}",
 };
 

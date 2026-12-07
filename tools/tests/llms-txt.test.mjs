@@ -18,16 +18,15 @@ function kit(t, changelog) {
         mkdirSync(dirname(join(dir, path)), { recursive: true });
         writeFileSync(join(dir, path), content);
     };
-    for (const tool of ['tools/llms-txt.mjs', 'tools/kit-identity.mjs']) {
-        mkdirSync(join(dir, 'tools'), { recursive: true });
+    for (const tool of ['tools/llms-txt.mjs', 'tools/kit-identity.mjs', 'tools/lib/kit.mjs', 'tools/lib/companions.mjs', 'tools/lib/ontology.mjs']) {
+        mkdirSync(dirname(join(dir, tool)), { recursive: true });
         copyFileSync(join(root, tool), join(dir, tool));
     }
     write('manifest.json', JSON.stringify({ name: 'Fixture', homepage: 'https://github.com/example/kit', description: 'A fixture kit.' }));
-    write('packages/uxor/resources/guides.json', JSON.stringify({
+    write('website/resources/guides.json', JSON.stringify({
         install: { file: 'INSTALL.md', title: 'Install', description: 'Install the kit.' },
         guide: { file: 'docs/GUIDE.md', title: 'Guide', description: 'Use the kit.' },
-        composer: { file: 'packages/uxor/README.md', title: 'Composer', description: 'Install the package.' },
-        advanced: { file: 'packages/uxor/OPERATIONS.md', title: 'Advanced', description: 'Configure the tools.' },
+        'application-testing': { file: 'docs/APPLICATION-TESTING.md', title: 'Application testing', description: 'Verify an app.' },
     }));
     write('CHANGELOG.md', changelog);
     write('button/manifest.json', '{}');
@@ -35,7 +34,6 @@ function kit(t, changelog) {
     write('docs/RECIPES.md', '# Recipes\n\n## Basic\n\n| Install | Description |\n|---|---|\n| [`button`](../button/README.md) | A button. |\n');
     write('FOR-AGENTS.md', '# Agents\n\n<!-- recipes:start -->\n<!-- recipes:end -->\n');
     write('docs/PROJECT-AGENTS-SNIPPET.md', '# Snippet\n');
-    write('docs/ROADMAP.md', '# Roadmap\n\n| # | Package | Decision | Recipes | Status |\n|---|---|---|---|---|\n');
     const run = (...args) => spawnSync('node', ['tools/llms-txt.mjs', ...args], { cwd: dir, encoding: 'utf8' });
     const git = (...args) => {
         const out = spawnSync('git', ['-c', 'user.name=Local proof', '-c', 'user.email=proof@example.invalid', ...args], { cwd: dir, encoding: 'utf8' });
@@ -54,7 +52,7 @@ test('llms.txt names the latest release, never a branch, even with unreleased en
     const llms = k.llms();
     assert.match(llms, /--kit=https:\/\/github\.com\/example\/kit:1\.2\.0`/);
     assert.match(llms, /raw\.githubusercontent\.com\/example\/kit\/1\.2\.0\/button\/README\.md/);
-    for (const path of ['packages/uxor/README.md', 'packages/uxor/OPERATIONS.md']) {
+    for (const path of ['INSTALL.md', 'docs/GUIDE.md', 'docs/APPLICATION-TESTING.md']) {
         assert.ok(llms.includes(`(https://raw.githubusercontent.com/example/kit/1.2.0/${path})`), path);
     }
     assert.doesNotMatch(llms, /:dev\b|\/dev\//);
@@ -69,7 +67,7 @@ test('source recipe notes follow the kit identity and preserve the recipe text',
     assert.ok(doc.startsWith('# Button\n\nA button.\n\n::: installation\n'));
     assert.ok(doc.includes('(https://example.github.io/kit/?recipe=button#recipes)'));
     assert.ok(doc.includes('(../INSTALL.md#choosing-a-revision)'));
-    assert.ok(doc.includes('`vendor/bin/uxor component button --format=json`'));
+    assert.ok(!doc.includes('vendor/bin/uxor'));
     k.write(path, doc.replace('?recipe=button', '?recipe=old-name'));
     const stale = k.run('--check');
     assert.equal(stale.status, 1);
@@ -158,11 +156,67 @@ test('the website category index preserves the catalog’s group and recipe orde
     assert.match(stale.stderr, /website\/resources\/recipe-categories\.json is stale/);
 });
 
-test('website category assignments match those published by the Composer package', () => {
-    const categories = JSON.parse(readFileSync(join(root, 'website/resources/recipe-categories.json'), 'utf8'));
-    const { components } = JSON.parse(readFileSync(join(root, 'packages/uxor/resources/uxor/index.json'), 'utf8'));
-    const expected = Object.fromEntries(Object.entries(components).map(([name, recipe]) => [name, recipe.category]));
-    const names = categories.flatMap(({ title, recipes }) => recipes.map((name) => [name, title]));
-    assert.equal(names.length, Object.keys(expected).length);
-    assert.deepEqual(Object.fromEntries(names), expected);
+test('shipped README.md and INSTALL.md repository links stay pinned to the release ref and reject moving refs', (t) => {
+    const k = kit(t, unreleased);
+    k.write('README.md', '# Fixture\n\nSee [Guide](https://github.com/example/kit/blob/main/docs/GUIDE.md).\n');
+    k.write('INSTALL.md', '# Install\n\nSee [Catalog](https://github.com/example/kit/blob/0.9.0/docs/RECIPES.md) and [Agents](https://github.com/example/kit/blob/HEAD/FOR-AGENTS.md).\n');
+
+    const before = k.run('--check');
+    assert.equal(before.status, 1);
+    assert.match(before.stderr, /README\.md is stale/);
+    assert.match(before.stderr, /INSTALL\.md is stale/);
+
+    assert.equal(k.run().status, 0);
+    assert.match(readFileSync(join(k.dir, 'README.md'), 'utf8'), /https:\/\/github\.com\/example\/kit\/blob\/1\.2\.0\/docs\/GUIDE\.md/);
+    assert.match(readFileSync(join(k.dir, 'INSTALL.md'), 'utf8'), /https:\/\/github\.com\/example\/kit\/blob\/1\.2\.0\/docs\/RECIPES\.md/);
+    assert.match(readFileSync(join(k.dir, 'INSTALL.md'), 'utf8'), /https:\/\/github\.com\/example\/kit\/blob\/1\.2\.0\/FOR-AGENTS\.md/);
+    assert.equal(k.run('--check').status, 0);
+});
+
+test('tools/companions.json generates INSTALL.md and SECURITY.md companion sections and fails --check on drift', (t) => {
+    const k = kit(t, unreleased);
+    k.write('tools/companions.json', JSON.stringify([
+        {
+            packageName: 'example/helper',
+            title: 'Helper',
+            repo: 'example/helper-repo',
+            docsUrl: 'https://example.github.io/helper-repo/',
+            defaultBranch: 'main',
+            pinnedSha: 'a'.repeat(40),
+            composerType: 'library',
+            expectedBins: ['bin/helper'],
+            expectedPluginClass: null,
+            requiredComposerPlugins: [],
+            expectedMateTools: null,
+            bundledIndexPath: 'resources/index.json',
+            capabilitiesPath: null,
+            bundledReference: { kitRef: '1.2.0', inputsSha256: 'b'.repeat(64) },
+            role: 'Dev-only helper library for offline docs.',
+            docsLinks: [{ label: 'Install & overview', path: 'install/' }],
+            installQualifier: 'installs no recipes',
+            testedCompatibility: 'PHP 8.4+ and Symfony 7.4 LTS',
+            installSummary: 'Ships references (currently kit ref `{{kitRef}}`, `inputs_sha256` `{{inputsSha256}}`).',
+            securitySummary: 'providing helper references',
+            provenancePatterns: [],
+        },
+    ], null, 4) + '\n');
+    k.write('INSTALL.md', '# Install\n\n## Optional companion packages\n\n<!-- companions:start -->\nstale\n<!-- companions:end -->\n');
+    k.write('SECURITY.md', '# Security\n\n## Companion packages\n\n<!-- companions:start -->\nstale\n<!-- companions:end -->\n');
+
+    const before = k.run('--check');
+    assert.equal(before.status, 1);
+    assert.match(before.stderr, /INSTALL\.md is stale/);
+    assert.match(before.stderr, /SECURITY\.md is stale/);
+
+    assert.equal(k.run().status, 0);
+    const install = readFileSync(join(k.dir, 'INSTALL.md'), 'utf8');
+    const security = readFileSync(join(k.dir, 'SECURITY.md'), 'utf8');
+    const llms = k.llms();
+    assert.match(install, /\| `example\/helper` \| \[Docs\]\(https:\/\/example\.github\.io\/helper-repo\/\) · \[example\/helper-repo\]\(https:\/\/github\.com\/example\/helper-repo\)/);
+    assert.match(install, /\[Install & overview\]\(https:\/\/example\.github\.io\/helper-repo\/install\/\)/);
+    assert.match(install, /currently kit ref `1\.2\.0`, `inputs_sha256` `b{64}`/);
+    assert.match(security, /- \*\*`example\/helper`\*\* \(\[`example\/helper-repo`\]\(https:\/\/github\.com\/example\/helper-repo\)/);
+    assert.match(llms, /## Optional companion packages/);
+    assert.match(llms, /\[llms\.txt\]\(https:\/\/example\.github\.io\/helper-repo\/llms\.txt\)/);
+    assert.equal(k.run('--check').status, 0);
 });
