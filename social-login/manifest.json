@@ -7,7 +7,12 @@
         "templates/": "templates/"
     },
     "dependencies": {
-        "recipe": ["card", "alert", "oauth-provider-button"],
+        "recipe": [
+            "attributes",
+            "card",
+            "alert",
+            "oauth-provider-button"
+        ],
         "composer": [
             "twig/html-extra:^3.24.0",
             "symfony/ux-twig-component:^3.5",

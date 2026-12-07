@@ -8,6 +8,7 @@
     },
     "dependencies": {
         "recipe": [
+            "attributes",
             "layouts",
             "page-header",
             "stat-card",

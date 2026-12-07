@@ -18,8 +18,7 @@
     ## 'danger'|'warning'|'success' The style of the connection feedback.
     feedbackVariant = 'danger'
 -%}
-{#- the attributes given, in any case: no `on…` handler, `srcset` or `ping`; `href` and `formaction` through the link policy, `src` through the image policy -#}
-{%- set attributes = attributes.without(...attributes.all|keys).defaults(attributes.all|filter((value, name) => not ((name ~ '')|trim("\x00..\x20", 'left')|lower matches '/^(?:on|(?:srcset|ping)$)/'))|map((value, name) => (name ~ '')|trim("\x00..\x20", 'left')|lower not in ['href', 'formaction', 'src'] or value is null or value is same as(false) or value is same as(true) ? value : ((value ~ '')|replace({"\t": '', "\n": '', "\r": ''})|trim("\x00..\x20", 'left') matches ((name ~ '')|trim("\x00..\x20", 'left')|lower == 'src' ? '/^(?:https?:|(?![a-z][a-z0-9+.-]*:))/i' : '/^(?:(?:https?|mailto|tel):|(?![a-z][a-z0-9+.-]*:))/i') ? value ~ '' : ((name ~ '')|trim("\x00..\x20", 'left')|lower == 'src' ? null : '#')))) -%}
+{%- set attributes = attributes|uxor_safe_attributes -%}
 {%- set feedbackVariant = feedbackVariant in ['danger', 'warning', 'success'] ? feedbackVariant : 'danger' -%}
 {%- set _names = {google: 'Google', facebook: 'Facebook', github: 'GitHub'} -%}
 <div {{ attributes.defaults({class: 'w-full'|tailwind_classes}) }}>
@@ -40,7 +39,7 @@
                         {%- set _action = _connected ? account.disconnectAction|default(null) : account.connectAction|default(null) -%}
                         {%- set _token = (_connected ? account.disconnectToken|default(null) : account.connectToken|default(null)) ~ '' -%}
                         {#- A form action must be relative or http(s). An unsafe or absent action makes the command unavailable. -#}
-                        {%- set _action = _action and (_action ~ '')|replace({"\t": '', "\n": '', "\r": ''})|trim("\x00..\x20", 'left') matches '/^(?:https?:|(?![a-z][a-z0-9+.-]*:))/i' ? _action ~ '' : null -%}
+                        {%- set _action = _action ? _action|uxor_safe_url('http', null) : null -%}
                         {%- set _cannot_remove = _connected and account.cannotRemove|default(false) -%}
                         {%- set _disabled = readOnly or _cannot_remove or not _action or not _token or (_connected and not account.subject|default(null)) -%}
                         {%- set _reason = (readOnly ? readOnlyReason : (_cannot_remove ? account.cannotRemoveReason|default('Keep at least one way to sign in.', true) : 'This connection action is unavailable.')) ~ '' -%}

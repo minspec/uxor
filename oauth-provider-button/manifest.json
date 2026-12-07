@@ -8,7 +8,10 @@
         "templates/": "templates/"
     },
     "dependencies": {
-        "recipe": ["button"],
+        "recipe": [
+            "attributes",
+            "button"
+        ],
         "composer": [
             "symfony/asset",
             "symfony/asset-mapper",

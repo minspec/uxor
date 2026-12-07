@@ -8,7 +8,16 @@
         "templates/": "templates/"
     },
     "dependencies": {
-        "recipe": ["table", "pagination", "input", "select", "button", "empty-state", "turbo"],
+        "recipe": [
+            "attributes",
+            "table",
+            "pagination",
+            "input",
+            "select",
+            "button",
+            "empty-state",
+            "turbo"
+        ],
         "composer": [
             "symfony/http-foundation",
             "symfony/ux-icons",

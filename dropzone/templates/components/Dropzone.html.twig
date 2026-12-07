@@ -12,8 +12,7 @@
     ## int|null The most files a zone for several files keeps: files over it are left out with `dropzone:reject` (reason `max_files`). Without `multiple` it does nothing.
     maxFiles = null
 -%}
-{#- the attributes given, in any case: no `on…` handler, `srcset` or `ping`; `href` and `formaction` through the link policy, `src` through the image policy -#}
-{%- set attributes = attributes.without(...attributes.all|keys).defaults(attributes.all|filter((value, name) => not ((name ~ '')|trim("\x00..\x20", 'left')|lower matches '/^(?:on|(?:srcset|ping)$)/'))|map((value, name) => (name ~ '')|trim("\x00..\x20", 'left')|lower not in ['href', 'formaction', 'src'] or value is null or value is same as(false) or value is same as(true) ? value : ((value ~ '')|replace({"\t": '', "\n": '', "\r": ''})|trim("\x00..\x20", 'left') matches ((name ~ '')|trim("\x00..\x20", 'left')|lower == 'src' ? '/^(?:https?:|(?![a-z][a-z0-9+.-]*:))/i' : '/^(?:(?:https?|mailto|tel):|(?![a-z][a-z0-9+.-]*:))/i') ? value ~ '' : ((name ~ '')|trim("\x00..\x20", 'left')|lower == 'src' ? null : '#')))) -%}
+{%- set attributes = attributes|uxor_safe_attributes -%}
 {%- set controller = 'symfony--ux-dropzone--dropzone' -%}
 {#- `class`, `data-controller`, `data-action` and the attributes of the controllers passed (but their targets) go to the
     wrapper, where UX Dropzone dispatches its events; every other attribute goes to the file input. Pass a stable `id`,
