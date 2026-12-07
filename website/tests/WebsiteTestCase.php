@@ -39,7 +39,7 @@ abstract class WebsiteTestCase extends TestCase
         register_shutdown_function(static fn () => $fs->remove($temporary));
         $root = $temporary.'/source';
         $fs->mkdir($root);
-        foreach (['manifest.json', 'INSTALL.md', 'docs/GUIDE.md', 'tools/companions.json'] as $file) {
+        foreach (['manifest.json', 'INSTALL.md', 'docs/GUIDE.md', 'tools/companions.json', 'tools/ontology.json'] as $file) {
             $fs->copy($repository.'/'.$file, $root.'/'.$file);
         }
         foreach (glob($repository.'/*/manifest.json') as $manifest) {

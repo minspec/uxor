@@ -361,6 +361,12 @@ jobs:
               run: node tools/name-check.mjs
 
 
+            - name: Project ontology and retired vocabulary
+              id: tools-ontology
+              if: ${{ !cancelled() }}
+              run: node tools/ontology.mjs --check
+
+
             - name: Exported kit archive allowlist
               id: tools-kit-archive
               if: ${{ !cancelled() }}

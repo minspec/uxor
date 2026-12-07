@@ -9,6 +9,8 @@ you are working on. UXor's contribution and publication policies do not govern a
 - [CONTRIBUTING.md](CONTRIBUTING.md), the full guide, with its sections [*Setup*](CONTRIBUTING.md#setup),
   [*Checks*](CONTRIBUTING.md#checks), [*Commits and pull requests*](CONTRIBUTING.md#commits-and-pull-requests) and
   [*Releases*](CONTRIBUTING.md#releases).
+- [docs/ONTOLOGY.md](docs/ONTOLOGY.md), the generated project ontology: canonical terms, standing boundaries,
+  relationships, and retired vocabulary (source: `tools/ontology.json`).
 - [docs/TESTING.md](docs/TESTING.md), the testing patterns and how each suite is organised and run.
 - [.agents/skills/](.agents/skills/), short procedures for common tasks as plain files (mirror each skill
   in `.claude/skills/<name>` as a relative symlink).

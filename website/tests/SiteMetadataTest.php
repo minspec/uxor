@@ -134,6 +134,7 @@ final class SiteMetadataTest extends WebsiteTestCase
         self::assertStringContainsString('('.self::SITE.'/llms-full.txt)', $llms);
         self::assertStringContainsString('('.self::SITE.'/recipes.json)', $llms);
         self::assertStringContainsString('## Optional companion packages', $llms);
+        self::assertStringContainsString('## Terminology and boundaries', $llms);
         self::assertStringContainsString('(https://xormania.github.io/uxor-companion/llms.txt)', $llms);
         self::assertStringContainsString('(https://xormania.github.io/php-xor/llms.txt)', $llms);
         self::assertStringStartsWith("# UXor — Full Documentation\n", $full);
@@ -219,6 +220,14 @@ final class SiteMetadataTest extends WebsiteTestCase
         self::assertSame('https://xormania.github.io/uxor-companion/llms.txt', $companionsByPackage['xormania/uxor']['llmsUrl']);
         self::assertSame('https://xormania.github.io/php-xor/', $companionsByPackage['xormania/php-xor']['docsUrl']);
         self::assertSame('https://xormania.github.io/php-xor/llms.txt', $companionsByPackage['xormania/php-xor']['llmsUrl']);
+
+        self::assertArrayHasKey('ontology', $catalog);
+        $boundariesById = array_column($catalog['ontology']['boundaries'], null, 'id');
+        self::assertArrayHasKey('test-host-vs-demo-app', $boundariesById);
+        $termsById = array_column($catalog['ontology']['terms'], null, 'id');
+        self::assertArrayHasKey('kit', $termsById);
+        self::assertArrayHasKey('website', $termsById);
+        self::assertArrayNotHasKey('test-host', $termsById, 'Internal-only terms stay out of the public website export.');
     }
 
     public function testThePublicUrlIsTheRepositorysGitHubPagesSite(): void
