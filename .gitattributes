@@ -37,3 +37,12 @@ CLAUDE.local.md export-ignore
 /playwright-results export-ignore
 /blob-report export-ignore
 /coverage export-ignore
+
+# Keep GitHub's language detection focused on the Symfony UX Toolkit kit and Symfony host
+# rather than CI workflows, Playwright/PHPUnit test suites, Node tools, and the static website.
+.github/** linguist-detectable=false
+tests/** linguist-detectable=false
+*/tests/** linguist-detectable=false
+tools/** linguist-detectable=false
+website/** linguist-documentation
+playwright.config.ts linguist-detectable=false
