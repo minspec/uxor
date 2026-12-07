@@ -32,7 +32,7 @@
 !/tools/tests/*
 /tools/tests/.gitattributes
 /tools/tests/ci-changes.sh
-/tools/tests/sync-demo.sh
+/tools/tests/sync-test-host.sh
 /tools/tests/fixtures/
 !/tools/tests/fixtures/*
 /tools/tests/fixtures/.gitattributes

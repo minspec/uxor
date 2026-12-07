@@ -327,12 +327,12 @@ test('finds Symfony Process as PHP process execution', () => {
 });
 
 test('rejects tracked dependency, cache and browser-result paths', () => {
-    assert.deepEqual(generatedPathProblems(['button/README.md', 'demo/src/Kernel.php']), []);
-    const output = generatedPathProblems(['widget/node_modules/pkg/index.js', 'demo/public/assets/app.js', 'playwright-results/results.json']).join('\n');
+    assert.deepEqual(generatedPathProblems(['button/README.md', 'test-host/src/Kernel.php']), []);
+    const output = generatedPathProblems(['widget/node_modules/pkg/index.js', 'test-host/public/assets/app.js', 'playwright-results/results.json']).join('\n');
     assert.match(output, /node_modules/);
-    assert.match(output, /demo\/public\/assets/);
+    assert.match(output, /test-host\/public\/assets/);
     assert.match(output, /playwright-results/);
-    assert.deepEqual(generatedPathProblems(['demo/src/vendor.php']), []);
+    assert.deepEqual(generatedPathProblems(['test-host/src/vendor.php']), []);
     const composer = generatedPathProblems([
         'vendor/autoload.php',
         'website/vendor/autoload.php',

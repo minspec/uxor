@@ -193,7 +193,7 @@
                 "replace": "addEventListener('DOMContentLoaded', () => document.documentElement.classList.toggle('dark', 'dark' === theme || ('light' !== theme && matchMedia('(prefers-color-scheme: dark)').matches)));"
             },
             {
-                "path": "demo/templates/base.html.twig",
+                "path": "test-host/templates/base.html.twig",
                 "search": "document.documentElement.classList.toggle('dark', 'dark' === theme || ('light' !== theme && matchMedia('(prefers-color-scheme: dark)').matches));",
                 "replace": "addEventListener('DOMContentLoaded', () => document.documentElement.classList.toggle('dark', 'dark' === theme || ('light' !== theme && matchMedia('(prefers-color-scheme: dark)').matches)));"
             }
@@ -207,7 +207,7 @@
         "description": "The demo's Main navigation links to the lab with data-turbo=\"false\": a full page load, the page right. Moved: markDocument (fixtures.ts).",
         "edits": [
             {
-                "path": "demo/templates/base.html.twig",
+                "path": "test-host/templates/base.html.twig",
                 "search": "<a href=\"{{ path('app_lab') }}\" class=\"text-sm font-medium",
                 "replace": "<a href=\"{{ path('app_lab') }}\" data-turbo=\"false\" class=\"text-sm font-medium"
             }

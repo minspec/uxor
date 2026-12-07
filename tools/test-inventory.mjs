@@ -5,11 +5,11 @@
 //   inventory's matrix (its first column, `sidebar, navbar` naming two);
 // - a test the inventory names does not exist: a spec named in a matrix cell or anywhere as `lab.<name>`
 //   (`tests/e2e/<name>.spec.ts`), `recipe:<name>` (a spec in `<name>/tests/`), `shot:<recipe>` (a recipe), a PHPUnit
-//   class (`FooTest`, `FooTest::testBar`, in `demo/tests/` or `website/tests/`), a spec, test file, or `tools/` script. Struck text
+//   class (`FooTest`, `FooTest::testBar`, in `test-host/tests/` or `website/tests/`), a spec, test file, or `tools/` script. Struck text
 //   (`~~…~~`) is history and is not read;
 // - a test the inventory does not name: every `tests/e2e/*.spec.ts` must be cited (as `tests/e2e/<name>.spec.ts`,
 //   `` `<name>` ``, a `lab.<name>` anywhere, a matrix cell, or a name in a table row's last cell, its tests column)
-//   and every PHPUnit class in `demo/tests/` as `` `FooTest` ``;
+//   and every PHPUnit class in `test-host/tests/` as `` `FooTest` ``;
 // - a rule of FOR-AGENTS.md's "Working well" (a bullet's bold lead-in) has no row in the inventory's "Rules and their
 //   tests" (its first column, the lead-in as written), a row names a rule that is gone, or a row names no test and is
 //   not marked `advice` or `gap`.
@@ -86,12 +86,12 @@ for (const [, name] of inventory.matchAll(/\bshot:([a-z0-9-]+)/g)) {
 const phpTests = new Map();
 const demoPhpTests = [];
 for (const path of [
-    ...walkFiles(root, 'demo/tests', (file) => file.endsWith('Test.php')),
+    ...walkFiles(root, 'test-host/tests', (file) => file.endsWith('Test.php')),
     ...walkFiles(root, 'website/tests', (file) => file.endsWith('Test.php')),
 ]) {
     const className = path.split('/').at(-1).slice(0, -4);
     phpTests.set(className, read(path));
-    if (path.startsWith('demo/')) {
+    if (path.startsWith('test-host/')) {
         demoPhpTests.push(path);
     }
 }
@@ -100,7 +100,7 @@ for (const [, test, method] of inventory.matchAll(/`([A-Z]\w*Test)(?:::(test\w+)
     citedPhpTests.add(test);
     const source = phpTests.get(test);
     if (undefined === source) {
-        errors.push(`docs/TEST-INVENTORY.md: ${test} is not a test class in demo/tests/ or website/tests/`);
+        errors.push(`docs/TEST-INVENTORY.md: ${test} is not a test class in test-host/tests/ or website/tests/`);
     } else if (undefined !== method && !new RegExp(`function ${method}\\(`).test(source)) {
         errors.push(`docs/TEST-INVENTORY.md: ${test} has no ${method}()`);
     }

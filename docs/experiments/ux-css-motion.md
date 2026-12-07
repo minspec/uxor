@@ -73,7 +73,7 @@ The trial code is not on `dev`. It is on the branch `claude/wo-symfony-trials--u
 From a checkout of that commit with PHP 8.4 or later and Composer, sync and install the demo, build its Tailwind
 stylesheet and clear the `motion` cache with debug off (clearing it regenerates the UX CSS stylesheet). Serve that
 environment with the native PHP server on a loopback port, start a Playwright 1.58.2 server on port 3000, and run the
-probe; it reads `DEMO_URL` and `PW_WS_ENDPOINT` for other addresses. The commit's own copy of this note gives the
+probe; it reads `TEST_HOST_URL` and `PW_WS_ENDPOINT` for other addresses. The commit's own copy of this note gives the
 exact commands.
 
 To test a newer UX CSS release, change its version in the trial's Composer files and check the token configuration

@@ -25,8 +25,8 @@ function checkout(recipes = { alert: { 'alert.spec.ts': 'one' }, modal: { 'modal
             writeFileSync(join(dir, recipe, 'tests', file), `${SOURCE_IMPORT}// ${body}\n`);
         }
     }
-    mkdirSync(join(dir, 'demo/tests'), { recursive: true });
-    writeFileSync(join(dir, 'demo/tests/app.spec.ts'), 'no manifest: not a recipe');
+    mkdirSync(join(dir, 'test-host/tests'), { recursive: true });
+    writeFileSync(join(dir, 'test-host/tests/app.spec.ts'), 'no manifest: not a recipe');
     return dir;
 }
 
@@ -142,7 +142,7 @@ esac
 `,
     );
     chmodSync(php, 0o755);
-    writeFileSync(join(dir, '.gitignore'), '/fake-php\n/builds.log\n/tests/\n/demo/var/\n');
+    writeFileSync(join(dir, '.gitignore'), '/fake-php\n/builds.log\n/tests/\n/test-host/var/\n');
     const builds = () => readFileSync(join(dir, 'builds.log'), 'utf8').trim().split('\n');
     const build = () => inProcess(`console.log('built=' + p.buildCssIfStale(${JSON.stringify(dir)}));`, { PHP_BINARY: php });
     const write = (path, contents) => {
@@ -157,7 +157,7 @@ test('the tests build one stylesheet entrypoint, the Toolkit fixtures\', and kee
     const built = await build();
     assert.equal(built.code, 0, built.output);
     assert.deepEqual(builds(), ['toolkit-fixtures']);
-    assert.deepEqual(readdirSync(join(dir, 'demo/var/tailwind')).sort(), ['toolkit-fixtures.built.css', 'toolkit-fixtures.sources.sha256']);
+    assert.deepEqual(readdirSync(join(dir, 'test-host/var/tailwind')).sort(), ['toolkit-fixtures.built.css', 'toolkit-fixtures.sources.sha256']);
 });
 
 test('the CSS entrypoint builds when its inputs change, once for processes that ask together', async (t) => {
@@ -170,10 +170,10 @@ test('the CSS entrypoint builds when its inputs change, once for processes that 
     assert.equal(together.filter(({ output }) => output.includes('built=true')).length, 1);
 
     assert.match((await build()).output, /built=false/);
-    write('demo/templates/lab/index.html.twig', '<div class="mt-2">');
+    write('test-host/templates/lab/index.html.twig', '<div class="mt-2">');
     assert.match((await build()).output, /built=true/);
     assert.deepEqual(builds(), [entrypoint, entrypoint]);
-    rmSync(join(dir, `demo/var/tailwind/${entrypoint}.built.css`));
+    rmSync(join(dir, `test-host/var/tailwind/${entrypoint}.built.css`));
     assert.match((await build()).output, /built=true/);
     assert.deepEqual(builds(), [entrypoint, entrypoint, entrypoint]);
     write('kit.css', '.new { color: red }');
@@ -190,10 +190,10 @@ test('the Tailwind build record tracks its entrypoint, scanned content and input
     const dir = checkout();
     t.after(() => rmSync(dir, { recursive: true, force: true }));
     execFileSync('git', ['init', '-q', dir]);
-    const styles = join(root, 'demo/assets/styles');
+    const styles = join(root, 'test-host/assets/styles');
     const toolkit = 'toolkit-fixtures';
     const entrypoints = [toolkit];
-    writeFileSync(join(dir, '.gitignore'), '/demo/vendor/\n/demo/assets/vendor/\n/demo/templates/components/\n/node_modules/\n');
+    writeFileSync(join(dir, '.gitignore'), '/test-host/vendor/\n/test-host/assets/vendor/\n/test-host/templates/components/\n/node_modules/\n');
     const shared = readFileSync(join(styles, 'shared.css'), 'utf8');
     assert.match(shared, /@import "tailwindcss" source\(none\);/, 'only explicit sources contribute candidates');
     const sources = Object.fromEntries(entrypoints.map((entrypoint) => {
@@ -203,32 +203,32 @@ test('the Tailwind build record tracks its entrypoint, scanned content and input
             excluded: !!excluded, pattern: relative(root, resolve(styles, path)),
         }))];
     }));
-    const scannedShared = ['demo/templates/shared/_brand.html.twig', 'demo/templates/components/Button.html.twig',
-        'demo/templates/layouts/base.html.twig', 'demo/src/UXor/Controller.php', 'demo/assets/controllers/csrf_protection_controller.js',
-        'demo/src/Form/ProfileType.php',
-        'demo/vendor/symfony/twig-bridge/Resources/views/Form/tailwind_2_layout.html.twig',
-        'demo/vendor/symfony/twig-bridge/Resources/views/Form/form_div_layout.html.twig'];
-    const scannedByToolkit = ['demo/templates/base.html.twig', 'demo/templates/preview.html.twig', 'demo/templates/_toolkit_stylesheets.html.twig', 'demo/templates/forms/index.html.twig',
-        'demo/templates/lab/index.html.twig', 'demo/templates/oauth/login.html.twig',
-        'demo/src/Controller/LabController.php', 'demo/src/Controller/PreviewController.php',
-        'demo/assets/controllers/dropzone_echo_controller.js', 'alert/README.md', 'other/README.md', 'kit.js'];
-    const buildInputs = ['alert/templates/button.html.twig', 'demo/config/packages/symfonycasts_tailwind.yaml', 'demo/composer.lock',
-        'demo/assets/styles/shared.css', 'demo/assets/styles/xor.css', 'kit.css',
-        'demo/vendor/symfony/ux-live-component/assets/dist/live.min.css'];
-    const omitted = ['README.md', 'demo/README.md', 'docs/GUIDE.md', 'INSTALL.md', 'website/templates/recipe.html.twig',
+    const scannedShared = ['test-host/templates/shared/_brand.html.twig', 'test-host/templates/components/Button.html.twig',
+        'test-host/templates/layouts/base.html.twig', 'test-host/src/UXor/Controller.php', 'test-host/assets/controllers/csrf_protection_controller.js',
+        'test-host/src/Form/ProfileType.php',
+        'test-host/vendor/symfony/twig-bridge/Resources/views/Form/tailwind_2_layout.html.twig',
+        'test-host/vendor/symfony/twig-bridge/Resources/views/Form/form_div_layout.html.twig'];
+    const scannedByToolkit = ['test-host/templates/base.html.twig', 'test-host/templates/preview.html.twig', 'test-host/templates/_toolkit_stylesheets.html.twig', 'test-host/templates/forms/index.html.twig',
+        'test-host/templates/lab/index.html.twig', 'test-host/templates/oauth/login.html.twig',
+        'test-host/src/Controller/LabController.php', 'test-host/src/Controller/PreviewController.php',
+        'test-host/assets/controllers/dropzone_echo_controller.js', 'alert/README.md', 'other/README.md', 'kit.js'];
+    const buildInputs = ['alert/templates/button.html.twig', 'test-host/config/packages/symfonycasts_tailwind.yaml', 'test-host/composer.lock',
+        'test-host/assets/styles/shared.css', 'test-host/assets/styles/xor.css', 'kit.css',
+        'test-host/vendor/symfony/ux-live-component/assets/dist/live.min.css'];
+    const omitted = ['README.md', 'test-host/README.md', 'docs/GUIDE.md', 'INSTALL.md', 'website/templates/recipe.html.twig',
         'website/assets/site.css', 'website/src/Renderer.php', 'website/README.md', 'docs/README.md', 'docs/templates/snippet.html.twig', 'docs/subdir/review.md',
         'docs/NOTES.md', '.github/workflows/release.yml', 'tests/e2e/shared.spec.ts',
         'website/composer.json', 'website/composer.lock', 'website/resources/guides.json',
         'package.json', 'package-lock.json', 'tools/ci/phpstan/composer.json', 'tools/README.md',
-        'vendor/unrelated/templates/widget.html.twig', 'node_modules/unrelated/templates/widget.html.twig', 'demo/assets/vendor/unrelated/data.json',
-        'demo/vendor/symfony/twig-bridge/Resources/views/Form/unrelated.html.twig',
+        'vendor/unrelated/templates/widget.html.twig', 'node_modules/unrelated/templates/widget.html.twig', 'test-host/assets/vendor/unrelated/data.json',
+        'test-host/vendor/symfony/twig-bridge/Resources/views/Form/unrelated.html.twig',
         'CHANGELOG.md', 'CONTRIBUTING.md', 'AGENTS.md', 'SECURITY.md', '.github/pull_request_template.md'];
     const cases = [
         ...scannedShared.map((path) => [path, [toolkit], [toolkit]]),
         ...scannedByToolkit.map((path) => [path, [toolkit], [toolkit]]),
         ['new-recipe/manifest.json', [toolkit], [toolkit]],
         ...buildInputs.map((path) => [path, [], [toolkit]]),
-        [`demo/assets/styles/${toolkit}.css`, [], [toolkit]],
+        [`test-host/assets/styles/${toolkit}.css`, [], [toolkit]],
         ...omitted.map((path) => [path, [], []]),
     ];
     const digests = () => Object.fromEntries(entrypoints.map((entrypoint) => [entrypoint, cssSourcesDigest(entrypoint, dir)]));

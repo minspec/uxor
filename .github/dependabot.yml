@@ -1,6 +1,6 @@
 # Weekly update pull requests, one per ecosystem: GitHub Actions (pinned by commit),
-# root npm packages (Playwright tests), website Composer lock, demo Composer lock,
-# PHPStan analyzer lock, and demo Docker base images (pinned by digest), against `dev`.
+# root npm packages (Playwright tests), website Composer lock, test-host Composer lock,
+# PHPStan analyzer lock, and test-host Docker base images (pinned by digest), against `dev`.
 version: 2
 updates:
     - package-ecosystem: github-actions
@@ -48,7 +48,7 @@ updates:
               patterns: ['*']
 
     - package-ecosystem: composer
-      directory: /demo
+      directory: /test-host
       target-branch: dev
       schedule:
           interval: weekly
@@ -58,7 +58,7 @@ updates:
       commit-message:
           prefix: chore
       groups:
-          demo-composer:
+          test-host-composer:
               patterns: ['*']
 
     - package-ecosystem: composer
@@ -76,7 +76,7 @@ updates:
               patterns: ['*']
 
     - package-ecosystem: docker
-      directories: [/demo]
+      directories: [/test-host]
       target-branch: dev
       schedule:
           interval: weekly

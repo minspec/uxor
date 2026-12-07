@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, turboVisitDone } from './fixtures';
 
 /*
- * The Turbo transitions of the lab scaffold (`demo/templates/lab/`), each waiting until Turbo has completed the
+ * The Turbo transitions of the lab scaffold (`test-host/templates/lab/`), each waiting until Turbo has completed the
  * operation it starts: a visit, Back, Forward, a reload, and a step of a frame whose visits are promoted to history.
  *
  * A lab page names itself in its `data-testid="page"` heading (`Page one`, `Page two`), links the next page with

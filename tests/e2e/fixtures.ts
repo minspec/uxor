@@ -61,7 +61,7 @@ const fromTurboPrefetch = (stack: string, baseURL: string | undefined) => {
 
 /**
  * Records every Content Security Policy violation of the page and its frames. The demo enforces a strict policy
- * (demo/src/EventListener/SecurityHeadersListener.php): a violation means some markup needs `'unsafe-inline'`.
+ * (test-host/src/EventListener/SecurityHeadersListener.php): a violation means some markup needs `'unsafe-inline'`.
  * Chromium also logs each one as a console error.
  */
 export async function recordCspViolations(page: Page): Promise<string[]> {
@@ -402,7 +402,7 @@ export async function turboVisitDone(page: Page): Promise<void> {
 /**
  * The connected Stimulus controllers of `identifier`, and the elements carrying it: after repeated Turbo visits, each
  * element must have exactly one. Reads the demo's application (`window.Stimulus`, set in
- * demo/assets/stimulus_bootstrap.js).
+ * test-host/assets/stimulus_bootstrap.js).
  */
 export async function stimulusControllers(page: Page, identifier: string): Promise<{ controllers: number; elements: number; distinctElements: number }> {
     return page.evaluate((id) => {

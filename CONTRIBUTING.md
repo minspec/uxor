@@ -33,11 +33,11 @@ that install UXor: those applications keep their own instructions, ownership, re
 |---|---|---|
 | Toolkit contribution | Root `manifest.json` and top-level recipe directories | This guide and [root agent guidance](AGENTS.md); edit recipe sources here |
 | Project documentation website | `website/` | Builds release guides, recipe pages, portable Markdown and discovery files from the kit sources. See [Docs](#docs). |
-| Toolkit test host | `demo/` | [Local Docker setup](#setup) and [demo guidance](demo/AGENTS.md). Pages uses its exported recipe previews at `/preview/`. The host also runs the local lab, layout and form fixtures. The public demo app is a separate project, linked from the kit's site. |
+| Toolkit test host | `test-host/` | [Local Docker setup](#setup) and [demo guidance](test-host/AGENTS.md). Pages uses its exported recipe previews at `/preview/`. The host also runs the local lab, layout and form fixtures. The public demo app is a separate project, linked from the kit's site. |
 | Application using UXor | The application's own root | [FOR-AGENTS.md](FOR-AGENTS.md) for kit use; the application owner's governance and runtime |
 
 The demo is a test host for this repository, not a template for consuming applications. Diagnose it through the
-PHP runtime, dependencies, cache and Mate installation that actually serve `demo/`.
+PHP runtime, dependencies, cache and Mate installation that actually serve `test-host/`.
 
 Read task-specific contributor procedures when needed: [Setup](#setup), [Checks](#checks), [Docs](#docs)
 and [Releases](#releases). Keep personal preferences and work assignments in
@@ -50,9 +50,9 @@ local, ignored settings rather than tracked project guidance. The ignore rules c
 |------|---------------------------|---|
 | `manifest.json`, `INSTALL.md`, `kit.css`, `kit.js`, `icon.svg`, `<recipe>/` (minus `<recipe>/tests/`), `README.md`, `LICENSE`, `NOTICE` | yes | the kit, its readme and license |
 | `website/` | no | Static project website. It renders release documentation and recipe pages from the kit sources. |
-| `demo/` | no | Symfony test host: browser fixtures, the layout fixture under `/lab/layouts` and recipe previews. Its exporter renders preview frames under `/preview/`. |
-| `tools/sync-demo` | no | copies every recipe into `demo/` the way `ux:install --force` does |
-| `tools/demo-php` | no | runs PHP in the demo's container, for the Playwright specs (`DEMO_URL`) |
+| `test-host/` | no | Symfony test host: browser fixtures, the layout fixture under `/lab/layouts` and recipe previews. Its exporter renders preview frames under `/preview/`. |
+| `tools/sync-test-host` | no | copies every recipe into `test-host/` the way `ux:install --force` does |
+| `tools/test-host-php` | no | runs PHP in the demo's container, for the Playwright specs (`TEST_HOST_URL`) |
 | `tools/contrast/` | no | WCAG contrast check of the theme's color roles |
 | `tools/llms-txt.mjs`, `tools/lib/` | no | shared kit/Markdown/companion helpers (`tools/lib/`) and the generator (`tools/llms-txt.mjs`) that writes the website’s recipe category index, `llms.txt`, the recipe table of `FOR-AGENTS.md` from `docs/RECIPES.md`, the companion sections of `INSTALL.md` and `SECURITY.md` from `tools/companions.json`, and each recipe README’s published catalog link and revision installation guide link beside `::: installation` |
 | `tools/docs-lint.mjs`, `tools/fence-coverage.mjs` | no | what the markdown examples teach, and a gallery page for every recipe and README example (*Docs*) |
@@ -76,13 +76,13 @@ local, ignored settings rather than tracked project guidance. The ignore rules c
 | `tools/security-policy.mjs`, `tools/security-sinks.json` | no | the repository trust gate: immutable Actions, read-only workflow defaults, reviewed executable rendering sinks, no tracked generated output, current release support and protected agent instructions ([`docs/AGENT-ASSURANCE.md`](docs/AGENT-ASSURANCE.md)) |
 | `tools/phpstan.neon` | no | PHPStan's level and extensions (Symfony, PHPUnit) for the recipes' PHP and the demo's tables and tests |
 | `mago.toml` | no | optional local Mago configuration for recipe and demo PHP |
-| `tools/tests/` | no | the cases of `tools/ci-changes.sh`, `tools/ci/plan-lanes.mjs`, `tools/ci/playwright-summary.mjs`, `tools/ci/shard-plan.mjs`, `tools/ci/background.mjs`, `tools/ci/wait-for-job.mjs`, `tools/ci/release-timings.mjs`, `tools/ci/release-evidence.mjs`, `tools/prepare-tests.mjs`, `tools/icon-lint.mjs`, `tools/readme-versions.mjs`, `tools/readme-pairing.mjs`, `tools/recipe-imports.mjs` and `tools/js-duplication.mjs` (both also on the kit itself), `tools/security-policy.mjs`, `tools/check-github-mentions.mjs` and `tools/release-plan.sh`; `release.yml`'s check and release jobs, with `gh`, `git push` and the install check stubbed; that every workflow reads only build caches some build writes; `sync-demo` parity with `ux:install`; install of the kit on a fresh Symfony skeleton (exported kit, Symfony 7.4) and in a fresh Symfony Docker project (GitHub's archive, Symfony 8.1) |
+| `tools/tests/` | no | the cases of `tools/ci-changes.sh`, `tools/ci/plan-lanes.mjs`, `tools/ci/playwright-summary.mjs`, `tools/ci/shard-plan.mjs`, `tools/ci/background.mjs`, `tools/ci/wait-for-job.mjs`, `tools/ci/release-timings.mjs`, `tools/ci/release-evidence.mjs`, `tools/prepare-tests.mjs`, `tools/icon-lint.mjs`, `tools/readme-versions.mjs`, `tools/readme-pairing.mjs`, `tools/recipe-imports.mjs` and `tools/js-duplication.mjs` (both also on the kit itself), `tools/security-policy.mjs`, `tools/check-github-mentions.mjs` and `tools/release-plan.sh`; `release.yml`'s check and release jobs, with `gh`, `git push` and the install check stubbed; that every workflow reads only build caches some build writes; `sync-test-host` parity with `ux:install`; install of the kit on a fresh Symfony skeleton (exported kit, Symfony 7.4) and in a fresh Symfony Docker project (GitHub's archive, Symfony 8.1) |
 | `tests/e2e/`, `playwright.config.ts`, `<recipe>/tests/` | no | Playwright tests against the demo; screenshot baselines |
 | `tests/perf/baseline.json` | no | the release checks' timing baseline: per step and metric, the median and spread, with the commit and date ([`docs/TESTING.md`](docs/TESTING.md), *Release checks*) |
 | `tools/build-static.sh` | no | builds the documentation website and the static recipe previews, separately in CI and together for Pages (*Releases*) |
 | `tools/prepare-tests.mjs` | no | what the browser tests need, safe with several Playwright processes in one checkout: the recipe specs' runnable copies and the demo's CSS (*Checks*) |
 | `FOR-AGENTS.md`, `llms.txt` | no | the page for coding agents given the repository's URL, and the list of every page for them ([llms.txt](https://llmstxt.org/)) |
-| `docs/`, `.github/` | no | notes on the toolkit and platform behavior this repository works around ([`docs/NOTES.md`](docs/NOTES.md)), the demo's deployment boundary and route inventory ([`docs/DEMO-SECURITY.md`](docs/DEMO-SECURITY.md)), agent assurance and adversarial evaluations ([`docs/AGENT-ASSURANCE.md`](docs/AGENT-ASSURANCE.md)), a snippet that projects using the kit paste into their own `AGENTS.md` ([`docs/PROJECT-AGENTS-SNIPPET.md`](docs/PROJECT-AGENTS-SNIPPET.md)), the testing patterns ([`docs/TESTING.md`](docs/TESTING.md)), CODEOWNERS, CI, the gallery on GitHub Pages (`pages.yml`), CodeQL code scanning, the weekly npm, Composer and importmap dependency audits (`audit.yml`; all tracked npm and Composer lockfiles and `demo/importmap.php`, also on relevant pull requests), the monthly coverage, mutation, cross-browser and timings reports (`monthly.yml`), the release checks (`release-checks.yml`: on the release pull request, daily on `dev` and by hand), Dependabot's update pull requests, the pull request template |
+| `docs/`, `.github/` | no | notes on the toolkit and platform behavior this repository works around ([`docs/NOTES.md`](docs/NOTES.md)), the demo's deployment boundary and route inventory ([`docs/TEST-HOST-SECURITY.md`](docs/TEST-HOST-SECURITY.md)), agent assurance and adversarial evaluations ([`docs/AGENT-ASSURANCE.md`](docs/AGENT-ASSURANCE.md)), a snippet that projects using the kit paste into their own `AGENTS.md` ([`docs/PROJECT-AGENTS-SNIPPET.md`](docs/PROJECT-AGENTS-SNIPPET.md)), the testing patterns ([`docs/TESTING.md`](docs/TESTING.md)), CODEOWNERS, CI, the gallery on GitHub Pages (`pages.yml`), CodeQL code scanning, the weekly npm, Composer and importmap dependency audits (`audit.yml`; all tracked npm and Composer lockfiles and `test-host/importmap.php`, also on relevant pull requests), the monthly coverage, mutation, cross-browser and timings reports (`monthly.yml`), the release checks (`release-checks.yml`: on the release pull request, daily on `dev` and by hand), Dependabot's update pull requests, the pull request template |
 
 `ux:install` downloads GitHub's archive of the repository; `export-ignore` in `.gitattributes` keeps
 everything else out of it (the demo, website, tests, tools, and repository files such as this one, `AGENTS.md`,
@@ -93,16 +93,16 @@ and `SECURITY.md`). Keep any new path out of the archive the same way unless use
 The demo runs in [Symfony Docker](https://github.com/dunglas/symfony-docker) with FrankenPHP in worker mode,
 PHP 8.5 and HTTPS. Docker is enough to serve it locally. Symfony AssetMapper fetches browser packages and
 TailwindBundle builds CSS with the standalone Tailwind binary. The host has one stylesheet entry, the
-[Toolkit fixture stylesheet](demo/assets/styles/toolkit-fixtures.css). It scans labs (the layout fixture among them),
-forms, OAuth fixtures, and the recipe README examples, and imports [the installed Toolkit and shared host styles](demo/assets/styles/shared.css).
+[Toolkit fixture stylesheet](test-host/assets/styles/toolkit-fixtures.css). It scans labs (the layout fixture among them),
+forms, OAuth fixtures, and the recipe README examples, and imports [the installed Toolkit and shared host styles](test-host/assets/styles/shared.css).
 When adding utility sources, include each source in the stylesheet that uses it and in the
 [CSS rebuild check](tools/prepare-tests.mjs).
 
 ```bash
 (
-    cd demo
+    cd test-host
     docker compose up --wait
-    docker compose exec php php ../tools/sync-demo
+    docker compose exec php php ../tools/sync-test-host
     docker compose exec php bin/console app:build-styles
 )
 ```
@@ -110,39 +110,39 @@ When adding utility sources, include each source in the stylesheet that uses it 
 The first startup builds the image and installs the Composer packages. Add `--watch` to the Tailwind command to
 rebuild CSS as you edit.
 
-The demo starts with Xdebug off. To debug with it, set a mode on the `up` command, from `demo/`:
+The demo starts with Xdebug off. To debug with it, set a mode on the `up` command, from `test-host/`:
 `XDEBUG_MODE=debug docker compose up --wait` (or `develop`); Compose recreates the container with the new setting.
 Do not run the browser tests with `develop` on ([`docs/TESTING.md`](docs/TESTING.md), *Browsers*).
 
 Open https://localhost to reach the lab index (the demo listens on this machine only) and accept the certificate of Caddy's local
-authority. The container sees the whole repository in `/app` and runs the demo from `/app/demo`, as on disk;
-FrankenPHP restarts its workers when a file changes. After changing a recipe, run `tools/sync-demo` and
-`app:build-styles` again. `tools/sync-demo` never deletes: remove a renamed or deleted recipe file from `demo/`
+authority. The container sees the whole repository in `/app` and runs the demo from `/app/test-host`, as on disk;
+FrankenPHP restarts its workers when a file changes. After changing a recipe, run `tools/sync-test-host` and
+`app:build-styles` again. `tools/sync-test-host` never deletes: remove a renamed or deleted recipe file from `test-host/`
 yourself. `docker compose down` stops the demo.
 
-The demo image builds from the repository, not from `demo/`: `compose.override.yaml` sets `context: ..` and
-`dockerfile: demo/Dockerfile`, and `demo/Dockerfile.dockerignore` is the list of what a build may read (BuildKit
-uses it for this Dockerfile alone). To build it by hand, run `docker compose build` from `demo/`, or from the root
-`docker buildx build -f demo/Dockerfile --target frankenphp_dev .`. `docker buildx bake` resolves a compose file's
+The demo image builds from the repository, not from `test-host/`: `compose.override.yaml` sets `context: ..` and
+`dockerfile: test-host/Dockerfile`, and `test-host/Dockerfile.dockerignore` is the list of what a build may read (BuildKit
+uses it for this Dockerfile alone). To build it by hand, run `docker compose build` from `test-host/`, or from the root
+`docker buildx build -f test-host/Dockerfile --target frankenphp_dev .`. `docker buildx bake` resolves a compose file's
 relative `context` against its own working directory, not the file's, so CI's bake steps run from the root with
 `--set '*.context=.'`.
 
 The production image is the demo built to run on its own (target `frankenphp_prod`): the kit beside the app in the
-image as on disk (`/app`, the app in `/app/demo`), its recipes copied and its CSS and assets compiled at build time.
-GitHub Pages publishes only the static outputs described under [Releases](#releases). The dynamic app requires a production opt-in ([`docs/DEMO-SECURITY.md`](docs/DEMO-SECURITY.md)).
+image as on disk (`/app`, the app in `/app/test-host`), its recipes copied and its CSS and assets compiled at build time.
+GitHub Pages publishes only the static outputs described under [Releases](#releases). The dynamic app requires a production opt-in ([`docs/TEST-HOST-SECURITY.md`](docs/TEST-HOST-SECURITY.md)).
 Build and check it with
-`docker buildx build --platform linux/amd64 --target frankenphp_prod --load -t uxor-demo-prod -f demo/Dockerfile .`
-then `tools/tests/prod-image.sh uxor-demo-prod`. The image copies whole directories of the checkout, so a local-only
-file inside them (a `demo/config/packages/local.yaml`, a file a global gitignore hides) would be included: build it from
+`docker buildx build --platform linux/amd64 --target frankenphp_prod --load -t uxor-test-host-prod -f test-host/Dockerfile .`
+then `tools/tests/prod-image.sh uxor-test-host-prod`. The image copies whole directories of the checkout, so a local-only
+file inside them (a `test-host/config/packages/local.yaml`, a file a global gitignore hides) would be included: build it from
 a clean clone, or run the harness's context check first (`tools/tests/prod-image.sh no-such-image`, which checks the
-context without building). To run it yourself, pass `UXOR_DEMO_ALLOW_PRODUCTION=1`, a random
+context without building). To run it yourself, pass `UXOR_TEST_HOST_ALLOW_PRODUCTION=1`, a random
 `APP_SECRET` of at least 32 characters and the Mercure keys `compose.yaml` sets (`docker run -e …`). CI builds and runs
 it when the demo's files it holds or its build inputs change (*Production image*), and the release checks on every
 release.
 
-Without Docker, with PHP 8.4 or later and Composer: run `tools/sync-demo`, then
-`(cd demo && composer install && php bin/console app:build-styles && php bin/console asset-map:compile)`, and serve
-the demo with `php -S 127.0.0.1:8000 -t demo/public tools/plant-router.php`. The router forwards application
+Without Docker, with PHP 8.4 or later and Composer: run `tools/sync-test-host`, then
+`(cd test-host && composer install && php bin/console app:build-styles && php bin/console asset-map:compile)`, and serve
+the demo with `php -S 127.0.0.1:8000 -t test-host/public tools/plant-router.php`. The router forwards application
 and AssetMapper routes to Symfony and serves public files directly. Recompile when using compiled assets.
 
 For the repository's Node-based checks and Playwright runner, use Node.js (CI uses 22) and install the tooling
@@ -161,10 +161,10 @@ Playwright's browser runs in Docker in the `mcr.microsoft.com/playwright` image 
 
 To inspect the running demo from the command line (the profile of a request, the container's services), the demo
 ships [Symfony AI Mate](https://symfony.com/doc/current/ai/components/mate.html) as a dev dependency. Set
-`PROFILER_COLLECT=1` in `demo/.env.dev.local` and use the runtime serving the demo: from `demo/`, run
+`PROFILER_COLLECT=1` in `test-host/.env.dev.local` and use the runtime serving the demo: from `test-host/`, run
 `docker compose exec php vendor/bin/mate tools:list` for the Compose stack, or `vendor/bin/mate tools:list` for a
 native setup ([`docs/TESTING.md`](docs/TESTING.md), *Counts from the profiler*). Coding agents read
-`demo/AGENTS.md`; Mate maintains the marked block, while repository guidance lives outside it.
+`test-host/AGENTS.md`; Mate maintains the marked block, while repository guidance lives outside it.
 
 The demo trusts the repository it serves. It compiles every `{"preview":true}` README example as a Twig template and
 runs it with the app's services, and shows the result in its own origin, where the previews' frames share the
@@ -174,7 +174,7 @@ controllers. Previewing untrusted code would need a separate origin and containe
 
 The public gallery is the static export. The dynamic application refuses to boot in production unless its operator
 explicitly opts in and supplies a non-default secret; that is an accident guard, not permission to expose its lab and
-trusted-code preview routes. See [`docs/DEMO-SECURITY.md`](docs/DEMO-SECURITY.md).
+trusted-code preview routes. See [`docs/TEST-HOST-SECURITY.md`](docs/TEST-HOST-SECURITY.md).
 
 ### Publishing consumer guides
 
@@ -245,13 +245,13 @@ job graph, action and reusable workflow inputs, and the shell of each `run` step
 version's tag points at another commit than the one `release.yml` would tag.
 
 The PHP ones run on your machine as shown, or in the container: prefix them with
-`docker compose exec php` from `demo/`, with paths relative to `demo/`
-(`docker compose exec php bash ../tools/tests/sync-demo.sh`).
+`docker compose exec php` from `test-host/`, with paths relative to `test-host/`
+(`docker compose exec php bash ../tools/tests/sync-test-host.sh`).
 
 ```bash
 # lint the kit as users download it. git archive exports committed files only: commit first
-tmp=$(mktemp -d) && git archive HEAD | tar -x -C "$tmp" && demo/vendor/bin/ux-toolkit-kit-lint "$tmp"
-demo/vendor/bin/ux-toolkit-kit-debug .              # lists each recipe with its files and dependencies: check yours
+tmp=$(mktemp -d) && git archive HEAD | tar -x -C "$tmp" && test-host/vendor/bin/ux-toolkit-kit-lint "$tmp"
+test-host/vendor/bin/ux-toolkit-kit-debug .              # lists each recipe with its files and dependencies: check yours
 
 node tools/contrast/check.mjs                       # every pair in tools/contrast/pairs.json meets its contrast minimum
 node tools/llms-txt.mjs --check                     # website categories, llms.txt and the FOR-AGENTS.md recipe table match their sources (see Docs)
@@ -266,11 +266,11 @@ node tools/recipe-imports.mjs                       # every relative import in a
 node tools/js-duplication.mjs                       # the recipes' JS copies no run of 40 tokens beyond the budget it lists, and declares no name a shared module exports (see Shared code)
 node tools/security-policy.mjs                      # immutable Actions and read-only defaults; reviewed executable sinks; no generated output; current support and protected agent rules
 node --test tools/tests/*.test.mjs                  # the cases of the CI tools (tools/ci/: lane planner, results summary, shard plan), of tools/prepare-tests.mjs, of tools/icon-lint.mjs, of the README checks, of tools/recipe-imports.mjs and of tools/js-duplication.mjs, which also run them on the kit, and the repository security policy
-tools/tests/sync-demo.sh                            # tools/sync-demo copies what ux:install copies, on a test kit (needs demo/vendor)
-find ./*/src -name '*.php' -not -path './demo/*' -not -path './tools/*' -print0 | xargs -0 -n1 php -l   # the syntax of the recipes' PHP
-(cd demo && CREATE_SNAPSHOTS=false bin/phpunit)                            # the PHP tests (demo/tests/): the data tables' limits, Live and Twig components, snapshots, profiler counts
+tools/tests/sync-test-host.sh                            # tools/sync-test-host copies what ux:install copies, on a test kit (needs test-host/vendor)
+find ./*/src -name '*.php' -not -path './test-host/*' -not -path './tools/*' -print0 | xargs -0 -n1 php -l   # the syntax of the recipes' PHP
+(cd test-host && CREATE_SNAPSHOTS=false bin/phpunit)                            # the PHP tests (test-host/tests/): the data tables' limits, Live and Twig components, snapshots, profiler counts
 dirs=(); for manifest in */manifest.json; do if [ -d "${manifest%/manifest.json}/src" ]; then dirs+=("${manifest%/manifest.json}/src"); fi; done
-phpstan analyse -c tools/phpstan.neon --autoload-file=demo/vendor/autoload.php -- "${dirs[@]}" demo/src/Demo demo/tests   # use the locked tool with its Symfony and PHPUnit extensions
+phpstan analyse -c tools/phpstan.neon --autoload-file=test-host/vendor/autoload.php -- "${dirs[@]}" test-host/src/DataTable test-host/tests   # use the locked tool with its Symfony and PHPUnit extensions
 tools/tests/fresh-install.sh                        # a new Symfony app installs dashboard-home, signup and data-table from the last commit (PHP=…, COMPOSER_BIN=…: other binaries)
 KIT_REF=<pushed commit SHA or tag> tools/tests/docker-install.sh   # the same in a new Symfony Docker project (Symfony 8.1), kit downloaded from GitHub
 KIT_REF=<pushed commit SHA or tag> tools/tests/docker-install.sh --smoke   # Docker CI: representative installed pages, assets and a Live action over HTTPS
@@ -279,8 +279,8 @@ npx playwright test --project=smoke --project=examples   # Toolkit on Chromium, 
 RELEASE_CHECKS=1 npx playwright test --project=release --project=release-dark --project=release-harsh --workers=1   # the three release browser projects (docs/TESTING.md also lists PHP properties and the production image)
 node --test 'tools/monthly/*.test.mjs'              # the cases of the monthly job's report tools (tools/monthly/)
 php tools/monthly/php-scope.php coverage/php        # the monthly job's PHP scope: coverage/php/phpunit.xml and infection.json5 (the recipes' src/)
-(cd demo && bin/phpunit -c ../coverage/php/phpunit.xml --coverage-clover ../coverage/php/clover.xml) && node tools/monthly/php-coverage.mjs --out coverage/php coverage/php/clover.xml   # PHP coverage per recipe class (needs PCOV, or Xdebug with XDEBUG_MODE=coverage)
-(cd demo && php infection.phar -c ../coverage/php/infection.json5) && node tools/monthly/infection.mjs --out coverage/php coverage/php/infection/infection.json   # Infection's MSI and surviving mutants (the PHAR CI pins in monthly.yml)
+(cd test-host && bin/phpunit -c ../coverage/php/phpunit.xml --coverage-clover ../coverage/php/clover.xml) && node tools/monthly/php-coverage.mjs --out coverage/php coverage/php/clover.xml   # PHP coverage per recipe class (needs PCOV, or Xdebug with XDEBUG_MODE=coverage)
+(cd test-host && php infection.phar -c ../coverage/php/infection.json5) && node tools/monthly/infection.mjs --out coverage/php coverage/php/infection/infection.json   # Infection's MSI and surviving mutants (the PHAR CI pins in monthly.yml)
 JS_COVERAGE=$PWD/coverage/js/raw npx playwright test --project=smoke --project=examples && node tools/monthly/js-coverage.mjs --out coverage/js coverage/js/raw   # the controllers' JS coverage and the methods no test runs (Chromium)
 PW_TIMINGS=1 PLAYWRIGHT_JSON_OUTPUT_NAME=coverage/timings.json npx playwright test tests/e2e/counts.spec.ts --project=smoke --repeat-each=5 --workers=1 --reporter=json && node tools/monthly/timings.mjs --out coverage/timings coverage/timings.json   # the interaction timings, report only (Chromium)
 PW_SCREENSHOTS=all PLAYWRIGHT_JSON_OUTPUT_NAME=coverage/screens.json npx playwright test --project=smoke-firefox --project=examples-firefox --retries=0 --reporter=json; node tools/monthly/screenshots.mjs --browser firefox --shard 1/1 --out coverage/screens coverage/screens.json   # Firefox's screenshots against the Chromium baselines (fails on any difference; the report reads it)
@@ -288,9 +288,9 @@ node tools/monthly/trends.mjs --out coverage/trends --php coverage/php/php-cover
 actionlint                                          # every workflow, with ShellCheck on its run steps (CI pins actionlint 1.7.12 and ShellCheck 0.11.0)
 ```
 
-Run `tools/sync-demo` and `bin/console app:build-styles` first so the PHP tests render the current recipes and CSS.
+Run `tools/sync-test-host` and `bin/console app:build-styles` first so the PHP tests render the current recipes and CSS.
 Use `CREATE_SNAPSHOTS=true bin/phpunit` to create intentionally added snapshots. A change in a component's markup changes its snapshot in
-`demo/tests/Twig/__snapshots__/`: rewrite it with `UPDATE_SNAPSHOTS=true bin/phpunit` and review it like code. CI
+`test-host/tests/Twig/__snapshots__/`: rewrite it with `UPDATE_SNAPSHOTS=true bin/phpunit` and review it like code. CI
 runs them with `CREATE_SNAPSHOTS=false`, so a missing snapshot fails there. The patterns are in
 [`docs/TESTING.md`](docs/TESTING.md) (*PHP tests*).
 
@@ -331,29 +331,29 @@ the kit reuse those patterns.
 
 Every test of every project blocks requests leaving the demo, and fails on a console error, a page error, a local
 request that fails or answers >= 400, or a Content Security Policy violation (`tests/e2e/fixtures.ts`).
-The demo enforces a strict policy (`demo/src/EventListener/SecurityHeadersListener.php`): scripts and styles run
+The demo enforces a strict policy (`test-host/src/EventListener/SecurityHeadersListener.php`): scripts and styles run
 only with the request's nonces, which the layouts print (`layouts/README.md`), and no inline event handler or style
 attribute runs, README previews included.
 
-Against the Docker demo, run `DEMO_URL=https://localhost npx playwright test --workers=2`: the specs then run PHP in
-the container (`tools/demo-php`). Two workers is what each CI shard runs, against its own demo. A demo started with
+Against the Docker demo, run `TEST_HOST_URL=https://localhost npx playwright test --workers=2`: the specs then run PHP in
+the container (`tools/test-host-php`). Two workers is what each CI shard runs, against its own demo. A demo started with
 other ports or a project name (`docker compose -p <name>`) needs `COMPOSE_PROJECT_NAME`, `HTTP_PORT`, `HTTPS_PORT` and
-`HTTP3_PORT` exported in the shell for every command, because `tools/demo-php` finds the project only from the
+`HTTP3_PORT` exported in the shell for every command, because `tools/test-host-php` finds the project only from the
 environment, and a later `docker compose up` (such as turning Xdebug on) without the ports recreates the demo on the
-default ports. Put the HTTPS port in `DEMO_URL` (`https://localhost:8443`). For a manually started native demo, pass its URL in `DEMO_URL` and route Symfony requests with the native setup command above.
+default ports. Put the HTTPS port in `TEST_HOST_URL` (`https://localhost:8443`). For a manually started native demo, pass its URL in `TEST_HOST_URL` and route Symfony requests with the native setup command above.
 For an already running native server, also set `PHP_BINARY=php` or its PHP executable. For managed native servers,
-choose a free `DEMO_PORT`. Every port a local run takes comes from a variable, with its default in the file that
-reads it: `DEMO_PORT` and `PW_BROWSER_PORT` (the Playwright browser server) in `playwright.config.ts`,
+choose a free `TEST_HOST_PORT`. Every port a local run takes comes from a variable, with its default in the file that
+reads it: `TEST_HOST_PORT` and `PW_BROWSER_PORT` (the Playwright browser server) in `playwright.config.ts`,
 `WEBSITE_PORT` in `website/playwright.config.ts`, and `HTTP_PORT`, `HTTPS_PORT` and `HTTP3_PORT` for the Docker demo. On a shared machine, choose free values
 (`ss -ltn` on Linux or `lsof -nP -iTCP -sTCP:LISTEN` on macOS lists the ports in use) and stop only the servers
 you started. [The Playwright configuration](playwright.config.ts) defines how the tests connect to
 the browser server. Before tests run, `tools/prepare-tests.mjs` checks the stylesheet's source digest in
-`demo/var/tailwind/toolkit-fixtures.sources.sha256`. Labs, the layout fixture, forms and recipe previews share that
+`test-host/var/tailwind/toolkit-fixtures.sources.sha256`. Labs, the layout fixture, forms and recipe previews share that
 one entry, whose inputs include the README examples and the shared recipe and host styles. Playwright prepares runnable copies of the recipe specs in `tests/e2e/examples/recipes/` when it loads
 its configuration and rebuilds changed CSS before running tests. Each step holds a lock so concurrent test
-processes can share a checkout. When the server uses compiled assets in `demo/public/assets/`, rerun
-`bin/console asset-map:compile` from `demo/` after rebuilding CSS. A compile left there by the native setup or a
-runtime export is served in place of the sources: delete `demo/public/assets/` to test the current JS and CSS.
+processes can share a checkout. When the server uses compiled assets in `test-host/public/assets/`, rerun
+`bin/console asset-map:compile` from `test-host/` after rebuilding CSS. A compile left there by the native setup or a
+runtime export is served in place of the sources: delete `test-host/public/assets/` to test the current JS and CSS.
 
 The [website](#docs) lists each recipe's examples at `/r/<recipe>/`. The Symfony host renders individual
 previews at `/preview/<recipe>/<example>?theme=light` or `?theme=dark`. The example ID comes from the
@@ -384,7 +384,7 @@ are on the default branch.
 - **Shared code.** Logic two recipes need lives once, in an assets-only recipe (`floating`, `navigation`, `turbo`): a
   `manifest.json` copying `assets/`, a module `assets/lib/uxor-<name>.js` with no dependency, a README listing
   its exports. A recipe imports it by its relative path (`../lib/uxor-turbo.js`) and lists the recipe in
-  `dependencies.recipe` (`tools/recipe-imports.mjs` checks it); add the module to `demo/.gitignore` and a row to
+  `dependencies.recipe` (`tools/recipe-imports.mjs` checks it); add the module to `test-host/.gitignore` and a row to
   `docs/RECIPES.md`'s *Shared code* table. A shared function has one meaning wherever it is called: what differs
   between recipes stays in each controller. `node tools/js-duplication.mjs` fails a new copy of 40 tokens or more
   beyond the budget it holds, and a declaration of a name a shared module exports; lower its `BUDGET` when a change
@@ -404,7 +404,7 @@ are on the default branch.
   through the link and image policies; one that only passes them to another component (`{{ ...attributes }}`)
   leaves it to that component. A link prop goes through the scheme guard of
   `breadcrumb/templates/components/Breadcrumb/Item.html.twig`, and the template prints the guarded variable. Add each
-  new one to `demo/src/Command/HostilePropsCommand.php`, which `tests/e2e/hostile-props.spec.ts` checks; it renders
+  new one to `test-host/src/Command/HostilePropsCommand.php`, which `tests/e2e/hostile-props.spec.ts` checks; it renders
   every component given `on…` attributes on its own (add the markup of one that does not render alone).
 - **Recipe format** (checked by `ux-toolkit-kit-lint`):
   - `manifest.json` with `type` and `name`;
@@ -435,12 +435,12 @@ are on the default branch.
 - **PHP in recipes.** A recipe may ship PHP classes, in `<recipe>/src/UXor/<Recipe>/`: `ux:install` copies
   them into the app's `src/` unchanged, so their namespace is `App\UXor\<Recipe>` (Symfony's default root
   namespace, and apart from the app's own classes). Apps extend them; the classes themselves stay generic. The demo
-  autoloads them from the recipe (a `psr-4` line per recipe in `demo/composer.json`), so it boots before
-  `tools/sync-demo` has copied them: add that line with a new recipe's PHP. The kit
+  autoloads them from the recipe (a `psr-4` line per recipe in `test-host/composer.json`), so it boots before
+  `tools/sync-test-host` has copied them: add that line with a new recipe's PHP. The kit
   lint does not read PHP: CI checks its syntax and runs PHPStan at level 8 on it (*Kit PHP* job), and the
   fresh-install tests run it in a new app. The README documents the PHP contract by hand: the generated API section
   covers Twig props and Stimulus controllers only.
-- **Never commit** `vendor/`, `demo/vendor/`, `website/vendor/`, `demo/var/`, `demo/public/assets/`, `demo/assets/vendor/`, `node_modules/`,
+- **Never commit** `vendor/`, `test-host/vendor/`, `website/vendor/`, `test-host/var/`, `test-host/public/assets/`, `test-host/assets/vendor/`, `node_modules/`,
   Playwright output (`test-results/`, `playwright-report/`, `playwright-results/`).
 
 ### CI and test names
@@ -492,23 +492,23 @@ are on the default branch.
    only the line `::: installation` (the toolkit replaces it with the install steps), `## Usage`, then more examples
    under `##` or `###` headings. Open each example with ```` ```twig {"preview":true} ````: the demo renders it and
    Playwright screenshots it in light and dark. A plain ```` ```twig ```` block is shown as code only.
-4. Run `tools/sync-demo`, then `(cd demo && php bin/console app:build-styles && php bin/console asset-map:compile)`: the
+4. Run `tools/sync-test-host`, then `(cd test-host && php bin/console app:build-styles && php bin/console asset-map:compile)`: the
    host serves the compiled CSS. Open `/preview/<recipe>/<example>?theme=dark` on the running [Symfony host](#setup).
    To review the rendered documentation and its embedded previews together, build the complete [local site](#docs)
    and open `/uxor/r/<recipe>/`.
-   - Icons: Iconify on demand is off in the demo, so import each icon the recipe uses
-     (`(cd demo && php bin/console ux:icons:import lucide:<name>)`) and commit it under `demo/assets/icons/`.
-   - A block that takes a Symfony form gets one for its previews in `demo/src/Kit/PreviewForms.php`.
+   - Icons: Iconify on demand is off in the test host, so import each icon the recipe uses
+     (`(cd test-host && php bin/console ux:icons:import lucide:<name>)`) and commit it under `test-host/assets/icons/`.
+   - A block that takes a Symfony form gets one for its previews in `test-host/src/Kit/PreviewForms.php`.
 5. Record the recipe's screenshots with `npx playwright test --project=examples --update-snapshots=missing`. It writes
    only the baselines that do not exist yet, as `<recipe>/tests/screenshots/<example>-light.png` and `-dark.png`.
    Look at each one, and add them to the same commit as the recipe.
 6. A recipe with a controller gets a Playwright spec in `tests/e2e/`. If the behavior must survive Turbo visits,
    frames or streams, or Live Component re-renders, test it on a `/lab` page:
-   - add the scenario to `SCENARIOS`, with a route, in `demo/src/Controller/LabController.php`;
-   - add its template to `demo/templates/lab/`;
+   - add the scenario to `SCENARIOS`, with a route, in `test-host/src/Controller/LabController.php`;
+   - add its template to `test-host/templates/lab/`;
    - write the spec as `tests/e2e/lab.<scenario>.spec.ts`;
    - add its path to `tests/e2e/lab-pages.json`. For a route without GET, record its route name and reason in
-     `NON_PAGE_ROUTES` in `demo/tests/Functional/LabPageInventoryTest.php`.
+     `NON_PAGE_ROUTES` in `test-host/tests/Functional/LabPageInventoryTest.php`.
 
    Either way, add the recipe's row to the matrix of `docs/TEST-INVENTORY.md`: `node tools/test-inventory.mjs` fails
    while a recipe with a controller has no row. `LabPageInventoryTest` checks the scan against Symfony's registered routes.
@@ -522,14 +522,14 @@ are on the default branch.
    the checks that cover a new recipe: the kit lint, `ux-toolkit-kit-debug`, `node tools/contrast/check.mjs` if you added pairs, and
    `npx playwright test`. CI runs all of them.
 
-**A test-host route.** Adding, moving or removing a route in `demo/` changes the same lists each time:
+**A test-host route.** Adding, moving or removing a route in `test-host/` changes the same lists each time:
 
 - its `uxor_security` category, on the route or its controller's class
-  ([`docs/DEMO-SECURITY.md`](docs/DEMO-SECURITY.md), *Route inventory*), and outside `/lab` the `uxor_csrf`
+  ([`docs/TEST-HOST-SECURITY.md`](docs/TEST-HOST-SECURITY.md), *Route inventory*), and outside `/lab` the `uxor_csrf`
   mechanism of a route that accepts POST; `RouteSecurityTest` checks both;
 - a `/lab` page's path in `tests/e2e/lab-pages.json`, or its name and reason in `NON_PAGE_ROUTES` (step 6);
-- the path lists that name the page: `demo/tests/Security/SecurityHeadersTest.php`,
-  `demo/tests/Functional/StylesheetBoundaryTest.php` and `tests/e2e/inventory.ts`;
+- the path lists that name the page: `test-host/tests/Security/SecurityHeadersTest.php`,
+  `test-host/tests/Functional/StylesheetBoundaryTest.php` and `tests/e2e/inventory.ts`;
 - the rows of `docs/TEST-INVENTORY.md` that cite its spec or its test titles, and its screenshot baselines.
 
 ## Docs
@@ -576,7 +576,7 @@ is the copy the tag holds, so a recipe merged since never appears in it before i
 tags (`git fetch --tags` in a shallow clone); `--check` says when the file differs.
 
 **What the docs teach.** Agents copy examples from the markdown, so `node tools/docs-lint.mjs` (also in *Contrast*)
-fails a code block, in any markdown file outside `demo/`, that shows a palette color (a color utility naming a Tailwind palette color that is not a theme role, from
+fails a code block, in any markdown file outside `test-host/`, that shows a palette color (a color utility naming a Tailwind palette color that is not a theme role, from
 `tailwindcss/theme.css` and `theme/assets/styles/uxor.css` as the contrast check reads them: `bg-blue-700`, `text-white`); a `dark:` color
 override; an inline `on…=` handler; or a `style=` attribute. Raw HTML in prose counts too. Inline code does not: the rules quote what they forbid there. Every line of a recipe's templates
 (`<recipe>/templates/**/*.twig`) is checked for palette colors too: text on a solid fill uses its `fg-on-*` role. A
@@ -860,4 +860,4 @@ full re-run finds the release done and skips the gallery). Only tagged releases 
 The website build publishes the guides, catalog and discovery metadata. The demo export supplies
 the recipe preview pages and their compiled assets. Both use the release's version, commit and public base path.
 Documentation corrections reach Pages through an ordinary release. Locally, delete
-`demo/public/assets/` after building the runtime export to resume serving development assets.
+`test-host/public/assets/` after building the runtime export to resume serving development assets.

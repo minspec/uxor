@@ -59,7 +59,7 @@ function requiredAuditJobs() {
 }
 
 test('the repository tracks the importmaps this test is about', () => {
-    assert.deepEqual(importmaps, ['demo/importmap.php']);
+    assert.deepEqual(importmaps, ['test-host/importmap.php']);
 });
 
 test('every tracked importmap.php has an audit.yml lane running importmap:audit, and no lane audits another directory', () => {
@@ -397,7 +397,7 @@ test('a refused advisory request (403, rate limit) still fails the audit step, w
 });
 
 test('no tracked file of the demo configures the token or api.github.com', () => {
-    const result = spawnSync('git', ['ls-files', '-z', 'demo/config'], { cwd: root, encoding: 'utf8' });
+    const result = spawnSync('git', ['ls-files', '-z', 'test-host/config'], { cwd: root, encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
     const files = result.stdout.split('\0').filter(Boolean);
     assert.ok(files.length > 0, 'the applications have tracked config');

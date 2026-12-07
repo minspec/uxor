@@ -33,7 +33,7 @@ The trial code is not on `dev`. It is on the branch `claude/wo-symfony-trials--i
 From a checkout of that commit, prepare the native demo and the repository's Playwright server as `CONTRIBUTING.md`
 describes there. Serve the demo twice: once with `APP_ENV=inspector APP_DEBUG=1` and a throwaway `APP_SECRET`, once
 with `APP_ENV=dev APP_DEBUG=1`, each with `php -d variables_order=EGPCS -S` on its own loopback port and the front
-controller `demo/public/index.php`. Then run the probe with the two URLs. The probe checks the blocked module, the two
+controller `test-host/public/index.php`. Then run the probe with the two URLs. The probe checks the blocked module, the two
 navigation traces, omission from Turbo Frame responses and absence of the script route in ordinary development.
 
 To test a newer Inspector release, change its version in the trial's Composer files first.

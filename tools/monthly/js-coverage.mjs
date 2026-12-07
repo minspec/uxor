@@ -169,7 +169,7 @@ export function report(root, recordings) {
         // the copy the demo served must be the recipe's file, or the offsets do not map to its lines
         const matching = recorded.filter((script) => script.sha256 === sha256);
         if (matching.length !== recorded.length) {
-            result.notes.push(`${file}: ${recorded.length - matching.length} of ${recorded.length} recordings served another copy (run tools/sync-demo); only the recipe's own copy is counted`);
+            result.notes.push(`${file}: ${recorded.length - matching.length} of ${recorded.length} recordings served another copy (run tools/sync-test-host); only the recipe's own copy is counted`);
         }
         const ran = new Uint8Array(source.length);
         const functions = new Map(); // "start:end" => { name, ran }

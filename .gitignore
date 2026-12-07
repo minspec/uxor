@@ -8,7 +8,7 @@
 # The monthly job's reports (tools/monthly/), and JS_COVERAGE's recordings when run locally
 /coverage/
 
-# The test host (demo/) keeps its own .gitignore (vendor/, var/, public/assets/, assets/vendor/)
+# The test host (test-host/) keeps its own .gitignore (vendor/, var/, public/assets/, assets/vendor/)
 /tests/e2e/examples/recipes/
 /tests/.prepare/
 

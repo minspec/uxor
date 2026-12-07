@@ -8,7 +8,7 @@ _2026-10-08. The tests of this repository, written up so they can be reused in a
 Stimulus and Live Components. Each pattern says what it catches, shows the core of it, and links the spec that uses
 it here. The snippets use Playwright Test; the PHP ones need only the app's autoloader._
 
-The Symfony test host in `demo/` runs the Toolkit preview, form and lab fixtures, the layout fixture under
+The Symfony test host in `test-host/` runs the Toolkit preview, form and lab fixtures, the layout fixture under
 `/lab/layouts` among them. The website tests in `website/tests/` exercise the published guides,
 recipe pages, navigation and portable Markdown.
 
@@ -174,7 +174,7 @@ Here: [`tests/e2e/transitions.ts`](../tests/e2e/transitions.ts) (`observeTurbo`,
 or waits for the heading but not for the visit, passes on a cached preview and fails on the next run.
 
 Every lab page names itself in a `data-testid="page"` heading and links the next page with `Go to page two`; a
-`history-steps` frame (`demo/templates/lab/_history_steps.html.twig`) adds a history entry per step, as a data
+`history-steps` frame (`test-host/templates/lab/_history_steps.html.twig`) adds a history entry per step, as a data
 table's pages do. Each step of the driver arms the observer, acts, waits for the operation's completion (*Wait for the
 operation to complete*, above), then for what the page shows and `turboVisitDone`:
 
@@ -482,7 +482,7 @@ Streams replace, inside a `data-turbo-permanent` element; `?only=<key>` renders 
 it), and on `/lab/live-values`, bound to a Live Component whose `serverValues` action sets every property; the data
 tables run on their own lab pages.
 
-To add a row: render the widget in `demo/templates/lab/_value_matrix_widgets.html.twig` (or `_value_matrix_ui`)
+To add a row: render the widget in `test-host/templates/lab/_value_matrix_widgets.html.twig` (or `_value_matrix_ui`)
 under its own `only` key, and bound to a property in `LiveValues`; add a component to `COMPONENTS` with its kind (a
 new kind needs a row of `POLICY`, from the owner's decision), its `change` and `shows`, its `controllers` (and `undo`,
 `keeps`, `listeners` where it has them), and an `na` reason for each cell that cannot apply to it. A cell that fails is a kit bug, or the test's: never an expectation to relax. A
@@ -836,8 +836,8 @@ await page.locator('[data-controller~="live"]').first().evaluate(async (element)
 });
 ```
 
-Here: [`OrdersTableTest.php`](../demo/tests/Live/OrdersTableTest.php) (a selection cut to the table's limit, hostile
-ids dropped, a full selection taking no more rows until cleared), [`SelectionTest.php`](../demo/tests/DataTableLive/SelectionTest.php)
+Here: [`OrdersTableTest.php`](../test-host/tests/Live/OrdersTableTest.php) (a selection cut to the table's limit, hostile
+ids dropped, a full selection taking no more rows until cleared), [`SelectionTest.php`](../test-host/tests/DataTableLive/SelectionTest.php)
 (the rule alone); in a browser, [`lab.date-picker.spec.ts`](../tests/e2e/lab.date-picker.spec.ts) (the server's
 value set from the page's code while a picker is open).
 
@@ -871,10 +871,10 @@ self::assertSame(['count', 'rows@9950'], $table->calls); // one count, one load,
 
 Through a real request, the same count comes from the profiler (below, *Counts from the profiler*).
 
-Here: [`demo/tests/DataTable/`](../demo/tests/DataTable/), [`SelectionTest.php`](../demo/tests/DataTableLive/SelectionTest.php).
+Here: [`test-host/tests/DataTable/`](../test-host/tests/DataTable/), [`SelectionTest.php`](../test-host/tests/DataTableLive/SelectionTest.php).
 
 The same folder holds the data table's extension contracts, through a representative extension
-([`Fixtures/ProductsTable.php`](../demo/tests/DataTable/Fixtures/ProductsTable.php): a server sort field, numeric
+([`Fixtures/ProductsTable.php`](../test-host/tests/DataTable/Fixtures/ProductsTable.php): a server sort field, numeric
 filter choices, a default sort, a prefix): what `TableQuery` makes of untrusted values, what `AbstractDataTable` reads
 from a request and takes as a row's id, and the page window, URLs and hidden fields of `DataTableView`. Each pins a
 boundary an app relies on, not every getter.
@@ -883,8 +883,8 @@ boundary an app relies on, not every getter.
 
 The demo has PHPUnit 13 and Symfony's test tools (what `symfony/test-pack` installs: `phpunit/phpunit`,
 `symfony/browser-kit`, `symfony/css-selector`), set up by the PHPUnit Flex recipe (`phpunit.dist.xml`,
-`tests/bootstrap.php`, `.env.test`). The tests are in `demo/tests/`, by area (`DataTable/`, `Editor/`, `MarkdownEditor/`, `Live/`,
-`Twig/`, `Functional/`). Run them from `demo/`:
+`tests/bootstrap.php`, `.env.test`). The tests are in `test-host/tests/`, by area (`DataTable/`, `Editor/`, `MarkdownEditor/`, `Live/`,
+`Twig/`, `Functional/`). Run them from `test-host/`:
 
 ```sh
 export CREATE_SNAPSHOTS=false
@@ -893,7 +893,7 @@ bin/phpunit tests/Live                       # one folder
 bin/phpunit --filter testAPagePastTheEnd     # by name
 ```
 
-They render the recipes as the demo has them: run `tools/sync-demo` first, and `bin/console app:build-styles` for the
+They render the recipes as the demo has them: run `tools/sync-test-host` first, and `bin/console app:build-styles` for the
 page tests (a page links the built CSS). PHPStan checks the tests with its PHPUnit and Symfony extensions
 (`tools/phpstan.neon`).
 
@@ -904,17 +904,17 @@ This job catches PHP syntax errors in the kit, demo and tooling. It also compile
 CI's *Kit PHP* job runs, in order:
 
 1. **Syntax:** `php -l` on tracked PHP files outside `website/` (the recipes, the demo and its tests, the tools
-   and their fixtures) and the PHP scripts without an extension (`bin/console`, `tools/sync-demo`…), in about a second;
+   and their fixtures) and the PHP scripts without an extension (`bin/console`, `tools/sync-test-host`…), in about a second;
    it lists every file that fails, not only the first.
-2. **Install the demo:** `tools/sync-demo`, `composer install`, the CSS.
+2. **Install the demo:** `tools/sync-test-host`, `composer install`, the CSS.
 3. **Twig syntax:** `bin/console lint:twig` on the demo's templates and each recipe's, compiled by the demo's Twig with
    its extensions, in about 2 s. A syntax error, an unknown tag (a misspelled `props`), filter or function fails here.
    PHPUnit renders only some of the recipes' templates: an unclosed `{% if %}` in the modal's or the button group's
    template passed every PHPUnit test, and before this step first failed in the browser jobs. It compiles without
    rendering, so an HTML component tag naming no component (`<twig:NoSuch />`), a wrong prop or an error raised while
    rendering still fails only where the template is rendered (PHPUnit, the browser tests).
-4. **PHPUnit**, then **PHPStan** (level 8, `tools/phpstan.neon`, on the recipes' `src/`, `demo/src/Demo` and
-   `demo/tests`).
+4. **PHPUnit**, then **PHPStan** (level 8, `tools/phpstan.neon`, on the recipes' `src/`, `test-host/src/DataTable` and
+   `test-host/tests`).
 
 From the demo's install on, each step runs whatever one before it found (`!cancelled()`), so one run reports a syntax
 error, a template error, a failing test and a PHPStan error together; the job fails when any of them failed. None of
@@ -923,9 +923,9 @@ recipes' `src/` directories in its own step, where no earlier step can change th
 locally, from the repository root:
 
 ```sh
-{ git ls-files -z '*.php' ':(exclude)website/**'; git ls-files -z demo/bin/console demo/bin/phpunit tools/sync-demo; } | xargs -0 -n1 php -l -f
+{ git ls-files -z '*.php' ':(exclude)website/**'; git ls-files -z test-host/bin/console test-host/bin/phpunit tools/sync-test-host; } | xargs -0 -n1 php -l -f
 (
-    cd demo
+    cd test-host
     dirs=(templates)
     for manifest in ../*/manifest.json; do
         dir="${manifest%/manifest.json}/templates"
@@ -962,7 +962,7 @@ final class OrdersTableTest extends KernelTestCase
 `call('sortBy', ['column' => 'status'])` runs an action; `component()` gives the component as the next request would
 hydrate it, `render()` its HTML with a `crawler()`.
 
-Here: [`demo/tests/Live/OrdersTableTest.php`](../demo/tests/Live/OrdersTableTest.php) (the page past the end, the
+Here: [`test-host/tests/Live/OrdersTableTest.php`](../test-host/tests/Live/OrdersTableTest.php) (the page past the end, the
 page sizes, the sort limited to the sortable columns, the selection's limit).
 
 ### A Twig component rendered, and its snapshot
@@ -993,8 +993,8 @@ $html = self::getContainer()->get('twig')->createTemplate('<twig:Breadcrumb><twi
 - Snapshot what reviewers should see change; assert the rule itself (a tag allowlist, a link scheme) with the
   crawler, so a snapshot update cannot hide it.
 
-Here: [`demo/tests/Twig/ComponentsTest.php`](../demo/tests/Twig/ComponentsTest.php),
-[`Html5Driver.php`](../demo/tests/Snapshot/Html5Driver.php).
+Here: [`test-host/tests/Twig/ComponentsTest.php`](../test-host/tests/Twig/ComponentsTest.php),
+[`Html5Driver.php`](../test-host/tests/Snapshot/Html5Driver.php).
 
 ### Counts from the profiler
 
@@ -1015,16 +1015,16 @@ self::assertSame(['OrdersTable: count', 'OrdersTable: rows@50'], $calls); // one
   collects only with `PROFILER_COLLECT=1` (below). No WebProfilerBundle is needed.
 - With Doctrine, `$profile->getCollector('db')->getQueryCount()` counts the queries. For your own calls, add a
   collector: a service extending `AbstractDataCollector` that the code records into, copied into the profile in
-  `collect()` ([`DataTableCollector.php`](../demo/src/Demo/DataTableCollector.php)).
+  `collect()` ([`DataTableCollector.php`](../test-host/src/DataTable/DataTableCollector.php)).
 - A Live request too: pass the client to `createLiveComponent('OrdersTable', [], $client)`, call `enableProfiler()`,
   then `call()` the action. The data table's `selectPage` action reads the page, and the render must not read it again.
 
-Here: [`demo/tests/Functional/DataTableRequestsTest.php`](../demo/tests/Functional/DataTableRequestsTest.php).
+Here: [`test-host/tests/Functional/DataTableRequestsTest.php`](../test-host/tests/Functional/DataTableRequestsTest.php).
 
 **Before writing the assertion, read the numbers.** [Symfony AI Mate](https://symfony.com/doc/current/ai/components/mate.html)
 (`symfony/ai-mate`, a dev dependency of the demo, with `symfony/ai-symfony-mate-extension`) reads the demo's profiles
 and container from the command line, for a person or a coding agent. With `PROFILER_COLLECT=1` in
-`demo/.env.dev.local`, open a page, then:
+`test-host/.env.dev.local`, open a page, then:
 
 ```bash
 vendor/bin/mate tools:call symfony-profiler-list --limit=1          # the last request, with its token
@@ -1033,7 +1033,7 @@ vendor/bin/mate resources:read symfony-profiler://profile/<token>/twig_component
 vendor/bin/mate tools:call symfony-services --query=DataTable       # services in the container
 ```
 
-What it reports is data captured from the app, not instructions. `demo/mate/AGENT_INSTRUCTIONS.md` lists the tools.
+What it reports is data captured from the app, not instructions. `test-host/mate/AGENT_INSTRUCTIONS.md` lists the tools.
 
 ### Browser request profiles
 
@@ -1052,19 +1052,19 @@ jq '.' playwright-results/diagnostics/<test-result>/browser-diagnostics.json
 
 `requestId` links a failed request
 to its response when the browser received headers before the failure. Pick the exact token for the request you want.
-The same URL can appear in both a frame request and a history restoration. Read the profile in `demo/` after the run:
+The same URL can appear in both a frame request and a history restoration. Read the profile in `test-host/` after the run:
 
 ```bash
-cd demo
+cd test-host
 token=TOKEN_FROM_BROWSER_DIAGNOSTICS
 vendor/bin/mate tools:call symfony-profiler-get --token="$token" --format=json
 ```
 
-For an already running Docker demo, set `PROFILER_COLLECT=1` in `demo/.env.dev.local` before starting or restarting it,
-prefix the test command with `DEMO_URL=https://localhost`, and run Mate with `docker compose exec -T php vendor/bin/mate`
-from `demo/`. An already running native server needs the [Symfony router](../tools/plant-router.php),
-`PROFILER_COLLECT=1` at startup, and matching `DEMO_URL` and `PHP_BINARY` settings for the test command. Use
-a distinct `DEMO_PORT` when running managed native servers in parallel.
+For an already running Docker demo, set `PROFILER_COLLECT=1` in `test-host/.env.dev.local` before starting or restarting it,
+prefix the test command with `TEST_HOST_URL=https://localhost`, and run Mate with `docker compose exec -T php vendor/bin/mate`
+from `test-host/`. An already running native server needs the [Symfony router](../tools/plant-router.php),
+`PROFILER_COLLECT=1` at startup, and matching `TEST_HOST_URL` and `PHP_BINARY` settings for the test command. Use
+a distinct `TEST_HOST_PORT` when running managed native servers in parallel.
 
 An empty response list can mean the server has collection disabled or the browser received no profiled response.
 The `dropped` counts identify entries omitted from noisy captures. Use the Playwright trace for the action timeline.
@@ -1098,17 +1098,17 @@ where the focus lands. So `ran` (a payload that ran) stays a signal for those ca
 attribute named `on…`. A test plants two autofocus handlers among ordinary cases and expects both seen, which fails
 when every case is batched.
 
-Here: [`hostile-props.spec.ts`](../tests/e2e/hostile-props.spec.ts), [`HostilePropsCommand.php`](../demo/src/Command/HostilePropsCommand.php).
+Here: [`hostile-props.spec.ts`](../tests/e2e/hostile-props.spec.ts), [`HostilePropsCommand.php`](../test-host/src/Command/HostilePropsCommand.php).
 
 What a server-side sanitizer or renderer returns is a string: test it where it runs, with PHPUnit, on the same hostile
 inputs, and keep the browser for the component that prints it. The editor's HTML policy and the Markdown renderer are
-unit tests ([`EditorHtmlPolicyTest.php`](../demo/tests/Editor/EditorHtmlPolicyTest.php),
-[`MarkdownRendererTest.php`](../demo/tests/MarkdownEditor/MarkdownRendererTest.php)); the Editor and the
+unit tests ([`EditorHtmlPolicyTest.php`](../test-host/tests/Editor/EditorHtmlPolicyTest.php),
+[`MarkdownRendererTest.php`](../test-host/tests/MarkdownEditor/MarkdownRendererTest.php)); the Editor and the
 MarkdownEditor given a hostile value stay in `hostile-props.spec.ts`, parsed by the browser.
 
 Their form types' limits (bytes against characters, Windows line breaks, null, a refused submit kept as sent) are
-form tests on `form.factory` ([`EditorTypeTest.php`](../demo/tests/Editor/EditorTypeTest.php),
-[`MarkdownTypeTest.php`](../demo/tests/MarkdownEditor/MarkdownTypeTest.php)). A test that finds a fault not fixed yet
+form tests on `form.factory` ([`EditorTypeTest.php`](../test-host/tests/Editor/EditorTypeTest.php),
+[`MarkdownTypeTest.php`](../test-host/tests/MarkdownEditor/MarkdownTypeTest.php)). A test that finds a fault not fixed yet
 asserts the wanted behavior and calls `markTestIncomplete()` with the finding when it fails, so it reports the fault
 without failing CI, and passes on its own once the fault is fixed.
 
@@ -1125,8 +1125,8 @@ browser test on a violation, in every engine, so the whole suite runs under the 
 in full in Chromium, Firefox and WebKit by another spec. `csp.spec.ts` keeps what only a browser shows: fresh nonces
 per response, and what a blocked inline script or style would silently break.
 
-Here: [`SecurityHeadersTest.php`](../demo/tests/Security/SecurityHeadersTest.php), [`csp.spec.ts`](../tests/e2e/csp.spec.ts),
-[`SecurityHeadersListener.php`](../demo/src/EventListener/SecurityHeadersListener.php).
+Here: [`SecurityHeadersTest.php`](../test-host/tests/Security/SecurityHeadersTest.php), [`csp.spec.ts`](../tests/e2e/csp.spec.ts),
+[`SecurityHeadersListener.php`](../test-host/src/EventListener/SecurityHeadersListener.php).
 
 ## Production boot and route trust boundaries
 
@@ -1136,14 +1136,14 @@ a read-only route accepting another method, or a public POST route with no named
 The demo's kernel refuses production without an explicit opt-in and a unique secret. A kernel test tries the unsafe
 combinations and a real production boot. A second test reads the compiled route collection: every app controller's
 route carries one reviewed category, and its methods and CSRF mechanism agree with that category. The categories and
-the limit of the production opt-in are in [`DEMO-SECURITY.md`](DEMO-SECURITY.md).
+the limit of the production opt-in are in [`TEST-HOST-SECURITY.md`](TEST-HOST-SECURITY.md).
 
-Here: [`ProductionConfigurationTest.php`](../demo/tests/Security/ProductionConfigurationTest.php),
-[`RouteSecurityTest.php`](../demo/tests/Security/RouteSecurityTest.php).
+Here: [`ProductionConfigurationTest.php`](../test-host/tests/Security/ProductionConfigurationTest.php),
+[`RouteSecurityTest.php`](../test-host/tests/Security/RouteSecurityTest.php).
 
 ## The production image
 
-**Catches:** a production image (`demo/Dockerfile`, target `frankenphp_prod`) that no longer builds, boots without
+**Catches:** a production image (`test-host/Dockerfile`, target `frankenphp_prod`) that no longer builds, boots without
 the opt-in, bakes a secret, ships a development package or Xdebug, or cannot serve the lab index, the layout
 fixture's pages and the recipe previews.
 
@@ -1154,17 +1154,17 @@ layout fixture's pages and the recipe previews. It also checks the image exclude
 The website's own tests exercise its guides, catalog, HTML, Markdown and discovery
 metadata against the generated static files.
 
-The build context is the repository, read through `demo/Dockerfile.dockerignore` alone, an allow-list at every level:
-the recipes' sources and READMEs, the shared kit reader, `tools/sync-demo`, and from `demo/`
+The build context is the repository, read through `test-host/Dockerfile.dockerignore` alone, an allow-list at every level:
+the recipes' sources and READMEs, the shared kit reader, `tools/sync-test-host`, and from `test-host/`
 only the twelve entries the build and the pages use. Three rules keep it tight, each stated in the file: a re-include
 below the root starts with a letter or a digit (`![a-z0-9]*/…`, never `!*/…`, which once took `.git/config`); every
 exclusion names the directory and everything below it (`x` and `x/**`), since a file is judged by the last pattern
-matching its own path; and `demo/` is admitted entry by entry (`!demo/<entry>`), so a developer's secrets key, local
-env file or editor folder stays out. The context check admits `tools/sync-demo` and `tools/kit/KitReader.php`,
+matching its own path; and `test-host/` is admitted entry by entry (`!test-host/<entry>`), so a developer's secrets key, local
+env file or editor folder stays out. The context check admits `tools/sync-test-host` and `tools/kit/KitReader.php`,
 verifies the expected demo files and detects leaked repository metadata, website sources, guide files,
 tests and machine-local files. It records whether the checkout is a clone or a linked worktree. A clone lets
 the harness inspect a real `.git/` directory. Every file in the
-context must be tracked by git or be a copy `tools/sync-demo` writes. CI builds from a clone, which holds only tracked
+context must be tracked by git or be a copy `tools/sync-test-host` writes. CI builds from a clone, which holds only tracked
 files; a developer's checkout can hold local files inside the admitted directories (a `config/packages/local.yaml`, a
 file a global gitignore hides), and the image copies those directories whole. Build it by hand from a clean clone, or
 run the context check first: `tools/tests/prod-image.sh no-such-image` checks the context without building.
@@ -1174,7 +1174,7 @@ the Tailwind standalone binary by version, its checksum verified only when its r
 build downloads the same, with the same exposure.
 
 The *Production image* selector covers the Dockerfile, Compose configuration and image harness, the demo's
-runtime sources, `tools/sync-demo`, the shared kit reader and the recipe files the image consumes. Root inputs
+runtime sources, `tools/sync-test-host`, the shared kit reader and the recipe files the image consumes. Root inputs
 include `manifest.json`, `kit.css`, `kit.js`, `LICENSE` and `NOTICE`. Website templates and the published guides
 belong to the *Static site* job. [The selection cases](../tools/tests/ci-changes.sh) list the expected jobs for
 each kind of input.
@@ -1184,7 +1184,7 @@ shared `frankenphp_base` registry cache when available so unchanged base layers 
 reuse or pass borrowing). The required *Release checks* verdict waits for the image job, and a daily image failure
 keeps its issue open.
 [`tools/tests/prod-image-workflow.test.mjs`](../tools/tests/prod-image-workflow.test.mjs) checks that both lanes exist,
-build from the root with `demo/Dockerfile` for linux/amd64 only, run on those paths and not on a browser spec, a
+build from the root with `test-host/Dockerfile` for linux/amd64 only, run on those paths and not on a browser spec, a
 recipe's tests, the docs or the tools, and that the dev image's bake steps read the compose files from the root.
 
 ## Accessibility
@@ -1223,7 +1223,7 @@ await expectA11y(page, { impact: 'all', include: '#drawer-lab-mobile-nav' }, 'op
 
 Here: [`fixtures.ts`](../tests/e2e/fixtures.ts) (`expectA11y`, `controllersConnected`), [`a11y.spec.ts`](../tests/e2e/a11y.spec.ts) (every page),
 [`lab-pages.json`](../tests/e2e/lab-pages.json) (the lab URLs the spec scans),
-[`LabPageInventoryTest`](../demo/tests/Functional/LabPageInventoryTest.php) (checks the list against Symfony's registered lab routes),
+[`LabPageInventoryTest`](../test-host/tests/Functional/LabPageInventoryTest.php) (checks the list against Symfony's registered lab routes),
 and the specs of the dropzone, editor, markdown-editor, forms, lab.layouts, lab.side-nav, lab.section-nav, lab.mobile-nav
 and lab.nav-menu.
 
@@ -1272,9 +1272,9 @@ The dependency-advisory workflow (`.github/workflows/audit.yml`) checks each npm
 |---|---|
 | Repository browser tests | `package-lock.json` |
 | Website | `website/composer.lock` |
-| Demo | `demo/composer.lock` |
+| Demo | `test-host/composer.lock` |
 | CI PHPStan and its extensions | `tools/ci/phpstan/composer.lock` |
-| Demo's browser packages | `demo/importmap.php` |
+| Demo's browser packages | `test-host/importmap.php` |
 
 It runs weekly on `dev` (started by the scheduled workflow on `main`), by hand on the selected branch, and on pull
 requests that change an audited manifest, lockfile or the workflow. On a pull request only the affected project's
@@ -1315,8 +1315,8 @@ ours in it may reflect a dependency release: read the versions it resolved befor
 | *Importmap packages* | `importmap.php`; the demo's `composer.lock` for the command | the CDN's answer (three attempts); the files are shared with the jobs below | the download step's log |
 | *Kit PHP*, *Runtime export* | the demo's `composer.lock`; PHP 8.4 (`PHP_VERSION`); PHPStan and its extensions by version | the PHP patch release; PHPStan's own dependencies | the composer and PHPStan steps' logs |
 | *Static site* | `website/composer.lock`, the root `package-lock.json` and the matching Chromium build | the PHP patch release | the website install and browser check logs |
-| *Toolkit browser verification* | `composer.lock`, `importmap.php`, `package-lock.json`; Playwright's image by digest (`tools/playwright-image.json`, its tag the locked `@playwright/test`); the demo's base images by digest (`demo/Dockerfile`: `dunglas/frankenphp:1-php8.5`, `debian:13-slim`, moved by Dependabot pull requests) | the Debian packages and PHP extensions the demo's image installs as it builds (`apt-get`, `install-php-extensions`), when the build cache misses | the job summary: PHP, Symfony, Turbo, Node, Playwright |
-| *Lint kit* | two lanes, each installing `symfony/ux-toolkit` in a scratch project: *locked*, the version `demo/composer.lock` holds, read at each run; *minimum*, the minimum supported version (`UX_TOOLKIT_MINIMUM_VERSION`, `ci.yml`) | the Toolkit's dependencies | each lane's install step's log (the locked lane's earlier step prints the version it read) |
+| *Toolkit browser verification* | `composer.lock`, `importmap.php`, `package-lock.json`; Playwright's image by digest (`tools/playwright-image.json`, its tag the locked `@playwright/test`); the demo's base images by digest (`test-host/Dockerfile`: `dunglas/frankenphp:1-php8.5`, `debian:13-slim`, moved by Dependabot pull requests) | the Debian packages and PHP extensions the demo's image installs as it builds (`apt-get`, `install-php-extensions`), when the build cache misses | the job summary: PHP, Symfony, Turbo, Node, Playwright |
+| *Lint kit* | two lanes, each installing `symfony/ux-toolkit` in a scratch project: *locked*, the version `test-host/composer.lock` holds, read at each run; *minimum*, the minimum supported version (`UX_TOOLKIT_MINIMUM_VERSION`, `ci.yml`) | the Toolkit's dependencies | each lane's install step's log (the locked lane's earlier step prints the version it read) |
 | *Fresh install* | `symfony/ux-toolkit` at the minimum supported version (`UX_TOOLKIT_MINIMUM_VERSION`) | `symfony/skeleton` 7.4.\* and every other package, as for a new user | the composer steps' logs |
 | *Fresh install (Symfony Docker)* | the Symfony Docker template's commit, `symfony/ux-toolkit` at the minimum supported version (`UX_TOOLKIT_MINIMUM_VERSION`) | Symfony 8.1.\*, the template's FrankenPHP image (its own `Dockerfile`, by tag, pulled at build: not the demo's pinned one), every other package | the last line (`ok: Symfony …`) and the logs |
 | *Workflows*, *Contrast* | actionlint and ShellCheck by version and SHA-256; `package-lock.json` | Node 26's patch release | the job's log |
@@ -1464,14 +1464,14 @@ tagged tests only, compared with the Chromium baselines, to report how far the o
 difference fails that run, so its exit status is no verdict: run it apart from the behavior tests and report it,
 never gate on it. It never writes a baseline (`updateSnapshots: 'none'`).
 
-Locally against the Docker demo, run `DEMO_URL=https://localhost npx playwright test --workers=2`, the worker count of
+Locally against the Docker demo, run `TEST_HOST_URL=https://localhost npx playwright test --workers=2`, the worker count of
 a CI shard (*Worker budget*), with Xdebug off, which is how the demo starts (`compose.override.yaml`; CONTRIBUTING.md,
 *Setup*, for the ports and project name). With Xdebug's `develop` mode on, the demo aborted some requests ("Xdebug has
 detected a possible infinite loop, and aborted your script with a stack depth of '512' frames", in
-`docker compose logs php`, run from `demo/`) and answered 500, and tests failed that pass without it. On one checkout,
+`docker compose logs php`, run from `test-host/`) and answered 500, and tests failed that pass without it. On one checkout,
 three full Chromium runs with it on gave 32, 35 and 30 failures, a different set each time, and a run with it off
 gave 1 failure in 1225 tests. CI sets `XDEBUG_MODE: 'off'` in the browser jobs, the monthly job and the release checks.
-To read the mode of a running demo, from `demo/`:
+To read the mode of a running demo, from `test-host/`:
 
 ```bash
 docker compose exec php php -r 'echo json_encode(xdebug_info("mode"));'   # [] when off, ["develop"] when develop is on
@@ -1636,7 +1636,7 @@ branch and `main`, so a new branch rebuilt from main's stale cache). CI's *Build
 test a run executes, holds a token that can write a package. A failed write never fails CI. `monthly.yml` and
 `release-checks.yml` read the same tags and write none; a workflow that reads a cache no build writes fails
 `tools/tests/workflow-cache.test.mjs`. Only CI writes it: a local build reads it, never pushes, since a local checkout
-can hold `.env.local` (`demo/Dockerfile.dockerignore` keeps it out of the image anyway). The Playwright image pull
+can hold `.env.local` (`test-host/Dockerfile.dockerignore` keeps it out of the image anyway). The Playwright image pull
 starts once buildx is set up and runs in the background while the demo builds and starts
 ([`tools/ci/background.mjs`](../tools/ci/background.mjs)).
 
@@ -1756,8 +1756,8 @@ report says why, instead of showing 0%: PCOV not loaded, no `clover.xml` (the te
 measured line, no Infection log or one without a mutant, no recorded JS coverage. A browser test that fails fails its
 shard as in CI; the coverage it recorded is still reported. Branches are not measured: PCOV measures lines.
 
-**Scope.** The demo's autoloader maps `App\UXor\…` to the recipes' own `src/` (`demo/composer.json`), so the
-tests run the recipes' files, not the copies `tools/sync-demo` writes. [`tools/monthly/php-scope.php`](../tools/monthly/php-scope.php)
+**Scope.** The demo's autoloader maps `App\UXor\…` to the recipes' own `src/` (`test-host/composer.json`), so the
+tests run the recipes' files, not the copies `tools/sync-test-host` writes. [`tools/monthly/php-scope.php`](../tools/monthly/php-scope.php)
 writes a PHPUnit configuration (the demo's, with absolute paths and its `<source>` set to every recipe's `src/`) and
 Infection's: the demo's own code, its copies of the recipes and the tests' fixtures are outside both. On the JS side,
 [`tests/e2e/coverage.ts`](../tests/e2e/coverage.ts) records only the scripts served from `/assets/controllers/`, and
@@ -1799,11 +1799,11 @@ dependencies:
 
 ```sh
 php tools/monthly/php-scope.php coverage/php
-(cd demo && CREATE_SNAPSHOTS=false bin/phpunit --configuration ../coverage/php/phpunit.xml --coverage-clover ../coverage/php/clover.xml)
+(cd test-host && CREATE_SNAPSHOTS=false bin/phpunit --configuration ../coverage/php/phpunit.xml --coverage-clover ../coverage/php/clover.xml)
 node tools/monthly/php-coverage.mjs --out coverage/php coverage/php/clover.xml
-(cd demo && php /path/to/infection.phar --configuration=../coverage/php/infection.json5 --threads=max)
+(cd test-host && php /path/to/infection.phar --configuration=../coverage/php/infection.json5 --threads=max)
 node tools/monthly/infection.mjs --out coverage/php coverage/php/infection/infection.json
-JS_COVERAGE=$PWD/coverage/js/raw DEMO_URL=https://localhost npx playwright test --project=smoke --project=examples   # Chromium projects; add --shard as in CI
+JS_COVERAGE=$PWD/coverage/js/raw TEST_HOST_URL=https://localhost npx playwright test --project=smoke --project=examples   # Chromium projects; add --shard as in CI
 node tools/monthly/js-coverage.mjs --out coverage/js coverage/js/raw
 node tools/monthly/trends.mjs --out coverage/trends --php coverage/php/php-coverage.json \
     --infection coverage/php/infection-summary.json --js coverage/js/js-coverage.json [--previous monthly.json]
@@ -1892,7 +1892,7 @@ observations and the remaining acceptance matrix.
 | Harsh conditions | the `release-harsh` project | The data tables, the editor, the date picker, the autocomplete and the chart specs again, with the CPU 4 times slower (`Emulation.setCPUThrottlingRate`), DevTools' "Slow 4G" network and a phone's viewport (`harshConditions`, [`fixtures.ts`](../tests/e2e/fixtures.ts)): their behavior holds |
 | Wide matrices | the `release-dark` project | The overlay specs (dropdown, modal, drawer, popover, tooltip, their Live labs) and the editor specs again in the dark theme; `smoke` runs them in the light one |
 | Fuzzing | [`release.fuzz.spec.ts`](../tests/e2e/release.fuzz.spec.ts) | Seeded, 30 s per target (`FUZZ_BUDGET_MS`). Random query strings on the data table pages and random values for the Live data table's writable props, sent as the live controller sends them; random form posts on `/forms` and the lab's POST forms (long strings, unicode, markup, arrays where a value is expected, fields left out; the CSRF field kept, and one post in three through the page's own form in the browser): no 5xx, no slow answer, no injected element or handler, no CSP violation or console error. UI runs on the lab pages: random clicks (on controls and links that stay in the lab), keys, Back, Forward, the theme toggle and the system theme, each followed by a wait for the page to settle: no console or page error, and one Stimulus controller per element and identifier |
-| Properties | [`demo/tests/Property/`](../demo/tests/Property/) (`--group property`) | `TableQuery::fromValues()` on any values and any table: the offset stays below `maxRows()`; the editor's HTML policy and the Markdown renderer on random hostile markup: no `<script>`, `on*` attribute or unsafe link, and the output is stable when sanitized again. CI runs them with a fixed seed and 300 runs; the release checks with a random seed and 2000 |
+| Properties | [`test-host/tests/Property/`](../test-host/tests/Property/) (`--group property`) | `TableQuery::fromValues()` on any values and any table: the offset stays below `maxRows()`; the editor's HTML policy and the Markdown renderer on random hostile markup: no `<script>`, `on*` attribute or unsafe link, and the output is stable when sanitized again. CI runs them with a fixed seed and 300 runs; the release checks with a random seed and 2000 |
 
 The release checks are selected by file and project, never by a Playwright tag: a tag starts with an at-sign, and
 that text, copied into a commit message or a pull request, reads as a GitHub account reference (`CONTRIBUTING.md`,
@@ -1914,7 +1914,7 @@ whose inline styles the demo's policy blocks: the form fuzzing checks markup and
 page.
 
 **Replaying.** Fuzzing and the properties print their seed: `RELEASE_CHECKS=1 SEED=<seed> npx playwright test tests/e2e/release.fuzz.spec.ts --project=release`
-or `SEED=<seed> PROPERTY_RUNS=2000 bin/phpunit --group property` (in `demo/`) runs the same values again. A failure
+or `SEED=<seed> PROPERTY_RUNS=2000 bin/phpunit --group property` (in `test-host/`) runs the same values again. A failure
 found becomes a tier 1 test once fixed (the first: `EditorHtmlPolicyTest`'s "a heading in an unwrapped block in a
 heading", from `MarkupPropertyTest`).
 
@@ -1930,13 +1930,13 @@ but within a second, so it is probed and then uses the fallback. The annotation 
 the selected mode. Unit cases in `tools/tests/leak-detector.test.mjs` cover selection; the unchanged long-session test
 checks the actual retained DOM and heap.
 
-**Locally**, with the demo up (`DEMO_URL=https://localhost` for the Docker demo):
+**Locally**, with the demo up (`TEST_HOST_URL=https://localhost` for the Docker demo):
 
 ```sh
 RELEASE_CHECKS=1 npx playwright test --project=release --project=release-dark --project=release-harsh --workers=1   # every release check locally, serially; CI uses three isolated lanes
 RELEASE_CHECKS=1 npx playwright test tests/e2e/release.long-session.spec.ts --project=release
 RELEASE_CHECKS=1 FUZZ_BUDGET_MS=60000 npx playwright test tests/e2e/release.fuzz.spec.ts --project=release
-(cd demo && SEED=$RANDOM PROPERTY_RUNS=2000 bin/phpunit --group property)
+(cd test-host && SEED=$RANDOM PROPERTY_RUNS=2000 bin/phpunit --group property)
 # the timings against the baseline, and a baseline recorded from them (one worker: the timings are the point)
 RELEASE_CHECKS=1 PLAYWRIGHT_JSON_OUTPUT_NAME=test-results/timings.json npx playwright test tests/e2e/release.timings.spec.ts --project=release --workers=1 --reporter=json
 node tools/ci/release-timings.mjs --baseline tests/perf/baseline.json test-results/timings.json
@@ -1971,7 +1971,7 @@ helper to establish the full handoff and later retained-document Turbo visit. Cl
 protected Frame request proves authentication recovery without fabricating a login response. The detailed callback
 validation matrix stays in PHPUnit; browser tests own the observable journeys.
 
-Here: `demo/tests/OAuth/ProviderTest.php`, `demo/tests/OAuth/OAuthFlowTest.php` and `tests/e2e/oauth.spec.ts`.
+Here: `test-host/tests/OAuth/ProviderTest.php`, `test-host/tests/OAuth/OAuthFlowTest.php` and `tests/e2e/oauth.spec.ts`.
 
 The shared fresh-install scenario also installs `oauth`, then binds a disposable application's own user/store and
 provider fixture. The smoke check starts from an anonymous protected request, follows the installed start and callback

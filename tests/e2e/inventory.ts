@@ -20,11 +20,11 @@ export const recipes = readdirSync(root, { withFileTypes: true })
 // The README examples as the demo renders them. PHP_BINARY lets a machine without PHP 8.4 on its PATH point at
 // another binary or wrapper.
 export const examples: { recipe: string; id: string }[] = JSON.parse(
-    execFileSync(process.env.PHP_BINARY ?? 'php', ['bin/console', 'app:examples'], { cwd: join(root, 'demo'), encoding: 'utf8' }),
+    execFileSync(process.env.PHP_BINARY ?? 'php', ['bin/console', 'app:examples'], { cwd: join(root, 'test-host'), encoding: 'utf8' }),
 );
 
 /**
- * The page rendering README example `id` of `recipe` alone (demo/src/Controller/PreviewController.php), in `theme`:
+ * The page rendering README example `id` of `recipe` alone (test-host/src/Controller/PreviewController.php), in `theme`:
  * what the examples' screenshots and the recipe specs open.
  */
 export const previewUrl = (recipe: string, id: string, theme: 'light' | 'dark' = 'light') => `/preview/${recipe}/${id}?theme=${theme}`;

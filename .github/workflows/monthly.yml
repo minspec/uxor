@@ -75,7 +75,7 @@ jobs:
                   fi
                   echo "run=$run" >> "$GITHUB_OUTPUT"
 
-    # The demo's PHPUnit tests (demo/tests) with PCOV over the recipes' src/ only (tools/monthly/php-scope.php: not the
+    # The demo's PHPUnit tests (test-host/tests) with PCOV over the recipes' src/ only (tools/monthly/php-scope.php: not the
     # demo's code, its copies of the recipes or the tests' fixtures), then Infection on the same directories and tests.
     php:
         name: PHP coverage and mutants
@@ -113,18 +113,18 @@ jobs:
             - name: Install the demo
               id: install
               run: |
-                  php tools/sync-demo
-                  (cd demo && composer install --no-interaction --no-progress && bin/console app:build-styles)
+                  php tools/sync-test-host
+                  (cd test-host && composer install --no-interaction --no-progress && bin/console app:build-styles)
 
             - name: Coverage scope (the recipes' src/)
               id: scope
               run: php tools/monthly/php-scope.php coverage/php
 
-            # PCOV watches pcov.directory only, by default the working directory's src/ (demo/src): the recipes' src/
-            # are next to demo/, so it watches the whole checkout, minus the dependencies and caches
+            # PCOV watches pcov.directory only, by default the working directory's src/ (test-host/src): the recipes' src/
+            # are next to test-host/, so it watches the whole checkout, minus the dependencies and caches
             - name: PHPUnit with coverage
               id: phpunit
-              working-directory: demo
+              working-directory: test-host
               env:
                   CREATE_SNAPSHOTS: 'false'
               run: |
@@ -150,7 +150,7 @@ jobs:
             # minimum MSI.
             - name: Infection
               id: infection
-              working-directory: demo
+              working-directory: test-host
               timeout-minutes: 30
               env:
                   CREATE_SNAPSHOTS: 'false'
@@ -239,8 +239,8 @@ jobs:
                   # *.context=. below names the same repository root compose means, with no fs entitlement needed
                   source: .
                   files: |
-                      demo/compose.yaml
-                      demo/compose.override.yaml
+                      test-host/compose.yaml
+                      test-host/compose.override.yaml
                   load: true
                   pull: true
                   set: |
@@ -250,13 +250,13 @@ jobs:
 
             - name: Start the demo (composer install on first start)
               id: start
-              working-directory: demo
+              working-directory: test-host
               run: docker compose up --wait --no-build
 
             - name: Sync recipes into the demo
               id: sync
-              working-directory: demo
-              run: docker compose exec -T php php ../tools/sync-demo
+              working-directory: test-host
+              run: docker compose exec -T php php ../tools/sync-test-host
 
             - name: Install Playwright
               id: install
@@ -269,14 +269,14 @@ jobs:
             - name: Prepare the tests
               id: prepare
               env:
-                  DEMO_URL: https://localhost
+                  TEST_HOST_URL: https://localhost
               run: node tools/prepare-tests.mjs
 
             - name: Playwright
               id: tests
               if: matrix.kind != 'engines'
               env:
-                  DEMO_URL: https://localhost
+                  TEST_HOST_URL: https://localhost
                   KIND: ${{ matrix.kind }}
                   SHARD: ${{ matrix.shard }}
               run: |
@@ -295,8 +295,8 @@ jobs:
                   TESTS_OUTCOME: ${{ steps.tests.outcome }}
                   SETUP_STEPS: |
                       Build the demo image=${{ steps.image.outcome }}
-                      Start the demo=${{ steps.start.outcome }}
-                      Sync recipes into the demo=${{ steps.sync.outcome }}
+                      Start the test host=${{ steps.start.outcome }}
+                      Sync recipes into the test host=${{ steps.sync.outcome }}
                       Install Playwright=${{ steps.install.outcome }}
                       Prepare the tests=${{ steps.prepare.outcome }}
               run: node tools/ci/playwright-summary.mjs playwright-results/results.json
@@ -322,7 +322,7 @@ jobs:
               if: ${{ !cancelled() && matrix.kind == 'engines' && steps.prepare.outcome == 'success' }}
               continue-on-error: true
               env:
-                  DEMO_URL: https://localhost
+                  TEST_HOST_URL: https://localhost
                   PW_SCREENSHOTS: all
               run: npx playwright test --project=smoke-${{ matrix.browser }} --project=examples-${{ matrix.browser }} --shard=${{ matrix.shard }}/3 --workers=2 --retries=0
 
@@ -361,17 +361,17 @@ jobs:
             # the end of the server log here, after the test results; the whole log as an artifact
             - name: Demo logs
               if: failure()
-              working-directory: demo
+              working-directory: test-host
               run: |
-                  mkdir -p ../demo-logs
-                  docker compose logs php > ../demo-logs/demo-php.log
-                  tail -n 300 ../demo-logs/demo-php.log
+                  mkdir -p ../test-host-logs
+                  docker compose logs php > ../test-host-logs/test-host-php.log
+                  tail -n 300 ../test-host-logs/test-host-php.log
 
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               if: failure()
               with:
-                  name: monthly-demo-logs-${{ matrix.kind }}-${{ matrix.browser }}-${{ matrix.shard }}
-                  path: demo-logs/
+                  name: monthly-test-host-logs-${{ matrix.kind }}-${{ matrix.browser }}-${{ matrix.shard }}
+                  path: test-host-logs/
                   if-no-files-found: warn
                   retention-days: 7
 

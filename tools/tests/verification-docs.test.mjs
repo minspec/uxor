@@ -80,11 +80,11 @@ test('the test inventory names a browser spec or a demo PHPUnit class it does no
     // a lab spec, a spec whose name is a word of the inventory's prose, and a demo test class, none of them cited
     writeFileSync(join(checkout, 'tests/e2e/lab.uncited.spec.ts'), '');
     writeFileSync(join(checkout, 'tests/e2e/states.spec.ts'), '');
-    mkdirSync(join(checkout, 'demo/tests/Uncited'), { recursive: true });
-    writeFileSync(join(checkout, 'demo/tests/Uncited/UncitedTest.php'), '<?php\n');
+    mkdirSync(join(checkout, 'test-host/tests/Uncited'), { recursive: true });
+    writeFileSync(join(checkout, 'test-host/tests/Uncited/UncitedTest.php'), '<?php\n');
     const result = verify();
     assert.notEqual(result.status, 0, 'an uncited test fails the inventory');
-    for (const path of ['tests/e2e/lab.uncited.spec.ts', 'tests/e2e/states.spec.ts', 'demo/tests/Uncited/UncitedTest.php']) {
+    for (const path of ['tests/e2e/lab.uncited.spec.ts', 'tests/e2e/states.spec.ts', 'test-host/tests/Uncited/UncitedTest.php']) {
         assert.ok(result.stderr.includes(`${path} is cited nowhere`), `the diagnostic names ${path}:\n${result.stderr}`);
     }
 });

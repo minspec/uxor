@@ -9,15 +9,15 @@ const require = createRequire(import.meta.url);
 const { version } = require('@playwright/test/package.json');
 const isCI = !!process.env.CI;
 const root = fileURLToPath(new URL('.', import.meta.url));
-const demoPort = Number(process.env.DEMO_PORT ?? 8000);
+const demoPort = Number(process.env.TEST_HOST_PORT ?? 8000);
 /*
- * DEMO_URL points the tests at a demo already running, e.g. https://localhost from Docker (demo/compose.yaml);
+ * TEST_HOST_URL points the tests at a demo already running, e.g. https://localhost from Docker (test-host/compose.yaml);
  * the specs then run PHP in its container. Without it, Playwright serves the demo with PHP's built-in server.
  */
-const demoURL = process.env.DEMO_URL?.replace(/\/$/, '') || undefined;
+const demoURL = process.env.TEST_HOST_URL?.replace(/\/$/, '') || undefined;
 const baseURL = demoURL ?? `http://127.0.0.1:${demoPort}`;
-const configuredPhp = process.env.PHP_BINARY || (demoURL ? join(root, 'tools/demo-php') : 'php');
-// A relative executable path refers to the checkout, even for commands that run inside demo/.
+const configuredPhp = process.env.PHP_BINARY || (demoURL ? join(root, 'tools/test-host-php') : 'php');
+// A relative executable path refers to the checkout, even for commands that run inside test-host/.
 const phpBinary = configuredPhp.includes('/') ? resolve(root, configuredPhp) : configuredPhp;
 process.env.PHP_BINARY = phpBinary;
 const shellQuote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
@@ -211,7 +211,7 @@ export default defineConfig({
                   {
                       // Match the PHP used by discovery and setup. The router passes static files through and sends
                       // /lab and AssetMapper routes to Symfony. The upload limits are independent of php.ini.
-                      command: `${shellQuote(phpBinary)} -d upload_max_filesize=2M -d post_max_size=8M -S 127.0.0.1:${demoPort} -t demo/public tools/plant-router.php`,
+                      command: `${shellQuote(phpBinary)} -d upload_max_filesize=2M -d post_max_size=8M -S 127.0.0.1:${demoPort} -t test-host/public tools/plant-router.php`,
                       url: `${baseURL}/lab/autocomplete`,
                       reuseExistingServer: false,
                       timeout: 30_000,

@@ -14,7 +14,7 @@
         "reason": "The value is the already-rendered and escaped output of a caller-owned Twig cell block."
     },
     {
-        "path": "demo/templates/preview.html.twig",
+        "path": "test-host/templates/preview.html.twig",
         "rule": "twig-raw",
         "contains": "html|raw",
         "count": 1,

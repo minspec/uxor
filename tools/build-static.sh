@@ -3,7 +3,7 @@
 # and the runtime previews together. Each can be built into its own directory for CI:
 #   tools/build-static.sh _site --website-only --base-path=/uxor
 #   tools/build-static.sh _runtime --runtime-only --base-path=/uxor
-# PHP and COMPOSER_BIN override the executable paths. Runtime builds compile demo/public/assets.
+# PHP and COMPOSER_BIN override the executable paths. Runtime builds compile test-host/public/assets.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -69,9 +69,9 @@ fi
 if [ "$scope" != website-only ]; then
     # Disable debug before Composer's cache:clear and all asset compilation.
     export APP_DEBUG=0
-    "$php" "$root/tools/sync-demo"
+    "$php" "$root/tools/sync-test-host"
     (
-        cd "$root/demo"
+        cd "$root/test-host"
         "$composer" install --no-interaction --no-progress
         # TailwindBundle downloads the compiler at the configured version during the build
         # the first binary_version line, its value quoted with ' or " or not, then optionally a comment; a commented-out key is no key

@@ -36,14 +36,14 @@ function repository(t) {
     put('composer', `#!/bin/sh
 set -eu
 echo "$*" >> "$FIXTURE/composer-calls"
-case "$*" in *--working-dir=*) test -d "$FIXTURE/website";; *) test "$PWD" = "$FIXTURE/demo";; esac
+case "$*" in *--working-dir=*) test -d "$FIXTURE/website";; *) test "$PWD" = "$FIXTURE/test-host";; esac
 `);
     put('php', `#!/usr/bin/env bash
 set -eu
 echo "$*" >> "$FIXTURE/php-calls"
 case "$1" in
     */website/bin/build) exec bash "$@" ;;
-    */tools/sync-demo) test -d "$FIXTURE/demo" ;;
+    */tools/sync-test-host) test -d "$FIXTURE/test-host" ;;
     bin/console) exec bash "$@" ;;
     *) exit 1 ;;
 esac
@@ -73,8 +73,8 @@ echo 'website CSS' > "$dir/website-assets/site.css"
 if [ -f "$FIXTURE/retired-guide" ]; then mkdir "$dir/retired"; echo guide > "$dir/retired/index.html"; echo '# Retired' > "$dir/retired.md"; fi
 if [ -f "$FIXTURE/leak" ]; then mkdir "$dir/assets"; fi
 `);
-    put('demo/config/packages/symfonycasts_tailwind.yaml', '    binary_version: v4.3.5\n');
-    put('demo/bin/console', `set -eu
+    put('test-host/config/packages/symfonycasts_tailwind.yaml', '    binary_version: v4.3.5\n');
+    put('test-host/bin/console', `set -eu
 if [ "$1" != app:export-static ]; then exit 0; fi
 dir=$2
 mkdir -p "$dir/assets"
@@ -101,7 +101,7 @@ test('the website and runtime build independently and publish matching URLs toge
     put('retired-guide', '');
     put('out/notes.txt', 'unrelated output');
     success(build('out', ['--website-only']));
-    assert.doesNotMatch(read('php-calls') + read('composer-calls'), /sync-demo|bin\/console|tailwind/);
+    assert.doesNotMatch(read('php-calls') + read('composer-calls'), /sync-test-host|bin\/console|tailwind/);
     assert.match(read('php-calls'), /--release=1\.2\.3 .*--latest-release=1\.2\.3/);
     assert.equal(existsSync(join(root, 'out/retired/index.html')), true);
     assert.equal(existsSync(join(root, 'out/preview')), false);

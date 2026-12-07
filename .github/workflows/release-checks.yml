@@ -163,7 +163,7 @@ jobs:
               with:
                   node-version: 26
 
-            # The demo runs in Symfony Docker (demo/compose.yaml): FrankenPHP in worker mode, PHP 8.5
+            # The demo runs in Symfony Docker (test-host/compose.yaml): FrankenPHP in worker mode, PHP 8.5
             - id: buildx
               uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
@@ -188,8 +188,8 @@ jobs:
                   # directory, not the file's: *.context=. below names the same repository root compose means
                   source: ./release-checks-target
                   files: |
-                      demo/compose.yaml
-                      demo/compose.override.yaml
+                      test-host/compose.yaml
+                      test-host/compose.override.yaml
                   load: true
                   pull: true
                   set: |
@@ -199,13 +199,13 @@ jobs:
 
             - name: Start the demo (composer install on first start)
               id: start
-              working-directory: release-checks-target/demo
+              working-directory: release-checks-target/test-host
               run: docker compose up --wait --no-build
 
             - name: Sync recipes into the demo
               id: sync
-              working-directory: release-checks-target/demo
-              run: docker compose exec -T php php ../tools/sync-demo
+              working-directory: release-checks-target/test-host
+              run: docker compose exec -T php php ../tools/sync-test-host
 
             # The browser runs in the Playwright image pinned by UXor (see playwright.config.ts), as in CI
             - name: Install Playwright
@@ -219,7 +219,7 @@ jobs:
             - name: Prepare the tests
               id: prepare
               env:
-                  DEMO_URL: https://localhost
+                  TEST_HOST_URL: https://localhost
               run: node tools/prepare-tests.mjs
 
             # One project per lane: release (timings, fuzz, long session) has one worker; dark and harsh have two.
@@ -227,7 +227,7 @@ jobs:
             - name: Playwright (release checks)
               id: tests
               env:
-                  DEMO_URL: https://localhost
+                  TEST_HOST_URL: https://localhost
                   RELEASE_CHECKS: '1' # adds the release, release-dark and release-harsh projects
               run: node "$RELEASE_RUNNER" run
 
@@ -240,12 +240,12 @@ jobs:
                   RELEASE_SELECTION_SHA256: ${{ steps.tests.outputs.selection-sha256 }}
               run: node "$RELEASE_RUNNER" evidence
 
-            # The PHP properties (demo/tests/Property) with a random seed and more runs than CI's fixed one; the seed is
+            # The PHP properties (test-host/tests/Property) with a random seed and more runs than CI's fixed one; the seed is
             # printed, and SEED=<seed> PROPERTY_RUNS=2000 bin/phpunit --group property replays it
             - name: PHPUnit properties (random seed)
               id: properties
               if: ${{ !cancelled() && matrix.lane == 'release' && steps.start.outcome == 'success' }}
-              working-directory: release-checks-target/demo
+              working-directory: release-checks-target/test-host
               run: |
                   seed=$(( (RANDOM << 15) | RANDOM ))
                   echo "Property tests: SEED=$seed PROPERTY_RUNS=2000"
@@ -266,8 +266,8 @@ jobs:
                       Verify the tested revision=${{ steps.provenance.outcome }}
                       Check out the workflow tools=${{ steps.control.outcome }}
                       Build the demo image=${{ steps.image.outcome }}
-                      Start the demo=${{ steps.start.outcome }}
-                      Sync recipes into the demo=${{ steps.sync.outcome }}
+                      Start the test host=${{ steps.start.outcome }}
+                      Sync recipes into the test host=${{ steps.sync.outcome }}
                       Install Playwright=${{ steps.install.outcome }}
                       Prepare the tests=${{ steps.prepare.outcome }}
               run: node "$RELEASE_TOOLS/playwright-summary.mjs" playwright-results/results.json
@@ -314,11 +314,11 @@ jobs:
             # the end of the server log here, after the test results; the whole log in test-results/ (uploaded below)
             - name: Demo logs
               if: failure()
-              working-directory: release-checks-target/demo
+              working-directory: release-checks-target/test-host
               run: |
                   mkdir -p ../test-results
-                  docker compose logs php > ../test-results/demo-php.log
-                  tail -n 300 ../test-results/demo-php.log
+                  docker compose logs php > ../test-results/test-host-php.log
+                  tail -n 300 ../test-results/test-host-php.log
 
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               if: ${{ failure() || steps.results.outputs.flaky > 0 }}
@@ -423,8 +423,8 @@ jobs:
               with:
                   source: ./release-checks-target
                   files: |
-                      demo/compose.yaml
-                      demo/compose.override.yaml
+                      test-host/compose.yaml
+                      test-host/compose.override.yaml
                   load: true
                   pull: true
                   set: |
@@ -434,13 +434,13 @@ jobs:
 
             - name: Start the demo (composer install on first start)
               id: start
-              working-directory: release-checks-target/demo
+              working-directory: release-checks-target/test-host
               run: docker compose up --wait --no-build
 
             - name: Sync recipes into the demo
               id: sync
-              working-directory: release-checks-target/demo
-              run: docker compose exec -T php php ../tools/sync-demo
+              working-directory: release-checks-target/test-host
+              run: docker compose exec -T php php ../tools/sync-test-host
 
             - name: Install Playwright
               id: install
@@ -457,13 +457,13 @@ jobs:
             - name: Prepare the tests
               id: prepare
               env:
-                  DEMO_URL: https://localhost
+                  TEST_HOST_URL: https://localhost
               run: node tools/prepare-tests.mjs
 
             - name: Plan the shard's tests
               id: plan
               env:
-                  DEMO_URL: https://localhost
+                  TEST_HOST_URL: https://localhost
                   PLAN_DIR: ${{ runner.temp }}/shard-plan
               run: |
                   mkdir -p "$PLAN_DIR"
@@ -509,7 +509,7 @@ jobs:
             - name: Playwright (cross-browser)
               id: tests
               env:
-                  DEMO_URL: https://localhost
+                  TEST_HOST_URL: https://localhost
                   PW_BROWSER_WS_ENDPOINT: ws://127.0.0.1:3000/
                   PW_DIRECT_NETWORK: '1'
               run: |
@@ -530,8 +530,8 @@ jobs:
                       Check out the workflow tools=${{ steps.control.outcome }}
                       Start pulling the Playwright image=${{ steps.pull.outcome }}
                       Build the demo image=${{ steps.image.outcome }}
-                      Start the demo=${{ steps.start.outcome }}
-                      Sync recipes into the demo=${{ steps.sync.outcome }}
+                      Start the test host=${{ steps.start.outcome }}
+                      Sync recipes into the test host=${{ steps.sync.outcome }}
                       Install Playwright=${{ steps.install.outcome }}
                       Prepare the tests=${{ steps.prepare.outcome }}
                       Plan the shard's tests=${{ steps.plan.outcome }}
@@ -548,11 +548,11 @@ jobs:
 
             - name: Demo logs
               if: failure()
-              working-directory: release-checks-target/demo
+              working-directory: release-checks-target/test-host
               run: |
                   mkdir -p ../test-results
-                  docker compose logs php > ../test-results/demo-php.log
-                  tail -n 300 ../test-results/demo-php.log
+                  docker compose logs php > ../test-results/test-host-php.log
+                  tail -n 300 ../test-results/test-host-php.log
 
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               if: ${{ failure() || steps.results.outputs.flaky > 0 }}
@@ -569,7 +569,7 @@ jobs:
               run: |
                   cat playwright-results/summary.md 2>/dev/null || echo "No summary, the Read the results step did not run to the end"
 
-    # The demo's production image (demo/Dockerfile, target frankenphp_prod) on the release target:
+    # The demo's production image (test-host/Dockerfile, target frankenphp_prod) on the release target:
     # always built and tested fresh with no CI pass borrowing.
     prod-image:
         name: Production image
@@ -620,12 +620,12 @@ jobs:
                       --cache-from=type=registry,ref=${{ steps.cache.outputs.image }}:dev \
                       --cache-from=type=registry,ref=${{ steps.cache.outputs.image }}:main \
                       --load --progress plain \
-                      -t uxor-demo-prod:release \
-                      -f demo/Dockerfile .
+                      -t uxor-test-host-prod:release \
+                      -f test-host/Dockerfile .
 
             - name: Run the production image
               id: prod-image
-              run: tools/tests/prod-image.sh uxor-demo-prod:release
+              run: tools/tests/prod-image.sh uxor-test-host-prod:release
 
     complete:
         name: Complete release suite

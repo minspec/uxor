@@ -128,7 +128,7 @@ test("ci.yml: every job that downloads the importmap packages without needing th
     const importmap = jobs.find((j) => j.id === 'importmap');
     assert.ok(importmap, 'the importmap job');
     const waiting = jobs.filter((j) => j.text.includes('name: importmap-packages') && !/\bimportmap\b/.test(j.needs) && j.id !== 'importmap');
-    assert.ok(waiting.some((j) => j.id === 'demo'), 'the browser job no longer needs the importmap job');
+    assert.ok(waiting.some((j) => j.id === 'test-host'), 'the browser job no longer needs the importmap job');
     for (const j of waiting) {
         const steps = j.text.split(/\n(?= {12}- )/);
         const wait = steps.findIndex((s) => /run: node tools\/ci\/wait-for-job\.mjs/.test(s));

@@ -78,15 +78,15 @@ def confirm(base_url, fault, baseline):
 def run_fault(root, fault, specs, *, baseline, confirm_only):
     if not baseline:
         apply_fault(root, fault)
-    subprocess.run(["php", "tools/sync-demo"], cwd=root, check=True, stdout=subprocess.DEVNULL)
-    subprocess.run(["composer", "install", "--no-progress", "--no-interaction"], cwd=root / "demo", check=True)
+    subprocess.run(["php", "tools/sync-test-host"], cwd=root, check=True, stdout=subprocess.DEVNULL)
+    subprocess.run(["composer", "install", "--no-progress", "--no-interaction"], cwd=root / "test-host", check=True)
     # Older --ref targets have one Tailwind entrypoint and predate the two-stylesheet command.
-    styles_command = "app:build-styles" if (root / "demo/src/Command/BuildStylesCommand.php").is_file() else "tailwind:build"
-    subprocess.run(["php", "bin/console", styles_command], cwd=root / "demo", check=True)
+    styles_command = "app:build-styles" if (root / "test-host/src/Command/BuildStylesCommand.php").is_file() else "tailwind:build"
+    subprocess.run(["php", "bin/console", styles_command], cwd=root / "test-host", check=True)
     if not confirm_only:
         subprocess.run(["npm", "ci", "--no-audit", "--no-fund"], cwd=root, check=True)
     # Let PHP bind an unused port. An existing demo may serve another checkout.
-    command = ["php", "-d", "upload_max_filesize=2M", "-d", "post_max_size=8M", "-S", "127.0.0.1:0", "-t", "demo/public",
+    command = ["php", "-d", "upload_max_filesize=2M", "-d", "post_max_size=8M", "-S", "127.0.0.1:0", "-t", "test-host/public",
                Path(__file__).with_name("plant-router.php").resolve()]
     server_log = root.parent / "server.log"
     with server_log.open("wb") as output, subprocess.Popen(command, cwd=root, stderr=output) as server:
@@ -105,7 +105,7 @@ def run_fault(root, fault, specs, *, baseline, confirm_only):
             print(f"Confirmed the {state} at {base_url}", flush=True)
             if confirm_only:
                 return 0
-            env = {**os.environ, "DEMO_URL": base_url, "PHP_BINARY": "php"}
+            env = {**os.environ, "TEST_HOST_URL": base_url, "PHP_BINARY": "php"}
             return subprocess.run([root / "node_modules/.bin/playwright", "test", *specs], cwd=root, env=env).returncode
         finally:
             server.terminate()

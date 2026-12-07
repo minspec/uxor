@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const read = (path) => readFileSync(join(root, path), 'utf8');
-const COMPILERS = ['demo/config/packages/symfonycasts_tailwind.yaml'];
+const COMPILERS = ['test-host/config/packages/symfonycasts_tailwind.yaml'];
 
 const npmVersion = (() => {
     const tailwind = JSON.parse(read('package-lock.json')).packages?.['node_modules/tailwindcss'];
@@ -56,8 +56,8 @@ function buildStaticWith(yaml) {
     const scratch = mkdtempSync(join(tmpdir(), 'build-static-tailwind-'));
     try {
         symlinkSync(join(root, 'tools'), join(scratch, 'tools'));
-        mkdirSync(join(scratch, 'demo/config/packages'), { recursive: true });
-        writeFileSync(join(scratch, 'demo/config/packages/symfonycasts_tailwind.yaml'), yaml);
+        mkdirSync(join(scratch, 'test-host/config/packages'), { recursive: true });
+        writeFileSync(join(scratch, 'test-host/config/packages/symfonycasts_tailwind.yaml'), yaml);
         const calls = join(scratch, 'php-calls.log');
         const php = join(scratch, 'php');
         writeFileSync(php, `#!/usr/bin/env bash\necho "$*" >> '${calls}'\ncase "$*" in *app:build-styles*) exit 42 ;; esac\nexit 0\n`);

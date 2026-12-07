@@ -61,9 +61,9 @@ The trial code is not on `dev`. It is on the branch `claude/wo-symfony-trials--a
 [`8f9987f`](https://github.com/xormania/uxor/tree/8f9987fc33f54eeb7706b5dcb559f40bcff18052), from
 [pull request 249](https://github.com/xormania/uxor/pull/249). That commit holds:
 
-- an alternate Composer file and lock for the demo, `demo/composer.assetmapper-trial.json` and its lock, that install
+- an alternate Composer file and lock for the demo, `test-host/composer.assetmapper-trial.json` and its lock, that install
   Symfony 8.2.0-BETA2 while the ordinary Composer files keep Symfony 8.1;
-- two environments in `demo/config/packages/asset_mapper.yaml`, `assetmapper_all` and `assetmapper_reachable`, each
+- two environments in `test-host/config/packages/asset_mapper.yaml`, `assetmapper_all` and `assetmapper_reachable`, each
   setting `importmap_entries` literally, as the 8.2 enum requires;
 - `tools/assetmapper-trial.mjs`, a Playwright probe that takes the two servers' URLs, prints both measurements and
   exits 1 when the `reachable` dashboard has the startup failure.
@@ -72,7 +72,7 @@ In a separate checkout of that commit, with PHP 8.4.1 or newer, Composer and the
 port 3000, install the demo with `COMPOSER=composer.assetmapper-trial.json` and build its Tailwind stylesheet. Serve
 each environment with the native PHP server on its own loopback port, with `APP_DEBUG=1`, a throwaway `APP_SECRET`
 (the lab's Live Component needs it for its checksum), `-d variables_order=EGPCS` and the front controller
-`demo/public/index.php` passed explicitly so `/lab/` requests reach Symfony. Then run the probe with the two URLs. The
+`test-host/public/index.php` passed explicitly so `/lab/` requests reach Symfony. Then run the probe with the two URLs. The
 commit's own copy of this note gives the exact commands, an unused import map entry to confirm that each server
 renders its mode, and how to return the checkout to Symfony 8.1.
 

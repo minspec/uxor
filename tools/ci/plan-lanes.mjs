@@ -16,10 +16,10 @@ import { fileURLToPath } from 'node:url';
 
 export const LANES = [
     'lint-kit', 'php', 'static-site', 'runtime-export',
-    'fresh-install', 'contrast', 'demo', 'workflows', 'prod-image', 'engines',
+    'fresh-install', 'contrast', 'test-host', 'workflows', 'prod-image', 'engines',
 ];
 export const DEFAULT_CHROMIUM_SHARDS = 8;
-const IMPORTMAP_USERS = ['php', 'runtime-export', 'demo', 'engines'];
+const IMPORTMAP_USERS = ['php', 'runtime-export', 'test-host', 'engines'];
 const ENGINE_BROWSERS = ['firefox', 'webkit'];
 const ENGINE_SHARDS = 3;
 const ENGINE_DISPATCH_SHARDS = 4;
@@ -57,7 +57,7 @@ export function parseSelection(text) {
     return selected;
 }
 
-export function buildBrowserMatrix({ demo, engines, chromiumShards, engineShards }) {
+export function buildBrowserMatrix({ testHost, engines, chromiumShards, engineShards }) {
     const labels = [];
     const config = {};
     const add = (title, browser, shards, projects) => {
@@ -72,7 +72,7 @@ export function buildBrowserMatrix({ demo, engines, chromiumShards, engineShards
             };
         }
     };
-    if (demo === 'run') add(TOOLKIT_BROWSER_JOB, 'chromium', chromiumShards, '--project=smoke --project=examples');
+    if (testHost === 'run') add(TOOLKIT_BROWSER_JOB, 'chromium', chromiumShards, '--project=smoke --project=examples');
     if (engines === 'run') {
         for (const browser of ENGINE_BROWSERS) {
             add(CROSS_BROWSER_JOB, browser, engineShards, `--project=smoke-${browser} --project=examples-${browser}`);
@@ -112,14 +112,14 @@ export function planLanes({
         || ref === 'refs/heads/main'
         || (event === 'pull_request' && baseRef === 'main')
         || (event === 'daily' && ref === 'refs/heads/dev')
-        || (enginesOn === 'every-push' && lanes.demo === 'run');
+        || (enginesOn === 'every-push' && lanes['test-host'] === 'run');
     lanes.engines = wantEngines ? 'run' : 'skip';
 
     const importmap = IMPORTMAP_USERS.some((lane) => lanes[lane] === 'run') ? 'run' : 'skip';
-    const browsers = lanes.demo === 'run' || lanes.engines === 'run' ? 'run' : 'skip';
+    const browsers = lanes['test-host'] === 'run' || lanes.engines === 'run' ? 'run' : 'skip';
     const engineShards = event === 'engines' ? ENGINE_DISPATCH_SHARDS : ENGINE_SHARDS;
     const { matrix, config } = buildBrowserMatrix({
-        demo: lanes.demo,
+        testHost: lanes['test-host'],
         engines: lanes.engines,
         chromiumShards,
         engineShards,
@@ -177,7 +177,7 @@ export function evaluateVerdict({ plan, needs, event = 'push' }) {
     checkJob('Fresh install', plan.lanes['fresh-install'], needs['fresh-install']?.result);
     checkJob('Fresh install (Symfony Docker)', plan.lanes['fresh-install'], needs['docker-install']?.result);
     checkJob('Production image', plan.lanes['prod-image'], needs['prod-image']?.result);
-    checkJob('Browser checks', plan.browsers, needs.demo?.result);
+    checkJob('Browser checks', plan.browsers, needs['test-host']?.result);
 
     const summary = [
         '### CI result',
@@ -191,12 +191,12 @@ export function evaluateVerdict({ plan, needs, event = 'push' }) {
     let enginesStatus = '';
     let enginesReport = '';
     if (event === 'daily' && plan.lanes.engines === 'run') {
-        if (needs.demo?.result === 'success') {
+        if (needs['test-host']?.result === 'success') {
             enginesStatus = 'passed';
             enginesReport = 'Daily Firefox and WebKit browser checks passed on dev';
         } else {
             enginesStatus = 'failed';
-            enginesReport = `Daily Firefox and WebKit browser checks ended with ${needs.demo?.result || 'missing'} on dev`;
+            enginesReport = `Daily Firefox and WebKit browser checks ended with ${needs['test-host']?.result || 'missing'} on dev`;
         }
     }
 

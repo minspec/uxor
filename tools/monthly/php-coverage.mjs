@@ -56,7 +56,7 @@ const show = (value) => (null === value ? '—' : `${value}%`);
 export function markdown(result) {
     const { totals } = result;
     const out = [
-        '## PHP coverage of the recipes\' src/ (PHPUnit, demo/tests)',
+        '## PHP coverage of the recipes\' src/ (PHPUnit, test-host/tests)',
         '',
         `${totals.files} files${result.driver ? `, measured with ${result.driver}` : ''}. Lines: **${show(totals.lines.pct)}** (${totals.lines.covered}/${totals.lines.total}). ` +
             `Methods run: **${totals.methods.run}/${totals.methods.total}**. Branches are not measured (pcov measures lines).`,

@@ -5,9 +5,9 @@ import { layoutPages } from './inventory';
 
 /*
  * The demo's browser hardening headers and its enforced Content Security Policy
- * (demo/src/EventListener/SecurityHeadersListener.php). The fixtures fail every test on a policy violation, so the
+ * (test-host/src/EventListener/SecurityHeadersListener.php). The fixtures fail every test on a policy violation, so the
  * whole suite runs the kit under this policy. Each page's headers, policy and nonced markup are a PHPUnit test
- * (demo/tests/Security/SecurityHeadersTest.php); these tests check what only a browser shows: fresh nonces per response,
+ * (test-host/tests/Security/SecurityHeadersTest.php); these tests check what only a browser shows: fresh nonces per response,
  * and what a blocked inline script or style would silently break (the theme before the first paint, Turbo's progress
  * bar, the Progress bars).
  */

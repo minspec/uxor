@@ -56,7 +56,7 @@ function makeRepo(t) {
     write('button/templates/components/Button.html.twig', '<button></button>\n');
     write('button/tests/button.spec.ts', '// ignored recipe test\n');
     write('tools/helper.mjs', '// ignored tool\n');
-    write('.agents/skills/demo/SKILL.md', '# ignored agent skill\n');
+    write('.agents/skills/test-host/SKILL.md', '# ignored agent skill\n');
     git('add', '-A');
     git('commit', '-q', '-m', 'initial fixture');
     return { dir, write, git };

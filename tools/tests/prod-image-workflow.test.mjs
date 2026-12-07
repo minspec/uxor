@@ -1,8 +1,8 @@
-// The demo's production image (demo/Dockerfile, target frankenphp_prod) is built and started by CI, not only read as text
-// (demo/tests/Security/ProductionConfigurationTest.php): a lane that runs for a change to any of the image's build inputs
+// The demo's production image (test-host/Dockerfile, target frankenphp_prod) is built and started by CI, not only read as text
+// (test-host/tests/Security/ProductionConfigurationTest.php): a lane that runs for a change to any of the image's build inputs
 // (ci.yml's Changes job and tools/ci-changes.sh, or a workflow's pull_request paths), and a lane of the
-// release checks. Each lane names the target it builds, builds it from the repository root with demo/Dockerfile (the
-// kit's files the image needs sit beside the demo; demo/Dockerfile.dockerignore, an allow-list, chooses them) and states
+// release checks. Each lane names the target it builds, builds it from the repository root with test-host/Dockerfile (the
+// kit's files the image needs sit beside the demo; test-host/Dockerfile.dockerignore, an allow-list, chooses them) and states
 // its one platform, linux/amd64. The development image keeps the repository bind-mounted, as on disk.
 // Run: node --test tools/tests/prod-image-workflow.test.mjs
 import assert from 'node:assert/strict';
@@ -18,24 +18,24 @@ const workflowsDir = '.github/workflows';
 const websiteInputs = ['INSTALL.md', 'llms.txt', 'docs/GUIDE.md', 'website/src/Renderer.php', 'website/templates/recipe.html.twig', 'website/resources/guides.json'];
 /**
  * The image's build inputs: the Dockerfile and its allow-list, the Compose files and FrankenPHP's; what the demo's vendor/
- * holds (demo/composer.json, demo/composer.lock: a development-only package the app needs at run time is how the
- * image first failed); tools/sync-demo, which the builder runs; and demo/config/, where the production-only
+ * holds (test-host/composer.json, test-host/composer.lock: a development-only package the app needs at run time is how the
+ * image first failed); tools/sync-test-host, which the builder runs; and test-host/config/, where the production-only
  * configuration lives, which no other lane boots. Also what can change the paths the image needs: a recipe's manifest
  * (copy-files declares what the allow-list must admit), the root files the allow-list admits, and a new top-level
  * directory or file, which the allow-list does not know.
  */
 const TRIGGERS = [
-    'demo/Dockerfile',
-    'demo/Dockerfile.dockerignore',
-    'demo/compose.yaml',
-    'demo/compose.override.yaml',
-    'demo/frankenphp/Caddyfile',
-    'demo/frankenphp/docker-entrypoint.sh',
-    'demo/composer.json',
-    'demo/composer.lock',
-    'tools/sync-demo',
-    'demo/config/packages/twig.yaml',
-    'demo/config/services.yaml',
+    'test-host/Dockerfile',
+    'test-host/Dockerfile.dockerignore',
+    'test-host/compose.yaml',
+    'test-host/compose.override.yaml',
+    'test-host/frankenphp/Caddyfile',
+    'test-host/frankenphp/docker-entrypoint.sh',
+    'test-host/composer.json',
+    'test-host/composer.lock',
+    'tools/sync-test-host',
+    'test-host/config/packages/twig.yaml',
+    'test-host/config/services.yaml',
     'alert/manifest.json',
     'manifest.json',
     'kit.css',
@@ -46,13 +46,13 @@ const TRIGGERS = [
     // the demo is the app the image runs, and its files behave differently in prod (no dev packages, no Toolkit bundle):
     // every entry the image admits; the lane's own harness; a new directory whatever the file's name
     'tools/tests/prod-image.sh',
-    'demo/src/Controller/HomeController.php',
-    'demo/templates/base.html.twig',
-    'demo/.env',
-    'demo/importmap.php',
-    'demo/symfony.lock',
-    'demo/public/index.php',
-    'demo/bin/console',
+    'test-host/src/Controller/HomeController.php',
+    'test-host/templates/base.html.twig',
+    'test-host/.env',
+    'test-host/importmap.php',
+    'test-host/symfony.lock',
+    'test-host/public/index.php',
+    'test-host/bin/console',
     'brand-new-dir/README.md',
     // the lane's definition in CI (release-checks.yml runs on the release pull request, daily on dev and by hand)
     '.github/workflows/ci.yml',
@@ -154,93 +154,93 @@ test('every production-image lane states linux/amd64 as its one platform', () =>
     }
 });
 
-test('every production-image lane builds from the repository root with demo/Dockerfile', () => {
+test('every production-image lane builds from the repository root with test-host/Dockerfile', () => {
     const lanes = prodLanes();
     assert.ok(lanes.length > 0, 'a workflow job builds the frankenphp_prod target and starts it');
     for (const job of lanes) {
-        const cli = /(?:^|\s)(?:-f|--file)[\s=]+['"]?demo\/Dockerfile['"]?(?:\s.*)?\s['"]?\.\/?['"]?\s*$/m.test(job.text);
-        const action = /^\s+file:\s*['"]?demo\/Dockerfile['"]?\s*$/m.test(job.text) && /^\s+context:\s*['"]?\.\/?['"]?\s*$/m.test(job.text);
-        assert.ok(cli || action, `${label(job)} builds with -f demo/Dockerfile from the repository root`);
-        assert.doesNotMatch(job.text, /(?:^|\s)['"]?\.?\/?demo['"]?\s*$|context:\s*['"]?\.?\/?demo['"]?\s*$/m, `${label(job)} does not build from demo/`);
+        const cli = /(?:^|\s)(?:-f|--file)[\s=]+['"]?test-host\/Dockerfile['"]?(?:\s.*)?\s['"]?\.\/?['"]?\s*$/m.test(job.text);
+        const action = /^\s+file:\s*['"]?test-host\/Dockerfile['"]?\s*$/m.test(job.text) && /^\s+context:\s*['"]?\.\/?['"]?\s*$/m.test(job.text);
+        assert.ok(cli || action, `${label(job)} builds with -f test-host/Dockerfile from the repository root`);
+        assert.doesNotMatch(job.text, /(?:^|\s)['"]?\.?\/?test-host['"]?\s*$|context:\s*['"]?\.?\/?test-host['"]?\s*$/m, `${label(job)} does not build from test-host/`);
     }
 });
 
-test('demo/Dockerfile.dockerignore is an allow-list', () => {
-    const path = join(root, 'demo/Dockerfile.dockerignore');
-    assert.ok(existsSync(path), 'demo/Dockerfile.dockerignore exists (BuildKit reads it for demo/Dockerfile in place of the context\'s .dockerignore)');
+test('test-host/Dockerfile.dockerignore is an allow-list', () => {
+    const path = join(root, 'test-host/Dockerfile.dockerignore');
+    assert.ok(existsSync(path), 'test-host/Dockerfile.dockerignore exists (BuildKit reads it for test-host/Dockerfile in place of the context\'s .dockerignore)');
     const rules = readFileSync(path, 'utf8').split('\n').map((line) => line.trim()).filter((line) => line && !line.startsWith('#'));
     assert.ok(['*', '**'].includes(rules[0]), `it starts by excluding everything, so every file in the image is named: first rule ${JSON.stringify(rules[0])}`);
     assert.ok(rules.slice(1).every((rule) => rule.startsWith('!') || !/^\*\*?$/.test(rule)), 'no later rule excludes everything again');
 });
 
-test('the demo image builds in the workflows take the repository root as their source, not demo/', () => {
+test('the demo image builds in the workflows take the repository root as their source, not test-host/', () => {
     for (const name of ['ci.yml', 'monthly.yml', 'release-checks.yml']) {
         const text = code(readFileSync(join(root, workflowsDir, name), 'utf8'));
         const sources = [...text.matchAll(/^\s+source:\s*(\S+)\s*$/gm)].map((m) => m[1].replace(/^['"]|['"]$/g, ''));
         assert.ok(sources.length > 0, `${name} builds the demo image with a bake source`);
         for (const source of sources) {
-            assert.doesNotMatch(source, /(?:^|\/)demo\/?$/, `${name}: bake source ${source} is demo/, not the repository root`);
+            assert.doesNotMatch(source, /(?:^|\/)test-host\/?$/, `${name}: bake source ${source} is test-host/, not the repository root`);
         }
-        assert.match(text, /^\s+demo\/compose\.yaml\s*$/m, `${name}: the bake files name demo/compose.yaml from the root`);
+        assert.match(text, /^\s+test-host\/compose\.yaml\s*$/m, `${name}: the bake files name test-host/compose.yaml from the root`);
     }
 });
 
-test('the development image still runs the repository bind-mounted, the app in /app/demo', () => {
-    const override = code(readFileSync(join(root, 'demo/compose.override.yaml'), 'utf8'));
+test('the development image still runs the repository bind-mounted, the app in /app/test-host', () => {
+    const override = code(readFileSync(join(root, 'test-host/compose.override.yaml'), 'utf8'));
     assert.match(override, /^\s+target:\s*frankenphp_dev\s*$/m, 'it builds the frankenphp_dev target');
     assert.match(override, /^\s+-\s*['"]?\.\.\/:\/app['"]?\s*$/m, 'the repository is mounted at /app');
-    assert.match(override, /^\s+working_dir:\s*\/app\/demo\s*$/m, 'the working directory is /app/demo');
-    assert.match(override, /^\s+SERVER_ROOT:\s*['"]?\/app\/demo\/public['"]?\s*$/m, 'SERVER_ROOT is /app/demo/public');
+    assert.match(override, /^\s+working_dir:\s*\/app\/test-host\s*$/m, 'the working directory is /app/test-host');
+    assert.match(override, /^\s+SERVER_ROOT:\s*['"]?\/app\/test-host\/public['"]?\s*$/m, 'SERVER_ROOT is /app/test-host/public');
 });
 
 test('the release fallback builds and tests the same production image as the CI push', () => {
     const workflow = (file) => readFileSync(join(root, workflowsDir, file), 'utf8');
-    const command = (file, step) => stepIn(workflow(file), 'prod-image', step).run.replace(/uxor-demo-prod:(?:ci|release)/g, 'uxor-demo-prod:test');
+    const command = (file, step) => stepIn(workflow(file), 'prod-image', step).run.replace(/uxor-test-host-prod:(?:ci|release)/g, 'uxor-test-host-prod:test');
     for (const step of ['build', 'prod-image']) {
         assert.equal(command('release-checks.yml', step), command('ci.yml', step), `production ${step} contract`);
     }
 });
 
-// The demo's entries are named in three places: demo/Dockerfile.dockerignore re-includes them (`!demo/<entry>`), the
-// harness refuses any other entry at the top of demo/ (tools/tests/prod-image.sh), and the classifier runs the lane for
+// The demo's entries are named in three places: test-host/Dockerfile.dockerignore re-includes them (`!test-host/<entry>`), the
+// harness refuses any other entry at the top of test-host/ (tools/tests/prod-image.sh), and the classifier runs the lane for
 // them (tools/ci-changes.sh). An entry added to one and not the others fails here until it is in all three.
 test('the image admits, the harness expects and the lane runs for the same demo entries', () => {
-    const allowed = new Set(readFileSync(join(root, 'demo/Dockerfile.dockerignore'), 'utf8').split('\n')
-        .map((line) => /^!demo\/([^/\s]+)\/?$/.exec(line.trim())?.[1]).filter(Boolean));
-    const harnessLine = readFileSync(join(root, 'tools/tests/prod-image.sh'), 'utf8').split('\n').find((line) => line.includes('ls -A demo | grep -vxF'));
-    assert.ok(harnessLine, 'tools/tests/prod-image.sh lists the entries it expects at the top of demo/ (ls -A demo | grep -vxF -e …)');
+    const allowed = new Set(readFileSync(join(root, 'test-host/Dockerfile.dockerignore'), 'utf8').split('\n')
+        .map((line) => /^!test-host\/([^/\s]+)\/?$/.exec(line.trim())?.[1]).filter(Boolean));
+    const harnessLine = readFileSync(join(root, 'tools/tests/prod-image.sh'), 'utf8').split('\n').find((line) => line.includes('ls -A test-host | grep -vxF'));
+    assert.ok(harnessLine, 'tools/tests/prod-image.sh lists the entries it expects at the top of test-host/ (ls -A test-host | grep -vxF -e …)');
     const expected = new Set([...harnessLine.matchAll(/ -e ([^\s"]+)/g)].map((match) => match[1]));
-    assert.ok(allowed.size > 0, 'demo/Dockerfile.dockerignore re-includes demo entries (!demo/<entry>)');
-    assert.deepEqual([...expected].sort(), [...allowed].sort(), 'the harness expects exactly the entries demo/Dockerfile.dockerignore admits');
+    assert.ok(allowed.size > 0, 'test-host/Dockerfile.dockerignore re-includes demo entries (!test-host/<entry>)');
+    assert.deepEqual([...expected].sort(), [...allowed].sort(), 'the harness expects exactly the entries test-host/Dockerfile.dockerignore admits');
 
     // every admitted entry runs the lane: a file under each directory, and each file itself
-    const probe = (entry) => (isDirectory(entry) ? `demo/${entry}/a-new-file` : `demo/${entry}`);
+    const probe = (entry) => (isDirectory(entry) ? `test-host/${entry}/a-new-file` : `test-host/${entry}`);
     const missing = [...allowed].map(probe).filter((path) => !selected([path]).has('prod-image'));
     assert.deepEqual(missing, [], 'tools/ci-changes.sh does not run the production image for these admitted demo paths');
 
     // and the classifier names no demo entry for the lane that the image does not admit, but the build's own definition
     const definition = new Set(['Dockerfile', 'Dockerfile.dockerignore', 'compose.yaml', 'compose.override.yaml']);
     const named = new Set(readFileSync(join(root, 'tools/ci-changes.sh'), 'utf8').split('\n')
-        .filter((line) => /\bprod-image\b/.test(line) && /^\s*demo\//.test(line))
-        .flatMap((line) => [...line.split(')')[0].matchAll(/demo\/([^/|\s*]+)/g)].map((match) => match[1])));
+        .filter((line) => /\bprod-image\b/.test(line) && /^\s*test-host\//.test(line))
+        .flatMap((line) => [...line.split(')')[0].matchAll(/test-host\/([^/|\s*]+)/g)].map((match) => match[1])));
     const unadmitted = [...named].filter((entry) => !allowed.has(entry) && !definition.has(entry));
-    assert.deepEqual(unadmitted, [], 'tools/ci-changes.sh runs the production image for demo entries demo/Dockerfile.dockerignore does not admit');
+    assert.deepEqual(unadmitted, [], 'tools/ci-changes.sh runs the production image for demo entries test-host/Dockerfile.dockerignore does not admit');
 });
 
 function isDirectory(entry) {
     try {
-        return readdirSync(join(root, 'demo', entry)).length >= 0;
+        return readdirSync(join(root, 'test-host', entry)).length >= 0;
     } catch {
         return false;
     }
 }
 
-// A recipe's files are admitted by kind (demo/Dockerfile.dockerignore: `![a-z0-9]*/<kind>`), and the lane runs for each
+// A recipe's files are admitted by kind (test-host/Dockerfile.dockerignore: `![a-z0-9]*/<kind>`), and the lane runs for each
 // kind the image holds: a kind added to the allow-list fails here until the classifier runs the lane for it.
 test('the lane runs for every kind of recipe file the image admits', () => {
-    const kinds = readFileSync(join(root, 'demo/Dockerfile.dockerignore'), 'utf8').split('\n')
+    const kinds = readFileSync(join(root, 'test-host/Dockerfile.dockerignore'), 'utf8').split('\n')
         .map((line) => /^!\[a-z0-9\]\*\/([^/\s]+)\/?$/.exec(line.trim())?.[1]).filter(Boolean);
-    assert.ok(kinds.length > 0, 'demo/Dockerfile.dockerignore admits recipe files by kind (![a-z0-9]*/<kind>)');
+    assert.ok(kinds.length > 0, 'test-host/Dockerfile.dockerignore admits recipe files by kind (![a-z0-9]*/<kind>)');
     // in an existing recipe: a file of that name, or a file under that directory
     const probe = (kind) => (/\.[a-z]+$/.test(kind) ? `alert/${kind}` : `alert/${kind}/a-new-file`);
     const missing = kinds.map(probe).filter((path) => !selected([path]).has('prod-image'));
@@ -250,9 +250,9 @@ test('the lane runs for every kind of recipe file the image admits', () => {
 // The root files the image holds are named in the allow-list (`!<file>`): each runs the lane, so a
 // root file added to the image fails here until the classifier runs the lane for it.
 test('the lane runs for every root file the image admits', () => {
-    const files = readFileSync(join(root, 'demo/Dockerfile.dockerignore'), 'utf8').split('\n')
+    const files = readFileSync(join(root, 'test-host/Dockerfile.dockerignore'), 'utf8').split('\n')
         .map((line) => /^!([A-Za-z0-9][^/*\s]*)$/.exec(line.trim())?.[1]).filter(Boolean);
-    assert.ok(files.includes('manifest.json'), 'demo/Dockerfile.dockerignore admits the root files by name (!manifest.json, …)');
+    assert.ok(files.includes('manifest.json'), 'test-host/Dockerfile.dockerignore admits the root files by name (!manifest.json, …)');
     const missing = files.filter((path) => !selected([path]).has('prod-image'));
     assert.deepEqual(missing, [], 'tools/ci-changes.sh does not run the production image for these root files the image admits');
 });

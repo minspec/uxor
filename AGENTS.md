@@ -12,7 +12,7 @@ you are working on. UXor's contribution and publication policies do not govern a
 - [docs/TESTING.md](docs/TESTING.md), the testing patterns and how each suite is organised and run.
 - [.agents/skills/](.agents/skills/), short procedures for common tasks as plain files (mirror each skill
   in `.claude/skills/<name>` as a relative symlink).
-- [demo/AGENTS.md](demo/AGENTS.md), the local guidance for the Symfony test host.
+- [test-host/AGENTS.md](test-host/AGENTS.md), the local guidance for the Symfony test host.
 
 ## Scope and architecture
 
@@ -20,7 +20,7 @@ you are working on. UXor's contribution and publication policies do not govern a
   `xormania/php-xor`; see [Optional companion packages](INSTALL.md#optional-companion-packages)) live in their own
   repositories; this repository ships only the Toolkit kit, its static documentation website, and its test host.
 - The project documentation website lives in `website/`. It renders the kit guides from their release
-  sources. The Symfony host in `demo/` is the Toolkit's test host: it serves the Toolkit fixtures at `/lab`,
+  sources. The Symfony host in `test-host/` is the Toolkit's test host: it serves the Toolkit fixtures at `/lab`,
   `/forms`, and `/preview`, with the layout fixture under `/lab/layouts`. Pages publishes the static website and
   runtime export together. The public demo app is a separate project, linked from the kit's site.
 - UXor's requirements govern its design and compatibility. Preserve legal attribution in `NOTICE`.

@@ -1,5 +1,5 @@
 // Regression guard for tools/ci-changes.sh: non-runtime repository metadata, docs, and offline tools must not
-// silently fall through to the kit catch-all and launch the 8-shard Chromium browser job (`demo=true`).
+// silently fall through to the kit catch-all and launch the 8-shard Chromium browser job (`test-host=true`).
 // Run: node --test tools/tests/ci-changes-audit.test.mjs
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { REPO_ROOT as root } from '../lib/kit.mjs';
 
-const ALLOWED_DEMO_NON_RECIPE_PATHS = new Set([
+const ALLOWED_TEST_HOST_NON_RECIPE_PATHS = new Set([
     '.github/workflows/ci.yml',
     'kit.css',
     'kit.js',
@@ -27,18 +27,18 @@ const ALLOWED_DEMO_NON_RECIPE_PATHS = new Set([
     'tools/ci/run-provenance.mjs',
     'tools/ci/shard-plan.mjs',
     'tools/ci/wait-for-job.mjs',
-    'tools/demo-php',
+    'tools/test-host-php',
     'tools/playwright-image.json',
     'tools/playwright-image.mjs',
     'tools/prepare-tests.mjs',
-    'tools/sync-demo',
+    'tools/sync-test-host',
     'tools/tests/ci-changes.sh',
     'tools/tests/prod-image.sh',
-    'tools/tests/sync-demo.sh',
+    'tools/tests/sync-test-host.sh',
 ]);
 
-const ALLOWED_DEMO_PREFIXES = [
-    'demo/',
+const ALLOWED_TEST_HOST_PREFIXES = [
+    'test-host/',
     'tests/e2e/',
     'tools/kit/',
     'tools/tests/fixtures/sync-kit/',
@@ -46,14 +46,14 @@ const ALLOWED_DEMO_PREFIXES = [
 
 const RECIPE_CODE_RE = /^[a-z0-9-]+\/(?:templates|assets|src|config|tests)\/|^[a-z0-9-]+\/(?:manifest\.json|README\.md)$/;
 
-test('every tracked file outside runtime, recipes, and browser harnesses skips the demo browser shards unless allowlisted', () => {
+test('every tracked file outside runtime, recipes, and browser harnesses skips the test-host browser shards unless allowlisted', () => {
     const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
         .split('\0')
         .filter(Boolean);
 
     const candidates = tracked.filter((path) =>
-        !ALLOWED_DEMO_NON_RECIPE_PATHS.has(path)
-        && !ALLOWED_DEMO_PREFIXES.some((prefix) => path.startsWith(prefix))
+        !ALLOWED_TEST_HOST_NON_RECIPE_PATHS.has(path)
+        && !ALLOWED_TEST_HOST_PREFIXES.some((prefix) => path.startsWith(prefix))
         && !RECIPE_CODE_RE.test(path),
     );
 
@@ -63,14 +63,14 @@ test('every tracked file outside runtime, recipes, and browser harnesses skips t
         encoding: 'utf8',
     });
     const unexpected = [];
-    if (/^demo=true$/m.test(batchOut)) {
+    if (/^test-host=true$/m.test(batchOut)) {
         for (const path of candidates) {
             const out = execFileSync('bash', ['tools/ci-changes.sh'], {
                 cwd: root,
                 input: `${path}\n`,
                 encoding: 'utf8',
             });
-            if (/^demo=true$/m.test(out)) {
+            if (/^test-host=true$/m.test(out)) {
                 unexpected.push(path);
             }
         }
@@ -79,7 +79,7 @@ test('every tracked file outside runtime, recipes, and browser harnesses skips t
     assert.deepEqual(
         unexpected,
         [],
-        'Unexpected non-runtime paths select demo=true (8 Chromium browser shards) in tools/ci-changes.sh; ' +
+        'Unexpected non-runtime paths select test-host=true (8 Chromium browser shards) in tools/ci-changes.sh; ' +
             'classify them explicitly in tools/ci-changes.sh (or allowlist in tools/tests/ci-changes-audit.test.mjs if they truly affect browser tests): ' +
             unexpected.join(', '),
     );

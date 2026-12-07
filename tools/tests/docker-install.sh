@@ -46,10 +46,10 @@ git -C "$app" checkout --quiet "$template_commit"
 cd "$app"
 # FrankenPHP 1.13 (Mercure 1.0) refuses the template's Mercure configuration: the demo's Caddyfile and no
 # `demo` directive, as in docs/NOTES.md's Symfony Docker section
-cp "$root/demo/frankenphp/Caddyfile" frankenphp/Caddyfile
+cp "$root/test-host/frankenphp/Caddyfile" frankenphp/Caddyfile
 sed -i '/MERCURE_EXTRA_DIRECTIVES/d' compose.override.yaml
 # the demo's compose.yaml: the template's, with its ports published on loopback only
-cp "$root/demo/compose.yaml" compose.yaml
+cp "$root/test-host/compose.yaml" compose.yaml
 
 docker compose build --pull
 # the first start creates the Symfony project (the template's entrypoint)

@@ -3,13 +3,13 @@
 
 /*
  * The scope of the monthly job's PHP coverage and mutation testing (docs/TESTING.md, *Monthly job*): the recipes'
- * own src/ directories, which the demo's autoloader maps App\UXor\… to (demo/composer.json), so what the demo's
+ * own src/ directories, which the demo's autoloader maps App\UXor\… to (test-host/composer.json), so what the demo's
  * PHPUnit tests run is the recipes' code. The demo's own code, its gitignored copies of the recipes
- * (demo/src/UXor/) and the tests' fixtures are left out.
+ * (test-host/src/UXor/) and the tests' fixtures are left out.
  *
  * Writes, into <out dir>:
- * - phpunit.xml: demo/phpunit.dist.xml with absolute paths and its <source> replaced by the recipes' src/, so a
- *   coverage report covers exactly them (`bin/phpunit --configuration <out dir>/phpunit.xml` from demo/);
+ * - phpunit.xml: test-host/phpunit.dist.xml with absolute paths and its <source> replaced by the recipes' src/, so a
+ *   coverage report covers exactly them (`bin/phpunit --configuration <out dir>/phpunit.xml` from test-host/);
  * - infection.json5: Infection on the same directories, with that configuration, logs in <out dir>/infection/.
  *
  * Usage: php tools/monthly/php-scope.php [--timeout=<seconds per mutant>] <out dir>
@@ -23,7 +23,7 @@ if (null === $out) {
 }
 
 $root = dirname(__DIR__, 2);
-$demo = $root.'/demo';
+$demo = $root.'/test-host';
 if (!is_dir($out) && !mkdir($out, 0777, true) && !is_dir($out)) {
     fail(sprintf('cannot create "%s"', $out));
 }
@@ -45,7 +45,7 @@ $document = new DOMDocument();
 $document->preserveWhiteSpace = false;
 $document->formatOutput = true;
 if (!$document->load($demo.'/phpunit.dist.xml')) {
-    fail('cannot read demo/phpunit.dist.xml');
+    fail('cannot read test-host/phpunit.dist.xml');
 }
 $phpunit = $document->documentElement;
 $phpunit->setAttribute('bootstrap', $demo.'/'.$phpunit->getAttribute('bootstrap'));
@@ -57,7 +57,7 @@ foreach ($document->getElementsByTagName('testsuite') as $suite) {
         $directory->nodeValue = $demo.'/'.$directory->nodeValue;
     }
 }
-$source = $document->getElementsByTagName('source')->item(0) ?? fail('demo/phpunit.dist.xml has no <source>');
+$source = $document->getElementsByTagName('source')->item(0) ?? fail('test-host/phpunit.dist.xml has no <source>');
 foreach (['include', 'exclude'] as $name) {
     while ($node = $source->getElementsByTagName($name)->item(0)) {
         $source->removeChild($node);

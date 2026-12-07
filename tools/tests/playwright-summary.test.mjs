@@ -254,26 +254,26 @@ test('a report whose config is null is invalid, not a crash', () => {
 
 test('a failed setup step is named: tests not reached, not a report error', () => {
     const run = summarize(null, {
-        SETUP_STEPS: 'Build the demo image=success\nStart the demo=failure\nInstall Playwright=skipped',
+        SETUP_STEPS: 'Build the test host image=success\nStart the test host=failure\nInstall Playwright=skipped',
         TESTS_OUTCOME: 'skipped',
     });
     assert.equal(run.code, EXIT.notReached);
-    assert.match(run.summary, /tests not reached: setup failed at Start the demo/);
+    assert.match(run.summary, /tests not reached: setup failed at Start the test host/);
     assert.doesNotMatch(run.summary, /report/);
-    assert.match(annotations(run.stdout, 'error')[0] ?? '', /tests not reached: setup failed at Start the demo/);
+    assert.match(annotations(run.stdout, 'error')[0] ?? '', /tests not reached: setup failed at Start the test host/);
     assert.deepEqual(run.outputs, { status: 'not-reached' });
     assert.equal(run.attempts.status, 'not-reached');
-    assert.equal(run.attempts.reason, 'tests not reached: setup failed at Start the demo');
+    assert.equal(run.attempts.reason, 'tests not reached: setup failed at Start the test host');
 });
 
 test('a skipped Playwright step with no failed setup step is not reached either', () => {
-    const run = summarize(null, { SETUP_STEPS: 'Build the demo image=success', TESTS_OUTCOME: 'skipped' });
+    const run = summarize(null, { SETUP_STEPS: 'Build the test host image=success', TESTS_OUTCOME: 'skipped' });
     assert.equal(run.code, EXIT.notReached);
     assert.match(run.summary, /tests not reached: the Playwright step did not run/);
 });
 
 test('setup that passed leaves the report to decide', () => {
-    const run = summarize('clean.json', { SETUP_STEPS: 'Build the demo image=success\nStart the demo=success', TESTS_OUTCOME: 'success' });
+    const run = summarize('clean.json', { SETUP_STEPS: 'Build the test host image=success\nStart the test host=success', TESTS_OUTCOME: 'success' });
     assert.equal(run.code, EXIT.valid, run.stderr);
     assert.equal(run.outputs.status, 'valid');
 });

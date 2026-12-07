@@ -46,7 +46,7 @@ const fails = {
     'the old raw base': ['FOR-AGENTS.md', 'https://raw.githubusercontent.com/acme/old-kit/main/FOR-AGENTS.md'],
     'a repository name in another case': ['README.md', 'https://github.com/acme/Kit'],
     'the old owner': ['README.md', 'https://github.com/old-owner/kit/blob/main/SECURITY.md'],
-    'a template': ['demo/templates/base.html.twig', "{% set repository = 'https://github.com/acme/old-kit' %}"],
+    'a template': ['test-host/templates/base.html.twig', "{% set repository = 'https://github.com/acme/old-kit' %}"],
     'a workflow': ['.github/workflows/ci.yml', 'run: echo https://github.com/acme/old-kit'],
 };
 
@@ -95,7 +95,7 @@ test("reads CHANGELOG.md's released sections as history, and checks its link ref
 test('skips dependencies and build output', () => {
     const { status, output } = run({
         'node_modules/x/README.md': 'https://github.com/acme/old-kit',
-        'demo/vendor/x/README.md': 'https://github.com/acme/old-kit',
+        'test-host/vendor/x/README.md': 'https://github.com/acme/old-kit',
         'README.md': 'https://github.com/acme/kit',
     });
     assert.equal(status, 0, output);

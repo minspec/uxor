@@ -7,7 +7,7 @@ export const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
 /** Top-level directories skipped when scanning repository-wide documentation or assets. */
 export const DEFAULT_IGNORED_DIRS = [
-    'demo',
+    'test-host',
     'node_modules',
     'vendor',
     'test-results',
@@ -63,7 +63,7 @@ export function walkFiles(root, dir = '', predicate = () => true, options = {}) 
     return walk(dir).sort();
 }
 
-/** All repository Markdown files outside demo/build/vendor directories (keeping `.github/`). */
+/** All repository Markdown files outside test-host/build/vendor directories (keeping `.github/`). */
 export function listMarkdownFiles(root = REPO_ROOT) {
     return walkFiles(root, '', (path) => path.endsWith('.md'), {
         skipDirs: DEFAULT_IGNORED_DIRS,
