@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>Own your Symfony UI.</strong><br>
-  64 production-tested Twig components, layouts, forms, and Stimulus controllers built for Tailwind CSS v4, Turbo, Live Components, and strict CSP.
+  65 production-tested Twig components, layouts, forms, and Stimulus controllers built for Tailwind CSS v4, Turbo, Live Components, and strict CSP.
 </p>
 
 <p align="center">
@@ -33,7 +33,7 @@
 
 ---
 
-## What's inside (64 recipes)
+## What's inside (65 recipes)
 
 Install only the recipes your application needs — dependencies are pulled automatically.
 
@@ -44,7 +44,7 @@ Install only the recipes your application needs — dependencies are pulled auto
 | **App, Data &amp; Navigation** | 21 | [`data-table`](data-table/README.md) (Turbo Frame), [`data-table-live`](data-table-live/README.md) (Live Component), [`calendar`](calendar/README.md), [`date-picker`](date-picker/README.md), [`chart`](chart/README.md) (UX Chart.js), [`drawer`](drawer/README.md), [`navbar`](navbar/README.md), [`nav-menu`](nav-menu/README.md), [`sidebar`](sidebar/README.md), [`side-nav`](side-nav/README.md), [`section-nav`](section-nav/README.md), [`mobile-nav`](mobile-nav/README.md), [`popover`](popover/README.md), [`tooltip`](tooltip/README.md), [`toast`](toast/README.md), [`stat-card`](stat-card/README.md), [`page-header`](page-header/README.md), [`empty-state`](empty-state/README.md), [`breadcrumb`](breadcrumb/README.md), [`progress`](progress/README.md), [`oauth-provider-button`](oauth-provider-button/README.md) |
 | **Forms &amp; Rich Input** | 6 | [`form-theme`](form-theme/README.md), [`form-field`](form-field/README.md), [`autocomplete`](autocomplete/README.md) (Tom Select), [`dropzone`](dropzone/README.md), [`editor`](editor/README.md) (Tiptap + Symfony HTML Sanitizer), [`markdown-editor`](markdown-editor/README.md) |
 | **Auth, Layouts &amp; Blocks** | 10 | [`oauth`](oauth/README.md), [`layouts`](layouts/README.md) (`app`, `auth`, `settings`, `error`, `blank`), [`dashboard-home`](dashboard-home/README.md), [`login`](login/README.md), [`social-login`](social-login/README.md), [`signup`](signup/README.md), [`forgot-password`](forgot-password/README.md), [`settings-profile`](settings-profile/README.md), [`connected-accounts`](connected-accounts/README.md), [`not-found`](not-found/README.md) |
-| **Shared JS Modules** | 3 | [`floating`](floating/README.md), [`navigation`](navigation/README.md), [`turbo`](turbo/README.md) |
+| **Shared Code** | 4 | [`attributes`](attributes/README.md) (`|uxor_safe_attributes`, `|uxor_safe_url`), [`floating`](floating/README.md), [`navigation`](navigation/README.md), [`turbo`](turbo/README.md) |
 
 Browse the full catalog in [RECIPES.md](https://github.com/xormania/uxor/blob/0.3.8/docs/RECIPES.md) or try every component in light and dark mode in the [live recipe gallery](https://xormania.github.io/uxor/#recipes).
 
@@ -100,7 +100,7 @@ See [INSTALL.md](INSTALL.md#requirements) for full version constraints and setup
 | --- | --- |
 | Explore live components &amp; pages | [UXor Site &amp; Gallery](https://xormania.github.io/uxor/) · [Live Demo App](https://xormania.github.io/uxor-demo-app/) |
 | Install recipes with UX Toolkit | [Toolkit Setup](INSTALL.md) · [Using &amp; Updating Recipes](https://github.com/xormania/uxor/blob/0.3.8/docs/GUIDE.md) |
-| Browse all 64 recipes | [Recipe Directory](https://github.com/xormania/uxor/blob/0.3.8/docs/RECIPES.md) |
+| Browse all 65 recipes | [Recipe Directory](https://github.com/xormania/uxor/blob/0.3.8/docs/RECIPES.md) |
 | Work with coding agents &amp; test an app | [For Agents](https://github.com/xormania/uxor/blob/0.3.8/FOR-AGENTS.md) · [Application Testing](https://github.com/xormania/uxor/blob/0.3.8/docs/APPLICATION-TESTING.md) · [Optional Project Snippet](https://github.com/xormania/uxor/blob/0.3.8/docs/PROJECT-AGENTS-SNIPPET.md) |
 | Contribute to UXor | [Contributor Guide](https://github.com/xormania/uxor/blob/0.3.8/CONTRIBUTING.md) · [Changelog](https://github.com/xormania/uxor/blob/0.3.8/CHANGELOG.md) · [Security Policy](https://github.com/xormania/uxor/blob/0.3.8/SECURITY.md) |
 
