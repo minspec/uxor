@@ -41,7 +41,8 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 - Eliminated duplicated stylesheets, inline template sanitizers, filesystem walkers, and hand-maintained companion
   metadata: root `kit.css` now imports `theme/assets/styles/uxor.css` directly; shared Markdown and kit discovery
   helpers live in `tools/lib/markdown.mjs` and `tools/lib/kit.mjs`; and `tools/companions.json` is the single source of
-  truth driving `tools/check-companions.mjs` and the companion sections of `INSTALL.md` and `SECURITY.md`.
+  truth driving `tools/check-companions.mjs`, the companion sections of `INSTALL.md`, `SECURITY.md`, and `llms.txt`,
+  and the published website's homepage companion cards, `llms.txt`, and `recipes.json`.
 - Removed remaining Flowbite placeholder URLs, documentation references, lint rules, and internal development plan
   documents (`docs/PLAN-*.md`, `docs/ROADMAP.md`), while preserving legal attribution in `NOTICE`.
 - Split the Composer companion package (`xormania/uxor`) and generic Symfony developer tooling (`xormania/php-xor`)

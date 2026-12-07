@@ -194,6 +194,9 @@ export function companionDocsPolicyProblems(docsByPath) {
         } else {
             const sourceUrls = extractMarkdownTargets(installRow.sourceCell).urls;
             const securityUrls = extractMarkdownTargets(installRow.securityCell).urls;
+            if (entry.docsUrl && !sourceUrls.has(entry.docsUrl)) {
+                problems.push(`INSTALL.md row for ${entry.packageName} missing documentation site: ${entry.docsUrl}`);
+            }
             if (!sourceUrls.has(entry.sourceUrl)) {
                 problems.push(`INSTALL.md row for ${entry.packageName} missing canonical source: ${entry.sourceUrl}`);
             }

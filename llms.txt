@@ -114,6 +114,13 @@ The links below point at release `0.3.8`, the version this file was written for:
 - [connected-accounts](https://raw.githubusercontent.com/xormania/uxor/0.3.8/connected-accounts/README.md): Connected provider identities with distinct CSRF-protected POST connection and disconnection forms, and explanations for unavailable actions.
 - [not-found](https://raw.githubusercontent.com/xormania/uxor/0.3.8/not-found/README.md): The content of a 404 (or any error) page: status, title, explanation and a way back.
 
+## Optional companion packages
+
+Independent `require-dev` Composer packages with their own repositories, release schedules, and security boundaries (see [Optional companion packages](https://raw.githubusercontent.com/xormania/uxor/0.3.8/INSTALL.md#optional-companion-packages)):
+
+- **UXor Companion** (`xormania/uxor`, Composer `library`): Dev-only Composer library bundling offline UXor recipe search, release-pinned documentation references, static component wiring checks, and Symfony AI Mate tools and skills — with zero runtime lock-in. [Docs](https://xormania.github.io/uxor-companion/) · [llms.txt](https://xormania.github.io/uxor-companion/llms.txt) · [llms-full.txt](https://xormania.github.io/uxor-companion/llms-full.txt) · [GitHub](https://github.com/xormania/uxor-companion) · [Packagist](https://packagist.org/packages/xormania/uxor)
+- **php-xor** (`xormania/php-xor`, Composer `composer-plugin`): Independent dev-only Symfony Composer plugin providing Mago static analysis, Serena PHP LSP/MCP navigation, headless browser diagnostics with Symfony profiler correlation, and Mate workflows. [Docs](https://xormania.github.io/php-xor/) · [llms.txt](https://xormania.github.io/php-xor/llms.txt) · [llms-full.txt](https://xormania.github.io/php-xor/llms-full.txt) · [GitHub](https://github.com/xormania/php-xor) · [Packagist](https://packagist.org/packages/xormania/php-xor)
+
 ## Optional
 
 - [Security](https://raw.githubusercontent.com/xormania/uxor/0.3.8/SECURITY.md): reporting a vulnerability

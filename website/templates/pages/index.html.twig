@@ -43,7 +43,9 @@
         <section aria-labelledby="demo-heading">
             <h2 id="demo-heading">See the recipes together</h2>
             <p>The <a href="{{ demo_site }}">demo app</a> is a small application built with UXor, with its own site: its dashboard and account pages show how the recipes fit together.</p>
-            <p>Want offline recipe search, Mate tools, or Mago/Serena browser diagnostics? Pair the kit with the optional <a href="https://xormania.github.io/uxor-companion/">UXor Companion</a> and <a href="https://xormania.github.io/php-xor/">php-xor</a> packages.</p>
+            {% if companions is defined and companions|length > 0 %}
+                <p>Want offline recipe search, Mate tools, or Mago/Serena browser diagnostics? Pair the kit with the optional <a href="#companions">companion Composer packages</a>.</p>
+            {% endif %}
         </section>
     </div>
 
@@ -65,6 +67,45 @@
             {% endfor %}
         </div>
     </section>
+
+    {% if companions is defined and companions|length > 0 %}
+        <section id="companions" class="section" aria-labelledby="companions-heading">
+            <h2 id="companions-heading">Optional companion packages</h2>
+            <p>UXor recipes are copied straight into your application with zero runtime dependency. When you want offline recipe search, coding-agent workflows, or Symfony static analysis and browser diagnostics during development, pair the kit with these independent <code>require-dev</code> Composer packages. Review tested compatibility, provenance, and security boundaries in <a href="{{ path('app_guide', {name: 'install'}) }}#optional-companion-packages">Optional companion packages</a>.</p>
+            <ul class="cards companion-cards">
+                {% for companion in companions %}
+                    <li class="card companion-card">
+                        <div class="companion-header">
+                            <h3>
+                                {% if companion.docsUrl %}
+                                    <a href="{{ companion.docsUrl }}">{{ companion.title }}</a>
+                                {% else %}
+                                    <a href="{{ companion.sourceUrl }}">{{ companion.title }}</a>
+                                {% endif %}
+                            </h3>
+                            <span class="badge"><code>{{ companion.packageName }}</code> · {{ companion.composerType }}</span>
+                        </div>
+                        <p>{{ companion.role }}</p>
+                        {% if companion.boundaries|length > 0 %}
+                            <ul class="companion-boundaries">
+                                {% for boundary in companion.boundaries %}
+                                    <li>{{ boundary|inline_markdown(false) }}</li>
+                                {% endfor %}
+                            </ul>
+                        {% endif %}
+                        <p class="companion-links">
+                            {% if companion.docsUrl %}<a href="{{ companion.docsUrl }}">Docs</a>{% endif %}
+                            {% for link in companion.links %}
+                                <a href="{{ link.url }}">{{ link.label }}</a>
+                            {% endfor %}
+                            <a href="{{ companion.sourceUrl }}">GitHub</a>
+                            <a href="{{ companion.packagistUrl }}">Packagist</a>
+                        </p>
+                    </li>
+                {% endfor %}
+            </ul>
+        </section>
+    {% endif %}
 
     <section id="recipes" class="section" aria-labelledby="recipes-heading">
         <h2 id="recipes-heading">Recipes <span data-testid="recipe-count">({{ recipes|length }})</span></h2>
