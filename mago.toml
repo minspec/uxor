@@ -9,18 +9,18 @@ paths = [
     "editor/src",
     "markdown-editor/src",
     "oauth/src",
-    "demo/bin/console",
-    "demo/config",
-    "demo/importmap.php",
-    "demo/mate/config.php",
-    "demo/public/index.php",
-    "demo/src",
-    "demo/tests",
+    "test-host/bin/console",
+    "test-host/config",
+    "test-host/importmap.php",
+    "test-host/mate/config.php",
+    "test-host/public/index.php",
+    "test-host/src",
+    "test-host/tests",
 ]
-includes = ["demo/vendor"]
+includes = ["test-host/vendor"]
 excludes = [
-    "demo/config/reference.php",
-    "demo/config/secrets/**",
-    "demo/src/UXor/**",
-    "demo/vendor/composer/**",
+    "test-host/config/reference.php",
+    "test-host/config/secrets/**",
+    "test-host/src/UXor/**",
+    "test-host/vendor/composer/**",
 ]

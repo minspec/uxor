@@ -45,7 +45,7 @@ final class RecipeDocs
     {
         // the renderer's own default, without the popover extension: the API tables print the descriptions
         // (website/templates/toolkit/doc/_api_reference.md.twig)
-        // the headings' ids are their slugs, as the gallery's example anchors were (`/r/badge#large-badges`)
+        // the headings' ids are their slugs, as the website's example anchors were (`/r/badge#large-badges`)
         $environment = new Environment(['heading_permalink' => ['insert' => 'none', 'apply_id_to_heading' => true, 'id_prefix' => '', 'fragment_prefix' => '']]);
         $environment->addExtension(new CommonMarkCoreExtension());
         $environment->addExtension(new TableExtension());
@@ -66,8 +66,8 @@ final class RecipeDocs
     }
 
     /**
-     * A README links other files by their path in the repository (`../spinner/README.md#usage`), which the gallery
-     * does not serve: a recipe's README becomes its gallery page (the fragment kept: the headings' ids are their slugs,
+     * A README links other files by their path in the repository (`../spinner/README.md#usage`), which the website
+     * does not serve: a recipe's README becomes its website page (the fragment kept: the headings' ids are their slugs,
      * as GitHub's), or null for any other file.
      */
     public function recipePageUrl(string $path): ?string

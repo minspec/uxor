@@ -88,7 +88,7 @@ final class GuidePageTest extends WebsiteTestCase
         self::assertStringContainsString('uxor:<version>', self::page('install.md', null, 'dev'));
     }
 
-    public function testTheGuidesLinksReachTheGallerysPagesOrGitHub(): void
+    public function testTheGuidesLinksReachTheWebsitesPagesOrGitHub(): void
     {
         $guide = self::page('guide/index.html');
         self::assertStringContainsString('href="/uxor/install/"', $guide);

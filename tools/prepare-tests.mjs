@@ -11,7 +11,7 @@
  * - The Toolkit fixtures' Tailwind CSS. The build records a SHA-256 of its source paths and
  *   contents next to its output, so only a change to them rebuilds it and no screenshot is taken
  *   against stale CSS, whoever runs the tests, and nothing is rebuilt when nothing changed. The record is read and
- *   written by PHP_BINARY's PHP: in the Docker demo, demo/var/ lives in the container.
+ *   written by PHP_BINARY's PHP: in the Docker test host, test-host/var/ lives in the container.
  *
  * Each step holds a lock (a populated directory in tests/.prepare/, gitignored) while it runs, so a second process
  * waits for the first and then finds nothing to do. A local lock whose process is gone is taken over.
@@ -32,23 +32,23 @@ const LOCK_TIMEOUT_MS = 10 * 60_000;
 const CSS_ENTRYPOINTS = {
     'toolkit-fixtures': {
         sources: [
-            'demo/templates/base.html.twig', 'demo/templates/preview.html.twig', 'demo/templates/_toolkit_stylesheets.html.twig',
-            'demo/templates/forms', 'demo/templates/lab', 'demo/templates/oauth',
-            'demo/src/Demo', 'demo/src/Kit', 'demo/src/OAuth',
-            'demo/src/Controller/FormsController.php', 'demo/src/Controller/LabController.php',
-            'demo/src/Controller/OAuthDemoController.php', 'demo/src/Controller/PreviewController.php',
+            'test-host/templates/base.html.twig', 'test-host/templates/preview.html.twig', 'test-host/templates/_toolkit_stylesheets.html.twig',
+            'test-host/templates/forms', 'test-host/templates/lab', 'test-host/templates/oauth',
+            'test-host/src/DataTable', 'test-host/src/Kit', 'test-host/src/OAuth',
+            'test-host/src/Controller/FormsController.php', 'test-host/src/Controller/LabController.php',
+            'test-host/src/Controller/OAuthDemoController.php', 'test-host/src/Controller/PreviewController.php',
         ],
         readsExamples: true,
     },
 };
 const COPIED_RECIPE_INPUTS = [
-    'demo/templates/components', 'demo/templates/form', 'demo/templates/layouts', 'demo/src/UXor',
-    'demo/assets/controllers', 'demo/assets/lib',
+    'test-host/templates/components', 'test-host/templates/form', 'test-host/templates/layouts', 'test-host/src/UXor',
+    'test-host/assets/controllers', 'test-host/assets/lib',
 ];
 const INSTALLED_CSS_INPUTS = [
-    'demo/vendor/symfony/ux-live-component/assets/dist/live.min.css',
-    'demo/vendor/symfony/twig-bridge/Resources/views/Form/tailwind_2_layout.html.twig',
-    'demo/vendor/symfony/twig-bridge/Resources/views/Form/form_div_layout.html.twig',
+    'test-host/vendor/symfony/ux-live-component/assets/dist/live.min.css',
+    'test-host/vendor/symfony/twig-bridge/Resources/views/Form/tailwind_2_layout.html.twig',
+    'test-host/vendor/symfony/twig-bridge/Resources/views/Form/form_div_layout.html.twig',
 ];
 
 /** The generated copy of each recipe spec: { '<recipe>.<name>.spec.ts': content }. */
@@ -99,18 +99,18 @@ export function syncRecipeSpecs(root = repository) {
     });
 }
 
-/** Hash the entrypoint's CSS inputs, including local edits and copies written by tools/sync-demo. */
+/** Hash the entrypoint's CSS inputs, including local edits and copies written by tools/sync-test-host. */
 export function cssSourcesDigest(entrypoint, root = repository) {
     const { sources, readsExamples } = CSS_ENTRYPOINTS[entrypoint];
     const controls = ['.gitignore', '.gitattributes', '.ignore'];
     const paths = [
-        ...controls, 'kit.css', 'tools/sync-demo', 'tools/prepare-tests.mjs',
-        'demo/composer.json', 'demo/composer.lock', 'demo/importmap.php', 'demo/symfony.lock',
-        'demo/config/packages/symfonycasts_tailwind.yaml', 'demo/templates/shared', 'demo/src/Form',
-        'demo/assets/styles/shared.css', 'demo/assets/styles/xor.css', `demo/assets/styles/${entrypoint}.css`,
+        ...controls, 'kit.css', 'tools/sync-test-host', 'tools/prepare-tests.mjs',
+        'test-host/composer.json', 'test-host/composer.lock', 'test-host/importmap.php', 'test-host/symfony.lock',
+        'test-host/config/packages/symfonycasts_tailwind.yaml', 'test-host/templates/shared', 'test-host/src/Form',
+        'test-host/assets/styles/shared.css', 'test-host/assets/styles/xor.css', `test-host/assets/styles/${entrypoint}.css`,
         ...COPIED_RECIPE_INPUTS, ...sources,
     ];
-    const uiDirectories = ['demo', 'demo/templates', 'demo/assets', 'demo/assets/styles', 'demo/src', 'demo/src/Controller'];
+    const uiDirectories = ['test-host', 'test-host/templates', 'test-host/assets', 'test-host/assets/styles', 'test-host/src', 'test-host/src/Controller'];
     for (const dir of uiDirectories) {
         for (const control of controls) paths.push(`${dir}/${control}`);
     }
@@ -134,7 +134,7 @@ export function cssSourcesDigest(entrypoint, root = repository) {
         ...listFiles(['--others', '--ignored'], COPIED_RECIPE_INPUTS),
         ...INSTALLED_CSS_INPUTS,
     ]);
-    files.delete('demo/README.md');
+    files.delete('test-host/README.md');
     const digest = createHash('sha256');
     for (const file of [...files].sort()) {
         const path = join(root, file);
@@ -146,8 +146,8 @@ export function cssSourcesDigest(entrypoint, root = repository) {
 
 /** Builds the stale Tailwind entrypoints. Returns true when at least one was rebuilt. */
 export function buildCssIfStale(root = repository) {
-    const binary = process.env.PHP_BINARY ?? (process.env.DEMO_URL ? join(root, 'tools/demo-php') : 'php');
-    const php = (args, stdio = 'pipe') => execFileSync(binary, args, { cwd: join(root, 'demo'), encoding: 'utf8', stdio });
+    const binary = process.env.PHP_BINARY ?? (process.env.TEST_HOST_URL ? join(root, 'tools/test-host-php') : 'php');
+    const php = (args, stdio = 'pipe') => execFileSync(binary, args, { cwd: join(root, 'test-host'), encoding: 'utf8', stdio });
     return withLock(root, 'css', () => {
         let built = false;
         for (const entrypoint of Object.keys(CSS_ENTRYPOINTS)) {

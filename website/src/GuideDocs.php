@@ -15,10 +15,10 @@ use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 /**
- * The consumer guides the gallery publishes from the repository's own files, as HTML and portable Markdown.
+ * The consumer guides the website publishes from the repository's own files, as HTML and portable Markdown.
  *
- * Their links name files in the repository: a recipe's README becomes its gallery page (r/<recipe>.md in Markdown),
- * the other guide its page, the recipe list the gallery's own, any other file its page on GitHub at the ref the copy
+ * Their links name files in the repository: a recipe's README becomes its website page (r/<recipe>.md in Markdown),
+ * the other guide its page, the recipe list the website's own, any other file its page on GitHub at the ref the copy
  * installs. On a copy of a release, the install commands' `:<version>` names it.
  */
 final class GuideDocs

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Fails when the repository's markdown teaches what the kit exists to prevent. In every code block of every
-// markdown file (outside demo/), and in the prose outside inline code, it looks for:
+// markdown file (outside test-host/), and in the prose outside inline code, it looks for:
 //
 // - palette colors: a color utility (`bg-`, `text-`, `border-`, `ring-`, `fill-`…) naming a color of Tailwind's
 //   palette (tailwindcss/theme.css, as tools/contrast/check.mjs reads it) that is not one of the theme's roles

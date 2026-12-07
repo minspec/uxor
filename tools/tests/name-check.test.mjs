@@ -30,7 +30,7 @@ const passes = {
     'the homepage and its paths': 'See <https://github.com/acme/kit> and [SECURITY.md](https://github.com/acme/kit/blob/main/SECURITY.md).',
     'an install command with a version': '`php bin/console ux:install button --kit=https://github.com/acme/kit:0.2.0`',
     'the owner in another case': 'https://github.com/ACME/kit/issues',
-    'the gallery': 'Gallery: <https://acme.github.io/kit/>.',
+    'the website': 'Website: <https://acme.github.io/kit/>.',
     'a raw file': 'https://raw.githubusercontent.com/acme/kit/dev/FOR-AGENTS.md',
     'a clone URL': 'git clone https://github.com/acme/kit.git',
     'another project': 'Built on https://github.com/example/other-kit and https://github.com/symfony/ux.',
@@ -42,11 +42,11 @@ const passes = {
 
 const fails = {
     'the old repository': ['README.md', 'php bin/console ux:install button --kit=https://github.com/acme/old-kit'],
-    'the old gallery': ['docs/guide.md', 'Gallery: <https://acme.github.io/old-kit/>.'],
+    'the old website': ['docs/guide.md', 'Website: <https://acme.github.io/old-kit/>.'],
     'the old raw base': ['FOR-AGENTS.md', 'https://raw.githubusercontent.com/acme/old-kit/main/FOR-AGENTS.md'],
     'a repository name in another case': ['README.md', 'https://github.com/acme/Kit'],
     'the old owner': ['README.md', 'https://github.com/old-owner/kit/blob/main/SECURITY.md'],
-    'a template': ['demo/templates/base.html.twig', "{% set repository = 'https://github.com/acme/old-kit' %}"],
+    'a template': ['test-host/templates/base.html.twig', "{% set repository = 'https://github.com/acme/old-kit' %}"],
     'a workflow': ['.github/workflows/ci.yml', 'run: echo https://github.com/acme/old-kit'],
 };
 
@@ -95,7 +95,7 @@ test("reads CHANGELOG.md's released sections as history, and checks its link ref
 test('skips dependencies and build output', () => {
     const { status, output } = run({
         'node_modules/x/README.md': 'https://github.com/acme/old-kit',
-        'demo/vendor/x/README.md': 'https://github.com/acme/old-kit',
+        'test-host/vendor/x/README.md': 'https://github.com/acme/old-kit',
         'README.md': 'https://github.com/acme/kit',
     });
     assert.equal(status, 0, output);

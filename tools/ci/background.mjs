@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
  * A command started in the background of a CI job, so it runs beside the steps that come after it, and waited for in
- * the step that needs its result. The browser jobs pull the Playwright image this way while the demo builds and starts.
+ * the step that needs its result. The browser jobs pull the Playwright image this way while the test host builds and starts.
  *
  *   node tools/ci/background.mjs start <name> -- <command> [args…]
  *       starts the command, detached, and returns at once; its output goes to $RUNNER_TEMP/background/<name>/log

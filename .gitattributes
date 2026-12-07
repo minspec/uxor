@@ -2,7 +2,7 @@
 # (archive/<version>.zip). Keep shipped kit files; exclude contributor
 # configuration, test host, website, tests, tools and build output.
 /.github export-ignore
-/demo export-ignore
+/test-host export-ignore
 /website export-ignore
 /docs export-ignore
 /tests export-ignore

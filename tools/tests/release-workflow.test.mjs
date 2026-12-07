@@ -1,7 +1,7 @@
 // .github/workflows/release.yml's check and release jobs, run step by step on a scratch repository whose main merges
 // release pull requests from dev, with `gh`, `git push` and tools/tests/docker-install.sh stubbed: which versions get an
 // install check (the check job, read-only), a tag and a Release (the release job, which runs no install), in which
-// order, which one stays "Latest", and whether the jobs end green so that the gallery (`pages`, needs: release) is
+// order, which one stays "Latest", and whether the jobs end green so that the website (`pages`, needs: release) is
 // published. Each job gets a runner of its own (its own RUNNER_TEMP); the release job reads only the check job's outputs. Each run step runs as GitHub runs it: bash --noprofile --norc -eo
 // pipefail. Our workflow's layout only (a mapping per step, `run: |` blocks), not YAML at large.
 // Run: node --test tools/tests/*.test.mjs
@@ -228,7 +228,7 @@ function runJob(fx, env = {}, between = () => {}) {
 const creates = (calls) => calls.filter((c) => c.startsWith('gh release create '));
 const installs = (calls) => calls.filter((c) => c.startsWith('docker-install '));
 
-test('0.2.0 merged, 0.1.0 tagged without a Release: the install check, the tag and "Latest" are 0.2.0\'s; 0.1.0 is published from its notes, not Latest; the gallery follows', () => {
+test('0.2.0 merged, 0.1.0 tagged without a Release: the install check, the tag and "Latest" are 0.2.0\'s; 0.1.0 is published from its notes, not Latest; the website follows', () => {
     const fx = fixture();
     try {
         g(fx.repo, 'tag', '-a', '0.1.0', fx.rel1, '-m', 'UXor 0.1.0');
@@ -251,7 +251,7 @@ test('0.2.0 merged, 0.1.0 tagged without a Release: the install check, the tag a
     }
 });
 
-test("an older version's Release that cannot be published warns, and neither 0.2.0 nor the gallery waits on it", () => {
+test("an older version's Release that cannot be published warns, and neither 0.2.0 nor the website waits on it", () => {
     const fx = fixture();
     try {
         g(fx.repo, 'tag', '-a', '0.1.0', fx.rel1, '-m', 'UXor 0.1.0');
@@ -280,7 +280,7 @@ test("an older version without a tag gets no install check and no tag: a warning
     }
 });
 
-test('the new version fails its install check: no tag, no Release, the job fails and the gallery waits', () => {
+test('the new version fails its install check: no tag, no Release, the job fails and the website waits', () => {
     const fx = fixture();
     try {
         g(fx.repo, 'tag', '-a', '0.1.0', fx.rel1, '-m', 'UXor 0.1.0');
@@ -315,7 +315,7 @@ test('a re-run after the tag was pushed and before the Release: 0.2.0 is publish
     }
 });
 
-test('every version released: nothing runs, and no gallery', () => {
+test('every version released: nothing runs, and no website', () => {
     const fx = fixture();
     try {
         const job = runJob(fx, { GH_RELEASED: '0.1.0 0.2.0' });
@@ -363,7 +363,7 @@ test('the release job runs no install check and keeps no git credentials; the ch
     }
 });
 
-test('a release published by an overlapping run while this one waited: no second create, the job and the gallery go on', () => {
+test('a release published by an overlapping run while this one waited: no second create, the job and the website go on', () => {
     const fx = fixture();
     try {
         g(fx.repo, 'tag', '-a', '0.1.0', fx.rel1, '-m', 'UXor 0.1.0');

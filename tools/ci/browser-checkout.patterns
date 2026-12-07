@@ -1,5 +1,5 @@
 # Non-cone Git sparse-checkout rules shared by the browser runner and its evidence.
-# Keep unrecognised paths. The demo uses recipe READMEs for interactive previews.
+# Keep unrecognised paths. The test host uses recipe READMEs for interactive previews.
 /*
 !/website/
 !/INSTALL.md
@@ -32,8 +32,8 @@
 !/tools/tests/*
 /tools/tests/.gitattributes
 /tools/tests/ci-changes.sh
-/tools/tests/sync-demo.sh
+/tools/tests/sync-test-host.sh
 /tools/tests/fixtures/
 !/tools/tests/fixtures/*
 /tools/tests/fixtures/.gitattributes
-/tools/tests/fixtures/sync-kit/
+/tools/tests/fixtures/sync-test-host/

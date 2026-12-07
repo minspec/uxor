@@ -17,7 +17,7 @@ final class RecipeDocsTest extends WebsiteTestCase
             self::assertStringContainsString('>'.htmlspecialchars($heading, \ENT_QUOTES).'</h', $html, $heading);
         }
 
-        // each example is the gallery's preview page, in both themes
+        // each example is the website's preview page, in both themes
         $examples = self::kit()->getExamples($recipe);
         self::assertCount(\count($examples), $previews = array_filter($examples, fn (array $example): bool => true === ($example['options']['preview'] ?? null)));
         self::assertSame(\count($previews), substr_count($html, 'data-testid="example"'));

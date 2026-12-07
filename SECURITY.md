@@ -17,7 +17,7 @@ Name the affected recipe, the UXor version, the relevant input and the observed 
 or server behavior. Include a minimal reproduction when possible; omit credentials and private application data.
 
 Symfony UX Toolkit copies the files listed in each selected recipe's manifest into the application.
-The kit archive also contains `kit.css` and `kit.js` for previews. The test host in `demo/`,
+The kit archive also contains `kit.css` and `kit.js` for previews. The test host in `test-host/`,
 repository tests and maintainer tooling are development infrastructure and are not shipped in the kit archive.
 Report repository or release-workflow vulnerabilities through the same private channel.
 

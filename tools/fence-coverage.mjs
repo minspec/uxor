@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Every README example has a gallery page, and every recipe has one: a set difference between the sources and the
+// Every README example has a website page, and every recipe has one: a set difference between the sources and the
 // static site, without a browser.
 //
 // The sources: each directory holding a manifest.json is a recipe; each block of its README.md opening at the start
@@ -73,12 +73,12 @@ for (const recipe of recipes) {
             options = null;
         }
         if (options === null || typeof options !== 'object') {
-            continue; // reported below, as a block the demo skips
+            continue; // reported below, as a block the test host skips
         }
         read.add(lineOf(doc, match.index));
         const { id: base, error, heading } = baseId(doc.slice(0, match.index));
         if (error) {
-            problems.push(`${path}:${lineOf(doc, match.index)}: can't derive the example id of heading "${heading}" the way the demo does (${error} needs ICU's transliteration): keep example headings in Latin script.`);
+            problems.push(`${path}:${lineOf(doc, match.index)}: can't derive the example id of heading "${heading}" the way the test host does (${error} needs ICU's transliteration): keep example headings in Latin script.`);
             continue;
         }
         let id = base;
@@ -96,7 +96,7 @@ for (const recipe of recipes) {
         const info = match[3].trim();
         const line = lineOf(doc, match.index);
         if ((info.includes('{') || /preview/i.test(info)) && !read.has(line)) {
-            problems.push(`${path}:${line}: "${match[2]}${info}" is not read as an example (KitReader needs \`\`\`<language> {"preview":true} at the start of the line, JSON that parses): it gets no gallery page.`);
+            problems.push(`${path}:${line}: "${match[2]}${info}" is not read as an example (KitReader needs \`\`\`<language> {"preview":true} at the start of the line, JSON that parses): it gets no website page.`);
         }
     }
     examples.set(recipe, ids);
@@ -125,11 +125,11 @@ if (site) {
         for (const recipe of recipes) {
             const file = join(dir, 'r', recipe, 'index.html');
             if (!existsSync(file)) {
-                problems.push(`${recipe}: no gallery page (${file}).`);
+                problems.push(`${recipe}: no website page (${file}).`);
                 continue;
             }
             if (!new RegExp(`/r/${recipe}/?["']`).test(index)) {
-                problems.push(`${recipe}: the gallery's index does not link its page.`);
+                problems.push(`${recipe}: the website's index does not link its page.`);
             }
             const frames = [...readFileSync(file, 'utf8').matchAll(/<iframe\b[^>]*?\ssrc=["']([^"']+)["']/gi)].map((match) => match[1]);
             for (const id of embedded.get(recipe) ?? []) {
@@ -145,7 +145,7 @@ if (site) {
             }
         }
         for (const name of dirs('r').filter((name) => !recipes.includes(name))) {
-            problems.push(`${site}/r/${name}: a gallery page for "${name}", which has no ${name}/manifest.json.`);
+            problems.push(`${site}/r/${name}: a website page for "${name}", which has no ${name}/manifest.json.`);
         }
     }
     if (runtime) {
@@ -170,4 +170,4 @@ if (problems.length) {
     console.error(problems.join('\n'));
     process.exit(1);
 }
-console.log(`fence-coverage: ${recipes.length} recipes, ${count} README examples${site ? `, each with its pages in ${site}` : ', all read by the demo'}.`);
+console.log(`fence-coverage: ${recipes.length} recipes, ${count} README examples${site ? `, each with its pages in ${site}` : ', all read by the test host'}.`);

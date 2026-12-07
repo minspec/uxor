@@ -13,7 +13,7 @@
 
 set -euo pipefail
 
-jobs=(lint-kit php static-site runtime-export fresh-install contrast demo workflows prod-image)
+jobs=(lint-kit php static-site runtime-export fresh-install contrast test-host workflows prod-image)
 declare -A run
 for job in "${jobs[@]}"; do run[$job]=false; done
 
@@ -38,7 +38,7 @@ while IFS= read -r path; do
         # them runs everything fresh
         .github/workflows/ci.yml | tools/ci-changes.sh | tools/tests/ci-changes.sh | tools/ci/plan-lanes.mjs) all ;;
 
-        # The production image holds these too (demo/Dockerfile.dockerignore).
+        # The production image holds these too (test-host/Dockerfile.dockerignore).
         LICENSE | NOTICE) on prod-image ;;
 
         # Read by people and agents: Contrast checks the generated lists, the plans' status and what the markdown teaches.
@@ -71,18 +71,18 @@ while IFS= read -r path; do
         # The browser tests and their tools. tools/test-inventory.mjs (Contrast) reads which specs and PHPUnit tests
         # exist and which recipes ship a controller.
         # Kit PHP's LabPageInventoryTest and the browser accessibility scan read the same list of lab pages.
-        tests/e2e/lab-pages.json) on php demo ;;
+        tests/e2e/lab-pages.json) on php test-host ;;
         # The release checks' own specs and their leak detector run in the release projects only (playwright.config.ts,
         # with RELEASE_CHECKS: release-checks.yml), never in CI's browser job; the inventory names the specs, and the
         # detector's cases run in Tool tests
         tests/e2e/release.*.spec.ts) on contrast ;;
         tests/e2e/leak-detector.mjs | tests/perf/baseline.json) ;;
-        tests/e2e/*.spec.ts) on contrast demo ;;
+        tests/e2e/*.spec.ts) on contrast test-host ;;
         # tools/playwright-image.*: the browser image the browser job pulls and playwright.config.ts runs (its cases run
         # in Tool tests, on every run)
-        tests/* | playwright.config.ts | tools/prepare-tests.mjs) on demo ;;
-        tools/playwright-image.mjs | tools/playwright-image.json) on static-site demo ;;
-        package.json | package-lock.json) on static-site contrast demo ;;
+        tests/* | playwright.config.ts | tools/prepare-tests.mjs) on test-host ;;
+        tools/playwright-image.mjs | tools/playwright-image.json) on static-site test-host ;;
+        package.json | package-lock.json) on static-site contrast test-host ;;
 
         # Repository tools, each with the jobs that run it
         tools/ci/image-refresh*) ;;
@@ -91,7 +91,7 @@ while IFS= read -r path; do
         tools/contrast/* | tools/lib/* | tools/llms-txt.mjs | tools/docs-lint.mjs | tools/test-inventory.mjs) on contrast ;;
         llms.txt) on static-site contrast ;;
         # The kit's name and repository from manifest.json: llms-txt (Contrast) writes them, name-check reads them; the
-        # demo reads manifest.json itself
+        # test-host reads manifest.json itself
         tools/kit-identity.mjs) on contrast ;;
         # icon-lint runs in Contrast; its cases in Tool tests, on every run
         tools/icon-lint.mjs) on contrast ;;
@@ -102,14 +102,14 @@ while IFS= read -r path; do
         tools/tests/fresh-install.sh | tools/tests/check-fresh-app.sh | tools/tests/docker-install.sh) on fresh-install ;;
         tools/tests/install-scenario.sh) on fresh-install ;;
         tools/tests/live-action.php | tools/tests/fixtures/fresh-app/*) on fresh-install ;;
-        tools/tests/sync-demo.sh | tools/tests/fixtures/sync-kit/*) on demo ;;
+        tools/tests/sync-test-host.sh | tools/tests/fixtures/sync-test-host/*) on test-host ;;
         tools/phpstan.neon | tools/ci/phpstan/composer.json | tools/ci/phpstan/composer.lock) on php ;;
         # The release checks' tools: no CI push job runs them, so their cases (Tool tests) check them
         tools/ci/release-checks.mjs | tools/ci/release-evidence.mjs | tools/ci/release-failure.mjs | tools/ci/release-timings.mjs) ;;
         tools/ci/with-playwright-browser.sh) on static-site ;;
-        tools/ci/background.mjs) on static-site demo ;;
+        tools/ci/background.mjs) on static-site test-host ;;
         # the shard plan and the results summary (run-provenance.mjs is its import) decide the browser job's verdict
-        tools/ci/*) on demo ;;
+        tools/ci/*) on test-host ;;
         # Tools' cases and their fixtures, and the monthly report tools: Tool tests runs them on every run
         # The name check reads every file, so Tool tests runs it on every run too
         tools/tests/*.test.mjs | tools/tests/workflow-step.mjs | tools/tests/fixtures/playwright-results/* | tools/monthly/*) ;;
@@ -119,57 +119,57 @@ while IFS= read -r path; do
         # Tool tests runs each of these against the real kit or its own config, on every run, and nothing else does
         tools/check-companions.mjs | tools/check-github-mentions.mjs | tools/js-duplication.mjs | tools/kit-former-names.json) ;;
         tools/recipe-imports.mjs | tools/security-policy.mjs | tools/security-sinks.json | tools/tests/fixtures/release-checks/*) ;;
-        tools/plant-fault.py | tools/plant-router.php | tools/planted-faults.json) ;;
+        tools/plant-fault.py | tools/test-host-router.php | tools/planted-faults.json) ;;
         # The kit archive allowlist runs in Quick checks on every run and in Lint kit
         tools/check-kit-archive.mjs) on lint-kit ;;
-        # the PHP binary of the browser tests against a Docker demo (playwright.config.ts, PHP_BINARY)
-        tools/demo-php) on demo ;;
-        # tools/sync-demo also builds the production image: its builder copies the recipes into the demo with it
-        tools/kit/*) on php static-site runtime-export demo prod-image ;;
-        tools/sync-demo) on php runtime-export demo prod-image ;;
+        # the PHP binary of the browser tests against a Docker test host (playwright.config.ts, PHP_BINARY)
+        tools/test-host-php) on test-host ;;
+        # tools/sync-test-host also builds the production image: its builder copies the recipes into the test host with it
+        tools/kit/*) on php static-site runtime-export test-host prod-image ;;
+        tools/sync-test-host) on php runtime-export test-host prod-image ;;
         # the production image's harness: a change to it runs it
-        tools/tests/prod-image.sh) on php runtime-export demo prod-image ;;
-        tools/*) on php runtime-export demo ;;
+        tools/tests/prod-image.sh) on php runtime-export test-host prod-image ;;
+        tools/*) on php runtime-export test-host ;;
 
 
         # The remaining lab templates and OAuth fixture are exercised by the Toolkit projects.
         # The shared fallback still covers eagerly loaded controllers, including the lab's Dropzone listener.
-        demo/templates/lab/* | demo/templates/oauth/* | demo/src/Controller/OAuthDemoController.php) on php runtime-export demo prod-image ;;
+        test-host/templates/lab/* | test-host/templates/oauth/* | test-host/src/Controller/OAuthDemoController.php) on php runtime-export test-host prod-image ;;
 
         # Shared Symfony host and build inputs. docker-install.sh copies
-        # the demo's Compose file and Caddyfile into a fresh Symfony Docker project. The demo image's build inputs also
-        # run the production image's lane (demo/Dockerfile, target frankenphp_prod, built and run by
+        # the test host's Compose file and Caddyfile into a fresh Symfony Docker project. The test host image's build inputs also
+        # run the production image's lane (test-host/Dockerfile, target frankenphp_prod, built and run by
         # tools/tests/prod-image.sh), which no other job builds.
-        demo/compose.yaml | demo/frankenphp/Caddyfile) on php runtime-export demo fresh-install prod-image ;;
-        demo/Dockerfile | demo/Dockerfile.dockerignore | demo/compose.override.yaml | demo/frankenphp/*) on php runtime-export demo prod-image ;;
+        test-host/compose.yaml | test-host/frankenphp/Caddyfile) on php runtime-export test-host fresh-install prod-image ;;
+        test-host/Dockerfile | test-host/Dockerfile.dockerignore | test-host/compose.override.yaml | test-host/frankenphp/*) on php runtime-export test-host prod-image ;;
         # what the production image installs and how it boots in prod: its packages and its configuration. Lint kit also
         # installs the symfony/ux-toolkit version the lock holds (its locked lane reads it on each run)
-        demo/composer.lock) on php runtime-export demo prod-image lint-kit ;;
-        demo/composer.json | demo/config/*) on php runtime-export demo prod-image ;;
-        demo/tests/*) on php runtime-export demo contrast ;;
-        # the rest of what the image admits (demo/Dockerfile.dockerignore): the app runs differently in prod (no
+        test-host/composer.lock) on php runtime-export test-host prod-image lint-kit ;;
+        test-host/composer.json | test-host/config/*) on php runtime-export test-host prod-image ;;
+        test-host/tests/*) on php runtime-export test-host contrast ;;
+        # the rest of what the image admits (test-host/Dockerfile.dockerignore): the app runs differently in prod (no
         # development package, no Toolkit bundle), so a change to any of its files runs the image
-        demo/bin/* | demo/src/* | demo/templates/* | demo/assets/* | demo/public/* | demo/.env | demo/importmap.php | demo/symfony.lock) on php runtime-export demo prod-image ;;
-        demo/*) on php runtime-export demo ;;
+        test-host/bin/* | test-host/src/* | test-host/templates/* | test-host/assets/* | test-host/public/* | test-host/.env | test-host/importmap.php | test-host/symfony.lock) on php runtime-export test-host prod-image ;;
+        test-host/*) on php runtime-export test-host ;;
 
         # A recipe's own specs and screenshot baselines: only the browser tests read them, and the
         # inventory check which specs exist
-        */tests/*.spec.ts) on contrast demo ;;
-        */tests/*) on demo ;;
+        */tests/*.spec.ts) on contrast test-host ;;
+        */tests/*) on test-host ;;
 
         # The kit's README.md is read by people and agents and by Contrast (what the markdown teaches);
         # no install, lint, PHP test or page reads it.
         README.md) on contrast ;;
         INSTALL.md) on static-site contrast ;;
 
-        # Repository metadata and archive-only root files: never need the demo browser shards.
+        # Repository metadata and archive-only root files: never need the test host browser shards.
         .gitignore | .editorconfig | mago.toml) ;;
         .gitattributes) on lint-kit fresh-install ;;
         icon.svg) on lint-kit ;;
 
         # The runtime and installs consume the root kit assets. The published website serves its own CSS and JS.
-        kit.css) on lint-kit php runtime-export fresh-install contrast demo prod-image ;;
-        kit.js) on lint-kit php runtime-export fresh-install demo prod-image ;;
+        kit.css) on lint-kit php runtime-export fresh-install contrast test-host prod-image ;;
+        kit.js) on lint-kit php runtime-export fresh-install test-host prod-image ;;
 
         # Anything else is part of the kit (recipes, manifest.json, .gitattributes...).
         # Contrast checks the theme's roles, what the markdown teaches and the palette colors of the recipes' templates
@@ -177,16 +177,16 @@ while IFS= read -r path; do
         # recipe: tools/readme-pairing.mjs pairs its code with its README, tools/readme-versions.mjs its README with its
         # manifest) and the root files below
         *)
-            # A recipe's README.md (one level down): the toolkit's lint checks its headings, the gallery's page renders
-            # it, the demo and browser tests render its preview examples, Kit PHP checks those examples for known
+            # A recipe's README.md (one level down): the toolkit's lint checks its headings, the website's page renders
+            # it, the test host and browser tests render its preview examples, Kit PHP checks those examples for known
             # recipes, and Contrast reads it; the installs never read it.
             if [[ $path =~ ^[^/]+/README\.md$ ]]; then
-                on lint-kit static-site runtime-export demo contrast prod-image
+                on lint-kit static-site runtime-export test-host contrast prod-image
                 [ -f "${path%%/*}/manifest.json" ] && on php
                 continue
             fi
-            on lint-kit php static-site runtime-export fresh-install demo
-            # The production image holds what its allow-list names (demo/Dockerfile.dockerignore) and renders it without
+            on lint-kit php static-site runtime-export fresh-install test-host
+            # The production image holds what its allow-list names (test-host/Dockerfile.dockerignore) and renders it without
             # the development packages: the runtime's root files (kit.css, kit.js, manifest.json), and from each
             # recipe its manifest.json, README.md, templates/, assets/, src/ and
             # config/. A change to any of them runs the image's lane, and so does a path in no known place (a new
@@ -208,9 +208,9 @@ while IFS= read -r path; do
             ;;
     esac
 
-    # What Contrast's lints read wherever it lies: any markdown outside demo/ (tools/docs-lint.mjs, tools/icon-lint.mjs)
-    # and a recipe's templates (tools/docs-lint.mjs, tools/icon-lint.mjs). The demo's copies of the recipes are not read.
-    if [[ $path != demo/* && ( $path == *.md || ( $path != website/* && $path =~ ^[^/]+/templates/ ) ) ]]; then on contrast; fi
+    # What Contrast's lints read wherever it lies: any markdown outside test-host/ (tools/docs-lint.mjs, tools/icon-lint.mjs)
+    # and a recipe's templates (tools/docs-lint.mjs, tools/icon-lint.mjs). The test host's copies of the recipes are not read.
+    if [[ $path != test-host/* && ( $path == *.md || ( $path != website/* && $path =~ ^[^/]+/templates/ ) ) ]]; then on contrast; fi
 done
 
 for job in "${jobs[@]}"; do echo "$job=${run[$job]}"; done

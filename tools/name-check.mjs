@@ -2,13 +2,13 @@
 // Fails when a file names this kit's repository by a URL that is not manifest.json's homepage: after a rename, the
 // URLs the rename left behind. The markdown keeps literal URLs (GitHub renders it as written, and an agent reads it
 // raw), so a rename is: change manifest.json's `name` and `homepage`, rename the repository, run this check and fix
-// what it lists. The tools and the demo read the name and the repository from manifest.json (tools/kit-identity.mjs,
-// the demo's `kit_reader` Twig global) and need no change.
+// what it lists. The tools and the test host read the name and the repository from manifest.json (tools/kit-identity.mjs,
+// the test host's `kit_reader` Twig global) and need no change.
 //
 // A URL is stale when it names one of the kit's former repositories (tools/kit-former-names.json, `owner/repo`
 // each, kept on a rename) or the homepage's repository with its name in another case: `https://github.com/<owner>/
 // <repo>…` (install commands, links to files), its raw files `https://raw.githubusercontent.com/<owner>/<repo>/…` and
-// its gallery `https://<owner>.github.io/<repo>/`. Owners compare in any case, as GitHub reads them. Other
+// its website `https://<owner>.github.io/<repo>/`. Owners compare in any case, as GitHub reads them. Other
 // repositories, the owner's other projects included, and a name outside a URL (`the old repository,
 // acme/old-kit`), pass.
 //

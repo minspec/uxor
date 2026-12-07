@@ -28,13 +28,13 @@ test('a form posts sanitized HTML through Turbo, or answers 422 with the field e
     await expect(page.getByRole('textbox', { name: 'Body' })).toHaveAccessibleDescription(/This text is too long: it holds more than 200 characters\.$/);
     // the content comes back as typed, to be shortened
     await mounted(page);
-    expect(await page.locator('textarea[name="editor_demo[body]"]').inputValue()).toBe(`<p>${'x'.repeat(201)}</p>`);
+    expect(await page.locator('textarea[name="editor_fixture[body]"]').inputValue()).toBe(`<p>${'x'.repeat(201)}</p>`);
 
     await page.getByRole('textbox', { name: 'Body' }).click();
     await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.type('Big news');
     // a hostile body posted as it is, without the editor: the server sanitizes it
-    await page.locator('textarea[name="editor_demo[body]"]').evaluate((textarea: HTMLTextAreaElement) => {
+    await page.locator('textarea[name="editor_fixture[body]"]').evaluate((textarea: HTMLTextAreaElement) => {
         textarea.value = '<p onclick="x()" style="color:red">Big <b>news</b> <a href="javascript:alert(1)">bad</a> <a href="/pricing" target="_blank">ok</a></p><script>x()</script><img src=x onerror=x()>';
         textarea.closest('[data-controller~="uxor-editor"]')!.removeAttribute('data-controller');
     });
@@ -65,7 +65,7 @@ test('after a visit and Back, the content and selection come back in one editor'
     await expect(restored).toHaveText('Hello world');
     await restored.focus();
     await page.keyboard.type('there');
-    expect(await page.locator('textarea[name="editor_demo[body]"]').inputValue()).toBe('<p>Hello there</p>');
+    expect(await page.locator('textarea[name="editor_fixture[body]"]').inputValue()).toBe('<p>Hello there</p>');
 });
 
 test('repeated visits leave one editor per field', async ({ page }) => {
@@ -151,7 +151,7 @@ test('a frame visit promoted to history leaves the editor beside the frame worki
     await page.getByRole('textbox', { name: 'Body' }).click();
     await page.keyboard.press('ControlOrMeta+End');
     await page.keyboard.type(' and after');
-    expect(await page.locator('textarea[name="editor_demo[body]"]').inputValue()).toBe('<p>Before the step and after</p>');
+    expect(await page.locator('textarea[name="editor_fixture[body]"]').inputValue()).toBe('<p>Before the step and after</p>');
 
     await back(page, { step: 0 });
     await mounted(page);
@@ -161,5 +161,5 @@ test('a frame visit promoted to history leaves the editor beside the frame worki
     await page.getByRole('textbox', { name: 'Body' }).click();
     await page.keyboard.press('ControlOrMeta+End');
     await page.keyboard.type(', again');
-    expect(await page.locator('textarea[name="editor_demo[body]"]').inputValue()).toBe('<p>Before the step, again</p>');
+    expect(await page.locator('textarea[name="editor_fixture[body]"]').inputValue()).toBe('<p>Before the step, again</p>');
 });

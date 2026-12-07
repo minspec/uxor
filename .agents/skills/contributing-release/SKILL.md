@@ -12,7 +12,7 @@ Follow `AGENTS.md` and the authorized task. This skill gives the order; each ste
 1. The maintainer chooses the version and the moment. Take both from them and never infer a number from the
    changelog: [CONTRIBUTING.md, *Releases*](../../../CONTRIBUTING.md#releases).
 2. Before any step, read what merging the release pull request starts and what cannot be undone afterwards: the
-   paragraphs on the release and gallery workflows in [*Releases*](../../../CONTRIBUTING.md#releases).
+   paragraphs on the release and website workflows in [*Releases*](../../../CONTRIBUTING.md#releases).
 3. Create the release branch and its draft pull request as *Releases* describes. For an urgent fix, use the path
    *Releases* gives for that.
 4. Bring in what the release needs, each part as an ordinary change (`contributing-commit`).

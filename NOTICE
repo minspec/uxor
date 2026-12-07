@@ -23,7 +23,7 @@ Flowbite (https://github.com/themesberg/flowbite)
 All are distributed under the MIT License; its text is in LICENSE.
 
 Lucide (https://lucide.dev, https://github.com/lucide-icons/lucide)
-    demo/assets/icons/lucide/*.svg are redistributed from Lucide. Portions derived from
+    test-host/assets/icons/lucide/*.svg are redistributed from Lucide. Portions derived from
     Feather (https://feathericons.com) are Copyright (c) 2013-present Cole Bemis and
     distributed under the MIT License (its text is in LICENSE). All other portions are
     distributed under the ISC License:

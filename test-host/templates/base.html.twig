@@ -1,0 +1,55 @@
+{%- set repository = kit_reader.manifest.homepage -%}
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>{% block title %}{{ kit_reader.manifest.name }} test host{% endblock %}</title>
+        <meta name="description" content="{{ kit_reader.manifest.description }}">
+        <link rel="icon" href="data:,">
+        {# The request's Content Security Policy nonces, as the layouts recipe prints them (Turbo gives this one to the <style> of its progress bar). #}
+        <meta name="csp-nonce" nonce="{{ csp_style_nonce }}">
+        {# No-flash theme snippet from the theme-toggle recipe README: sets the theme before the first paint. #}
+        <script nonce="{{ csp_script_nonce }}">
+            try {
+                const theme = localStorage.getItem('theme');
+                document.documentElement.classList.toggle('dark', 'dark' === theme || ('light' !== theme && matchMedia('(prefers-color-scheme: dark)').matches));
+            } catch (e) {}
+        </script>
+        {% block stylesheets %}
+        {% endblock %}
+        {{ include('_toolkit_stylesheets.html.twig') }}
+
+        {% block javascripts %}
+            {% block importmap %}{{ importmap('app', {nonce: csp_script_nonce ~ ''}) }}{% endblock %}
+        {% endblock %}
+    </head>
+    {#- form_reset: false on a lab page composed without the layouts recipe's form-reset controller (/lab/autocomplete?bare=1) -#}
+    <body{% if form_reset ?? true %} data-controller="uxor-form-reset"{% endif %} class="flex min-h-screen flex-col bg-neutral-primary text-body antialiased">
+        <header class="border-b border-default bg-neutral-primary">
+            {#- On narrow screens the GitHub link shows its icon and the brand label stays available to screen readers. -#}
+            <nav class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:gap-x-6" aria-label="Main">
+                <a href="{{ path('app_lab') }}" class="flex items-center gap-2 font-semibold text-heading">
+                    <span class="xor-logo xor-glow size-7 shrink-0 rounded-base" aria-hidden="true"></span>
+                    <span class="max-[24rem]:sr-only">{{ kit_reader.manifest.name }}</span>
+                </a>
+                <a href="{{ path('app_forms') }}" class="text-sm font-medium hover:text-heading">Forms</a>
+                <a href="{{ path('app_lab') }}" class="text-sm font-medium hover:text-heading">Lab</a>
+                <div class="ml-auto flex items-center gap-3 sm:gap-4">
+                    <a href="{{ repository }}" class="flex items-center gap-2 text-sm font-medium hover:text-heading">{{ ux_icon('github', {class: 'size-5 sm:hidden', 'aria-hidden': 'true'}) }}<span class="max-sm:sr-only">GitHub</span></a>
+                    <twig:ThemeToggle />
+                </div>
+            </nav>
+        </header>
+        <main class="mx-auto w-full max-w-7xl flex-1 px-4 py-8">
+            {% block body %}{% endblock %}
+        </main>
+        <footer class="border-t border-default">
+            <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-6 text-sm">
+                <p>MIT licensed.</p>
+                <a href="{{ repository }}/releases" class="underline hover:text-heading">Releases</a>
+                <a href="{{ repository }}/blob/main/SECURITY.md" class="underline hover:text-heading">Security</a>
+            </div>
+        </footer>
+    </body>
+</html>

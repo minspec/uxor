@@ -26,8 +26,8 @@ const CANCELLED = ['net::ERR_ABORTED', 'NS_BINDING_ABORTED', 'Load request cance
 
 /**
  * The one request type the guard excuses when the browser cancels a request and requests it again: an image. Firefox,
- * under Playwright's request interception (the route below, for requests leaving the demo), cancels a frame's images
- * at a same-document navigation and requests them again (the gallery's preview frames do it as they load). Every other
+ * under Playwright's request interception (the route below, for requests leaving the test host), cancels a frame's images
+ * at a same-document navigation and requests them again (the website's preview frames do it as they load). Every other
  * type keeps the usual handling. Calibrated in smoke.spec.ts ("the page guard", "a cancelled local subresource").
  */
 const REQUESTED_AGAIN = 'image';
@@ -46,13 +46,13 @@ const FETCH_CANCELLED_BY_UNLOAD = [/TypeError: Load failed$/, / due to access co
  * (8.0.23, `PrefetchCache.putLater`) runs `request.perform()` with no catch, and `perform()` rethrows every error but
  * an AbortError, so the TypeError Firefox gives the document's fetches at unload is unhandled. Dropped in Firefox
  * only, for this exact message thrown from Turbo's prefetch (`perform` called by `putLater`, in Turbo's module of the
- * demo), when, as it is thrown, the rejection is its own request's: no prefetch request still runs, and the last one to
+ * test host), when, as it is thrown, the rejection is its own request's: no prefetch request still runs, and the last one to
  * end failed as cancelled, on the document on screen (after its last commit), never paired before. Firefox reports
  * the error before or after the full load's request, so check() then asks for that load: a main-frame navigation
  * request after that commit, and the document it commits. Calibrated in smoke.spec.ts ("the page guard").
  */
 const PREFETCH_CANCELLED_BY_UNLOAD = 'NetworkError when attempting to fetch resource.';
-/** Thrown by Turbo's `perform()` (its first frame), from the timer of `putLater` (Turbo's module of the demo). */
+/** Thrown by Turbo's `perform()` (its first frame), from the timer of `putLater` (Turbo's module of the test host). */
 const fromTurboPrefetch = (stack: string, baseURL: string | undefined) => {
     const frames = stack.split('\n').map((line) => line.trim());
     const inTurbo = (frame: string, fn: string) => frame.startsWith(`at ${fn} (${baseURL}/assets/vendor/@hotwired/turbo/`);
@@ -60,8 +60,8 @@ const fromTurboPrefetch = (stack: string, baseURL: string | undefined) => {
 };
 
 /**
- * Records every Content Security Policy violation of the page and its frames. The demo enforces a strict policy
- * (demo/src/EventListener/SecurityHeadersListener.php): a violation means some markup needs `'unsafe-inline'`.
+ * Records every Content Security Policy violation of the page and its frames. The test host enforces a strict policy
+ * (test-host/src/EventListener/SecurityHeadersListener.php): a violation means some markup needs `'unsafe-inline'`.
  * Chromium also logs each one as a console error.
  */
 export async function recordCspViolations(page: Page): Promise<string[]> {
@@ -95,20 +95,20 @@ export function collectAutocompleteAssetRequests(page: Page): string[] {
 }
 
 /**
- * The guard's route leaves the demo's own URLs and in-browser blob: and data: URLs to the browser. WebKit can send
+ * The guard's route leaves the test host's own URLs and in-browser blob: and data: URLs to the browser. WebKit can send
  * object URLs through Playwright's route interception, where the placeholder would replace the actual preview.
  * Playwright's server, beside the browser, matches a RegExp or a glob itself and hands the test's process only
  * the requests that match, while a function makes it hand over every request of the page and wait for the answer, the
- * demo's own scripts, styles and fonts included (in CI, a round trip from the browser's container to the runner and
- * back). The guard sees the demo's requests through the page's events, never through this route.
+ * test host's own scripts, styles and fonts included (in CI, a round trip from the browser's container to the runner and
+ * back). The guard sees the test host's requests through the page's events, never through this route.
  */
-export function leavingTheDemo(baseURL: string | undefined): RegExp {
+export function leavingTheTestHost(baseURL: string | undefined): RegExp {
     const local = `${baseURL}/`.replace(/[\\^$.*+?()[\]{}|/]/g, (character) => `\\${character}`);
     return new RegExp(`^(?!${local}|blob:|data:)`);
 }
 
 /**
- * The checks every test of every project runs. Requests leaving the demo are blocked (images get a local placeholder),
+ * The checks every test of every project runs. Requests leaving the test host are blocked (images get a local placeholder),
  * and the test fails on a console error, an uncaught page error, a Content Security Policy violation, or a local
  * request that fails or answers >= 400.
  *
@@ -149,7 +149,7 @@ export async function guardPage(page: Page, baseURL: string | undefined) {
     const isLocal = (url: string) => url.startsWith(`${baseURL}/`);
     const cspViolations = await recordCspViolations(page);
 
-    await page.route(leavingTheDemo(baseURL), (route) => ('image' === route.request().resourceType() ? route.fulfill({ path: PLACEHOLDER_IMAGE }) : route.abort()));
+    await page.route(leavingTheTestHost(baseURL), (route) => ('image' === route.request().resourceType() ? route.fulfill({ path: PLACEHOLDER_IMAGE }) : route.abort()));
 
     // a local image the browser cancelled, held until check(): excused only if the same URL is requested again from the
     // same frame, by the same document (no navigation request of that frame between the two requests), after the
@@ -194,7 +194,7 @@ export async function guardPage(page: Page, baseURL: string | undefined) {
     });
     page.on('console', (message) => {
         const url = message.location().url;
-        // a blocked request leaving the demo logs its failure at its own URL
+        // a blocked request leaving the test host logs its failure at its own URL
         if ('error' !== message.type() || (url && !isLocal(url))) {
             return;
         }
@@ -266,7 +266,7 @@ export async function guardPage(page: Page, baseURL: string | undefined) {
         allowHttpError: (url: RegExp | 'document', status: number) => void allowed.push({ url, status }),
         allowCancelledRequest: (allowance: CancelledRequest) => {
             if (!isLocal(allowance.url)) {
-                throw new Error(`allowCancelledRequest: ${allowance.url} is not a URL of the demo`);
+                throw new Error(`allowCancelledRequest: ${allowance.url} is not a URL of the test host`);
             }
             cancellable.push({ ...allowance });
         },
@@ -401,8 +401,8 @@ export async function turboVisitDone(page: Page): Promise<void> {
 
 /**
  * The connected Stimulus controllers of `identifier`, and the elements carrying it: after repeated Turbo visits, each
- * element must have exactly one. Reads the demo's application (`window.Stimulus`, set in
- * demo/assets/stimulus_bootstrap.js).
+ * element must have exactly one. Reads the test host's application (`window.Stimulus`, set in
+ * test-host/assets/stimulus_bootstrap.js).
  */
 export async function stimulusControllers(page: Page, identifier: string): Promise<{ controllers: number; elements: number; distinctElements: number }> {
     return page.evaluate((id) => {
@@ -536,7 +536,7 @@ export function dialogState(dialog: Locator): Promise<{ open: boolean; modal: bo
 /**
  * Waits until every element of the page naming a controller in `data-controller` has that controller connected
  * (lazy ones loaded): the widgets are mounted, so a scan or a check reads what they render, not the server's markup
- * before them. Fails naming the elements and identifiers still waiting. Reads the demo's application
+ * before them. Fails naming the elements and identifiers still waiting. Reads the test host's application
  * (`window.Stimulus`); a controller's own asynchronous work after `connect()` (an editor's mount) is the spec's to await.
  * `csrf-protection` is left out: Symfony's csrf_protection_controller.js is a module of document listeners whose
  * default export is a string, so no controller ever connects for it.
@@ -708,7 +708,7 @@ export async function expectA11y(page: Page, policy: A11yPolicy, label?: string)
         ),
     );
     // axe.run in the page itself (legacy mode), not runPartial here and finishRun in a blank page of its own: the same
-    // results, without injecting axe a second time and opening a page per scan. Safe because every frame of the demo
+    // results, without injecting axe a second time and opening a page per scan. Safe because every frame of the test host
     // has its origin; legacy mode does not scan a cross-origin frame (docs/TESTING.md, *Accessibility*)
     let builder = new AxeBuilder({ page }).setLegacyMode();
     if (policy.include) {

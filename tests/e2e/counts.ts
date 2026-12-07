@@ -110,8 +110,8 @@ function installTimingObservers() {
 /*
  * Arms the counters of the current document for one step: the listeners as they are, and each Stimulus connect and
  * disconnect from now on, by identifier, through the application's `logDebugActivity`, which Stimulus calls for every
- * controller of every module, lazy ones included. Reads the demo's application (`window.Stimulus`,
- * demo/assets/stimulus_bootstrap.js).
+ * controller of every module, lazy ones included. Reads the test host's application (`window.Stimulus`,
+ * test-host/assets/stimulus_bootstrap.js).
  */
 function armStep() {
     const w = window as any;

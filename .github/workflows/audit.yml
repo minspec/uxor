@@ -1,7 +1,7 @@
 name: Audit
 
 # Known advisories in the npm project (repository tests), all Composer
-# projects (the website, demo and CI analyzers) and the browser packages of the demo's
+# projects (the website, test host and CI analyzers) and the browser packages of the test host's
 # importmap.php, which no lock file lists: weekly, as advisories appear without any change
 # here, and on every pull request that changes a lockfile or an importmap. On a pull request each audit runs only when its own files
 # changed, so an advisory in one ecosystem does not fail a pull request that only touches the other. GitHub runs the
@@ -16,9 +16,9 @@ on:
             - package-lock.json
             - website/composer.json
             - website/composer.lock
-            - demo/composer.json
-            - demo/composer.lock
-            - demo/importmap.php
+            - test-host/composer.json
+            - test-host/composer.lock
+            - test-host/importmap.php
             - tools/ci/phpstan/composer.json
             - tools/ci/phpstan/composer.lock
             - .github/workflows/audit.yml
@@ -84,8 +84,8 @@ jobs:
                 include:
                     - project: website
                       directory: website
-                    - project: demo
-                      directory: demo
+                    - project: test-host
+                      directory: test-host
                     - project: phpstan
                       directory: tools/ci/phpstan
         steps:
@@ -126,8 +126,8 @@ jobs:
             fail-fast: false
             matrix:
                 include:
-                    - project: demo
-                      directory: demo
+                    - project: test-host
+                      directory: test-host
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -146,9 +146,9 @@ jobs:
                   php-version: '8.4'
                   tools: composer:v2
                   coverage: none
-                  extensions: intl, mbstring, pdo_sqlite, zip # the demo's
+                  extensions: intl, mbstring, pdo_sqlite, zip # the test host's
 
-            # bin/console needs vendor/ to inspect the demo's importmap.php
+            # bin/console needs vendor/ to inspect the test host's importmap.php
             - name: Install the dependencies
               if: github.event_name != 'pull_request' || steps.changed.outputs.files
               working-directory: ${{ matrix.directory }}

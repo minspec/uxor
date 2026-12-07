@@ -415,7 +415,7 @@ final class Website
             (new Filesystem())->readFile(Path::join($this->sourceRoot, 'llms.txt')),
         );
 
-        // A branch can build against the last release's frozen index while its gallery already serves new guides.
+        // A branch can build against the last release's frozen index while its website already serves new guides.
         $additional = [];
         foreach ($this->guides->all() as $slug => $guide) {
             $target = '('.$site.'/'.$slug.'.md)';
@@ -424,7 +424,7 @@ final class Website
             }
         }
         if ([] !== $additional) {
-            $text = rtrim($text)."\n\n## More guides in this gallery\n\n".implode("\n", $additional)."\n";
+            $text = rtrim($text)."\n\n## More guides on this site\n\n".implode("\n", $additional)."\n";
         }
 
         if ([] !== $this->companions && !str_contains($text, '## Optional companion packages')) {

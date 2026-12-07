@@ -13,10 +13,10 @@ const script = fileURLToPath(import.meta.url);
 const repositoryRoot = dirname(dirname(script));
 
 const generatedPrefixes = [
-    'demo/vendor',
-    'demo/var',
-    'demo/public/assets',
-    'demo/assets/vendor',
+    'test-host/vendor',
+    'test-host/var',
+    'test-host/public/assets',
+    'test-host/assets/vendor',
     'website/vendor',
     'website/.phpunit.cache',
     'node_modules',
@@ -529,12 +529,12 @@ export function securityFiles(root) {
         }
         paths.push(...walk(join(root, entry.name), new Set(['tests'])));
     }
-    for (const path of [join(root, 'kit.js'), join(root, 'demo/templates/preview.html.twig')]) {
+    for (const path of [join(root, 'kit.js'), join(root, 'test-host/templates/preview.html.twig')]) {
         if (existsSync(path)) {
             paths.push(path);
         }
     }
-    // The website publisher, including the kit reader it shares with the demo.
+    // The website publisher, including the kit reader it shares with the test host.
     for (const directory of ['website/src', 'website/templates', 'website/assets', 'tools/kit']) {
         if (existsSync(join(root, directory))) {
             paths.push(...walk(join(root, directory)));

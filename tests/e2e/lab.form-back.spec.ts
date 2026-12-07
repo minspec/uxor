@@ -4,7 +4,7 @@ import { back, turboOperation, visit } from './transitions';
 import { day } from './calendar';
 
 /*
- * What Back shows in a form (the `uxor-form-reset` controller of the layouts, on the demo's <body>) beyond the value matrix
+ * What Back shows in a form (the `uxor-form-reset` controller of the layouts, on the test host's <body>) beyond the value matrix
  * (lab.value-matrix: each widget of a GET or a POST form changed, then Back): the month a date picker shows, text typed
  * before the page's scripts start, and Tom Select kept in step with the reset without an event.
  */

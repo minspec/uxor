@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Fails when an icon is not from UX Icons' `lucide` set, written in full. It reads every `<twig:ux:icon>` tag and
-// `ux_icon()` call in the recipes' templates (`<recipe>/templates/`) and in the markdown (outside demo/: code blocks,
+// `ux_icon()` call in the recipes' templates (`<recipe>/templates/`) and in the markdown (outside test-host/: code blocks,
 // and the prose outside inline code, as tools/docs-lint.mjs reads it), and checks the name:
 //
 // - a literal (`name="lucide:search"`, `ux_icon('lucide:search')`, `:name="'lucide:…'"`) is

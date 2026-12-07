@@ -76,7 +76,7 @@ test('a job that ends any other way fails the wait with an error naming it and i
 });
 
 test('the job is found by its exact name on any page, never by position', async (t) => {
-    const many = Array.from({ length: 100 }, (_, i) => job(`Demo + Playwright (chromium ${i + 1}/100)`, 'completed', 'failure'));
+    const many = Array.from({ length: 100 }, (_, i) => job(`Test host + Playwright (chromium ${i + 1}/100)`, 'completed', 'failure'));
     const server = await api([{ total: 101, jobs: many, page2: [job(`${NAME} (old)`, 'completed', 'failure'), job(NAME, 'completed', 'success')] }]);
     t.after(server.close);
     const result = await wait(server.url, '--name', NAME, '--timeout', '30', '--interval', '0.05');
@@ -128,7 +128,7 @@ test("ci.yml: every job that downloads the importmap packages without needing th
     const importmap = jobs.find((j) => j.id === 'importmap');
     assert.ok(importmap, 'the importmap job');
     const waiting = jobs.filter((j) => j.text.includes('name: importmap-packages') && !/\bimportmap\b/.test(j.needs) && j.id !== 'importmap');
-    assert.ok(waiting.some((j) => j.id === 'demo'), 'the browser job no longer needs the importmap job');
+    assert.ok(waiting.some((j) => j.id === 'test-host'), 'the browser job no longer needs the importmap job');
     for (const j of waiting) {
         const steps = j.text.split(/\n(?= {12}- )/);
         const wait = steps.findIndex((s) => /run: node tools\/ci\/wait-for-job\.mjs/.test(s));

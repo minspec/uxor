@@ -1,6 +1,0 @@
-{
-    "name": "Sync fixture",
-    "description": "Fixture kit for tools/tests/sync-demo.sh.",
-    "license": "MIT",
-    "homepage": "https://github.com/xormania/uxor"
-}

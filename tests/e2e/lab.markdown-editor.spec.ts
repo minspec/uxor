@@ -29,9 +29,9 @@ test('a form posts the Markdown through Turbo, or answers 422 with the field err
 
     const markdown = '## Big news\n\nWe **ship** [today](/news) <script>x()</script> [bad](javascript:alert(1))';
     await page.getByRole('textbox', { name: 'Body' }).fill(markdown);
-    await tab(page, 'markdown_demo_body', 'Preview').click();
-    await expect(panel(page, 'markdown_demo_body').getByRole('heading', { name: 'Big news' })).toBeVisible();
-    const previewed = await panel(page, 'markdown_demo_body').innerHTML();
+    await tab(page, 'markdown_fixture_body', 'Preview').click();
+    await expect(panel(page, 'markdown_fixture_body').getByRole('heading', { name: 'Big news' })).toBeVisible();
+    const previewed = await panel(page, 'markdown_fixture_body').innerHTML();
 
     // the textarea submits while the Preview tab is open
     await page.getByRole('button', { name: 'Publish' }).click();

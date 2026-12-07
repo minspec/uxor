@@ -38,7 +38,7 @@ The `providers` prop is a list of rows prepared by the application:
 ]" alternativeHref="{{ path('app_register') }}" />
 ```
 
-Render the block in the application's authentication layout. The OAuth integration configures the clients, validates callbacks, resolves local users and creates the Symfony session. The block receives only presentation data. The static previews use placeholder links; the application's functional demo exercises the installed authentication integration with mock providers.
+Render the block in the application's authentication layout. The OAuth integration configures the clients, validates callbacks, resolves local users and creates the Symfony session. The block receives only presentation data. The static previews use placeholder links; your application's OAuth tests should exercise the installed authentication integration with mock providers.
 
 ## Registration
 

@@ -53,9 +53,9 @@ check_git() {
     fi
 }
 
-all='lint-kit php static-site runtime-export fresh-install contrast demo workflows prod-image'
-kit='lint-kit php static-site runtime-export fresh-install demo'
-kit_contrast='lint-kit php static-site runtime-export fresh-install contrast demo'
+all='lint-kit php static-site runtime-export fresh-install contrast test-host workflows prod-image'
+kit='lint-kit php static-site runtime-export fresh-install test-host'
+kit_contrast='lint-kit php static-site runtime-export fresh-install contrast test-host'
 
 # the classifier prints a line for each lane of ci.yml's Changes job and no other, whatever the change
 for paths in '' some-new-file.txt .github/workflows/ci.yml tests/e2e/examples/pages.spec.ts; do
@@ -70,21 +70,21 @@ done
 check ''                          .github/dependabot.yml
 check 'static-site'               website/templates/pages/base.html.twig website/assets/site.css
 check 'static-site'               website/tests/browser/website.spec.ts website/composer.lock
-check 'contrast demo'            tests/e2e/examples/pages.spec.ts
-check 'contrast demo'   tests/e2e/a11y.spec.ts tests/e2e/csp.spec.ts tests/e2e/theme-toggle.spec.ts
-check 'contrast demo'   tests/e2e/examples/fit.spec.ts
-check 'contrast demo'   tests/e2e/examples/baselines.spec.ts
-check 'contrast demo'   tests/e2e/lab.section-nav.spec.ts
-check 'php runtime-export demo prod-image' demo/assets/styles/toolkit-fixtures.css
-check 'php runtime-export demo prod-image'     demo/templates/lab/components/LiveAutocomplete.html.twig
-check 'php runtime-export demo prod-image'     demo/src/Controller/OAuthDemoController.php
-check 'php runtime-export demo prod-image'     demo/templates/oauth/account.html.twig
-for path in demo/templates/lab/{nav_menu,_nav_menu_items,_header}.html.twig \
-    demo/src/Controller/{Forms,Preview}Controller.php demo/assets/controllers/dropzone_echo_controller.js; do
-    check 'php runtime-export demo prod-image' "$path"
+check 'contrast test-host'            tests/e2e/examples/pages.spec.ts
+check 'contrast test-host'   tests/e2e/a11y.spec.ts tests/e2e/csp.spec.ts tests/e2e/theme-toggle.spec.ts
+check 'contrast test-host'   tests/e2e/examples/fit.spec.ts
+check 'contrast test-host'   tests/e2e/examples/baselines.spec.ts
+check 'contrast test-host'   tests/e2e/lab.section-nav.spec.ts
+check 'php runtime-export test-host prod-image' test-host/assets/styles/toolkit-fixtures.css
+check 'php runtime-export test-host prod-image'     test-host/templates/lab/components/LiveAutocomplete.html.twig
+check 'php runtime-export test-host prod-image'     test-host/src/Controller/OAuthDemoController.php
+check 'php runtime-export test-host prod-image'     test-host/templates/oauth/account.html.twig
+for path in test-host/templates/lab/{nav_menu,_nav_menu_items,_header}.html.twig \
+    test-host/src/Controller/{Forms,Preview}Controller.php test-host/assets/controllers/dropzone_echo_controller.js; do
+    check 'php runtime-export test-host prod-image' "$path"
 done
-check 'php runtime-export demo prod-image' demo/templates/shared/_brand.html.twig demo/assets/styles/shared.css demo/config/packages/symfonycasts_tailwind.yaml
-check 'php static-site runtime-export demo prod-image' tools/kit/KitReader.php
+check 'php runtime-export test-host prod-image' test-host/templates/shared/_brand.html.twig test-host/assets/styles/shared.css test-host/config/packages/symfonycasts_tailwind.yaml
+check 'php static-site runtime-export test-host prod-image' tools/kit/KitReader.php
 
 # Read by people and agents: Contrast checks the generated lists, the plans and what the markdown teaches
 check 'contrast'                  .github/pull_request_template.md
@@ -104,17 +104,17 @@ check 'static-site contrast' llms.txt
 check 'contrast'                  tools/test-inventory.mjs
 check 'contrast'                  tools/icon-lint.mjs
 check ''                          tools/tests/icon-lint.test.mjs
-# What the lints read wherever it lies: a recipe's templates (icon-lint) and any markdown outside demo/ (docs-lint,
-# icon-lint); the demo's copies of the recipes are not read
+# What the lints read wherever it lies: a recipe's templates (icon-lint) and any markdown outside test-host/ (docs-lint,
+# icon-lint); the test host's copies of the recipes are not read
 check "$kit_contrast prod-image"     input/templates/components/Input.html.twig
 check "$kit_contrast prod-image"     kbd/templates/components/Kbd.html.twig
 check "$kit_contrast prod-image"     dropdown/templates/components/Dropdown/SubTrigger.html.twig
-check 'contrast demo'             tests/e2e/NOTES.md
-check 'php runtime-export contrast demo' tools/NOTES.md
-check 'php runtime-export demo prod-image' demo/templates/components/Input.html.twig
-check 'php runtime-export demo'      demo/README.md
+check 'contrast test-host'             tests/e2e/NOTES.md
+check 'php runtime-export contrast test-host' tools/NOTES.md
+check 'php runtime-export test-host prod-image' test-host/templates/components/Input.html.twig
+check 'php runtime-export test-host'      test-host/README.md
 # the lock Lint kit's locked lane reads the Toolkit version from
-check 'lint-kit php runtime-export demo prod-image' demo/composer.lock
+check 'lint-kit php runtime-export test-host prod-image' test-host/composer.lock
 check 'static-site runtime-export contrast'      tools/fence-coverage.mjs
 check 'static-site runtime-export'               tools/build-static.sh
 # INSTALL.md supplies the standalone install page and Contrast.
@@ -147,7 +147,7 @@ check ''                          tests/e2e/leak-detector.mjs tools/tests/leak-d
 check 'workflows'                 .github/workflows/metadata.yml
 check ''                          .github/CODEOWNERS .github/mention-allowlist .github/ai-credits
 check ''                          tools/monthly/js-coverage.mjs tools/monthly/php-scope.php tools/monthly/monthly.test.mjs
-check 'demo'                      tests/e2e/coverage.ts
+check 'test-host'                      tests/e2e/coverage.ts
 check "$all"                      .github/workflows/ci.yml
 # the lane planner and verdict (tools/ci/plan-lanes.mjs) decide what runs and what passes, as the selector does
 check "$all"                      tools/ci/plan-lanes.mjs
@@ -166,7 +166,7 @@ check "$kit_contrast prod-image"     new-recipe/manifest.json
 check "$kit_contrast prod-image"     tabs/manifest.json
 check_git "$kit_contrast prod-image" 'mkdir -p tabs && echo "{}" > tabs/manifest.json && git add tabs && git -c user.name=t -c user.email=t@t commit -qm tabs && git rm -q tabs/manifest.json'
 check "$kit prod-image"              some-new-file.txt
-# The production image's lane, for everything the image holds (demo/Dockerfile.dockerignore): a recipe's manifest,
+# The production image's lane, for everything the image holds (test-host/Dockerfile.dockerignore): a recipe's manifest,
 # README, templates/, assets/, src/ and config/, and a new or deleted top-level directory or a new root file, which the
 # list may have to name. Not a recipe's tests/ or another file the list leaves out, or root files the image never holds.
 check "$kit_contrast prod-image"             alert/templates/components/Alert.html.twig
@@ -174,30 +174,30 @@ check "$kit_contrast prod-image"             alert/assets/controllers/uxor_alert
 check "$kit_contrast prod-image"             oauth/src/UXor/OAuth/OAuthClient.php
 check "$kit_contrast prod-image"             editor/src/UXor/Editor/EditorExtension.php
 check "$kit_contrast prod-image"             oauth/config/uxor_oauth.example.yaml
-check 'contrast demo'                        alert/tests/alert.spec.ts
-check 'demo'                                 alert/tests/screenshots/with-list-dark.png
+check 'contrast test-host'                        alert/tests/alert.spec.ts
+check 'test-host'                                 alert/tests/screenshots/with-list-dark.png
 check "$kit_contrast"                        alert/docs/notes.txt
 check "$kit_contrast prod-image"             brand-new-dir/notes.txt
 check "$kit_contrast prod-image"             NEW-ROOT-FILE.md
 check "$kit prod-image"                      NEW-ROOT-FILE.txt
-check 'lint-kit php runtime-export fresh-install demo prod-image' kit.js
+check 'lint-kit php runtime-export fresh-install test-host prod-image' kit.js
 check 'lint-kit'                             icon.svg
 check ''                                     .gitignore .editorconfig mago.toml
 check_git "$kit_contrast prod-image"         'mkdir -p old-top-dir && echo x > old-top-dir/file.txt && git add old-top-dir && git -c user.name=t -c user.email=t@t commit -qm old && git rm -q -r old-top-dir'
 check_git "$kit_contrast prod-image"         'mkdir -p added-recipe/templates && echo "{}" > added-recipe/manifest.json && echo x > added-recipe/templates/X.html.twig && git add added-recipe'
 # a README in a directory that is not a recipe is a new directory too; an existing recipe's README is not
-check 'lint-kit static-site runtime-export contrast demo prod-image' brand-new-dir/README.md
+check 'lint-kit static-site runtime-export contrast test-host prod-image' brand-new-dir/README.md
 # the test host, every entry the image admits; not its tests, README or development files
-check 'php runtime-export demo prod-image' demo/src/Controller/HomeController.php
-check 'php runtime-export demo prod-image' demo/.env
-check 'php runtime-export demo prod-image' demo/importmap.php
-check 'php runtime-export demo prod-image' demo/symfony.lock
-check 'php runtime-export demo prod-image' demo/public/index.php
-check 'php runtime-export demo prod-image' demo/bin/console
-check 'php runtime-export demo'            demo/phpunit.dist.xml
-check 'php runtime-export contrast demo'   demo/tests/Functional/DemoExportTest.php
+check 'php runtime-export test-host prod-image' test-host/src/Controller/HomeController.php
+check 'php runtime-export test-host prod-image' test-host/.env
+check 'php runtime-export test-host prod-image' test-host/importmap.php
+check 'php runtime-export test-host prod-image' test-host/symfony.lock
+check 'php runtime-export test-host prod-image' test-host/public/index.php
+check 'php runtime-export test-host prod-image' test-host/bin/console
+check 'php runtime-export test-host'            test-host/phpunit.dist.xml
+check 'php runtime-export contrast test-host'   test-host/tests/Functional/TestHostExportTest.php
 # the image's own harness
-check 'php runtime-export demo prod-image' tools/tests/prod-image.sh
+check 'php runtime-export test-host prod-image' tools/tests/prod-image.sh
 # the kit's manifest: llms.txt (Contrast) holds its name, homepage and description
 check "$kit_contrast prod-image"     manifest.json
 check 'contrast'                  tools/kit-identity.mjs
@@ -209,65 +209,65 @@ check 'workflows'                 tools/release-plan.sh
 check 'workflows'                 tools/tests/release-plan.sh
 # tools/test-inventory.mjs (Contrast) reads which specs and PHPUnit tests exist and the recipes' controllers.
 # Kit PHP and the browser tests read the shared list of accessibility scan paths.
-check 'php demo'                  tests/e2e/lab-pages.json
-check 'contrast demo'    tests/e2e/lab.side-nav.spec.ts
-check 'contrast demo'             tests/e2e/lab.popover.spec.ts
-check 'demo'                      tests/e2e/transitions.ts
-check 'contrast demo'             tabs/tests/tabs.spec.ts
-check 'demo'                      playwright.config.ts tools/prepare-tests.mjs tools/tests/prepare-tests.test.mjs
-check 'static-site demo'          tools/playwright-image.mjs tools/playwright-image.json
+check 'php test-host'                  tests/e2e/lab-pages.json
+check 'contrast test-host'    tests/e2e/lab.side-nav.spec.ts
+check 'contrast test-host'             tests/e2e/lab.popover.spec.ts
+check 'test-host'                      tests/e2e/transitions.ts
+check 'contrast test-host'             tabs/tests/tabs.spec.ts
+check 'test-host'                      playwright.config.ts tools/prepare-tests.mjs tools/tests/prepare-tests.test.mjs
+check 'static-site test-host'          tools/playwright-image.mjs tools/playwright-image.json
 check 'static-site'               tools/ci/with-playwright-browser.sh
-check 'static-site demo'          tools/ci/background.mjs
+check 'static-site test-host'          tools/ci/background.mjs
 check ''                          tools/tests/playwright-image.test.mjs
-check 'demo'                      alert/tests/screenshots/default-light.png
-check 'php runtime-export contrast demo' demo/tests/Editor/EditorTypeTest.php
-check 'php runtime-export demo prod-image' demo/src/Controller/LabController.php
-check 'static-site contrast demo' package.json package-lock.json
+check 'test-host'                      alert/tests/screenshots/default-light.png
+check 'php runtime-export contrast test-host' test-host/tests/Editor/EditorTypeTest.php
+check 'php runtime-export test-host prod-image' test-host/src/Controller/LabController.php
+check 'static-site contrast test-host' package.json package-lock.json
 check 'contrast'                  tools/contrast/pairs.json tools/lib/companions.mjs tools/lib/markdown.mjs
 check 'static-site contrast'      tools/companions.json
 check 'static-site runtime-export contrast' tools/lib/kit.mjs
-check 'php runtime-export demo prod-image' demo/src/Demo/DataTableCollector.php
+check 'php runtime-export test-host prod-image' test-host/src/DataTable/DataTableCollector.php
 check 'php'                       tools/phpstan.neon tools/ci/phpstan/composer.json tools/ci/phpstan/composer.lock
 check 'fresh-install'             tools/tests/fresh-install.sh
 check 'fresh-install'             tools/tests/install-scenario.sh
 check 'fresh-install'             tools/tests/live-action.php
 check 'fresh-install'             tools/tests/fixtures/fresh-app/templates/home.html.twig
-check 'demo'                      tools/tests/fixtures/sync-kit/manifest.json
-check 'demo'                      tools/ci/playwright-summary.mjs tools/ci/run-provenance.mjs
+check 'test-host'                      tools/tests/fixtures/sync-test-host/manifest.json
+check 'test-host'                      tools/ci/playwright-summary.mjs tools/ci/run-provenance.mjs
 # the shard plan runs in the browser job (plan, verify); the timings it reads are a test file
-check 'demo'                      tools/ci/shard-plan.mjs
-check 'demo'                      tests/shard-timings.json
+check 'test-host'                      tools/ci/shard-plan.mjs
+check 'test-host'                      tests/shard-timings.json
 check ''                          tools/tests/shard-plan.test.mjs
 # tools' cases and their fixtures run in Tool tests, on every run: no other job
 check ''                          tools/tests/playwright-summary.test.mjs tools/tests/workflow-step.mjs tools/tests/fixtures/playwright-results/timed.json
-check 'php runtime-export demo prod-image' tools/sync-demo
+check 'php runtime-export test-host prod-image' tools/sync-test-host
 # tools Tool tests runs against the real kit or its own config, on every run
 check ''                          tools/security-policy.mjs tools/security-sinks.json tools/check-github-mentions.mjs tools/check-companions.mjs
 check ''                          tools/js-duplication.mjs tools/recipe-imports.mjs tools/kit-former-names.json
-check ''                          tools/plant-fault.py tools/plant-router.php tools/planted-faults.json
+check ''                          tools/plant-fault.py tools/test-host-router.php tools/planted-faults.json
 check ''                          tools/tests/fixtures/release-checks/run.json
 check 'lint-kit'                  tools/check-kit-archive.mjs
-check 'demo'                      tools/demo-php
-check 'php runtime-export fresh-install demo prod-image' demo/compose.yaml
-check 'php runtime-export fresh-install demo prod-image' demo/frankenphp/Caddyfile
-# the demo image's other build inputs: the production image's lane too (it builds and runs frankenphp_prod)
-check 'php runtime-export demo prod-image' demo/Dockerfile
-check 'php runtime-export demo prod-image' demo/Dockerfile.dockerignore
-check 'php runtime-export demo prod-image' demo/compose.override.yaml
-check 'php runtime-export demo prod-image' demo/frankenphp/docker-entrypoint.sh
-check 'php runtime-export demo prod-image' demo/frankenphp/conf.d/20-app.prod.ini
+check 'test-host'                      tools/test-host-php
+check 'php runtime-export fresh-install test-host prod-image' test-host/compose.yaml
+check 'php runtime-export fresh-install test-host prod-image' test-host/frankenphp/Caddyfile
+# the test host image's other build inputs: the production image's lane too (it builds and runs frankenphp_prod)
+check 'php runtime-export test-host prod-image' test-host/Dockerfile
+check 'php runtime-export test-host prod-image' test-host/Dockerfile.dockerignore
+check 'php runtime-export test-host prod-image' test-host/compose.override.yaml
+check 'php runtime-export test-host prod-image' test-host/frankenphp/docker-entrypoint.sh
+check 'php runtime-export test-host prod-image' test-host/frankenphp/conf.d/20-app.prod.ini
 # what the production image installs and how it boots in prod: the lane too
-check 'lint-kit php runtime-export demo prod-image' demo/composer.lock demo/src/Kernel.php
-check 'php runtime-export demo prod-image' demo/composer.json
-check 'php runtime-export demo prod-image' demo/config/packages/twig.yaml
-check 'php runtime-export demo prod-image' demo/config/services.yaml
-# the demo's code, templates and assets are not the image's build inputs on their own
-check 'php runtime-export demo prod-image' demo/src/Kernel.php demo/templates/base.html.twig demo/assets/app.js
+check 'lint-kit php runtime-export test-host prod-image' test-host/composer.lock test-host/src/Kernel.php
+check 'php runtime-export test-host prod-image' test-host/composer.json
+check 'php runtime-export test-host prod-image' test-host/config/packages/twig.yaml
+check 'php runtime-export test-host prod-image' test-host/config/services.yaml
+# the test host's code, templates and assets are not the image's build inputs on their own
+check 'php runtime-export test-host prod-image' test-host/src/Kernel.php test-host/templates/base.html.twig test-host/assets/app.js
 check "$kit_contrast prod-image"             side-nav/assets/controllers/uxor_side_nav_controller.js
-# a recipe's README.md: the lint, Kit PHP (demo tests and preview rendering), Static site (RecipeDocsTest, RecipePageTest),
+# a recipe's README.md: the lint, Kit PHP (test-host tests and preview rendering), Static site (RecipeDocsTest, RecipePageTest),
 # Runtime export, Contrast, browser examples and the production image
-check 'lint-kit php static-site runtime-export contrast demo prod-image' side-nav/README.md
-check 'lint-kit php runtime-export fresh-install contrast demo prod-image' kit.css
+check 'lint-kit php static-site runtime-export contrast test-host prod-image' side-nav/README.md
+check 'lint-kit php runtime-export fresh-install contrast test-host prod-image' kit.css
 # the theme recipe's copy of kit.css (contrast check) and a recipe's template (tools/docs-lint.mjs: no palette color)
 check "$kit_contrast prod-image"             theme/assets/styles/uxor.css
 check "$kit_contrast prod-image"             button/templates/components/Button.html.twig
@@ -278,7 +278,7 @@ check 'lint-kit fresh-install'    .gitattributes
 # its manifest: any file of a recipe runs Contrast, a README alone and a manifest alone too
 check "$kit_contrast prod-image"             alert/templates/components/Alert.html.twig
 check "$kit_contrast prod-image"             data-table/src/Table/DataTable.php
-check 'lint-kit php static-site runtime-export contrast demo prod-image' alert/README.md
+check 'lint-kit php static-site runtime-export contrast test-host prod-image' alert/README.md
 check "$kit_contrast prod-image"             alert/manifest.json
 check "$kit_contrast"             alert/docs/README.md
 check "$kit_contrast prod-image"             alert/assets/manifest.json
@@ -286,7 +286,7 @@ check_git "$kit_contrast prod-image"         'mkdir -p alert/templates && echo a
 check 'contrast'                  tools/readme-pairing.mjs tools/readme-versions.mjs
 check ''                          tools/tests/readme-pairing.test.mjs
 check ''                          tools/tests/plan-lanes.test.mjs
-check 'lint-kit php runtime-export fresh-install contrast demo prod-image' docs/NOTES.md kit.css
+check 'lint-kit php runtime-export fresh-install contrast test-host prod-image' docs/NOTES.md kit.css
 
 # Published guides registered in website/resources/guides.json select static-site too.
 check 'static-site'               website/resources/guides.json
@@ -295,8 +295,8 @@ jq '. + {testing: {file: "docs/APPLICATION-TESTING.md"}, guide: {file: "docs/GUI
 mv "$catalog.next" "$catalog"
 check 'static-site contrast'      docs/APPLICATION-TESTING.md
 check 'static-site contrast'      docs/GUIDE.md
-check 'demo'                      tests/e2e/browser-diagnostics.mjs
-check 'demo'                      tests/e2e/browser-diagnostics.d.mts
+check 'test-host'                      tests/e2e/browser-diagnostics.mjs
+check 'test-host'                      tests/e2e/browser-diagnostics.d.mts
 
 if [ "$failures" -gt 0 ]; then
     exit 1

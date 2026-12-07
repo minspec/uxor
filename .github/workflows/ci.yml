@@ -43,7 +43,7 @@ concurrency:
 env:
     PHP_VERSION: '8.4'
     # The minimum supported Symfony UX Toolkit: the kit must keep linting and installing with it. Lint kit's other lane
-    # takes the newest version the demo runs, read at run time; the fresh installs use this one.
+    # takes the newest version the test host runs, read at run time; the fresh installs use this one.
     UX_TOOLKIT_MINIMUM_VERSION: '3.5.1'
     # The browser tests (docs/TESTING.md, *Browsers*): Chromium in CHROMIUM_SHARDS shards on every push that selects them;
     # Firefox and WebKit, three shards each (four in a dedicated run), as ENGINES_ON says. `daily`: on dev when it changed
@@ -90,7 +90,7 @@ jobs:
             runtime-export: ${{ steps.plan.outputs.runtime-export }}
             fresh-install: ${{ steps.plan.outputs.fresh-install }}
             contrast: ${{ steps.plan.outputs.contrast }}
-            demo: ${{ steps.plan.outputs.demo }}
+            test-host: ${{ steps.plan.outputs.test-host }}
             workflows: ${{ steps.plan.outputs.workflows }}
             prod-image: ${{ steps.plan.outputs.prod-image }}
             importmap: ${{ steps.plan.outputs.importmap }}
@@ -184,12 +184,12 @@ jobs:
                   echo "comparison-base=$from" >> "$GITHUB_OUTPUT"
                   if [ "$EVENT" = workflow_dispatch ] && [ "$ENGINES_ONLY" = true ]; then
                       echo "Firefox and WebKit only"
-                      for job in lint-kit php static-site runtime-export fresh-install contrast demo workflows prod-image; do
+                      for job in lint-kit php static-site runtime-export fresh-install contrast test-host workflows prod-image; do
                           echo "$job=false"
                       done > "$RUNNER_TEMP/jobs"
                   elif [ "$EVENT" = workflow_dispatch ] && [ "$DAILY" = true ] && [ "$REF" = refs/heads/dev ]; then
                       echo "The daily run: fresh install checks and cross-browser engines"
-                      for job in lint-kit php static-site runtime-export fresh-install contrast demo workflows prod-image; do
+                      for job in lint-kit php static-site runtime-export fresh-install contrast test-host workflows prod-image; do
                           case "$job" in fresh-install) echo "$job=true" ;; *) echo "$job=false" ;; esac
                       done > "$RUNNER_TEMP/jobs"
                   elif [ "$EVENT" = pull_request ] && [ "$PR_BASE_REF" = main ]; then
@@ -202,7 +202,7 @@ jobs:
                       echo "Everything runs fresh ($EVENT on $REF)"
                       : > "$RUNNER_TEMP/jobs"
                   fi
-                  for job in lint-kit php static-site runtime-export fresh-install contrast demo workflows prod-image; do
+                  for job in lint-kit php static-site runtime-export fresh-install contrast test-host workflows prod-image; do
                       grep -q "^$job=" "$RUNNER_TEMP/jobs" || echo "$job=true" >> "$RUNNER_TEMP/jobs"
                   done
                   cat "$RUNNER_TEMP/jobs"
@@ -418,7 +418,7 @@ jobs:
               run: node tools/icon-lint.mjs
 
 
-            - name: Every README example is one the demo reads
+            - name: Every README example is one the test host reads
               id: contrast-fences
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
               run: node tools/fence-coverage.mjs
@@ -485,7 +485,7 @@ jobs:
                   done
                   exit "$status"
 
-    # Two lanes: the Toolkit version the demo locks (what the kit is developed with) and the minimum supported one
+    # Two lanes: the Toolkit version the test host locks (what the kit is developed with) and the minimum supported one
 
     lint-kit:
         name: Lint kit
@@ -509,14 +509,14 @@ jobs:
                   tools: composer:v2
                   coverage: none
 
-            # read at run time, so the lane follows each update of the demo's lock without an edit here
-            - name: Read the Toolkit version demo/composer.lock holds
+            # read at run time, so the lane follows each update of the test host's lock without an edit here
+            - name: Read the Toolkit version test-host/composer.lock holds
               id: locked
               if: matrix.toolkit == 'locked'
               run: |
-                  version="$(jq -r '[.packages[], (.["packages-dev"] // [])[]] | map(select(.name == "symfony/ux-toolkit"))[0].version // empty' demo/composer.lock)"
-                  if [ -z "$version" ]; then echo "::error::demo/composer.lock holds no symfony/ux-toolkit"; exit 1; fi
-                  echo "Toolkit locked by the demo: $version"
+                  version="$(jq -r '[.packages[], (.["packages-dev"] // [])[]] | map(select(.name == "symfony/ux-toolkit"))[0].version // empty' test-host/composer.lock)"
+                  if [ -z "$version" ]; then echo "::error::test-host/composer.lock holds no symfony/ux-toolkit"; exit 1; fi
+                  echo "Toolkit locked by the test host: $version"
                   echo "version=${version#v}" >> "$GITHUB_OUTPUT"
 
             - name: Install the locked symfony/ux-toolkit in a scratch directory
@@ -534,7 +534,7 @@ jobs:
                   composer require --no-interaction --no-progress --dev "symfony/ux-toolkit:${UX_TOOLKIT_MINIMUM_VERSION}"
 
             # ux-toolkit-kit-lint reports every top-level directory without a manifest.json as an error
-            # (demo/, tools/, .github/…), so lint the exact tree `ux:install` downloads: GitHub's
+            # (test-host/, tools/, .github/…), so lint the exact tree `ux:install` downloads: GitHub's
             # archive honors .gitattributes export-ignore identically to `git archive`.
             - name: Export the kit as GitHub's archive would
               run: |
@@ -552,8 +552,8 @@ jobs:
               run: |
                   "$RUNNER_TEMP/toolkit/vendor/bin/ux-toolkit-kit-debug" "$GITHUB_WORKSPACE"
 
-    # The demo's importmap packages (demo/importmap.php), downloaded once per run from the CDN (jsdelivr) and shared as
-    # an artifact with every job that installs the demo: the browser shards, Kit PHP and the static site. AssetMapper
+    # The test host's importmap packages (test-host/importmap.php), downloaded once per run from the CDN (jsdelivr) and shared as
+    # an artifact with every job that installs the test host: the browser shards, Kit PHP and the static site. AssetMapper
     # skips a package whose file and installed.php entry are already there, so their own install downloads nothing.
     # A CDN error is retried here, twice, before the run fails: one bad connection no longer fails a shard before any
     # test runs. The fresh-install jobs still download for themselves: that is what they check.
@@ -576,14 +576,14 @@ jobs:
                   coverage: none
 
             # without the auto-scripts, whose importmap:install would download once, unretried
-            - name: Install the demo's dependencies
+            - name: Install the test host's dependencies
               id: deps
-              working-directory: demo
+              working-directory: test-host
               run: composer install --no-interaction --no-progress --no-scripts
 
             - name: Download the importmap packages (3 attempts)
               id: download
-              working-directory: demo
+              working-directory: test-host
               run: |
                   for attempt in 1 2 3; do
                       if bin/console importmap:install; then
@@ -600,7 +600,7 @@ jobs:
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: importmap-packages
-                  path: demo/assets/vendor/
+                  path: test-host/assets/vendor/
                   if-no-files-found: error
                   retention-days: 1
 
@@ -622,18 +622,18 @@ jobs:
                   extensions: intl # the calendar formats dates with twig/intl-extra
                   tools: composer:v2
                   coverage: none
-                  # as the demo's dev container runs PHP: PHPUnit's and the code's own assert() calls checked, in every
+                  # as the test host's dev container runs PHP: PHPUnit's and the code's own assert() calls checked, in every
                   # process (php.ini, not a -d flag, reaches the tests PHPUnit runs in their own processes)
                   ini-values: zend.assertions=1, assert.exception=1
 
-            # Check tracked recipe, demo and tools PHP. The website job checks its own PHP.
+            # Check tracked recipe, test-host and tools PHP. The website job checks its own PHP.
             - name: Syntax
               run: |
                   # php -l exits 255 on a parse error, which would stop xargs at the first one: 1 lets it list every one.
                   # -f: a path starting with a dash (-d/x.php) is the file to lint, never PHP's options
                   # shellcheck disable=SC2016 # $1 is the inner shell's
                   { git ls-files -z '*.php' ':(exclude)website/**'
-                    git ls-files -z demo/bin/console demo/bin/phpunit tools/sync-demo
+                    git ls-files -z test-host/bin/console test-host/bin/phpunit tools/sync-test-host
                   } | xargs -0 -n1 -P4 sh -c '
                       # PHP writes some parse errors in pieces. Print the finished report once per file.
                       result=0
@@ -652,19 +652,19 @@ jobs:
               if: ${{ !cancelled() && steps.php-setup.outcome == 'success' }}
               with:
                   name: importmap-packages
-                  path: demo/assets/vendor
+                  path: test-host/assets/vendor
 
-            # The tests render the recipes' templates as the demo has them, and its pages with their CSS
-            - name: Install the demo
-              id: demo-install
+            # The tests render the recipes' templates as the test host has them, and its pages with their CSS
+            - name: Install the test host
+              id: test-host-install
               if: ${{ !cancelled() && steps.php-setup.outcome == 'success' }}
               run: |
-                  php tools/sync-demo
-                  (cd demo && composer install --no-interaction --no-progress && bin/console app:build-styles)
+                  php tools/sync-test-host
+                  (cd test-host && composer install --no-interaction --no-progress && bin/console app:build-styles)
 
-            - name: Check the demo's Mate guidance
-              if: ${{ !cancelled() && steps.demo-install.outcome == 'success' }}
-              working-directory: demo
+            - name: Check the test host's Mate guidance
+              if: ${{ !cancelled() && steps.test-host-install.outcome == 'success' }}
+              working-directory: test-host
               run: |
                   php vendor/bin/mate discover --no-interaction
                   git diff --exit-code HEAD -- AGENTS.md CLAUDE.md mate/AGENT_INSTRUCTIONS.md mate/extensions.php
@@ -672,15 +672,15 @@ jobs:
                   grep -Fqx '@../AGENTS.md' CLAUDE.md
                   grep -Eq '^@([.]/)?AGENTS[.]md$' CLAUDE.md
 
-            # Every template the demo compiles, its own and the recipes' (as tools/sync-demo copied them; the paths below are
-            # the recipes' originals, which give the error its source file), through the demo's Twig and its extensions:
+            # Every template the test host compiles, its own and the recipes' (as tools/sync-test-host copied them; the paths below are
+            # the recipes' originals, which give the error its source file), through the test host's Twig and its extensions:
             # a syntax error, an unknown tag (a misspelled `props`), filter or function fails here in about 2 s. PHPUnit
             # renders only some of the recipes' templates, so before this step most such errors first failed in the
             # browser jobs. It does not render: an HTML component tag naming no component (`<twig:NoSuch />`), a wrong
             # prop or a runtime error still fail only where the template is rendered (docs/TESTING.md, *Kit PHP*).
             - name: Twig syntax
-              if: ${{ !cancelled() && steps.demo-install.outcome == 'success' }}
-              working-directory: demo
+              if: ${{ !cancelled() && steps.test-host-install.outcome == 'success' }}
+              working-directory: test-host
               run: |
                   dirs=(templates)
                   for manifest in ../*/manifest.json; do
@@ -689,37 +689,37 @@ jobs:
                   done
                   bin/console lint:twig "${dirs[@]}"
 
-            # demo/tests: the data tables' limits (the deepest page, the loader calls, the selection), the Live table
+            # test-host/tests: the data tables' limits (the deepest page, the loader calls, the selection), the Live table
             # through real Live requests, components rendered against their snapshots, the loader calls of one
             # request read from its profile, the editor's HTML policy and the Markdown renderer given hostile input, and
             # the extension contracts of the data table and the editors' form types.
             # A missing snapshot fails here instead of being written.
             - name: PHPUnit
               id: phpunit
-              if: ${{ !cancelled() && steps.demo-install.outcome == 'success' }}
-              working-directory: demo
+              if: ${{ !cancelled() && steps.test-host-install.outcome == 'success' }}
+              working-directory: test-host
               env:
                   CREATE_SNAPSHOTS: 'false'
               run: bin/phpunit
 
-            # PHPStan reads the classes the kit's PHP uses (Symfony) from the demo's dependencies, and also checks the
-            # demo's tables and tests; it is installed in a scratch directory with its Symfony and PHPUnit extensions
-            # (tools/phpstan.neon), whose Symfony one reads the demo's test container. It runs whether or not PHPUnit
+            # PHPStan reads the classes the kit's PHP uses (Symfony) from the test host's dependencies, and also checks the
+            # test host's tables and tests; it is installed in a scratch directory with its Symfony and PHPUnit extensions
+            # (tools/phpstan.neon), whose Symfony one reads the test host's test container. It runs whether or not PHPUnit
             # passed: a failing test no longer hides what PHPStan finds.
             - name: Install PHPStan
               id: phpstan-install
-              if: ${{ !cancelled() && steps.demo-install.outcome == 'success' }}
+              if: ${{ !cancelled() && steps.test-host-install.outcome == 'success' }}
               run: |
                   mkdir -p "$RUNNER_TEMP/phpstan"
                   git show "$GITHUB_SHA:tools/ci/phpstan/composer.json" > "$RUNNER_TEMP/phpstan/composer.json"
                   git show "$GITHUB_SHA:tools/ci/phpstan/composer.lock" > "$RUNNER_TEMP/phpstan/composer.lock"
                   composer install --working-dir="$RUNNER_TEMP/phpstan" --no-interaction --no-progress --no-plugins --no-scripts
 
-            # The demo's autoloader maps App\UXor\… to the recipes' own src/ (demo/composer.json).
+            # The test host's autoloader maps App\UXor\… to the recipes' own src/ (test-host/composer.json).
             - name: PHPStan
-              if: ${{ !cancelled() && steps.demo-install.outcome == 'success' && steps.phpstan-install.outcome == 'success' }}
+              if: ${{ !cancelled() && steps.test-host-install.outcome == 'success' && steps.phpstan-install.outcome == 'success' }}
               run: |
-                  (cd demo && bin/console cache:warmup --env=test)
+                  (cd test-host && bin/console cache:warmup --env=test)
                   # the recipes' src directories, read here: the install before could write any file a step passed on
                   dirs=()
                   for manifest in */manifest.json; do
@@ -727,7 +727,7 @@ jobs:
                   done
                   # --: a directory starting with a dash (-l/src) is a path to analyse, never PHPStan's options
                   "$RUNNER_TEMP/phpstan/vendor/bin/phpstan" analyse --no-progress --configuration=tools/phpstan.neon \
-                      --autoload-file=demo/vendor/autoload.php -- "${dirs[@]}" demo/src/Demo demo/tests
+                      --autoload-file=test-host/vendor/autoload.php -- "${dirs[@]}" test-host/src/DataTable test-host/tests
 
     static-site:
         name: Static site
@@ -811,7 +811,7 @@ jobs:
             - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
               with:
                   name: importmap-packages
-                  path: demo/assets/vendor
+                  path: test-host/assets/vendor
 
             - name: Build and check the runtime export
               id: build
@@ -863,10 +863,10 @@ jobs:
                   UX_TOOLKIT_VERSION: ${{ env.UX_TOOLKIT_MINIMUM_VERSION }}
               run: tools/tests/docker-install.sh --smoke
 
-    # The demo's production image (demo/Dockerfile, target frankenphp_prod), which no other job builds: built from the
-    # repository as the dev image is (the kit beside the demo, demo/Dockerfile.dockerignore naming what it holds), for
+    # The test host's production image (test-host/Dockerfile, target frankenphp_prod), which no other job builds: built from the
+    # repository as the dev image is (the kit beside the test host, test-host/Dockerfile.dockerignore naming what it holds), for
     # linux/amd64 only, then run by tools/tests/prod-image.sh: it refuses to boot without the explicit opt-in, holds no
-    # baked secret, development package or Xdebug, runs as www-data, turns healthy, serves the demo's pages and a live
+    # baked secret, development package or Xdebug, runs as www-data, turns healthy, serves the test host's pages and a live
     # preview of each recipe in both themes, and holds nothing the allow-list leaves out. It runs when the image's build
     # inputs change (tools/ci-changes.sh); it imports read-only layers from the shared build cache (frankenphp_base) while
     # always building the production target and running its smoke checks fresh.
@@ -900,20 +900,20 @@ jobs:
                       --cache-from=type=registry,ref=${{ steps.cache.outputs.image }}:dev \
                       --cache-from=type=registry,ref=${{ steps.cache.outputs.image }}:main \
                       --load --progress plain \
-                      -t uxor-demo-prod:ci \
-                      -f demo/Dockerfile .
+                      -t uxor-test-host-prod:ci \
+                      -f test-host/Dockerfile .
 
             - name: Run the production image
               id: prod-image
-              run: tools/tests/prod-image.sh uxor-demo-prod:ci
+              run: tools/tests/prod-image.sh uxor-test-host-prod:ci
 
-    # The demo build cache. This is the only job that can write a package.
+    # The test host build cache. This is the only job that can write a package.
     # It runs only on dev and main, whose code changes through reviewed pull requests, and only builds images and
     # exports layers. It never decides CI result: a cache it fails to write only makes the next builds slower.
     cache:
         name: Build cache
         needs: changes
-        if: (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && needs.changes.outputs.demo == 'run'
+        if: (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && needs.changes.outputs.test-host == 'run'
         runs-on: ubuntu-24.04
         timeout-minutes: 30
         continue-on-error: true
@@ -941,8 +941,8 @@ jobs:
                   TOKEN: ${{ github.token }}
               run: printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
 
-            - name: Build the demo image into the cache
-              if: needs.changes.outputs.demo == 'run'
+            - name: Build the test host image into the cache
+              if: needs.changes.outputs.test-host == 'run'
               uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
               env:
                   DOCKER_BUILD_SUMMARY: 'false' # no build summary and no .dockerbuild record artifact per build
@@ -950,8 +950,8 @@ jobs:
               with:
                   source: .
                   files: |
-                      demo/compose.yaml
-                      demo/compose.override.yaml
+                      test-host/compose.yaml
+                      test-host/compose.override.yaml
                   pull: true
                   set: |
                       *.context=.
@@ -963,7 +963,7 @@ jobs:
               if: always()
               run: docker logout ghcr.io
 
-    demo:
+    test-host:
         name: Browser checks
         # not importmap: the shards start beside it and wait for it, by name, just before they need its packages (the
         # plan runs Importmap packages whenever this job runs: its `importmap` output follows the browser lanes)
@@ -977,7 +977,7 @@ jobs:
         # The three browser lanes share their Symfony host, pinned browser image and setup steps.
         # The Changes job lists the selected suites and shards. See docs/TESTING.md, *Browsers*.
         env:
-            XDEBUG_MODE: 'off' # the demo starts with it off by default (compose.override.yaml); set here so CI does not depend on that default, and the tests do not use it
+            XDEBUG_MODE: 'off' # the test host starts with it off by default (compose.override.yaml); set here so CI does not depend on that default, and the tests do not use it
             BROWSER_ARTIFACT_KEY: ${{ fromJSON(needs.changes.outputs.browser-config)[matrix.label].artifact-browser }}
             BROWSER_SHARD: ${{ fromJSON(needs.changes.outputs.browser-config)[matrix.label].shard }}
             BROWSER_SHARD_COUNT: ${{ fromJSON(needs.changes.outputs.browser-config)[matrix.label].shards }}
@@ -994,7 +994,7 @@ jobs:
                   sparse-checkout-cone-mode: false
                   sparse-checkout: /tools/ci/browser-checkout.patterns
 
-            - name: Check out the demo and browser inputs
+            - name: Check out the test host and browser inputs
               run: git sparse-checkout set --no-cone --stdin < tools/ci/browser-checkout.patterns
 
             - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -1003,10 +1003,10 @@ jobs:
                   node-version: 26
                   cache: npm
 
-            # The demo runs in Symfony Docker (demo/compose.yaml): FrankenPHP in worker mode, PHP 8.5
+            # The test host runs in Symfony Docker (test-host/compose.yaml): FrankenPHP in worker mode, PHP 8.5
             - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-            # The pinned Playwright image (2.4 GB, tools/playwright-image.mjs) is pulled in the background while the demo
+            # The pinned Playwright image (2.4 GB, tools/playwright-image.mjs) is pulled in the background while the test host
             # builds and starts, and waited for in Install Playwright, which fails with the pull's error if it failed
             # (tools/ci/background.mjs). Fails here when the image's tag is not the locked @playwright/test. Started
             # only once buildx is set up: unpacking the image's layers kept dockerd busy, and the buildx builder's
@@ -1017,7 +1017,7 @@ jobs:
                   image=$(node tools/playwright-image.mjs)
                   node tools/ci/background.mjs start playwright-image -- docker pull "$image"
 
-            # The demo image's build cache is an image in this repository's GitHub packages (ghcr.io/<owner>/<repo>-cache,
+            # The test host image's build cache is an image in this repository's GitHub packages (ghcr.io/<owner>/<repo>-cache,
             # tags dev and main), not the GitHub Actions cache: a push run reads Actions caches only from its own branch
             # and main, so a new branch rebuilt from main's stale cache (~100 s instead of ~17 s); every branch reads the
             # registry's dev and main tags. The cache job below writes them, on dev and main only: no branch's run, and no
@@ -1030,7 +1030,7 @@ jobs:
                   image="ghcr.io/${REPO,,}-cache"
                   echo "image=$image" >> "$GITHUB_OUTPUT"
 
-            - name: Build the demo image
+            - name: Build the test host image
               id: image
               uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
               env:
@@ -1041,8 +1041,8 @@ jobs:
                   # *.context=. below names the same repository root compose means, with no fs entitlement needed
                   source: .
                   files: |
-                      demo/compose.yaml
-                      demo/compose.override.yaml
+                      test-host/compose.yaml
+                      test-host/compose.override.yaml
                   load: true
                   pull: true
                   set: |
@@ -1059,35 +1059,35 @@ jobs:
                   GH_TOKEN: ${{ github.token }}
               run: node tools/ci/wait-for-job.mjs --name 'Importmap packages' --timeout 600
 
-            # the run's importmap packages (job importmap), and what they hold, to check below that the demo's first
+            # the run's importmap packages (job importmap), and what they hold, to check below that the test host's first
             # install downloaded none
             - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
               with:
                   name: importmap-packages
-                  path: demo/assets/vendor
+                  path: test-host/assets/vendor
 
             - name: Record the importmap packages
-              run: (cd demo/assets/vendor && find . -type f -print0 | sort -z | xargs -0 sha256sum) > "$RUNNER_TEMP/importmap.sha256"
+              run: (cd test-host/assets/vendor && find . -type f -print0 | sort -z | xargs -0 sha256sum) > "$RUNNER_TEMP/importmap.sha256"
 
-            - name: Start the demo (composer install on first start)
+            - name: Start the test host (composer install on first start)
               id: start
-              working-directory: demo
+              working-directory: test-host
               run: docker compose up --wait --no-build
 
             # composer install's importmap:install found every package there: the files are the ones downloaded once
             # for the run, and none was added
-            - name: The demo's install downloaded no importmap package
+            - name: The test host's install downloaded no importmap package
               run: |
-                  diff "$RUNNER_TEMP/importmap.sha256" <(cd demo/assets/vendor && find . -type f -print0 | sort -z | xargs -0 sha256sum) \
-                      || { echo "::error::the demo's install changed demo/assets/vendor: it did not use the run's importmap packages"; exit 1; }
+                  diff "$RUNNER_TEMP/importmap.sha256" <(cd test-host/assets/vendor && find . -type f -print0 | sort -z | xargs -0 sha256sum) \
+                      || { echo "::error::the test host's install changed test-host/assets/vendor: it did not use the run's importmap packages"; exit 1; }
 
-            - name: Sync recipes into the demo
+            - name: Sync recipes into the test host
               id: sync
-              working-directory: demo
-              run: docker compose exec -T php php ../tools/sync-demo
+              working-directory: test-host
+              run: docker compose exec -T php php ../tools/sync-test-host
 
-            # The copies sync-demo writes are gitignored (demo/.gitignore), so this cannot compare them with anything: it
-            # checks that the sync and the demo's start left every tracked file alone. tools/tests/sync-demo.sh below
+            # The copies sync-test-host writes are gitignored (test-host/.gitignore), so this cannot compare them with anything: it
+            # checks that the sync and the test host's start left every tracked file alone. tools/tests/sync-test-host.sh below
             # checks that the copies are what ux:install writes. Deterministic checks run on one shard only (Chromium's 1).
             - name: The sync leaves tracked files unchanged
               id: tracked
@@ -1095,21 +1095,21 @@ jobs:
               run: |
                   if [ -n "$(git status --porcelain)" ]; then
                       git status --porcelain
-                      echo "::error::tools/sync-demo or the demo's start changed tracked files: it must only write gitignored copies"
+                      echo "::error::tools/sync-test-host or the test host's start changed tracked files: it must only write gitignored copies"
                       exit 1
                   fi
 
-            - name: The demo's composer.json and composer.lock are valid
+            - name: The test host's composer.json and composer.lock are valid
               id: composer
               if: env.BROWSER_ARTIFACT_KEY == 'chromium' && env.BROWSER_SHARD == '1'
-              working-directory: demo
+              working-directory: test-host
               run: docker compose exec -T php composer validate --no-check-publish --strict   # also fails on a stale composer.lock
 
-            - name: sync-demo copies what ux:install copies
+            - name: sync-test-host copies what ux:install copies
               id: sync-parity
               if: env.BROWSER_ARTIFACT_KEY == 'chromium' && env.BROWSER_SHARD == '1'
-              working-directory: demo
-              run: docker compose exec -T php bash ../tools/tests/sync-demo.sh
+              working-directory: test-host
+              run: docker compose exec -T php bash ../tools/tests/sync-test-host.sh
 
             # The browser runs in the Playwright image pinned by UXor (see playwright.config.ts), so
             # screenshot comparisons use a reproducible browser environment and UXor's committed baselines. The image
@@ -1127,12 +1127,12 @@ jobs:
                       exit "$status"
                   fi
 
-            # The recipe specs' runnable copies and the demo's CSS, recorded with what it was built from
+            # The recipe specs' runnable copies and the test host's CSS, recorded with what it was built from
             # (tools/prepare-tests.mjs): Playwright finds both up to date, and a failed build reads as a setup failure
             - name: Prepare the tests
               id: prepare
               env:
-                  DEMO_URL: https://localhost
+                  TEST_HOST_URL: https://localhost
               run: node tools/prepare-tests.mjs
 
             # The shard's tests, split by recorded test time instead of Playwright's count split (tools/ci/shard-plan.mjs,
@@ -1144,7 +1144,7 @@ jobs:
             - name: Plan the shard's tests
               id: plan
               env:
-                  DEMO_URL: https://localhost
+                  TEST_HOST_URL: https://localhost
                   PLAN_DIR: ${{ runner.temp }}/shard-plan
               # --list also prints every test: kept in a file, shown when the listing fails
               run: |
@@ -1201,7 +1201,7 @@ jobs:
             - name: Playwright (selected projects)
               id: tests
               env:
-                  DEMO_URL: https://localhost
+                  TEST_HOST_URL: https://localhost
                   PW_BROWSER_WS_ENDPOINT: ws://127.0.0.1:3000/
                   PW_DIRECT_NETWORK: '1'
               run: |
@@ -1222,26 +1222,26 @@ jobs:
                   BROWSER: ${{ env.BROWSER_ARTIFACT_KEY }}
                   RESULTS_ARTIFACT: playwright-results-${{ env.BROWSER_ARTIFACT_KEY }}-${{ env.BROWSER_SHARD }}
                   REPORT_ARTIFACT: playwright-report-${{ env.BROWSER_ARTIFACT_KEY }}-${{ env.BROWSER_SHARD }}
-                  DEMO_STARTED: ${{ steps.start.outcome }}
+                  TEST_HOST_STARTED: ${{ steps.start.outcome }}
                   TESTS_OUTCOME: ${{ steps.tests.outcome }}
                   SETUP_STEPS: |
                       Start pulling the Playwright image=${{ steps.pull.outcome }}
-                      Build the demo image=${{ steps.image.outcome }}
+                      Build the test host image=${{ steps.image.outcome }}
                       Wait for the importmap packages=${{ steps.importmap.outcome }}
-                      Start the demo=${{ steps.start.outcome }}
-                      Sync recipes into the demo=${{ steps.sync.outcome }}
+                      Start the test host=${{ steps.start.outcome }}
+                      Sync recipes into the test host=${{ steps.sync.outcome }}
                       The sync leaves tracked files unchanged=${{ steps.tracked.outcome }}
-                      The demo's composer.json and composer.lock are valid=${{ steps.composer.outcome }}
-                      sync-demo copies what ux:install copies=${{ steps.sync-parity.outcome }}
+                      The test host's composer.json and composer.lock are valid=${{ steps.composer.outcome }}
+                      sync-test-host copies what ux:install copies=${{ steps.sync-parity.outcome }}
                       Install Playwright=${{ steps.install.outcome }}
                       Prepare the tests=${{ steps.prepare.outcome }}
                       Plan the shard's tests=${{ steps.plan.outcome }}
                       Start the browser server=${{ steps.browser-server.outcome }}
               run: |
-                  if [ "$DEMO_STARTED" = success ]; then
+                  if [ "$TEST_HOST_STARTED" = success ]; then
                       # the PHP snippet is single-quoted on purpose: its $m is PHP's, not the shell's
                       # shellcheck disable=SC2016
-                      RUNTIME=$(cd demo && timeout 60 docker compose exec -T php php -r 'require "vendor/autoload.php"; $m = require "importmap.php";
+                      RUNTIME=$(cd test-host && timeout 60 docker compose exec -T php php -r 'require "vendor/autoload.php"; $m = require "importmap.php";
                           echo "PHP=", PHP_VERSION, "\nSymfony=", Symfony\Component\HttpKernel\Kernel::VERSION, "\nTurbo=", $m["@hotwired/turbo"]["version"] ?? "", "\n";') || true
                       export RUNTIME
                   fi
@@ -1256,13 +1256,13 @@ jobs:
                   retention-days: 30
 
             # the end of the server log here, after the test results; the whole log in test-results/ (uploaded below)
-            - name: Demo logs
+            - name: Test host logs
               if: failure()
-              working-directory: demo
+              working-directory: test-host
               run: |
                   mkdir -p ../test-results
-                  docker compose logs php > ../test-results/demo-php.log
-                  tail -n 300 ../test-results/demo-php.log
+                  docker compose logs php > ../test-results/test-host-php.log
+                  tail -n 300 ../test-results/test-host-php.log
 
             # the full report and the traces of failed attempts: on a failure, or a test that passed only on its retry
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1274,7 +1274,7 @@ jobs:
                       test-results/
                   retention-days: 7
 
-            # Last, so the end of the job log names what failed (after the demo's logs): the summary written above
+            # Last, so the end of the job log names what failed (after the test host's logs): the summary written above
             - name: Playwright summary
               if: ${{ !cancelled() }}
               run: |
@@ -1285,7 +1285,7 @@ jobs:
     result:
         name: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && 'CI result (push runs separately)' || github.event_name == 'workflow_dispatch' && inputs.engines_only && 'CI result (engines only)' || github.event_name == 'workflow_dispatch' && inputs.daily && github.ref == 'refs/heads/dev' && 'CI result (daily)' || 'CI result' }}
         if: ${{ always() && github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository) }}
-        needs: [changes, quick, importmap, lint-kit, php, static-site, runtime-export, fresh-install, docker-install, demo, prod-image]
+        needs: [changes, quick, importmap, lint-kit, php, static-site, runtime-export, fresh-install, docker-install, test-host, prod-image]
         runs-on: ubuntu-24.04
         outputs:
             engines-status: ${{ steps.finish.outputs.engines-status }}

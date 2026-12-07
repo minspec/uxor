@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="https://xormania.github.io/uxor/"><strong>Docs &amp; Recipe Gallery</strong></a> ·
+  <a href="https://xormania.github.io/uxor/"><strong>Docs &amp; Recipes</strong></a> ·
   <a href="https://xormania.github.io/uxor-demo-app/"><strong>Live Demo App</strong></a> ·
   <a href="INSTALL.md"><strong>Install Guide</strong></a> ·
   <a href="https://xormania.github.io/uxor/docs/"><strong>Docs &amp; Guide</strong></a> ·
@@ -46,7 +46,7 @@ Install only the recipes your application needs — dependencies are pulled auto
 | **Auth, Layouts &amp; Blocks** | 10 | [`oauth`](oauth/README.md), [`layouts`](layouts/README.md) (`app`, `auth`, `settings`, `error`, `blank`), [`dashboard-home`](dashboard-home/README.md), [`login`](login/README.md), [`social-login`](social-login/README.md), [`signup`](signup/README.md), [`forgot-password`](forgot-password/README.md), [`settings-profile`](settings-profile/README.md), [`connected-accounts`](connected-accounts/README.md), [`not-found`](not-found/README.md) |
 | **Shared Code** | 4 | [`attributes`](attributes/README.md) (`|uxor_safe_attributes`, `|uxor_safe_url`), [`floating`](floating/README.md), [`navigation`](navigation/README.md), [`turbo`](turbo/README.md) |
 
-Browse the full catalog in [RECIPES.md](https://github.com/xormania/uxor/blob/0.3.8/docs/RECIPES.md) or try every component in light and dark mode in the [live recipe gallery](https://xormania.github.io/uxor/#recipes).
+Browse the full catalog in [RECIPES.md](https://github.com/xormania/uxor/blob/0.3.8/docs/RECIPES.md) or try every component in light and dark mode in the [live recipe catalog](https://xormania.github.io/uxor/#recipes).
 
 ---
 
@@ -98,7 +98,7 @@ See [INSTALL.md](INSTALL.md#requirements) for full version constraints and setup
 
 | What you want to do | Read |
 | --- | --- |
-| Explore live components &amp; pages | [UXor Site &amp; Gallery](https://xormania.github.io/uxor/) · [Live Demo App](https://xormania.github.io/uxor-demo-app/) |
+| Explore live components &amp; pages | [UXor Docs](https://xormania.github.io/uxor/) · [Live Demo App](https://xormania.github.io/uxor-demo-app/) |
 | Install recipes with UX Toolkit | [Toolkit Setup](INSTALL.md) · [Using &amp; Updating Recipes](https://github.com/xormania/uxor/blob/0.3.8/docs/GUIDE.md) |
 | Browse all 65 recipes | [Recipe Directory](https://github.com/xormania/uxor/blob/0.3.8/docs/RECIPES.md) |
 | Work with coding agents &amp; test an app | [For Agents](https://github.com/xormania/uxor/blob/0.3.8/FOR-AGENTS.md) · [Application Testing](https://github.com/xormania/uxor/blob/0.3.8/docs/APPLICATION-TESTING.md) · [Optional Project Snippet](https://github.com/xormania/uxor/blob/0.3.8/docs/PROJECT-AGENTS-SNIPPET.md) |

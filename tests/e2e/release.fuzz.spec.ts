@@ -45,7 +45,7 @@ function generator(seed: number) {
 }
 type Random = ReturnType<typeof generator>;
 
-// what an injected value would add: an element or an attribute named fuzz (none exists in the demo)
+// what an injected value would add: an element or an attribute named fuzz (none exists in the test host)
 const MARKUP = [
     '<fuzz-x data-fuzz="1">',
     '"><fuzz-x data-fuzz="1">',
@@ -157,7 +157,7 @@ test.describe('release fuzz', () => {
     test('random values for the Live data table\'s writable props: no 5xx, nothing injected, no CSP violation', async ({ page }) => {
         // A value the server refuses (Live's 400 for a value it cannot set) is fine, a server error is not. The values go
         // from the test, not through the live controller in the page: it adds the page's bound fields to `updated`,
-        // and in the demo's dev environment shows a refused request's error page in a modal, whose inline styles the
+        // and in the test host's dev environment shows a refused request's error page in a modal, whose inline styles the
         // page's policy blocks.
         const random = generator(SEED + 1);
         const errors: string[] = [];
@@ -285,7 +285,7 @@ test.describe('release fuzz', () => {
                 }
             }
             if (0 === random.int(4)) {
-                data[random.pick(['extra', 'demo[extra]', '_method', 'demo'])] = value(random);
+                data[random.pick(['extra', 'fixture_form[extra]', '_method', 'fixture_form'])] = value(random);
             }
             posts++;
             const replay = `SEED=${SEED}, post ${posts}: ${form.action} ${JSON.stringify(data).slice(0, 300)}`;
@@ -311,7 +311,7 @@ test.describe('release fuzz', () => {
                 await open(path);
                 errors.length = 0;
                 // A body the controller cannot read (an array where it reads a string) is a 400, rendered by Symfony's
-                // error page, whose inline styles the demo's policy blocks in the dev environment: not the app's markup.
+                // error page, whose inline styles the test host's policy blocks in the dev environment: not the app's markup.
                 // The browser gets the status with an empty page instead; every other answer as the server sent it.
                 const action = new URL(form.action);
                 const submitted = (url: URL) => url.origin === action.origin && url.pathname === action.pathname;
@@ -401,7 +401,7 @@ test.describe('release fuzz', () => {
                 }
             }
         };
-        // links that stay in the lab: a gallery page's preview frames would still be loading when the run leaves it
+        // links that stay in the lab: a website page's preview frames would still be loading when the run leaves it
         const CLICKABLE = 'main :is(a[href^="/lab/"], a[href^="?"], a[href="#"], button, [role="tab"], [role="menuitem"], [role="option"], [role="treeitem"], summary, input[type="checkbox"], input[type="radio"], label)';
         const KEYS = ['Escape', 'Tab', 'Shift+Tab', 'Enter', 'Space', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'a'];
 

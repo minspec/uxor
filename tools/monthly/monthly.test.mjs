@@ -52,8 +52,8 @@ test('report merges the tests per controller and lists the methods no test ran; 
         writeFileSync(join(root, recipe, 'manifest.json'), '{}');
         writeFileSync(join(root, recipe, `assets/controllers/${recipe}_controller.js`), source);
     }
-    mkdirSync(join(root, 'demo/assets/controllers'), { recursive: true });
-    writeFileSync(join(root, 'demo/assets/controllers/own_controller.js'), source); // no manifest: not the kit's
+    mkdirSync(join(root, 'test-host/assets/controllers'), { recursive: true });
+    writeFileSync(join(root, 'test-host/assets/controllers/own_controller.js'), source); // no manifest: not the kit's
     const a = source.indexOf('a()');
     const b = source.indexOf('b()');
     const script = (aCount, bCount) => ({

@@ -26,7 +26,7 @@ test('release branches, main pushes, and pull requests targeting main run every 
     assert.equal(mainPlan['browser-matrix'].label.length, 8 + 3 + 3);
 
     const releaseBranchPlan = planLanes({ ref: 'refs/heads/release/0.3.8', event: 'push', selection: noneSelected });
-    assert.equal(releaseBranchPlan.lanes.demo, 'run');
+    assert.equal(releaseBranchPlan.lanes['test-host'], 'run');
     assert.equal(releaseBranchPlan['browser-matrix'].label.length, 8);
 });
 
@@ -38,7 +38,7 @@ test('feature branches and dev run only selected lanes fresh, with zero reuse', 
         'runtime-export=false',
         'fresh-install=false',
         'contrast=true',
-        'demo=false',
+        'test-host=false',
         'workflows=false',
         'prod-image=false',
     ].join('\n'));
@@ -46,7 +46,7 @@ test('feature branches and dev run only selected lanes fresh, with zero reuse', 
     assert.equal(plan.releaseTarget, false);
     assert.equal(plan.lanes.php, 'run');
     assert.equal(plan.lanes.contrast, 'run');
-    assert.equal(plan.lanes.demo, 'skip');
+    assert.equal(plan.lanes['test-host'], 'skip');
     assert.equal(plan.lanes.engines, 'skip');
     assert.equal(plan.importmap, 'run', 'php needs importmap');
     assert.equal(plan.browsers, 'skip');
@@ -61,13 +61,13 @@ test('daily run on dev and engines-only dispatch select Firefox and WebKit with 
     });
     assert.equal(daily.lanes['fresh-install'], 'run');
     assert.equal(daily.lanes.engines, 'run');
-    assert.equal(daily.lanes.demo, 'skip');
+    assert.equal(daily.lanes['test-host'], 'skip');
     assert.equal(daily.importmap, 'run');
     assert.equal(daily['browser-matrix'].label.length, 6);
 
     const enginesOnly = planLanes({ ref: 'refs/heads/release/0.3.8', event: 'engines', selection: noneSelected });
     assert.equal(enginesOnly.lanes.engines, 'run');
-    assert.equal(enginesOnly.lanes.demo, 'skip');
+    assert.equal(enginesOnly.lanes['test-host'], 'skip');
     assert.equal(enginesOnly['browser-matrix'].label.length, 8);
 });
 
@@ -88,7 +88,7 @@ test('verdict passes when every selected lane succeeded and unselected lanes wer
         'fresh-install': { result: 'skipped' },
         'docker-install': { result: 'skipped' },
         'prod-image': { result: 'skipped' },
-        demo: { result: 'skipped' },
+        'test-host': { result: 'skipped' },
     };
     const ok = evaluateVerdict({ plan, needs: passingNeeds, event: 'push' });
     assert.equal(ok.ok, true, ok.failures.join('\n'));
@@ -127,13 +127,13 @@ test('daily verdict exports engines status and report for the dev engines issue'
         'fresh-install': { result: 'success' },
         'docker-install': { result: 'success' },
         'prod-image': { result: 'skipped' },
-        demo: { result: 'success' },
+        'test-host': { result: 'success' },
     };
     const passed = evaluateVerdict({ plan, needs: baseNeeds, event: 'daily' });
     assert.equal(passed.ok, true);
     assert.equal(passed.enginesStatus, 'passed');
 
-    const failed = evaluateVerdict({ plan, needs: { ...baseNeeds, demo: { result: 'failure' } }, event: 'daily' });
+    const failed = evaluateVerdict({ plan, needs: { ...baseNeeds, 'test-host': { result: 'failure' } }, event: 'daily' });
     assert.equal(failed.ok, false);
     assert.equal(failed.enginesStatus, 'failed');
 });

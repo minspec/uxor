@@ -21,7 +21,7 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 ### Changed
 
 - Ported every recipe icon, template, example, and test-host icon from the legacy icon set to UX Icons' `lucide` set
-  (`lucide:*`, 63 locked SVGs under `demo/assets/icons/lucide/`) and updated `tools/icon-lint.mjs` to enforce `lucide:`
+  (`lucide:*`, 63 locked SVGs under `test-host/assets/icons/lucide/`) and updated `tools/icon-lint.mjs` to enforce `lucide:`
   icon names written in full. Migration: replace any copied `flowbite:*` icon names with `lucide:*` equivalents and
   re-run `php bin/console ux:icons:lock`.
 - Standardized all UXor runtime identifiers under the `uxor` namespace (breaking):
@@ -61,6 +61,12 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
   verification on release branches (`release/*`), `main`, and release pull requests (`release-checks.yml` now runs
   Chromium release lanes, production image, and Firefox/WebKit cross-browser verification fresh directly on every PR
   into `main`), guarded in `tools/security-policy.mjs` and `AGENTS.md`.
+- Renamed the internal Symfony Toolkit test host from `demo/` to `test-host/` (with `tools/sync-test-host`,
+  `tools/test-host-php`, `tools/test-host-router.php`, `docs/TEST-HOST-SECURITY.md`, `TEST_HOST_URL` /
+  `TEST_HOST_PORT`, `App\DataTable`, and internal form/OAuth fixture classes and routes), retired legacy
+  `"gallery"` and removed-subsystem wording across the website and contributor docs, removed unlinked pre-split
+  notes in `docs/experiments/`, and narrowed `tools/ci-changes.sh` so repository metadata, documentation, and
+  offline tool edits skip the browser shards.
 
 ### Security
 

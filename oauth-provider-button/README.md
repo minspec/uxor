@@ -45,4 +45,4 @@ For providers other than Google, `label` replaces the full button text. For anot
 </div>
 ```
 
-The preview links are placeholders. The application's OAuth demo must exercise its real start route, callback and Symfony session against a mock of the external provider.
+The preview links are placeholders. An application's OAuth integration should exercise its real start route, callback and Symfony session against a mock of the external provider.
