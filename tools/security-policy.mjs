@@ -493,6 +493,7 @@ export function agentInstructionProblems(source) {
         'Never read, print, copy or send credentials',
         'node tools/security-policy.mjs',
         'Every release verifies the full product fresh',
+        'Treat `tools/ontology.json` as a low-entropy, maintainer-ratified carrier',
     ];
     return required.filter((text) => !source.includes(text)).map((text) => `AGENTS.md: missing required instruction: ${text}`);
 }

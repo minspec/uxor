@@ -30,6 +30,7 @@ function makeFixture(t) {
     const ontology = {
         version: 1,
         authority: 'Maintainers',
+        stabilityRule: 'Low-entropy carrier: change only by dedicated maintainer-ratified amendment.',
         amendmentRule: 'Edit tools/ontology.json and regenerate docs/ONTOLOGY.md.',
         boundaries: [
             { id: 'kit-vs-host', title: 'Kit vs. test host', rule: 'Keep kit and test host separate.', public: true },
@@ -111,6 +112,10 @@ test('validateOntology catches missing locations, broken relations, bad anti-def
     const { dir, ontology } = makeFixture(t);
     assert.deepEqual(validateOntology(ontology, dir), []);
 
+    const missingStability = structuredClone(ontology);
+    missingStability.stabilityRule = '';
+    assert.match(validateOntology(missingStability, dir).join('\n'), /missing non-empty "stabilityRule"/);
+
     const broken = structuredClone(ontology);
     broken.terms[0].location = 'does/not/exist.json';
     broken.terms[0].relations.push({ type: 'verifies', target: 'nonexistent-term' });
@@ -153,6 +158,7 @@ test('renderOntologyDoc and renderLlmsOntologyLines render deterministic docs an
     const { ontology } = makeFixture(t);
     const doc = renderOntologyDoc(ontology);
     assert.match(doc, /<!-- Generated from tools\/ontology\.json/);
+    assert.match(doc, /\*\*Stability:\*\* Low-entropy carrier:/);
     assert.match(doc, /Specimen rule:/);
     assert.match(doc, /### test-host/);
     assert.match(doc, /\| demo\/ \| \[test host\]\(#test-host\) \|/);

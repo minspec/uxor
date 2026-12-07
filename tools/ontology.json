@@ -1,7 +1,8 @@
 {
   "version": 1,
   "authority": "Repository maintainers (.github/CODEOWNERS)",
-  "amendmentRule": "Edit tools/ontology.json, regenerate docs/ONTOLOGY.md with `node tools/ontology.mjs --write` and root indexes with `node tools/llms-txt.mjs`, and verify with `node tools/ontology.mjs --check`.",
+  "stabilityRule": "Low-entropy carrier: define only durable architectural boundaries, deliverables, trust splits, and retired collisions — never enumerations of individual recipes, layouts, routes, PHP classes, or transient scripts. Routine feature, bugfix, and refactor PRs must never modify this file, coin canonical terms mid-task, or widen allowPaths/exemptPaths. If work hits a genuine naming gap or boundary change, flag it to the maintainer and proceed without editing the ontology.",
+  "amendmentRule": "Dedicated maintainer-ratified change only (.github/CODEOWNERS); never piggyback onto unrelated work. After maintainer approval, edit tools/ontology.json, regenerate docs/ONTOLOGY.md (`node tools/ontology.mjs --write`) and root indexes (`node tools/llms-txt.mjs`), and verify with `node tools/ontology.mjs --check`.",
   "boundaries": [
     {
       "id": "kit-vs-repo-tooling",
@@ -12,13 +13,13 @@
     {
       "id": "test-host-vs-demo-app",
       "title": "Internal test host vs. public demo app",
-      "rule": "`test-host/` is this repository's internal Symfony fixture host (`/lab`, `/forms`, `/preview`, `/oauth-fixture`) for PHPUnit, Playwright, and preview export; the public demo application lives in a separate repository (`xormania/uxor-demo-app`).",
+      "rule": "`test-host/` is this repository's internal Symfony fixture host for PHPUnit, Playwright, and preview export; the public showcase application lives in a separate repository (`xormania/uxor-demo-app`).",
       "public": true
     },
     {
       "id": "website-vs-runtime-export",
       "title": "Static documentation website vs. runtime export vs. live test host",
-      "rule": "`website/` generates static HTML, portable Markdown, `llms.txt`, `llms-full.txt`, and `recipes.json`; `runtime-export` captures static recipe preview snapshots from `test-host/`; GitHub Pages publishes only static files and never runs PHP.",
+      "rule": "`website/` generates static documentation, portable Markdown, and machine-readable indexes; `runtime-export` captures static recipe preview snapshots from `test-host/`; GitHub Pages publishes only static files and never runs PHP.",
       "public": true
     },
     {
@@ -65,7 +66,7 @@
       "public": true,
       "location": "docs/RECIPES.md",
       "inKitArchive": true,
-      "definition": "An installable top-level kit directory containing a `manifest.json` whose templates, Stimulus controllers, styles, or PHP classes are copied directly into a consuming application by `ux:install`.",
+      "definition": "An installable top-level kit directory containing a `manifest.json` whose templates, styles, Stimulus controllers, or PHP classes are copied directly into a consuming application by `ux:install`.",
       "aliases": [],
       "relations": [
         { "type": "part_of", "target": "kit" },
@@ -80,16 +81,16 @@
       "term": "Twig component",
       "kind": "concept",
       "public": true,
-      "location": "button/manifest.json",
+      "location": "docs/RECIPES.md",
       "inKitArchive": true,
-      "definition": "A reusable UI recipe invoked with `<twig:...>` syntax (with optional Stimulus behavior under `uxor-*` controllers).",
+      "definition": "A reusable UI recipe invoked with `<twig:...>` syntax, with optional `uxor-*` Stimulus behavior.",
       "aliases": ["component"],
       "relations": [
         { "type": "kind_of", "target": "recipe" }
       ],
       "not": [
         { "prior": "a multi-component page composition", "use": "block" },
-        { "prior": "an application page shell", "use": "layouts" }
+        { "prior": "a dependency-only helper recipe", "use": "shared-code" }
       ]
     },
     {
@@ -97,16 +98,16 @@
       "term": "page block",
       "kind": "concept",
       "public": true,
-      "location": "dashboard-home/manifest.json",
+      "location": "docs/RECIPES.md",
       "inKitArchive": true,
-      "definition": "A higher-level recipe composing multiple Twig components into a complete page section or screen (such as login, signup, settings profile, or dashboard home).",
+      "definition": "A higher-level recipe composing multiple Twig components into a page section or screen.",
       "aliases": ["block"],
       "relations": [
         { "type": "kind_of", "target": "recipe" },
         { "type": "composes", "target": "component" }
       ],
       "not": [
-        { "prior": "a base HTML document shell", "use": "layouts" }
+        { "prior": "a single reusable UI primitive", "use": "component" }
       ]
     },
     {
@@ -114,9 +115,9 @@
       "term": "shared recipe",
       "kind": "concept",
       "public": true,
-      "location": "attributes/manifest.json",
+      "location": "docs/RECIPES.md",
       "inKitArchive": true,
-      "definition": "A dependency-only recipe (`attributes`, `floating`, `navigation`, `turbo`) supplying shared Twig/PHP or JavaScript helpers installed automatically by dependent recipes.",
+      "definition": "A dependency-only recipe supplying shared Twig, PHP, CSS, or JavaScript helpers installed automatically by dependent recipes.",
       "aliases": ["shared code"],
       "relations": [
         { "type": "kind_of", "target": "recipe" },
@@ -127,129 +128,23 @@
       ]
     },
     {
-      "id": "form-theme",
-      "term": "UXor form theme",
-      "kind": "deliverable",
-      "public": true,
-      "location": "form-theme/manifest.json",
-      "inKitArchive": true,
-      "definition": "The shipped Symfony Form theme recipe (`form/uxor_layout.html.twig` and widget templates) styling Symfony forms with UXor tokens.",
-      "aliases": ["form theme"],
-      "relations": [
-        { "type": "kind_of", "target": "recipe" },
-        { "type": "verified_by", "target": "form-fixtures" }
-      ],
-      "not": [
-        { "prior": "internal `/forms` test-host form types", "use": "form-fixtures" }
-      ]
-    },
-    {
-      "id": "layouts",
-      "term": "UXor layouts",
-      "kind": "deliverable",
-      "public": true,
-      "location": "layouts/manifest.json",
-      "inKitArchive": true,
-      "definition": "The shipped base Twig layout recipe providing app, auth, settings, blank, and error shells with strict CSP nonces, pre-paint theming, and Turbo/form-reset wiring.",
-      "aliases": [],
-      "relations": [
-        { "type": "kind_of", "target": "recipe" },
-        { "type": "verified_by", "target": "lab-fixtures" }
-      ],
-      "not": [
-        { "prior": "internal test-host wrapper templates", "use": "test-host" }
-      ]
-    },
-    {
       "id": "test-host",
       "term": "test host",
       "kind": "internal",
       "public": false,
       "location": "test-host",
       "inKitArchive": false,
-      "definition": "The internal Symfony application under `test-host/` that mounts the repository's recipes to run PHPUnit, PHPStan, Playwright, and static preview export.",
+      "definition": "The internal Symfony application under `test-host/` that mounts repository recipes to run PHPUnit, PHPStan, Playwright fixtures, and static preview export.",
       "aliases": ["Symfony test host"],
       "relations": [
         { "type": "verifies", "target": "kit" },
-        { "type": "serves", "target": "lab-fixtures" },
-        { "type": "serves", "target": "form-fixtures" },
-        { "type": "serves", "target": "oauth-fixtures" },
-        { "type": "serves", "target": "preview-surface" },
         { "type": "exports", "target": "runtime-export" },
         { "type": "separate_from", "target": "demo-app" }
       ],
       "not": [
-        { "prior": "the separate public demo application (`xormania/uxor-demo-app`)", "use": "demo-app" },
+        { "prior": "the separate public showcase application (`xormania/uxor-demo-app`)", "use": "demo-app" },
         { "prior": "the static documentation builder (`website/`)", "use": "website" },
         { "prior": "a shipped kit deliverable", "use": "kit" }
-      ]
-    },
-    {
-      "id": "lab-fixtures",
-      "term": "lab fixtures",
-      "kind": "internal",
-      "public": false,
-      "location": "test-host/src/Controller/LabController.php",
-      "inKitArchive": false,
-      "definition": "Internal `/lab` and `/lab/layouts` test-host routes exercising Turbo Drive, Frames, Streams, Live Components, and layout transitions under Playwright and PHPUnit.",
-      "aliases": [],
-      "relations": [
-        { "type": "served_by", "target": "test-host" },
-        { "type": "verifies", "target": "kit" }
-      ],
-      "not": [
-        { "prior": "shipped application layouts or blocks", "use": "layouts" }
-      ]
-    },
-    {
-      "id": "form-fixtures",
-      "term": "form fixtures",
-      "kind": "internal",
-      "public": false,
-      "location": "test-host/src/Controller/FormsController.php",
-      "inKitArchive": false,
-      "definition": "Internal `/forms` test-host routes and Symfony form types (`FixtureFormType`, `AutocompleteFixtureType`, `EditorFixtureType`, `MarkdownFixtureType`, `UploadFixtureType`) verifying `form-theme` rendering and submissions.",
-      "aliases": [],
-      "relations": [
-        { "type": "served_by", "target": "test-host" },
-        { "type": "verifies", "target": "form-theme" }
-      ],
-      "not": [
-        { "prior": "the shipped Symfony form theme recipe", "use": "form-theme" }
-      ]
-    },
-    {
-      "id": "oauth-fixtures",
-      "term": "OAuth fixtures",
-      "kind": "internal",
-      "public": false,
-      "location": "test-host/src/Controller/OAuthFixtureController.php",
-      "inKitArchive": false,
-      "definition": "Internal `/oauth-fixture/*` routes, `oauth_fixture` firewall, and in-process session-backed mock providers verifying the `oauth`, `social-login`, and `connected-accounts` recipes.",
-      "aliases": [],
-      "relations": [
-        { "type": "served_by", "target": "test-host" },
-        { "type": "verifies", "target": "kit" }
-      ],
-      "not": [
-        { "prior": "production OAuth provider implementations", "use": "recipe" }
-      ]
-    },
-    {
-      "id": "preview-surface",
-      "term": "preview surface",
-      "kind": "internal",
-      "public": false,
-      "location": "test-host/src/Controller/PreviewController.php",
-      "inKitArchive": false,
-      "definition": "The `/preview/<recipe>/<example>` test-host route that renders `{\"preview\":true}` README Twig examples dynamically for Playwright screenshots and static export.",
-      "aliases": [],
-      "relations": [
-        { "type": "served_by", "target": "test-host" },
-        { "type": "exports", "target": "runtime-export" }
-      ],
-      "not": [
-        { "prior": "the static documentation site", "use": "website" }
       ]
     },
     {
@@ -259,7 +154,7 @@
       "public": true,
       "location": "website",
       "inKitArchive": false,
-      "definition": "The standalone static site generator under `website/` that builds UXor's GitHub Pages documentation, recipe catalog, portable Markdown, `llms.txt`, `llms-full.txt`, and `recipes.json`.",
+      "definition": "The standalone static site generator under `website/` that builds UXor's GitHub Pages documentation, recipe catalog, portable Markdown, and machine-readable indexes.",
       "aliases": ["website"],
       "relations": [
         { "type": "documents", "target": "kit" },
@@ -280,7 +175,7 @@
       "public": true,
       "location": "tools/build-static.sh",
       "inKitArchive": false,
-      "definition": "The static HTML recipe preview pages and compiled CSS/AssetMapper assets exported from `test-host/` and published alongside `website/` on GitHub Pages.",
+      "definition": "Static HTML recipe preview snapshots and compiled assets exported from `test-host/` and published alongside `website/` on GitHub Pages.",
       "aliases": [],
       "relations": [
         { "type": "exported_by", "target": "test-host" },
@@ -297,7 +192,7 @@
       "public": true,
       "location": "https://xormania.github.io/uxor-demo-app/",
       "inKitArchive": false,
-      "definition": "The separate standalone Symfony demonstration application (`xormania/uxor-demo-app`) showcasing UXor recipes together in an end-user site.",
+      "definition": "The separate standalone Symfony showcase application (`xormania/uxor-demo-app`) demonstrating UXor recipes together in an end-user site.",
       "aliases": ["public demo app"],
       "relations": [
         { "type": "showcases", "target": "kit" },
@@ -332,7 +227,7 @@
       "public": true,
       "location": "https://xormania.github.io/php-xor/",
       "inKitArchive": false,
-      "definition": "The optional independent `require-dev` Composer plugin (`xormania/php-xor`) providing general Symfony static-analysis (Mago/Serena) and headless browser diagnostic tooling.",
+      "definition": "The optional independent `require-dev` Composer plugin (`xormania/php-xor`) providing general Symfony static-analysis and headless browser diagnostic tooling.",
       "aliases": ["xormania/php-xor"],
       "relations": [
         { "type": "extends", "target": "kit" },
@@ -398,7 +293,7 @@
       "pattern": "\\bgallery\\b",
       "flags": "i",
       "use": "website",
-      "reason": "Obscures that `website/` publishes UXor's full documentation, guides, and machine-readable indexes (`llms.txt`, `recipes.json`), not only a visual gallery.",
+      "reason": "Obscures that `website/` publishes UXor's full documentation, guides, and machine-readable indexes, not only a visual gallery.",
       "allowPaths": [],
       "allowPatterns": []
     },
@@ -427,7 +322,7 @@
       "term": "Jev (retired advisory CI diagnosis subsystem)",
       "pattern": "\\bjev\\b",
       "flags": "i",
-      "use": "standard fresh CI lanes (see tools/ci/plan-lanes.mjs)",
+      "use": "standard fresh CI lanes",
       "reason": "Advisory Jev diagnosis plumbing was removed; referencing it suggests a subsystem that no longer exists.",
       "allowPaths": [],
       "allowPatterns": []

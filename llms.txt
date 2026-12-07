@@ -126,23 +126,21 @@ Independent `require-dev` Composer packages with their own repositories, release
 Canonical project boundaries and terms (full ontology in [docs/ONTOLOGY.md](https://raw.githubusercontent.com/xormania/uxor/0.3.8/docs/ONTOLOGY.md)):
 
 - **Shipped kit vs. repository tooling:** Only recipe directories and kit metadata exported by `git archive HEAD` ship to applications via `ux:install`; `test-host/`, `website/`, `tools/`, `tests/`, and `docs/` are contributor and publishing infrastructure excluded via `.gitattributes` `export-ignore`.
-- **Internal test host vs. public demo app:** `test-host/` is this repository's internal Symfony fixture host (`/lab`, `/forms`, `/preview`, `/oauth-fixture`) for PHPUnit, Playwright, and preview export; the public demo application lives in a separate repository (`xormania/uxor-demo-app`).
-- **Static documentation website vs. runtime export vs. live test host:** `website/` generates static HTML, portable Markdown, `llms.txt`, `llms-full.txt`, and `recipes.json`; `runtime-export` captures static recipe preview snapshots from `test-host/`; GitHub Pages publishes only static files and never runs PHP.
+- **Internal test host vs. public demo app:** `test-host/` is this repository's internal Symfony fixture host for PHPUnit, Playwright, and preview export; the public showcase application lives in a separate repository (`xormania/uxor-demo-app`).
+- **Static documentation website vs. runtime export vs. live test host:** `website/` generates static documentation, portable Markdown, and machine-readable indexes; `runtime-export` captures static recipe preview snapshots from `test-host/`; GitHub Pages publishes only static files and never runs PHP.
 - **UXor kit vs. optional companion packages:** The UXor Toolkit kit ships zero Composer or Node.js dependencies; `xormania/uxor` (UXor Companion) and `xormania/php-xor` are independent `require-dev` Composer packages in separate repositories with their own release cycles and security boundaries.
 - **Repository governance vs. consuming applications:** UXor's contributor policies, CI lanes, ontology checks, and test-host fixtures govern this repository only and never transfer to a consuming Symfony application.
 
 - **UXor kit** (`kit`, ships in kit archive): The Tailwind CSS v4 Symfony UX Toolkit kit shipped by this repository via `git archive` and installed into Symfony applications with `ux:install`.
-- **recipe** (`recipe`, ships in kit archive): An installable top-level kit directory containing a `manifest.json` whose templates, Stimulus controllers, styles, or PHP classes are copied directly into a consuming application by `ux:install`.
-- **Twig component** (`component`, ships in kit archive): A reusable UI recipe invoked with `<twig:...>` syntax (with optional Stimulus behavior under `uxor-*` controllers).
-- **page block** (`block`, ships in kit archive): A higher-level recipe composing multiple Twig components into a complete page section or screen (such as login, signup, settings profile, or dashboard home).
-- **shared recipe** (`shared-code`, ships in kit archive): A dependency-only recipe (`attributes`, `floating`, `navigation`, `turbo`) supplying shared Twig/PHP or JavaScript helpers installed automatically by dependent recipes.
-- **UXor form theme** (`form-theme`, ships in kit archive): The shipped Symfony Form theme recipe (`form/uxor_layout.html.twig` and widget templates) styling Symfony forms with UXor tokens.
-- **UXor layouts** (`layouts`, ships in kit archive): The shipped base Twig layout recipe providing app, auth, settings, blank, and error shells with strict CSP nonces, pre-paint theming, and Turbo/form-reset wiring.
-- **documentation website** (`website`, outside kit archive): The standalone static site generator under `website/` that builds UXor's GitHub Pages documentation, recipe catalog, portable Markdown, `llms.txt`, `llms-full.txt`, and `recipes.json`.
-- **runtime export** (`runtime-export`, outside kit archive): The static HTML recipe preview pages and compiled CSS/AssetMapper assets exported from `test-host/` and published alongside `website/` on GitHub Pages.
-- **UXor Demo App** (`demo-app`, outside kit archive): The separate standalone Symfony demonstration application (`xormania/uxor-demo-app`) showcasing UXor recipes together in an end-user site.
+- **recipe** (`recipe`, ships in kit archive): An installable top-level kit directory containing a `manifest.json` whose templates, styles, Stimulus controllers, or PHP classes are copied directly into a consuming application by `ux:install`.
+- **Twig component** (`component`, ships in kit archive): A reusable UI recipe invoked with `<twig:...>` syntax, with optional `uxor-*` Stimulus behavior.
+- **page block** (`block`, ships in kit archive): A higher-level recipe composing multiple Twig components into a page section or screen.
+- **shared recipe** (`shared-code`, ships in kit archive): A dependency-only recipe supplying shared Twig, PHP, CSS, or JavaScript helpers installed automatically by dependent recipes.
+- **documentation website** (`website`, outside kit archive): The standalone static site generator under `website/` that builds UXor's GitHub Pages documentation, recipe catalog, portable Markdown, and machine-readable indexes.
+- **runtime export** (`runtime-export`, outside kit archive): Static HTML recipe preview snapshots and compiled assets exported from `test-host/` and published alongside `website/` on GitHub Pages.
+- **UXor Demo App** (`demo-app`, outside kit archive): The separate standalone Symfony showcase application (`xormania/uxor-demo-app`) demonstrating UXor recipes together in an end-user site.
 - **UXor Companion** (`uxor-companion`, outside kit archive): The optional independent `require-dev` Composer package (`xormania/uxor`, repository `xormania/uxor-companion`) providing Symfony AI Mate skills, bundled reference resources, and catalog tooling for UXor.
-- **php-xor** (`php-xor`, outside kit archive): The optional independent `require-dev` Composer plugin (`xormania/php-xor`) providing general Symfony static-analysis (Mago/Serena) and headless browser diagnostic tooling.
+- **php-xor** (`php-xor`, outside kit archive): The optional independent `require-dev` Composer plugin (`xormania/php-xor`) providing general Symfony static-analysis and headless browser diagnostic tooling.
 - **consuming application** (`consuming-application`, outside kit archive): An independent Symfony application that installs UXor recipes and owns its own code, design choices, tests, and contributor workflow.
 
 ## Optional
