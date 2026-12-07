@@ -1,4 +1,4 @@
-# Demo instructions
+# Test host instructions
 
 @../AGENTS.md
 

@@ -3,8 +3,8 @@
 namespace UXor\Website;
 
 /**
- * What the gallery does to documentation written for the repository (a recipe's README, INSTALL.md, the guide) before
- * it shows it (RecipeDocs, GuideDocs): its relative links name files in the repository, which the gallery serves under
+ * What the website does to documentation written for the repository (a recipe's README, INSTALL.md, the guide) before
+ * it shows it (RecipeDocs, GuideDocs): its relative links name files in the repository, which the website serves under
  * other URLs, and its code blocks and tables can scroll sideways.
  */
 final class DocMarkup

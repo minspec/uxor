@@ -11,7 +11,7 @@
  * - The Toolkit fixtures' Tailwind CSS. The build records a SHA-256 of its source paths and
  *   contents next to its output, so only a change to them rebuilds it and no screenshot is taken
  *   against stale CSS, whoever runs the tests, and nothing is rebuilt when nothing changed. The record is read and
- *   written by PHP_BINARY's PHP: in the Docker demo, test-host/var/ lives in the container.
+ *   written by PHP_BINARY's PHP: in the Docker test host, test-host/var/ lives in the container.
  *
  * Each step holds a lock (a populated directory in tests/.prepare/, gitignored) while it runs, so a second process
  * waits for the first and then finds nothing to do. A local lock whose process is gone is taken over.

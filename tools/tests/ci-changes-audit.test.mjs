@@ -41,7 +41,7 @@ const ALLOWED_TEST_HOST_PREFIXES = [
     'test-host/',
     'tests/e2e/',
     'tools/kit/',
-    'tools/tests/fixtures/sync-kit/',
+    'tools/tests/fixtures/sync-test-host/',
 ];
 
 const RECIPE_CODE_RE = /^[a-z0-9-]+\/(?:templates|assets|src|config|tests)\/|^[a-z0-9-]+\/(?:manifest\.json|README\.md)$/;

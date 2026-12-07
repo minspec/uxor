@@ -11,7 +11,7 @@ use Symfony\Component\HttpKernel\Profiler\Profile;
 use Symfony\UX\LiveComponent\Test\InteractsWithLiveComponents;
 
 /**
- * What one request makes the demo's data tables do, read from the request's profile: the demo's DataTableCollector
+ * What one request makes the test host's data tables do, read from the request's profile: the test host's DataTableCollector
  * records each countRows() and loadRows() call. A table request counts once and loads one page once, whatever it
  * asks for; a Live action that read the page does not read it again to render. And what such a request renders: a
  * URL the table does not accept still gets a valid table, a search matching nothing the empty state (the browser

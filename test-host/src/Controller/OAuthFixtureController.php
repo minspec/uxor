@@ -2,9 +2,9 @@
 
 namespace App\Controller;
 
-use App\OAuth\DemoIdentityStore;
-use App\OAuth\DemoProviders;
-use App\OAuth\DemoUser;
+use App\OAuth\FixtureIdentityStore;
+use App\OAuth\FixtureProviders;
+use App\OAuth\FixtureUser;
 use App\UXor\OAuth\OAuthClient;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\ClickableInterface;
@@ -20,10 +20,10 @@ use Symfony\Component\Security\Http\Authentication\AuthenticationUtils;
 use Symfony\Component\Security\Http\SecurityRequestAttributes;
 
 /** The installed OAuth recipes exercised against offline providers and a real Symfony firewall. */
-#[Route('/oauth-demo', options: ['uxor_security' => 'public-reference'])]
-final class OAuthDemoController extends AbstractController
+#[Route('/oauth-fixture', options: ['uxor_security' => 'public-reference'])]
+final class OAuthFixtureController extends AbstractController
 {
-    #[Route('/login', name: 'app_oauth_demo_login', methods: ['GET'])]
+    #[Route('/login', name: 'app_oauth_fixture_login', methods: ['GET'])]
     public function login(AuthenticationUtils $authentication, OAuthClient $oauth): Response
     {
         $error = $authentication->getLastAuthenticationError();
@@ -34,13 +34,13 @@ final class OAuthDemoController extends AbstractController
         ]);
     }
 
-    #[Route('/account', name: 'app_oauth_demo_account', methods: ['GET'])]
+    #[Route('/account', name: 'app_oauth_fixture_account', methods: ['GET'])]
     #[IsGranted('ROLE_USER')]
-    public function account(DemoProviders $providers, DemoIdentityStore $identities, CsrfTokenManagerInterface $csrf, AuthenticationUtils $authentication): Response
+    public function account(FixtureProviders $providers, FixtureIdentityStore $identities, CsrfTokenManagerInterface $csrf, AuthenticationUtils $authentication): Response
     {
         $user = $this->getUser();
-        if (!$user instanceof DemoUser) {
-            throw new \LogicException('The OAuth demo firewall must use the fixture user provider.');
+        if (!$user instanceof FixtureUser) {
+            throw new \LogicException('The OAuth fixture firewall must use the fixture user provider.');
         }
         $linked = $identities->connected($user);
         $accounts = [];
@@ -73,21 +73,21 @@ final class OAuthDemoController extends AbstractController
         ]);
     }
 
-    #[Route('/private', name: 'app_oauth_demo_private', methods: ['GET'])]
+    #[Route('/private', name: 'app_oauth_fixture_private', methods: ['GET'])]
     #[IsGranted('ROLE_USER')]
     public function privateContent(): Response
     {
         return $this->render('oauth/private.html.twig');
     }
 
-    #[Route('/logout', name: 'app_oauth_demo_logout', methods: ['POST'], options: ['uxor_csrf' => 'firewall-logout'])]
+    #[Route('/logout', name: 'app_oauth_fixture_logout', methods: ['POST'], options: ['uxor_csrf' => 'firewall-logout'])]
     public function logout(): never
     {
-        throw new \LogicException('The OAuth demo firewall handles logout.');
+        throw new \LogicException('The OAuth fixture firewall handles logout.');
     }
 
-    #[Route('/provider/{provider}/authorize', name: 'app_oauth_demo_authorize', requirements: ['provider' => 'github|google|facebook'], methods: ['GET', 'POST'], options: ['uxor_csrf' => 'symfony-form'])]
-    public function authorize(string $provider, Request $request, DemoProviders $providers): Response
+    #[Route('/provider/{provider}/authorize', name: 'app_oauth_fixture_authorize', requirements: ['provider' => 'github|google|facebook'], methods: ['GET', 'POST'], options: ['uxor_csrf' => 'symfony-form'])]
+    public function authorize(string $provider, Request $request, FixtureProviders $providers): Response
     {
         $mock = $providers->get($provider);
         $ticket = $request->query->getString('ticket');
@@ -96,10 +96,10 @@ final class OAuthDemoController extends AbstractController
         } catch (CustomUserMessageAuthenticationException $exception) {
             $request->getSession()->set(SecurityRequestAttributes::AUTHENTICATION_ERROR, $exception);
 
-            return $this->redirectToRoute('app_oauth_demo_login', [], Response::HTTP_SEE_OTHER);
+            return $this->redirectToRoute('app_oauth_fixture_login', [], Response::HTTP_SEE_OTHER);
         }
 
-        $form = $this->createFormBuilder(null, ['csrf_token_id' => 'oauth_demo_consent'])
+        $form = $this->createFormBuilder(null, ['csrf_token_id' => 'oauth_fixture_consent'])
             ->add('scenario', ChoiceType::class, [
                 'label' => 'Demonstration account',
                 'choices' => [
@@ -126,7 +126,7 @@ final class OAuthDemoController extends AbstractController
             'provider' => $provider,
             'provider_name' => match ($provider) {
                 'github' => 'GitHub', 'google' => 'Google', 'facebook' => 'Facebook',
-                default => throw new \InvalidArgumentException('Unknown demo provider.'),
+                default => throw new \InvalidArgumentException('Unknown fixture provider.'),
             },
             'form' => $form,
         ], new Response(null, $form->isSubmitted() ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK));

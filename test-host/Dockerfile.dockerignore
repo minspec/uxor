@@ -1,6 +1,6 @@
 # The build context of test-host/Dockerfile is the repository (compose.override.yaml, the CI lanes), read through this list
 # alone (BuildKit takes <Dockerfile>.dockerignore over the context's .dockerignore). Nothing is sent but what is named
-# here: the demo, the kit's recipes as the demo reads them (each recipe's manifest, README, templates, assets, PHP and
+# here: the test host, the kit's recipes as the test host reads them (each recipe's manifest, README, templates, assets, PHP and
 # config), the shared kit reader and the sync script used by the production build.
 #
 # How a file is judged: by the last pattern that matches that file's own path, so excluding a directory's name (`.git`,
@@ -14,7 +14,7 @@
 # test-host/ included (`!test-host/<entry>`, never `!test-host`), so a file nobody named stays out.
 *
 
-# the kit as the demo reads it (app.kit_dir: the demo's parent); a recipe's directories are those its copy-files names
+# the kit as the test host reads it (app.kit_dir: the test host's parent); a recipe's directories are those its copy-files names
 !manifest.json
 !kit.css
 !kit.js
@@ -41,7 +41,7 @@
 !test-host/symfony.lock
 !test-host/importmap.php
 !test-host/.env
-# below those, what is installed, generated or local, as test-host/.gitignore lists it: the secrets (the demo ships no
+# below those, what is installed, generated or local, as test-host/.gitignore lists it: the secrets (the test host ships no
 # encrypted secret, so the whole directory), Symfony's generated reference and schema, the installed browser packages
 # and bundle assets, and every copy tools/sync-test-host makes, which the production build makes again from the recipes
 test-host/config/secrets

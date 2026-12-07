@@ -10,7 +10,7 @@ use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
- * Browser hardening headers on every response of the demo, and an enforced Content Security Policy that runs only
+ * Browser hardening headers on every response of the test host, and an enforced Content Security Policy that runs only
  * the scripts and styles carrying the request's nonces (layouts/README.md, *Content Security Policy*). The
  * Playwright fixtures fail a test on any violation, so the whole suite checks that the kit works under this policy.
  *

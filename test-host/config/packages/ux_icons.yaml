@@ -11,7 +11,7 @@ ux_icons:
     # Throw an exception if an icon is not
     ignore_not_found: false
 
-    # Every icon the recipes render is committed under assets/icons/lucide/, so the demo never
+    # Every icon the recipes render is committed under assets/icons/lucide/, so the test host never
     # calls the Iconify API: renders are reproducible and a missing icon fails loudly.
     # Add the icons of a new recipe with `php bin/console ux:icons:lock` (on_demand temporarily on)
     # or `php bin/console ux:icons:import lucide:<name>`.

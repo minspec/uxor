@@ -7,8 +7,8 @@ use Symfony\UX\Toolkit\Markdown\CodeOptions;
 use Symfony\UX\Toolkit\Markdown\PreviewUrlGenerator;
 
 /**
- * The preview page of each `{"preview": true}` example of one recipe's README: the gallery's own app_preview
- * route, by the example id KitReader gives it, so the documentation and the gallery show the same previews.
+ * The preview page of each `{"preview": true}` example of one recipe's README: the website's own app_preview
+ * route, by the example id KitReader gives it, so the documentation and the website show the same previews.
  *
  * The renderer asks in document order; the same code twice in a README is two examples, matched in turn.
  * The preview template appends the published light/ and dark/ directories.

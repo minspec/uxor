@@ -62,9 +62,11 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
   Chromium release lanes, production image, and Firefox/WebKit cross-browser verification fresh directly on every PR
   into `main`), guarded in `tools/security-policy.mjs` and `AGENTS.md`.
 - Renamed the internal Symfony Toolkit test host from `demo/` to `test-host/` (with `tools/sync-test-host`,
-  `tools/test-host-php`, `docs/TEST-HOST-SECURITY.md`, `TEST_HOST_URL` / `TEST_HOST_PORT`, and `App\DataTable`),
-  keeping it distinct from the separate public demo application (`xormania/uxor-demo-app`), and narrowed
-  `tools/ci-changes.sh` so repository metadata, documentation, and offline tool edits skip the browser shards.
+  `tools/test-host-php`, `tools/test-host-router.php`, `docs/TEST-HOST-SECURITY.md`, `TEST_HOST_URL` /
+  `TEST_HOST_PORT`, `App\DataTable`, and internal form/OAuth fixture classes and routes), retired legacy
+  `"gallery"` and removed-subsystem wording across the website and contributor docs, removed unlinked pre-split
+  notes in `docs/experiments/`, and narrowed `tools/ci-changes.sh` so repository metadata, documentation, and
+  offline tool edits skip the browser shards.
 
 ### Security
 

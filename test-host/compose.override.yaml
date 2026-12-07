@@ -4,11 +4,11 @@ services:
   php:
     image: ${IMAGES_PREFIX:-}app-php-dev
     build:
-      # UXor: the repository is the context (the production image takes the kit beside the demo, as on disk)
+      # UXor: the repository is the context (the production image takes the kit beside the test host, as on disk)
       context: ..
       dockerfile: test-host/Dockerfile
       target: frankenphp_dev
-    # UXor: the whole repository, so the demo sits in /app/test-host as it does on disk; it reads the kit
+    # UXor: the whole repository, so the test host sits in /app/test-host as it does on disk; it reads the kit
     # from its parent directory, and its stylesheet imports the kit's files by relative path
     working_dir: /app/test-host
     volumes:
@@ -26,18 +26,18 @@ services:
       MERCURE_EXTRA_DIRECTIVES: playground
       # See https://xdebug.org/docs/all_settings#mode
       # UXor: off by default, where the Symfony Docker template's default is develop. In develop mode Xdebug aborts a
-      # call stack deeper than 512 frames, which the browser tests' concurrent requests reached: the demo answered 500
+      # call stack deeper than 512 frames, which the browser tests' concurrent requests reached: the test host answered 500
       # and tests failed in different places on each run. Set XDEBUG_MODE=debug (or develop) on `docker compose up` to
       # use it.
       XDEBUG_MODE: "${XDEBUG_MODE:-off}"
       APP_ENV: "${APP_ENV:-dev}"
-      # UXor: the demo's public directory (frankenphp/Caddyfile)
+      # UXor: the test host's public directory (frankenphp/Caddyfile)
       SERVER_ROOT: /app/test-host/public
     extra_hosts:
       # Ensure that host.docker.internal is correctly defined on Linux
       - host.docker.internal:host-gateway
     tty: true
-    # UXor: the image's HEALTHCHECK (test-host/Dockerfile, frankenphp_base), probed every second while the demo starts
+    # UXor: the image's HEALTHCHECK (test-host/Dockerfile, frankenphp_base), probed every second while the test host starts
     # instead of Docker's default 5 s, so `docker compose up --wait` returns about when the server answers. The check
     # itself stays the image's; start_period restates the image's 60 s, which Compose requires beside start_interval
     # (Docker Engine 25, Compose 2.20). Development only: the production image is run without this file.

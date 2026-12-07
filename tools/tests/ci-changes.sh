@@ -105,7 +105,7 @@ check 'contrast'                  tools/test-inventory.mjs
 check 'contrast'                  tools/icon-lint.mjs
 check ''                          tools/tests/icon-lint.test.mjs
 # What the lints read wherever it lies: a recipe's templates (icon-lint) and any markdown outside test-host/ (docs-lint,
-# icon-lint); the demo's copies of the recipes are not read
+# icon-lint); the test host's copies of the recipes are not read
 check "$kit_contrast prod-image"     input/templates/components/Input.html.twig
 check "$kit_contrast prod-image"     kbd/templates/components/Kbd.html.twig
 check "$kit_contrast prod-image"     dropdown/templates/components/Dropdown/SubTrigger.html.twig
@@ -232,7 +232,7 @@ check 'fresh-install'             tools/tests/fresh-install.sh
 check 'fresh-install'             tools/tests/install-scenario.sh
 check 'fresh-install'             tools/tests/live-action.php
 check 'fresh-install'             tools/tests/fixtures/fresh-app/templates/home.html.twig
-check 'test-host'                      tools/tests/fixtures/sync-kit/manifest.json
+check 'test-host'                      tools/tests/fixtures/sync-test-host/manifest.json
 check 'test-host'                      tools/ci/playwright-summary.mjs tools/ci/run-provenance.mjs
 # the shard plan runs in the browser job (plan, verify); the timings it reads are a test file
 check 'test-host'                      tools/ci/shard-plan.mjs
@@ -244,13 +244,13 @@ check 'php runtime-export test-host prod-image' tools/sync-test-host
 # tools Tool tests runs against the real kit or its own config, on every run
 check ''                          tools/security-policy.mjs tools/security-sinks.json tools/check-github-mentions.mjs tools/check-companions.mjs
 check ''                          tools/js-duplication.mjs tools/recipe-imports.mjs tools/kit-former-names.json
-check ''                          tools/plant-fault.py tools/plant-router.php tools/planted-faults.json
+check ''                          tools/plant-fault.py tools/test-host-router.php tools/planted-faults.json
 check ''                          tools/tests/fixtures/release-checks/run.json
 check 'lint-kit'                  tools/check-kit-archive.mjs
 check 'test-host'                      tools/test-host-php
 check 'php runtime-export fresh-install test-host prod-image' test-host/compose.yaml
 check 'php runtime-export fresh-install test-host prod-image' test-host/frankenphp/Caddyfile
-# the demo image's other build inputs: the production image's lane too (it builds and runs frankenphp_prod)
+# the test host image's other build inputs: the production image's lane too (it builds and runs frankenphp_prod)
 check 'php runtime-export test-host prod-image' test-host/Dockerfile
 check 'php runtime-export test-host prod-image' test-host/Dockerfile.dockerignore
 check 'php runtime-export test-host prod-image' test-host/compose.override.yaml
@@ -261,10 +261,10 @@ check 'lint-kit php runtime-export test-host prod-image' test-host/composer.lock
 check 'php runtime-export test-host prod-image' test-host/composer.json
 check 'php runtime-export test-host prod-image' test-host/config/packages/twig.yaml
 check 'php runtime-export test-host prod-image' test-host/config/services.yaml
-# the demo's code, templates and assets are not the image's build inputs on their own
+# the test host's code, templates and assets are not the image's build inputs on their own
 check 'php runtime-export test-host prod-image' test-host/src/Kernel.php test-host/templates/base.html.twig test-host/assets/app.js
 check "$kit_contrast prod-image"             side-nav/assets/controllers/uxor_side_nav_controller.js
-# a recipe's README.md: the lint, Kit PHP (demo tests and preview rendering), Static site (RecipeDocsTest, RecipePageTest),
+# a recipe's README.md: the lint, Kit PHP (test-host tests and preview rendering), Static site (RecipeDocsTest, RecipePageTest),
 # Runtime export, Contrast, browser examples and the production image
 check 'lint-kit php static-site runtime-export contrast test-host prod-image' side-nav/README.md
 check 'lint-kit php runtime-export fresh-install contrast test-host prod-image' kit.css

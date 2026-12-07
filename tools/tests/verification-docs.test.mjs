@@ -65,7 +65,7 @@ test('the test inventory diagnoses a missing cited tool script', (t) => {
     }
 });
 
-test('the test inventory names a browser spec or a demo PHPUnit class it does not cite', (t) => {
+test('the test inventory names a browser spec or a test host PHPUnit class it does not cite', (t) => {
     const scratch = mkdtempSync(join(tmpdir(), 'uxor-inventory-test-'));
     t.after(() => rmSync(scratch, { recursive: true, force: true }));
     const checkout = join(scratch, 'checkout');
@@ -77,7 +77,7 @@ test('the test inventory names a browser spec or a demo PHPUnit class it does no
     const verify = () => spawnSync(process.execPath, ['tools/test-inventory.mjs'], { cwd: checkout, encoding: 'utf8', timeout: 15_000 });
     assert.equal(verify().status, 0, 'the inventory cites every test of the checkout');
 
-    // a lab spec, a spec whose name is a word of the inventory's prose, and a demo test class, none of them cited
+    // a lab spec, a spec whose name is a word of the inventory's prose, and a test host test class, none of them cited
     writeFileSync(join(checkout, 'tests/e2e/lab.uncited.spec.ts'), '');
     writeFileSync(join(checkout, 'tests/e2e/states.spec.ts'), '');
     mkdirSync(join(checkout, 'test-host/tests/Uncited'), { recursive: true });

@@ -26,7 +26,7 @@ test('kit discovery finds sorted recipes, markdown outside ignored dirs, and rec
         'docs/GUIDE.md': '# Guide\n',
         '.github/PULL_REQUEST_TEMPLATE.md': '# PR\n',
         '.hidden/ignored.md': '# Hidden\n',
-        'test-host/README.md': '# Demo\n',
+        'test-host/README.md': '# Test host\n',
         'node_modules/pkg/README.md': '# Dep\n',
         'zeta/manifest.json': '{}',
         'zeta/templates/Zeta.html.twig': '<div />\n',

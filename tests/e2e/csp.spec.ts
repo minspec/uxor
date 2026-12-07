@@ -4,7 +4,7 @@ import { jpeg, png, svg } from './files';
 import { layoutPages } from './inventory';
 
 /*
- * The demo's browser hardening headers and its enforced Content Security Policy
+ * The test host's browser hardening headers and its enforced Content Security Policy
  * (test-host/src/EventListener/SecurityHeadersListener.php). The fixtures fail every test on a policy violation, so the
  * whole suite runs the kit under this policy. Each page's headers, policy and nonced markup are a PHPUnit test
  * (test-host/tests/Security/SecurityHeadersTest.php); these tests check what only a browser shows: fresh nonces per response,

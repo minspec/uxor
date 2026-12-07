@@ -20,7 +20,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 /**
  * Every field type the form theme styles, with constraints so that an empty submit shows errors.
  */
-final class DemoType extends AbstractType
+final class FixtureFormType extends AbstractType
 {
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {

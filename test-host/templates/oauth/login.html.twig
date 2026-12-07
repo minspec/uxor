@@ -6,5 +6,5 @@
 {% block brand %}{{ include('shared/_brand.html.twig') }}{% endblock %}
 {% block content %}
     <twig:SocialLogin :providers="providers" :feedback="feedback" description="Choose a provider to try the complete sign-in journey." />
-    <p class="mt-4 text-center text-sm text-body">Demonstration providers run locally. No external account or credentials are needed.</p>
+    <p class="mt-4 text-center text-sm text-body">Local test providers run in-process. No external account or credentials are needed.</p>
 {% endblock %}

@@ -2,7 +2,7 @@
 @import "./shared.css";
 
 @source "../../templates/{base.html.twig,preview.html.twig,_toolkit_stylesheets.html.twig,forms/**/*,lab/**/*,oauth/**/*}";
-@source "../../src/{Demo,Kit,OAuth}/**/*.php";
+@source "../../src/{DataTable,Kit,OAuth}/**/*.php";
 @source "../../src/Controller/{Forms,Lab,OAuthDemo,Preview}Controller.php";
 
 /* PreviewController renders the annotated Twig examples in recipe READMEs. */

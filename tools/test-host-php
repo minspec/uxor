@@ -1,4 +1,4 @@
 #!/bin/sh
-# Runs PHP in the demo's Docker container (test-host/compose.yaml), from test-host/ as the working directory, for
-# commands the Playwright specs run when the demo is served from Docker (TEST_HOST_URL).
+# Runs PHP in the test host's Docker container (test-host/compose.yaml), from test-host/ as the working directory, for
+# commands the Playwright specs run when the test host is served from Docker (TEST_HOST_URL).
 exec docker compose --project-directory "$(dirname "$0")/../test-host" exec -T php php "$@"

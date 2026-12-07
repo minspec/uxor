@@ -9,14 +9,14 @@ const require = createRequire(import.meta.url);
 const { version } = require('@playwright/test/package.json');
 const isCI = !!process.env.CI;
 const root = fileURLToPath(new URL('.', import.meta.url));
-const demoPort = Number(process.env.TEST_HOST_PORT ?? 8000);
+const testHostPort = Number(process.env.TEST_HOST_PORT ?? 8000);
 /*
- * TEST_HOST_URL points the tests at a demo already running, e.g. https://localhost from Docker (test-host/compose.yaml);
- * the specs then run PHP in its container. Without it, Playwright serves the demo with PHP's built-in server.
+ * TEST_HOST_URL points the tests at a test host already running, e.g. https://localhost from Docker (test-host/compose.yaml);
+ * the specs then run PHP in its container. Without it, Playwright serves the test host with PHP's built-in server.
  */
-const demoURL = process.env.TEST_HOST_URL?.replace(/\/$/, '') || undefined;
-const baseURL = demoURL ?? `http://127.0.0.1:${demoPort}`;
-const configuredPhp = process.env.PHP_BINARY || (demoURL ? join(root, 'tools/test-host-php') : 'php');
+const testHostURL = process.env.TEST_HOST_URL?.replace(/\/$/, '') || undefined;
+const baseURL = testHostURL ?? `http://127.0.0.1:${testHostPort}`;
+const configuredPhp = process.env.PHP_BINARY || (testHostURL ? join(root, 'tools/test-host-php') : 'php');
 // A relative executable path refers to the checkout, even for commands that run inside test-host/.
 const phpBinary = configuredPhp.includes('/') ? resolve(root, configuredPhp) : configuredPhp;
 process.env.PHP_BINARY = phpBinary;
@@ -53,7 +53,7 @@ const browserServer =
 /*
  * tools/prepare-tests.mjs prepares what the tests need, safely when several Playwright processes share this checkout:
  * the recipe specs' runnable copies in tests/e2e/examples/recipes/ (gitignored), which discovery (`--list`) needs, here
- * in the main process (workers load this config too; nothing is written when nothing changed), and the demo's CSS,
+ * in the main process (workers load this config too; nothing is written when nothing changed), and the test host's CSS,
  * rebuilt when its sources changed, as the globalSetup: before the tests run, never for `--list`.
  */
 if (!process.env.TEST_WORKER_INDEX) {
@@ -184,11 +184,11 @@ export default defineConfig({
     use: {
         baseURL,
         // Caddy's local certificate authority signs https://localhost
-        ignoreHTTPSErrors: !!demoURL,
-        // The browser runs in a container: by default its requests to the demo's loopback address go through the test
+        ignoreHTTPSErrors: !!testHostURL,
+        // The browser runs in a container: by default its requests to the test host's loopback address go through the test
         // process (exposeNetwork), which works wherever the container cannot reach the host's loopback (Docker Desktop).
         // PW_DIRECT_NETWORK=1 says the browser server shares the host's network (`docker run --network host`, as CI's
-        // browser job starts it), so the browser reaches the demo itself
+        // browser job starts it), so the browser reaches the test host itself
         connectOptions: { wsEndpoint: browserEndpoint, ...(process.env.PW_DIRECT_NETWORK ? {} : { exposeNetwork: '<loopback>' }) },
         trace: 'retain-on-failure',
     },
@@ -205,13 +205,13 @@ export default defineConfig({
     ],
 
     webServer: [
-        ...(demoURL
+        ...(testHostURL
             ? []
             : [
                   {
                       // Match the PHP used by discovery and setup. The router passes static files through and sends
                       // /lab and AssetMapper routes to Symfony. The upload limits are independent of php.ini.
-                      command: `${shellQuote(phpBinary)} -d upload_max_filesize=2M -d post_max_size=8M -S 127.0.0.1:${demoPort} -t test-host/public tools/plant-router.php`,
+                      command: `${shellQuote(phpBinary)} -d upload_max_filesize=2M -d post_max_size=8M -S 127.0.0.1:${testHostPort} -t test-host/public tools/test-host-router.php`,
                       url: `${baseURL}/lab/autocomplete`,
                       reuseExistingServer: false,
                       timeout: 30_000,

@@ -31,13 +31,13 @@ test('the fixture\'s page names cover exactly the routes lab-pages.json lists un
 
 test('the login block signs in through form_login and shows the authentication error', async ({ page }) => {
     await open(page, layoutPages.login);
-    await page.getByRole('textbox', { name: 'Email' }).fill('demo@example.com');
+    await page.getByRole('textbox', { name: 'Email' }).fill('user@example.com');
     await page.getByLabel('Password').fill('wrong');
     await page.getByRole('button', { name: 'Sign in' }).click();
     await expect(page.getByText('Invalid credentials.')).toBeVisible();
-    await expect(page.getByRole('textbox', { name: 'Email' })).toHaveValue('demo@example.com');
+    await expect(page.getByRole('textbox', { name: 'Email' })).toHaveValue('user@example.com');
 
-    await page.getByLabel('Password').fill('demo');
+    await page.getByLabel('Password').fill('fixture-pass');
     await page.getByRole('button', { name: 'Sign in' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
 });
@@ -187,8 +187,8 @@ test('the dashboard passes axe at phone width, its channel bars are meters', asy
 
 test('flash messages show on every layout: the logout notice on the auth layout, not later on the dashboard', async ({ page }) => {
     await open(page, layoutPages.login);
-    await page.getByRole('textbox', { name: 'Email' }).fill('demo@example.com');
-    await page.getByLabel('Password').fill('demo');
+    await page.getByRole('textbox', { name: 'Email' }).fill('user@example.com');
+    await page.getByLabel('Password').fill('fixture-pass');
     await page.getByRole('button', { name: 'Sign in' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
 
@@ -234,8 +234,8 @@ test('every layout keeps the same toast region: a toast closed on another layout
 test('signing out requires POST: a direct GET to the logout URL does not sign the user out', async ({ page, allowHttpError }) => {
     allowHttpError(/\/lab\/layouts\/logout$/, 405);
     await open(page, layoutPages.login);
-    await page.getByRole('textbox', { name: 'Email' }).fill('demo@example.com');
-    await page.getByLabel('Password').fill('demo');
+    await page.getByRole('textbox', { name: 'Email' }).fill('user@example.com');
+    await page.getByLabel('Password').fill('fixture-pass');
     await page.getByRole('button', { name: 'Sign in' }).click();
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
 
@@ -250,8 +250,8 @@ test('signing out requires POST: a direct GET to the logout URL does not sign th
 // controller itself, not only the document the login happened in
 test('signing out works after a full reload of a signed-in page', async ({ page }) => {
     await open(page, layoutPages.login);
-    await page.getByRole('textbox', { name: 'Email' }).fill('demo@example.com');
-    await page.getByLabel('Password').fill('demo');
+    await page.getByRole('textbox', { name: 'Email' }).fill('user@example.com');
+    await page.getByLabel('Password').fill('fixture-pass');
     await page.getByRole('button', { name: 'Sign in' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
 

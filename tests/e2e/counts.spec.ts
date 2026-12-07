@@ -136,7 +136,7 @@ test('editor: typing makes no request, connects nothing and adds no listener', a
     const counts = await trackCounts(page);
     await page.goto('/lab/editor-turbo');
     await expect(page.locator('[data-uxor-editor-target="preview"]')).toHaveCount(0); // every editor mounted
-    const field = page.locator('textarea[name="editor_demo[body]"]');
+    const field = page.locator('textarea[name="editor_fixture[body]"]');
     await page.getByRole('textbox', { name: 'Body' }).click();
     const type = (text: string) => async () => {
         await page.keyboard.type(text);

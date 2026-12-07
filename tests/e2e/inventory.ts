@@ -17,7 +17,7 @@ export const recipes = readdirSync(root, { withFileTypes: true })
     .map((entry) => entry.name)
     .sort();
 
-// The README examples as the demo renders them. PHP_BINARY lets a machine without PHP 8.4 on its PATH point at
+// The README examples as the test host renders them. PHP_BINARY lets a machine without PHP 8.4 on its PATH point at
 // another binary or wrapper.
 export const examples: { recipe: string; id: string }[] = JSON.parse(
     execFileSync(process.env.PHP_BINARY ?? 'php', ['bin/console', 'app:examples'], { cwd: join(root, 'test-host'), encoding: 'utf8' }),

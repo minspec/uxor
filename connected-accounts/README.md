@@ -92,4 +92,4 @@ Pass safe, human-readable text through `feedback`. `feedbackVariant` accepts `da
 </div>
 ```
 
-`readOnly="true"` disables all connection actions with `readOnlyReason`. The static previews have placeholder actions and tokens; they illustrate the forms and cannot change account data. The application's functional demo uses the installed integration and real POST routes with a mock external provider.
+`readOnly="true"` disables all connection actions with `readOnlyReason`. The static previews have placeholder actions and tokens; they illustrate the forms and cannot change account data. Your application's OAuth tests should exercise the installed integration and real POST routes with a mock external provider.

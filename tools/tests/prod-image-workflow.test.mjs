@@ -1,8 +1,8 @@
-// The demo's production image (test-host/Dockerfile, target frankenphp_prod) is built and started by CI, not only read as text
+// The test host's production image (test-host/Dockerfile, target frankenphp_prod) is built and started by CI, not only read as text
 // (test-host/tests/Security/ProductionConfigurationTest.php): a lane that runs for a change to any of the image's build inputs
 // (ci.yml's Changes job and tools/ci-changes.sh, or a workflow's pull_request paths), and a lane of the
 // release checks. Each lane names the target it builds, builds it from the repository root with test-host/Dockerfile (the
-// kit's files the image needs sit beside the demo; test-host/Dockerfile.dockerignore, an allow-list, chooses them) and states
+// kit's files the image needs sit beside the test host; test-host/Dockerfile.dockerignore, an allow-list, chooses them) and states
 // its one platform, linux/amd64. The development image keeps the repository bind-mounted, as on disk.
 // Run: node --test tools/tests/prod-image-workflow.test.mjs
 import assert from 'node:assert/strict';
@@ -17,7 +17,7 @@ const root = fileURLToPath(new URL('../..', import.meta.url));
 const workflowsDir = '.github/workflows';
 const websiteInputs = ['INSTALL.md', 'llms.txt', 'docs/GUIDE.md', 'website/src/Renderer.php', 'website/templates/recipe.html.twig', 'website/resources/guides.json'];
 /**
- * The image's build inputs: the Dockerfile and its allow-list, the Compose files and FrankenPHP's; what the demo's vendor/
+ * The image's build inputs: the Dockerfile and its allow-list, the Compose files and FrankenPHP's; what the test host's vendor/
  * holds (test-host/composer.json, test-host/composer.lock: a development-only package the app needs at run time is how the
  * image first failed); tools/sync-test-host, which the builder runs; and test-host/config/, where the production-only
  * configuration lives, which no other lane boots. Also what can change the paths the image needs: a recipe's manifest
@@ -43,7 +43,7 @@ const TRIGGERS = [
     'tools/kit/KitReader.php',
     'brand-new-dir/notes.txt',
     'NEW-ROOT-FILE.md',
-    // the demo is the app the image runs, and its files behave differently in prod (no dev packages, no Toolkit bundle):
+    // the test host is the app the image runs, and its files behave differently in prod (no dev packages, no Toolkit bundle):
     // every entry the image admits; the lane's own harness; a new directory whatever the file's name
     'tools/tests/prod-image.sh',
     'test-host/src/Controller/HomeController.php',
@@ -173,11 +173,11 @@ test('test-host/Dockerfile.dockerignore is an allow-list', () => {
     assert.ok(rules.slice(1).every((rule) => rule.startsWith('!') || !/^\*\*?$/.test(rule)), 'no later rule excludes everything again');
 });
 
-test('the demo image builds in the workflows take the repository root as their source, not test-host/', () => {
+test('the test host image builds in the workflows take the repository root as their source, not test-host/', () => {
     for (const name of ['ci.yml', 'monthly.yml', 'release-checks.yml']) {
         const text = code(readFileSync(join(root, workflowsDir, name), 'utf8'));
         const sources = [...text.matchAll(/^\s+source:\s*(\S+)\s*$/gm)].map((m) => m[1].replace(/^['"]|['"]$/g, ''));
-        assert.ok(sources.length > 0, `${name} builds the demo image with a bake source`);
+        assert.ok(sources.length > 0, `${name} builds the test host image with a bake source`);
         for (const source of sources) {
             assert.doesNotMatch(source, /(?:^|\/)test-host\/?$/, `${name}: bake source ${source} is test-host/, not the repository root`);
         }
@@ -201,30 +201,30 @@ test('the release fallback builds and tests the same production image as the CI 
     }
 });
 
-// The demo's entries are named in three places: test-host/Dockerfile.dockerignore re-includes them (`!test-host/<entry>`), the
+// The test host's entries are named in three places: test-host/Dockerfile.dockerignore re-includes them (`!test-host/<entry>`), the
 // harness refuses any other entry at the top of test-host/ (tools/tests/prod-image.sh), and the classifier runs the lane for
 // them (tools/ci-changes.sh). An entry added to one and not the others fails here until it is in all three.
-test('the image admits, the harness expects and the lane runs for the same demo entries', () => {
+test('the image admits, the harness expects and the lane runs for the same test-host entries', () => {
     const allowed = new Set(readFileSync(join(root, 'test-host/Dockerfile.dockerignore'), 'utf8').split('\n')
         .map((line) => /^!test-host\/([^/\s]+)\/?$/.exec(line.trim())?.[1]).filter(Boolean));
     const harnessLine = readFileSync(join(root, 'tools/tests/prod-image.sh'), 'utf8').split('\n').find((line) => line.includes('ls -A test-host | grep -vxF'));
     assert.ok(harnessLine, 'tools/tests/prod-image.sh lists the entries it expects at the top of test-host/ (ls -A test-host | grep -vxF -e …)');
     const expected = new Set([...harnessLine.matchAll(/ -e ([^\s"]+)/g)].map((match) => match[1]));
-    assert.ok(allowed.size > 0, 'test-host/Dockerfile.dockerignore re-includes demo entries (!test-host/<entry>)');
+    assert.ok(allowed.size > 0, 'test-host/Dockerfile.dockerignore re-includes test-host entries (!test-host/<entry>)');
     assert.deepEqual([...expected].sort(), [...allowed].sort(), 'the harness expects exactly the entries test-host/Dockerfile.dockerignore admits');
 
     // every admitted entry runs the lane: a file under each directory, and each file itself
     const probe = (entry) => (isDirectory(entry) ? `test-host/${entry}/a-new-file` : `test-host/${entry}`);
     const missing = [...allowed].map(probe).filter((path) => !selected([path]).has('prod-image'));
-    assert.deepEqual(missing, [], 'tools/ci-changes.sh does not run the production image for these admitted demo paths');
+    assert.deepEqual(missing, [], 'tools/ci-changes.sh does not run the production image for these admitted test-host paths');
 
-    // and the classifier names no demo entry for the lane that the image does not admit, but the build's own definition
+    // and the classifier names no test-host entry for the lane that the image does not admit, but the build's own definition
     const definition = new Set(['Dockerfile', 'Dockerfile.dockerignore', 'compose.yaml', 'compose.override.yaml']);
     const named = new Set(readFileSync(join(root, 'tools/ci-changes.sh'), 'utf8').split('\n')
         .filter((line) => /\bprod-image\b/.test(line) && /^\s*test-host\//.test(line))
         .flatMap((line) => [...line.split(')')[0].matchAll(/test-host\/([^/|\s*]+)/g)].map((match) => match[1])));
     const unadmitted = [...named].filter((entry) => !allowed.has(entry) && !definition.has(entry));
-    assert.deepEqual(unadmitted, [], 'tools/ci-changes.sh runs the production image for demo entries test-host/Dockerfile.dockerignore does not admit');
+    assert.deepEqual(unadmitted, [], 'tools/ci-changes.sh runs the production image for test-host entries test-host/Dockerfile.dockerignore does not admit');
 });
 
 function isDirectory(entry) {

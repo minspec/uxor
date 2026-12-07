@@ -15,12 +15,12 @@ use Symfony\Component\Security\Core\User\UserProviderInterface;
  * Demonstrates the application-owned persistence contract without a database or shared test accounts.
  * Each browser session owns its users and provider identities. Never use this fixture in an application.
  *
- * @implements UserProviderInterface<DemoUser>
+ * @implements UserProviderInterface<FixtureUser>
  */
-final class DemoIdentityStore implements IdentityStoreInterface, UserProviderInterface
+final class FixtureIdentityStore implements IdentityStoreInterface, UserProviderInterface
 {
-    private const USERS = 'uxor_demo_oauth_users';
-    private const IDENTITIES = 'uxor_demo_oauth_identities';
+    private const USERS = 'uxor_fixture_oauth_users';
+    private const IDENTITIES = 'uxor_fixture_oauth_identities';
 
     public function __construct(private readonly RequestStack $requests)
     {
@@ -42,7 +42,7 @@ final class DemoIdentityStore implements IdentityStoreInterface, UserProviderInt
             }
         }
 
-        $identifier = 'oauth-demo:'.$identity->provider.':'.$identity->subject;
+        $identifier = 'oauth-fixture:'.$identity->provider.':'.$identity->subject;
         $users = $this->users();
         $users[$identifier] = ['email' => $identity->email, 'name' => $identity->displayName];
         $this->requests->getSession()->set(self::USERS, $users);
@@ -88,7 +88,7 @@ final class DemoIdentityStore implements IdentityStoreInterface, UserProviderInt
         $this->requests->getSession()->set(self::IDENTITIES, $identities);
     }
 
-    public function loadUserByIdentifier(string $identifier): DemoUser
+    public function loadUserByIdentifier(string $identifier): FixtureUser
     {
         $users = $this->users();
         if (!isset($users[$identifier])) {
@@ -97,13 +97,13 @@ final class DemoIdentityStore implements IdentityStoreInterface, UserProviderInt
             throw $exception;
         }
 
-        return new DemoUser($identifier, $users[$identifier]['email'], $users[$identifier]['name']);
+        return new FixtureUser($identifier, $users[$identifier]['email'], $users[$identifier]['name']);
     }
 
-    public function refreshUser(UserInterface $user): DemoUser
+    public function refreshUser(UserInterface $user): FixtureUser
     {
-        if (!$user instanceof DemoUser) {
-            throw new UnsupportedUserException('The OAuth demo only refreshes its own fixture users.');
+        if (!$user instanceof FixtureUser) {
+            throw new UnsupportedUserException('The OAuth test host only refreshes its own fixture users.');
         }
 
         return $this->loadUserByIdentifier($user->getUserIdentifier());
@@ -111,7 +111,7 @@ final class DemoIdentityStore implements IdentityStoreInterface, UserProviderInt
 
     public function supportsClass(string $class): bool
     {
-        return DemoUser::class === $class;
+        return FixtureUser::class === $class;
     }
 
     /** @return list<array{user: string, provider: string, subject: string, name: string}> */
@@ -124,7 +124,7 @@ final class DemoIdentityStore implements IdentityStoreInterface, UserProviderInt
     private function users(): array
     {
         return $this->requests->getSession()->get(self::USERS, [
-            'oauth-demo:existing' => ['email' => 'existing@example.test', 'name' => 'Existing account'],
+            'oauth-fixture:existing' => ['email' => 'existing@example.test', 'name' => 'Existing account'],
         ]);
     }
 
@@ -134,7 +134,7 @@ final class DemoIdentityStore implements IdentityStoreInterface, UserProviderInt
         $defaults = [];
         foreach (['github', 'google', 'facebook'] as $provider) {
             $defaults[$this->identityKey($provider, 'existing-'.$provider)] = [
-                'user' => 'oauth-demo:existing', 'provider' => $provider, 'subject' => 'existing-'.$provider, 'name' => 'Existing account',
+                'user' => 'oauth-fixture:existing', 'provider' => $provider, 'subject' => 'existing-'.$provider, 'name' => 'Existing account',
             ];
         }
 

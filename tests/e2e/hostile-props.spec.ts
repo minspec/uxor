@@ -6,7 +6,7 @@ import { test, expect } from './fixtures';
 
 /*
  * The props that shape markup, given hostile values: `bin/console app:hostile-props`
- * (test-host/src/Command/HostilePropsCommand.php) renders the components through the demo's Twig, and the browser
+ * (test-host/src/Command/HostilePropsCommand.php) renders the components through the test host's Twig, and the browser
  * parses each rendering. No value may add an element or an event handler, `as` renders only the tags a component
  * accepts, a link prop keeps a relative, http(s), mailto or tel URL, any other rendering `#`, and no component renders
  * an attribute named `on…` (docs/GUIDE.md, Security).

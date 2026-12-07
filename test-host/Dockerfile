@@ -95,7 +95,7 @@ RUN <<-EOF
 	# step's own console commands get both, after dump-env so neither is written into the image, which still
 	# refuses to serve until the deployment sets them
 	export UXOR_TEST_HOST_ALLOW_PRODUCTION=1 APP_SECRET="$(php -r 'echo bin2hex(random_bytes(32));')"
-	# the recipes' files the demo uses as an app installs them (templates, controllers, styles), as ux:install would
+	# the recipes' files the test host uses as an app installs them (templates, controllers, styles), as ux:install would
 	php ../tools/sync-test-host
 	# the auto-scripts: cache:clear, assets:install, importmap:install (the browser packages)
 	composer run-script --no-dev post-install-cmd

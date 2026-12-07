@@ -1,4 +1,4 @@
-# Demo security contract
+# Test host security contract
 
 GitHub Pages serves the documentation website and the static recipe previews. The website embeds the recipe examples
 marked for preview. In the running Symfony fixture, the preview route can load any catalogued README example and
@@ -18,14 +18,14 @@ maintained TLS reverse proxy. Prefer the static export whenever interaction with
 
 ## Route inventory
 
-Every route whose controller belongs to the demo declares an `uxor_security` option. `RouteSecurityTest` fails when
+Every route whose controller belongs to the test host declares an `uxor_security` option. `RouteSecurityTest` fails when
 a new route has no category, when a non-lab route accepts every HTTP method, when a read-only route accepts anything
 other than GET, or when a public reference route accepts POST without a named CSRF mechanism.
 
 | Category | Paths | Contract |
 |---|---|---|
 | `public-read` | `/` | Redirects to the lab index. GET only. |
-| `public-reference` | `/forms*`, `/oauth-demo/*` | Reference forms. POST is handled by a Symfony form or by the firewall, with CSRF enabled; effects stay in the demo session. |
+| `public-reference` | `/forms*`, `/oauth-fixture/*` | Reference forms. POST is handled by a Symfony form or by the firewall, with CSRF enabled; effects stay in the test host session. |
 | `trusted-code-preview` | `/preview/{recipe}/{example}` | GET only. Compiles Twig from the checked-out repository; the repository is trusted code, not user content. |
 | `development-only` | `/lab/*` | Test scenarios, including uploads, Live actions, Turbo Stream endpoints and the layout fixture (`/lab/layouts/*`), whose sign-in and POST-only sign-out go through the `main` firewall with CSRF enabled. Never a public application surface. |
 
@@ -45,12 +45,12 @@ own object-level authorization in every Live action and autocomplete endpoint.
 
 ## OAuth reference fixture
 
-The `/oauth-demo` consent pages replace remote providers with session-bound, expiring, one-use grants. A dedicated
-`oauth_demo` firewall covers `/oauth` and `/oauth-demo`; its callback uses the installed kit authenticator. The account
+The `/oauth-fixture` consent pages replace remote providers with session-bound, expiring, one-use grants. A dedicated
+`oauth_fixture` firewall covers `/oauth` and `/oauth-fixture`; its callback uses the installed kit authenticator. The account
 and private-content routes require ROLE_USER, and later requests reload the local fixture user through the user
 provider. These protected routes prove authentication.
 
 Consent POSTs use Symfony forms. Core connection and disconnection POSTs require full authentication and their named
 CSRF tokens; identity ownership and remaining-sign-in rules are enforced by the example store. The fixture's records
-live in the demo session and are not a durable production account store. The public static export includes recipe
+live in the test host session and are not a durable production account store. The public static export includes recipe
 presentation examples and explanations, never the protected demonstration routes or executable mock callbacks.

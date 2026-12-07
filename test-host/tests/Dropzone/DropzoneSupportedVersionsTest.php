@@ -12,7 +12,7 @@ final class DropzoneSupportedVersionsTest extends TestCase
     private const PACKAGE = 'symfony/ux-dropzone';
     private const MINIMUM_VERSION = '3.8';
 
-    public function testTheDemoUsesTheRangeSupportedByTheRecipe(): void
+    public function testTheTestHostUsesTheRangeSupportedByTheRecipe(): void
     {
         $manifest = self::readJson('dropzone/manifest.json');
         $dependencies = array_filter(
@@ -23,13 +23,13 @@ final class DropzoneSupportedVersionsTest extends TestCase
         self::assertSame([self::PACKAGE.':'.$range], array_values($dependencies), 'The recipe must declare its supported range exactly once.');
 
         $composer = self::readJson('test-host/composer.json');
-        self::assertSame($range, $composer['require'][self::PACKAGE] ?? null, 'The demo must require the same range as the recipe.');
+        self::assertSame($range, $composer['require'][self::PACKAGE] ?? null, 'The test host must require the same range as the recipe.');
 
         $lock = self::readJson('test-host/composer.lock');
         $versions = array_column($lock['packages'], 'version', 'name');
         $version = $versions[self::PACKAGE] ?? null;
-        self::assertIsString($version, 'The demo must lock a runtime version of '.self::PACKAGE.'.');
-        self::assertTrue(Semver::satisfies($version, $range), \sprintf('The demo locks %s %s, which does not satisfy %s.', self::PACKAGE, $version, $range));
+        self::assertIsString($version, 'The test host must lock a runtime version of '.self::PACKAGE.'.');
+        self::assertTrue(Semver::satisfies($version, $range), \sprintf('The test host locks %s %s, which does not satisfy %s.', self::PACKAGE, $version, $range));
     }
 
     public function testTheReadmeNamesNoDropzone3VersionBelowTheSupportFloor(): void

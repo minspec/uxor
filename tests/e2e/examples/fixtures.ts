@@ -2,11 +2,11 @@
  * Adapted from symfony/ux src/Toolkit/assets/test/browser/fixtures.ts (f152d0b).
  * These fixtures support UXor's local recipe specs and checked-in screenshot baselines; page setup, clocks,
  * request blocking and error checks evolve with UXor's requirements. Local behavior:
- * - gotoExample('<kit>/<recipe>/<example>') opens this demo's /preview/<recipe>/<example>
+ * - gotoExample('<kit>/<recipe>/<example>') opens this test host's /preview/<recipe>/<example>
  *   (the kit segment, "uxor" in this repository's specs, is ignored);
  * - screenshot names drop the kit segment: <recipe>/tests/screenshots/<file>.png;
  * - the page checks are the smoke project's (tests/e2e/fixtures.ts guardPage()): a Content Security Policy
- *   violation (the demo enforces a strict policy) and a failed local request fail the test too.
+ *   violation (the test host enforces a strict policy) and a failed local request fail the test too.
  */
 import { expect, type Page } from '@playwright/test';
 import { guardedTest } from '../fixtures';

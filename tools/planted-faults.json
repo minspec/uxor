@@ -204,7 +204,7 @@
         }
     },
     "lab-link-full-load": {
-        "description": "The demo's Main navigation links to the lab with data-turbo=\"false\": a full page load, the page right. Moved: markDocument (fixtures.ts).",
+        "description": "The test host's Main navigation links to the lab with data-turbo=\"false\": a full page load, the page right. Moved: markDocument (fixtures.ts).",
         "edits": [
             {
                 "path": "test-host/templates/base.html.twig",

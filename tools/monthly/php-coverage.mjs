@@ -2,7 +2,7 @@
 /*
  * The monthly job's PHP coverage report (docs/TESTING.md, *Monthly job*): reads the Clover XML that PHPUnit writes
  * with the scope of tools/monthly/php-scope.php (the recipes' src/) and reports, per recipe class, the lines (Clover's
- * statements) and the methods run by the demo's PHPUnit tests, and the methods no test runs. pcov measures lines, not
+ * statements) and the methods run by the test host's PHPUnit tests, and the methods no test runs. pcov measures lines, not
  * branches.
  *
  * Usage: node tools/monthly/php-coverage.mjs --out <dir> <clover.xml>

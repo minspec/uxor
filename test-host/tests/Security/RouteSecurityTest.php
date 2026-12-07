@@ -9,7 +9,7 @@ final class RouteSecurityTest extends WebTestCase
     private const CATEGORIES = ['public-read', 'public-reference', 'trusted-code-preview', 'development-only'];
     private const CSRF = ['symfony-form', 'firewall-form', 'firewall-logout'];
 
-    public function testEveryDemoRouteDeclaresItsTrustBoundaryAndMethods(): void
+    public function testEveryTestHostRouteDeclaresItsTrustBoundaryAndMethods(): void
     {
         self::bootKernel();
         $router = self::getContainer()->get('router');

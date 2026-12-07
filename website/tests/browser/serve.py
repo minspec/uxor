@@ -1,4 +1,4 @@
-"""Serve the website at its publication prefix independently of the Symfony demo."""
+"""Serve the website at its publication prefix independently of the Symfony test host."""
 import os
 import subprocess
 import sys

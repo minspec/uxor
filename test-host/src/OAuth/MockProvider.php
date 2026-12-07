@@ -10,12 +10,12 @@ use Symfony\Component\Security\Core\Exception\CustomUserMessageAuthenticationExc
 
 /**
  * The offline provider boundary: the browser sees a local consent page, while exchange reads a one-use grant.
- * There is no HTTP loopback into the demo's single-process PHP server, and the actual authenticator still runs.
+ * There is no HTTP loopback into the test host's single-process PHP server, and the actual authenticator still runs.
  */
 final class MockProvider implements ProviderInterface
 {
-    private const AUTHORIZATIONS = 'uxor_demo_oauth_authorizations';
-    private const GRANTS = 'uxor_demo_oauth_grants';
+    private const AUTHORIZATIONS = 'uxor_fixture_oauth_authorizations';
+    private const GRANTS = 'uxor_fixture_oauth_grants';
 
     public function __construct(
         private readonly string $provider,
@@ -43,7 +43,7 @@ final class MockProvider implements ProviderInterface
         ];
         $this->requests->getSession()->set(self::AUTHORIZATIONS, $authorizations);
 
-        return $this->urls->generate('app_oauth_demo_authorize', ['provider' => $this->provider, 'ticket' => $ticket]);
+        return $this->urls->generate('app_oauth_fixture_authorize', ['provider' => $this->provider, 'ticket' => $ticket]);
     }
 
     /** @return array{provider: string, state: string, challenge: string, nonce: string, redirect: string, expires: int} */

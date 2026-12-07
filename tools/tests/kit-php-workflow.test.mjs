@@ -1,6 +1,6 @@
-// Kit PHP's order in ci.yml: the cheap, deterministic checks (kit PHP syntax and every template the demo
+// Kit PHP's order in ci.yml: the cheap, deterministic checks (kit PHP syntax and every template the test host
 // compiles) run before PHPUnit and report on their own, and neither PHPUnit nor PHPStan hides the other's failure.
-// Its check of the demo's Mate guidance compares every committed file discovery writes, the list of extensions included.
+// Its check of the test host's Mate guidance compares every committed file discovery writes, the list of extensions included.
 // Run: node --test tools/tests/*.test.mjs
 import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -38,7 +38,7 @@ test('Kit PHP checks tracked PHP outside the website, including its scripts with
     assert.ok(syntax.index < named('PHPUnit').index, 'before PHPUnit');
 });
 
-test('Kit PHP compiles every template the demo renders, its own and the recipes\', before PHPUnit, even when the syntax check failed', () => {
+test('Kit PHP compiles every template the test host renders, its own and the recipes\', before PHPUnit, even when the syntax check failed', () => {
     const twig = named('Twig syntax');
     assert.ok(twig.index < named('PHPUnit').index, 'before PHPUnit');
     assert.match(twig.if, /!cancelled\(\)/, 'it runs after a failed step before it');
@@ -46,7 +46,7 @@ test('Kit PHP compiles every template the demo renders, its own and the recipes\
 });
 
 test('PHPUnit and PHPStan each run once the test host is installed, whatever the other found', () => {
-    const install = named('Install the demo');
+    const install = named('Install the test host');
     assert.match(install.text, /^ {14}id: test-host-install$/m);
     assert.match(install.if, /!cancelled\(\)/, 'the install runs after a failed syntax check, so the checks after it still report');
     for (const name of ['PHPUnit', 'Install PHPStan', 'PHPStan']) {
@@ -63,7 +63,7 @@ test('the checks after the PHP setup run only on that PHP: a failed setup is not
     assert.ok(setup >= 0, 'Kit PHP sets PHP up');
     assert.match(steps[setup], /^ {14}id: php-setup$/m);
     const download = steps.findIndex((step) => /name: importmap-packages/.test(step));
-    for (const [what, step] of [['the importmap packages\' download', steps[download]], ['Install the demo', named('Install the demo').text]]) {
+    for (const [what, step] of [['the importmap packages\' download', steps[download]], ['Install the test host', named('Install the test host').text]]) {
         assert.match(step.match(/^ {14}if: (.+)$/m)?.[1] ?? '', /steps\.php-setup\.outcome == 'success'/, `${what} runs only after the PHP setup passed`);
     }
 });
@@ -128,7 +128,7 @@ test('the documented local commands lint a tracked file whose path starts with a
     }
 });
 
-test('Kit PHP lints Twig in the demo and recipes without compiling standalone website templates', (t) => {
+test('Kit PHP lints Twig in the test host and recipes without compiling standalone website templates', (t) => {
     const { dir } = repository({
         'test-host/bin/console': '#!/bin/sh\nprintf "%s\\n" "$@"\n',
         'test-host/templates/home.html.twig': 'Runtime',
@@ -163,10 +163,10 @@ test('PHPStan is given a recipe directory whose name starts with a dash as a pat
 
 // In test-host/, the step runs discovery with the locked Mate, then fails unless the committed files are what it wrote.
 // Mate's Composer plugin runs discovery on every install and switches on each installed package's extension by default,
-// and a switched-on extension's instructions reach the demo's agent files. mate/extensions.php is the committed,
+// and a switched-on extension's instructions reach the test host's agent files. mate/extensions.php is the committed,
 // reviewable list of those extensions, so the step compares it with the guidance.
-test('the demo\'s Mate guidance check compares the committed list of extensions with what discovery writes', () => {
-    const step = named('Check the demo\'s Mate guidance');
+test('the test host\'s Mate guidance check compares the committed list of extensions with what discovery writes', () => {
+    const step = named('Check the test host\'s Mate guidance');
     assert.match(step.text, /^ {14}working-directory: test-host$/m, 'the step runs in test-host/');
     const lines = step.text.split('\n').map((line) => line.trim());
     const discover = lines.findIndex((line) => /^php vendor\/bin\/mate discover\b/.test(line));

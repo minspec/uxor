@@ -1,9 +1,9 @@
-// Xdebug in the demo's containers: off unless a developer asks for it. Its develop mode aborts deep call stacks under
-// the browser tests' concurrent requests and answers 500, so a demo started with the defaults must not run it.
+// Xdebug in the test host's containers: off unless a developer asks for it. Its develop mode aborts deep call stacks under
+// the browser tests' concurrent requests and answers 500, so a test host started with the defaults must not run it.
 //
 // - test-host/compose.override.yaml: the php service's XDEBUG_MODE resolves to off when the variable is unset, and to the
 //   developer's value when it is set (an interpolation default, not a hard-coded off);
-// - every workflow job that starts the demo with `docker compose up` pins XDEBUG_MODE off (ci.yml, monthly.yml and
+// - every workflow job that starts the test host with `docker compose up` pins XDEBUG_MODE off (ci.yml, monthly.yml and
 //   release-checks.yml today), so CI does not depend on the override's default.
 //
 // The values are read as text and resolved the way Compose interpolates `${VAR}`, `${VAR:-default}` and
@@ -47,7 +47,7 @@ function phpXdebugModes(path) {
     return [...service[1].matchAll(/^\s+XDEBUG_MODE:\s*(.+)$/gm)].map(([, value]) => scalar(value));
 }
 
-test('the demo starts with Xdebug off unless XDEBUG_MODE is set, and takes the value set', () => {
+test('the test host starts with Xdebug off unless XDEBUG_MODE is set, and takes the value set', () => {
     const modes = phpXdebugModes('test-host/compose.override.yaml');
     assert.equal(modes.length, 1, `test-host/compose.override.yaml: one XDEBUG_MODE for the php service, found ${modes.length}`);
     const [mode] = modes;
@@ -75,7 +75,7 @@ function jobs(text) {
     return found;
 }
 
-test('every workflow job that starts the demo with docker compose up pins XDEBUG_MODE off', () => {
+test('every workflow job that starts the test host with docker compose up pins XDEBUG_MODE off', () => {
     const dir = join(root, '.github/workflows');
     const starting = [];
     for (const file of readdirSync(dir).filter((name) => /\.ya?ml$/.test(name))) {
@@ -85,15 +85,15 @@ test('every workflow job that starts the demo with docker compose up pins XDEBUG
             }
             starting.push(file);
             const modes = [...text.matchAll(/^\s+XDEBUG_MODE:\s*(.+)$/gm)].map(([, value]) => scalar(value));
-            assert.ok(modes.length > 0, `${file} › ${job}: starts the demo without setting XDEBUG_MODE`);
+            assert.ok(modes.length > 0, `${file} › ${job}: starts the test host without setting XDEBUG_MODE`);
             for (const mode of modes) {
                 assert.equal(interpolate(mode, {}), 'off', `${file} › ${job}: XDEBUG_MODE: ${mode}`);
             }
         }
     }
-    // the jobs that start the demo today: a parser that finds none would pass on nothing
+    // the jobs that start the test host today: a parser that finds none would pass on nothing
     for (const file of ['ci.yml', 'monthly.yml', 'release-checks.yml']) {
-        assert.ok(starting.includes(file), `${file}: no job found starting the demo with docker compose up`);
+        assert.ok(starting.includes(file), `${file}: no job found starting the test host with docker compose up`);
     }
 });
 

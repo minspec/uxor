@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply one cataloged fault in a private checkout, confirm what the demo serves, then run its Playwright tests."""
+"""Apply one cataloged fault in a private checkout, confirm what the test host serves, then run its Playwright tests."""
 
 import argparse
 from html.parser import HTMLParser
@@ -32,9 +32,9 @@ def apply_fault(root, fault):
 
 
 def served_text(base_url, path):
-    # The catalog and the demo import map both name local resources.
+    # The catalog and the test host import map both name local resources.
     if not path.startswith("/") or path.startswith("//"):
-        raise ValueError(f"Expected a local demo path: {path}")
+        raise ValueError(f"Expected a local test host path: {path}")
     with build_opener(ProxyHandler({})).open(base_url + path, timeout=30) as response:
         return response.read().decode()
 
@@ -55,7 +55,7 @@ def confirm(base_url, fault, baseline):
         page = served_text(base_url, "/lab")
         script = re.search(r'<script\s+type="importmap"[^>]*>(.*?)</script>', page, re.S)
         if not script:
-            raise ValueError("The demo did not serve an import map")
+            raise ValueError("The test host did not serve an import map")
         path = json.loads(script[1])["imports"][marker["asset"]]
     else:
         path = marker["page"]
@@ -85,9 +85,9 @@ def run_fault(root, fault, specs, *, baseline, confirm_only):
     subprocess.run(["php", "bin/console", styles_command], cwd=root / "test-host", check=True)
     if not confirm_only:
         subprocess.run(["npm", "ci", "--no-audit", "--no-fund"], cwd=root, check=True)
-    # Let PHP bind an unused port. An existing demo may serve another checkout.
+    # Let PHP bind an unused port. An existing test host may serve another checkout.
     command = ["php", "-d", "upload_max_filesize=2M", "-d", "post_max_size=8M", "-S", "127.0.0.1:0", "-t", "test-host/public",
-               Path(__file__).with_name("plant-router.php").resolve()]
+               Path(__file__).with_name("test-host-router.php").resolve()]
     server_log = root.parent / "server.log"
     with server_log.open("wb") as output, subprocess.Popen(command, cwd=root, stderr=output) as server:
         try:

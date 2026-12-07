@@ -76,7 +76,7 @@ test('a job that ends any other way fails the wait with an error naming it and i
 });
 
 test('the job is found by its exact name on any page, never by position', async (t) => {
-    const many = Array.from({ length: 100 }, (_, i) => job(`Demo + Playwright (chromium ${i + 1}/100)`, 'completed', 'failure'));
+    const many = Array.from({ length: 100 }, (_, i) => job(`Test host + Playwright (chromium ${i + 1}/100)`, 'completed', 'failure'));
     const server = await api([{ total: 101, jobs: many, page2: [job(`${NAME} (old)`, 'completed', 'failure'), job(NAME, 'completed', 'success')] }]);
     t.after(server.close);
     const result = await wait(server.url, '--name', NAME, '--timeout', '30', '--interval', '0.05');

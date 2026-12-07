@@ -7,7 +7,7 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * The demo's browser hardening headers and its enforced Content Security Policy on the pages the kit renders
+ * The test host's browser hardening headers and its enforced Content Security Policy on the pages the kit renders
  * (test-host/src/EventListener/SecurityHeadersListener.php), and the nonces the markup carries: every `<script>` of the
  * page the policy's script nonce, the layouts' `<meta name="csp-nonce">` its style nonce (Turbo gives that one to its
  * progress bar's `<style>`). Each page as the server answers it, parsed as a browser parses it (PHP's

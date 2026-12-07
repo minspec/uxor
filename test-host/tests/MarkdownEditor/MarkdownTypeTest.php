@@ -76,12 +76,12 @@ final class MarkdownTypeTest extends WebTestCase
         $client->catchExceptions(false);
         $form = $client->request('GET', '/lab/markdown-turbo')->selectButton('Publish')->form();
         $values = $form->getPhpValues();
-        $values['markdown_demo']['body'] = str_repeat('a', MarkdownRenderer::MAX_INPUT_BYTES + 1);
+        $values['markdown_fixture']['body'] = str_repeat('a', MarkdownRenderer::MAX_INPUT_BYTES + 1);
 
         $client->request('POST', '/lab/markdown-turbo', $values);
 
         self::assertResponseStatusCodeSame(422);
-        self::assertSelectorTextContains('#markdown_demo_body_error', 'This text is too long: it holds more than 100000 bytes.');
-        self::assertSame(MarkdownRenderer::MAX_INPUT_BYTES + 1, \strlen($client->getCrawler()->filter('textarea#markdown_demo_body')->text(normalizeWhitespace: false)));
+        self::assertSelectorTextContains('#markdown_fixture_body_error', 'This text is too long: it holds more than 100000 bytes.');
+        self::assertSame(MarkdownRenderer::MAX_INPUT_BYTES + 1, \strlen($client->getCrawler()->filter('textarea#markdown_fixture_body')->text(normalizeWhitespace: false)));
     }
 }

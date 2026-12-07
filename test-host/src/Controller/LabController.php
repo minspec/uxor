@@ -3,10 +3,10 @@
 namespace App\Controller;
 
 use App\DataTable\OrdersTable;
-use App\Form\AutocompleteDemoType;
-use App\Form\EditorDemoType;
-use App\Form\MarkdownDemoType;
-use App\Form\UploadDemoType;
+use App\Form\AutocompleteFixtureType;
+use App\Form\EditorFixtureType;
+use App\Form\MarkdownFixtureType;
+use App\Form\UploadFixtureType;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Request;
@@ -287,7 +287,7 @@ final class LabController extends AbstractController
     public function autocomplete(Request $request): Response
     {
         // ?defaults=1: the fields rendered with values, which a reset of the form puts back
-        $form = $this->createForm(AutocompleteDemoType::class, $request->query->getBoolean('defaults') ? ['country' => 'FR', 'languages' => ['en', 'fr']] : null);
+        $form = $this->createForm(AutocompleteFixtureType::class, $request->query->getBoolean('defaults') ? ['country' => 'FR', 'languages' => ['en', 'fr']] : null);
         $form->handleRequest($request);
         if ($form->isSubmitted() && $form->isValid()) {
             $data = $form->getData();
@@ -602,7 +602,7 @@ final class LabController extends AbstractController
     #[Route('/dropzone-form', name: 'app_lab_dropzone_form', methods: ['GET', 'POST'])]
     public function dropzoneForm(Request $request): Response
     {
-        $form = $this->createForm(UploadDemoType::class);
+        $form = $this->createForm(UploadFixtureType::class);
         $form->handleRequest($request);
         if ($form->isSubmitted() && $form->isValid()) {
             $name = static fn (?UploadedFile $file): string => $file?->getClientOriginalName() ?? '';
@@ -630,7 +630,7 @@ final class LabController extends AbstractController
     #[Route('/editor-turbo/{page}', name: 'app_lab_editor_turbo', requirements: ['page' => 'one|two'], defaults: ['page' => 'one'], methods: ['GET', 'POST'])]
     public function editorTurbo(Request $request, string $page): Response
     {
-        $form = $this->createForm(EditorDemoType::class);
+        $form = $this->createForm(EditorFixtureType::class);
         $form->handleRequest($request);
         if ($form->isSubmitted() && $form->isValid()) {
             // what the field stored, shown after the redirect
@@ -666,7 +666,7 @@ final class LabController extends AbstractController
     #[Route('/markdown-turbo/{page}', name: 'app_lab_markdown_turbo', requirements: ['page' => 'one|two'], defaults: ['page' => 'one'], methods: ['GET', 'POST'])]
     public function markdownTurbo(Request $request, string $page): Response
     {
-        $form = $this->createForm(MarkdownDemoType::class);
+        $form = $this->createForm(MarkdownFixtureType::class);
         $form->handleRequest($request);
         if ($form->isSubmitted() && $form->isValid()) {
             // what the field stored, shown after the redirect

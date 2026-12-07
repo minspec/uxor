@@ -84,7 +84,7 @@ for (const [, name] of inventory.matchAll(/\bshot:([a-z0-9-]+)/g)) {
     }
 }
 const phpTests = new Map();
-const demoPhpTests = [];
+const testHostPhpTests = [];
 for (const path of [
     ...walkFiles(root, 'test-host/tests', (file) => file.endsWith('Test.php')),
     ...walkFiles(root, 'website/tests', (file) => file.endsWith('Test.php')),
@@ -92,7 +92,7 @@ for (const path of [
     const className = path.split('/').at(-1).slice(0, -4);
     phpTests.set(className, read(path));
     if (path.startsWith('test-host/')) {
-        demoPhpTests.push(path);
+        testHostPhpTests.push(path);
     }
 }
 const citedPhpTests = new Set();
@@ -111,7 +111,7 @@ for (const [, path] of inventory.matchAll(/`([\w./-]+(?:\.spec\.ts|Test\.php)|to
     }
 }
 
-// 3. Every browser spec and every demo PHPUnit class is cited
+// 3. Every browser spec and every test-host PHPUnit class is cited
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const testsColumns = [
     ...matrix.flatMap(([, ...cells]) => cells),
@@ -127,7 +127,7 @@ for (const file of specFiles) {
         errors.push(`docs/TEST-INVENTORY.md: tests/e2e/${file} is cited nowhere: add a row naming what it covers`);
     }
 }
-for (const path of demoPhpTests.sort()) {
+for (const path of testHostPhpTests.sort()) {
     const test = path.split('/').at(-1).slice(0, -4);
     if (!citedPhpTests.has(test)) {
         errors.push(`docs/TEST-INVENTORY.md: ${path} is cited nowhere: add a row naming \`${test}\``);
@@ -159,4 +159,4 @@ if (errors.length > 0) {
     console.error([...new Set(errors)].join('\n'));
     process.exit(1);
 }
-console.log(`test-inventory: ${rows.size} matrix rows, ${rules.length} rules, ${phpTests.size} PHPUnit classes checked; ${specFiles.length} specs and ${demoPhpTests.length} demo PHPUnit classes cited`);
+console.log(`test-inventory: ${rows.size} matrix rows, ${rules.length} rules, ${phpTests.size} PHPUnit classes checked; ${specFiles.length} specs and ${testHostPhpTests.length} test-host PHPUnit classes cited`);

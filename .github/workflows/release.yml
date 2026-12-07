@@ -4,12 +4,12 @@ name: Release
 # Once it is merged and CI has passed on main, for the newest version heading, if it has no GitHub Release, the check job
 # (read-only) checks that the merge commit that added the heading installs from GitHub in a fresh Symfony Docker
 # project; the release job (which runs no install) tags it (unless the tag exists and points at that commit), and
-# publishes the Release, "Latest", with the version's section of CHANGELOG.md at that commit, then the gallery
+# publishes the Release, "Latest", with the version's section of CHANGELOG.md at that commit, then the website
 # (pages.yml, given the newest version: it builds that version's tag commit). An older version that is tagged but has
 # no Release gets its Release from its notes, not "Latest" and without an install check (today's check installs today's
 # recipes, not that version's), after the newest one and on a best-effort basis: it never holds back the newest version
-# or the gallery. tools/release-plan.sh decides the commit, the tag and the notes, and refuses a tag that points
-# elsewhere; CI runs it as a dry run. A failed run can be re-run: it picks up where it stopped. A gallery that failed to
+# or the website. tools/release-plan.sh decides the commit, the tag and the notes, and refuses a tag that points
+# elsewhere; CI runs it as a dry run. A failed run can be re-run: it picks up where it stopped. A website that failed to
 # build or deploy after its Release exists is rebuilt by a manual run of Pages on main (the latest release).
 on:
     workflow_run:
@@ -184,7 +184,7 @@ jobs:
 
             # Older versions without a Release, after the newest one: a tagged one gets its Release from its notes at
             # its tag, not "Latest"; none gets an install check (today's check installs today's recipes, which an older
-            # version lacks) or a tag. Best effort: a failure warns, and the job and the gallery go on.
+            # version lacks) or a tag. Best effort: a failure warns, and the job and the website go on.
             - name: Publish the older versions' releases
               id: older
               continue-on-error: true

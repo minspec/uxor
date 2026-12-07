@@ -10,7 +10,7 @@ imports:
     - { resource: services/oauth.yaml }
 
 parameters:
-    # The local kit supplies the recipes and README examples rendered in the demo.
+    # The local kit supplies the recipes and README examples rendered in the test host.
     app.kit_dir: '%kernel.project_dir%/..'
 
 services:
@@ -52,7 +52,7 @@ services:
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
 
-# Symfony's fallback logger (the demo has no Monolog) writes to stderr from the error level. A client error logs at
+# Symfony's fallback logger (the test host has no Monolog) writes to stderr from the error level. A client error logs at
 # that level, and some tests provoke one on purpose (an invalid CSRF token answers 403), while Infection (monthly.yml)
 # stops its initial test run at the first line on stderr. In tests it starts at critical, the level of a server
 # error (5xx), which still shows.

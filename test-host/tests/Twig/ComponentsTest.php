@@ -11,7 +11,7 @@ use Symfony\UX\TwigComponent\Test\InteractsWithTwigComponents;
 use Symfony\UX\TwigComponent\Test\RenderedComponent;
 
 /**
- * Recipes rendered through the demo's Twig, as an app renders them (the templates tools/sync-test-host copies). Each
+ * Recipes rendered through the test host's Twig, as an app renders them (the templates tools/sync-test-host copies). Each
  * rendering is compared with a snapshot in __snapshots__/: a change in a recipe's markup shows in the diff of its
  * snapshot. Write the missing snapshots with `bin/phpunit`, rewrite changed ones with UPDATE_SNAPSHOTS=true, and
  * review them like any other change; CI sets CREATE_SNAPSHOTS=false, so a missing snapshot fails there.

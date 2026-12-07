@@ -2,7 +2,7 @@
 
 namespace App\Twig\Lab;
 
-use App\Form\AutocompleteDemoType;
+use App\Form\AutocompleteFixtureType;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormInterface;
 use Symfony\UX\LiveComponent\Attribute\AsLiveComponent;
@@ -25,7 +25,7 @@ final class LiveAutocomplete extends AbstractController
 
     protected function instantiateForm(): FormInterface
     {
-        return $this->createForm(AutocompleteDemoType::class);
+        return $this->createForm(AutocompleteFixtureType::class);
     }
 
     #[LiveAction]

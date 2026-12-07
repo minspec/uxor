@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 #
-# The demo's production image (test-host/Dockerfile, target frankenphp_prod) built and run, as evidence that the stage works,
+# The test host's production image (test-host/Dockerfile, target frankenphp_prod) built and run, as evidence that the stage works,
 # not only that its text reads right (test-host/tests/Security/ProductionConfigurationTest.php). Three parts, reported apart:
 #
 #   static   the Dockerfile's base images are pinned by digest and the stage exists; ProductionConfigurationTest when
 #            test-host/vendor/ is installed (otherwise SKIP, never counted as a pass)
 #   build    docker build --target frankenphp_prod --platform linux/amd64 -f test-host/Dockerfile from the repository root (the
-#            context the image needs: the kit's files beside the demo, chosen by test-host/Dockerfile.dockerignore); the base
+#            context the image needs: the kit's files beside the test host, chosen by test-host/Dockerfile.dockerignore); the base
 #            image digests and the image built are printed
 #   runtime  the image refuses to boot without the production opt-in; with it and a random APP_SECRET, it turns healthy
-#            (its HEALTHCHECK), PID 1 runs as www-data, PHP has the extensions the image installs and the demo requires,
+#            (its HEALTHCHECK), PID 1 runs as www-data, PHP has the extensions the image installs and the test host requires,
 #            the production kernel registers no UXToolkitBundle and its console has no ux:install or ux:toolkit:* command
 #            (live previews use the Toolkit library). No development-only Composer packages, opt-in or secret are baked
 #            in. The app starts at the lab index and serves forms, lab scenarios and the layout fixture's pages. It renders a
@@ -307,7 +307,7 @@ else
             fi
         }
         absent 'node_modules' 'find /app -name node_modules -prune -print'
-        absent 'tests directory (the root, a recipe or the demo)' 'find /app -maxdepth 2 -name tests -type d -print'
+        absent 'tests directory (the root, a recipe or the test host)' 'find /app -maxdepth 2 -name tests -type d -print'
         absent '.git' 'find /app -maxdepth 2 \( -name .git -prune -print \) ; find /app/.git -mindepth 1 -maxdepth 2 -print'
         absent 'website or guide files' 'find /app -maxdepth 1 \( -name website -o -name docs -o -name INSTALL.md -o -name llms.txt \) -print'
         absent '.github' 'find /app -maxdepth 1 -name .github -print'

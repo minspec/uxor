@@ -105,11 +105,11 @@ final class EditorTypeTest extends WebTestCase
         $client->catchExceptions(false);
         $form = $client->request('GET', '/lab/editor-turbo')->selectButton('Publish')->form();
         $values = $form->getPhpValues();
-        $values['editor_demo']['body'] = '<p>'.str_repeat('a', EditorHtmlPolicy::MAX_INPUT_BYTES).'</p>';
+        $values['editor_fixture']['body'] = '<p>'.str_repeat('a', EditorHtmlPolicy::MAX_INPUT_BYTES).'</p>';
 
         $client->request('POST', '/lab/editor-turbo', $values);
 
         self::assertResponseStatusCodeSame(422);
-        self::assertSelectorTextContains('#editor_demo_body_error', 'bytes of formatting and text');
+        self::assertSelectorTextContains('#editor_fixture_body_error', 'bytes of formatting and text');
     }
 }

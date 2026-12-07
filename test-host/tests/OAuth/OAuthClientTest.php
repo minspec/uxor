@@ -39,7 +39,7 @@ final class OAuthClientTest extends TestCase
     public function testTheCallbackUsesTheExactVerifierNonceAndRedirectUriFromAuthorization(): void
     {
         $authorization = [];
-        $identity = new RemoteIdentity('github', 'provider-user-1', null, false, 'Demo user');
+        $identity = new RemoteIdentity('github', 'provider-user-1', null, false, 'Fixture user');
         $provider = $this->createMock(ProviderInterface::class);
         $provider->method('key')->willReturn('github');
         $provider->expects(self::once())->method('authorizationUrl')->willReturnCallback(
@@ -93,7 +93,7 @@ final class OAuthClientTest extends TestCase
     {
         $provider = $this->createMock(ProviderInterface::class);
         $provider->method('key')->willReturn('github');
-        $identity = new RemoteIdentity('github', 'provider-user-1', null, false, 'Demo user');
+        $identity = new RemoteIdentity('github', 'provider-user-1', null, false, 'Fixture user');
         $attempt = $this->attempts->begin('github', '/projects');
         $provider->expects(self::once())->method('exchange')
             ->with($code, $attempt->verifier, $attempt->nonce, 'https://uxor.test/app/oauth/github/check')

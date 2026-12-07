@@ -24,7 +24,7 @@ you are working on. UXor's contribution and publication policies do not govern a
   `/forms`, and `/preview`, with the layout fixture under `/lab/layouts`. Pages publishes the static website and
   runtime export together. The public demo app is a separate project, linked from the kit's site.
 - UXor's requirements govern its design and compatibility. Preserve legal attribution in `NOTICE`.
-- Keep Node.js out of the demo and the kit's install, build and runtime requirements. Browser packages use
+- Keep Node.js out of the test host and the kit's install, build and runtime requirements. Browser packages use
   AssetMapper, CSS uses TailwindBundle's standalone CLI, and interactive behavior lives in Stimulus controllers.
   Repository checks and Playwright run separately.
 - Keep top-level `README.md` security claims accurate against `layouts/README.md` and `FOR-AGENTS.md`, and

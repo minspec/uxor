@@ -2,7 +2,7 @@
 
 namespace App\Tests\OAuth;
 
-use App\OAuth\DemoIdentityStore;
+use App\OAuth\FixtureIdentityStore;
 use App\UXor\OAuth\RemoteIdentity;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -29,25 +29,25 @@ final class OAuthFlowTest extends WebTestCase
     public function testAProviderRoundTripCreatesARealSessionForProtectedRequests(string $provider): void
     {
         $client = self::createClient();
-        $client->request('GET', '/oauth-demo/account');
-        self::assertResponseRedirects('/oauth-demo/login');
+        $client->request('GET', '/oauth-fixture/account');
+        self::assertResponseRedirects('/oauth-fixture/login');
 
         $client->request('POST', '/oauth/google/link');
-        self::assertResponseRedirects('/oauth-demo/login');
+        self::assertResponseRedirects('/oauth-fixture/login');
 
         $this->signIn($client, $provider);
         self::assertSelectorTextContains('#oauth-identity', $provider.'@example.test');
-        $client->request('GET', '/oauth-demo/private');
+        $client->request('GET', '/oauth-fixture/private');
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('turbo-frame#oauth-demo-private', 'The Symfony session grants access');
+        self::assertSelectorTextContains('turbo-frame#oauth-fixture-private', 'The Symfony session grants access');
 
-        $client->request('GET', '/oauth-demo/account');
+        $client->request('GET', '/oauth-fixture/account');
         self::assertResponseIsSuccessful();
-        $logout = $client->getCrawler()->selectButton('Sign out of provider demo')->form();
+        $logout = $client->getCrawler()->selectButton('Sign out of provider fixture')->form();
         $client->submit($logout);
-        self::assertResponseRedirects('/oauth-demo/login');
-        $client->request('GET', '/oauth-demo/private');
-        self::assertResponseRedirects('/oauth-demo/login');
+        self::assertResponseRedirects('/oauth-fixture/login');
+        $client->request('GET', '/oauth-fixture/private');
+        self::assertResponseRedirects('/oauth-fixture/login');
     }
 
     /** @return iterable<string, array{string, bool, string}> */
@@ -65,41 +65,41 @@ final class OAuthFlowTest extends WebTestCase
         $this->consent($client, $this->start($client, 'github'), $scenario, $approve);
         self::assertResponseRedirects();
         $client->followRedirect(); // the callback runs the authenticator
-        self::assertResponseRedirects('/oauth-demo/login');
+        self::assertResponseRedirects('/oauth-fixture/login');
         $client->followRedirect();
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('body', $message);
-        $client->request('GET', '/oauth-demo/account');
-        self::assertResponseRedirects('/oauth-demo/login');
+        $client->request('GET', '/oauth-fixture/account');
+        self::assertResponseRedirects('/oauth-fixture/login');
     }
 
     public function testAnArbitraryCallbackCannotAuthenticate(): void
     {
         $client = self::createClient();
         $client->request('GET', '/oauth/github/check?state=forged&code=forged');
-        self::assertResponseRedirects('/oauth-demo/login');
-        $client->request('GET', '/oauth-demo/account');
-        self::assertResponseRedirects('/oauth-demo/login');
+        self::assertResponseRedirects('/oauth-fixture/login');
+        $client->request('GET', '/oauth-fixture/account');
+        self::assertResponseRedirects('/oauth-fixture/login');
     }
 
     public function testAUserCanLinkAndUnlinkAProviderAndTheLastSignInHasNoUnlinkForm(): void
     {
         $client = self::createClient();
         $this->signIn($client, 'github');
-        self::assertSelectorExists('form[action="/oauth/google/link"] input[name="returnTo"][value="/oauth-demo/account?section=connections"]');
+        self::assertSelectorExists('form[action="/oauth/google/link"] input[name="returnTo"][value="/oauth-fixture/account?section=connections"]');
         $client->submit($client->getCrawler()->filter('form[action="/oauth/google/link"]')->form());
         self::assertResponseRedirects();
         $this->consent($client, $client->followRedirect());
         $client->followRedirect();
-        self::assertResponseRedirects('/oauth-demo/account?section=connections');
+        self::assertResponseRedirects('/oauth-fixture/account?section=connections');
         $client->followRedirect();
         self::assertResponseIsSuccessful();
         self::assertSelectorExists('form[action="/oauth/google/unlink"]');
-        self::assertSelectorExists('form[action="/oauth/google/unlink"] input[name="returnTo"][value="/oauth-demo/account?section=connections"]');
+        self::assertSelectorExists('form[action="/oauth/google/unlink"] input[name="returnTo"][value="/oauth-fixture/account?section=connections"]');
         self::assertSelectorExists('form[action="/oauth/github/unlink"]');
 
         $client->submit($client->getCrawler()->filter('form[action="/oauth/google/unlink"]')->form());
-        self::assertResponseRedirects('/oauth-demo/account?section=connections');
+        self::assertResponseRedirects('/oauth-fixture/account?section=connections');
         $client->followRedirect();
         self::assertResponseIsSuccessful();
         self::assertSelectorExists('form[action="/oauth/google/link"]');
@@ -116,7 +116,7 @@ final class OAuthFlowTest extends WebTestCase
         $request->setSession(new Session(new MockArraySessionStorage()));
         $requests = new RequestStack();
         $requests->push($request);
-        $store = new DemoIdentityStore($requests);
+        $store = new FixtureIdentityStore($requests);
         $identity = new RemoteIdentity('github', 'ada-github', 'github@example.test', true, 'Ada Example');
         $user = $store->resolve($identity);
 
@@ -145,7 +145,7 @@ final class OAuthFlowTest extends WebTestCase
         $client->submit($client->getCrawler()->filter('form[action="/oauth/google/link"]')->form());
         $this->consent($client, $client->followRedirect(), $scenario, $approve);
         $client->followRedirect();
-        self::assertResponseRedirects('/oauth-demo/account?section=connections');
+        self::assertResponseRedirects('/oauth-fixture/account?section=connections');
         $client->followRedirect();
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('body', $message);
@@ -156,24 +156,24 @@ final class OAuthFlowTest extends WebTestCase
     public function testSignInReturnsToTheExactProtectedPathSavedByTheFirewall(): void
     {
         $client = self::createClient();
-        $client->request('GET', '/oauth-demo/private?view=secure');
-        self::assertResponseRedirects('/oauth-demo/login');
+        $client->request('GET', '/oauth-fixture/private?view=secure');
+        self::assertResponseRedirects('/oauth-fixture/login');
         $client->followRedirect();
         self::assertResponseIsSuccessful();
 
         $this->consent($client, $this->start($client, 'github'));
         $client->followRedirect();
-        self::assertResponseRedirects('/oauth-demo/private?view=secure');
+        self::assertResponseRedirects('/oauth-fixture/private?view=secure');
         $client->followRedirect();
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('turbo-frame#oauth-demo-private', 'The Symfony session grants access');
+        self::assertSelectorTextContains('turbo-frame#oauth-fixture-private', 'The Symfony session grants access');
     }
 
     /** @return iterable<string, array{string}> */
     public static function unsafeTargets(): iterable
     {
         yield 'external origin' => ['returnTo=%2F%2Fexample.test%2Faccount'];
-        yield 'malformed field' => ['returnTo%5Bpath%5D=%2Foauth-demo%2Faccount'];
+        yield 'malformed field' => ['returnTo%5Bpath%5D=%2Foauth-fixture%2Faccount'];
     }
 
     #[DataProvider('unsafeTargets')]
@@ -184,7 +184,7 @@ final class OAuthFlowTest extends WebTestCase
         self::assertResponseRedirects();
         $this->consent($client, $client->followRedirect());
         $client->followRedirect();
-        self::assertResponseRedirects('/oauth-demo/account');
+        self::assertResponseRedirects('/oauth-fixture/account');
         $client->followRedirect();
         self::assertResponseIsSuccessful();
     }
@@ -193,7 +193,7 @@ final class OAuthFlowTest extends WebTestCase
     {
         $client = self::createClient();
         $client->request('GET', '/oauth/unknown/start');
-        self::assertResponseRedirects('/oauth-demo/login');
+        self::assertResponseRedirects('/oauth-fixture/login');
         $client->followRedirect();
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('body', 'This sign-in provider is unavailable. Please choose another.');
@@ -201,7 +201,7 @@ final class OAuthFlowTest extends WebTestCase
         $this->signIn($client, 'github');
         $form = $client->getCrawler()->filter('form[action="/oauth/google/link"]')->form();
         $client->request('POST', '/oauth/unknown/link', $form->getPhpValues());
-        self::assertResponseRedirects('/oauth-demo/account?section=connections');
+        self::assertResponseRedirects('/oauth-fixture/account?section=connections');
         $client->followRedirect();
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('body', 'This sign-in provider is unavailable. Please choose another.');
@@ -223,7 +223,7 @@ final class OAuthFlowTest extends WebTestCase
         $client->submit($client->getCrawler()->filter('form[action="/oauth/google/link"]')->form());
         $this->consent($client, $client->followRedirect());
         $client->followRedirect();
-        self::assertResponseRedirects('/oauth-demo/account?section=connections');
+        self::assertResponseRedirects('/oauth-fixture/account?section=connections');
         $client->followRedirect();
         self::assertResponseIsSuccessful();
 
@@ -231,7 +231,7 @@ final class OAuthFlowTest extends WebTestCase
         $client->request('POST', '/oauth/'.$provider.'/'.$action, ['_csrf_token' => 'invalid', 'subject' => 'ada-google']);
         self::assertResponseStatusCodeSame(403);
 
-        $client->request('GET', '/oauth-demo/account');
+        $client->request('GET', '/oauth-fixture/account');
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('#oauth-identity', 'github@example.test');
         self::assertSelectorExists('form[action="/oauth/facebook/link"]');
@@ -253,12 +253,12 @@ final class OAuthFlowTest extends WebTestCase
         self::assertSelectorTextContains('#oauth-identity', 'existing@example.test');
         $this->consent($client, $client->request('GET', $pendingAuthorization));
         $client->followRedirect();
-        self::assertResponseRedirects('/oauth-demo/login');
+        self::assertResponseRedirects('/oauth-fixture/login');
         $client->followRedirect();
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('body', 'Sign in to the same account before connecting a provider.');
 
-        $client->request('GET', '/oauth-demo/account');
+        $client->request('GET', '/oauth-fixture/account');
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('#oauth-identity', 'existing@example.test');
         self::assertSelectorExists('form[action="/oauth/google/unlink"] input[name="subject"][value="existing-google"]');
@@ -289,7 +289,7 @@ final class OAuthFlowTest extends WebTestCase
     {
         $this->consent($client, $this->start($client, $provider), $scenario);
         $client->followRedirect();
-        self::assertResponseRedirects('/oauth-demo/account');
+        self::assertResponseRedirects('/oauth-fixture/account');
         $client->followRedirect();
         self::assertResponseIsSuccessful();
     }

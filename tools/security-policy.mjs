@@ -534,7 +534,7 @@ export function securityFiles(root) {
             paths.push(path);
         }
     }
-    // The website publisher, including the kit reader it shares with the demo.
+    // The website publisher, including the kit reader it shares with the test host.
     for (const directory of ['website/src', 'website/templates', 'website/assets', 'tools/kit']) {
         if (existsSync(join(root, directory))) {
             paths.push(...walk(join(root, directory)));

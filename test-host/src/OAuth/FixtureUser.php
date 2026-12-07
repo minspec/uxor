@@ -5,7 +5,7 @@ namespace App\OAuth;
 use Symfony\Component\Security\Core\User\UserInterface;
 
 /** A session-backed fixture user; consuming applications supply their own account model. */
-final readonly class DemoUser implements UserInterface
+final readonly class FixtureUser implements UserInterface
 {
     /** @var non-empty-string */
     private string $identifier;

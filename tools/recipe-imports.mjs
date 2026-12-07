@@ -2,7 +2,7 @@
 // Each relative import in a recipe's JavaScript names a file that `ux:install <recipe>` installs: one the recipe itself
 // copies, or one a recipe of its `dependencies.recipe` copies (at any depth, as the toolkit resolves them). The kit lint
 // checks package imports against `npm` and `importmap`, and skips relative ones; a missing file would only show in the
-// browser of an app that installed the recipe without the one shipping it (the demo copies every recipe). Paths are
+// browser of an app that installed the recipe without the one shipping it (the test host copies every recipe). Paths are
 // compared where `copy-files` puts them in the app, so `../lib/x.js` from `assets/controllers/` is `assets/lib/x.js`.
 //
 //   node tools/recipe-imports.mjs

@@ -20,7 +20,7 @@ Follow `AGENTS.md` and the authorized task. This skill gives the order; each ste
    that is "Names read by tooling" and "A CI lane's name" in
    [*CI and test names*](../../../CONTRIBUTING.md#ci-and-test-names); for a route, the test-host route list. Change
    every reader in the same change.
-5. To remove a recipe or a route, undo each step of *Adding a recipe* that applied to it. The demo's copies are not
+5. To remove a recipe or a route, undo each step of *Adding a recipe* that applied to it. The test host's copies are not
    removed for you: [*Setup*](../../../CONTRIBUTING.md#setup).
 6. A shipped name is a compatibility interface. Give it a changelog entry with its migration:
    [*Conventions*](../../../CONTRIBUTING.md#conventions) and "Changelog" in

@@ -9,7 +9,7 @@ use Symfony\UX\LiveComponent\Test\InteractsWithLiveComponents;
 use Symfony\UX\LiveComponent\Test\TestLiveComponent;
 
 /**
- * The demo's Live data table (`OrdersTable`, 57 orders, 10 per page by default, sorted by number descending), driven
+ * The test host's Live data table (`OrdersTable`, 57 orders, 10 per page by default, sorted by number descending), driven
  * through real Live requests: each set() and call() posts what the live controller would post, through the
  * endpoint, the checksum and the hydration, so a writable prop gets any value a crafted request could send.
  */

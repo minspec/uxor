@@ -3,8 +3,8 @@
 
 /*
  * The scope of the monthly job's PHP coverage and mutation testing (docs/TESTING.md, *Monthly job*): the recipes'
- * own src/ directories, which the demo's autoloader maps App\UXor\… to (test-host/composer.json), so what the demo's
- * PHPUnit tests run is the recipes' code. The demo's own code, its gitignored copies of the recipes
+ * own src/ directories, which the test host's autoloader maps App\UXor\… to (test-host/composer.json), so what the test host's
+ * PHPUnit tests run is the recipes' code. The test host's own code, its gitignored copies of the recipes
  * (test-host/src/UXor/) and the tests' fixtures are left out.
  *
  * Writes, into <out dir>:
@@ -23,7 +23,7 @@ if (null === $out) {
 }
 
 $root = dirname(__DIR__, 2);
-$demo = $root.'/test-host';
+$testHost = $root.'/test-host';
 if (!is_dir($out) && !mkdir($out, 0777, true) && !is_dir($out)) {
     fail(sprintf('cannot create "%s"', $out));
 }
@@ -44,17 +44,17 @@ if ([] === $sources) {
 $document = new DOMDocument();
 $document->preserveWhiteSpace = false;
 $document->formatOutput = true;
-if (!$document->load($demo.'/phpunit.dist.xml')) {
+if (!$document->load($testHost.'/phpunit.dist.xml')) {
     fail('cannot read test-host/phpunit.dist.xml');
 }
 $phpunit = $document->documentElement;
-$phpunit->setAttribute('bootstrap', $demo.'/'.$phpunit->getAttribute('bootstrap'));
+$phpunit->setAttribute('bootstrap', $testHost.'/'.$phpunit->getAttribute('bootstrap'));
 $phpunit->setAttribute('cacheDirectory', $out.'/phpunit-cache');
 // the schema location is relative to the file, and Infection accepts only a relative one: none is needed here
 $phpunit->removeAttributeNS('http://www.w3.org/2001/XMLSchema-instance', 'noNamespaceSchemaLocation');
 foreach ($document->getElementsByTagName('testsuite') as $suite) {
     foreach ($suite->getElementsByTagName('directory') as $directory) {
-        $directory->nodeValue = $demo.'/'.$directory->nodeValue;
+        $directory->nodeValue = $testHost.'/'.$directory->nodeValue;
     }
 }
 $source = $document->getElementsByTagName('source')->item(0) ?? fail('test-host/phpunit.dist.xml has no <source>');
@@ -73,7 +73,7 @@ $document->save($out.'/phpunit.xml') ?: fail('cannot write phpunit.xml');
 $timeout = (int) ($options['timeout'] ?? 30);
 $infection = [
     'source' => ['directories' => $sources],
-    'phpUnit' => ['configDir' => $out, 'customPath' => $demo.'/vendor/phpunit/phpunit/phpunit'],
+    'phpUnit' => ['configDir' => $out, 'customPath' => $testHost.'/vendor/phpunit/phpunit/phpunit'],
     'tmpDir' => $out.'/infection/tmp',
     'timeout' => $timeout,
     'logs' => [

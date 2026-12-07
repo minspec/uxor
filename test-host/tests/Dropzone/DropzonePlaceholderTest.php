@@ -285,7 +285,7 @@ final class DropzonePlaceholderTest extends KernelTestCase
     }
 
     /**
-     * The demo's form factory with the app's own DropzoneType extensions after the container's (the kit's among them)
+     * The test host's form factory with the app's own DropzoneType extensions after the container's (the kit's among them)
      * and the app's own types.
      *
      * @param list<AbstractTypeExtension> $extensions
@@ -331,7 +331,7 @@ final class DropzonePlaceholderTest extends KernelTestCase
     }
 
     /**
-     * The demo's form factory with an app's own DropzoneType extension added before or after the extensions the
+     * The test host's form factory with an app's own DropzoneType extension added before or after the extensions the
      * container registers (the kit's among them); it records the options it sees per field and adds `data-app`.
      *
      * @param \ArrayObject<string, array{placeholder: mixed, attr: mixed}> $seen

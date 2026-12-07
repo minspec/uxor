@@ -1,5 +1,5 @@
 // The Tailwind CSS versions of the repository: the npm package the palette checks read (package-lock.json), and the
-// standalone CLI that compiles the demo's and the consumer app's stylesheets (symfonycasts_tailwind's binary_version).
+// standalone CLI that compiles the test host's and an application's stylesheets (symfonycasts_tailwind's binary_version).
 // They are one version, and the static build names the compiler it used.
 // Run: node --test tools/tests/tailwind-versions.test.mjs
 import assert from 'node:assert/strict';
@@ -48,7 +48,7 @@ test('tools/build-static.sh names the Tailwind compiler version it builds with, 
 });
 
 /**
- * Runs tools/build-static.sh in a scratch root: the real tools/ (linked), a demo whose symfonycasts_tailwind.yaml is
+ * Runs tools/build-static.sh in a scratch root: the real tools/ (linked), a test host whose symfonycasts_tailwind.yaml is
  * `yaml`, and stand-ins for php and composer (PHP=, COMPOSER_BIN=) that record their arguments; php stops the script
  * at app:build-styles (exit 42), so nothing is installed or built. Returns the exit status, the output and php's calls.
  */

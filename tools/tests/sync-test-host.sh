@@ -7,7 +7,7 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
-kit="$(cd "${1:-$root/tools/tests/fixtures/sync-kit}" && pwd)"
+kit="$(cd "${1:-$root/tools/tests/fixtures/sync-test-host}" && pwd)"
 console="$root/test-host/bin/console"
 kits_dir="$root/test-host/vendor/symfony/ux-toolkit/kits"
 php="${PHP:-php}"

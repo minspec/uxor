@@ -1,4 +1,4 @@
-// The runner's public CLI, with a local demo and a stand-in for Playwright. No dependency downloads.
+// The runner's public CLI, with a local test host and a stand-in for Playwright. No dependency downloads.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';

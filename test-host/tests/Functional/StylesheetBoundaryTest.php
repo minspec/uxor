@@ -13,7 +13,7 @@ final class StylesheetBoundaryTest extends WebTestCase
         yield 'forms fixture' => ['/forms', 'toolkit-fixtures', 200];
         yield 'lab with an additional stylesheet' => ['/lab/dropdown-turbo/two', 'toolkit-fixtures', 200];
         yield 'recipe preview' => ['/preview/button/default?theme=light', 'toolkit-fixtures', 200];
-        yield 'OAuth sign-in fixture' => ['/oauth-demo/login', 'toolkit-fixtures', 200];
+        yield 'OAuth sign-in fixture' => ['/oauth-fixture/login', 'toolkit-fixtures', 200];
         // the layout fixture: each template sets its stylesheet itself, over the kit layout's empty block
         yield 'layout fixture app layout' => ['/lab/layouts/app', 'toolkit-fixtures', 200];
         yield 'layout fixture settings profile' => ['/lab/layouts/settings/profile', 'toolkit-fixtures', 200];

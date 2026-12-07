@@ -36,7 +36,7 @@ that install UXor: those applications keep their own instructions, ownership, re
 | Toolkit test host | `test-host/` | [Local Docker setup](#setup) and [demo guidance](test-host/AGENTS.md). Pages uses its exported recipe previews at `/preview/`. The host also runs the local lab, layout and form fixtures. The public demo app is a separate project, linked from the kit's site. |
 | Application using UXor | The application's own root | [FOR-AGENTS.md](FOR-AGENTS.md) for kit use; the application owner's governance and runtime |
 
-The demo is a test host for this repository, not a template for consuming applications. Diagnose it through the
+The test host is a test host for this repository, not a template for consuming applications. Diagnose it through the
 PHP runtime, dependencies, cache and Mate installation that actually serve `test-host/`.
 
 Read task-specific contributor procedures when needed: [Setup](#setup), [Checks](#checks), [Docs](#docs)
@@ -52,10 +52,10 @@ local, ignored settings rather than tracked project guidance. The ignore rules c
 | `website/` | no | Static project website. It renders release documentation and recipe pages from the kit sources. |
 | `test-host/` | no | Symfony test host: browser fixtures, the layout fixture under `/lab/layouts` and recipe previews. Its exporter renders preview frames under `/preview/`. |
 | `tools/sync-test-host` | no | copies every recipe into `test-host/` the way `ux:install --force` does |
-| `tools/test-host-php` | no | runs PHP in the demo's container, for the Playwright specs (`TEST_HOST_URL`) |
+| `tools/test-host-php` | no | runs PHP in the test host's container, for the Playwright specs (`TEST_HOST_URL`) |
 | `tools/contrast/` | no | WCAG contrast check of the theme's color roles |
 | `tools/llms-txt.mjs`, `tools/lib/` | no | shared kit/Markdown/companion helpers (`tools/lib/`) and the generator (`tools/llms-txt.mjs`) that writes the website’s recipe category index, `llms.txt`, the recipe table of `FOR-AGENTS.md` from `docs/RECIPES.md`, the companion sections of `INSTALL.md` and `SECURITY.md` from `tools/companions.json`, and each recipe README’s published catalog link and revision installation guide link beside `::: installation` |
-| `tools/docs-lint.mjs`, `tools/fence-coverage.mjs` | no | what the markdown examples teach, and a gallery page for every recipe and README example (*Docs*) |
+| `tools/docs-lint.mjs`, `tools/fence-coverage.mjs` | no | what the markdown examples teach, and a website page for every recipe and README example (*Docs*) |
 | `tools/recipe-imports.mjs` | no | every relative import in a recipe's JavaScript names a file the recipe or its recipe dependencies install (*Checks*) |
 | `tools/js-duplication.mjs` | no | the copies of code in the recipes' JavaScript: the duplicated lines stay within a budget, and no recipe declares again a name a shared module exports (*Checks*, *Shared code*) |
 | `tools/readme-versions.mjs`, `tools/readme-pairing.mjs` | no | each recipe README renders its manifest's dependencies (`::: installation`) and writes no version table, and changes with the recipe's code unless a commit waives it (*Docs*) |
@@ -74,23 +74,23 @@ local, ignored settings rather than tracked project guidance. The ignore rules c
 | `tools/check-companions.mjs`, `tools/companions.json` | no | declarative companion metadata (`xormania/uxor` and `xormania/php-xor`) and verification of companion references, plus `--live` checks of published Packagist releases, repository metadata, bundled reference digest, and Mate tools (*Checks*) |
 | `tools/check-kit-archive.mjs` | no | fail-closed allowlist check for `git archive HEAD`: permits only the shipped root files plus each recipe's `manifest.json`, `README.md`, and declared `copy-files` sources (excluding `<recipe>/tests/`), rejecting unexpected files, directories, symlinks, hardlinks, non-regular entries and path traversal (*Checks*) |
 | `tools/security-policy.mjs`, `tools/security-sinks.json` | no | the repository trust gate: immutable Actions, read-only workflow defaults, reviewed executable rendering sinks, no tracked generated output, current release support and protected agent instructions ([`docs/AGENT-ASSURANCE.md`](docs/AGENT-ASSURANCE.md)) |
-| `tools/phpstan.neon` | no | PHPStan's level and extensions (Symfony, PHPUnit) for the recipes' PHP and the demo's tables and tests |
-| `mago.toml` | no | optional local Mago configuration for recipe and demo PHP |
+| `tools/phpstan.neon` | no | PHPStan's level and extensions (Symfony, PHPUnit) for the recipes' PHP and the test host's tables and tests |
+| `mago.toml` | no | optional local Mago configuration for recipe and test-host PHP |
 | `tools/tests/` | no | the cases of `tools/ci-changes.sh`, `tools/ci/plan-lanes.mjs`, `tools/ci/playwright-summary.mjs`, `tools/ci/shard-plan.mjs`, `tools/ci/background.mjs`, `tools/ci/wait-for-job.mjs`, `tools/ci/release-timings.mjs`, `tools/ci/release-evidence.mjs`, `tools/prepare-tests.mjs`, `tools/icon-lint.mjs`, `tools/readme-versions.mjs`, `tools/readme-pairing.mjs`, `tools/recipe-imports.mjs` and `tools/js-duplication.mjs` (both also on the kit itself), `tools/security-policy.mjs`, `tools/check-github-mentions.mjs` and `tools/release-plan.sh`; `release.yml`'s check and release jobs, with `gh`, `git push` and the install check stubbed; that every workflow reads only build caches some build writes; `sync-test-host` parity with `ux:install`; install of the kit on a fresh Symfony skeleton (exported kit, Symfony 7.4) and in a fresh Symfony Docker project (GitHub's archive, Symfony 8.1) |
-| `tests/e2e/`, `playwright.config.ts`, `<recipe>/tests/` | no | Playwright tests against the demo; screenshot baselines |
+| `tests/e2e/`, `playwright.config.ts`, `<recipe>/tests/` | no | Playwright tests against the test host; screenshot baselines |
 | `tests/perf/baseline.json` | no | the release checks' timing baseline: per step and metric, the median and spread, with the commit and date ([`docs/TESTING.md`](docs/TESTING.md), *Release checks*) |
 | `tools/build-static.sh` | no | builds the documentation website and the static recipe previews, separately in CI and together for Pages (*Releases*) |
-| `tools/prepare-tests.mjs` | no | what the browser tests need, safe with several Playwright processes in one checkout: the recipe specs' runnable copies and the demo's CSS (*Checks*) |
+| `tools/prepare-tests.mjs` | no | what the browser tests need, safe with several Playwright processes in one checkout: the recipe specs' runnable copies and the test host's CSS (*Checks*) |
 | `FOR-AGENTS.md`, `llms.txt` | no | the page for coding agents given the repository's URL, and the list of every page for them ([llms.txt](https://llmstxt.org/)) |
-| `docs/`, `.github/` | no | notes on the toolkit and platform behavior this repository works around ([`docs/NOTES.md`](docs/NOTES.md)), the demo's deployment boundary and route inventory ([`docs/TEST-HOST-SECURITY.md`](docs/TEST-HOST-SECURITY.md)), agent assurance and adversarial evaluations ([`docs/AGENT-ASSURANCE.md`](docs/AGENT-ASSURANCE.md)), a snippet that projects using the kit paste into their own `AGENTS.md` ([`docs/PROJECT-AGENTS-SNIPPET.md`](docs/PROJECT-AGENTS-SNIPPET.md)), the testing patterns ([`docs/TESTING.md`](docs/TESTING.md)), CODEOWNERS, CI, the gallery on GitHub Pages (`pages.yml`), CodeQL code scanning, the weekly npm, Composer and importmap dependency audits (`audit.yml`; all tracked npm and Composer lockfiles and `test-host/importmap.php`, also on relevant pull requests), the monthly coverage, mutation, cross-browser and timings reports (`monthly.yml`), the release checks (`release-checks.yml`: on the release pull request, daily on `dev` and by hand), Dependabot's update pull requests, the pull request template |
+| `docs/`, `.github/` | no | notes on the toolkit and platform behavior this repository works around ([`docs/NOTES.md`](docs/NOTES.md)), the test host's deployment boundary and route inventory ([`docs/TEST-HOST-SECURITY.md`](docs/TEST-HOST-SECURITY.md)), agent assurance and adversarial evaluations ([`docs/AGENT-ASSURANCE.md`](docs/AGENT-ASSURANCE.md)), a snippet that projects using the kit paste into their own `AGENTS.md` ([`docs/PROJECT-AGENTS-SNIPPET.md`](docs/PROJECT-AGENTS-SNIPPET.md)), the testing patterns ([`docs/TESTING.md`](docs/TESTING.md)), CODEOWNERS, CI, the website on GitHub Pages (`pages.yml`), CodeQL code scanning, the weekly npm, Composer and importmap dependency audits (`audit.yml`; all tracked npm and Composer lockfiles and `test-host/importmap.php`, also on relevant pull requests), the monthly coverage, mutation, cross-browser and timings reports (`monthly.yml`), the release checks (`release-checks.yml`: on the release pull request, daily on `dev` and by hand), Dependabot's update pull requests, the pull request template |
 
 `ux:install` downloads GitHub's archive of the repository; `export-ignore` in `.gitattributes` keeps
-everything else out of it (the demo, website, tests, tools, and repository files such as this one, `AGENTS.md`,
+everything else out of it (the test host, website, tests, tools, and repository files such as this one, `AGENTS.md`,
 and `SECURITY.md`). Keep any new path out of the archive the same way unless users of the kit need it.
 
 ## Setup
 
-The demo runs in [Symfony Docker](https://github.com/dunglas/symfony-docker) with FrankenPHP in worker mode,
+The test host runs in [Symfony Docker](https://github.com/dunglas/symfony-docker) with FrankenPHP in worker mode,
 PHP 8.5 and HTTPS. Docker is enough to serve it locally. Symfony AssetMapper fetches browser packages and
 TailwindBundle builds CSS with the standalone Tailwind binary. The host has one stylesheet entry, the
 [Toolkit fixture stylesheet](test-host/assets/styles/toolkit-fixtures.css). It scans labs (the layout fixture among them),
@@ -110,24 +110,24 @@ When adding utility sources, include each source in the stylesheet that uses it 
 The first startup builds the image and installs the Composer packages. Add `--watch` to the Tailwind command to
 rebuild CSS as you edit.
 
-The demo starts with Xdebug off. To debug with it, set a mode on the `up` command, from `test-host/`:
+The test host starts with Xdebug off. To debug with it, set a mode on the `up` command, from `test-host/`:
 `XDEBUG_MODE=debug docker compose up --wait` (or `develop`); Compose recreates the container with the new setting.
 Do not run the browser tests with `develop` on ([`docs/TESTING.md`](docs/TESTING.md), *Browsers*).
 
-Open https://localhost to reach the lab index (the demo listens on this machine only) and accept the certificate of Caddy's local
-authority. The container sees the whole repository in `/app` and runs the demo from `/app/test-host`, as on disk;
+Open https://localhost to reach the lab index (the test host listens on this machine only) and accept the certificate of Caddy's local
+authority. The container sees the whole repository in `/app` and runs the test host from `/app/test-host`, as on disk;
 FrankenPHP restarts its workers when a file changes. After changing a recipe, run `tools/sync-test-host` and
 `app:build-styles` again. `tools/sync-test-host` never deletes: remove a renamed or deleted recipe file from `test-host/`
-yourself. `docker compose down` stops the demo.
+yourself. `docker compose down` stops the test host.
 
-The demo image builds from the repository, not from `test-host/`: `compose.override.yaml` sets `context: ..` and
+The test host image builds from the repository, not from `test-host/`: `compose.override.yaml` sets `context: ..` and
 `dockerfile: test-host/Dockerfile`, and `test-host/Dockerfile.dockerignore` is the list of what a build may read (BuildKit
 uses it for this Dockerfile alone). To build it by hand, run `docker compose build` from `test-host/`, or from the root
 `docker buildx build -f test-host/Dockerfile --target frankenphp_dev .`. `docker buildx bake` resolves a compose file's
 relative `context` against its own working directory, not the file's, so CI's bake steps run from the root with
 `--set '*.context=.'`.
 
-The production image is the demo built to run on its own (target `frankenphp_prod`): the kit beside the app in the
+The production image is the test host built to run on its own (target `frankenphp_prod`): the kit beside the app in the
 image as on disk (`/app`, the app in `/app/test-host`), its recipes copied and its CSS and assets compiled at build time.
 GitHub Pages publishes only the static outputs described under [Releases](#releases). The dynamic app requires a production opt-in ([`docs/TEST-HOST-SECURITY.md`](docs/TEST-HOST-SECURITY.md)).
 Build and check it with
@@ -137,12 +137,12 @@ file inside them (a `test-host/config/packages/local.yaml`, a file a global giti
 a clean clone, or run the harness's context check first (`tools/tests/prod-image.sh no-such-image`, which checks the
 context without building). To run it yourself, pass `UXOR_TEST_HOST_ALLOW_PRODUCTION=1`, a random
 `APP_SECRET` of at least 32 characters and the Mercure keys `compose.yaml` sets (`docker run -e …`). CI builds and runs
-it when the demo's files it holds or its build inputs change (*Production image*), and the release checks on every
+it when the test host's files it holds or its build inputs change (*Production image*), and the release checks on every
 release.
 
 Without Docker, with PHP 8.4 or later and Composer: run `tools/sync-test-host`, then
 `(cd test-host && composer install && php bin/console app:build-styles && php bin/console asset-map:compile)`, and serve
-the demo with `php -S 127.0.0.1:8000 -t test-host/public tools/plant-router.php`. The router forwards application
+the test host with `php -S 127.0.0.1:8000 -t test-host/public tools/test-host-router.php`. The router forwards application
 and AssetMapper routes to Symfony and serves public files directly. Recompile when using compiled assets.
 
 For the repository's Node-based checks and Playwright runner, use Node.js (CI uses 22) and install the tooling
@@ -159,20 +159,20 @@ Playwright's browser runs in Docker in the `mcr.microsoft.com/playwright` image 
 `tools/playwright-image.json` so screenshots match the committed baselines. After bumping `@playwright/test`, run
 `node tools/playwright-image.mjs --refresh` and commit the new pin ([`docs/NOTES.md`](docs/NOTES.md), *Screenshots*).
 
-To inspect the running demo from the command line (the profile of a request, the container's services), the demo
+To inspect the running test host from the command line (the profile of a request, the container's services), the test host
 ships [Symfony AI Mate](https://symfony.com/doc/current/ai/components/mate.html) as a dev dependency. Set
-`PROFILER_COLLECT=1` in `test-host/.env.dev.local` and use the runtime serving the demo: from `test-host/`, run
+`PROFILER_COLLECT=1` in `test-host/.env.dev.local` and use the runtime serving the test host: from `test-host/`, run
 `docker compose exec php vendor/bin/mate tools:list` for the Compose stack, or `vendor/bin/mate tools:list` for a
 native setup ([`docs/TESTING.md`](docs/TESTING.md), *Counts from the profiler*). Coding agents read
 `test-host/AGENTS.md`; Mate maintains the marked block, while repository guidance lives outside it.
 
-The demo trusts the repository it serves. It compiles every `{"preview":true}` README example as a Twig template and
+The test host trusts the repository it serves. It compiles every `{"preview":true}` README example as a Twig template and
 runs it with the app's services, and shows the result in its own origin, where the previews' frames share the
-pages' cookies and storage. README examples are code: review them as such, and never run the demo on a kit, a
+pages' cookies and storage. README examples are code: review them as such, and never run the test host on a kit, a
 branch or a pull request you do not trust. Sandboxing the preview frames does not help: it stops their Stimulus
 controllers. Previewing untrusted code would need a separate origin and container.
 
-The public gallery is the static export. The dynamic application refuses to boot in production unless its operator
+The public website is the static export. The dynamic application refuses to boot in production unless its operator
 explicitly opts in and supplies a non-default secret; that is an accident guard, not permission to expose its lab and
 trusted-code preview routes. See [`docs/TEST-HOST-SECURITY.md`](docs/TEST-HOST-SECURITY.md).
 
@@ -255,11 +255,11 @@ test-host/vendor/bin/ux-toolkit-kit-debug .              # lists each recipe wit
 
 node tools/contrast/check.mjs                       # every pair in tools/contrast/pairs.json meets its contrast minimum
 node tools/llms-txt.mjs --check                     # website categories, llms.txt and the FOR-AGENTS.md recipe table match their sources (see Docs)
-node tools/name-check.mjs                           # no file names a former repository of the kit (tools/kit-former-names.json) by its github.com, raw or gallery URL (see Renaming the kit)
+node tools/name-check.mjs                           # no file names a former repository of the kit (tools/kit-former-names.json) by its github.com, raw or website URL (see Renaming the kit)
 node tools/docs-lint.mjs                            # no markdown example teaches palette colors, dark: overrides, inline handlers or styles; no recipe template uses a palette color (see Docs)
 node tools/icon-lint.mjs                            # every icon in the recipes' templates and the markdown is a lucide: name written in full; lists the names chosen by a Twig expression (see Docs)
-node tools/fence-coverage.mjs                       # every README example is one the demo reads; after tools/build-static.sh _site, --site _site checks every recipe and example
-node tools/test-inventory.mjs                       # docs/TEST-INVENTORY.md has a matrix row per recipe with a controller, a row per rule of FOR-AGENTS.md's Working well, names existing tests and cites every tests/e2e spec and demo PHPUnit class
+node tools/fence-coverage.mjs                       # every README example is one the test host reads; after tools/build-static.sh _site, --site _site checks every recipe and example
+node tools/test-inventory.mjs                       # docs/TEST-INVENTORY.md has a matrix row per recipe with a controller, a row per rule of FOR-AGENTS.md's Working well, names existing tests and cites every tests/e2e spec and test-host PHPUnit class
 node tools/readme-versions.mjs                      # each recipe README renders its manifest.json with ::: installation and has no version table (see Docs)
 node tools/readme-pairing.mjs [--base <ref>]        # each recipe whose code your commits change has its README changed, or a Docs-waiver trailer; base: where HEAD left origin/dev (see Docs)
 node tools/recipe-imports.mjs                       # every relative import in a recipe's JS names a file the recipe or its dependencies.recipe install (a shared module: floating, navigation, turbo)
@@ -303,12 +303,12 @@ A project can leave a spec's tagged cases out, so before reading a red or a gree
 
 The [CI workflow](.github/workflows/ci.yml) uses eight Chromium shards for the Toolkit.
 Firefox and WebKit normally use three shards each. The dedicated `engines_only` dispatch
-uses four per engine. Each shard has its own demo and browser. Each shard retries a failed test once and ends with its summary: the counts, every failed test and every
+uses four per engine. Each shard has its own test host and browser. Each shard retries a failed test once and ends with its summary: the counts, every failed test and every
 flaky one (passed only on its retry) with its error, on the run's *Summary* page, as annotations at the failing lines
 and as the last step of the job log; a shard whose tests did not run says which step failed. A flaky test keeps the run
 green but is reported as flaky, never as a clean pass. See [`docs/TESTING.md`](docs/TESTING.md), *Reading CI results*.
 
-The demo's importmap packages are downloaded once per run, by the *Importmap packages* job (three attempts against
+The test host's importmap packages are downloaded once per run, by the *Importmap packages* job (three attempts against
 the CDN), and shared as the `importmap-packages` artifact with the active browser shards,
 *Kit PHP* and *Runtime export*. AssetMapper skips a package that is already there, so their installs download nothing;
 each shard checks that its install left the packages as downloaded. The shards do not queue behind that job: they
@@ -329,22 +329,22 @@ A test that brings a new technique (a way to provoke a state, to observe a cost,
 sends) is written up in [`docs/TESTING.md`](docs/TESTING.md), with its core and a link to the spec: apps built with
 the kit reuse those patterns.
 
-Every test of every project blocks requests leaving the demo, and fails on a console error, a page error, a local
+Every test of every project blocks requests leaving the test host, and fails on a console error, a page error, a local
 request that fails or answers >= 400, or a Content Security Policy violation (`tests/e2e/fixtures.ts`).
-The demo enforces a strict policy (`test-host/src/EventListener/SecurityHeadersListener.php`): scripts and styles run
+The test host enforces a strict policy (`test-host/src/EventListener/SecurityHeadersListener.php`): scripts and styles run
 only with the request's nonces, which the layouts print (`layouts/README.md`), and no inline event handler or style
 attribute runs, README previews included.
 
-Against the Docker demo, run `TEST_HOST_URL=https://localhost npx playwright test --workers=2`: the specs then run PHP in
-the container (`tools/test-host-php`). Two workers is what each CI shard runs, against its own demo. A demo started with
+Against the Docker test host, run `TEST_HOST_URL=https://localhost npx playwright test --workers=2`: the specs then run PHP in
+the container (`tools/test-host-php`). Two workers is what each CI shard runs, against its own test host. A test host started with
 other ports or a project name (`docker compose -p <name>`) needs `COMPOSE_PROJECT_NAME`, `HTTP_PORT`, `HTTPS_PORT` and
 `HTTP3_PORT` exported in the shell for every command, because `tools/test-host-php` finds the project only from the
-environment, and a later `docker compose up` (such as turning Xdebug on) without the ports recreates the demo on the
-default ports. Put the HTTPS port in `TEST_HOST_URL` (`https://localhost:8443`). For a manually started native demo, pass its URL in `TEST_HOST_URL` and route Symfony requests with the native setup command above.
+environment, and a later `docker compose up` (such as turning Xdebug on) without the ports recreates the test host on the
+default ports. Put the HTTPS port in `TEST_HOST_URL` (`https://localhost:8443`). For a manually started native test host, pass its URL in `TEST_HOST_URL` and route Symfony requests with the native setup command above.
 For an already running native server, also set `PHP_BINARY=php` or its PHP executable. For managed native servers,
 choose a free `TEST_HOST_PORT`. Every port a local run takes comes from a variable, with its default in the file that
 reads it: `TEST_HOST_PORT` and `PW_BROWSER_PORT` (the Playwright browser server) in `playwright.config.ts`,
-`WEBSITE_PORT` in `website/playwright.config.ts`, and `HTTP_PORT`, `HTTPS_PORT` and `HTTP3_PORT` for the Docker demo. On a shared machine, choose free values
+`WEBSITE_PORT` in `website/playwright.config.ts`, and `HTTP_PORT`, `HTTPS_PORT` and `HTTP3_PORT` for the Docker test host. On a shared machine, choose free values
 (`ss -ltn` on Linux or `lsof -nP -iTCP -sTCP:LISTEN` on macOS lists the ports in use) and stop only the servers
 you started. [The Playwright configuration](playwright.config.ts) defines how the tests connect to
 the browser server. Before tests run, `tools/prepare-tests.mjs` checks the stylesheet's source digest in
@@ -393,7 +393,7 @@ are on the default branch.
   `<script>` only in the layouts' `<head>`, with `csp_script_nonce`. A Content Security Policy blocks inline code
   without its nonce, no nonce covers an attribute, and with a nonce per request Turbo reports the `<style>` of every
   page it fetches. Behavior goes in a controller, CSS in the theme, and a size computed from data in an attribute
-  other than `style` (`Progress` draws its bar as an `<svg width>`). The demo's policy fails the browser tests on a
+  other than `style` (`Progress` draws its bar as an `<svg width>`). The test host's policy fails the browser tests on a
   violation (*Checks*).
 - **Props that shape markup are checked** (`docs/GUIDE.md`, *Security*). A tag prop (`as`) is lower-cased and kept
   only when it is one of the tags its `##` line lists, right after `{% props %}`:
@@ -434,7 +434,7 @@ are on the default branch.
   Turbo Drive rejects a 200.
 - **PHP in recipes.** A recipe may ship PHP classes, in `<recipe>/src/UXor/<Recipe>/`: `ux:install` copies
   them into the app's `src/` unchanged, so their namespace is `App\UXor\<Recipe>` (Symfony's default root
-  namespace, and apart from the app's own classes). Apps extend them; the classes themselves stay generic. The demo
+  namespace, and apart from the app's own classes). Apps extend them; the classes themselves stay generic. The test host
   autoloads them from the recipe (a `psr-4` line per recipe in `test-host/composer.json`), so it boots before
   `tools/sync-test-host` has copied them: add that line with a new recipe's PHP. The kit
   lint does not read PHP: CI checks its syntax and runs PHPStan at level 8 on it (*Kit PHP* job), and the
@@ -490,7 +490,7 @@ are on the default branch.
    `<recipe>/assets/controllers/<snake_name>_controller.js` (`uxor_theme_toggle_controller.js` for `theme-toggle`).
 3. Write `<recipe>/README.md` in this order: `# Title`, a one-line summary, a first example, `## Installation` holding
    only the line `::: installation` (the toolkit replaces it with the install steps), `## Usage`, then more examples
-   under `##` or `###` headings. Open each example with ```` ```twig {"preview":true} ````: the demo renders it and
+   under `##` or `###` headings. Open each example with ```` ```twig {"preview":true} ````: the test host renders it and
    Playwright screenshots it in light and dark. A plain ```` ```twig ```` block is shown as code only.
 4. Run `tools/sync-test-host`, then `(cd test-host && php bin/console app:build-styles && php bin/console asset-map:compile)`: the
    host serves the compiled CSS. Open `/preview/<recipe>/<example>?theme=dark` on the running [Symfony host](#setup).
@@ -599,9 +599,9 @@ and compared strings are not values), and its template or code block writes the 
 the check lists each one. Its cases are in `tools/tests/icon-lint.test.mjs`.
 
 **Every example has its page.** `node tools/fence-coverage.mjs` (in *Contrast*) reads each recipe's README as the
-demo does (`tools/kit/KitReader.php`): a block opening at the start of a line with
+test host does (`tools/kit/KitReader.php`): a block opening at the start of a line with
 ```` ```<language> {"preview":true} ```` is an example, named after the heading above it. A block that looks like
-one but that the demo skips (indented in a list, JSON that does not parse, `"preview"` not `true`) fails, and so does
+one but that the test host skips (indented in a list, JSON that does not parse, `"preview"` not `true`) fails, and so does
 a recipe without a README. `tools/build-static.sh` (*Static site*, `pages.yml`) runs it again with `--site` on the assembled release: every recipe needs its `r/<recipe>/` page and a link from the index, every example its light and
 dark preview pages, and a saved page that no source names fails too. It then checks the discovery files: `sitemap.xml`
 lists every recipe page under the base path and neither of them names the export's own origin, and each Markdown file
@@ -631,9 +631,9 @@ the job summary, so reviewers see them; prefer updating the README. Run it befor
 `node tools/readme-pairing.mjs`, or `--base <ref>` for another base.
 
 **Renaming the kit.** `manifest.json`'s `name` (the display name) and `homepage` (the repository,
-`https://github.com/<owner>/<repo>`) are the only place the tools and the demo read them: `tools/llms-txt.mjs`
-(through `tools/kit-identity.mjs`), the demo's pages (the `kit_reader` Twig global), the browser tests' index heading,
-`tools/tests/docker-install.sh`'s default repository, and `release.yml`'s tag message; the gallery's base path is the
+`https://github.com/<owner>/<repo>`) are the only place the tools and the test host read them: `tools/llms-txt.mjs`
+(through `tools/kit-identity.mjs`), the test host's pages (the `kit_reader` Twig global), the browser tests' index heading,
+`tools/tests/docker-install.sh`'s default repository, and `release.yml`'s tag message; the website's base path is the
 repository's name (`ci.yml`, `pages.yml`). The markdown keeps literal URLs, because GitHub renders it as written. To
 rename: change `manifest.json`, add the old `owner/repo` to `tools/kit-former-names.json`, rename the repository on
 GitHub, run `node tools/llms-txt.mjs`, then `node tools/name-check.mjs` (CI's *Tool tests*, in *Quick checks*, runs it), which lists
@@ -657,7 +657,7 @@ Write in plain words, begin the description with an imperative verb, and keep it
 trailing period.
 
 - `type`: `feat` (new recipe or behavior), `fix`, `docs`, `test`, `ci`, `chore` (tooling, dependencies).
-- `scope`: the recipe (`sidebar`, `form-theme`) or the area (`demo`, `ci`, `tools`), in lower kebab case.
+- `scope`: the recipe (`sidebar`, `form-theme`) or the area (`test-host`, `ci`, `tools`), in lower kebab case.
 - Use the body to explain why and what was checked when the title needs more context.
 
 Examples include `feat(stat-card): show the trend as text` and `fix(layouts): show flash messages in every layout`.
@@ -671,7 +671,7 @@ finish under their current names. Maintainers review and merge contributions. Co
 and need only the permissions to open a pull request.
 
 **Trying unreleased work in an app.** The consumer documentation (README, `INSTALL.md`, the guide, `FOR-AGENTS.md`,
-`llms.txt`, the gallery) names a release.
+`llms.txt`, the website) names a release.
 Installing from a branch is for contributors: `--kit=https://github.com/xormania/uxor:dev` takes the work merged
 since the last release, and a full 40-character commit SHA takes one commit (a branch name holding `/`, such as
 `feat/x`, does not work: use its SHA). Without a version, `ux:install` takes `main`.
@@ -785,7 +785,7 @@ recipes.
 
 The current release tools publish plain `X.Y.Z` versions. Prereleases such as `0.3.5-rc.1` need support in
 version parsing and release publication before this workflow can publish them correctly.
-The public gallery currently follows the latest non-prerelease.
+The public website currently follows the latest non-prerelease.
 
 When the maintainer decides to release, create `release/X.Y.Z` from `dev` and open its pull request
 to `main` as a draft. Its release commit moves the entries under `## [Unreleased]` to the chosen version's
@@ -825,7 +825,7 @@ install was checked) and publishes a GitHub Release with the section as its note
 `main` by name and read the commit CI passed on as history (it must be on `main`), so the code they run is `main`'s. If it fails, fix the cause and re-run it: it skips what is already done. An older version that is
 tagged but has no Release (a tag pushed by hand, a run that stopped before its Release) gets its Release in the same
 run, after the new one: its notes, not *Latest*, and no install check, since today's check installs today's recipes,
-which an older version lacks. That step is best effort: if it fails, it warns, and the job and the gallery go on. An
+which an older version lacks. That step is best effort: if it fails, it warns, and the job and the website go on. An
 older version with neither tag nor Release is never tagged by the workflow: it warns with the command to tag it by
 hand, and a re-run publishes its Release.
 
@@ -843,8 +843,8 @@ script changes. If GitHub refuses the workflow's tag push
 ("refusing to allow a GitHub App to create or update workflow … without `workflows` permission", as for `0.1.0`,
 whose commit's workflows differed from `main`'s), push the tag by hand
 (`git tag -a X.Y.Z <merge commit> -m "UXor X.Y.Z" && git push origin X.Y.Z`) and re-run the workflow: it
-checks the tag and publishes the Release. After a release, it publishes the gallery on GitHub Pages (`pages.yml`,
-given the version it released). The gallery always shows the latest published release:
+checks the tag and publishes the Release. After a release, it publishes the website on GitHub Pages (`pages.yml`,
+given the version it released). The website always shows the latest published release:
 `pages.yml` reads GitHub's latest Release (never a
 draft or a prerelease) and the commit its tag points at from the API alone, and stops if release.yml's version is not
 that one; no input chooses what is checked out, since the build runs in the default branch's context (CodeQL's cache
@@ -853,11 +853,11 @@ commit) beside them, and before deploying checks the release is still the latest
 re-run build never replaces a newer release's site. After deploying it checks the site where readers get it, at the
 URL Pages gives: `release.json` holds that version and commit; the index, `r/button/` and the guides name their
 canonical URL at that address; the sitemap, `llms.txt` and `r/button.md` answer. It asks again for about two minutes
-while Pages serves the new deployment, then fails the run, with the problem in its log. If the gallery fails after its
+while Pages serves the new deployment, then fails the run, with the problem in its log. If the website fails after its
 Release exists, run `pages.yml` by hand on `main`: it rebuilds the latest release. *Re-run failed jobs* works too (a
-full re-run finds the release done and skips the gallery). Only tagged releases reach the public website. From that tag the workflow runs
+full re-run finds the release done and skips the website). Only tagged releases reach the public website. From that tag the workflow runs
 `tools/build-static.sh <dir> --base-path=/<repository> --release-from-tags --branch=main`.
-The website build publishes the guides, catalog and discovery metadata. The demo export supplies
+The website build publishes the guides, catalog and discovery metadata. The test host export supplies
 the recipe preview pages and their compiled assets. Both use the release's version, commit and public base path.
 Documentation corrections reach Pages through an ordinary release. Locally, delete
 `test-host/public/assets/` after building the runtime export to resume serving development assets.

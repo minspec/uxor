@@ -396,7 +396,7 @@ test('a refused advisory request (403, rate limit) still fails the audit step, w
     }
 });
 
-test('no tracked file of the demo configures the token or api.github.com', () => {
+test('no tracked file of the test host configures the token or api.github.com', () => {
     const result = spawnSync('git', ['ls-files', '-z', 'test-host/config'], { cwd: root, encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
     const files = result.stdout.split('\0').filter(Boolean);

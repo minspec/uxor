@@ -10,7 +10,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 /**
  * The autocomplete recipe in a Symfony form: one choice, several choices with tags, and a remote search.
  */
-final class AutocompleteDemoType extends AbstractType
+final class AutocompleteFixtureType extends AbstractType
 {
     public const COUNTRIES = ['France' => 'FR', 'Germany' => 'DE', 'Haiti' => 'HT', 'Italy' => 'IT', 'Japan' => 'JP', 'Spain' => 'ES', 'United Kingdom' => 'GB', 'United States' => 'US'];
 

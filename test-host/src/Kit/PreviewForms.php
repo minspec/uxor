@@ -13,7 +13,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
  * The variables a README example can use: blocks taking a Symfony form get one as `form`, the data table's examples
- * the demo's orders as `table`, read from the current request like an app's controller would.
+ * the test host's orders as `table`, read from the current request like an app's controller would.
  */
 final class PreviewForms
 {

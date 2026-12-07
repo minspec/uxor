@@ -18,7 +18,7 @@
         "rule": "twig-raw",
         "contains": "html|raw",
         "count": 1,
-        "reason": "The dynamic demo deliberately executes previews compiled from trusted repository examples; it is not an untrusted-code sandbox."
+        "reason": "The dynamic test host deliberately executes previews compiled from trusted repository examples; it is not an untrusted-code sandbox."
     },
     {
         "path": "dropdown/templates/components/Dropdown/Sub.html.twig",

@@ -43,7 +43,7 @@ concurrency:
 env:
     PHP_VERSION: '8.4'
     # The minimum supported Symfony UX Toolkit: the kit must keep linting and installing with it. Lint kit's other lane
-    # takes the newest version the demo runs, read at run time; the fresh installs use this one.
+    # takes the newest version the test host runs, read at run time; the fresh installs use this one.
     UX_TOOLKIT_MINIMUM_VERSION: '3.5.1'
     # The browser tests (docs/TESTING.md, *Browsers*): Chromium in CHROMIUM_SHARDS shards on every push that selects them;
     # Firefox and WebKit, three shards each (four in a dedicated run), as ENGINES_ON says. `daily`: on dev when it changed
@@ -418,7 +418,7 @@ jobs:
               run: node tools/icon-lint.mjs
 
 
-            - name: Every README example is one the demo reads
+            - name: Every README example is one the test host reads
               id: contrast-fences
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
               run: node tools/fence-coverage.mjs
@@ -485,7 +485,7 @@ jobs:
                   done
                   exit "$status"
 
-    # Two lanes: the Toolkit version the demo locks (what the kit is developed with) and the minimum supported one
+    # Two lanes: the Toolkit version the test host locks (what the kit is developed with) and the minimum supported one
 
     lint-kit:
         name: Lint kit
@@ -509,14 +509,14 @@ jobs:
                   tools: composer:v2
                   coverage: none
 
-            # read at run time, so the lane follows each update of the demo's lock without an edit here
+            # read at run time, so the lane follows each update of the test host's lock without an edit here
             - name: Read the Toolkit version test-host/composer.lock holds
               id: locked
               if: matrix.toolkit == 'locked'
               run: |
                   version="$(jq -r '[.packages[], (.["packages-dev"] // [])[]] | map(select(.name == "symfony/ux-toolkit"))[0].version // empty' test-host/composer.lock)"
                   if [ -z "$version" ]; then echo "::error::test-host/composer.lock holds no symfony/ux-toolkit"; exit 1; fi
-                  echo "Toolkit locked by the demo: $version"
+                  echo "Toolkit locked by the test host: $version"
                   echo "version=${version#v}" >> "$GITHUB_OUTPUT"
 
             - name: Install the locked symfony/ux-toolkit in a scratch directory
@@ -552,8 +552,8 @@ jobs:
               run: |
                   "$RUNNER_TEMP/toolkit/vendor/bin/ux-toolkit-kit-debug" "$GITHUB_WORKSPACE"
 
-    # The demo's importmap packages (test-host/importmap.php), downloaded once per run from the CDN (jsdelivr) and shared as
-    # an artifact with every job that installs the demo: the browser shards, Kit PHP and the static site. AssetMapper
+    # The test host's importmap packages (test-host/importmap.php), downloaded once per run from the CDN (jsdelivr) and shared as
+    # an artifact with every job that installs the test host: the browser shards, Kit PHP and the static site. AssetMapper
     # skips a package whose file and installed.php entry are already there, so their own install downloads nothing.
     # A CDN error is retried here, twice, before the run fails: one bad connection no longer fails a shard before any
     # test runs. The fresh-install jobs still download for themselves: that is what they check.
@@ -576,7 +576,7 @@ jobs:
                   coverage: none
 
             # without the auto-scripts, whose importmap:install would download once, unretried
-            - name: Install the demo's dependencies
+            - name: Install the test host's dependencies
               id: deps
               working-directory: test-host
               run: composer install --no-interaction --no-progress --no-scripts
@@ -622,11 +622,11 @@ jobs:
                   extensions: intl # the calendar formats dates with twig/intl-extra
                   tools: composer:v2
                   coverage: none
-                  # as the demo's dev container runs PHP: PHPUnit's and the code's own assert() calls checked, in every
+                  # as the test host's dev container runs PHP: PHPUnit's and the code's own assert() calls checked, in every
                   # process (php.ini, not a -d flag, reaches the tests PHPUnit runs in their own processes)
                   ini-values: zend.assertions=1, assert.exception=1
 
-            # Check tracked recipe, demo and tools PHP. The website job checks its own PHP.
+            # Check tracked recipe, test-host and tools PHP. The website job checks its own PHP.
             - name: Syntax
               run: |
                   # php -l exits 255 on a parse error, which would stop xargs at the first one: 1 lets it list every one.
@@ -654,15 +654,15 @@ jobs:
                   name: importmap-packages
                   path: test-host/assets/vendor
 
-            # The tests render the recipes' templates as the demo has them, and its pages with their CSS
-            - name: Install the demo
+            # The tests render the recipes' templates as the test host has them, and its pages with their CSS
+            - name: Install the test host
               id: test-host-install
               if: ${{ !cancelled() && steps.php-setup.outcome == 'success' }}
               run: |
                   php tools/sync-test-host
                   (cd test-host && composer install --no-interaction --no-progress && bin/console app:build-styles)
 
-            - name: Check the demo's Mate guidance
+            - name: Check the test host's Mate guidance
               if: ${{ !cancelled() && steps.test-host-install.outcome == 'success' }}
               working-directory: test-host
               run: |
@@ -672,8 +672,8 @@ jobs:
                   grep -Fqx '@../AGENTS.md' CLAUDE.md
                   grep -Eq '^@([.]/)?AGENTS[.]md$' CLAUDE.md
 
-            # Every template the demo compiles, its own and the recipes' (as tools/sync-test-host copied them; the paths below are
-            # the recipes' originals, which give the error its source file), through the demo's Twig and its extensions:
+            # Every template the test host compiles, its own and the recipes' (as tools/sync-test-host copied them; the paths below are
+            # the recipes' originals, which give the error its source file), through the test host's Twig and its extensions:
             # a syntax error, an unknown tag (a misspelled `props`), filter or function fails here in about 2 s. PHPUnit
             # renders only some of the recipes' templates, so before this step most such errors first failed in the
             # browser jobs. It does not render: an HTML component tag naming no component (`<twig:NoSuch />`), a wrong
@@ -702,9 +702,9 @@ jobs:
                   CREATE_SNAPSHOTS: 'false'
               run: bin/phpunit
 
-            # PHPStan reads the classes the kit's PHP uses (Symfony) from the demo's dependencies, and also checks the
-            # demo's tables and tests; it is installed in a scratch directory with its Symfony and PHPUnit extensions
-            # (tools/phpstan.neon), whose Symfony one reads the demo's test container. It runs whether or not PHPUnit
+            # PHPStan reads the classes the kit's PHP uses (Symfony) from the test host's dependencies, and also checks the
+            # test host's tables and tests; it is installed in a scratch directory with its Symfony and PHPUnit extensions
+            # (tools/phpstan.neon), whose Symfony one reads the test host's test container. It runs whether or not PHPUnit
             # passed: a failing test no longer hides what PHPStan finds.
             - name: Install PHPStan
               id: phpstan-install
@@ -715,7 +715,7 @@ jobs:
                   git show "$GITHUB_SHA:tools/ci/phpstan/composer.lock" > "$RUNNER_TEMP/phpstan/composer.lock"
                   composer install --working-dir="$RUNNER_TEMP/phpstan" --no-interaction --no-progress --no-plugins --no-scripts
 
-            # The demo's autoloader maps App\UXor\… to the recipes' own src/ (test-host/composer.json).
+            # The test host's autoloader maps App\UXor\… to the recipes' own src/ (test-host/composer.json).
             - name: PHPStan
               if: ${{ !cancelled() && steps.test-host-install.outcome == 'success' && steps.phpstan-install.outcome == 'success' }}
               run: |
@@ -863,10 +863,10 @@ jobs:
                   UX_TOOLKIT_VERSION: ${{ env.UX_TOOLKIT_MINIMUM_VERSION }}
               run: tools/tests/docker-install.sh --smoke
 
-    # The demo's production image (test-host/Dockerfile, target frankenphp_prod), which no other job builds: built from the
-    # repository as the dev image is (the kit beside the demo, test-host/Dockerfile.dockerignore naming what it holds), for
+    # The test host's production image (test-host/Dockerfile, target frankenphp_prod), which no other job builds: built from the
+    # repository as the dev image is (the kit beside the test host, test-host/Dockerfile.dockerignore naming what it holds), for
     # linux/amd64 only, then run by tools/tests/prod-image.sh: it refuses to boot without the explicit opt-in, holds no
-    # baked secret, development package or Xdebug, runs as www-data, turns healthy, serves the demo's pages and a live
+    # baked secret, development package or Xdebug, runs as www-data, turns healthy, serves the test host's pages and a live
     # preview of each recipe in both themes, and holds nothing the allow-list leaves out. It runs when the image's build
     # inputs change (tools/ci-changes.sh); it imports read-only layers from the shared build cache (frankenphp_base) while
     # always building the production target and running its smoke checks fresh.
@@ -907,7 +907,7 @@ jobs:
               id: prod-image
               run: tools/tests/prod-image.sh uxor-test-host-prod:ci
 
-    # The demo build cache. This is the only job that can write a package.
+    # The test host build cache. This is the only job that can write a package.
     # It runs only on dev and main, whose code changes through reviewed pull requests, and only builds images and
     # exports layers. It never decides CI result: a cache it fails to write only makes the next builds slower.
     cache:
@@ -977,7 +977,7 @@ jobs:
         # The three browser lanes share their Symfony host, pinned browser image and setup steps.
         # The Changes job lists the selected suites and shards. See docs/TESTING.md, *Browsers*.
         env:
-            XDEBUG_MODE: 'off' # the demo starts with it off by default (compose.override.yaml); set here so CI does not depend on that default, and the tests do not use it
+            XDEBUG_MODE: 'off' # the test host starts with it off by default (compose.override.yaml); set here so CI does not depend on that default, and the tests do not use it
             BROWSER_ARTIFACT_KEY: ${{ fromJSON(needs.changes.outputs.browser-config)[matrix.label].artifact-browser }}
             BROWSER_SHARD: ${{ fromJSON(needs.changes.outputs.browser-config)[matrix.label].shard }}
             BROWSER_SHARD_COUNT: ${{ fromJSON(needs.changes.outputs.browser-config)[matrix.label].shards }}
@@ -994,7 +994,7 @@ jobs:
                   sparse-checkout-cone-mode: false
                   sparse-checkout: /tools/ci/browser-checkout.patterns
 
-            - name: Check out the demo and browser inputs
+            - name: Check out the test host and browser inputs
               run: git sparse-checkout set --no-cone --stdin < tools/ci/browser-checkout.patterns
 
             - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -1003,10 +1003,10 @@ jobs:
                   node-version: 26
                   cache: npm
 
-            # The demo runs in Symfony Docker (test-host/compose.yaml): FrankenPHP in worker mode, PHP 8.5
+            # The test host runs in Symfony Docker (test-host/compose.yaml): FrankenPHP in worker mode, PHP 8.5
             - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-            # The pinned Playwright image (2.4 GB, tools/playwright-image.mjs) is pulled in the background while the demo
+            # The pinned Playwright image (2.4 GB, tools/playwright-image.mjs) is pulled in the background while the test host
             # builds and starts, and waited for in Install Playwright, which fails with the pull's error if it failed
             # (tools/ci/background.mjs). Fails here when the image's tag is not the locked @playwright/test. Started
             # only once buildx is set up: unpacking the image's layers kept dockerd busy, and the buildx builder's
@@ -1017,7 +1017,7 @@ jobs:
                   image=$(node tools/playwright-image.mjs)
                   node tools/ci/background.mjs start playwright-image -- docker pull "$image"
 
-            # The demo image's build cache is an image in this repository's GitHub packages (ghcr.io/<owner>/<repo>-cache,
+            # The test host image's build cache is an image in this repository's GitHub packages (ghcr.io/<owner>/<repo>-cache,
             # tags dev and main), not the GitHub Actions cache: a push run reads Actions caches only from its own branch
             # and main, so a new branch rebuilt from main's stale cache (~100 s instead of ~17 s); every branch reads the
             # registry's dev and main tags. The cache job below writes them, on dev and main only: no branch's run, and no
@@ -1059,7 +1059,7 @@ jobs:
                   GH_TOKEN: ${{ github.token }}
               run: node tools/ci/wait-for-job.mjs --name 'Importmap packages' --timeout 600
 
-            # the run's importmap packages (job importmap), and what they hold, to check below that the demo's first
+            # the run's importmap packages (job importmap), and what they hold, to check below that the test host's first
             # install downloaded none
             - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
               with:
@@ -1087,7 +1087,7 @@ jobs:
               run: docker compose exec -T php php ../tools/sync-test-host
 
             # The copies sync-test-host writes are gitignored (test-host/.gitignore), so this cannot compare them with anything: it
-            # checks that the sync and the demo's start left every tracked file alone. tools/tests/sync-test-host.sh below
+            # checks that the sync and the test host's start left every tracked file alone. tools/tests/sync-test-host.sh below
             # checks that the copies are what ux:install writes. Deterministic checks run on one shard only (Chromium's 1).
             - name: The sync leaves tracked files unchanged
               id: tracked
@@ -1095,7 +1095,7 @@ jobs:
               run: |
                   if [ -n "$(git status --porcelain)" ]; then
                       git status --porcelain
-                      echo "::error::tools/sync-test-host or the demo's start changed tracked files: it must only write gitignored copies"
+                      echo "::error::tools/sync-test-host or the test host's start changed tracked files: it must only write gitignored copies"
                       exit 1
                   fi
 
@@ -1127,7 +1127,7 @@ jobs:
                       exit "$status"
                   fi
 
-            # The recipe specs' runnable copies and the demo's CSS, recorded with what it was built from
+            # The recipe specs' runnable copies and the test host's CSS, recorded with what it was built from
             # (tools/prepare-tests.mjs): Playwright finds both up to date, and a failed build reads as a setup failure
             - name: Prepare the tests
               id: prepare
@@ -1274,7 +1274,7 @@ jobs:
                       test-results/
                   retention-days: 7
 
-            # Last, so the end of the job log names what failed (after the demo's logs): the summary written above
+            # Last, so the end of the job log names what failed (after the test host's logs): the summary written above
             - name: Playwright summary
               if: ${{ !cancelled() }}
               run: |

@@ -4,11 +4,11 @@ namespace App\OAuth;
 
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
-final class DemoProviders
+final class FixtureProviders
 {
     /** @param iterable<MockProvider> $providers */
     public function __construct(
-        #[AutowireIterator('uxor.demo.oauth_provider')]
+        #[AutowireIterator('uxor.fixture.oauth_provider')]
         private readonly iterable $providers,
     ) {
     }
@@ -26,6 +26,6 @@ final class DemoProviders
 
     public function get(string $key): MockProvider
     {
-        return $this->all()[$key] ?? throw new \InvalidArgumentException('Unknown demo provider.');
+        return $this->all()[$key] ?? throw new \InvalidArgumentException('Unknown fixture provider.');
     }
 }

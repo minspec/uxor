@@ -246,19 +246,19 @@ test('beside a frame visit promoted to history, Back and Forward keep every file
 // the dropzone README, Events: a reset of the form empties its zones, each with one `dropzone:clear`, one file or several
 test('a reset of the form empties its zones, for one file and for several, with one dropzone:clear each and no change', async ({ page }) => {
     await page.goto('/lab/dropzone-form');
-    const photo = page.locator('#upload_demo_photo');
-    const attachments = page.locator('#upload_demo_attachments');
+    const photo = page.locator('#upload_fixture_photo');
+    const attachments = page.locator('#upload_fixture_attachments');
     await photo.setInputFiles(png('tiny.png'));
     await attachments.setInputFiles([text('a.txt'), text('b.txt')]);
     await expect(page.getByRole('button', { name: 'Remove tiny.png' })).toBeVisible();
     await expect(page.locator('.dropzone-preview-list-item')).toHaveCount(2);
     const clears = {
-        photo: await countEvents(page, ['dropzone:clear', 'dropzone:change'], '[data-controller~="uxor-dropzone-assist"]:has(#upload_demo_photo)'),
-        attachments: await countEvents(page, ['dropzone:clear', 'dropzone:change'], '[data-controller~="uxor-dropzone-assist"]:has(#upload_demo_attachments)'),
+        photo: await countEvents(page, ['dropzone:clear', 'dropzone:change'], '[data-controller~="uxor-dropzone-assist"]:has(#upload_fixture_photo)'),
+        attachments: await countEvents(page, ['dropzone:clear', 'dropzone:change'], '[data-controller~="uxor-dropzone-assist"]:has(#upload_fixture_attachments)'),
     };
 
     await photo.evaluate((element: HTMLInputElement) => element.form!.reset());
-    await expectEmptySingle(page, 'upload_demo_photo');
+    await expectEmptySingle(page, 'upload_fixture_photo');
     await expect(page.locator('.dropzone-preview-list-item')).toHaveCount(0);
     expect(await fileCount(attachments)).toBe(0);
     expect(await clears.photo()).toEqual({ 'dropzone:clear': 1, 'dropzone:change': 0 });
@@ -493,25 +493,25 @@ test('a controller passed to the Dropzone gets its actions, values and target', 
 test('a Turbo form posts its DropzoneType files; a Live re-render beside it leaves the picked files alone', async ({ page, allowHttpError }) => {
     allowHttpError(/\/lab\/dropzone-form$/, 422);
     await page.goto('/lab/dropzone-form');
-    await page.locator('#upload_demo_photo').setInputFiles(png('tiny.png'));
-    await page.locator('#upload_demo_attachments').setInputFiles([text('a.txt'), text('b.txt')]);
+    await page.locator('#upload_fixture_photo').setInputFiles(png('tiny.png'));
+    await page.locator('#upload_fixture_attachments').setInputFiles([text('a.txt'), text('b.txt')]);
     await page.getByRole('button', { name: 'Increment' }).click();
     await expect(page.getByTestId('count')).toHaveText('1');
-    expect(await fileCount(page.locator('#upload_demo_photo'))).toBe(1);
-    expect(await fileCount(page.locator('#upload_demo_attachments'))).toBe(2);
+    expect(await fileCount(page.locator('#upload_fixture_photo'))).toBe(1);
+    expect(await fileCount(page.locator('#upload_fixture_attachments'))).toBe(2);
 
     // an empty title sends the valid files back: the boxes say so
     await page.getByRole('button', { name: 'Upload' }).click();
-    await expect(page.locator('#upload_demo_title')).toHaveAttribute('aria-invalid', 'true');
-    await expect(page.locator('#upload_demo_photo')).toHaveAccessibleDescription('PNG or JPG, up to 1 MB. tiny.png was not kept: choose it again.');
+    await expect(page.locator('#upload_fixture_title')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('#upload_fixture_photo')).toHaveAccessibleDescription('PNG or JPG, up to 1 MB. tiny.png was not kept: choose it again.');
 
     await page.getByRole('textbox', { name: 'Title' }).fill('Trip');
-    await page.locator('#upload_demo_photo').setInputFiles(png('tiny.png'));
-    await page.locator('#upload_demo_attachments').setInputFiles([text('a.txt'), text('b.txt')]);
+    await page.locator('#upload_fixture_photo').setInputFiles(png('tiny.png'));
+    await page.locator('#upload_fixture_attachments').setInputFiles([text('a.txt'), text('b.txt')]);
     await page.getByRole('button', { name: 'Upload' }).click();
     await expect(page.getByTestId('submitted')).toHaveText('photo=tiny.png; attachments=a.txt,b.txt');
     expect(new URL(page.url()).searchParams.get('submitted')).toBe('photo=tiny.png; attachments=a.txt,b.txt');
-    await expect(zoneOf(page, 'upload_demo_photo')).toHaveCount(1);
+    await expect(zoneOf(page, 'upload_fixture_photo')).toHaveCount(1);
 });
 
 // UX Dropzone 3.8 holds a form's submission while a `dropzone:pre-add` listener still processes picked files (its
@@ -540,7 +540,7 @@ test('a Turbo form submitted while a dropzone:pre-add listener processes a file 
         });
     });
     const release = () => page.evaluate(() => (window as any).__heldFiles.splice(0).forEach((resolve: () => void) => resolve()));
-    const photo = zoneOf(page, 'upload_demo_photo');
+    const photo = zoneOf(page, 'upload_fixture_photo');
 
     for (const [sent, outcome] of [[1, '422'], [2, '303']] as const) {
         // the counts so far: the earlier submission, if any
@@ -548,7 +548,7 @@ test('a Turbo form submitted while a dropzone:pre-add listener processes a file 
         if ('303' === outcome) {
             await page.getByRole('textbox', { name: 'Title' }).fill('Trip');
         }
-        await page.locator('#upload_demo_photo').setInputFiles(png('tiny.png'));
+        await page.locator('#upload_fixture_photo').setInputFiles(png('tiny.png'));
         await expect(photo).toHaveAttribute('data-state', 'processing');
         await page.getByRole('button', { name: 'Upload' }).click();
         // held: an animation frame later, nothing has gone, and the zone is still processing
@@ -559,8 +559,8 @@ test('a Turbo form submitted while a dropzone:pre-add listener processes a file 
 
         await release();
         if ('422' === outcome) {
-            await expect(page.locator('#upload_demo_title')).toHaveAttribute('aria-invalid', 'true');
-            await expect(page.locator('#upload_demo_photo')).toHaveAccessibleDescription('PNG or JPG, up to 1 MB. processed-tiny.png was not kept: choose it again.');
+            await expect(page.locator('#upload_fixture_title')).toHaveAttribute('aria-invalid', 'true');
+            await expect(page.locator('#upload_fixture_photo')).toHaveAccessibleDescription('PNG or JPG, up to 1 MB. processed-tiny.png was not kept: choose it again.');
         } else {
             await expect(page.getByTestId('submitted')).toHaveText('photo=processed-tiny.png; attachments=');
         }

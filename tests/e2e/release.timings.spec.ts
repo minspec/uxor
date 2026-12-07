@@ -76,7 +76,7 @@ test.describe('release timings', () => {
     });
 
     test('editor: typing a sentence, then bold from the keyboard', async ({ page }) => {
-        const field = page.locator('textarea[name="editor_demo[body]"]');
+        const field = page.locator('textarea[name="editor_fixture[body]"]');
         await timeRuns(page, async () => {
             await page.goto('/lab/editor-turbo');
             await expect(page.locator('[data-uxor-editor-target="preview"]')).toHaveCount(0); // every editor mounted
@@ -98,7 +98,7 @@ test.describe('release timings', () => {
 
     test('markdown-editor: typing, then the preview', async ({ page }) => {
         const body = page.getByRole('textbox', { name: 'Body' });
-        const preview = page.locator('#markdown_demo_body_preview');
+        const preview = page.locator('#markdown_fixture_body_preview');
         await timeRuns(page, async () => {
             await page.goto('/lab/markdown-turbo');
             await body.click();
@@ -108,7 +108,7 @@ test.describe('release timings', () => {
                 await expect(body).toHaveValue(/## Big news$/);
             }],
             ['markdown-editor preview', async () => {
-                await page.locator('#markdown_demo_body_preview_tab').click();
+                await page.locator('#markdown_fixture_body_preview_tab').click();
                 await expect(preview.getByRole('heading', { name: 'Big news' })).toBeVisible();
             }],
         ]);

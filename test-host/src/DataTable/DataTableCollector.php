@@ -7,7 +7,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Records what a request makes the demo's data tables do (each countRows() and loadRows() call), for the profiler.
+ * Records what a request makes the test host's data tables do (each countRows() and loadRows() call), for the profiler.
  * The profiler is on in the test environment only (config/packages/framework.yaml): functional tests read the calls
  * from a request's profile (tests/Functional/DataTableRequestsTest.php). Elsewhere it is an unread list.
  */

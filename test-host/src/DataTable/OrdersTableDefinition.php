@@ -8,7 +8,7 @@ use App\UXor\DataTable\TableQuery;
 use Symfony\Contracts\Service\Attribute\Required;
 
 /**
- * The demo's orders table, shared by its plain (OrdersTable) and Live (LiveOrdersTable) versions: 57 made-up orders
+ * The test host's orders table, shared by its plain (OrdersTable) and Live (LiveOrdersTable) versions: 57 made-up orders
  * held in memory, searched, filtered, sorted and sliced like a query would.
  */
 trait OrdersTableDefinition
