@@ -83,3 +83,7 @@ The `layouts` recipe's `app.html.twig` does this already: its navbar holds a `Mo
 
 Telling a link this tab follows and closing the drawer when the screen grows are the `navigation` recipe's module
 (`assets/lib/uxor-navigation.js`), which `ux:install mobile-nav` installs with it.
+
+## API Reference
+
+::: api-reference

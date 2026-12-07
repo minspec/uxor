@@ -29,3 +29,7 @@ A trail of links showing where the current page sits in the site hierarchy.
 ```
 
 An item without `href` is the current page (`aria-current="page"`). Separators are drawn by the items, so the trail can wrap.
+
+## API Reference
+
+::: api-reference

@@ -74,7 +74,8 @@ export default class extends Controller {
             return;
         }
         this.element.classList.add('opacity-0');
-        this.removeTimer = setTimeout(() => this.element.remove(), 300);
+        const duration = (Number.parseFloat(getComputedStyle(this.element).transitionDuration) || 0.15) * 1000;
+        this.removeTimer = setTimeout(() => this.element.remove(), duration);
     }
 
     start() {

@@ -11,7 +11,7 @@
     size="icon"
     aria-current="{{ active ? 'page' : 'false' }}"
     :href="href"
-    class="{{ active ? 'text-fg-brand-strong bg-brand-softer' : '' }}"
+    class="{{ ((active ? 'text-fg-brand-strong bg-brand-softer' : '') ~ ' ' ~ attributes.render('class'))|trim }}"
     {{ ...attributes.without('class') }}
 >
     {##- The page number or navigation icon. -#}

@@ -7,7 +7,10 @@
         "templates/": "templates/"
     },
     "dependencies": {
-        "recipe": ["select", "form-theme"],
+        "recipe": [
+            "select",
+            "form-theme"
+        ],
         "composer": [
             "symfony/ux-autocomplete:^3.5"
         ]

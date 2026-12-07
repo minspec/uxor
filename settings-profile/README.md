@@ -52,3 +52,7 @@ The page below extends the `layouts` recipe's `settings.html.twig` (`ux:install 
 ```
 
 Without `avatarSrc`, the avatar shows the initials of `name`.
+
+## API Reference
+
+::: api-reference

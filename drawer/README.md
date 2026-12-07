@@ -54,3 +54,7 @@ In a Live Component, an open drawer stays open across a re-render. A re-render t
 Whether a `turbo:before-cache` leaves the drawer open (a frame visit promoted to history, a `data-turbo-permanent`
 element) is answered by the `turbo` recipe's module (`assets/lib/uxor-turbo.js`), which `ux:install drawer`
 installs with it.
+
+## API Reference
+
+::: api-reference

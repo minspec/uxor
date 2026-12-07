@@ -38,3 +38,7 @@ Wrap a focusable element: the tooltip opens on hover and on keyboard focus, clos
 The tooltip opens on its `placement` side, 8 pixels from the element, flips to the other side when it does not fit there (on `left` or `right` with room on neither side, as on a phone, it opens below the element, or above it), and stays inside the viewport, a border on the wrapper included; it is placed once each time it shows (`data-placement` holds the side used). The placement and the flip are the `floating` recipe's module (`assets/lib/uxor-floating.js`), shared with `dropdown` and `popover`, which `ux:install tooltip` installs with it.
 
 Without `id`, the tooltip gets a random one, which changes on every render. Inside a Live Component or a Turbo Frame, pass a stable `id` (e.g. `id="stock-{{ row.id }}"`) so a re-render keeps the same tooltip id.
+
+## API Reference
+
+::: api-reference

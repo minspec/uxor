@@ -139,3 +139,7 @@ field in a GET form shows the URL's choice, one in a POST form the choice left (
 [`uxor-form-reset`](../layouts/README.md#back-and-forms)), also Back from a frame visit promoted to history (a data
 table's pages), whose copy of the page Turbo takes with Tom Select on screen: `uxor-autocomplete-sync` removes the copied
 Tom Select, so the field shows one, in the Tab order as before.
+
+## API Reference
+
+::: api-reference

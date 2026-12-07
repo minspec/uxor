@@ -162,7 +162,7 @@ const box = async (page: Page) => (await menu(page).boundingBox())!;
 
 test('the menu flips above its trigger when it does not fit below', async ({ page }) => {
     await page.goto(previewUrl('dropdown', 'default'));
-    await expect(menu(page)).toHaveAttribute('data-popper-placement', 'bottom');
+    await expect(menu(page)).toHaveAttribute('data-placement', 'bottom');
     const below = await box(page);
     expect(below.y).toBeGreaterThan((await trigger(page).boundingBox())!.y);
 
@@ -171,7 +171,7 @@ test('the menu flips above its trigger when it does not fit below', async ({ pag
         document.body.style.paddingTop = `${window.innerHeight - 80}px`;
         window.dispatchEvent(new Event('resize'));
     });
-    await expect(menu(page)).toHaveAttribute('data-popper-placement', 'top');
+    await expect(menu(page)).toHaveAttribute('data-placement', 'top');
     const above = await box(page);
     expect(above.y + above.height).toBeLessThanOrEqual((await trigger(page).boundingBox())!.y);
 });
@@ -222,5 +222,5 @@ test('a menu wider than the room beside its trigger is shifted back into the vie
     const right = await box(page);
     const rightTrigger = (await trigger(page).boundingBox())!;
     expect(right.x).toBeLessThan(rightTrigger.x);
-    await expect(menu(page)).toHaveAttribute('data-popper-placement', 'bottom');
+    await expect(menu(page)).toHaveAttribute('data-placement', 'bottom');
 });

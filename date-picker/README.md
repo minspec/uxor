@@ -163,3 +163,7 @@ For this example, install the [button](../button/README.md) recipe.
 
 Built from the `date-picker` recipe of the Symfony UX Toolkit shadcn kit (3.5.1, MIT), with this kit's popover and
 calendar.
+
+## API Reference
+
+::: api-reference

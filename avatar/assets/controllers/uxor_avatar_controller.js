@@ -2,8 +2,8 @@ import { Controller } from '@hotwired/stimulus';
 
 /**
  * Shows an `Avatar:Image` once it has loaded and hides the avatar's `Avatar:Fallback`; an image that fails to load
- * shows the fallback again. Replaces the official kit's inline `onload` handler, which a Content Security Policy
- * blocks unless it allows inline event handlers.
+ * shows the fallback again. Avoids inline `onload`/`onerror` handlers so strict Content Security Policies work without
+ * `'unsafe-inline'`.
  *
  * @action show Shows the image and hides the fallback (on `load`).
  * @action hide Hides the image and shows the fallback (on `error`).

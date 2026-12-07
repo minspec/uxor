@@ -46,3 +46,7 @@ For providers other than Google, `label` replaces the full button text. For anot
 ```
 
 The preview links are placeholders. An application's OAuth integration should exercise its real start route, callback and Symfony session against a mock of the external provider.
+
+## API Reference
+
+::: api-reference

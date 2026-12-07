@@ -39,19 +39,19 @@ final class GoogleIdTokenVerifier
         $headers = new \stdClass();
         $claims = (array) JWT::decode($idToken, $keys, $headers);
         $audience = $claims['aud'] ?? null;
-        $validAudience = is_string($audience)
+        $validAudience = \is_string($audience)
             ? hash_equals($this->clientId, $audience)
-            : (is_array($audience) && in_array($this->clientId, $audience, true));
+            : (\is_array($audience) && \in_array($this->clientId, $audience, true));
 
         if ('RS256' !== ($headers->alg ?? null)
-            || !in_array($claims['iss'] ?? null, ['https://accounts.google.com', 'accounts.google.com'], true)
+            || !\in_array($claims['iss'] ?? null, ['https://accounts.google.com', 'accounts.google.com'], true)
             || !$validAudience
-            || (isset($claims['azp']) && (!is_string($claims['azp']) || !hash_equals($this->clientId, $claims['azp'])))
-            || (is_array($audience) && count($audience) > 1 && !isset($claims['azp']))
-            || !is_int($claims['exp'] ?? null) || $claims['exp'] <= time()
-            || !is_int($claims['iat'] ?? null) || $claims['iat'] > time()
-            || !is_string($claims['nonce'] ?? null) || !hash_equals($nonce, $claims['nonce'])
-            || !is_string($claims['sub'] ?? null) || !preg_match('/^[\x21-\x7e]{1,255}$/D', $claims['sub'])
+            || (isset($claims['azp']) && (!\is_string($claims['azp']) || !hash_equals($this->clientId, $claims['azp'])))
+            || (\is_array($audience) && \count($audience) > 1 && !isset($claims['azp']))
+            || !\is_int($claims['exp'] ?? null) || $claims['exp'] <= time()
+            || !\is_int($claims['iat'] ?? null) || $claims['iat'] > time()
+            || !\is_string($claims['nonce'] ?? null) || !hash_equals($nonce, $claims['nonce'])
+            || !\is_string($claims['sub'] ?? null) || !preg_match('/^[\x21-\x7e]{1,255}$/D', $claims['sub'])
         ) {
             throw new \UnexpectedValueException('Google returned an invalid identity token.');
         }

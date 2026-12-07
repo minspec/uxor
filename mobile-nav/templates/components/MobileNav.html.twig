@@ -13,7 +13,7 @@
 <twig:Drawer :id="id" :open="open" placement="left" {{ ...attributes.defaults({
     class: 'contents'|tailwind_classes,
     'data-controller': 'uxor-mobile-nav',
-    'data-action': 'click->uxor-mobile-nav#closeOnLink turbo:before-cache@document->uxor-mobile-nav#close',
+    'data-action': 'click->uxor-mobile-nav#closeOnLink',
 }) }}>
     <twig:Drawer:Trigger>
         {#- the button is hidden where the app's Sidebar shows (md); the controller closes the drawer there -#}

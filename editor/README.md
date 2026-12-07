@@ -153,3 +153,7 @@ extensions and `EditorHtmlPolicy` together.
     <p id="terms-of-sale" tabindex="-1" class="hidden target:block">Terms of sale: prices include taxes and orders may be returned within 30 days.</p>
 </div>
 ```
+
+## API Reference
+
+::: api-reference

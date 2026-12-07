@@ -53,3 +53,7 @@ The page below extends the `layouts` recipe's `auth.html.twig` (`ux:install layo
 ```
 
 The confirmation never says whether the account exists, so the form cannot be used to find out who has one. Turbo Drive needs the redirect after a successful submit (and a 422 to show errors).
+
+## API Reference
+
+::: api-reference

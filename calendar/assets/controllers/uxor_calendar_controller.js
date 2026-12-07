@@ -24,7 +24,7 @@ const ISO_DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
  * hidden inputs, or the day cells, which a Turbo snapshot keeps. Other controllers check and set the selection with `canSelect(date)`
  * and `select(dates, source)`, which refuse disabled dates and, in range mode, ranges over one.
  *
- * A reset of the form holding the hidden inputs (a reset button, or the `form-reset` controller of the `layouts` recipe
+ * A reset of the form holding the hidden inputs (a reset button, or the `uxor-form-reset` controller of the `layouts` recipe
  * after Back to a GET form) brings back the month and the selection the server rendered, as a native field takes back
  * its `value` attribute: with no `input` or `change` event, and `uxor-calendar:select` with the source `reset`. The browser
  * cannot reset a hidden input itself, its value being its attribute. The `reset` event comes before the fields are

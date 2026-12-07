@@ -153,3 +153,7 @@ For this example, install the [button](../button/README.md) recipe.
 - Disabled days are disabled buttons, struck through.
 
 Built from the `calendar` recipe of the Symfony UX Toolkit shadcn kit (3.5.1, MIT), with this kit's colors and icons.
+
+## API Reference
+
+::: api-reference

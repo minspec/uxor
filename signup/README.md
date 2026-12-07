@@ -62,3 +62,7 @@ The page below extends the `layouts` recipe's `auth.html.twig` (`ux:install layo
     <twig:SignupForm :form="form" loginHref="{{ path('app_login') }}" />
 {% endblock %}
 ```
+
+## API Reference
+
+::: api-reference

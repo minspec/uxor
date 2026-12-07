@@ -84,3 +84,7 @@ The page below extends the `layouts` recipe's `auth.html.twig` (`ux:install layo
 ```
 
 `forgotPasswordHref` and `signupHref` are optional: without one, its link is left out. The routes above are those of the `forgot-password` and `signup` READMEs.
+
+## API Reference
+
+::: api-reference

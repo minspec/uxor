@@ -37,3 +37,7 @@ for example `<script nonce="{{ csp_nonce('script') }}">` with NelmioSecurityBund
 README).
 
 Turbo Drive keeps the `<html>` element between visits, so the theme persists across navigations; the controller reconnects on every page and keeps `aria-pressed` in sync.
+
+## API Reference
+
+::: api-reference

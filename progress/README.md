@@ -27,3 +27,7 @@ For a measure rather than the progress of a task (a share of sales, a storage qu
 Without a visible `label`, name the bar with `aria-label` or `aria-labelledby`, for example `<twig:Progress value="45" aria-label="Upload" />`. The component puts that name on the bar itself (the `progressbar` or `meter` element), not on the wrapper. `showValue` needs a `label`: the percentage is shown next to it.
 
 The bar is an empty `<svg>` sized by its `width` attribute, not by a `style` attribute: a Content Security Policy that restricts styles (`style-src` without `'unsafe-inline'`) blocks style attributes, and the bar would then fill the whole track.
+
+## API Reference
+
+::: api-reference

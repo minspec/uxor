@@ -12,23 +12,23 @@ Tabs switch between panels on the same page. Use the arrow keys to move between 
         <twig:Tabs:Trigger value="disabled" disabled>Disabled</twig:Tabs:Trigger>
     </twig:Tabs:List>
     <twig:Tabs:Content value="profile">
-        <div class="p-4 bg-neutral-secondary text-medium text-body rounded-base w-full">
-            <p class="text-sm text-body">This is some placeholder content the <strong class="font-medium text-heading">Profile tab's associated content</strong>. Clicking another tab will toggle the visibility of this one for the next. The tab JavaScript swaps classes to control the content visibility and styling.</p>
+        <div class="p-4 bg-neutral-secondary text-body rounded-base w-full">
+            <p class="text-sm text-body">This is placeholder content for the <strong class="font-medium text-heading">Profile tab</strong>. Selecting another tab switches the visible panel and updates ARIA state and keyboard focus.</p>
         </div>
     </twig:Tabs:Content>
     <twig:Tabs:Content value="dashboard">
-        <div class="p-4 bg-neutral-secondary text-medium text-body rounded-base w-full">
-            <p class="text-sm text-body">This is some placeholder content the <strong class="font-medium text-heading">Dashboard tab's associated content</strong>. Clicking another tab will toggle the visibility of this one for the next. The tab JavaScript swaps classes to control the content visibility and styling.</p>
+        <div class="p-4 bg-neutral-secondary text-body rounded-base w-full">
+            <p class="text-sm text-body">This is placeholder content for the <strong class="font-medium text-heading">Dashboard tab</strong>. Selecting another tab switches the visible panel and updates ARIA state and keyboard focus.</p>
         </div>
     </twig:Tabs:Content>
     <twig:Tabs:Content value="settings">
-        <div class="p-4 bg-neutral-secondary text-medium text-body rounded-base w-full">
-            <p class="text-sm text-body">This is some placeholder content the <strong class="font-medium text-heading">Settings tab's associated content</strong>. Clicking another tab will toggle the visibility of this one for the next. The tab JavaScript swaps classes to control the content visibility and styling.</p>
+        <div class="p-4 bg-neutral-secondary text-body rounded-base w-full">
+            <p class="text-sm text-body">This is placeholder content for the <strong class="font-medium text-heading">Settings tab</strong>. Selecting another tab switches the visible panel and updates ARIA state and keyboard focus.</p>
         </div>
     </twig:Tabs:Content>
     <twig:Tabs:Content value="contact">
-        <div class="p-4 bg-neutral-secondary text-medium text-body rounded-base w-full">
-            <p class="text-sm text-body">This is some placeholder content the <strong class="font-medium text-heading">Contact tab's associated content</strong>. Clicking another tab will toggle the visibility of this one for the next. The tab JavaScript swaps classes to control the content visibility and styling.</p>
+        <div class="p-4 bg-neutral-secondary text-body rounded-base w-full">
+            <p class="text-sm text-body">This is placeholder content for the <strong class="font-medium text-heading">Contact tab</strong>. Selecting another tab switches the visible panel and updates ARIA state and keyboard focus.</p>
         </div>
     </twig:Tabs:Content>
 </twig:Tabs>
@@ -149,24 +149,24 @@ Use this example to show a vertically aligned set of tabs on the left side of th
         <twig:Tabs:Trigger value="disabled" disabled>Disabled</twig:Tabs:Trigger>
     </twig:Tabs:List>
     <twig:Tabs:Content value="profile">
-        <div class="p-6 bg-neutral-secondary text-medium text-body rounded-base w-full h-full">
+        <div class="p-6 bg-neutral-secondary text-body rounded-base w-full h-full">
             <h3 class="text-lg font-semibold text-heading mb-4">Profile Tab</h3>
-            <p class="mb-2">This is some placeholder content the Profile tab's associated content, clicking another tab will toggle the visibility of this one for the next.</p>
-            <p>The tab JavaScript swaps classes to control the content visibility and styling.</p>
+            <p class="mb-2">This is placeholder content for the Profile tab. Selecting another tab switches the visible panel.</p>
+            <p>The tabs controller updates panel visibility, ARIA attributes, and keyboard focus.</p>
         </div>
     </twig:Tabs:Content>
     <twig:Tabs:Content value="dashboard">
-        <div class="p-6 bg-neutral-secondary text-medium text-body rounded-base w-full h-full">
+        <div class="p-6 bg-neutral-secondary text-body rounded-base w-full h-full">
             <h3 class="text-lg font-semibold text-heading mb-4">Dashboard Tab</h3>
         </div>
     </twig:Tabs:Content>
     <twig:Tabs:Content value="settings">
-        <div class="p-6 bg-neutral-secondary text-medium text-body rounded-base w-full h-full">
+        <div class="p-6 bg-neutral-secondary text-body rounded-base w-full h-full">
             <h3 class="text-lg font-semibold text-heading mb-4">Settings Tab</h3>
         </div>
     </twig:Tabs:Content>
     <twig:Tabs:Content value="contact">
-        <div class="p-6 bg-neutral-secondary text-medium text-body rounded-base w-full h-full">
+        <div class="p-6 bg-neutral-secondary text-body rounded-base w-full h-full">
             <h3 class="text-lg font-semibold text-heading mb-4">Contact Tab</h3>
         </div>
     </twig:Tabs:Content>

@@ -125,14 +125,13 @@ export default class extends Controller {
         }
     };
 
-    // Updates the trigger and the dialog's attributes once the dialog's transition ends, or at once without one.
+    // Updates the trigger's expanded state once the dialog's transition ends, or at once without one.
     #syncAfterTransition(open) {
         if (!this.hasTriggerTarget) {
             return;
         }
         const sync = () => {
             this.triggerTarget.setAttribute('aria-expanded', String(open));
-            this.modalTarget.setAttribute('aria-hidden', String(!open));
         };
         if (this.modalTarget.getAnimations().length > 0) {
             this.modalTarget.addEventListener('transitionend', sync, { once: true });
@@ -145,10 +144,9 @@ export default class extends Controller {
         if (this.hasTriggerTarget) {
             this.triggerTarget.setAttribute('aria-expanded', 'true');
         }
-        this.modalTarget.setAttribute('aria-hidden', 'false');
     }
 
-    // Closes the modal and updates the attributes at once, without waiting for a transition: Turbo copies the page
+    // Closes the modal and updates the trigger at once, without waiting for a transition: Turbo copies the page
     // before it ends.
     #closeNow() {
         this.modalTarget.close();
@@ -157,6 +155,5 @@ export default class extends Controller {
         if (this.hasTriggerTarget) {
             this.triggerTarget.setAttribute('aria-expanded', 'false');
         }
-        this.modalTarget.setAttribute('aria-hidden', 'true');
     }
 }

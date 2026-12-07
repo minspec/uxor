@@ -9,11 +9,11 @@
 {%- set attributes = attributes|uxor_safe_attributes -%}
 
 <div
-    data-controller="uxor-tabs"
     data-uxor-tabs-active-tab-value="{{ defaultValue }}"
     data-orientation="{{ orientation }}"
     {{ attributes.defaults({
         class: 'gap-4 group/tabs flex data-[orientation=horizontal]:flex-col'|tailwind_classes,
+        'data-controller': 'uxor-tabs',
     }) }}
 >
     {## The default block. -#}

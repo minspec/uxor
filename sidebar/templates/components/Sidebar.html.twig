@@ -11,7 +11,7 @@
     id="{{ id }}"
     data-uxor-sidebar-storage-key-value="{{ storageKey }}"
     {{ attributes.defaults({
-        class: 'group/sidebar flex h-full w-64 shrink-0 flex-col border-e border-default bg-neutral-primary-soft transition-[width] duration-200 motion-reduce:transition-none data-collapsed:w-16 max-md:not-data-mobile-open:hidden max-md:data-mobile-open:fixed max-md:data-mobile-open:inset-y-0 max-md:data-mobile-open:left-0 max-md:data-mobile-open:z-40 max-md:data-mobile-open:shadow-lg'|tailwind_classes,
+        class: 'group/sidebar flex h-full w-64 shrink-0 flex-col border-e border-default bg-neutral-primary-soft transition-[width] duration-[var(--uxor-motion-duration-normal,150ms)] ease-[var(--uxor-motion-ease-out,ease-out)] motion-reduce:transition-none data-collapsed:w-16 max-md:not-data-mobile-open:hidden max-md:data-mobile-open:fixed max-md:data-mobile-open:inset-y-0 max-md:data-mobile-open:left-0 max-md:data-mobile-open:z-40 max-md:data-mobile-open:shadow-lg'|tailwind_classes,
         'data-controller': 'uxor-sidebar',
         'data-action': 'uxor-sidebar:toggle@window->uxor-sidebar#toggleMobile keydown.esc->uxor-sidebar#closeMobile',
     }) }}

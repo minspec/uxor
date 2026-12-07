@@ -14,7 +14,7 @@ Component recipes install this recipe automatically as a dependency. It copies `
 
 ### `uxor_safe_attributes`
 
-Filters a `ComponentAttributes` bag before rendering:
+Filters a `ComponentAttributes` bag or plain attribute array before rendering:
 
 ```twig
 {%- set attributes = attributes|uxor_safe_attributes -%}

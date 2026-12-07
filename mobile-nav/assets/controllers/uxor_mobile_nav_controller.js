@@ -3,10 +3,9 @@ import { followsInThisTab, whenMediaMatches } from '../lib/uxor-navigation.js';
 
 /**
  * The `MobileNav`: the app's navigation in a `Drawer` on small screens, opened by a menu button. The drawer controller
- * on the same element makes it a modal `<dialog>` (focus trapped, Escape and the backdrop close it, `aria-expanded` on
- * the button); this one moves the focus to the current page's link when it opens, and closes it when a link inside is
- * followed, before Turbo caches the page (so Back and Forward never show it open), and when the screen grows to the
- * width where the button is hidden.
+ * on the same element makes it a modal `<dialog>` (focus trapped, Escape, the backdrop and `turbo:before-cache` close it,
+ * `aria-expanded` on the button); this one moves the focus to the current page's link when it opens, and closes it when
+ * a link inside is followed or when the screen grows to the width where the button is hidden.
  *
  * @target trigger       The menu button.
  * @target nav           The navigation inside the drawer.

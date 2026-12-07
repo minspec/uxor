@@ -4,21 +4,21 @@
     ## 'dynamic'|'static' To prevent the modal from closing when clicking outside.
     backdrop = 'dynamic'
 -%}
+{%- set attributes = attributes|uxor_safe_attributes -%}
 
 <dialog
     id="{{ _modal_id }}"
     aria-labelledby="{{ _modal_title_id }}"
-    tabindex="-1"
-    aria-hidden="true"
-    class="{{ ('relative bg-neutral-primary-soft text-body border border-default rounded-base shadow-sm p-4 md:p-6 m-auto z-50 backdrop:transition-colors backdrop:duration-150 motion-reduce:backdrop:transition-none open:backdrop:bg-dark-backdrop/70 starting:open:backdrop:bg-transparent data-closing:backdrop:bg-transparent ' ~ attributes.render('class'))|tailwind_merge }}"
+    class="{{ ('relative bg-neutral-primary-soft text-body border border-default rounded-base shadow-sm p-4 md:p-6 m-auto z-50 backdrop:transition-colors backdrop:duration-[var(--uxor-motion-duration-normal,150ms)] backdrop:ease-[var(--uxor-motion-ease-out,ease-out)] motion-reduce:backdrop:transition-none open:backdrop:bg-dark-backdrop/70 starting:open:backdrop:bg-transparent data-closing:backdrop:bg-transparent ' ~ attributes.render('class'))|tailwind_merge }}"
     data-uxor-modal-target="modal"
     data-action="keydown.esc->uxor-modal#close:prevent {{ backdrop is not same as('static') ? 'click->uxor-modal#closeOnClickOutside' }}"
+    {{ attributes.without('class') }}
 >
     {##- The modal content, typically includes `Modal:Header` and optionally `Modal:Footer`. -#}
     {%- block content %}{% endblock -%}
     {% if showCloseButton %}
         <twig:Button type="button" variant="ghost" size="icon-xs" class="absolute top-4 right-4" data-action="click->uxor-modal#close">
-            <twig:ux:icon name="lucide:x" class="size-4" />
+            <twig:ux:icon name="lucide:x" class="size-4" aria-hidden="true" />
             <span class="sr-only">Close</span>
         </twig:Button>
     {% endif %}

@@ -85,7 +85,7 @@ For this example, install the [label](../label/README.md) recipe.
 <div class="grid w-full max-w-sm items-center gap-1.5">
     <twig:Label for="text" variant="invalid">Your name</twig:Label>
     <twig:Input type="text" id="text" aria-invalid="true" placeholder="Error input" />
-    <p class="text-sm text-fg-danger-strong"><span class="font-medium">Oh, snapp!</span> Some error message.</p>
+    <p class="text-sm text-fg-danger-strong"><span class="font-medium">Invalid input:</span> Some error message.</p>
 </div>
 ```
 
@@ -109,7 +109,7 @@ For this example, install the [button](../button/README.md) recipe and run `comp
 ```twig {"preview":true}
 <div class="relative inline-flex">
     <twig:Input type="text" id="text" placeholder="Search..." class="rounded-e-none" />
-    <twig:Button type="button" size="sm" class="rounded-s-0">
+    <twig:Button type="button" size="sm" class="rounded-s-none">
         <twig:ux:icon name="lucide:search" class="size-4 me-1" aria-hidden="true" />
         Search
     </twig:Button>

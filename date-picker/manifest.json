@@ -9,7 +9,10 @@
     "dependencies": {
         "recipe": [
             "attributes",
+            "button",
             "calendar",
+            "form-theme",
+            "input",
             "popover"
         ],
         "composer": [

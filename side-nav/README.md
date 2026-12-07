@@ -109,3 +109,7 @@ page, tree included; or render the same tree, with the same `storageKey`, in a
 
 Marking the current item is the `navigation` recipe's module (`assets/lib/uxor-navigation.js`), which
 `ux:install side-nav` installs with it.
+
+## API Reference
+
+::: api-reference

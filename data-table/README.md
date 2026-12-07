@@ -170,3 +170,7 @@ Changing the search, a filter, the sort or the page size goes back to the first 
 
 Whether a `turbo:before-cache` comes from a frame visit promoted to history (nothing is cancelled then) is answered by
 the `turbo` recipe's module (`assets/lib/uxor-turbo.js`), which `ux:install data-table` installs with it.
+
+## API Reference
+
+::: api-reference
