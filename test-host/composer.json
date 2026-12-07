@@ -10,7 +10,7 @@
         "firebase/php-jwt": "^7.2.2",
         "guzzlehttp/guzzle": "^7.17.0",
         "guzzlehttp/psr7": "^2.13.6",
-        "league/commonmark": "^2.10.10",
+        "league/commonmark": "^2.10.11",
         "league/oauth2-facebook": "^2.3",
         "league/oauth2-github": "^3.1",
         "league/oauth2-google": "^5.0",
@@ -118,7 +118,7 @@
     },
     "require-dev": {
         "composer/semver": "^3.6",
-        "phpunit/phpunit": "^13.4.8",
+        "phpunit/phpunit": "^13.5.1",
         "spatie/phpunit-snapshot-assertions": "^5.4",
         "symfony/ai-mate": "^1.0.0-BETA1",
         "symfony/ai-symfony-mate-extension": "^1.0.0-BETA1",
