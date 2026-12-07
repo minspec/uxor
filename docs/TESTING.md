@@ -1278,8 +1278,8 @@ It runs weekly on `dev` (started by the scheduled workflow on `main`), by hand o
 requests that change an audited manifest, lockfile or the workflow. On a pull request only the affected project's
 audit runs; a workflow change runs them all. The lockfile audits read the lockfiles without installing
 dependencies or executing project scripts; the importmap audits install dependencies but run no scripts. Each project reports its own result; captured failures have separate advisory-diagnostic
-artifacts, and one failed audit does not cancel the others. Dependabot proposes weekly updates for each audited lockfile
-against `dev`. The repository's Playwright version follows its pinned Docker browser image and is updated manually.
+artifacts, and one failed audit does not cancel the others. Dependabot proposes a consolidated monthly update for every
+audited lockfile against `dev` (with auto-rebase disabled and a 7-day cooldown; security updates remain immediate). The repository's Playwright version follows its pinned Docker browser image and is updated manually.
 `tools/tests/dependency-audit.test.mjs` checks the tracked-lockfile coverage and exercises the actual change-selection
 and audit shell steps with local fixtures.
 
