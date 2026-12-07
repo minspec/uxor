@@ -18,8 +18,8 @@ function kit(t, changelog) {
         mkdirSync(dirname(join(dir, path)), { recursive: true });
         writeFileSync(join(dir, path), content);
     };
-    for (const tool of ['tools/llms-txt.mjs', 'tools/kit-identity.mjs']) {
-        mkdirSync(join(dir, 'tools'), { recursive: true });
+    for (const tool of ['tools/llms-txt.mjs', 'tools/kit-identity.mjs', 'tools/lib/kit.mjs', 'tools/lib/companions.mjs']) {
+        mkdirSync(dirname(join(dir, tool)), { recursive: true });
         copyFileSync(join(root, tool), join(dir, tool));
     }
     write('manifest.json', JSON.stringify({ name: 'Fixture', homepage: 'https://github.com/example/kit', description: 'A fixture kit.' }));
@@ -170,5 +170,45 @@ test('shipped README.md and INSTALL.md repository links stay pinned to the relea
     assert.match(readFileSync(join(k.dir, 'README.md'), 'utf8'), /https:\/\/github\.com\/example\/kit\/blob\/1\.2\.0\/docs\/GUIDE\.md/);
     assert.match(readFileSync(join(k.dir, 'INSTALL.md'), 'utf8'), /https:\/\/github\.com\/example\/kit\/blob\/1\.2\.0\/docs\/RECIPES\.md/);
     assert.match(readFileSync(join(k.dir, 'INSTALL.md'), 'utf8'), /https:\/\/github\.com\/example\/kit\/blob\/1\.2\.0\/FOR-AGENTS\.md/);
+    assert.equal(k.run('--check').status, 0);
+});
+
+test('tools/companions.json generates INSTALL.md and SECURITY.md companion sections and fails --check on drift', (t) => {
+    const k = kit(t, unreleased);
+    k.write('tools/companions.json', JSON.stringify([
+        {
+            packageName: 'example/helper',
+            repo: 'example/helper-repo',
+            defaultBranch: 'main',
+            pinnedSha: 'a'.repeat(40),
+            composerType: 'library',
+            expectedBins: ['bin/helper'],
+            expectedPluginClass: null,
+            requiredComposerPlugins: [],
+            expectedMateTools: null,
+            bundledIndexPath: 'resources/index.json',
+            capabilitiesPath: null,
+            bundledReference: { kitRef: '1.2.0', inputsSha256: 'b'.repeat(64) },
+            installQualifier: 'installs no recipes',
+            testedCompatibility: 'PHP 8.4+ and Symfony 7.4 LTS',
+            installSummary: 'Ships references (currently kit ref `{{kitRef}}`, `inputs_sha256` `{{inputsSha256}}`).',
+            securitySummary: 'providing helper references',
+            provenancePatterns: [],
+        },
+    ], null, 4) + '\n');
+    k.write('INSTALL.md', '# Install\n\n## Optional companion packages\n\n<!-- companions:start -->\nstale\n<!-- companions:end -->\n');
+    k.write('SECURITY.md', '# Security\n\n## Companion packages\n\n<!-- companions:start -->\nstale\n<!-- companions:end -->\n');
+
+    const before = k.run('--check');
+    assert.equal(before.status, 1);
+    assert.match(before.stderr, /INSTALL\.md is stale/);
+    assert.match(before.stderr, /SECURITY\.md is stale/);
+
+    assert.equal(k.run().status, 0);
+    const install = readFileSync(join(k.dir, 'INSTALL.md'), 'utf8');
+    const security = readFileSync(join(k.dir, 'SECURITY.md'), 'utf8');
+    assert.match(install, /\| `example\/helper` \| \[example\/helper-repo\]\(https:\/\/github\.com\/example\/helper-repo\)/);
+    assert.match(install, /currently kit ref `1\.2\.0`, `inputs_sha256` `b{64}`/);
+    assert.match(security, /- \*\*`example\/helper`\*\* \(\[`example\/helper-repo`\]\(https:\/\/github\.com\/example\/helper-repo\)/);
     assert.equal(k.run('--check').status, 0);
 });

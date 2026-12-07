@@ -8,21 +8,27 @@
 //   exists, it is written from the working tree with its links at the version; once the tag exists, it is the tag's own
 //   llms.txt, so work merged since (a recipe not released yet) never appears in it. The tags must be fetched.
 // - FOR-AGENTS.md, *Which recipe*: the table between the `recipes:start` and `recipes:end` comments.
+// - INSTALL.md and SECURITY.md: the companion-package table and list between `companions:start` and `companions:end`,
+//   rendered from tools/companions.json.
 // - website/resources/recipe-categories.json: the current checkout’s categories and recipe names, in display order.
 // - Each recipe README: the published catalog link and revision installation guide link beside its Toolkit installation directive.
 //
 // It also checks that FOR-AGENTS.md and docs/PROJECT-AGENTS-SNIPPET.md name only recipes that exist
 // (`ux:install <name>`, `<name>/README.md` links).
 //
-//   node tools/llms-txt.mjs           # writes the release index, agent table, website categories and recipe source notes
+//   node tools/llms-txt.mjs           # writes the release index, agent table, companion sections, website categories and recipe source notes
 //   node tools/llms-txt.mjs --check   # compares every generated file and validates the sources (CI)
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { kitIdentity } from './kit-identity.mjs';
-
-const root = fileURLToPath(new URL('..', import.meta.url));
+import {
+    loadCompanions,
+    renderInstallCompanionsBlock,
+    renderSecurityCompanionsBlock,
+    replaceMarkedBlock,
+} from './lib/companions.mjs';
+import { REPO_ROOT as root, listRecipes } from './lib/kit.mjs';
 const read = (path) => readFileSync(join(root, path), 'utf8');
 // table text as plain markdown: links keep their text, the ✦ marker goes
 const plain = (text) => text.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\s*✦\s*/g, ' ').trim();
@@ -43,10 +49,7 @@ const manifest = JSON.parse(read('manifest.json'));
 // the kit's name and repository: manifest.json's name and homepage (tools/kit-identity.mjs)
 const kit = kitIdentity(manifest);
 const raw = kit.raw(ref);
-const recipes = readdirSync(root, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && existsSync(join(root, entry.name, 'manifest.json')))
-    .map((entry) => entry.name)
-    .sort();
+const recipes = listRecipes(root);
 
 // docs/RECIPES.md: each "## Group" heading, then rows "| [`name`](../name/README.md) … | description |"
 const groups = [];
@@ -137,13 +140,13 @@ for (const group of groups) {
 }
 table.push('', end);
 const forAgents = read('FOR-AGENTS.md');
-const from = forAgents.indexOf('<!-- recipes:start');
-const to = forAgents.indexOf(end);
-if (from < 0 || to < from) {
-    console.error(`FOR-AGENTS.md has no "<!-- recipes:start" … "${end}" pair: put them where the recipe table goes.`);
+let forAgentsOutput;
+try {
+    forAgentsOutput = replaceMarkedBlock(forAgents, 'recipes', table.join('\n'), 'FOR-AGENTS.md');
+} catch (error) {
+    console.error(`${error.message} Put them where the recipe table goes.`);
     process.exit(1);
 }
-const forAgentsOutput = forAgents.slice(0, from) + table.join('\n') + forAgents.slice(to + end.length);
 
 // --- the agent pages name only recipes that exist
 for (const path of ['FOR-AGENTS.md', 'docs/PROJECT-AGENTS-SNIPPET.md']) {
@@ -183,14 +186,29 @@ for (const recipe of recipes) {
     outputs.push([path, current.replace(installation, `::: installation${newline}${newline}${note}`)]);
 }
 // Shipped kit entry docs (README.md, INSTALL.md) keep repository links pinned to the release ref, never moving refs.
+// When tools/companions.json is present, INSTALL.md and SECURITY.md also render their companion sections from it.
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const repoBlobRef = new RegExp(`(${escapeRegex(kit.homepage)}/blob/)(?:\\d+\\.\\d+\\.\\d+|main|master|dev|HEAD)(/)`, 'g');
+const companions = existsSync(join(root, 'tools/companions.json')) ? loadCompanions(root) : null;
 for (const entryDoc of ['README.md', 'INSTALL.md']) {
     if (!existsSync(join(root, entryDoc))) {
         continue;
     }
-    const current = read(entryDoc);
-    outputs.push([entryDoc, current.replace(repoBlobRef, `$1${ref}$2`)]);
+    let next = read(entryDoc).replace(repoBlobRef, `$1${ref}$2`);
+    if (entryDoc === 'INSTALL.md' && companions && next.includes('<!-- companions:start')) {
+        next = replaceMarkedBlock(next, 'companions', renderInstallCompanionsBlock(companions), 'INSTALL.md');
+    } else if (entryDoc === 'INSTALL.md' && companions && /^## Optional companion packages$/m.test(next)) {
+        errors.push('INSTALL.md has "## Optional companion packages" without "<!-- companions:start" … "<!-- companions:end -->" markers.');
+    }
+    outputs.push([entryDoc, next]);
+}
+if (companions && existsSync(join(root, 'SECURITY.md'))) {
+    const current = read('SECURITY.md');
+    if (current.includes('<!-- companions:start')) {
+        outputs.push(['SECURITY.md', replaceMarkedBlock(current, 'companions', renderSecurityCompanionsBlock(companions), 'SECURITY.md')]);
+    } else if (/^## Companion packages$/m.test(current)) {
+        errors.push('SECURITY.md has "## Companion packages" without "<!-- companions:start" … "<!-- companions:end -->" markers.');
+    }
 }
 if (process.argv.includes('--check')) {
     for (const [path, output] of outputs) {

@@ -359,6 +359,7 @@ test('component ownership may differ while the final trust-control block retains
         '/AGENTS.md',
         '/SECURITY.md',
         '/tools/check-companions.mjs',
+        '/tools/companions.json',
         '/tools/check-kit-archive.mjs',
         '/tools/ci-changes.sh',
         '/tools/ci/plan-lanes.mjs',

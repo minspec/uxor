@@ -11,6 +11,7 @@
 /AGENTS.md @xormania
 /SECURITY.md @xormania
 /tools/check-companions.mjs @xormania
+/tools/companions.json @xormania
 /tools/check-kit-archive.mjs @xormania
 /tools/ci-changes.sh @xormania
 /tools/ci/plan-lanes.mjs @xormania

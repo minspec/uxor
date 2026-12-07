@@ -17,13 +17,12 @@
 //
 //   node tools/docs-lint.mjs            # every markdown file and recipe template
 //   node tools/docs-lint.mjs a.md b.md  # these files only (a .twig file is read as a template)
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { REPO_ROOT as root, listMarkdownFiles, listRecipeFiles } from './lib/kit.mjs';
 import { scanMarkdown, stripInlineCode } from './lib/markdown.mjs';
 
-const root = fileURLToPath(new URL('..', import.meta.url));
 const require = createRequire(import.meta.url);
 const colors = (css) => new Set([...css.matchAll(/--color-([\w-]+)\s*:/g)].map((match) => match[1]));
 const roles = colors(readFileSync(join(root, 'theme/assets/styles/uxor.css'), 'utf8'));
@@ -64,28 +63,9 @@ function scan(file, markdown) {
     });
 }
 
-function markdownFiles(dir) {
-    return readdirSync(join(root, dir), { withFileTypes: true }).flatMap((entry) => {
-        const path = dir ? `${dir}/${entry.name}` : entry.name;
-        if (entry.isDirectory()) {
-            return ['demo', 'node_modules', 'vendor', 'test-results', 'playwright-report', 'playwright-results'].includes(entry.name) || entry.name.startsWith('.') && entry.name !== '.github'
-                ? []
-                : markdownFiles(path);
-        }
-        return entry.name.endsWith('.md') ? [path] : [];
-    });
-}
-
-// every .twig file below <recipe>/templates/, for each directory with a manifest.json
-function templateFiles() {
-    const walk = (dir) => readdirSync(join(root, dir), { withFileTypes: true })
-        .flatMap((entry) => entry.isDirectory() ? walk(`${dir}/${entry.name}`) : entry.name.endsWith('.twig') ? [`${dir}/${entry.name}`] : []);
-    return readdirSync(root, { withFileTypes: true })
-        .filter((entry) => entry.isDirectory() && existsSync(join(root, entry.name, 'manifest.json')) && existsSync(join(root, entry.name, 'templates')))
-        .flatMap((entry) => walk(`${entry.name}/templates`));
-}
-
-const files = process.argv.length > 2 ? process.argv.slice(2).map((path) => relative(root, join(process.cwd(), path))) : [...markdownFiles(''), ...templateFiles()];
+const files = process.argv.length > 2
+    ? process.argv.slice(2).map((path) => relative(root, join(process.cwd(), path)))
+    : [...listMarkdownFiles(root), ...listRecipeFiles(root, 'templates', (path) => path.endsWith('.twig'))];
 for (const file of files.sort()) {
     if (!existsSync(join(root, file))) {
         continue;

@@ -19,15 +19,12 @@
 //   node tools/test-inventory.mjs
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { REPO_ROOT as root, listRecipes, walkFiles } from './lib/kit.mjs';
 
-const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (path) => readFileSync(join(root, path), 'utf8');
 const errors = [];
 
-const recipes = readdirSync(root, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && existsSync(join(root, entry.name, 'manifest.json')))
-    .map((entry) => entry.name);
+const recipes = listRecipes(root);
 const inventory = read('docs/TEST-INVENTORY.md').replace(/~~[^~]*~~/g, '');
 
 // A section's text, by the start of its heading
@@ -88,21 +85,16 @@ for (const [, name] of inventory.matchAll(/\bshot:([a-z0-9-]+)/g)) {
 }
 const phpTests = new Map();
 const demoPhpTests = [];
-const walk = (dir) => {
-    for (const entry of readdirSync(join(root, dir), { withFileTypes: true })) {
-        const path = `${dir}/${entry.name}`;
-        if (entry.isDirectory()) {
-            walk(path);
-        } else if (entry.name.endsWith('Test.php')) {
-            phpTests.set(entry.name.slice(0, -4), read(path));
-            if (path.startsWith('demo/')) {
-                demoPhpTests.push(path);
-            }
-        }
+for (const path of [
+    ...walkFiles(root, 'demo/tests', (file) => file.endsWith('Test.php')),
+    ...walkFiles(root, 'website/tests', (file) => file.endsWith('Test.php')),
+]) {
+    const className = path.split('/').at(-1).slice(0, -4);
+    phpTests.set(className, read(path));
+    if (path.startsWith('demo/')) {
+        demoPhpTests.push(path);
     }
-};
-walk('demo/tests');
-walk('website/tests');
+}
 const citedPhpTests = new Set();
 for (const [, test, method] of inventory.matchAll(/`([A-Z]\w*Test)(?:::(test\w+))?`/g)) {
     citedPhpTests.add(test);

@@ -7,13 +7,18 @@
         "templates/": "templates/"
     },
     "dependencies": {
-        "recipe": ["theme"],
+        "recipe": [
+            "attributes",
+            "theme"
+        ],
         "composer": [
             "symfony/ux-chartjs:^3.5",
             "twig/html-extra:^3.24.0",
             "symfony/ux-twig-component:^3.5",
             "tales-from-a-dev/twig-tailwind-extra:^1.3.0"
         ],
-        "importmap": ["chart.js"]
+        "importmap": [
+            "chart.js"
+        ]
     }
 }

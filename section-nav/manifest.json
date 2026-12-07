@@ -7,7 +7,10 @@
         "templates/": "templates/"
     },
     "dependencies": {
-        "recipe": ["navigation"],
+        "recipe": [
+            "attributes",
+            "navigation"
+        ],
         "composer": [
             "twig/extra-bundle",
             "twig/html-extra:^3.24.0",

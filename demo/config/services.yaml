@@ -31,6 +31,8 @@ services:
             $kitDir: '%app.kit_dir%'
 
     # PHP that ux:install copies into an app's src/ (composer.json's autoload maps it to the recipes)
+    App\UXor\Attributes\:
+        resource: '../../attributes/src/UXor/Attributes/'
     App\UXor\Dropzone\:
         resource: '../../dropzone/src/UXor/Dropzone/'
     App\UXor\Editor\:

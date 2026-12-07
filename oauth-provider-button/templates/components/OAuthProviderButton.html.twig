@@ -8,10 +8,10 @@
     ## string|null The display name for a provider without a built-in name.
     providerLabel = null
 -%}
-{#- The Button checks the remaining attribute bag. Navigation attributes cannot replace the native OAuth handoff. -#}
-{%- set attributes = attributes.without(...attributes.all|keys).defaults(attributes.all|filter((value, name) => not ((name ~ '')|trim("\x00..\x20", 'left')|lower matches '/^(?:data-turbo(?:-|$)|(?:as|href|target|download|aria-label|aria-labelledby)$)/'))) -%}
-{#- OAuth starts at a server route, not a mail or telephone URL; read the scheme as a browser does. -#}
-{%- set _href = (href ~ '')|replace({"\t": '', "\n": '', "\r": ''})|trim("\x00..\x20", 'left') matches '/^(?:https?:|(?![a-z][a-z0-9+.-]*:))/i' ? href ~ '' : '#' -%}
+{#- Navigation attributes cannot replace the native OAuth handoff. -#}
+{%- set attributes = attributes|uxor_safe_attributes(['as', 'href', 'target', 'download', 'aria-label', 'aria-labelledby', 'data-turbo', 'data-turbo-*']) -%}
+{#- OAuth starts at a server route, not a mail or telephone URL. -#}
+{%- set _href = href|uxor_safe_url('http') -%}
 {%- set _names = {google: 'Google', facebook: 'Facebook', github: 'GitHub'} -%}
 {%- set _provider_label = _names[provider|lower] ?? providerLabel|default('your provider', true) -%}
 {%- set _google = provider|lower == 'google' -%}

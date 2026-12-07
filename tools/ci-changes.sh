@@ -86,7 +86,8 @@ while IFS= read -r path; do
 
         # Repository tools, each with the jobs that run it
         tools/ci/image-refresh*) ;;
-        tools/contrast/* | tools/lib/* | tools/llms-txt.mjs | tools/docs-lint.mjs | tools/test-inventory.mjs) on contrast ;;
+        tools/lib/kit.mjs) on contrast static-site runtime-export ;;
+        tools/contrast/* | tools/lib/* | tools/companions.json | tools/llms-txt.mjs | tools/docs-lint.mjs | tools/test-inventory.mjs) on contrast ;;
         llms.txt) on static-site contrast ;;
         # The kit's name and repository from manifest.json: llms-txt (Contrast) writes them, name-check reads them; the
         # demo reads manifest.json itself

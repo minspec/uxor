@@ -11,9 +11,10 @@
 //   in a controller): import it instead. Short helpers are below MIN_TOKENS, so the first check would not see them.
 //
 //   node tools/js-duplication.mjs
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, posix } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { REPO_ROOT, listRecipeFiles } from './lib/kit.mjs';
 
 /** The shortest run of tokens that counts as a copy (about four lines of code). */
 export const MIN_TOKENS = 40;
@@ -180,23 +181,8 @@ export function findRedeclared(files, shared) {
 /** The recipes' JavaScript, `{ '<recipe>/assets/…': '<source>' }`, and their shared modules (`<recipe>/assets/lib/`). */
 export function loadRecipeScripts(root) {
     const files = {};
-    for (const entry of readdirSync(root, { withFileTypes: true })) {
-        if (!entry.isDirectory() || !existsSync(join(root, entry.name, 'manifest.json'))) {
-            continue;
-        }
-        const walk = (dir, relative) => {
-            for (const child of readdirSync(dir, { withFileTypes: true })) {
-                const path = posix.join(relative, child.name);
-                if (child.isDirectory()) {
-                    walk(join(dir, child.name), path);
-                } else if (/\.m?js$/.test(child.name)) {
-                    files[path] = readFileSync(join(dir, child.name), 'utf8');
-                }
-            }
-        };
-        if (existsSync(join(root, entry.name, 'assets'))) {
-            walk(join(root, entry.name, 'assets'), `${entry.name}/assets`);
-        }
+    for (const path of listRecipeFiles(root, 'assets', (file) => /\.m?js$/.test(file))) {
+        files[path] = readFileSync(join(root, path), 'utf8');
     }
     const shared = Object.fromEntries(Object.entries(files).filter(([path]) => /^[^/]+\/assets\/lib\//.test(path)));
     return { files, shared };
@@ -221,7 +207,7 @@ export function checkScripts({ files, shared }, { budget = BUDGET, minTokens = M
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-    const { problems, lines, copies } = checkKit(fileURLToPath(new URL('..', import.meta.url)));
+    const { problems, lines, copies } = checkKit(REPO_ROOT);
     for (const copy of copies) {
         console.log(`${copy.file}:${copy.from}-${copy.to} also in ${copy.alsoIn.join(', ')}`);
     }

@@ -7,7 +7,11 @@
         "templates/": "templates/"
     },
     "dependencies": {
-        "recipe": ["button", "turbo"],
+        "recipe": [
+            "attributes",
+            "button",
+            "turbo"
+        ],
         "composer": [
             "symfony/ux-icons",
             "twig/extra-bundle",

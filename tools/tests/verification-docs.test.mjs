@@ -37,7 +37,8 @@ test('the test inventory diagnoses a missing cited tool script', (t) => {
     t.after(() => rmSync(scratch, { recursive: true, force: true }));
     const checkout = join(scratch, 'checkout');
     execFileSync('git', ['clone', '--quiet', '--shared', root, checkout]);
-    for (const path of ['tools/test-inventory.mjs', 'docs/TEST-INVENTORY.md', 'FOR-AGENTS.md']) {
+    for (const path of ['tools/test-inventory.mjs', 'tools/lib/kit.mjs', 'docs/TEST-INVENTORY.md', 'FOR-AGENTS.md']) {
+        mkdirSync(join(checkout, path, '..'), { recursive: true });
         cpSync(join(root, path), join(checkout, path));
     }
 
@@ -69,7 +70,8 @@ test('the test inventory names a browser spec or a demo PHPUnit class it does no
     t.after(() => rmSync(scratch, { recursive: true, force: true }));
     const checkout = join(scratch, 'checkout');
     execFileSync('git', ['clone', '--quiet', '--shared', root, checkout]);
-    for (const path of ['tools/test-inventory.mjs', 'docs/TEST-INVENTORY.md', 'FOR-AGENTS.md']) {
+    for (const path of ['tools/test-inventory.mjs', 'tools/lib/kit.mjs', 'docs/TEST-INVENTORY.md', 'FOR-AGENTS.md']) {
+        mkdirSync(join(checkout, path, '..'), { recursive: true });
         cpSync(join(root, path), join(checkout, path));
     }
     const verify = () => spawnSync(process.execPath, ['tools/test-inventory.mjs'], { cwd: checkout, encoding: 'utf8', timeout: 15_000 });

@@ -18,12 +18,11 @@
 //
 //   node tools/icon-lint.mjs            # the recipes' templates and every markdown file
 //   node tools/icon-lint.mjs a.md b.twig  # these files only
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { REPO_ROOT as root, listMarkdownFiles, listRecipeFiles } from './lib/kit.mjs';
 import { scanMarkdown, stripInlineCode } from './lib/markdown.mjs';
 
-const root = fileURLToPath(new URL('..', import.meta.url));
 const lucide = /^lucide:[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const problems = [];
 const expressions = [];
@@ -220,26 +219,11 @@ function scan(file, markdown) {
     });
 }
 
-function walk(dir, keep) {
-    return readdirSync(join(root, dir), { withFileTypes: true }).flatMap((entry) => {
-        const path = dir ? `${dir}/${entry.name}` : entry.name;
-        if (entry.isDirectory()) {
-            return ['demo', 'node_modules', 'vendor', 'test-results', 'playwright-report', 'playwright-results'].includes(entry.name) || entry.name.startsWith('.') && entry.name !== '.github'
-                ? []
-                : walk(path, keep);
-        }
-        return keep(path) ? [path] : [];
-    });
-}
-
-const recipes = readdirSync(root, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && existsSync(join(root, entry.name, 'manifest.json')))
-    .map((entry) => entry.name);
 const files = process.argv.length > 2
     ? process.argv.slice(2).map((path) => relative(root, resolve(path)))
     : [
-        ...walk('', (path) => path.endsWith('.md')),
-        ...recipes.filter((recipe) => existsSync(join(root, recipe, 'templates'))).flatMap((recipe) => walk(`${recipe}/templates`, (path) => path.endsWith('.twig'))),
+        ...listMarkdownFiles(root),
+        ...listRecipeFiles(root, 'templates', (path) => path.endsWith('.twig')),
     ];
 for (const file of files.sort()) {
     if (!existsSync(join(root, file))) {
