@@ -197,6 +197,17 @@ pre { max-width: 100%; overflow: auto; padding: 1rem; border-radius: var(--radiu
 .card:has(.recipe-link:active) { transform: translateY(0); }
 .count { color: var(--muted); font-size: .85rem; }
 
+.companion-cards { grid-template-columns: repeat(auto-fit, minmax(min(21rem, 100%), 1fr)); }
+.companion-card { display: flex; flex-direction: column; gap: .65rem; }
+.companion-card p { margin-top: 0; }
+.companion-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .45rem .75rem; }
+.companion-header h3 { margin: 0; font-size: 1.08rem; }
+.companion-header h3 a { text-decoration: none; }
+.companion-header h3 a:hover { text-decoration: underline; }
+.companion-header .badge code { font-size: inherit; background: none; padding: 0; }
+.companion-boundaries { margin: 0; padding-left: 1.15rem; font-size: .9rem; color: var(--muted); display: grid; gap: .35rem; }
+.companion-links { display: flex; flex-wrap: wrap; gap: .35rem .85rem; margin-top: auto; padding-top: .5rem; border-top: 1px solid var(--line); font-size: .88rem; }
+
 .section-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; margin-bottom: .55rem; }
 .section-header h2 { margin-bottom: 0; }
 .filter-control { display: flex; align-items: center; gap: .6rem; flex: 1 1 16rem; max-width: 26rem; }

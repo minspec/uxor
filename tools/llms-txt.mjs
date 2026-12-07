@@ -25,6 +25,7 @@ import { kitIdentity } from './kit-identity.mjs';
 import {
     loadCompanions,
     renderInstallCompanionsBlock,
+    renderLlmsCompanionsLines,
     renderSecurityCompanionsBlock,
     replaceMarkedBlock,
 } from './lib/companions.mjs';
@@ -115,12 +116,14 @@ for (const group of groups) {
     }
     lines.push('');
 }
+const companions = existsSync(join(root, 'tools/companions.json')) ? loadCompanions(root) : null;
 const optionalDocs = [
     ...(!guides.some((guide) => guide.file === 'CHANGELOG.md') ? [`- [Changelog](${raw}/CHANGELOG.md): what each version changes`] : []),
     `- [Security](${raw}/SECURITY.md): reporting a vulnerability`,
     `- [Contributing](${raw}/CONTRIBUTING.md): developing the kit: project boundaries, conventions and checks`,
 ];
 lines.push(
+    ...renderLlmsCompanionsLines(companions, `${raw}/INSTALL.md#optional-companion-packages`),
     '## Optional',
     '',
     ...optionalDocs,
@@ -189,7 +192,6 @@ for (const recipe of recipes) {
 // When tools/companions.json is present, INSTALL.md and SECURITY.md also render their companion sections from it.
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const repoBlobRef = new RegExp(`(${escapeRegex(kit.homepage)}/blob/)(?:\\d+\\.\\d+\\.\\d+|main|master|dev|HEAD)(/)`, 'g');
-const companions = existsSync(join(root, 'tools/companions.json')) ? loadCompanions(root) : null;
 for (const entryDoc of ['README.md', 'INSTALL.md']) {
     if (!existsSync(join(root, entryDoc))) {
         continue;

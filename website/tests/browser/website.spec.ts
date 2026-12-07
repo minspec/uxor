@@ -332,6 +332,13 @@ test('the site publishes SEO and AEO discovery files with streamlined assets', a
         llms: 'https://xormania.github.io/uxor/llms.txt',
     });
     expect(catalog.recipes.map((r: { name: string }) => r.name).sort()).toEqual(recipes);
+    expect(catalog.companions.map((c: { package: string }) => c.package)).toEqual(['xormania/uxor', 'xormania/php-xor']);
+    await page.goto('./');
+    const companions = page.locator('#companions');
+    await expect(companions).toBeVisible();
+    await expect(companions.getByRole('link', { name: 'UXor Companion', exact: true })).toHaveAttribute('href', 'https://xormania.github.io/uxor-companion/');
+    await expect(companions.getByRole('link', { name: 'php-xor', exact: true })).toHaveAttribute('href', 'https://xormania.github.io/php-xor/');
+    await expect(companions.getByRole('link', { name: 'Optional companion packages', exact: true })).toHaveAttribute('href', '/uxor/install/#optional-companion-packages');
 });
 
 base('mobile navigation remains visible and clickable if the site module fails to load', async ({ page, baseURL }) => {

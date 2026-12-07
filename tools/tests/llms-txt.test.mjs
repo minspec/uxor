@@ -178,7 +178,9 @@ test('tools/companions.json generates INSTALL.md and SECURITY.md companion secti
     k.write('tools/companions.json', JSON.stringify([
         {
             packageName: 'example/helper',
+            title: 'Helper',
             repo: 'example/helper-repo',
+            docsUrl: 'https://example.github.io/helper-repo/',
             defaultBranch: 'main',
             pinnedSha: 'a'.repeat(40),
             composerType: 'library',
@@ -189,6 +191,8 @@ test('tools/companions.json generates INSTALL.md and SECURITY.md companion secti
             bundledIndexPath: 'resources/index.json',
             capabilitiesPath: null,
             bundledReference: { kitRef: '1.2.0', inputsSha256: 'b'.repeat(64) },
+            role: 'Dev-only helper library for offline docs.',
+            docsLinks: [{ label: 'Install & overview', path: 'install/' }],
             installQualifier: 'installs no recipes',
             testedCompatibility: 'PHP 8.4+ and Symfony 7.4 LTS',
             installSummary: 'Ships references (currently kit ref `{{kitRef}}`, `inputs_sha256` `{{inputsSha256}}`).',
@@ -207,8 +211,12 @@ test('tools/companions.json generates INSTALL.md and SECURITY.md companion secti
     assert.equal(k.run().status, 0);
     const install = readFileSync(join(k.dir, 'INSTALL.md'), 'utf8');
     const security = readFileSync(join(k.dir, 'SECURITY.md'), 'utf8');
-    assert.match(install, /\| `example\/helper` \| \[example\/helper-repo\]\(https:\/\/github\.com\/example\/helper-repo\)/);
+    const llms = k.llms();
+    assert.match(install, /\| `example\/helper` \| \[Docs\]\(https:\/\/example\.github\.io\/helper-repo\/\) · \[example\/helper-repo\]\(https:\/\/github\.com\/example\/helper-repo\)/);
+    assert.match(install, /\[Install & overview\]\(https:\/\/example\.github\.io\/helper-repo\/install\/\)/);
     assert.match(install, /currently kit ref `1\.2\.0`, `inputs_sha256` `b{64}`/);
     assert.match(security, /- \*\*`example\/helper`\*\* \(\[`example\/helper-repo`\]\(https:\/\/github\.com\/example\/helper-repo\)/);
+    assert.match(llms, /## Optional companion packages/);
+    assert.match(llms, /\[llms\.txt\]\(https:\/\/example\.github\.io\/helper-repo\/llms\.txt\)/);
     assert.equal(k.run('--check').status, 0);
 });

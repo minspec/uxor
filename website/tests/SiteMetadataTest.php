@@ -133,6 +133,9 @@ final class SiteMetadataTest extends WebsiteTestCase
         self::assertStringStartsWith("# UXor\n", $llms);
         self::assertStringContainsString('('.self::SITE.'/llms-full.txt)', $llms);
         self::assertStringContainsString('('.self::SITE.'/recipes.json)', $llms);
+        self::assertStringContainsString('## Optional companion packages', $llms);
+        self::assertStringContainsString('(https://xormania.github.io/uxor-companion/llms.txt)', $llms);
+        self::assertStringContainsString('(https://xormania.github.io/php-xor/llms.txt)', $llms);
         self::assertStringStartsWith("# UXor — Full Documentation\n", $full);
         foreach (array_keys(self::GUIDES) as $slug) {
             self::assertSame(1, substr_count($llms, '('.self::SITE.'/'.$slug.'.md)'));
@@ -208,6 +211,14 @@ final class SiteMetadataTest extends WebsiteTestCase
         self::assertSame(self::SITE.'/r/button.md', $byName['button']['markdownUrl']);
         self::assertSame('php bin/console ux:install button --kit=https://github.com/xormania/uxor:0.4.0', $byName['button']['installCommand']);
         self::assertGreaterThan(0, $byName['button']['examples']);
+
+        $companionsByPackage = array_column($catalog['companions'], null, 'package');
+        self::assertArrayHasKey('xormania/uxor', $companionsByPackage);
+        self::assertArrayHasKey('xormania/php-xor', $companionsByPackage);
+        self::assertSame('https://xormania.github.io/uxor-companion/', $companionsByPackage['xormania/uxor']['docsUrl']);
+        self::assertSame('https://xormania.github.io/uxor-companion/llms.txt', $companionsByPackage['xormania/uxor']['llmsUrl']);
+        self::assertSame('https://xormania.github.io/php-xor/', $companionsByPackage['xormania/php-xor']['docsUrl']);
+        self::assertSame('https://xormania.github.io/php-xor/llms.txt', $companionsByPackage['xormania/php-xor']['llmsUrl']);
     }
 
     public function testThePublicUrlIsTheRepositorysGitHubPagesSite(): void

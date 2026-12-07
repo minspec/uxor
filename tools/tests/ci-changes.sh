@@ -222,7 +222,8 @@ check 'demo'                      alert/tests/screenshots/default-light.png
 check 'php runtime-export contrast demo' demo/tests/Editor/EditorTypeTest.php
 check 'php runtime-export demo prod-image' demo/src/Controller/LabController.php
 check 'static-site contrast demo' package.json package-lock.json
-check 'contrast'                  tools/contrast/pairs.json tools/companions.json tools/lib/companions.mjs tools/lib/markdown.mjs
+check 'contrast'                  tools/contrast/pairs.json tools/lib/companions.mjs tools/lib/markdown.mjs
+check 'static-site contrast'      tools/companions.json
 check 'static-site runtime-export contrast' tools/lib/kit.mjs
 check 'php runtime-export demo prod-image' demo/src/Demo/DataTableCollector.php
 check 'php'                       tools/phpstan.neon tools/ci/phpstan/composer.json tools/ci/phpstan/composer.lock
