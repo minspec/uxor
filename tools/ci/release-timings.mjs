@@ -4,7 +4,7 @@
  * the Playwright JSON report of a release run, where each timed step left a `timing` annotation (tests/e2e/counts.ts,
  * `time`), gathers per step the median of its runs (tools/monthly/timings.mjs, `gather`) and prints each metric
  * against the baseline (tests/perf/baseline.json): the median now, the baseline's, the change and the baseline's
- * spread. It never fails on a timing: tolerances come later (the plan's step 8).
+ * spread. It never fails on a timing: tolerances come later.
  *
  * With --record <file>, it also writes the run as a new baseline: per step and metric, the median and the spread of
  * the runs, with the commit, the date and the timing harness (HARNESS); a baseline of another harness is not compared
@@ -139,9 +139,8 @@ function main(argv) {
         if (options.baseline && existsSync(options.baseline)) {
             base = JSON.parse(readFileSync(options.baseline, 'utf8'));
             baseSteps = base.steps ?? {};
-            const recordedWith = base.harness ?? 1;
-            if (HARNESS !== recordedWith) {
-                baselineNote = `${options.baseline} was recorded with timing harness ${recordedWith}, this run uses ${HARNESS}: record it again`;
+            if (HARNESS !== base.harness) {
+                baselineNote = `${options.baseline} was recorded with timing harness ${base.harness ?? 'unknown'}, this run uses ${HARNESS}: record it again`;
                 base = null;
             }
         } else if (options.baseline) {

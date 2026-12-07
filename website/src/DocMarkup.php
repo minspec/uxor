@@ -3,7 +3,7 @@
 namespace UXor\Website;
 
 /**
- * What the website does to documentation written for the repository (a recipe's README, INSTALL.md, the guide) before
+ * What the website does to documentation written for the repository (recipe READMEs and guides) before
  * it shows it (RecipeDocs, GuideDocs): its relative links name files in the repository, which the website serves under
  * other URLs, and its code blocks and tables can scroll sideways.
  */

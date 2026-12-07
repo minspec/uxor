@@ -21,7 +21,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const INTERNAL = new Set(['', '<static_initializer>', '<instance_members_initializer>']);
 
-/** Every recipe controller of the kit at `root`: { name: 'tooltip_controller', file: 'tooltip/assets/controllers/uxor_tooltip_controller.js' } */
+/** Every recipe controller of the kit at `root`: { name: 'uxor_tooltip_controller', file: 'tooltip/assets/controllers/uxor_tooltip_controller.js' } */
 export function recipeControllers(root) {
     const controllers = [];
     for (const recipe of readdirSync(root, { withFileTypes: true })) {
@@ -40,7 +40,7 @@ export function recipeControllers(root) {
     return controllers.sort((a, b) => a.file.localeCompare(b.file));
 }
 
-/** '/assets/controllers/tooltip_controller-a_bKK47.js' (AssetMapper's 7-character digest) => 'tooltip_controller' */
+/** '/assets/controllers/uxor_tooltip_controller-a_bKK47.js' (AssetMapper's 7-character digest) => 'uxor_tooltip_controller' */
 export function controllerName(url) {
     const match = new URL(url).pathname.match(/\/assets\/controllers\/(.+)-[\w-]{7}\.js$/) ?? new URL(url).pathname.match(/\/assets\/controllers\/(.+)\.js$/);
 

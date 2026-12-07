@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { apply, discover, refresher, updateDockerfile } from '../ci/image-refresh.mjs';
+import { apply, discover, refresher } from '../ci/image-refresh.mjs';
 
 const digest = (value) => 'sha256:' + value.repeat(64);
 const browser = (version) => 'mcr.microsoft.com/playwright:v' + version + '-noble';
@@ -31,24 +31,6 @@ const knownPlatforms = new Set(['linux/amd64', 'linux/arm64']);
 const simulatedInspection = (reference) => ({
     digest: reference.endsWith('@' + digest('a')) ? digest('a') : digest('b'),
     platforms: knownPlatforms,
-});
-
-test('deduplicates upstream lookups and leaves named contexts and stage aliases intact', () => {
-    const seen = [];
-    const refresh = refresher((reference) => {
-        seen.push(reference);
-        return simulatedInspection(reference);
-    });
-    const dockerfile = [
-        'ARG PHP=php:8.5-cli-bookworm@' + digest('a'),
-        'FROM ${PHP} AS base',
-        'FROM uxor-runtime',
-        'FROM --platform=linux/amd64 php:8.5-cli-bookworm@' + digest('a') + ' AS php',
-        'RUN echo php:8.5-cli-bookworm@' + digest('a'),
-    ].join('\n');
-    const rewritten = updateDockerfile(dockerfile, refresh);
-    assert.deepEqual(rewritten.split('\n').map((line) => line.includes(digest('b'))), [true, false, false, true, false]);
-    assert.equal(seen.length, 2);
 });
 
 test('refuses lost prior platforms, invalid digests and option-like image names', () => {

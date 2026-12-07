@@ -8,7 +8,7 @@ use Symfony\Component\Filesystem\Path;
 
 /**
  * Loads declarative companion-package metadata from `tools/companions.json` so the website homepage,
- * ecosystem footer, `llms.txt`, and `recipes.json` stay in sync with `INSTALL.md` and `SECURITY.md`.
+ * ecosystem footer, and `recipes.json` stay in sync with `INSTALL.md` and `SECURITY.md`.
  *
  * @phpstan-type CompanionLink array{label: string, url: string}
  * @phpstan-type Companion array{

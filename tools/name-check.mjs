@@ -1,22 +1,11 @@
 #!/usr/bin/env node
-// Fails when a file names this kit's repository by a URL that is not manifest.json's homepage: after a rename, the
-// URLs the rename left behind. The markdown keeps literal URLs (GitHub renders it as written, and an agent reads it
-// raw), so a rename is: change manifest.json's `name` and `homepage`, rename the repository, run this check and fix
-// what it lists. The tools and the test host read the name and the repository from manifest.json (tools/kit-identity.mjs,
-// the test host's `kit_reader` Twig global) and need no change.
-//
-// A URL is stale when it names one of the kit's former repositories (tools/kit-former-names.json, `owner/repo`
-// each, kept on a rename) or the homepage's repository with its name in another case: `https://github.com/<owner>/
-// <repo>…` (install commands, links to files), its raw files `https://raw.githubusercontent.com/<owner>/<repo>/…` and
-// its website `https://<owner>.github.io/<repo>/`. Owners compare in any case, as GitHub reads them. Other
-// repositories, the owner's other projects included, and a name outside a URL (`the old repository,
-// acme/old-kit`), pass.
+// Fails when a file names this kit's repository by a URL whose repository name differs in case from manifest.json's
+// homepage (`https://github.com/<owner>/<repo>…`, `https://raw.githubusercontent.com/<owner>/<repo>/…`, or
+// `https://<owner>.github.io/<repo>/`). Owners compare in any case, as GitHub reads them.
 //
 // It reads every file git tracks or would add (not ignored), or every file under --root outside dependencies and
 // build output when that is not a git checkout. CHANGELOG.md's released sections (from the first `## [X.Y.Z]`
 // heading) are history and are not read, except its link references (`[0.1.0]: https://…`), which must still work.
-//
-// A rename adds the old `owner/repo` to tools/kit-former-names.json.
 //
 //   node tools/name-check.mjs                 # this repository
 //   node tools/name-check.mjs --root <dir>    # another kit (the tests' scratch kits)
@@ -60,13 +49,6 @@ function files() {
 
 const owner = kit.owner.toLowerCase();
 const repo = kit.repo;
-const formerFile = join(root, 'tools', 'kit-former-names.json');
-const former = new Set(
-    (existsSync(formerFile) ? JSON.parse(readFileSync(formerFile, 'utf8')) : []).map((slug) => {
-        const [o = '', r = ''] = String(slug).split('/');
-        return `${o.toLowerCase()}/${r.toLowerCase()}`;
-    }),
-);
 // [the URL as written, its owner, its repository name]
 const patterns = [
     /https?:\/\/(?:www\.)?github\.com\/([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+)/g,
@@ -74,14 +56,13 @@ const patterns = [
 ];
 const pages = /https?:\/\/([A-Za-z0-9-]+)\.github\.io\/([A-Za-z0-9._-]+)/g;
 
-/** The URLs of `line` that name a former repository of the kit, or the current one in another case. */
+/** The URLs of `line` that name this repository in another case than manifest.json's homepage. */
 function stale(line) {
     const found = [];
     const consider = (url, urlOwner, urlRepo) => {
         const name = urlRepo.replace(/\.git$/, '').replace(/\.+$/, '');
-        const slug = `${urlOwner.toLowerCase()}/${name.toLowerCase()}`;
         const miscased = urlOwner.toLowerCase() === owner && name.toLowerCase() === repo.toLowerCase() && name !== repo;
-        if (former.has(slug) || miscased) {
+        if (miscased) {
             found.push(url);
         }
     };

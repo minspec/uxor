@@ -28,10 +28,10 @@ final class StaticExportBannerTest extends WebsiteTestCase
             [null, null, 'dev'],
         ] as [$release, $commit, $expected]) {
             $root = 'https://github.com/xormania/uxor';
-            $guide = self::page('composer/index.html', $release, 'dev', $commit);
+            $guide = self::page('nested-start/index.html', $release, 'dev', $commit);
             $recipe = self::page('r/button/index.html', $release, 'dev', $commit);
             $links = [
-                [$guide, 'View source on GitHub', "$root/blob/$expected/".self::GUIDES['composer']['file']],
+                [$guide, 'View source on GitHub', "$root/blob/$expected/".self::GUIDES['nested-start']['file']],
                 [$recipe, 'README', "$root/blob/$expected/button/README.md"],
                 [$recipe, 'Source', "$root/tree/$expected/button"],
             ];

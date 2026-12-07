@@ -86,7 +86,7 @@ done
 check 'php runtime-export test-host prod-image' test-host/templates/shared/_brand.html.twig test-host/assets/styles/shared.css test-host/config/packages/symfonycasts_tailwind.yaml
 check 'php static-site runtime-export test-host prod-image' tools/kit/KitReader.php
 
-# Read by people and agents: Contrast checks the generated lists, the plans and what the markdown teaches
+# Read by people and agents: Contrast checks the generated lists and what the markdown teaches
 check 'contrast'                  .github/pull_request_template.md
 check 'contrast'                  CONTRIBUTING.md AGENTS.md docs/NOTES.md .agents/skills/contributing-pr-review/SKILL.md .claude/skills/contributing-pr-review
 check 'contrast'                  CHANGELOG.md
@@ -243,9 +243,8 @@ check ''                          tools/tests/playwright-summary.test.mjs tools/
 check 'php runtime-export test-host prod-image' tools/sync-test-host
 # tools Tool tests runs against the real kit or its own config, on every run
 check ''                          tools/security-policy.mjs tools/security-sinks.json tools/check-github-mentions.mjs tools/check-companions.mjs
-check ''                          tools/js-duplication.mjs tools/recipe-imports.mjs tools/kit-former-names.json
+check ''                          tools/js-duplication.mjs tools/recipe-imports.mjs
 check ''                          tools/plant-fault.py tools/test-host-router.php tools/planted-faults.json
-check ''                          tools/tests/fixtures/release-checks/run.json
 check 'lint-kit'                  tools/check-kit-archive.mjs
 check 'test-host'                      tools/test-host-php
 check 'php runtime-export fresh-install test-host prod-image' test-host/compose.yaml

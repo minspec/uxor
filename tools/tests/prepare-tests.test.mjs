@@ -252,12 +252,13 @@ test('a lock held by a running process is waited for; one left by a process that
     const dir = checkout();
     mkdirSync(join(dir, 'tests/.prepare/css.lock'), { recursive: true });
     const self = `${hostname()} ${process.pid}`;
-    writeFileSync(join(dir, 'tests/.prepare/css.lock/owner'), `${self}\n`);
+    writeFileSync(join(dir, 'tests/.prepare/css.lock/owner-running'), `${self}\n`);
     assert.throws(() => withLock(dir, 'css', () => 'ran', { timeoutMs: 300 }), /css\.lock is held by .* for more than 0\.3s/);
 
     const gone = spawn(process.execPath, ['-e', '']);
     await new Promise((resolve) => gone.on('close', resolve));
-    writeFileSync(join(dir, 'tests/.prepare/css.lock/owner'), `${hostname()} ${gone.pid}\n`);
+    rmSync(join(dir, 'tests/.prepare/css.lock/owner-running'));
+    writeFileSync(join(dir, 'tests/.prepare/css.lock/owner-gone'), `${hostname()} ${gone.pid}\n`);
     assert.equal(withLock(dir, 'css', () => 'ran', { timeoutMs: 300 }), 'ran');
     assert.deepEqual(readdirSync(join(dir, 'tests/.prepare')), []);
 });
@@ -269,7 +270,7 @@ test('stale lock recovery preserves a replacement lock held by a live contender'
     mkdirSync(lock, { recursive: true });
     const gone = spawn(process.execPath, ['-e', '']);
     await new Promise((resolve) => gone.on('close', resolve));
-    writeFileSync(join(lock, 'owner'), `${hostname()} ${gone.pid}\n`);
+    writeFileSync(join(lock, 'owner-gone'), `${hostname()} ${gone.pid}\n`);
 
     const owner = `${hostname()} ${process.pid}\n`;
     const result = await inProcess(`
@@ -301,7 +302,7 @@ test('stale lock recovery preserves a replacement lock held by a live contender'
             return originalRename(from, to);
         };
         fs.unlinkSync = (path) => {
-            if (path === join(lock, 'owner')) replaceObservedLock();
+            if (path === join(lock, 'owner-gone')) replaceObservedLock();
             return originalUnlink(path);
         };
         syncBuiltinESMExports();

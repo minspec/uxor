@@ -155,14 +155,14 @@ test('shipped kit archive markdown contains no moving-ref links to main, dev or 
     }
 });
 
-test('companion-tooling docs structurally bind per-companion identity, security disclosure, provenance and reject retired identities across all tracked Markdown', () => {
+test('companion-tooling docs structurally bind per-companion identity, security disclosure and provenance across all tracked Markdown', () => {
     const docsByPath = loadTrackedMarkdown(root);
     assert.ok(docsByPath.has('AGENTS.md'), 'tracked Markdown scan includes AGENTS.md');
     assert.ok(docsByPath.has('INSTALL.md'), 'tracked Markdown scan includes INSTALL.md');
     assert.ok(docsByPath.has('SECURITY.md'), 'tracked Markdown scan includes SECURITY.md');
     assert.deepEqual(companionDocsPolicyProblems(docsByPath), []);
 
-    // Mutation cases: per-row/entry binding, cross-row swap, legacy/mixed identity, unlinked AGENTS.md, and stale version-matched claim.
+    // Mutation cases: per-row/entry binding, cross-row swap, unlinked AGENTS.md, and stale version-matched claim.
     const mutate = (path, transform) => {
         const copy = new Map(docsByPath);
         copy.set(path, transform(copy.get(path)));
@@ -186,17 +186,6 @@ test('companion-tooling docs structurally bind per-companion identity, security 
     assert.match(mutate('README.md', (s) => `${s}\nUse the version-matched bundled references.\n`), /version-matched/);
     assert.match(mutate('docs/TESTING.md', () => 'Install `xormania/php-xor` to run browser diagnostics.\n'), /without linking its trust\/security handoff/);
     assert.match(mutate('AGENTS.md', () => 'Install `xormania/php-xor` for Mago.\n'), /AGENTS\.md advertises executable companion tooling without linking/);
-    assert.match(mutate('AGENTS.md', (s) => `${s}\nRun \`vendor/bin/symfony-dev-browser\` to debug.\n`), /retired companion identity/);
-    assert.match(mutate('docs/APPLICATION-TESTING.md', (s) => `${s}\nConfigure \`extra.symfony-dev\`.\n`), /retired companion identity/);
-    // Narrow migration-history exception applies only to non-instructional historical docs with explicit framing.
-    assert.equal(
-        mutate('CHANGELOG.md', (s) => `${s}\n- Note: \`xormania/php-xor\` was formerly named \`xormania/symfony-dev\`.\n`),
-        '',
-    );
-    assert.match(
-        mutate('CHANGELOG.md', (s) => `${s}\n- Run \`vendor/bin/symfony-dev setup\`.\n`),
-        /retired companion identity/,
-    );
 });
 
 test('static companion live-readiness validator catches missing stable Packagist releases, stale sources, digest typos, tool drift, and disabled private reporting', () => {
@@ -280,9 +269,9 @@ test('static companion live-readiness validator catches missing stable Packagist
     assert.match(
         validateCompanionLiveState(phpXor, {
             ...validPhpXor,
-            composerJson: { ...validPhpXor.composerJson, name: 'xormania/symfony-dev', bin: ['bin/symfony-dev'] },
+            composerJson: { ...validPhpXor.composerJson, name: 'xormania/other-package', bin: ['bin/other'] },
         }).join('\n'),
-        /pinned composer\.json name is "xormania\/symfony-dev"/,
+        /pinned composer\.json name is "xormania\/other-package"/,
     );
     assert.match(
         validateCompanionLiveState(phpXor, { ...validPhpXor, defaultBranchCompare: { status: 'diverged' } }).join('\n'),
@@ -345,13 +334,6 @@ test('static companion live-readiness validator catches missing stable Packagist
             capabilitiesPhp: "#[MateTool('uxor_catalog')]",
         }, docsByPath).join('\n'),
         /registers Mate tools \["uxor_catalog"\]/,
-    );
-    assert.match(
-        validateCompanionLiveState(uxor, {
-            ...validUxor,
-            composerJson: { ...validUxor.composerJson, suggest: { 'xormania/symfony-dev': 'stale' } },
-        }, docsByPath).join('\n'),
-        /still references retired xormania\/symfony-dev/,
     );
 });
 

@@ -7,8 +7,8 @@ namespace UXor\Website;
 use Symfony\Component\Filesystem\Path;
 
 /**
- * Loads public project boundaries and canonical terms from `tools/ontology.json` so `recipes.json` and
- * fallback `llms.txt` output stay aligned with `docs/ONTOLOGY.md`.
+ * Loads public project boundaries and canonical terms from `tools/ontology.json` so `recipes.json`
+ * stays aligned with `docs/ONTOLOGY.md` and `llms.txt`.
  *
  * @phpstan-type OntologyBoundary array{id: string, title: string, rule: string}
  * @phpstan-type OntologyRelation array{type: string, target: string}

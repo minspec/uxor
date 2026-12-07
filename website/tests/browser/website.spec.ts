@@ -96,7 +96,7 @@ test('the index offers Install first, the recipe catalog, and a link to the demo
     const demoSite = await demo.getAttribute('href');
     await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Demo app', exact: true })).toHaveAttribute('href', demoSite ?? '');
     expect(demoSite, 'the demo app link is an absolute https address').toMatch(/^https:\/\/[^/]/);
-    expect(new URL(demoSite!).pathname, 'the demo app link points into the kit\'s own site').not.toMatch(/^\/uxor(\/|$)/);
+    expect(new URL(demoSite!).pathname, 'the demo app link must not point into the kit\'s own site').not.toMatch(/^\/uxor(\/|$)/);
     const secondary = await browse.getAttribute('class');
     expect(secondary).toBeTruthy();
     expect(await demo.getAttribute('class')).toBe(secondary);
@@ -162,25 +162,6 @@ test('the public guide directory connects every registered guide to its portable
         expect(await guide.text()).toContain(`href="/uxor/${slug}.md"`);
         expect(sitemap).toContain(`<loc>${publicSite}/${slug}/</loc>`);
         expect(llms.split(`(${publicSite}/${slug}.md)`)).toHaveLength(2);
-    }
-    const legacyGuide = await request.get('guide/');
-    expect(legacyGuide.status()).toBe(200);
-    expect(await legacyGuide.text()).toContain(`href="${publicSite}/docs/"`);
-    expect((await request.get('guide.md')).status()).toBe(200);
-    for (const [slug, target] of [
-        ['composer', 'https://xormania.github.io/uxor-companion/'],
-        ['agent-onboarding', 'https://xormania.github.io/uxor-companion/'],
-        ['configuration', 'https://xormania.github.io/php-xor/'],
-        ['advanced', 'https://xormania.github.io/php-xor/'],
-    ] as const) {
-        const html = await request.get(`${slug}/`);
-        expect(html.status(), `legacy /${slug}/`).toBe(200);
-        expect(await html.text()).toContain(`href="${target}"`);
-        const md = await request.get(`${slug}.md`);
-        expect(md.status(), `legacy /${slug}.md`).toBe(200);
-        const body = await md.text();
-        expect(body).toContain(target);
-        expect(body).toContain(`${publicSite}/install/#optional-companion-packages`);
     }
 });
 

@@ -70,7 +70,7 @@ jobs:
                   BRANCH: ${{ github.head_ref }}
               run: |
                   run=false
-                  if [ "$EVENT" != pull_request ] || [ "$BRANCH" = dev ] || [[ "$BRANCH" =~ (^release/|(^|/)release-)[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+                  if [ "$EVENT" != pull_request ] || [ "$BRANCH" = dev ] || [[ "$BRANCH" =~ ^release/[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
                       run=true
                   fi
                   echo "run=$run" >> "$GITHUB_OUTPUT"
@@ -180,7 +180,7 @@ jobs:
     #   retries), whose differences fail that step only and are read for the report (tools/monthly/screenshots.mjs),
     #   which compares them with last month's. Their behavior tests run in CI (dev's daily run, pushes to main) and in
     #   Release checks on every release PR, not here;
-    # - timings: the interaction-count specs in Chromium, 5 runs on one worker with PW_TIMINGS set (decision 6d, report
+    # - timings: the interaction-count specs in Chromium, 5 runs on one worker with PW_TIMINGS set (report
     #   only; tools/monthly/timings.mjs).
     # A coverage test or a count that fails fails its job, as in CI.
     browsers:

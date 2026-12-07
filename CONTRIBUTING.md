@@ -256,7 +256,7 @@ test-host/vendor/bin/ux-toolkit-kit-debug .              # lists each recipe wit
 
 node tools/contrast/check.mjs                       # every pair in tools/contrast/pairs.json meets its contrast minimum
 node tools/llms-txt.mjs --check                     # website categories, llms.txt and the FOR-AGENTS.md recipe table match their sources (see Docs)
-node tools/name-check.mjs                           # no file names a former repository of the kit (tools/kit-former-names.json) by its github.com, raw or website URL (see Renaming the kit)
+node tools/name-check.mjs                           # no file writes the kit's github.com, raw or website URL with wrong repository casing (see Renaming the kit)
 node tools/ontology.mjs --check                     # tools/ontology.json validates, docs/ONTOLOGY.md matches it, and tracked files contain no banned retired vocabulary
 node tools/docs-lint.mjs                            # no markdown example teaches palette colors, dark: overrides, inline handlers or styles; no recipe template uses a palette color (see Docs)
 node tools/icon-lint.mjs                            # every icon in the recipes' templates and the markdown is a lucide: name written in full; lists the names chosen by a Twig expression (see Docs)
@@ -637,10 +637,9 @@ the job summary, so reviewers see them; prefer updating the README. Run it befor
 (through `tools/kit-identity.mjs`), the test host's pages (the `kit_reader` Twig global), the browser tests' index heading,
 `tools/tests/docker-install.sh`'s default repository, and `release.yml`'s tag message; the website's base path is the
 repository's name (`ci.yml`, `pages.yml`). The markdown keeps literal URLs, because GitHub renders it as written. To
-rename: change `manifest.json`, add the old `owner/repo` to `tools/kit-former-names.json`, rename the repository on
+rename: change `manifest.json`, rename the repository on
 GitHub, run `node tools/llms-txt.mjs`, then `node tools/name-check.mjs` (CI's *Tool tests*, in *Quick checks*, runs it), which lists
-every URL of a former repository (`github.com/<owner>/<repo>`, its raw files, `<owner>.github.io/<repo>`) in any
-file, and the homepage's repository written in another case; the owner's other repositories pass;
+every URL of the homepage's repository (`github.com/<owner>/<repo>`, its raw files, `<owner>.github.io/<repo>`) written in another case; the owner's other repositories pass;
 `CHANGELOG.md`'s released sections are history and are left as written. The display name in prose (`UXor is…`) and
 the code names (`App\UXor`, `uxor-*.js`, `uxor*.css`) are renamed by hand, with a breaking entry in `CHANGELOG.md`.
 

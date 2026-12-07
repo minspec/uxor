@@ -96,7 +96,7 @@ Canonical vocabulary, standing boundaries, entity relationships, and retired ter
 
 ### layouts
 
-**UXor layouts** — The shipped base Twig layout recipe providing app, auth, blank, and error shells with strict CSP nonces, pre-paint theming, and Turbo/form-reset wiring.
+**UXor layouts** — The shipped base Twig layout recipe providing app, auth, settings, blank, and error shells with strict CSP nonces, pre-paint theming, and Turbo/form-reset wiring.
 
 - **Location:** [`layouts/manifest.json`](../layouts/manifest.json) (deliverable; ships in kit archive)
 - **Aliases:** none
@@ -208,12 +208,12 @@ Checked deterministically across tracked repository files by `node tools/ontolog
 
 | Banned term | Use instead | Why banned | Explicit exceptions |
 | --- | --- | --- | --- |
-| demo/ (repository directory) | [test host](#test-host) | Collides with the separate public demo application (`xormania/uxor-demo-app`) and misnames the internal Symfony test host. | `tools/tests/fixtures/build-static/older-output/**` |
+| demo/ (repository directory) | [test host](#test-host) | Collides with the separate public demo application (`xormania/uxor-demo-app`) and misnames the internal Symfony test host. | none (beyond global exemptions) |
 | legacy Demo* internal fixture classes, routes, and env vars | [test host](#test-host) | Reintroduces retired `Demo*` class names, `/oauth-demo/*` routes, or `DEMO_*` environment variables removed in favor of `test-host` and `*Fixture*` names. | none (beyond global exemptions) |
 | sync-demo, demo-php, plant-router.php, sync-kit, DEMO-SECURITY.md | [test host](#test-host) | Names retired internal scripts, fixtures, or docs replaced by `sync-test-host`, `test-host-php`, `test-host-router.php`, `fixtures/sync-test-host`, and `TEST-HOST-SECURITY.md`. | none (beyond global exemptions) |
-| gallery (for UXor's documentation website) | [documentation website](#website) | Obscures that `website/` publishes UXor's full documentation, guides, and machine-readable indexes (`llms.txt`, `recipes.json`), not only a visual gallery. | `tools/tests/fixtures/build-static/older-output/**` |
+| gallery (for UXor's documentation website) | [documentation website](#website) | Obscures that `website/` publishes UXor's full documentation, guides, and machine-readable indexes (`llms.txt`, `recipes.json`), not only a visual gallery. | none (beyond global exemptions) |
 | flowbite (outside legal attribution and changelog history) | [UXor kit](#kit) | UXor no longer uses the Flowbite CSS/JS/icon namespace; all shipped identifiers live under `uxor` and `lucide:` (legal attribution stays in `NOTICE`). | none (beyond global exemptions) |
 | packages/uxor | [UXor Companion](#uxor-companion) | The Composer companion package moved out of this repository into `xormania/uxor-companion`. | none (beyond global exemptions) |
-| Jev (retired advisory CI diagnosis subsystem) | standard fresh CI lanes (see tools/ci/plan-lanes.mjs) | Advisory Jev diagnosis plumbing was removed; referencing it suggests a subsystem that no longer exists. | `tools/security-policy.mjs`, `tools/tests/security-policy.test.mjs` |
+| Jev (retired advisory CI diagnosis subsystem) | standard fresh CI lanes (see tools/ci/plan-lanes.mjs) | Advisory Jev diagnosis plumbing was removed; referencing it suggests a subsystem that no longer exists. | none (beyond global exemptions) |
 
 Global checker exemptions (documents that record history, attribution, or banned specimens): `CHANGELOG.md`, `NOTICE`, `docs/ONTOLOGY.md`, `tools/ontology.json`, `tools/ontology.mjs`, `tools/lib/ontology.mjs`, `tools/tests/ontology.test.mjs`.

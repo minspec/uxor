@@ -146,44 +146,21 @@ if [ "$scope" != runtime-only ]; then
     fi
 fi
 
-# Recognize a website from before the producers kept inventories. A migration retains the
-# old trees in a private backup, since readers may have added their own files inside them.
-# A runtime output from before the inventories is not recognized: its trees stop the build
-# below, before anything moves, with a request for a fresh output directory.
-legacy_website_entries() {
-    local name file
-    [ -f "$dir/index.html" ] && [ -f "$dir/r/button/index.html" ] && [ -f "$dir/r/button.md" ] \
-        && grep -qF '/r/button/</loc>' "$dir/sitemap.xml" 2>/dev/null \
-        && grep -qF '/r/button.md)' "$dir/llms.txt" 2>/dev/null || return 0
-    for name in index.html 404.html llms.txt llms-full.txt recipes.json robots.txt sitemap.xml r; do
-        if [ -e "$dir/$name" ]; then echo "$name"; fi
-    done
-    if [ -d "$dir/website-assets" ] && grep -qF '/website-assets/' "$dir/index.html"; then echo website-assets; fi
-    for file in "$dir"/*.md; do
-        name=${file##*/}; name=${name%.md}
-        if [[ "$name" =~ ^[a-z0-9][a-z0-9-]*$ ]] && [ -f "$dir/$name/index.html" ] && grep -qF "/$name/</loc>" "$dir/sitemap.xml"; then
-            echo "$name"; echo "$name.md"
-        fi
-    done
-}
-
 # The inventories identify the trees this build may replace on a subsequent run. They are
 # local to the output directory (upload-pages-artifact excludes hidden files). Preflight
 # every selected producer before modifying anything, including when a guide has been removed.
 for producer in "${producers[@]}"; do
     previous="$dir/.uxor-output-$producer"
-    if [ ! -e "$previous" ]; then
-        previous="$work/legacy-$producer"
-        if [ "$producer" = website ]; then legacy_website_entries; fi > "$previous"
+    if [ -e "$previous" ]; then
+        while IFS= read -r name; do
+            [[ "$name" =~ ^[a-z0-9][a-z0-9._-]*$ ]] || { echo "::error::invalid name in $previous"; exit 1; }
+            case "$producer:$name" in
+                website:assets|website:preview) echo "::error::invalid website inventory"; exit 1 ;;
+                runtime:assets|runtime:preview|website:*) ;;
+                *) echo "::error::$dir has an unexpected inventory entry ($previous lists $name). Choose a fresh output directory." >&2; exit 1 ;;
+            esac
+        done < "$previous"
     fi
-    while IFS= read -r name; do
-        [[ "$name" =~ ^[a-z0-9][a-z0-9._-]*$ ]] || { echo "::error::invalid name in $previous"; exit 1; }
-        case "$producer:$name" in
-            website:assets|website:preview) echo "::error::invalid website inventory"; exit 1 ;;
-            runtime:assets|runtime:preview|website:*) ;;
-            *) echo "::error::$dir was made by an older build ($previous lists $name). Choose a fresh output directory." >&2; exit 1 ;;
-        esac
-    done < "$previous"
     while IFS= read -r name; do
         [[ "$name" =~ ^[a-z0-9][a-z0-9._-]*$ ]] || { echo "::error::invalid $producer output name: $name"; exit 1; }
         if { [ -e "$dir/$name" ] || [ -L "$dir/$name" ]; } && ! grep -Fxq -- "$name" "$previous" 2>/dev/null; then
@@ -192,17 +169,10 @@ for producer in "${producers[@]}"; do
         fi
     done < "$work/$producer"
 done
-backup=''
 for producer in "${producers[@]}"; do
     previous="$dir/.uxor-output-$producer"
     if [ -f "$previous" ]; then
         while IFS= read -r name; do rm -rf -- "$dir/$name"; done < "$previous"
-    elif [ -s "$work/legacy-$producer" ]; then
-        if [ -z "$backup" ]; then
-            backup=$(mktemp -d "$dir/.uxor-before-inventory.XXXXXX")
-            echo "Preserving legacy output in $backup"
-        fi
-        while IFS= read -r name; do mv -- "$dir/$name" "$backup/"; done < "$work/legacy-$producer"
     fi
     while IFS= read -r name; do mv -- "$stage/$name" "$dir/"; done < "$work/$producer"
     mv -f -- "$work/$producer" "$previous"

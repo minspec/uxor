@@ -57,8 +57,6 @@
             {% endif %}
             {% if guides.docs is defined %}
                 <a href="{{ path('app_guide', {name: 'docs'}) }}"{% if name|default('') == 'docs' %} aria-current="page"{% endif %}>Docs</a>
-            {% elseif guides.guide is defined %}
-                <a href="{{ path('app_guide', {name: 'guide'}) }}"{% if name|default('') == 'guide' %} aria-current="page"{% endif %}>Guide</a>
             {% endif %}
             {% if guides.changelog is defined %}
                 <a href="{{ path('app_guide', {name: 'changelog'}) }}"{% if name|default('') == 'changelog' %} aria-current="page"{% endif %}>Changelog</a>
@@ -108,7 +106,7 @@
                 </ul>
             </div>
         {% endfor %}
-        {% if ecosystem is defined and ecosystem|length > 0 %}
+        {% if ecosystem|length > 0 %}
             <div>
                 <p>Ecosystem</p>
                 <ul>
