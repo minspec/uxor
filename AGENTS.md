@@ -9,8 +9,8 @@ you are working on. UXor's contribution and publication policies do not govern a
 - [CONTRIBUTING.md](CONTRIBUTING.md), the full guide, with its sections [*Setup*](CONTRIBUTING.md#setup),
   [*Checks*](CONTRIBUTING.md#checks), [*Commits and pull requests*](CONTRIBUTING.md#commits-and-pull-requests) and
   [*Releases*](CONTRIBUTING.md#releases).
-- [docs/ONTOLOGY.md](docs/ONTOLOGY.md), the generated project ontology: canonical terms, standing boundaries,
-  relationships, and retired vocabulary (source: `tools/ontology.json`).
+- [docs/ONTOLOGY.md](docs/ONTOLOGY.md), the generated low-entropy project ontology: durable architectural terms,
+  standing boundaries, relationships, and retired vocabulary (source: `tools/ontology.json`, maintainer-ratified only).
 - [docs/TESTING.md](docs/TESTING.md), the testing patterns and how each suite is organised and run.
 - [.agents/skills/](.agents/skills/), short procedures for common tasks as plain files (mirror each skill
   in `.claude/skills/<name>` as a relative symlink).
@@ -34,8 +34,10 @@ you are working on. UXor's contribution and publication policies do not govern a
   README notes (`node tools/llms-txt.mjs`) when changing recipe catalogs or metadata. Current recipe READMEs describe
   shipped behavior.
 - Distinguish hard boundaries from revisable engineering choices. Security trust boundaries, keeping Node.js out of the
-  shipped kit runtime, legal/publication rules, and human merge authority are hard boundaries. Existing CI checks,
-  regex guards, scripts, workflow structure, and doc-generation mechanics are not immutable —
+  shipped kit runtime, legal/publication rules, human merge authority, and the project ontology are hard boundaries.
+  Treat `tools/ontology.json` as a low-entropy, maintainer-ratified carrier: never amend it, coin new canonical terms,
+  or widen exemptions during routine work; flag any genuine naming gap or boundary change to the maintainer. Existing
+  CI checks, regex guards, scripts, workflow structure, and doc-generation mechanics are not immutable —
   earlier sessions may have made narrow or short-sighted choices. When an existing constraint forces an awkward
   workaround, slows iteration, or gets in the way of shipping useful UXor capabilities, call it out and propose
   simplifying or fixing the constraint itself rather than working around it.

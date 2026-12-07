@@ -46,7 +46,7 @@ export function validateOntology(ontology, root = REPO_ROOT) {
     if (ontology.version !== 1) {
         problems.push('tools/ontology.json: version must be 1');
     }
-    for (const field of ['authority', 'amendmentRule']) {
+    for (const field of ['authority', 'stabilityRule', 'amendmentRule']) {
         if (typeof ontology[field] !== 'string' || !ontology[field].trim()) {
             problems.push(`tools/ontology.json: missing non-empty "${field}"`);
         }
@@ -299,6 +299,7 @@ export function renderOntologyDoc(ontology) {
         '',
         `- **Sole source:** [\`tools/ontology.json\`](../tools/ontology.json)`,
         `- **Authority:** ${ontology.authority}`,
+        `- **Stability:** ${ontology.stabilityRule}`,
         `- **Amendment:** ${ontology.amendmentRule}`,
         '- **Companion trust handoff:** See [Optional companion packages](../INSTALL.md#optional-companion-packages) and [SECURITY.md](../SECURITY.md#companion-packages) for companion provenance and private security disclosure.',
         '- **Specimen rule:** Banned wording in *Retired and banned terms* appears only so contributors and automated checks recognize and reject it. Never reuse a banned term outside its listed exceptions.',
