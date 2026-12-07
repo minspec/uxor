@@ -14,9 +14,9 @@
 {%- set _drawer_title_id = _drawer_id ~ '-title' -%}
 {%- set _drawer_placement = placement -%}
 <div
-    data-drawer-open-value="{{ open ? 'true' : 'false' }}"
-    data-drawer-modal-value="{{ modal ? 'true' : 'false' }}"
-    {{ attributes.defaults({'data-controller': 'drawer'}) }}
+    data-uxor-drawer-open-value="{{ open ? 'true' : 'false' }}"
+    data-uxor-drawer-modal-value="{{ modal ? 'true' : 'false' }}"
+    {{ attributes.defaults({'data-controller': 'uxor-drawer'}) }}
 >
     {##- The drawer structure: `Drawer:Trigger` and `Drawer:Content`. -#}
     {%- block content %}{% endblock -%}

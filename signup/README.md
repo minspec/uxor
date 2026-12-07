@@ -16,7 +16,7 @@ A registration card rendering a Symfony form through the form theme.
 
 ## Usage
 
-`SignupForm` applies the form theme (`form/flowbite_layout.html.twig`, from the `form-theme` recipe) to its own form, so you do not need a `twig.form_themes` setting. It renders every field of the form, in order.
+`SignupForm` applies the form theme (`form/uxor_layout.html.twig`, from the `form-theme` recipe) to its own form, so you do not need a `twig.form_themes` setting. It renders every field of the form, in order.
 
 ```php
 // src/Form/RegistrationType.php

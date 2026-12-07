@@ -422,10 +422,10 @@ test('the Calendar drops dates, modifier names and input attribute names it cann
     const found = await parse(page, cases.calendar.html);
     const root = page.getByTestId('root');
     // the one real date is kept, as the selection, the hidden input and a disabled day
-    await expect(root).toHaveAttribute('data-calendar-selected-value', '["2026-03-12"]');
-    await expect(root).toHaveAttribute('data-calendar-disabled-value', '["2026-03-12"]');
-    await expect(root).toHaveAttribute('data-calendar-min-date-value', '');
-    const input = page.locator('input[data-calendar-target="input"]');
+    await expect(root).toHaveAttribute('data-uxor-calendar-selected-value', '["2026-03-12"]');
+    await expect(root).toHaveAttribute('data-uxor-calendar-disabled-value', '["2026-03-12"]');
+    await expect(root).toHaveAttribute('data-uxor-calendar-min-date-value', '');
+    const input = page.locator('input[data-uxor-calendar-target="input"]');
     await expect(input).toHaveCount(1);
     expect(await input.evaluate((node) => Object.fromEntries(node.getAttributeNames().map((name) => [name, node.getAttribute(name)])))).toMatchObject({
         type: 'hidden',

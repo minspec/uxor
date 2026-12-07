@@ -92,20 +92,20 @@ grep -qE 'href="/orders\?sort=number&amp;dir=desc&amp;f%5Bstatus%5D=paid"' <<< "
 echo "ok: the orders DataTable renders from the recipe's PHP (HTTP 200)"
 
 # the autocomplete recipe: a form field with `'autocomplete' => true` renders through the form theme with UX
-# Autocomplete's controller, the recipe's autocomplete-sync and the label reference for Tom Select, the Autocomplete
+# Autocomplete's controller, the recipe's uxor-autocomplete-sync and the label reference for Tom Select, the Autocomplete
 # component renders a Select with both controllers, and the remote field's search URL answers with its JSON results
 page="$(fetch /pick "$@")"
-# the select's controllers: UX Autocomplete's, and the recipe's autocomplete-sync beside it (one list, any order)
+# the select's controllers: UX Autocomplete's, and the recipe's uxor-autocomplete-sync beside it (one list, any order)
 controllers() { grep -oE 'data-controller="[^"]*"' <<< "$1" | cut -d'"' -f2 | tr ' ' '\n'; }
 select="$(grep -oE '<select[^>]*id="form_country"[^>]*>' <<< "$page")"
-for expected in symfony--ux-autocomplete--autocomplete autocomplete-sync; do
+for expected in symfony--ux-autocomplete--autocomplete uxor-autocomplete-sync; do
     controllers "$select" | grep -qx -- "$expected" || { echo "FAIL: the autocomplete form field lacks the $expected controller" >&2; exit 1; }
 done
 for expected in 'aria-labelledby="form_country-ts-label"' 'rounded-base'; do
     grep -q -- "$expected" <<< "$select" || { echo "FAIL: the autocomplete form field lacks $expected" >&2; exit 1; }
 done
 select="$(grep -oE '<select[^>]*id="fruit"[^>]*>' <<< "$page")"
-for expected in symfony--ux-autocomplete--autocomplete autocomplete-sync; do
+for expected in symfony--ux-autocomplete--autocomplete uxor-autocomplete-sync; do
     controllers "$select" | grep -qx -- "$expected" || { echo "FAIL: the Autocomplete component lacks the $expected controller" >&2; exit 1; }
 done
 for expected in 'aria-labelledby="fruit-ts-label"' 'tom-select-options-value="{&quot;create&quot;:true}"' 'rounded-base'; do
@@ -120,11 +120,11 @@ echo "ok: the autocomplete fields and component render, and the remote search an
 # the date-picker recipe through the form theme's opt-in: the typed field takes the field's id, the hidden input its
 # name and value, and the calendar its bounds
 page="$(fetch /dates "$@")"
-grep -oE '<input[^>]*>' <<< "$page" | grep 'id="form_startsOn"' | grep -q 'data-date-picker-target="input"' \
+grep -oE '<input[^>]*>' <<< "$page" | grep 'id="form_startsOn"' | grep -q 'data-uxor-date-picker-target="input"' \
     || { echo "FAIL: the opted-in date field is not the date picker's text field" >&2; exit 1; }
 grep -oE '<input[^>]*>' <<< "$page" | grep 'name="form\[startsOn\]"' | grep 'type="hidden"' | grep -q 'value="2026-03-12"' \
     || { echo "FAIL: the date picker's hidden input lacks the field's name or value" >&2; exit 1; }
-grep -qE 'data-calendar-min-date-value="2026-01-01"' <<< "$page" \
+grep -qE 'data-uxor-calendar-min-date-value="2026-01-01"' <<< "$page" \
     || { echo "FAIL: the date picker's calendar lacks the field's min" >&2; exit 1; }
 echo "ok: the date picker renders an opted-in DateType (HTTP 200)"
 
@@ -132,7 +132,7 @@ echo "ok: the date picker renders an opted-in DateType (HTTP 200)"
 # theme controller and its data table; Flex put chart.js in the import map (StimulusBundle loads UX Chart.js's
 # controller from controllers.json, without an import map entry)
 page="$(fetch /charts "$@")"
-for expected in 'data-controller="chart"' 'data-controller="symfony--ux-chartjs--chart"' 'role="img"' '<table id="revenue-table"' 'bg-chart-1' '"chart.js"'; do
+for expected in 'data-controller="uxor-chart"' 'data-controller="symfony--ux-chartjs--chart"' 'role="img"' '<table id="revenue-table"' 'bg-chart-1' '"chart.js"'; do
     grep -qF -- "$expected" <<< "$page" || { echo "FAIL: the charts page lacks $expected" >&2; exit 1; }
 done
 grep -oE 'data-symfony--ux-chartjs--chart-view-value="[^"]*' <<< "$page" | grep -q 'Mon' \
@@ -145,7 +145,7 @@ echo "ok: the chart recipe renders charts from arrays and from ChartBuilderInter
 page="$(fetch /upload "$@" -c "$work/cookies")"
 grep -oE '<form[^>]*>' <<< "$page" | grep -q 'enctype="multipart/form-data"' \
     || { echo "FAIL: the upload form is not multipart" >&2; exit 1; }
-grep -q 'data-controller="symfony--ux-dropzone--dropzone dropzone-assist"' <<< "$page" \
+grep -q 'data-controller="symfony--ux-dropzone--dropzone uxor-dropzone-assist"' <<< "$page" \
     || { echo "FAIL: the upload page lacks the Dropzone component" >&2; exit 1; }
 grep -oE '<input[^>]*>' <<< "$page" | grep 'id="form_photo"' | grep 'type="file"' | grep -q 'aria-describedby="form_photo_help"' \
     || { echo "FAIL: the photo file input lacks its help" >&2; exit 1; }
@@ -167,7 +167,7 @@ echo "ok: a DropzoneType renders through the dropzone recipe and takes a posted 
 # the main line of a box: none for `placeholder: false`, which needs the recipe's form type extension registered in this
 # app; the kit's default phrase for custom attr and no placeholder, where UX Dropzone alone would show none
 zone() { # zone <input id>: the markup of the Dropzone holding that input, up to the next Dropzone
-    awk -v RS='data-controller="symfony--ux-dropzone--dropzone dropzone-assist"' -v id="id=\"$1\"" 'NR > 1 && index($0, id) { print; found = 1 } END { exit !found }' <<< "$page"
+    awk -v RS='data-controller="symfony--ux-dropzone--dropzone uxor-dropzone-assist"' -v id="id=\"$1\"" 'NR > 1 && index($0, id) { print; found = 1 } END { exit !found }' <<< "$page"
 }
 main_line='<p class="text-sm font-semibold text-heading">'
 quiet="$(zone form_quiet)" || { echo "FAIL: the upload page lacks the placeholder: false field" >&2; exit 1; }
@@ -180,7 +180,7 @@ echo "ok: placeholder: false shows no main line, custom attr without a placehold
 # the editor recipe through the form theme: an EditorType renders the Editor (a textbox named by the label, the hidden
 # textarea under the field's name), and a posted body is stored sanitized
 page="$(fetch /post "$@" -c "$work/cookies")"
-for expected in 'data-controller="editor"' 'role="textbox"' 'aria-labelledby="form_body_label"' 'id="form_body_label"' 'name="form[body]"' 'role="toolbar"'; do
+for expected in 'data-controller="uxor-editor"' 'role="textbox"' 'aria-labelledby="form_body_label"' 'id="form_body_label"' 'name="form[body]"' 'role="toolbar"'; do
     grep -qF -- "$expected" <<< "$page" || { echo "FAIL: the post page lacks $expected" >&2; exit 1; }
 done
 if grep -q ' style="' <<< "$page"; then echo "FAIL: the post page has a style attribute" >&2; exit 1; fi
@@ -197,7 +197,7 @@ echo "ok: an EditorType renders the Editor and stores sanitized HTML (HTTP 200, 
 # textarea under the field's id and name, the Write and Preview tabs), its `preview` action renders the typed Markdown
 # on the server, and a posted body is stored as Markdown and printed without its raw HTML
 page="$(fetch /note "$@" -c "$work/cookies")"
-for expected in 'data-live-name-value="MarkdownEditor"' 'data-controller="markdown-editor"' 'role="tablist"' 'id="form_body"' 'name="form[body]"' 'role="toolbar"'; do
+for expected in 'data-live-name-value="MarkdownEditor"' 'data-controller="uxor-markdown-editor"' 'role="tablist"' 'id="form_body"' 'name="form[body]"' 'role="toolbar"'; do
     grep -qF -- "$expected" <<< "$page" || { echo "FAIL: the note page lacks $expected" >&2; exit 1; }
 done
 if grep -q ' style="' <<< "$page"; then echo "FAIL: the note page has a style attribute" >&2; exit 1; fi

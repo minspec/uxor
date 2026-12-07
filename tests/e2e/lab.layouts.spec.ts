@@ -215,7 +215,7 @@ test('every layout keeps the same toast region: a toast closed on another layout
     // the toast dismisses itself 5 s after it appears, and a slow visit used that up before the check below (WebKit in
     // CI): hovered, it is paused, so the keyboard opens the branch and follows the link while the pointer stays on it.
     // The visit moves the region, so the toast connects again on the blank page and counts down its time left from there
-    await region.locator('[data-controller="toast"]', { hasText: 'Profile saved.' }).hover();
+    await region.locator('[data-controller="uxor-toast"]', { hasText: 'Profile saved.' }).hover();
     const main = page.getByRole('navigation', { name: 'Main' });
     const pages = main.getByRole('treeitem', { name: 'Pages' });
     await pages.press('Enter');
@@ -276,7 +276,7 @@ async function observePageEntrance(page: Page) {
             if (target.matches('main')) {
                 // A property on the element keeps Turbo's cached clone from inheriting an earlier event.
                 ((target as MainWithEntrance).observedEntrance ??= []).push(propertyName);
-            } else if (target.matches('html, body, #sidebar, header[data-controller~="navbar"]')) {
+            } else if (target.matches('html, body, #sidebar, header[data-controller~="uxor-navbar"]')) {
                 document.documentElement.dataset.shellTransition = propertyName;
             }
         });

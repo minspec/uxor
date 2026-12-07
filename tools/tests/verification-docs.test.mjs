@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, posix } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { parseTarEntries } from '../check-kit-archive.mjs';
+import { brokenRelativeMarkdownLinks } from '../lib/markdown.mjs';
 import {
     COMPANION_POLICY,
     companionDocsPolicyProblems,
@@ -36,7 +37,7 @@ test('the test inventory diagnoses a missing cited tool script', (t) => {
     t.after(() => rmSync(scratch, { recursive: true, force: true }));
     const checkout = join(scratch, 'checkout');
     execFileSync('git', ['clone', '--quiet', '--shared', root, checkout]);
-    for (const path of ['tools/test-inventory.mjs', 'docs/TEST-INVENTORY.md']) {
+    for (const path of ['tools/test-inventory.mjs', 'docs/TEST-INVENTORY.md', 'FOR-AGENTS.md']) {
         cpSync(join(root, path), join(checkout, path));
     }
 
@@ -68,7 +69,7 @@ test('the test inventory names a browser spec or a demo PHPUnit class it does no
     t.after(() => rmSync(scratch, { recursive: true, force: true }));
     const checkout = join(scratch, 'checkout');
     execFileSync('git', ['clone', '--quiet', '--shared', root, checkout]);
-    for (const path of ['tools/test-inventory.mjs', 'docs/TEST-INVENTORY.md']) {
+    for (const path of ['tools/test-inventory.mjs', 'docs/TEST-INVENTORY.md', 'FOR-AGENTS.md']) {
         cpSync(join(root, path), join(checkout, path));
     }
     const verify = () => spawnSync(process.execPath, ['tools/test-inventory.mjs'], { cwd: checkout, encoding: 'utf8', timeout: 15_000 });
@@ -350,4 +351,24 @@ test('static companion live-readiness validator catches missing stable Packagist
         }, docsByPath).join('\n'),
         /still references retired xormania\/symfony-dev/,
     );
+});
+
+test('tracked markdown relative links and heading anchors resolve across the repository', () => {
+    const docsByPath = loadTrackedMarkdown(root);
+    const io = {
+        fileExists: (rel) => existsSync(join(root, rel)),
+        readFile: (rel) => readFileSync(join(root, rel), 'utf8'),
+    };
+    assert.deepEqual(brokenRelativeMarkdownLinks(docsByPath, io), []);
+
+    // Mutation cases: broken relative file target and broken heading anchor fail immediately.
+    const emptyIo = { fileExists: () => false, readFile: () => '' };
+    const brokenFile = new Map([['docs/a.md', 'See [missing](missing.md).\n']]);
+    assert.match(brokenRelativeMarkdownLinks(brokenFile, emptyIo).join('\n'), /missing target docs\/missing\.md/);
+
+    const brokenAnchor = new Map([
+        ['docs/a.md', 'See [section](b.md#does-not-exist).\n'],
+        ['docs/b.md', '# Guide\n\n## Real Section\n'],
+    ]);
+    assert.match(brokenRelativeMarkdownLinks(brokenAnchor, emptyIo).join('\n'), /missing anchor #does-not-exist in docs\/b\.md/);
 });

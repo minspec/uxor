@@ -25,7 +25,7 @@ test('repeated Turbo visits leave one controller per picker and one change per p
         await page.getByRole('link', { name: /Go to page/ }).click();
         await turboVisitDone(page);
     }
-    await expect(page.locator('[data-controller~="date-picker"]')).toHaveCount(3);
+    await expect(page.locator('[data-controller~="uxor-date-picker"]')).toHaveCount(3);
     const changes = await countCalendarChanges(page);
     await pick(page, 'Due date', '2026-03-11');
     await expect(page.locator('input[name="due"]')).toHaveValue('2026-03-11');
@@ -57,7 +57,7 @@ test('in a Live form, a pick reaches the server and the end date follows the sta
     await expect(page.getByTestId('end')).toHaveText('2026-03-12');
     await expect(page.getByRole('textbox', { name: 'End' })).toHaveValue('Mar 12, 2026');
     await expect(page.getByRole('textbox', { name: 'Start' })).toHaveValue('Mar 10, 2026');
-    await expect(page.locator('[data-calendar-target="input"]')).toHaveCount(2);
+    await expect(page.locator('[data-uxor-calendar-target="input"]')).toHaveCount(2);
 });
 
 // an open overlay is kept through a Live re-render (6b), and the values follow the server's: the end's earliest day
@@ -107,7 +107,7 @@ test('a date picker open during a Live re-render stays the same open dialog with
     await expect(day(dialog, '2026-03-16')).toHaveAttribute('data-selected-single', 'true');
     await expect(day(dialog, '2026-03-13')).toBeDisabled();
     await expect(day(dialog, '2026-03-14')).toBeEnabled();
-    await expect(page.locator('[data-calendar-target="input"]')).toHaveCount(2);
+    await expect(page.locator('[data-uxor-calendar-target="input"]')).toHaveCount(2);
 
     // the keys and a pick still work: one change, sent to the server
     const changes = await countCalendarChanges(page);

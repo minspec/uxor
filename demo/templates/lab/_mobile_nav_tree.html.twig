@@ -1,18 +1,18 @@
 {#- rendered twice, beside the page and in the drawer: one storageKey, so both trees show the same open branches -#}
 <twig:SideNav label="Lab pages" storageKey="lab-mobile-nav">
     <twig:SideNav:Item href="{{ path('app_lab_mobile_nav', {page: 'one'}) }}">
-        <twig:block name="icon"><twig:ux:icon name="flowbite:home-solid" class="size-5" /></twig:block>
+        <twig:block name="icon"><twig:ux:icon name="lucide:house" class="size-5" /></twig:block>
         Overview
     </twig:SideNav:Item>
     <twig:SideNav:Branch label="Guides">
-        <twig:block name="icon"><twig:ux:icon name="flowbite:file-code-outline" class="size-5" /></twig:block>
+        <twig:block name="icon"><twig:ux:icon name="lucide:file-code" class="size-5" /></twig:block>
         <twig:SideNav:Item href="{{ path('app_lab_mobile_nav', {page: 'two'}) }}">Getting started</twig:SideNav:Item>
         <twig:SideNav:Branch label="Advanced">
             <twig:SideNav:Item href="{{ path('app_lab_mobile_nav', {page: 'three'}) }}">Deep page</twig:SideNav:Item>
         </twig:SideNav:Branch>
     </twig:SideNav:Branch>
     <twig:SideNav:Branch label="Reference">
-        <twig:block name="icon"><twig:ux:icon name="flowbite:list-outline" class="size-5" /></twig:block>
+        <twig:block name="icon"><twig:ux:icon name="lucide:list" class="size-5" /></twig:block>
         <twig:SideNav:Item href="#glossary">Glossary</twig:SideNav:Item>
     </twig:SideNav:Branch>
 </twig:SideNav>

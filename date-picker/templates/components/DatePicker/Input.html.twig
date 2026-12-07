@@ -1,7 +1,7 @@
 {%- set date_picker_input_attrs = {
     type: 'text',
-    'data-date-picker-target': 'input',
-    'data-action': 'input->date-picker#parseInput change->date-picker#commitInput keydown.down->date-picker#open',
+    'data-uxor-date-picker-target': 'input',
+    'data-action': 'input->uxor-date-picker#parseInput change->uxor-date-picker#commitInput keydown.down->uxor-date-picker#open',
     value: inject('datePicker.formatted', ''),
     autocomplete: 'off',
 } -%}

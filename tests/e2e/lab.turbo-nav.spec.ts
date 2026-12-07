@@ -62,7 +62,7 @@ test('the permanent sidebar keeps its scroll, collapsed state and current item a
 test('a flash toast written as a Turbo Stream shows once across Turbo visits', async ({ page }) => {
     await page.goto('/lab/turbo-nav');
     const sameDocument = await markDocument(page);
-    const toasts = page.getByRole('region', { name: 'Notifications' }).locator('[data-controller="toast"]');
+    const toasts = page.getByRole('region', { name: 'Notifications' }).locator('[data-controller="uxor-toast"]');
 
     await page.getByRole('button', { name: 'Save settings' }).click();
     await shown(page, 'Page two');
@@ -114,7 +114,7 @@ test('Back and Forward mark the current item of the page shown in the permanent 
     await forward(page, 'Page two');
     await expect(current(page)).toHaveCount(1);
     await expect(current(page)).toHaveText('Page two');
-    expect(await stimulusControllers(page, 'sidebar')).toEqual({ controllers: 1, elements: 1, distinctElements: 1 });
+    expect(await stimulusControllers(page, 'uxor-sidebar')).toEqual({ controllers: 1, elements: 1, distinctElements: 1 });
 });
 
 // localStorage throws (blocked site data, some private modes): the collapse cannot be saved, and lasts the page

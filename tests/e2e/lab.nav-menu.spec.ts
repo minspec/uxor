@@ -263,7 +263,7 @@ test.describe('on a desktop', () => {
         await expectMenu(menu, { current: ['Getting started'] }); // marked from the URL, not rendered
         await menu.evaluate((root) => root.removeAttribute('data-controller'));
         await expectMenu(menu, { current: [] });
-        await menu.evaluate((root) => root.setAttribute('data-controller', 'nav-menu'));
+        await menu.evaluate((root) => root.setAttribute('data-controller', 'uxor-nav-menu'));
         await expectMenu(menu, { current: ['Getting started'] });
     });
 
@@ -349,7 +349,7 @@ test.describe('on a desktop', () => {
         await page.goForward();
         await shown(page, 'Page four');
         await sameDocument.expectKept();
-        await expect(page.locator('[data-controller~="nav-menu"]')).toHaveCount(3);
+        await expect(page.locator('[data-controller~="uxor-nav-menu"]')).toHaveCount(3);
 
         // a click toggles once: a second controller would close what the first opened
         for (const target of [menu, accountMenu(page)]) {

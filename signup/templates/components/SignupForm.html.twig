@@ -13,7 +13,7 @@
 {#- a link prop keeps a relative, http(s), mailto or tel URL, read as browsers read it (case, leading spaces and C0 controls, tabs and newlines anywhere); any other renders "#" -#}
 {%- set _login_href = (loginHref ~ '')|replace({"\t": '', "\n": '', "\r": ''})|trim("\x00..\x20", 'left') matches '/^(?:(?:https?|mailto|tel):|(?![a-z][a-z0-9+.-]*:))/i' ? loginHref ~ '' : '#' -%}
 {#- the block renders its form through the form-theme recipe, whatever twig.form_themes says -#}
-{%- form_theme form 'form/flowbite_layout.html.twig' -%}
+{%- form_theme form 'form/uxor_layout.html.twig' -%}
 <div {{ attributes.defaults({class: 'w-full'|tailwind_classes}) }}>
     <twig:Card>
         <twig:Card:Header>

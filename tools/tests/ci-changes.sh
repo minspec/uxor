@@ -88,7 +88,7 @@ check 'php static-site runtime-export demo prod-image' tools/kit/KitReader.php
 
 # Read by people and agents: Contrast checks the generated lists, the plans and what the markdown teaches
 check 'contrast'                  .github/pull_request_template.md
-check 'contrast'                  docs/ROADMAP.md CONTRIBUTING.md AGENTS.md docs/NOTES.md .agents/skills/contributing-pr-review/SKILL.md .claude/skills/contributing-pr-review
+check 'contrast'                  CONTRIBUTING.md AGENTS.md docs/NOTES.md .agents/skills/contributing-pr-review/SKILL.md .claude/skills/contributing-pr-review
 check 'contrast'                  CHANGELOG.md
 check 'contrast'                  docs/TESTING.md
 check 'contrast'                  docs/APPLICATION-TESTING.md
@@ -98,7 +98,7 @@ check 'contrast'                  docs/RECIPES.md docs/PROJECT-AGENTS-SNIPPET.md
 check 'contrast'                  docs/GUIDE.md
 check 'prod-image'                LICENSE
 check 'prod-image'                NOTICE
-check 'contrast'                  tools/docs-lint.mjs tools/llms-txt.mjs
+check 'contrast'                  tools/docs-lint.mjs tools/llms-txt.mjs tools/lib/markdown.mjs
 # The standalone publisher exports llms.txt and Contrast checks its source.
 check 'static-site contrast' llms.txt
 check 'contrast'                  tools/test-inventory.mjs
@@ -170,7 +170,7 @@ check "$kit prod-image"              some-new-file.txt
 # README, templates/, assets/, src/ and config/, and a new or deleted top-level directory or a new root file, which the
 # list may have to name. Not a recipe's tests/ or another file the list leaves out, or root files the image never holds.
 check "$kit_contrast prod-image"             alert/templates/components/Alert.html.twig
-check "$kit_contrast prod-image"             alert/assets/controllers/alert_controller.js
+check "$kit_contrast prod-image"             alert/assets/controllers/uxor_alert_controller.js
 check "$kit_contrast prod-image"             oauth/src/UXor/OAuth/OAuthClient.php
 check "$kit_contrast prod-image"             editor/src/UXor/Editor/EditorExtension.php
 check "$kit_contrast prod-image"             oauth/config/uxor_oauth.example.yaml
@@ -259,7 +259,7 @@ check 'php runtime-export demo prod-image' demo/config/packages/twig.yaml
 check 'php runtime-export demo prod-image' demo/config/services.yaml
 # the demo's code, templates and assets are not the image's build inputs on their own
 check 'php runtime-export demo prod-image' demo/src/Kernel.php demo/templates/base.html.twig demo/assets/app.js
-check "$kit_contrast prod-image"             side-nav/assets/controllers/side_nav_controller.js
+check "$kit_contrast prod-image"             side-nav/assets/controllers/uxor_side_nav_controller.js
 # a recipe's README.md: the lint, Kit PHP (demo tests and preview rendering), Static site (RecipeDocsTest, RecipePageTest),
 # Runtime export, Contrast, browser examples and the production image
 check 'lint-kit php static-site runtime-export contrast demo prod-image' side-nav/README.md

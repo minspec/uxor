@@ -20,10 +20,10 @@
 <nav aria-label="{{ label }}"
     {{ attributes.defaults({
         class: 'min-w-0'|tailwind_classes,
-        'data-controller': 'section-nav',
+        'data-controller': 'uxor-section-nav',
     }) }}
 >
-    <ul data-section-nav-target="list" class="{{ style.apply({orientation: orientation})|tailwind_classes }}">
+    <ul data-uxor-section-nav-target="list" class="{{ style.apply({orientation: orientation})|tailwind_classes }}">
         {##- The sections: one `SectionNav:Item` link per page. -#}
         {%- block content %}{% endblock -%}
     </ul>

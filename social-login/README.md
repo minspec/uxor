@@ -71,7 +71,7 @@ The application translates cancellation, rejected callbacks and account conflict
 The content slot renders below the provider choices, after a separator. Give it the actual Symfony password form rather than nesting another authentication card. An empty provider list hides both the provider list and separator, so the same block can present password-only sign-in.
 
 ```twig
-{% form_theme form 'form/flowbite_layout.html.twig' %}
+{% form_theme form 'form/uxor_layout.html.twig' %}
 <twig:SocialLogin :providers="providers">
     {{ form_start(form) }}
         {{ form_row(form._username) }}

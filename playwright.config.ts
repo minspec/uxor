@@ -112,7 +112,7 @@ function browserProjects(browser: keyof typeof desktop) {
 }
 
 /*
- * The release checks (docs/PLAN-test-tiers.md, tier 3; docs/TESTING.md, *Release checks*), Chromium only (CDP, and the
+ * The release checks (tier 3; docs/TESTING.md, *Release checks*), Chromium only (CDP, and the
  * timings' metrics), in three projects that exist only with RELEASE_CHECKS set, so CI and a plain local run never
  * select them. They are chosen by file and project, never by a tag: a tag starts with an at-sign, and that text, copied
  * into a commit message or a pull request, reads as a GitHub account reference.

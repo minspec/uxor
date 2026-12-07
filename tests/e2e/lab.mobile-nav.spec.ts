@@ -232,7 +232,7 @@ test.describe('on a phone', () => {
         await page.goForward();
         await shown(page, 'Page one');
         await sameDocument.expectKept();
-        await expect(page.locator('[data-controller~="mobile-nav"]')).toHaveCount(1);
+        await expect(page.locator('[data-controller~="uxor-mobile-nav"]')).toHaveCount(1);
         await expect(page.locator('dialog')).toHaveCount(1);
 
         // one opening focuses twice: the button, then the current page; a second controller would do it again

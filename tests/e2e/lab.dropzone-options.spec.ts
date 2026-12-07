@@ -158,7 +158,7 @@ test('a templated zone in a POST form keeps its file and its template preview af
     await expect(page.getByRole('button', { name: 'Remove kept.png' })).toBeVisible();
     expect(await fileNames(page.locator('#templated-post'))).toEqual(['kept.png']);
     // one controller per zone: five on the page, one in the streamed region
-    await expect(page.locator('[data-controller~="dropzone-assist"]')).toHaveCount(6);
+    await expect(page.locator('[data-controller~="uxor-dropzone-assist"]')).toHaveCount(6);
 
     for (const action of ['replace', 'update'] as const) {
         await page.locator('#streamed-templated').setInputFiles(png('streamed.png'));
@@ -167,7 +167,7 @@ test('a templated zone in a POST form keeps its file and its template preview af
         await expect(page.getByTestId('streamed-templated-item')).toHaveCount(0);
         await expect(zoneOf(page, 'streamed-templated').locator('[data-symfony--ux-dropzone--dropzone-target="placeholder"]')).toBeVisible();
         expect(await fileNames(page.locator('#streamed-templated'))).toEqual([]);
-        await expect(page.locator('[data-controller~="dropzone-assist"]')).toHaveCount(6);
+        await expect(page.locator('[data-controller~="uxor-dropzone-assist"]')).toHaveCount(6);
     }
 
     const events = await countEvents(page, ['dropzone:change']);
@@ -205,7 +205,7 @@ test('a templated zone for one file outside a form, after Back: no template item
     await expect(page.getByTestId('templated-item')).toHaveCount(1);
     const copyKeeps = await page.locator('#templated').evaluate((element: HTMLInputElement) => ((element.cloneNode(true) as HTMLInputElement).files?.length ?? 0) > 0);
     test.info().annotations.push({ type: 'copy of a file input', description: copyKeeps ? 'keeps its file' : 'loses its file' });
-    const clears = await countEvents(page, ['dropzone:clear'], '[data-controller~="dropzone-assist"]:has(#templated)');
+    const clears = await countEvents(page, ['dropzone:clear'], '[data-controller~="uxor-dropzone-assist"]:has(#templated)');
 
     await visit(page, 'Go to page two', 'Page two');
     await back(page, 'Page one');
@@ -229,7 +229,7 @@ test('a templated zone for several files, after Back: one template item per file
     const held = await fileNames(page.locator('#templated-list'));
     await expect(page.getByTestId('templated-list-item')).toHaveCount(held.length);
     await expect(page.getByTestId('templated-list-item').locator('[data-dropzone-slot="filename"]')).toHaveText(held);
-    await expect(page.locator('[data-controller~="dropzone-assist"]:has(#templated-list)')).toHaveCount(1);
+    await expect(page.locator('[data-controller~="uxor-dropzone-assist"]:has(#templated-list)')).toHaveCount(1);
 });
 
 test('a DropzoneType through the form theme\'s dropzone_preview_item: the item shows the file, Remove by name empties it, and the form posts the file (303)', async ({ page }) => {

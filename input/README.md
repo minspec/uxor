@@ -110,7 +110,7 @@ For this example, install the [button](../button/README.md) recipe and run `comp
 <div class="relative inline-flex">
     <twig:Input type="text" id="text" placeholder="Search..." class="rounded-e-none" />
     <twig:Button type="button" size="sm" class="rounded-s-0">
-        <twig:ux:icon name="flowbite:search-outline" class="size-4 me-1" aria-hidden="true" />
+        <twig:ux:icon name="lucide:search" class="size-4 me-1" aria-hidden="true" />
         Search
     </twig:Button>
 </div>

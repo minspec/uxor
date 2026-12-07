@@ -220,7 +220,7 @@ jobs:
     #   built-ins only, no install, a few seconds; no browser job runs them again), the repository security policy (the
     #   workflows, executable sinks, tracked paths and ownership controls), and what any path can break whichever lanes
     #   the change runs: the test inventory's names, the archive's payload, and the name check, which reads every file.
-    # - Contrast, when tools/ci-changes.sh selects it: the theme's contrast, kit.css, llms.txt, what the markdown
+    # - Contrast, when tools/ci-changes.sh selects it: the theme's contrast, llms.txt, what the markdown
     #   teaches, the icons, the README examples, the READMEs' versions and the README pairing (which reads the branch's
     #   commits since the Changes job's base).
     # - Workflows, when selected: every workflow's syntax, expressions, job graph, action inputs and the shell of its run
@@ -394,25 +394,19 @@ jobs:
               run: node tools/contrast/check.mjs
 
 
-            - name: The theme recipe ships kit.css unchanged
-              id: contrast-theme-css
-              if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
-              run: cmp kit.css theme/assets/styles/uxor.css
-
-
             - name: llms.txt matches docs/RECIPES.md's recipe tables
               id: contrast-llms
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
               run: node tools/llms-txt.mjs --check
 
 
-            - name: The markdown teaches no Flowbite JS, palette color, inline handler or style
+            - name: The markdown teaches no palette color, inline handler or style
               id: contrast-docs-lint
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
               run: node tools/docs-lint.mjs
 
 
-            - name: Icons are flowbite names written in full, in the recipes' templates and the markdown
+            - name: Icons are lucide names written in full, in the recipes' templates and the markdown
               id: contrast-icons
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
               run: node tools/icon-lint.mjs

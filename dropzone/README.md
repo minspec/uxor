@@ -48,7 +48,7 @@ app that registers its services otherwise adds it with the `form.type_extension`
 
 ## Usage
 
-`Dropzone` renders UX Dropzone's markup with its controller, and the kit's `dropzone-assist` controller next to it.
+`Dropzone` renders UX Dropzone's markup with its controller, and the kit's `uxor-dropzone-assist` controller next to it.
 `class` goes to the box's wrapper; every other attribute goes to the `<input type="file">`: `id`, `name`, `accept`,
 `required`, `disabled`, `form`, `capture`, `aria-*`, `data-*`. A `data-controller` you pass joins UX Dropzone's on the
 wrapper, where its events are dispatched; your `data-action` and your controller's values, classes, outlets and params
@@ -89,7 +89,7 @@ go there with it, and its target (`data-<controller>-target`) stays on the input
             <img class="size-10 rounded-sm object-cover" alt="" data-dropzone-slot="image">
             <span class="min-w-0 flex-1 text-sm text-heading" data-dropzone-slot="filename"></span>
             <button type="button" class="rounded-base p-1 text-body hover:text-heading" data-dropzone-slot="remove">
-                <twig:ux:icon name="flowbite:close-outline" class="size-5" aria-hidden="true" />
+                <twig:ux:icon name="lucide:x" class="size-5" aria-hidden="true" />
             </button>
         </li>
     </twig:block>
@@ -137,12 +137,12 @@ own `dropzone_preview_item_template` block (a whole `<template>`, as its documen
 theme: rename yours to `dropzone_preview_item` and keep only what is inside its `<template>`.
 
 ```twig
-{# templates/form/theme.html.twig, after form/flowbite_layout.html.twig in twig.form_themes #}
+{# templates/form/theme.html.twig, after form/uxor_layout.html.twig in twig.form_themes #}
 {% block dropzone_preview_item %}
     <li class="flex items-center gap-3">
         <span class="min-w-0 flex-1 text-sm text-heading" data-dropzone-slot="filename"></span>
         <button type="button" class="rounded-base p-1 text-body" data-dropzone-slot="remove">
-            <twig:ux:icon name="flowbite:close-outline" class="size-5" aria-hidden="true" />
+            <twig:ux:icon name="lucide:x" class="size-5" aria-hidden="true" />
         </button>
     </li>
 {% endblock %}
@@ -351,7 +351,7 @@ promoted to history, are answered by the `turbo` recipe's module (`assets/lib/ux
 <div class="w-full max-w-md">
     <twig:FormField for="dropzone-custom" label="Invoice">
         <twig:Dropzone id="dropzone-custom" name="invoice" accept="application/pdf" hint="PDF only">
-            <twig:ux:icon name="flowbite:paper-clip-outline" class="size-8 text-body" aria-hidden="true" />
+            <twig:ux:icon name="lucide:paperclip" class="size-8 text-body" aria-hidden="true" />
             <p class="text-sm text-body"><span class="font-semibold text-heading">Click to upload</span> or drag and drop</p>
         </twig:Dropzone>
     </twig:FormField>

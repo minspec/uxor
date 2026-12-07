@@ -30,7 +30,7 @@ test('the series take the chart roles and follow the theme; the swatches match',
     // the same chart, redrawn
     expect((await chartState(page, 'chart-revenue'))!.id).toBe(light!.id);
 
-    await expect(page.locator('#chart-revenue [data-chart-target="swatch"]').first()).toHaveClass(/\bbg-chart-1\b/);
+    await expect(page.locator('#chart-revenue [data-uxor-chart-target="swatch"]').first()).toHaveClass(/\bbg-chart-1\b/);
 });
 
 test('a role the data gives as var(--color-…) resolves in each theme; the description describes the canvas', async ({ page }) => {
@@ -39,7 +39,7 @@ test('a role the data gives as var(--color-…) resolves in each theme; the desc
     await expect.poll(async () => (await chartState(page, 'chart-signups'))?.colors).toEqual([await roleColor(page, 'fg-success')]);
     await toggleDark(page);
     await expect.poll(async () => (await chartState(page, 'chart-signups'))?.colors).toEqual([await roleColor(page, 'fg-success')]);
-    const swatch = page.locator('#chart-signups [data-chart-target="swatch"]');
+    const swatch = page.locator('#chart-signups [data-uxor-chart-target="swatch"]');
     await expect(swatch).toHaveCSS('background-color', await roleColor(page, 'fg-success'));
 });
 

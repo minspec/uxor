@@ -19,13 +19,12 @@ Tailwind CSS v4 and UXor's semantic theme stylesheet (`uxor.css`). Each one is a
 the application, which owns and may customize them. The standalone Composer package `xormania/uxor` is an optional
 companion that bundles these references, Mate tools and static wiring diagnostics; it installs no recipes.
 
-The official Symfony UX `flowbite-4` kit was an initial reference only. Use UXor's documentation and the project's
-installed code for UXor behavior; there is no requirement to match that reference kit's names, markup or tests.
-Toolkit installation support and the icon set describe current integrations that can evolve with
-UXor's requirements and compatibility commitments.
+Use UXor's documentation and the project's installed code as the source of truth for UXor behavior. Toolkit
+installation support and the icon set (`lucide`) describe current integrations that can evolve with UXor's
+requirements and compatibility commitments.
 
-- Every behavior is a Stimulus controller, so components keep working through Turbo visits, Turbo Frames and
-  Streams, and Live Component re-renders. There is no Flowbite JavaScript.
+- Every interactive behavior is a `uxor-*` Stimulus controller, so components keep working through Turbo visits,
+  Turbo Frames and Streams, and Live Component re-renders.
 - Colors come from the theme's color roles, which switch with light and dark and pass contrast checks.
 - The components print no inline script, style or event handler: they work under a strict Content Security Policy.
 - Each recipe's README describes its props, examples, forms, Live Components and Turbo Frames. Read the relevant
@@ -161,8 +160,8 @@ Every recipe, as [`docs/RECIPES.md`](docs/RECIPES.md) lists it:
 | [`form-field`](form-field/README.md) | A labelled form control with its help text and error message, wired by id (used by the form theme). |
 | [`autocomplete`](autocomplete/README.md) | Searchable selects with Symfony UX Autocomplete (Tom Select), styled with the theme: one choice, several, values typed by the user, options searched on the server. Works through the form theme (`'autocomplete' => true`) and as an `Autocomplete` component outside forms. |
 | [`dropzone`](dropzone/README.md) | File uploads with Symfony UX Dropzone, styled with the theme: drag and drop or browse, a preview of the picked image, several files that add up across picks, keyboard focus kept after a pick or a removal; a `DropzoneType` renders as one through the form theme. |
-| [`editor`](editor/README.md) | A rich text editor (Tiptap) that stores restricted HTML: paragraphs, bold, italic, strike, code, headings, lists, quotes, links; a keyboard-friendly toolbar, a link dialog, a counter. `EditorType` sanitizes every submit (symfony/html-sanitizer), and `flowbite_editor_html` prints stored HTML. |
-| [`markdown-editor`](markdown-editor/README.md) | A Markdown field: a native textarea with a small toolbar, and a Preview tab rendered on the server (a Live Component) exactly as the stored Markdown will print; raw HTML, images and unsafe links never reach the page. `MarkdownType` limits the source, and `flowbite_markdown_html` prints it. |
+| [`editor`](editor/README.md) | A rich text editor (Tiptap) that stores restricted HTML: paragraphs, bold, italic, strike, code, headings, lists, quotes, links; a keyboard-friendly toolbar, a link dialog, a counter. `EditorType` sanitizes every submit (symfony/html-sanitizer), and `uxor_editor_html` prints stored HTML. |
+| [`markdown-editor`](markdown-editor/README.md) | A Markdown field: a native textarea with a small toolbar, and a Preview tab rendered on the server (a Live Component) exactly as the stored Markdown will print; raw HTML, images and unsafe links never reach the page. `MarkdownType` limits the source, and `uxor_markdown_html` prints it. |
 
 **Authentication**
 
@@ -207,18 +206,17 @@ Where two recipes are close:
 
 ## Working well
 
-- **Install a recipe, never write raw Flowbite HTML** for something the kit has. Never `import 'flowbite'` or call
-  `initFlowbite()`.
+- **Install a recipe rather than hand-coding component markup** for something the kit already provides.
 - **Colors through the theme's roles only** (`bg-brand`, `text-heading`, `text-body`, `border-default`…), never
   palette colors such as `bg-blue-700` or `text-white`, and no `dark:` color overrides. Text on a solid fill uses that
   fill's on-fill role: `text-fg-on-brand` on `bg-brand`, and `fg-on-success`, `fg-on-danger`, `fg-on-warning`,
   `fg-on-dark` on theirs.
-- **Icons from UX Icons' `flowbite` set**, each name written in full (`flowbite:check-circle-outline`), then
+- **Icons from UX Icons' `lucide` set**, each name written in full (`lucide:circle-check`), then
   `php bin/console ux:icons:lock` and commit `assets/icons/`.
 - **Form controllers answer 303 or 422**: redirect with `Response::HTTP_SEE_OTHER` on success, render the invalid
   form (422) on errors. Turbo Drive rejects a 200 after a submit.
 - **Opt form fields in, with no template code**: `'autocomplete' => true` on a choice field;
-  `'widget' => 'single_text', 'block_prefix' => 'flowbite_date_picker'` on a `DateType`.
+  `'widget' => 'single_text', 'block_prefix' => 'uxor_date_picker'` on a `DateType`.
 - **No colors in chart data**: the theme's chart roles apply; for a color of your own, write a role as
   `'var(--color-…)'`.
 - **Stable ids in re-rendered markup**: inside a Live Component or a Turbo Frame, give `Tooltip`, `Popover`,
@@ -226,7 +224,7 @@ Where two recipes are close:
 - **Toasts go through Turbo Streams**: render `<twig:Toast:Stream>` in the page or in a Stream response, never
   inside the permanent toast region.
 - **Back shows a GET form as the URL says, a POST form as the user left it**: the layouts' `<body>` carries
-  `data-controller="form-reset"`; keep it in a layout of your own. Use GET for filters and searches, POST for edits.
+  `data-controller="uxor-form-reset"`; keep it in a layout of your own. Use GET for filters and searches, POST for edits.
 - **One owner per region**: a Live Component or a Turbo Frame or Stream, not both.
 - **Props and attributes are trusted input**: give `as` and attribute names values the code chose, never request or
   user data unchecked. The kit's declared link props keep relative, http(s), mailto and tel URLs, and

@@ -2,7 +2,7 @@ import type { CDPSession, Page, Request } from '@playwright/test';
 import { expect, test, trackListeners } from './fixtures';
 
 /*
- * Tier 2 of docs/PLAN-test-tiers.md: what one key interaction costs, counted. Counts give the same numbers on every
+ * Tier 2 (docs/TESTING.md, *Basic performance*): what one key interaction costs, counted. Counts give the same numbers on every
  * run of the same build, so they gate like any other assertion; timings do not, and are reported elsewhere
  * (docs/TESTING.md, *Interaction counts*).
  *

@@ -100,7 +100,7 @@
 {#- a known Sunday: the weekday headers follow from `weekStartsOn` alone -#}
 {%- set _weekdayReference = '2024-01-07' -%}
 {%- macro hidden_input(name, value, modelPath, inputAttr, role) -%}
-    <input type="hidden"{% if name %} name="{{ name }}"{% endif %} value="{{ value }}" data-calendar-target="input"{% if role %} data-role="{{ role }}"{% endif %}{% if modelPath %} data-model="on(change)|{{ modelPath }}"{% endif %}
+    <input type="hidden"{% if name %} name="{{ name }}"{% endif %} value="{{ value }}" data-uxor-calendar-target="input"{% if role %} data-role="{{ role }}"{% endif %}{% if modelPath %} data-model="on(change)|{{ modelPath }}"{% endif %}
         {%- for _key, _value in inputAttr %} {{ _key }}{% if _value is not same as(true) %}="{{ _value }}"{% endif %}{% endfor %} />
 {%- endmacro -%}
 <div
@@ -108,36 +108,36 @@
     aria-label="{{ label }}"
     data-slot="calendar"
     data-mode="{{ mode }}"
-    data-calendar-mode-value="{{ mode }}"
-    data-calendar-locale-value="{{ _locale }}"
-    data-calendar-name-value="{{ name }}"
-    data-calendar-month-value="{{ _month }}"
-    data-calendar-selected-value="{{ _selected|json_encode }}"
-    data-calendar-disabled-value="{{ _disabled|json_encode }}"
-    data-calendar-modifiers-value="{{ _modifiers is empty ? '{}' : _modifiers|json_encode }}"
-    data-calendar-today-value="{{ _today }}"
-    data-calendar-min-date-value="{{ _minDate }}"
-    data-calendar-max-date-value="{{ _maxDate }}"
-    data-calendar-start-month-value="{{ _startMonth }}"
-    data-calendar-end-month-value="{{ _endMonth }}"
-    data-calendar-week-starts-on-value="{{ weekStartsOn }}"
-    data-calendar-number-of-months-value="{{ numberOfMonths }}"
-    data-calendar-show-outside-days-value="{{ showOutsideDays ? 'true' : 'false' }}"
-    data-calendar-show-week-number-value="{{ showWeekNumber ? 'true' : 'false' }}"
-    data-calendar-fixed-weeks-value="{{ fixedWeeks ? 'true' : 'false' }}"
+    data-uxor-calendar-mode-value="{{ mode }}"
+    data-uxor-calendar-locale-value="{{ _locale }}"
+    data-uxor-calendar-name-value="{{ name }}"
+    data-uxor-calendar-month-value="{{ _month }}"
+    data-uxor-calendar-selected-value="{{ _selected|json_encode }}"
+    data-uxor-calendar-disabled-value="{{ _disabled|json_encode }}"
+    data-uxor-calendar-modifiers-value="{{ _modifiers is empty ? '{}' : _modifiers|json_encode }}"
+    data-uxor-calendar-today-value="{{ _today }}"
+    data-uxor-calendar-min-date-value="{{ _minDate }}"
+    data-uxor-calendar-max-date-value="{{ _maxDate }}"
+    data-uxor-calendar-start-month-value="{{ _startMonth }}"
+    data-uxor-calendar-end-month-value="{{ _endMonth }}"
+    data-uxor-calendar-week-starts-on-value="{{ weekStartsOn }}"
+    data-uxor-calendar-number-of-months-value="{{ numberOfMonths }}"
+    data-uxor-calendar-show-outside-days-value="{{ showOutsideDays ? 'true' : 'false' }}"
+    data-uxor-calendar-show-week-number-value="{{ showWeekNumber ? 'true' : 'false' }}"
+    data-uxor-calendar-fixed-weeks-value="{{ fixedWeeks ? 'true' : 'false' }}"
     {{ attributes.defaults({
         class: 'group/calendar w-fit p-3 text-sm text-body [--cell-size:--spacing(9)]'|tailwind_classes,
-        'data-controller': 'calendar',
-        'data-action': 'keydown->calendar#handleKeydown focusin->calendar#trackFocus focusout->calendar#trackFocus pointerover->calendar#previewRange pointerleave->calendar#clearPreview',
+        'data-controller': 'uxor-calendar',
+        'data-action': 'keydown->uxor-calendar#handleKeydown focusin->uxor-calendar#trackFocus focusout->uxor-calendar#trackFocus pointerover->uxor-calendar#previewRange pointerleave->uxor-calendar#clearPreview',
     }) }}
 >
     <div data-slot="calendar-months" class="relative flex flex-col gap-4 md:flex-row">
         <nav data-slot="calendar-nav" class="absolute inset-x-0 top-0 flex w-full items-center justify-between gap-1">
-            <button type="button" data-calendar-target="previous" data-action="click->calendar#previousMonth" aria-label="{{ previousLabel }}" aria-disabled="{{ _month > _startMonth ? 'false' : 'true' }}" class="{{ _navClass }}">
-                <twig:ux:icon name="flowbite:chevron-left-outline" class="size-4 rtl:rotate-180" aria-hidden="true" />
+            <button type="button" data-uxor-calendar-target="previous" data-action="click->uxor-calendar#previousMonth" aria-label="{{ previousLabel }}" aria-disabled="{{ _month > _startMonth ? 'false' : 'true' }}" class="{{ _navClass }}">
+                <twig:ux:icon name="lucide:chevron-left" class="size-4 rtl:rotate-180" aria-hidden="true" />
             </button>
-            <button type="button" data-calendar-target="next" data-action="click->calendar#nextMonth" aria-label="{{ nextLabel }}" aria-disabled="{{ _lastMonth < _endMonth ? 'false' : 'true' }}" class="{{ _navClass }}">
-                <twig:ux:icon name="flowbite:chevron-right-outline" class="size-4 rtl:rotate-180" aria-hidden="true" />
+            <button type="button" data-uxor-calendar-target="next" data-action="click->uxor-calendar#nextMonth" aria-label="{{ nextLabel }}" aria-disabled="{{ _lastMonth < _endMonth ? 'false' : 'true' }}" class="{{ _navClass }}">
+                <twig:ux:icon name="lucide:chevron-right" class="size-4 rtl:rotate-180" aria-hidden="true" />
             </button>
         </nav>
 
@@ -145,30 +145,30 @@
             {%- set _current = _month|date_modify('+' ~ monthOffset ~ ' months')|date('Y-m-01') -%}
             {%- set _lead = (_current|date('w') - weekStartsOn + 7) % 7 -%}
             {%- set _gridStart = _current|date_modify('-' ~ _lead ~ ' days')|date('Y-m-d') -%}
-            <div data-slot="calendar-month" data-calendar-target="month" data-month="{{ _current }}" class="flex w-full flex-col gap-3">
+            <div data-slot="calendar-month" data-uxor-calendar-target="month" data-month="{{ _current }}" class="flex w-full flex-col gap-3">
                 <div data-slot="calendar-month-caption" class="flex h-(--cell-size) w-full items-center justify-center px-(--cell-size)">
                     {%- if 'dropdown' == captionLayout -%}
                         <div data-slot="calendar-dropdowns" class="flex h-(--cell-size) w-full items-center justify-center gap-1.5 font-medium text-heading">
                             <span data-slot="calendar-dropdown-root" class="{{ _dropdownClass }}">
-                                <select aria-label="Month" data-action="change->calendar#goToMonth" data-calendar-index-param="{{ monthOffset }}" class="absolute inset-0 size-full cursor-pointer bg-neutral-primary-medium text-heading opacity-0">
+                                <select aria-label="Month" data-action="change->uxor-calendar#goToMonth" data-uxor-calendar-index-param="{{ monthOffset }}" class="absolute inset-0 size-full cursor-pointer bg-neutral-primary-medium text-heading opacity-0">
                                     {%- for monthNumber in 1..12 -%}
                                         <option value="{{ monthNumber }}"{% if monthNumber == _current|date('n') %} selected{% endif %}>{{ ('2024-' ~ '%02d'|format(monthNumber) ~ '-01')|format_date(pattern: 'LLL', locale: _locale) }}</option>
                                     {%- endfor -%}
                                 </select>
                                 <span data-slot="calendar-caption-label" class="flex h-7 items-center gap-1 ps-2 pe-1.5 select-none">
                                     {{- _current|format_date(pattern: 'LLL', locale: _locale) -}}
-                                    <twig:ux:icon name="flowbite:chevron-down-outline" class="size-3.5 text-body" aria-hidden="true" />
+                                    <twig:ux:icon name="lucide:chevron-down" class="size-3.5 text-body" aria-hidden="true" />
                                 </span>
                             </span>
                             <span data-slot="calendar-dropdown-root" class="{{ _dropdownClass }}">
-                                <select aria-label="Year" data-action="change->calendar#goToMonth" data-calendar-index-param="{{ monthOffset }}" class="absolute inset-0 size-full cursor-pointer bg-neutral-primary-medium text-heading opacity-0">
+                                <select aria-label="Year" data-action="change->uxor-calendar#goToMonth" data-uxor-calendar-index-param="{{ monthOffset }}" class="absolute inset-0 size-full cursor-pointer bg-neutral-primary-medium text-heading opacity-0">
                                     {%- for year in _startMonth|date('Y')..(_endMonth|date('Y')) -%}
                                         <option value="{{ year }}"{% if year == _current|date('Y') %} selected{% endif %}>{{ year }}</option>
                                     {%- endfor -%}
                                 </select>
                                 <span data-slot="calendar-caption-label" class="flex h-7 items-center gap-1 ps-2 pe-1.5 select-none">
                                     {{- _current|format_date(pattern: 'y', locale: _locale) -}}
-                                    <twig:ux:icon name="flowbite:chevron-down-outline" class="size-3.5 text-body" aria-hidden="true" />
+                                    <twig:ux:icon name="lucide:chevron-down" class="size-3.5 text-body" aria-hidden="true" />
                                 </span>
                             </span>
                         </div>
@@ -228,8 +228,8 @@
                                     >
                                         <button
                                             type="button"
-                                            data-action="click->calendar#selectDate"
-                                            data-calendar-date-param="{{ _date }}"
+                                            data-action="click->uxor-calendar#selectDate"
+                                            data-uxor-calendar-date-param="{{ _date }}"
                                             data-day="{{ _date }}"
                                             data-selected-single="{{ 'range' != mode and _isSelected ? 'true' : 'false' }}"
                                             data-range-start="{{ _isRangeStart ? 'true' : 'false' }}"
@@ -261,12 +261,12 @@
                 {%- for _date in _selected -%}
                     {{- _self.hidden_input(name ? name ~ '[]' : null, _date, null, _inputAttr, null) -}}
                 {%- endfor -%}
-                <template data-calendar-target="inputPrototype">{{ _self.hidden_input(name ? name ~ '[]' : null, '', null, _inputAttr, null) }}</template>
+                <template data-uxor-calendar-target="inputPrototype">{{ _self.hidden_input(name ? name ~ '[]' : null, '', null, _inputAttr, null) }}</template>
             {%- else -%}
                 {{- _self.hidden_input(name, _selected|first, _modelPath, _inputAttr, null) -}}
             {%- endif -%}
         </div>
     {%- endif -%}
-    {##- Content below the month grids, such as preset buttons: a button with `data-action="click->calendar#selectDate"` and `data-calendar-date-param="<Y-m-d>"` selects that date. -#}
+    {##- Content below the month grids, such as preset buttons: a button with `data-action="click->uxor-calendar#selectDate"` and `data-uxor-calendar-date-param="<Y-m-d>"` selects that date. -#}
     {%- block content %}{% endblock -%}
 </div>

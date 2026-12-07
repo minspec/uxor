@@ -28,7 +28,7 @@
         "reason": "The value is the output of this component's rendered Twig content block."
     },
     {
-        "path": "editor/assets/controllers/editor_controller.js",
+        "path": "editor/assets/controllers/uxor_editor_controller.js",
         "rule": "dom-html-write",
         "contains": "preview.innerHTML = this.#editor.isEmpty ? '' : this.#editor.getHTML()",
         "count": 1,
@@ -42,7 +42,7 @@
         "reason": "The separator is a constant HTML fragment declared in the same template."
     },
     {
-        "path": "form-theme/templates/form/flowbite_layout.html.twig",
+        "path": "form-theme/templates/form/uxor_layout.html.twig",
         "rule": "twig-raw",
         "contains": "separator|raw",
         "count": 1,

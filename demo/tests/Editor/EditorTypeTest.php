@@ -86,7 +86,7 @@ final class EditorTypeTest extends WebTestCase
 
         self::assertFalse($form->isValid());
         self::assertNull($form->getData());
-        // nothing is cut or sanitized away: the widget prints it through flowbite_editor_html
+        // nothing is cut or sanitized away: the widget prints it through uxor_editor_html
         self::assertSame($html, $form->getViewData());
         self::assertSame($html, $form->createView()->vars['value']);
     }

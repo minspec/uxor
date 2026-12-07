@@ -8,7 +8,7 @@ import { back, recordFirstFrames, reloadFrames, shown, stepFromCode, visit } fro
  * turbo:before-cache, a DOM move and a popover rendered open.
  */
 
-// the listeners an open popover adds to the document and the window, and closing it removes (popover_controller.js)
+// the listeners an open popover adds to the document and the window, and closing it removes (uxor_popover_controller.js)
 const OPEN = { 'document click capture': 1, 'window scroll capture': 1, 'window resize': 1 };
 let listeners: () => Promise<Record<string, number>>;
 test.beforeEach(async ({ page }) => {
@@ -35,8 +35,8 @@ test('repeated Turbo visits leave one controller per popover and no document or 
         await page.getByRole('link', { name: /Go to page/ }).click();
         await turboVisitDone(page);
     }
-    await expect(page.locator('[data-controller~="popover"]')).toHaveCount(6);
-    expect(await stimulusControllers(page, 'popover')).toEqual({ controllers: 6, elements: 6, distinctElements: 6 });
+    await expect(page.locator('[data-controller~="uxor-popover"]')).toHaveCount(6);
+    expect(await stimulusControllers(page, 'uxor-popover')).toEqual({ controllers: 6, elements: 6, distinctElements: 6 });
     expect(await listenersSince(baseline)).toEqual({});
 
     // one toggle per click: a second controller would open and close it again
@@ -51,7 +51,7 @@ test('inside a Turbo Frame reloaded three times, the popover works', async ({ pa
     await reloadFrames(page, { before: () => page.getByRole('button', { name: 'Framed' }).click() });
     await page.getByRole('button', { name: 'Framed' }).click();
     await expect(page.getByLabel('Note')).toBeFocused();
-    await expect(page.locator('[data-controller~="popover"]')).toHaveCount(6);
+    await expect(page.locator('[data-controller~="uxor-popover"]')).toHaveCount(6);
 });
 
 test('a popover whose link steps a frame promoted to history stays open with the focus, and Back shows it closed', async ({ page }) => {
@@ -80,7 +80,7 @@ test('a popover whose link steps a frame promoted to history stays open with the
     await expect(dialog).toBeVisible();
     await page.getByRole('heading', { level: 1 }).click();
     await expect(dialog).toBeHidden();
-    await expect(page.locator('[data-controller~="popover"]')).toHaveCount(6);
+    await expect(page.locator('[data-controller~="uxor-popover"]')).toHaveCount(6);
 });
 
 test('turbo:before-cache closes an open popover before a Turbo visit copies the page, and not when a frame visit is promoted to history', async ({ page }) => {
@@ -91,11 +91,11 @@ test('turbo:before-cache closes an open popover before a Turbo visit copies the 
         w.__copies = [];
         w.__afterBeforeCache = [];
         document.addEventListener('turbo:before-render', (event: any) =>
-            w.__copies.push(event.detail.newBody.querySelector('#plain-trigger')?.closest('[data-controller~="popover"]')?.dataset.popoverOpenValue),
+            w.__copies.push(event.detail.newBody.querySelector('#plain-trigger')?.closest('[data-controller~="uxor-popover"]')?.dataset.uxorPopoverOpenValue),
         );
         // after every listener of the event, the popover's included
         document.addEventListener('turbo:before-cache', () =>
-            queueMicrotask(() => w.__afterBeforeCache.push(document.querySelector('#plain-trigger')!.closest<HTMLElement>('[data-controller~="popover"]')!.dataset.popoverOpenValue)),
+            queueMicrotask(() => w.__afterBeforeCache.push(document.querySelector('#plain-trigger')!.closest<HTMLElement>('[data-controller~="uxor-popover"]')!.dataset.uxorPopoverOpenValue)),
         );
     });
     const dialog = page.getByRole('dialog', { name: 'Details' });
@@ -125,12 +125,12 @@ test('a popover opened by the user and moved in the DOM stays open, with one con
 
     // detached and inserted again, as a DOM move or a morph does: the same controller reconnects
     await trigger.evaluate((element) => {
-        const popover = element.closest('[data-controller~="popover"]')!;
+        const popover = element.closest('[data-controller~="uxor-popover"]')!;
         popover.parentElement!.append(popover);
     });
     await expect(dialog).toBeVisible();
     await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-    expect(await stimulusControllers(page, 'popover')).toEqual({ controllers: 6, elements: 6, distinctElements: 6 });
+    expect(await stimulusControllers(page, 'uxor-popover')).toEqual({ controllers: 6, elements: 6, distinctElements: 6 });
     expect(await listenersSince(baseline)).toEqual(OPEN);
     await trigger.click();
     await expect(dialog).toBeHidden();

@@ -18,7 +18,7 @@
             <twig:Sidebar:Group label="Pages">
                 {% for name in ['one', 'two'] %}
                     <twig:Sidebar:Item href="{{ path('app_lab_turbo_nav', {page: name}) }}">
-                        <twig:block name="icon"><twig:ux:icon name="flowbite:home-solid" class="size-5" /></twig:block>
+                        <twig:block name="icon"><twig:ux:icon name="lucide:house" class="size-5" /></twig:block>
                         Page {{ name }}
                     </twig:Sidebar:Item>
                 {% endfor %}
@@ -26,7 +26,7 @@
             <twig:Sidebar:Group label="Scenarios">
                 {% for name in scenarios %}
                     <twig:Sidebar:Item href="{{ path('app_lab_' ~ name|replace({'-': '_'})) }}">
-                        <twig:block name="icon"><twig:ux:icon name="flowbite:chart-pie-outline" class="size-5" /></twig:block>
+                        <twig:block name="icon"><twig:ux:icon name="lucide:chart-pie" class="size-5" /></twig:block>
                         {{ name }}
                     </twig:Sidebar:Item>
                 {% endfor %}
@@ -42,7 +42,7 @@
             <h2 class="text-lg font-semibold" data-testid="page">Page {{ page }}</h2>
             {# Its controller shows the picture: after a Turbo visit, the picture has often loaded before it connects. #}
             <twig:Avatar class="mt-2">
-                <twig:Avatar:Image src="https://flowbite.com/docs/images/people/profile-picture-5.jpg" alt="Lab user" />
+                <twig:Avatar:Image src="https://example.com/images/people/profile-picture-5.jpg" alt="Lab user" />
                 <twig:Avatar:Fallback>LU</twig:Avatar:Fallback>
             </twig:Avatar>
             <a href="{{ path('app_lab_turbo_nav', {page: page == 'one' ? 'two' : 'one'}) }}" class="mt-2 inline-block text-fg-brand hover:underline">Go to page {{ page == 'one' ? 'two' : 'one' }}</a>

@@ -41,11 +41,11 @@ const transitions: { name: string; id: string; target: (page: Page) => Locator; 
     { name: 'drawer backdrop', id: 'drawer/default', target: (page) => page.getByRole('dialog', { name: 'Filters' }), pseudo: '::backdrop', animates: ['background-color'] },
     { name: 'toggle knob', id: 'toggle/default', target: (page) => page.locator('input.peer + div').first(), pseudo: '::after', animates: ['translate', 'border-color'] },
     { name: 'sidebar width', id: 'sidebar/default', target: (page) => page.locator('#sidebar-preview'), animates: ['width'] },
-    { name: 'sidebar collapse chevron', id: 'sidebar/default', target: (page) => page.locator('#sidebar-preview [data-sidebar-target="toggle"] svg').first(), animates: ['transform', 'translate', 'scale', 'rotate'] },
-    { name: 'nav menu chevron', id: 'nav-menu/default', target: (page) => page.locator('[data-nav-menu-target="button"] svg.transition-transform').first(), animates: ['transform', 'translate', 'scale', 'rotate'] },
+    { name: 'sidebar collapse chevron', id: 'sidebar/default', target: (page) => page.locator('#sidebar-preview [data-uxor-sidebar-target="toggle"] svg').first(), animates: ['transform', 'translate', 'scale', 'rotate'] },
+    { name: 'nav menu chevron', id: 'nav-menu/default', target: (page) => page.locator('[data-uxor-nav-menu-target="button"] svg.transition-transform').first(), animates: ['transform', 'translate', 'scale', 'rotate'] },
     { name: 'side nav chevron', id: 'side-nav/default', target: (page) => page.locator('[data-side-nav-toggle] svg.transition-transform').first(), animates: ['transform', 'translate', 'scale', 'rotate'] },
     { name: 'table row hover', id: 'table/default', target: (page) => page.locator('tbody tr').first(), animates: ['color', 'background-color', 'border-color'] },
-    { name: 'toast fade', id: 'toast/default', target: (page) => page.locator('[data-controller="toast"]').first(), animates: ['opacity'] },
+    { name: 'toast fade', id: 'toast/default', target: (page) => page.locator('[data-controller="uxor-toast"]').first(), animates: ['opacity'] },
     { name: 'modal backdrop', id: 'modal/default', target: (page) => page.locator('dialog').first(), pseudo: '::backdrop', animates: ['color', 'background-color'] },
 ];
 
@@ -117,7 +117,7 @@ for (const motion of ['reduce', 'no-preference'] as const) {
             const drawer = document.getElementById(button.getAttribute('aria-controls')!) as HTMLDialogElement;
             const focusedInside = drawer.contains(document.activeElement);
             const sliding = drawer.getAnimations().some((animation) => (animation as CSSTransition).transitionProperty === 'translate');
-            drawer.querySelector<HTMLButtonElement>('[data-action*="drawer#close"]')!.click();
+            drawer.querySelector<HTMLButtonElement>('[data-action*="uxor-drawer#close"]')!.click();
             return { focusedInside, sliding, closed: !drawer.open, focusReturned: document.activeElement === button };
         });
         expect(state).toEqual({ focusedInside: true, sliding: motion === 'no-preference', closed: true, focusReturned: true });
@@ -165,7 +165,7 @@ for (const motion of ['reduce', 'no-preference'] as const) {
 
     test(`a toast closed with ${motion} motion leaves the DOM`, async ({ page }) => {
         await open(page, 'toast/default', motion);
-        const toasts = page.locator('[data-controller="toast"]');
+        const toasts = page.locator('[data-controller="uxor-toast"]');
         await expect(toasts).toHaveCount(2);
         await toasts.first().getByRole('button', { name: 'Close' }).click();
         await expect(toasts).toHaveCount(1);
@@ -390,7 +390,7 @@ test('under reduced motion an alert hides at once, without waiting for a fade', 
 
 test('under reduced motion a closed toast leaves the DOM at once, without waiting for a fade', async ({ page }) => {
     await open(page, 'toast/default', 'reduce');
-    const connected = await page.locator('[data-controller="toast"]').first().evaluate((toast) => {
+    const connected = await page.locator('[data-controller="uxor-toast"]').first().evaluate((toast) => {
         (toast.querySelector('button') as HTMLButtonElement).click();
         return toast.isConnected;
     });

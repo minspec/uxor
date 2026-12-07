@@ -340,7 +340,7 @@ export const test = guardedTest.extend<{
         { auto: true },
     ],
     /**
-     * The release checks' harsh conditions (docs/PLAN-test-tiers.md, tier 3; the `release-harsh` project of
+     * The release checks' harsh conditions (tier 3; the `release-harsh` project of
      * playwright.config.ts): the page's CPU 4 times slower and a slow network (HARSH_NETWORK), set before the test
      * starts, in Chromium (CDP). The project adds a phone's viewport and touch.
      */
@@ -511,7 +511,7 @@ export async function recordDropzoneEvents(
 export const dropzoneAddEvents = ['dropzone:reject', 'dropzone:pre-add', 'dropzone:change'] as const;
 
 /** The Dropzone (its `dropzone-assist` wrapper) around the file input `#id`. */
-export const zoneOf = (page: Page, id: string) => page.locator(`[data-controller~="dropzone-assist"]:has(#${id})`);
+export const zoneOf = (page: Page, id: string) => page.locator(`[data-controller~="uxor-dropzone-assist"]:has(#${id})`);
 
 /** The names of the files the input holds. */
 export const fileNames = (target: Locator) => target.evaluate((element: HTMLInputElement) => [...(element.files ?? [])].map((file) => file.name));

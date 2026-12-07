@@ -43,7 +43,7 @@ test('a recipe\'s code is every file under it but README.md and tests/', () => {
     assert.equal(recipeCode('alert/assets/README.md', recipes), 'alert');
     assert.equal(recipeCode('alert/README.md', recipes), null);
     assert.equal(recipeCode('alert/tests/alert.spec.ts', recipes), null);
-    assert.equal(recipeCode('docs/ROADMAP.md', recipes), null);
+    assert.equal(recipeCode('docs/NOTES.md', recipes), null);
     assert.equal(recipeCode('kit.css', recipes), null);
 });
 

@@ -9,7 +9,7 @@ import { reloadFrames, visit } from './transitions';
  * lab.value-matrix (`a markdown editor in a POST form`).
  */
 
-const editors = (page: Page) => page.locator('[data-controller~="markdown-editor"]');
+const editors = (page: Page) => page.locator('[data-controller~="uxor-markdown-editor"]');
 const tab = (page: Page, field: string, name: string) => page.locator(`#${field}_${name.toLowerCase()}_tab`);
 const panel = (page: Page, field: string) => page.locator(`#${field}_preview`);
 

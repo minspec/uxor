@@ -7,11 +7,11 @@
 {#- the attributes given, in any case: no `on…` handler, `srcset` or `ping`; `href` and `formaction` through the link policy, `src` through the image policy -#}
 {%- set attributes = attributes.without(...attributes.all|keys).defaults(attributes.all|filter((value, name) => not ((name ~ '')|trim("\x00..\x20", 'left')|lower matches '/^(?:on|(?:srcset|ping)$)/'))|map((value, name) => (name ~ '')|trim("\x00..\x20", 'left')|lower not in ['href', 'formaction', 'src'] or value is null or value is same as(false) or value is same as(true) ? value : ((value ~ '')|replace({"\t": '', "\n": '', "\r": ''})|trim("\x00..\x20", 'left') matches ((name ~ '')|trim("\x00..\x20", 'left')|lower == 'src' ? '/^(?:https?:|(?![a-z][a-z0-9+.-]*:))/i' : '/^(?:(?:https?|mailto|tel):|(?![a-z][a-z0-9+.-]*:))/i') ? value ~ '' : ((name ~ '')|trim("\x00..\x20", 'left')|lower == 'src' ? null : '#')))) -%}
 <ul role="tree" aria-label="{{ label }}"
-    {%- if storageKey %} data-side-nav-storage-key-value="{{ storageKey }}"{% endif %}
+    {%- if storageKey %} data-uxor-side-nav-storage-key-value="{{ storageKey }}"{% endif %}
     {{ attributes.defaults({
         class: 'space-y-1 text-sm'|tailwind_classes,
-        'data-controller': 'side-nav',
-        'data-action': 'keydown->side-nav#keydown click->side-nav#toggleFromClick focusin->side-nav#remember',
+        'data-controller': 'uxor-side-nav',
+        'data-action': 'keydown->uxor-side-nav#keydown click->uxor-side-nav#toggleFromClick focusin->uxor-side-nav#remember',
     }) }}
 >
     {##- The tree: `SideNav:Item` links and `SideNav:Branch`es holding more of them, at any depth. -#}

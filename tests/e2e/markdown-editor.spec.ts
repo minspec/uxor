@@ -116,7 +116,7 @@ test('the tabs switch with the arrow keys', async ({ page }) => {
 
 test('the counter turns red past maxChars', async ({ page }) => {
     await open(page, 'placeholder-and-help');
-    const counter = page.locator('[data-markdown-editor-target="counter"]');
+    const counter = page.locator('[data-uxor-markdown-editor-target="counter"]');
     await expect(counter).toHaveText('0 / 500 characters');
     await page.getByRole('textbox', { name: 'Your message' }).fill('x'.repeat(501));
     await expect(counter).toHaveText('501 / 500 characters');

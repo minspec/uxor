@@ -438,7 +438,7 @@ rendered (GET) or as left (POST), the others as rendered.
 
 Here: [`lab.form-back.spec.ts`](../tests/e2e/lab.form-back.spec.ts),
 [`lab.data-table-back.spec.ts`](../tests/e2e/lab.data-table-back.spec.ts),
-[`form_reset_controller.js`](../layouts/assets/controllers/form_reset_controller.js).
+[`uxor_form_reset_controller.js`](../layouts/assets/controllers/uxor_form_reset_controller.js).
 
 ### The value matrix: one policy table
 
@@ -539,7 +539,7 @@ reported by both the click and the keyboard path), or not at all, where the valu
 Count the events that reach `document` from the step's start, by type, only those of the widget's own targets:
 
 ```ts
-const changes = await countEvents(page, ['change'], '[data-calendar-target="input"]');
+const changes = await countEvents(page, ['change'], '[data-uxor-calendar-target="input"]');
 await day(calendar, '2026-03-11').click();
 expect(await changes()).toEqual({ change: 1 });
 ```
@@ -637,7 +637,7 @@ Here: [`lab.turbo-stream-toast.spec.ts`](../tests/e2e/lab.turbo-stream-toast.spe
 ## Basic performance: counts, not timings
 
 Counts give the same result on every run, so they fail like any other assertion; timings belong to separate,
-repeated runs ([`PLAN-test-tiers.md`](PLAN-test-tiers.md)). The monthly job times the same steps, report only
+repeated runs. The monthly job times the same steps, report only
 (*Monthly job*, *Timings*): with `PW_TIMINGS` set, `measure()` records each counted step's time and its longest
 interaction as a `timing` annotation of the test, and never fails a test on them. The release checks time their own
 steps with the same harness (`time()`), against a baseline (*Release checks*).
@@ -1179,13 +1179,10 @@ include `manifest.json`, `kit.css`, `kit.js`, `LICENSE` and `NOTICE`. Website te
 belong to the *Static site* job. [The selection cases](../tools/tests/ci-changes.sh) list the expected jobs for
 each kind of input.
 
-When the release suite runs, its production-image job can reuse the normal CI push's successful build and smoke test
-for the exact same tree. The workflow checks the producing repository, branch, head, CI workflow and attempt and
-verifies that both steps passed within a day. Reuse also requires both production job definitions and their
-workflow-level defaults to match the implementations checked for equivalence. If the matching push is active, the
-job waits briefly for its image result while the release browser tests run. Missing or failed evidence, manual runs
-and daily runs perform their own build and smoke test. The required *Release checks* verdict still waits for the
-image job, and a daily image failure keeps its issue open. The fallback is a plain build without the dev-image cache.
+When the release suite runs, its production-image job always builds and smoke-tests the target tree fresh (reading the
+shared `frankenphp_base` registry cache when available so unchanged base layers stay fast, with no artifact-marker
+reuse or pass borrowing). The required *Release checks* verdict waits for the image job, and a daily image failure
+keeps its issue open.
 [`tools/tests/prod-image-workflow.test.mjs`](../tools/tests/prod-image-workflow.test.mjs) checks that both lanes exist,
 build from the root with `demo/Dockerfile` for linux/amd64 only, run on those paths and not on a browser spec, a
 recipe's tests, the docs or the tools, and that the dev image's bake steps read the compose files from the root.
@@ -1437,18 +1434,17 @@ applies it to a managed server when a Firefox project can run (no `--project`, o
 the server and the other browsers stay those of Playwright 1.65.1. Delete both files and their two uses once the pinned
 image's own Firefox no longer crashes.
 
-**When Firefox and WebKit run (a trial, `ENGINES_ON: daily` in `ci.yml`).** Chromium runs on every push that selects
-the browser tests. Firefox and WebKit run:
+**When Firefox and WebKit run (`ENGINES_ON: daily` in `ci.yml`).** Chromium runs on every push that selects the
+browser tests. Firefox and WebKit run fresh:
 
-- on `dev`'s daily run, when `dev`'s inputs changed since their last pass (no valid engines pass for its fingerprint);
-  a failure opens the `engines` issue, or comments on it, with the short SHAs, count and compare link of the commits
-  since the last engines pass in `dev`'s history (never their subjects), a run that did not complete says so in its own
-  words, and a pass, or a pass on these inputs reused, closes it;
-- on every push to `main`;
+- on `dev`'s daily run; a failure opens the `engines` issue, or comments on it, with the short SHAs, count and compare
+  link of the commits since the last engines pass in `dev`'s history (never their subjects), a run that did not
+  complete says so in its own words, and a fresh pass closes it;
+- on every push to `main` and every `release/*` branch push;
 - in a manual run of CI with *engines* checked (with everything else), or *engines_only* (Firefox and WebKit alone), on
   any branch;
-- for the release pull request: *Release checks* dispatches an engines-only run when evidence is missing and
-  requires verified engine evidence on the head.
+- on every pull request targeting `main`: *Release checks* runs Firefox and WebKit directly on the pull request's head
+  in its own `engines` job, unconditionally fresh (zero artifact-marker reuse or pass borrowing).
 
 An engines-only run (named *CI: Firefox and WebKit only*) has a concurrency group of its own, so it never cancels a
 push's run or is cancelled by one. Its verdict covers the browser jobs and their setup. The accompanying push or full
@@ -1457,11 +1453,11 @@ result (daily)*. A branch push, a full manual run or a fork pull request publish
 rulesets require. The fork checks its proposed merge with the target branch. A same-repository pull request
 uses its branch's push result.
 
-On any other push, a branch's or `dev`'s, they wait: *CI result* reports the lane as *NOT RUN AT THIS STAGE*, which
-fails nothing and is never read as a pass, unless a pass on the same inputs already exists (then *reused*). This
-changes when an engine-specific defect (an event order, a focus rule, a load's failure wording) is first caught: on
-`dev`'s next daily run, on the release pull request or in a manual run, no longer before a branch merges. Setting
-`ENGINES_ON: every-push` (one line in `ci.yml`) runs them on every push again.
+On any other feature-branch push or `dev` push, Firefox and WebKit wait: *CI result* reports the lane as *NOT RUN AT
+THIS STAGE*, which fails nothing and is never read as a pass. This changes when an engine-specific defect (an event
+order, a focus rule, a load's failure wording) is first caught: on `dev`'s next daily run, on `release/*`, on the
+release pull request, or in a manual run. Setting `ENGINES_ON: every-push` (one line in `ci.yml`) runs them on every
+push again.
 
 `PW_SCREENSHOTS=all` turns the Firefox and WebKit projects around: they run the
 tagged tests only, compared with the Chromium baselines, to report how far the other engines render from them. Any
@@ -1823,8 +1819,9 @@ node --test 'tools/monthly/*.test.mjs'   # the report tools' cases
 alive after `disconnect()` (one visit hides it, fifty show it), a transition that only holds on a fast desktop, a
 query string, a Live prop value or a form post that makes the server fail or echo markup, a sequence of clicks, keys,
 Back, Forward and theme switches that throws or connects a controller twice, a sanitizer whose output changes when
-sanitized again, an overlay or an editor that breaks in the dark theme. Tier 3 of
-[`PLAN-test-tiers.md`](PLAN-test-tiers.md): Chromium only, and not on every push.
+sanitized again, an overlay or an editor that breaks in the dark theme. Tier 3 release verification: Chromium only for
+the `release`/`dark`/`harsh` lanes (with cross-browser Firefox and WebKit alongside them on release PRs), and not on
+every push.
 
 [`.github/workflows/release-checks.yml`](../.github/workflows/release-checks.yml) runs on every pull request targeting
 `main`, once a day on `dev`, and by hand (Actions › *Release checks* › *Run workflow*). GitHub runs the schedule on the

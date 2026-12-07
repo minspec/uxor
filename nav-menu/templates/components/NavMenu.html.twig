@@ -14,11 +14,11 @@
 {%- set _nav_menu_id = id -%}
 {%- set _nav_menu_vertical = 'vertical' == orientation -%}
 {%- set _nav_menu_level = 0 -%}
-<ul data-nav-menu-orientation-value="{{ orientation }}"
+<ul data-uxor-nav-menu-orientation-value="{{ orientation }}"
     {{ attributes.defaults({
         class: (_nav_menu_vertical ? 'space-y-1 text-sm' : 'flex items-center gap-1 text-sm')|tailwind_classes,
-        'data-controller': 'nav-menu',
-        'data-action': 'keydown->nav-menu#keydown focusout->nav-menu#focusout click->nav-menu#closeOnLink click@document->nav-menu#closeOutside resize@window->nav-menu#reposition scroll@window->nav-menu#reposition turbo:before-cache@document->nav-menu#closeAll',
+        'data-controller': 'uxor-nav-menu',
+        'data-action': 'keydown->uxor-nav-menu#keydown focusout->uxor-nav-menu#focusout click->uxor-nav-menu#closeOnLink click@document->uxor-nav-menu#closeOutside resize@window->uxor-nav-menu#reposition scroll@window->uxor-nav-menu#reposition turbo:before-cache@document->uxor-nav-menu#closeAll',
     }) }}
 >
     {##- The menu: `NavMenu:Link`s and `NavMenu:Submenu`s, nested as deep as needed. -#}

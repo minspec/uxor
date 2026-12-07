@@ -2,7 +2,7 @@ import type { APIResponse, Page } from '@playwright/test';
 import { test, expect, controllersConnected, stimulusControllers } from './fixtures';
 
 /*
- * Release checks (docs/PLAN-test-tiers.md, tier 3), fuzzing: random requests against the data tables, seeded and under
+ * Release checks (tier 3), fuzzing: random requests against the data tables, seeded and under
  * a time budget. Each run prints its seed; `SEED=<seed>` replays it (FUZZ_BUDGET_MS sets the budget per target, 30 s by
  * default). A failure names the seed and the request, and becomes a tier 1 test once fixed.
  *

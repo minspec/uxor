@@ -4,7 +4,7 @@ import { turboOperation } from './transitions';
 import { leakDetectorRuns } from './leak-detector.mjs';
 
 /*
- * Release checks (docs/PLAN-test-tiers.md, tier 3), long sessions: 50 Turbo visits and Backs across the demo, then
+ * Release checks (tier 3), long sessions: 50 Turbo visits and Backs across the demo, then
  * Chromium's leak-detection counters back at their level after the first visits. A controller that keeps a listener,
  * a timer or a reference to its element after `disconnect()` keeps its whole detached page alive, which one visit hides
  * and fifty show (a window listener planted in the date picker's connect() without its removal: nodes 26,352 to

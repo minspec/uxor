@@ -71,7 +71,7 @@ $chart = $chartBuilder->createChart(Chart::TYPE_LINE)
 <twig:Chart :chart="chart" title="Visits this week" />
 ```
 
-`render_chart(chart, {'data-controller': 'chart'})` themes a chart drawn with UX Chart.js's own function, without the
+`render_chart(chart, {'data-controller': 'uxor-chart'})` themes a chart drawn with UX Chart.js's own function, without the
 title, description and table.
 
 ### A color of your own

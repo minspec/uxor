@@ -14,6 +14,28 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 
 ### Changed
 
+- Ported every recipe icon, template, example, and test-host icon from the legacy icon set to UX Icons' `lucide` set
+  (`lucide:*`, 63 locked SVGs under `demo/assets/icons/lucide/`) and updated `tools/icon-lint.mjs` to enforce `lucide:`
+  icon names written in full. Migration: replace any copied `flowbite:*` icon names with `lucide:*` equivalents and
+  re-run `php bin/console ux:icons:lock`.
+- Standardized all UXor runtime identifiers under the `uxor` namespace (breaking):
+  - All 27 Stimulus controllers now ship as `assets/controllers/uxor_<name>_controller.js` (`data-controller="uxor-<name>"`),
+    including `uxor_modal_controller.js` (`uxor-modal`), with corresponding `data-uxor-<name>-*` targets, values,
+    params, and actions, and standardized controller events (`uxor-calendar:select`, `uxor-calendar:month-change`,
+    `uxor-chart:themed`, `uxor-popover:focus`, `uxor-popover:open`, `uxor-sidebar:toggle`).
+  - Renamed the Symfony form theme, form widget templates, block prefixes, Twig filters/tests, and editor animation
+    keyframe to `uxor`: `form/uxor_layout.html.twig` (`uxor_row`, `uxor_control`),
+    `form/uxor_date_picker_widget.html.twig` (`block_prefix: 'uxor_date_picker'`),
+    `form/uxor_dropzone_widget.html.twig`, `form/uxor_editor_widget.html.twig` (`uxor_editor`,
+    `|uxor_editor_html`, `is uxor_editor_readable`, `uxor-editor-cursor-blink`), and
+    `form/uxor_markdown_widget.html.twig` (`uxor_markdown`, `|uxor_markdown_html`).
+  - Migration: reinstall updated recipes (or rename your local controllers, `twig.form_themes`, `block_prefix`,
+    Twig filter/test calls, and Stimulus attributes/event listeners to their `uxor` names) and remove the old
+    unprefixed controller and form-template files.
+- Eliminated the duplicated `kit.css` stylesheet by importing `theme/assets/styles/uxor.css` directly as the single
+  source of truth, and extracted shared Markdown fence/heading/link scanning into `tools/lib/markdown.mjs`.
+- Removed remaining Flowbite placeholder URLs, documentation references, lint rules, and internal development plan
+  documents (`docs/PLAN-*.md`, `docs/ROADMAP.md`), while preserving legal attribution in `NOTICE`.
 - Split the Composer companion package (`xormania/uxor`) and generic Symfony developer tooling (`xormania/php-xor`)
   out of this repository into standalone repositories so `xormania/uxor` ships only the Symfony UX Toolkit kit,
   linting natively on `git archive HEAD` with zero Composer or provider coupling.
@@ -161,9 +183,9 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
   Charts share one 1×1 canvas to resolve theme colors on load and when switching themes.
 - The Composer development package moves from Symfony AI Mate 0.14 to the 1.x line, starting at `1.0.0-BETA1`.
   While the required Mate packages are in beta, the application allows beta dependencies and prefers stable versions.
-  Allow the UXor and Mate Composer plugins, then require `xormania/uxor` for development. See the [installation instructions](packages/uxor/README.md#install-in-a-symfony-application).
+  Allow the UXor and Mate Composer plugins, then require `xormania/uxor` for development. See the [installation instructions](https://github.com/xormania/uxor/blob/0.3.7/packages/uxor/README.md#install-in-a-symfony-application).
 - The Composer package names its Mate skills `mate-uxor-setup`, `mate-uxor-build` and `mate-uxor-verify` so
-  application skills can use the original generic names. See the [migration steps](packages/uxor/README.md#upgrade-from-the-old-skill-names)
+  application skills can use the original generic names. See the [migration steps](https://github.com/xormania/uxor/blob/0.3.7/packages/uxor/README.md#upgrade-from-the-old-skill-names)
   for custom overrides and disable settings.
 - Kit installation uses the documented Symfony AssetMapper and TailwindBundle setup without requiring Node.js.
   The installer drops the Flowbite npm suggestion, and the demo's Manual tab now shows the AssetMapper command

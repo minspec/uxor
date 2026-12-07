@@ -56,8 +56,8 @@
     id="{{ _id }}"
     {{ attributes.defaults({
         class: 'w-full'|tailwind_classes,
-        'data-controller': 'chart',
-        'data-action': 'chartjs:pre-connect->chart#configure chartjs:connect->chart#adopt chartjs:view-value-change->chart#reconfigure',
+        'data-controller': 'uxor-chart',
+        'data-action': 'chartjs:pre-connect->uxor-chart#configure chartjs:connect->uxor-chart#adopt chartjs:view-value-change->uxor-chart#reconfigure',
     }) }}
 >
     <figcaption id="{{ _id }}-title" class="{{ hideTitle ? 'sr-only' : 'text-base font-semibold text-heading' }}">{{ title }}</figcaption>
@@ -69,7 +69,7 @@
             role="img"
             aria-labelledby="{{ _id }}-title"
             {% if description %}aria-describedby="{{ _id }}-description"{% endif %}
-            data-chart-target="canvas"
+            data-uxor-chart-target="canvas"
             {%- for _name, _value in {'data-controller': _controllers}|merge(_canvasAttributes)|merge({('data-' ~ _controller ~ '-view-value'): {type: _type, data: _data, options: _options}|json_encode}) %} {{ _name }}{% if _value is not same as(true) %}="{{ _value }}"{% endif %}{% endfor %}
         >{{ title }}: the data is in the table.</canvas>
     </div>
@@ -94,7 +94,7 @@
                             <th scope="col" class="px-6 py-3 font-medium">
                                 <span class="inline-flex items-center gap-2">
                                     {%- if _type not in ['pie', 'doughnut', 'polarArea'] %}
-                                        <span aria-hidden="true" data-chart-target="swatch" data-index="{{ loop.index0 }}" class="inline-block size-2.5 shrink-0 rounded-full {{ _swatches[loop.index0] ?? 'bg-chart-other' }}"></span>
+                                        <span aria-hidden="true" data-uxor-chart-target="swatch" data-index="{{ loop.index0 }}" class="inline-block size-2.5 shrink-0 rounded-full {{ _swatches[loop.index0] ?? 'bg-chart-other' }}"></span>
                                     {%- endif %}
                                     {{- _dataset.label ?? ('Series ' ~ loop.index) -}}
                                 </span>

@@ -16,7 +16,7 @@ final class StayType extends AbstractType
 {
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
-        $picker = ['widget' => 'single_text', 'block_prefix' => 'flowbite_date_picker', 'required' => false];
+        $picker = ['widget' => 'single_text', 'block_prefix' => 'uxor_date_picker', 'required' => false];
         $builder
             ->add('start', DateType::class, $picker + ['attr' => ['min' => '2026-03-01', 'max' => '2026-03-31']])
             ->add('end', DateType::class, $picker + [

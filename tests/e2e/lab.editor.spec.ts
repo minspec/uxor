@@ -10,7 +10,7 @@ import { back, reloadFrames, visit, visitAndBack } from './transitions';
  */
 
 const editors = (page: Page) => page.locator('.ProseMirror');
-const mounted = (page: Page) => expect(page.locator('[data-editor-target="preview"]')).toHaveCount(0);
+const mounted = (page: Page) => expect(page.locator('[data-uxor-editor-target="preview"]')).toHaveCount(0);
 
 test('a form posts sanitized HTML through Turbo, or answers 422 with the field errors', async ({ page, allowHttpError }) => {
     allowHttpError(/\/lab\/editor-turbo$/, 422);
@@ -36,7 +36,7 @@ test('a form posts sanitized HTML through Turbo, or answers 422 with the field e
     // a hostile body posted as it is, without the editor: the server sanitizes it
     await page.locator('textarea[name="editor_demo[body]"]').evaluate((textarea: HTMLTextAreaElement) => {
         textarea.value = '<p onclick="x()" style="color:red">Big <b>news</b> <a href="javascript:alert(1)">bad</a> <a href="/pricing" target="_blank">ok</a></p><script>x()</script><img src=x onerror=x()>';
-        textarea.closest('[data-controller~="editor"]')!.removeAttribute('data-controller');
+        textarea.closest('[data-controller~="uxor-editor"]')!.removeAttribute('data-controller');
     });
     await page.getByRole('button', { name: 'Publish' }).click();
     await expect(page.getByTestId('saved-html')).toHaveText('<p>Big news <a rel="noopener noreferrer nofollow">bad</a> <a href="/pricing" rel="noopener noreferrer nofollow">ok</a></p>');
@@ -78,7 +78,7 @@ test('repeated visits leave one editor per field', async ({ page }) => {
         await mounted(page);
         await expect(editors(page)).toHaveCount(3);
     }
-    await expect(page.locator('[data-controller~="editor"]')).toHaveCount(3);
+    await expect(page.locator('[data-controller~="uxor-editor"]')).toHaveCount(3);
 });
 
 test('a Turbo Frame reloaded three times gives a fresh editor each time', async ({ page }) => {

@@ -9,7 +9,7 @@
 <div {{ attributes.defaults({class: 'flex flex-col items-center px-6 py-10 text-center'|tailwind_classes}) }}>
     <div class="mb-4 flex size-12 items-center justify-center rounded-full bg-neutral-tertiary text-body">
         {##- An icon illustrating the empty content. -#}
-        {%- block icon %}<twig:ux:icon name="flowbite:inbox-outline" class="size-6" aria-hidden="true" />{% endblock -%}
+        {%- block icon %}<twig:ux:icon name="lucide:inbox" class="size-6" aria-hidden="true" />{% endblock -%}
     </div>
     <h2 class="text-lg font-semibold text-heading">{{ title }}</h2>
     {%- if description %}

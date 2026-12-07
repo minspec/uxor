@@ -63,7 +63,7 @@ const MIGRATION_HISTORY_LINE_RE = /\b(?:formerly|renamed\s+from|replaced\s+by|su
 
 // Non-instructional historical/planning documents exempt from per-file handoff-link requirements
 // (they are still checked for stale version-matched claims and actionable legacy identities).
-const HISTORICAL_DOC_RE = /^(?:CHANGELOG\.md|docs\/PLAN-[^/]+\.md|docs\/ROADMAP\.md)$/;
+const HISTORICAL_DOC_RE = /^CHANGELOG\.md$/;
 
 const ALLOWED_LIVE_HOSTS = new Set(['raw.githubusercontent.com', 'api.github.com', 'packagist.org', 'repo.packagist.org']);
 
@@ -258,9 +258,11 @@ export function companionDocsPolicyProblems(docsByPath) {
             const allowedTools = new Set(entry.expectedMateTools);
             for (const docPath of ['FOR-AGENTS.md', 'INSTALL.md']) {
                 const text = docsByPath.get(docPath) ?? '';
-                for (const match of text.matchAll(/`(uxor_[a-z0-9_]+)`/g)) {
-                    if (!allowedTools.has(match[1])) {
-                        problems.push(`${docPath} names unregistered ${entry.packageName} Mate tool \`${match[1]}\` (registered: ${[...allowedTools].sort().join(', ')})`);
+                for (const group of text.matchAll(/\bMate\s+tools?\s*\(([^)]+)\)/gi)) {
+                    for (const match of group[1].matchAll(/`(uxor_[a-z0-9_]+)`/g)) {
+                        if (!allowedTools.has(match[1])) {
+                            problems.push(`${docPath} names unregistered ${entry.packageName} Mate tool \`${match[1]}\` (registered: ${[...allowedTools].sort().join(', ')})`);
+                        }
                     }
                 }
             }

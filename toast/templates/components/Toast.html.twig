@@ -24,14 +24,14 @@
     },
 ) -%}
 {#- full icon names, so `ux:icons:lock` finds them -#}
-{%- set icons = {info: 'flowbite:info-circle-solid', success: 'flowbite:check-circle-solid', warning: 'flowbite:exclamation-circle-solid', danger: 'flowbite:close-circle-solid'} -%}
+{%- set icons = {info: 'lucide:info', success: 'lucide:circle-check', warning: 'lucide:circle-alert', danger: 'lucide:circle-x'} -%}
 <div
     {%- if variant == 'danger' %} role="alert"{% endif %}
-    data-toast-timeout-value="{{ timeout }}"
+    data-uxor-toast-timeout-value="{{ timeout }}"
     {{ attributes.defaults({
         class: style.apply({variant: variant})|tailwind_classes,
-        'data-controller': 'toast',
-        'data-action': 'mouseenter->toast#pause mouseleave->toast#resume focusin->toast#pause focusout->toast#resume',
+        'data-controller': 'uxor-toast',
+        'data-action': 'mouseenter->uxor-toast#pause mouseleave->uxor-toast#resume focusin->uxor-toast#pause focusout->uxor-toast#resume',
     }) }}
 >
     <span class="{{ icon.apply({variant: variant}) }}">
@@ -41,7 +41,7 @@
         {##- The message. -#}
         {%- block content %}{% endblock -%}
     </div>
-    <button type="button" aria-label="{{ closeLabel }}" data-action="toast#close" class="-m-1.5 inline-flex size-8 shrink-0 items-center justify-center rounded-base text-body hover:bg-neutral-secondary-medium hover:text-heading focus:outline-none focus:ring-2 focus:ring-brand-medium">
-        <twig:ux:icon name="flowbite:close-outline" class="size-4" aria-hidden="true" />
+    <button type="button" aria-label="{{ closeLabel }}" data-action="uxor-toast#close" class="-m-1.5 inline-flex size-8 shrink-0 items-center justify-center rounded-base text-body hover:bg-neutral-secondary-medium hover:text-heading focus:outline-none focus:ring-2 focus:ring-brand-medium">
+        <twig:ux:icon name="lucide:x" class="size-4" aria-hidden="true" />
     </button>
 </div>

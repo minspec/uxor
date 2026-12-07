@@ -75,7 +75,7 @@ test("a copy of a shared module's code pasted into a recipe fails the kit", () =
     const module = scripts.files['navigation/assets/lib/uxor-navigation.js'];
     assert.ok(module, 'loadRecipeScripts reads the shared modules');
     const body = module.slice(module.indexOf('    const path'), module.indexOf('\n}\n', module.indexOf('export function markCurrentLinks')));
-    scripts.files['sidebar/assets/controllers/sidebar_controller.js'] += `\nfunction marking(links) {\n${body}\n}\n`;
+    scripts.files['sidebar/assets/controllers/uxor_sidebar_controller.js'] += `\nfunction marking(links) {\n${body}\n}\n`;
     const { problems } = checkScripts(scripts);
     assert.equal(problems.length, 1);
     assert.match(problems[0], /duplicated lines in the recipes' JavaScript, over the budget of \d+/);

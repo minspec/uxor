@@ -25,7 +25,7 @@
         {% endblock %}
     </head>
     {#- form_reset: false on a lab page composed without the layouts recipe's form-reset controller (/lab/autocomplete?bare=1) -#}
-    <body{% if form_reset ?? true %} data-controller="form-reset"{% endif %} class="flex min-h-screen flex-col bg-neutral-primary text-body antialiased">
+    <body{% if form_reset ?? true %} data-controller="uxor-form-reset"{% endif %} class="flex min-h-screen flex-col bg-neutral-primary text-body antialiased">
         <header class="border-b border-default bg-neutral-primary">
             {#- On narrow screens the GitHub link shows its icon and the brand label stays available to screen readers. -#}
             <nav class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:gap-x-6" aria-label="Main">

@@ -59,7 +59,7 @@ const TRIGGERS = [
     // an existing recipe's files of every kind the image holds: it copies, syncs and renders them without development
     // packages (a recipe's binary files reaching the installation page was a production-only failure)
     'alert/templates/components/Alert.html.twig',
-    'alert/assets/controllers/alert_controller.js',
+    'alert/assets/controllers/uxor_alert_controller.js',
     'alert/README.md',
     'editor/src/UXor/Editor/EditorExtension.php',
     'oauth/config/uxor_oauth.example.yaml',

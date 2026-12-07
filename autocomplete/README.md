@@ -53,7 +53,7 @@ Then:
 ### In a Symfony form
 
 Add `'autocomplete' => true` to a `ChoiceType`, `EntityType`, `CountryType` (or any choice field). The `form-theme`
-recipe renders it through `Select`, with its label, help and errors and the recipe's `autocomplete-sync` controller
+recipe renders it through `Select`, with its label, help and errors and the recipe's `uxor-autocomplete-sync` controller
 (see [Reset](#reset)), and Tom Select enhances it.
 
 ```php
@@ -82,7 +82,7 @@ public unless you protect it (the `security` option).
 
 ### Outside a form
 
-`Autocomplete` renders a `Select` with the controller (and the recipe's `autocomplete-sync`, see [Reset](#reset)); its
+`Autocomplete` renders a `Select` with the controller (and the recipe's `uxor-autocomplete-sync`, see [Reset](#reset)); its
 content is the options, and every other attribute goes to the `<select>`. Give it an `id` and its label a matching `for`, and no `id` on the label: Tom Select names the label
 `<id>-ts-label`, and the hidden `<select>` keeps the label's name through it.
 
@@ -103,16 +103,16 @@ content is the options, and every other attribute goes to the `<select>`. Give i
 ### Reset
 
 A reset of the field's form (a `<button type="reset">`, `form.reset()`) puts back the options the server rendered
-selected, and Tom Select shows them: the recipe's `autocomplete-sync` controller, which `Autocomplete` and the form
+selected, and Tom Select shows them: the recipe's `uxor-autocomplete-sync` controller, which `Autocomplete` and the form
 theme put next to UX Autocomplete's, syncs Tom Select from the `<select>` once the reset is done. It needs no other
-recipe (the layouts' [`form-reset`](../layouts/README.md#back-and-forms) is not required), follows the form a `form`
+recipe (the layouts' [`uxor-form-reset`](../layouts/README.md#back-and-forms) is not required), follows the form a `form`
 attribute names, and dispatches no `input` or `change` event, so a Live Component sends no request. A reset another
 listener cancels (`preventDefault()` on the `reset` event) changes nothing.
 
 ### A choice made while typing
 
 Tom Select refreshes its list a moment after each keystroke (its `refreshThrottle`, 300 ms by default). A choice made or
-the field left within that moment would see the list open again and take the focus back; `autocomplete-sync` cancels
+the field left within that moment would see the list open again and take the focus back; `uxor-autocomplete-sync` cancels
 that pending refresh when the list closes (a choice in a field that closes on it, Escape) or the field loses the focus,
 on every Tom Select the field gets, with the recipe's settings or options of its own (the kit's tests cover a field with
 `create`, choosing an existing option). It relies on Tom Select's own throttled refresh: a plugin or a setting that
@@ -133,9 +133,9 @@ fail).
 Fields keep working through Turbo visits and Back, inside a Turbo Frame and after a Turbo Stream replaces them: the
 controller sets Tom Select up when the `<select>` appears and removes it when it leaves. In a Live Component form, use
 the form option (`'autocomplete' => true`): UX Autocomplete keeps the chosen values across re-renders, and a value
-the server sets in a re-render (a reset, another record) shows in the field (the recipe's `autocomplete-sync`
+the server sets in a re-render (a reset, another record) shows in the field (the recipe's `uxor-autocomplete-sync`
 controller, which the `Autocomplete` component and the form theme put next to UX Autocomplete's). After Back, a
 field in a GET form shows the URL's choice, one in a POST form the choice left (the layouts'
-[`form-reset`](../layouts/README.md#back-and-forms)), also Back from a frame visit promoted to history (a data
-table's pages), whose copy of the page Turbo takes with Tom Select on screen: `autocomplete-sync` removes the copied
+[`uxor-form-reset`](../layouts/README.md#back-and-forms)), also Back from a frame visit promoted to history (a data
+table's pages), whose copy of the page Turbo takes with Tom Select on screen: `uxor-autocomplete-sync` removes the copied
 Tom Select, so the field shows one, in the Tab order as before.

@@ -1,8 +1,7 @@
 /**
  * UXor's positioning of a floating element (a menu, a popover, a tooltip) next to the element it belongs to: the
- * shared implementation that `dropdown`, `popover` (so `date-picker`) and `tooltip` import. The initial placement
- * logic was ported from Popper as configured by Flowbite; placement, flipping and viewport adjustment follow UXor's
- * documented behavior. No dependency, no style attribute in markup:
+ * shared implementation that `dropdown`, `popover` (so `date-picker`) and `tooltip` import. Placement, flipping
+ * and viewport adjustment follow UXor's documented behavior. No dependency, no style attribute in markup:
  * it writes `element.style` (the CSSOM), which a Content Security Policy without `'unsafe-inline'` allows.
  */
 
@@ -42,7 +41,7 @@ export function place(reference, size, { side, align = 'center', offset = 0, vie
 }
 
 /**
- * Places `floating` next to `reference` like Popper does for Flowbite: absolute, `translate(x, y)`, `offset` pixels
+ * Places `floating` next to `reference`: absolute, `translate(x, y)`, `offset` pixels
  * away, flipped (`place()`), then shifted along the reference to stay in the viewport without leaving the reference,
  * rounded to device pixels. `placement` is `top`, `bottom`, `left` or `right`, optionally with `-start` or `-end`.
  * Returns the placement used, the side after the flip: the caller writes it where its CSS reads it.
