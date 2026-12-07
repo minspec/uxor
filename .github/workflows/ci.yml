@@ -146,18 +146,24 @@ jobs:
                       if [ -n "$target" ] && git check-ref-format "refs/heads/$target"; then
                           common=$(git merge-base HEAD "refs/remotes/origin/$target" 2>/dev/null || true)
                           if [ -n "$common" ] && [ "$common" != "$base" ] && [ -n "$base" ] && git merge-base --is-ancestor "$base" "$common"; then
-                              run=
-                              if runs=$(gh api -X GET "repos/$REPO/actions/workflows/ci.yml/runs" -f event=push -f "branch=$target" -f "head_sha=$common" -f per_page=1); then
-                                  run=$(jq -r --arg repo "$REPO" --arg target "$target" --arg sha "$common" '
-                                      .workflow_runs[0] | select(.repository.full_name == $repo and .head_repository.full_name == $repo and
-                                      .path == ".github/workflows/ci.yml" and .event == "push" and .head_branch == $target and .head_sha == $sha and
-                                      .status == "completed" and .conclusion == "success") | "\(.id)/attempts/\(.run_attempt)"' <<< "$runs") || run=
-                              fi
-                              if [[ "$run" =~ ^[0-9]+/attempts/[0-9]+$ ]] &&
-                                  jobs=$(gh api --paginate "repos/$REPO/actions/runs/$run/jobs?per_page=100") &&
-                                  jq -es '[.[].jobs[] | select(.name == "CI result")] | length == 1 and .[0].conclusion == "success"' <<< "$jobs" >/dev/null; then
-                                  base=$common
-                                  echo "Comparing with verified $target at $base"
+                              # Walk recent successful push runs on the integration target so a feature branch pushed
+                              # while the target's tip is still running CI diffs from the newest verified green ancestor
+                              # on that target instead of falling all the way back to a stale origin/dev.
+                              if runs=$(gh api -X GET "repos/$REPO/actions/workflows/ci.yml/runs" -f event=push -f "branch=$target" -f status=success -f per_page=20); then
+                                  while IFS=$'\t' read -r sha run; do
+                                      [[ "$sha" =~ ^[0-9a-f]{40}$ ]] && [[ "$run" =~ ^[0-9]+/attempts/[0-9]+$ ]] || continue
+                                      git merge-base --is-ancestor "$sha" "$common" 2>/dev/null || continue
+                                      git merge-base --is-ancestor "$base" "$sha" 2>/dev/null || continue
+                                      if jobs=$(gh api --paginate "repos/$REPO/actions/runs/$run/jobs?per_page=100") &&
+                                          jq -es '[.[].jobs[] | select(.name == "CI result")] | length == 1 and .[0].conclusion == "success"' <<< "$jobs" >/dev/null; then
+                                          base=$sha
+                                          echo "Comparing with verified $target at $base"
+                                          break
+                                      fi
+                                  done < <(jq -r --arg repo "$REPO" --arg target "$target" '
+                                      .workflow_runs[] | select(.repository.full_name == $repo and .head_repository.full_name == $repo and
+                                      .path == ".github/workflows/ci.yml" and .event == "push" and .head_branch == $target and
+                                      .status == "completed" and .conclusion == "success") | "\(.head_sha)\t\(.id)/attempts/\(.run_attempt)"' <<< "$runs")
                               fi
                           fi
                       fi
