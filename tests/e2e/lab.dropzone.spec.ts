@@ -38,8 +38,8 @@ test('after a Turbo visit and Back, the zones are empty, have one controller eac
     // Turbo's copy of the page may hold the files of an input (Chromium copies them): the list shows what it holds
     const kept = await fileCount(page.locator('#attachments'));
     await expect(page.locator('.dropzone-preview-list-item')).toHaveCount(kept);
-    await expect(page.locator('[data-controller~="dropzone-assist"]')).toHaveCount(4);
-    await expect(page.locator('[data-controller~="dropzone-assist"][data-dragging]')).toHaveCount(0);
+    await expect(page.locator('[data-controller~="uxor-dropzone-assist"]')).toHaveCount(4);
+    await expect(page.locator('[data-controller~="uxor-dropzone-assist"][data-dragging]')).toHaveCount(0);
 
     const events = await countDropzoneEvents(page);
     await page.locator('#photo').setInputFiles(png('again.png'));
@@ -95,7 +95,7 @@ test('after Back, and after Back and Forward, every file of a POST form with mor
     await back(page, 'Page two');
     await forward(page, 'Page one');
     await expectManyKept(page, 11, 'Forward');
-    await expect(page.locator('[data-controller~="dropzone-assist"]')).toHaveCount(15);
+    await expect(page.locator('[data-controller~="uxor-dropzone-assist"]')).toHaveCount(15);
 
     // each zone still takes a Remove and a pick
     const events = await countDropzoneEvents(page);
@@ -125,7 +125,7 @@ async function recordRevokedUrls(page: Page) {
         const revokedIn = ((window as any).__revokedIn = (root: ParentNode, visibleOnly = true) =>
             [...root.querySelectorAll<HTMLElement>('[style*="blob:"]')]
                 .filter((element) => revoked.has(element.style.backgroundImage.slice(5, -2)) && (!visibleOnly || element.checkVisibility()))
-                .map((element) => element.closest('[data-controller~="dropzone-assist"]')?.querySelector('input')?.id ?? element.tagName));
+                .map((element) => element.closest('[data-controller~="uxor-dropzone-assist"]')?.querySelector('input')?.id ?? element.tagName));
         const renders: { copy: string[]; firstFrame: string[] | null }[] = ((window as any).__revokedRenders = []);
         document.addEventListener('turbo:before-render', (event: any) => {
             const body = event.detail.newBody;
@@ -234,7 +234,7 @@ test('beside a frame visit promoted to history, Back and Forward keep every file
         await turboOperation(page, { url }, action);
         await turboVisitDone(page);
         await expectManyKept(page, 11, step);
-        await expect(page.locator('[data-controller~="dropzone-assist"]')).toHaveCount(15);
+        await expect(page.locator('[data-controller~="uxor-dropzone-assist"]')).toHaveCount(15);
     }
 
     const events = await countDropzoneEvents(page);
@@ -246,19 +246,19 @@ test('beside a frame visit promoted to history, Back and Forward keep every file
 // the dropzone README, Events: a reset of the form empties its zones, each with one `dropzone:clear`, one file or several
 test('a reset of the form empties its zones, for one file and for several, with one dropzone:clear each and no change', async ({ page }) => {
     await page.goto('/lab/dropzone-form');
-    const photo = page.locator('#upload_demo_photo');
-    const attachments = page.locator('#upload_demo_attachments');
+    const photo = page.locator('#upload_fixture_photo');
+    const attachments = page.locator('#upload_fixture_attachments');
     await photo.setInputFiles(png('tiny.png'));
     await attachments.setInputFiles([text('a.txt'), text('b.txt')]);
     await expect(page.getByRole('button', { name: 'Remove tiny.png' })).toBeVisible();
     await expect(page.locator('.dropzone-preview-list-item')).toHaveCount(2);
     const clears = {
-        photo: await countEvents(page, ['dropzone:clear', 'dropzone:change'], '[data-controller~="dropzone-assist"]:has(#upload_demo_photo)'),
-        attachments: await countEvents(page, ['dropzone:clear', 'dropzone:change'], '[data-controller~="dropzone-assist"]:has(#upload_demo_attachments)'),
+        photo: await countEvents(page, ['dropzone:clear', 'dropzone:change'], '[data-controller~="uxor-dropzone-assist"]:has(#upload_fixture_photo)'),
+        attachments: await countEvents(page, ['dropzone:clear', 'dropzone:change'], '[data-controller~="uxor-dropzone-assist"]:has(#upload_fixture_attachments)'),
     };
 
     await photo.evaluate((element: HTMLInputElement) => element.form!.reset());
-    await expectEmptySingle(page, 'upload_demo_photo');
+    await expectEmptySingle(page, 'upload_fixture_photo');
     await expect(page.locator('.dropzone-preview-list-item')).toHaveCount(0);
     expect(await fileCount(attachments)).toBe(0);
     expect(await clears.photo()).toEqual({ 'dropzone:clear': 1, 'dropzone:change': 0 });
@@ -304,7 +304,7 @@ test('beside a frame visit promoted to history, Back and Forward keep the files 
         // the list shows what the input holds (Chromium's copy of an input keeps its files)
         const kept = await fileCount(page.locator('#attachments'));
         await expect(page.locator('.dropzone-preview-list-item')).toHaveCount(kept);
-        await expect(page.locator('[data-controller~="dropzone-assist"]')).toHaveCount(6);
+        await expect(page.locator('[data-controller~="uxor-dropzone-assist"]')).toHaveCount(6);
     }
 
     // the zones still take a pick: one change each
@@ -332,7 +332,7 @@ test('after Back and after Forward, the zone of one file in a GET form starts em
     await visit(page, 'Go to page two', 'Page two');
     await back(page, 'Page one');
     await expectEmptySingle(page, 'searched');
-    await expect(page.locator('[data-controller~="dropzone-assist"]')).toHaveCount(5);
+    await expect(page.locator('[data-controller~="uxor-dropzone-assist"]')).toHaveCount(5);
 
     // picked again, then Back to page two and Forward to this page: Turbo's copy of it, taken as Back left it
     await page.locator('#searched').setInputFiles(png('again.png'));
@@ -340,7 +340,7 @@ test('after Back and after Forward, the zone of one file in a GET form starts em
     await back(page, 'Page two');
     await forward(page, 'Page one');
     await expectEmptySingle(page, 'searched');
-    await expect(page.locator('[data-controller~="dropzone-assist"]')).toHaveCount(5);
+    await expect(page.locator('[data-controller~="uxor-dropzone-assist"]')).toHaveCount(5);
 
     const events = await countDropzoneEvents(page);
     await page.locator('#searched').setInputFiles(png('third.png'));
@@ -359,7 +359,7 @@ test('after Back and Forward, the zone of one file outside a form starts empty a
     await back(page, 'Page two');
     await forward(page, 'Page one');
     await expectEmptySingle(page, 'photo');
-    await expect(page.locator('[data-controller~="dropzone-assist"]')).toHaveCount(4);
+    await expect(page.locator('[data-controller~="uxor-dropzone-assist"]')).toHaveCount(4);
 
     const events = await countDropzoneEvents(page);
     await page.locator('#photo').setInputFiles(png('again.png'));
@@ -384,9 +384,9 @@ test('restoring Back and Forward, the zone outside a form that came back with it
     test.info().annotations.push({ type: 'copy of a file input', description: copyKeeps ? 'keeps its file' : 'loses its file' });
     // counted on `document`, which Turbo keeps across its visits: the zones the restored copy brings are counted too
     const clears = {
-        photo: await countEvents(page, ['dropzone:clear'], '[data-controller~="dropzone-assist"]:has(#photo)'),
-        post: await countEvents(page, ['dropzone:clear'], '[data-controller~="dropzone-assist"]:has(#many-1)'),
-        kept: await countEvents(page, ['dropzone:clear'], '[data-controller~="dropzone-assist"]:has(#kept)'),
+        photo: await countEvents(page, ['dropzone:clear'], '[data-controller~="uxor-dropzone-assist"]:has(#photo)'),
+        post: await countEvents(page, ['dropzone:clear'], '[data-controller~="uxor-dropzone-assist"]:has(#many-1)'),
+        kept: await countEvents(page, ['dropzone:clear'], '[data-controller~="uxor-dropzone-assist"]:has(#kept)'),
     };
     // the clear is the kit's, not the user's Remove: it moves no focus (the focus moves to the input only after Remove)
     const focused = await countEvents(page, ['focusin'], 'input[type="file"]');
@@ -407,7 +407,7 @@ test('restoring Back and Forward, the zone outside a form that came back with it
     await visit(page, 'Go to page one', 'Page one');
     await page.locator('#photo').setInputFiles(png('again.png'));
     await expect(page.getByRole('button', { name: 'Remove again.png' })).toBeVisible();
-    const forwardClears = await countEvents(page, ['dropzone:clear'], '[data-controller~="dropzone-assist"]:has(#photo)');
+    const forwardClears = await countEvents(page, ['dropzone:clear'], '[data-controller~="uxor-dropzone-assist"]:has(#photo)');
     await back(page, 'Page two');
     await forward(page, 'Page one');
     expect((await forwardClears())['dropzone:clear'], 'Forward: #photo').toBe(copyKeeps ? 1 : 0);
@@ -423,7 +423,7 @@ test('repeated Turbo visits leave one controller per zone and one change per pic
     for (let visitCount = 0; visitCount < 6; visitCount++) {
         await visit(page, /Go to page/, visitCount % 2 ? 'Page one' : 'Page two');
     }
-    await expect(page.locator('[data-controller~="dropzone-assist"]')).toHaveCount(4);
+    await expect(page.locator('[data-controller~="uxor-dropzone-assist"]')).toHaveCount(4);
     const events = await countDropzoneEvents(page);
     await page.locator('#photo').setInputFiles(png('tiny.png'));
     await page.locator('#attachments').setInputFiles([text('a.txt'), text('b.txt')]);
@@ -437,7 +437,7 @@ test('a multipart form inside a Turbo Frame reloaded three times posts its file:
     await page.goto('/lab/dropzone-turbo');
     const url = page.url();
     await reloadFrames(page);
-    await expect(page.locator('[data-controller~="dropzone-assist"]')).toHaveCount(4);
+    await expect(page.locator('[data-controller~="uxor-dropzone-assist"]')).toHaveCount(4);
 
     // not an image: a 422 shows the error in the frame, the zone empty and invalid
     await page.locator('#framed').setInputFiles({ name: 'x.png', mimeType: 'image/png', buffer: Buffer.from('not an image') });
@@ -453,7 +453,7 @@ test('a multipart form inside a Turbo Frame reloaded three times posts its file:
     await expect(page.locator('#framed_error')).toHaveCount(0);
     await expectEmptySingle(page, 'framed');
     expect(page.url()).toBe(url);
-    await expect(page.locator('[data-controller~="dropzone-assist"]')).toHaveCount(4);
+    await expect(page.locator('[data-controller~="uxor-dropzone-assist"]')).toHaveCount(4);
 });
 
 test('replaced or updated by a Turbo Stream, the new zone is empty, works, and has one controller', async ({ page }) => {
@@ -462,12 +462,12 @@ test('replaced or updated by a Turbo Stream, the new zone is empty, works, and h
         await page.locator('#streamed').setInputFiles(png('tiny.png'));
         await expect(page.getByRole('button', { name: 'Remove tiny.png' })).toBeVisible();
         await page.locator('#streamed').dispatchEvent('dragenter');
-        await expect(page.locator('[data-controller~="dropzone-assist"][data-dragging]')).toHaveCount(1);
+        await expect(page.locator('[data-controller~="uxor-dropzone-assist"][data-dragging]')).toHaveCount(1);
 
         await sendStream(page, action);
         await expectEmptySingle(page, 'streamed');
-        await expect(page.locator('[data-controller~="dropzone-assist"]')).toHaveCount(1);
-        await expect(page.locator('[data-controller~="dropzone-assist"][data-dragging]')).toHaveCount(0);
+        await expect(page.locator('[data-controller~="uxor-dropzone-assist"]')).toHaveCount(1);
+        await expect(page.locator('[data-controller~="uxor-dropzone-assist"][data-dragging]')).toHaveCount(0);
     }
 
     const events = await countDropzoneEvents(page);
@@ -479,7 +479,7 @@ test('replaced or updated by a Turbo Stream, the new zone is empty, works, and h
 test('a controller passed to the Dropzone gets its actions, values and target', async ({ page }) => {
     await page.goto('/lab/dropzone-events');
     const zone = zoneOf(page, 'echoed');
-    await expect(zone).toHaveAttribute('data-controller', 'symfony--ux-dropzone--dropzone dropzone-assist dropzone-echo');
+    await expect(zone).toHaveAttribute('data-controller', 'symfony--ux-dropzone--dropzone uxor-dropzone-assist dropzone-echo');
     await expect(zone).toHaveAttribute('data-dropzone-echo-prefix-value', 'caller');
     await expect(page.locator('#echoed')).toHaveAttribute('data-dropzone-echo-target', 'input');
     await expect(page.locator('#echoed')).not.toHaveAttribute('data-action');
@@ -493,25 +493,25 @@ test('a controller passed to the Dropzone gets its actions, values and target', 
 test('a Turbo form posts its DropzoneType files; a Live re-render beside it leaves the picked files alone', async ({ page, allowHttpError }) => {
     allowHttpError(/\/lab\/dropzone-form$/, 422);
     await page.goto('/lab/dropzone-form');
-    await page.locator('#upload_demo_photo').setInputFiles(png('tiny.png'));
-    await page.locator('#upload_demo_attachments').setInputFiles([text('a.txt'), text('b.txt')]);
+    await page.locator('#upload_fixture_photo').setInputFiles(png('tiny.png'));
+    await page.locator('#upload_fixture_attachments').setInputFiles([text('a.txt'), text('b.txt')]);
     await page.getByRole('button', { name: 'Increment' }).click();
     await expect(page.getByTestId('count')).toHaveText('1');
-    expect(await fileCount(page.locator('#upload_demo_photo'))).toBe(1);
-    expect(await fileCount(page.locator('#upload_demo_attachments'))).toBe(2);
+    expect(await fileCount(page.locator('#upload_fixture_photo'))).toBe(1);
+    expect(await fileCount(page.locator('#upload_fixture_attachments'))).toBe(2);
 
     // an empty title sends the valid files back: the boxes say so
     await page.getByRole('button', { name: 'Upload' }).click();
-    await expect(page.locator('#upload_demo_title')).toHaveAttribute('aria-invalid', 'true');
-    await expect(page.locator('#upload_demo_photo')).toHaveAccessibleDescription('PNG or JPG, up to 1 MB. tiny.png was not kept: choose it again.');
+    await expect(page.locator('#upload_fixture_title')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('#upload_fixture_photo')).toHaveAccessibleDescription('PNG or JPG, up to 1 MB. tiny.png was not kept: choose it again.');
 
     await page.getByRole('textbox', { name: 'Title' }).fill('Trip');
-    await page.locator('#upload_demo_photo').setInputFiles(png('tiny.png'));
-    await page.locator('#upload_demo_attachments').setInputFiles([text('a.txt'), text('b.txt')]);
+    await page.locator('#upload_fixture_photo').setInputFiles(png('tiny.png'));
+    await page.locator('#upload_fixture_attachments').setInputFiles([text('a.txt'), text('b.txt')]);
     await page.getByRole('button', { name: 'Upload' }).click();
     await expect(page.getByTestId('submitted')).toHaveText('photo=tiny.png; attachments=a.txt,b.txt');
     expect(new URL(page.url()).searchParams.get('submitted')).toBe('photo=tiny.png; attachments=a.txt,b.txt');
-    await expect(zoneOf(page, 'upload_demo_photo')).toHaveCount(1);
+    await expect(zoneOf(page, 'upload_fixture_photo')).toHaveCount(1);
 });
 
 // UX Dropzone 3.8 holds a form's submission while a `dropzone:pre-add` listener still processes picked files (its
@@ -540,7 +540,7 @@ test('a Turbo form submitted while a dropzone:pre-add listener processes a file 
         });
     });
     const release = () => page.evaluate(() => (window as any).__heldFiles.splice(0).forEach((resolve: () => void) => resolve()));
-    const photo = zoneOf(page, 'upload_demo_photo');
+    const photo = zoneOf(page, 'upload_fixture_photo');
 
     for (const [sent, outcome] of [[1, '422'], [2, '303']] as const) {
         // the counts so far: the earlier submission, if any
@@ -548,7 +548,7 @@ test('a Turbo form submitted while a dropzone:pre-add listener processes a file 
         if ('303' === outcome) {
             await page.getByRole('textbox', { name: 'Title' }).fill('Trip');
         }
-        await page.locator('#upload_demo_photo').setInputFiles(png('tiny.png'));
+        await page.locator('#upload_fixture_photo').setInputFiles(png('tiny.png'));
         await expect(photo).toHaveAttribute('data-state', 'processing');
         await page.getByRole('button', { name: 'Upload' }).click();
         // held: an animation frame later, nothing has gone, and the zone is still processing
@@ -559,8 +559,8 @@ test('a Turbo form submitted while a dropzone:pre-add listener processes a file 
 
         await release();
         if ('422' === outcome) {
-            await expect(page.locator('#upload_demo_title')).toHaveAttribute('aria-invalid', 'true');
-            await expect(page.locator('#upload_demo_photo')).toHaveAccessibleDescription('PNG or JPG, up to 1 MB. processed-tiny.png was not kept: choose it again.');
+            await expect(page.locator('#upload_fixture_title')).toHaveAttribute('aria-invalid', 'true');
+            await expect(page.locator('#upload_fixture_photo')).toHaveAccessibleDescription('PNG or JPG, up to 1 MB. processed-tiny.png was not kept: choose it again.');
         } else {
             await expect(page.getByTestId('submitted')).toHaveText('photo=processed-tiny.png; attachments=');
         }
@@ -587,13 +587,13 @@ test('in a Live Component, files go up through a files action: re-renders keep t
     await expect(photos).toHaveAttribute('id', 'photos-1');
     await expect(page.locator('.dropzone-preview-list-item')).toHaveCount(0);
     expect(await fileCount(photos)).toBe(0);
-    await expect(page.locator('[data-controller~="dropzone-assist"]')).toHaveCount(1);
+    await expect(page.locator('[data-controller~="uxor-dropzone-assist"]')).toHaveCount(1);
 
     await photos.setInputFiles(text('notes.txt'));
     await page.getByRole('button', { name: 'Upload' }).click();
     await expect(photos).toHaveAttribute('aria-invalid', 'true');
     await expect(photos).toHaveAccessibleDescription(/not a valid image/);
     await expect(page.locator('.dropzone-preview-list-item')).toHaveCount(0);
-    await expect(page.locator('[data-controller~="dropzone-assist"]')).toHaveCount(1);
+    await expect(page.locator('[data-controller~="uxor-dropzone-assist"]')).toHaveCount(1);
     await expect(page.getByTestId('uploads').locator('li')).toHaveCount(2);
 });

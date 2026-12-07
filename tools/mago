@@ -1,6 +1,0 @@
-#!/bin/sh
-set -eu
-
-root=$(CDPATH='' cd -P -- "$(dirname -- "$0")/.." && pwd -P)
-if [ "$#" -eq 0 ]; then set -- --help; fi
-exec "$root/packages/uxor/bin/uxor-mago" --project-root "$root" "$@"

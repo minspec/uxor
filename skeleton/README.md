@@ -22,7 +22,7 @@ Use the skeleton component to indicate a loading status with placeholder element
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=skeleton#recipes). To install `skeleton` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). With the Composer dev package, `vendor/bin/uxor component skeleton --format=json` reads the bundled recipe manifest offline. <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=skeleton#recipes). To install `skeleton` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 ## Usage
 
@@ -44,7 +44,7 @@ For this example, install the [card](../card/README.md) recipe and run `composer
 <twig:Card class="animate-pulse motion-reduce:[animation-duration:6s]!" role="status">
     <twig:Card:Header>
         <twig:Skeleton class="flex items-center justify-center h-48 max-w-sm" shape="rounded" role="status">
-            <twig:ux:icon name="flowbite:image-outline" class="w-11 h-11 text-fg-disabled" aria-hidden="true" />
+            <twig:ux:icon name="lucide:image" class="w-11 h-11 text-fg-disabled" aria-hidden="true" />
             <span class="sr-only">Loading...</span>
         </twig:Skeleton>
     </twig:Card:Header>
@@ -59,7 +59,7 @@ For this example, install the [card](../card/README.md) recipe and run `composer
         </div>
 
         <div class="flex items-center mt-4">
-            <twig:ux:icon name="flowbite:user-circle-outline" class="w-8 h-8 text-fg-disabled me-3" aria-hidden="true" />
+            <twig:ux:icon name="lucide:circle-user" class="w-8 h-8 text-fg-disabled me-3" aria-hidden="true" />
             <div>
                 <twig:Skeleton class="h-2.5 w-32 mb-2" />
                 <twig:Skeleton class="w-48 h-2" />

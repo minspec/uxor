@@ -1,5 +1,4 @@
-{# the attributes given, in any case: no `on…` handler, `srcset` or `ping`; `href` and `formaction` through the link policy, `src` through the image policy #}
-{% set attributes = attributes.without(...attributes.all|keys).defaults(attributes.all|filter((value, name) => not ((name ~ '')|trim("\x00..\x20", 'left')|lower matches '/^(?:on|(?:srcset|ping)$)/'))|map((value, name) => (name ~ '')|trim("\x00..\x20", 'left')|lower not in ['href', 'formaction', 'src'] or value is null or value is same as(false) or value is same as(true) ? value : ((value ~ '')|replace({"\t": '', "\n": '', "\r": ''})|trim("\x00..\x20", 'left') matches ((name ~ '')|trim("\x00..\x20", 'left')|lower == 'src' ? '/^(?:https?:|(?![a-z][a-z0-9+.-]*:))/i' : '/^(?:(?:https?|mailto|tel):|(?![a-z][a-z0-9+.-]*:))/i') ? value ~ '' : ((name ~ '')|trim("\x00..\x20", 'left')|lower == 'src' ? null : '#')))) %}
+{% set attributes = attributes|uxor_safe_attributes %}
 {#- The template of a table extending App\UXor\DataTableLive\AbstractLiveDataTable: name it in the subclass's
     #[AsLiveComponent(template: 'components/DataTableLive.html.twig')]. Its fields are plain elements with the classes
     of the Input, Select and Checkbox components: inside a Live Component, `data-model` on a Twig component binds a
@@ -21,7 +20,7 @@
     {%- endfor -%}
 {%- endfor -%}
 {#- data-table-live: leaving the page drops the selection, which Turbo's copy of the page would show again on Back -#}
-<div {{ attributes.defaults({class: 'block min-w-0'|tailwind_classes, 'data-controller': 'data-table-live', 'data-action': 'turbo:before-cache@document->data-table-live#cache'}) }}>
+<div {{ attributes.defaults({class: 'block min-w-0'|tailwind_classes, 'data-controller': 'uxor-data-table-live', 'data-action': 'turbo:before-cache@document->uxor-data-table-live#cache'}) }}>
     <div class="mb-4 flex flex-wrap items-end gap-3" role="search" aria-label="{{ table.label ? table.label ~ ': search and filters' : 'Search and filters' }}">
         <div class="min-w-48 grow">
             <label for="{{ id }}-search" class="mb-1 block text-sm font-medium text-heading">Search</label>
@@ -91,7 +90,7 @@
                                     <button type="button" class="inline-flex items-center gap-1 font-medium text-heading hover:underline" data-action="live#action" data-live-action-param="sortBy" data-live-column-param="{{ column.key }}">
                                         {{- column.label -}}
                                         {%- if sorted %}
-                                            <twig:ux:icon name="{{ query.direction == 'asc' ? 'flowbite:arrow-up-outline' : 'flowbite:arrow-down-outline' }}" class="size-3.5" aria-hidden="true" />
+                                            <twig:ux:icon name="{{ query.direction == 'asc' ? 'lucide:arrow-up' : 'lucide:arrow-down' }}" class="size-3.5" aria-hidden="true" />
                                         {%- endif -%}
                                     </button>
                                 {%- else %}

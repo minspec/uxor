@@ -16,7 +16,7 @@ A provider login or registration card with authentication feedback and optional 
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=social-login#recipes). To install `social-login` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). With the Composer dev package, `vendor/bin/uxor component social-login --format=json` reads the bundled recipe manifest offline. <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=social-login#recipes). To install `social-login` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 ## Usage
 
@@ -38,7 +38,7 @@ The `providers` prop is a list of rows prepared by the application:
 ]" alternativeHref="{{ path('app_register') }}" />
 ```
 
-Render the block in the application's authentication layout. The OAuth integration configures the clients, validates callbacks, resolves local users and creates the Symfony session. The block receives only presentation data. The static previews use placeholder links; the application's functional demo exercises the installed authentication integration with mock providers.
+Render the block in the application's authentication layout. The OAuth integration configures the clients, validates callbacks, resolves local users and creates the Symfony session. The block receives only presentation data. The static previews use placeholder links; your application's OAuth tests should exercise the installed authentication integration with mock providers.
 
 ## Registration
 
@@ -71,7 +71,7 @@ The application translates cancellation, rejected callbacks and account conflict
 The content slot renders below the provider choices, after a separator. Give it the actual Symfony password form rather than nesting another authentication card. An empty provider list hides both the provider list and separator, so the same block can present password-only sign-in.
 
 ```twig
-{% form_theme form 'form/flowbite_layout.html.twig' %}
+{% form_theme form 'form/uxor_layout.html.twig' %}
 <twig:SocialLogin :providers="providers">
     {{ form_start(form) }}
         {{ form_row(form._username) }}
@@ -90,3 +90,7 @@ Install `form-theme` and `button` when the slot uses them. The password form kee
     </twig:SocialLogin>
 </div>
 ```
+
+## API Reference
+
+::: api-reference

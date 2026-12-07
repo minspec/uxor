@@ -6,7 +6,10 @@
         "templates/": "templates/"
     },
     "dependencies": {
-        "recipe": ["button"],
+        "recipe": [
+            "attributes",
+            "button"
+        ],
         "composer": [
             "symfony/ux-icons",
             "twig/html-extra:^3.24.0",

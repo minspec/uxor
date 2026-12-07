@@ -13,7 +13,7 @@ test('the lab defers autocomplete until a Turbo visit adds a field', async ({ pa
     await sameDocument.expectKept();
     await controllersConnected(page);
 
-    const country = page.locator('#autocomplete_demo_country + .ts-wrapper');
+    const country = page.locator('#autocomplete_fixture_country + .ts-wrapper');
     await country.locator('.ts-control').click();
     await expect(country.getByRole('combobox', { name: 'Country' })).toHaveAttribute('aria-expanded', 'true');
     await country.getByRole('combobox', { name: 'Country' }).press('Escape');
@@ -69,7 +69,7 @@ test('form fields: one choice, several choices and a remote search are submitted
     await pick(page, control(page, 'Country'), 'hai', 'Haiti');
     await pick(page, control(page, 'Languages'), 'fre', 'French');
     await pick(page, control(page, 'Languages'), 'hai', 'Haitian Creole');
-    await expect(page.locator('#autocomplete_demo_languages')).toHaveValues(['fr', 'ht']);
+    await expect(page.locator('#autocomplete_fixture_languages')).toHaveValues(['fr', 'ht']);
     // the remote field asks the server for its options
     await pick(page, control(page, 'Customer'), 'bon', 'Bonnie Green');
 
@@ -135,7 +135,7 @@ async function chooseQuicklyAndLeave(page: Page, label: string, select: string, 
 }
 
 for (const { label, select, typed, more, value } of [
-    { label: 'Country', select: '#autocomplete_demo_country', typed: 'ita', more: 'l', value: 'IT' },
+    { label: 'Country', select: '#autocomplete_fixture_country', typed: 'ita', more: 'l', value: 'IT' },
     { label: 'Fruit', select: '#fruit', typed: 'ban', more: 'a', value: 'banana' },
 ]) {
     test(`a choice made with Enter right after typing stays closed after Tab, its focus not taken back (${label})`, async ({ page }) => {
@@ -153,13 +153,13 @@ test('a quick choice stays closed after Tab on the Tom Select UX Autocomplete bu
     await page.clock.install();
     await page.goto('/lab/autocomplete');
     await page.evaluate(() => {
-        const select = document.getElementById('autocomplete_demo_country') as any;
+        const select = document.getElementById('autocomplete_fixture_country') as any;
         (window as any).__oldTomSelect = select.tomselect;
         select.append(new Option('Iceland', 'IS'));
     });
-    await expect.poll(() => page.evaluate(() => (document.getElementById('autocomplete_demo_country') as any).tomselect !== (window as any).__oldTomSelect)).toBe(true);
+    await expect.poll(() => page.evaluate(() => (document.getElementById('autocomplete_fixture_country') as any).tomselect !== (window as any).__oldTomSelect)).toBe(true);
     await freeze(page);
-    await chooseQuicklyAndLeave(page, 'Country', '#autocomplete_demo_country', 'ita', 'l', 'IT');
+    await chooseQuicklyAndLeave(page, 'Country', '#autocomplete_fixture_country', 'ita', 'l', 'IT');
 });
 
 test('a quick choice stays closed after Tab after a Turbo visit and Back', async ({ page }) => {
@@ -174,7 +174,7 @@ test('a quick choice stays closed after Tab after a Turbo visit and Back', async
     await turboVisitDone(page);
     await expect(wrappers(page)).toHaveCount(fields);
     await freeze(page);
-    await chooseQuicklyAndLeave(page, 'Country', '#autocomplete_demo_country', 'ita', 'l', 'IT');
+    await chooseQuicklyAndLeave(page, 'Country', '#autocomplete_fixture_country', 'ita', 'l', 'IT');
 });
 
 // A multiple field whose list stays open after a choice and whose search then empties (closeAfterSelect off,
@@ -271,7 +271,7 @@ test('Escape right after typing closes the list for good, the field keeping the 
     await page.clock.runFor(300);
     await expect(list.locator('[data-selectable]')).toHaveText(['Italy']);
     await page.keyboard.type('l');
-    expect(await refreshPending(page, '#autocomplete_demo_country'), 'a refresh is pending before Escape').toBe(true);
+    expect(await refreshPending(page, '#autocomplete_fixture_country'), 'a refresh is pending before Escape').toBe(true);
     await page.keyboard.press('Escape');
     await expect(field).toHaveAttribute('aria-expanded', 'false');
     await expect(field).toBeFocused();
@@ -280,7 +280,7 @@ test('Escape right after typing closes the list for good, the field keeping the 
     await page.clock.runFor(400);
     await expect(field, 'the list opened again after Escape').toHaveAttribute('aria-expanded', 'false');
     await expect(field).toBeFocused();
-    await expect(page.locator('#autocomplete_demo_country')).toHaveValue('');
+    await expect(page.locator('#autocomplete_fixture_country')).toHaveValue('');
 });
 
 // a rebuild while a refresh is pending: the Tom Select it replaces is destroyed with its timer still set. The clock is
@@ -296,13 +296,13 @@ test('options changing while a refresh is pending: no page error, and no list op
     await page.keyboard.type('ger');
     // within the throttle: the options change, UX Autocomplete destroys this Tom Select and builds a new one
     await page.evaluate(() => {
-        const select = document.getElementById('autocomplete_demo_country') as any;
+        const select = document.getElementById('autocomplete_fixture_country') as any;
         (window as any).__pending = select.tomselect.refreshTimeout != null;
         (window as any).__oldTomSelect = select.tomselect;
         select.append(new Option('Iceland', 'IS'));
     });
     expect(await page.evaluate(() => (window as any).__pending), 'a refresh was pending when the options changed').toBe(true);
-    await expect.poll(() => page.evaluate(() => (document.getElementById('autocomplete_demo_country') as any).tomselect !== (window as any).__oldTomSelect)).toBe(true);
+    await expect.poll(() => page.evaluate(() => (document.getElementById('autocomplete_fixture_country') as any).tomselect !== (window as any).__oldTomSelect)).toBe(true);
     // past the throttle: the old Tom Select's refresh would have run (the fixtures fail the test on any page error)
     await page.clock.runFor(400);
     await expect(page.locator('.ts-dropdown:visible')).toHaveCount(0);
@@ -311,7 +311,7 @@ test('options changing while a refresh is pending: no page error, and no list op
     // and the field still works, with time running again (pick waits for Tom Select's throttle)
     await page.clock.resume();
     await pick(page, control(page, 'Country'), 'ita', 'Italy');
-    await expect(page.locator('#autocomplete_demo_country')).toHaveValue('IT');
+    await expect(page.locator('#autocomplete_fixture_country')).toHaveValue('IT');
 });
 
 /*
@@ -354,7 +354,7 @@ for (const { leave, request } of [
         await options;
         await expect(list.getByRole('option')).toHaveCount(customers);
         await page.keyboard.type('bon');
-        expect(await refreshPending(page, '#autocomplete_demo_customer'), 'a refresh is pending').toBe(true);
+        expect(await refreshPending(page, '#autocomplete_fixture_customer'), 'a refresh is pending').toBe(true);
         // the answer to "bon", once its load has asked for it (left once applied): held until the field is left, so it
         // always arrives in a field the user left
         let release: () => void = () => {};
@@ -372,7 +372,7 @@ for (const { leave, request } of [
         if (request) {
             // the refresh applies the search (Tom Select's lastQuery, an instance property), then its load asks for it
             await page.clock.runFor(300);
-            expect(await page.locator('#autocomplete_demo_customer').evaluate((element) => (element as any).tomselect.lastQuery)).toBe('bon');
+            expect(await page.locator('#autocomplete_fixture_customer').evaluate((element) => (element as any).tomselect.lastQuery)).toBe('bon');
             await page.clock.runFor(300);
             await expect.poll(() => queries.includes('bon')).toBe(true);
         }
@@ -390,7 +390,7 @@ for (const { leave, request } of [
             // past both throttles, the refresh's and its load's: nothing asked for the abandoned search (Tom Select marks a
             // search in loadedSearches when its load timer runs)
             await page.clock.runFor(700);
-            expect(await page.locator('#autocomplete_demo_customer').evaluate((element) => (element as any).tomselect.loadedSearches['bon'] ?? false), 'a load ran for the abandoned search').toBe(false);
+            expect(await page.locator('#autocomplete_fixture_customer').evaluate((element) => (element as any).tomselect.loadedSearches['bon'] ?? false), 'a load ran for the abandoned search').toBe(false);
             expect(queries).not.toContain('bon');
         }
         await page.clock.resume();
@@ -412,9 +412,9 @@ test('an invalid submit shows the error on the field, still enhanced once', asyn
     await page.getByRole('button', { name: 'Send' }).click();
     await expect(page.getByText('This value should not be blank.')).toBeVisible();
     await expect(wrappers(page)).toHaveCount(fields);
-    await expect(page.locator('#autocomplete_demo_country')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('#autocomplete_fixture_country')).toHaveAttribute('aria-invalid', 'true');
     await pick(page, control(page, 'Country'), 'ja', 'Japan');
-    await expect(page.locator('#autocomplete_demo_country')).toHaveValue('JP');
+    await expect(page.locator('#autocomplete_fixture_country')).toHaveValue('JP');
 });
 
 test('the component outside a form creates a value from what is typed', async ({ page }) => {
@@ -441,7 +441,7 @@ test('Turbo visits away and Back leave one working Tom Select per field', async 
         await expect(wrappers(page)).toHaveCount(fields);
     }
     await pick(page, control(page, 'Country'), 'spa', 'Spain');
-    await expect(page.locator('#autocomplete_demo_country')).toHaveValue('ES');
+    await expect(page.locator('#autocomplete_fixture_country')).toHaveValue('ES');
 });
 
 test('in a Live form, a re-render keeps the chosen values and one Tom Select per field', async ({ page }) => {
@@ -451,10 +451,10 @@ test('in a Live form, a re-render keeps the chosen values and one Tom Select per
     await page.getByRole('button', { name: 'Re-render' }).click();
     await expect(page.getByTestId('renders')).toHaveText('1');
     await expect(wrappers(page)).toHaveCount(2);
-    await expect(page.locator('#autocomplete_demo_country')).toHaveValue('IT');
-    await expect(page.locator('#autocomplete_demo_languages')).toHaveValues(['es']);
+    await expect(page.locator('#autocomplete_fixture_country')).toHaveValue('IT');
+    await expect(page.locator('#autocomplete_fixture_languages')).toHaveValues(['es']);
     await pick(page, control(page, 'Country'), 'ger', 'Germany');
-    await expect(page.locator('#autocomplete_demo_country')).toHaveValue('DE');
+    await expect(page.locator('#autocomplete_fixture_country')).toHaveValue('DE');
 });
 
 /*
@@ -468,10 +468,10 @@ const items = (page: Page, id: string) => page.locator(`#${id} + .ts-wrapper .ts
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 type ResetField = { id: string; label: string; form: string; name: string; rendered: Record<string, string>; picks: [string, string][]; changed: Record<string, string> };
-const symfonyForm = 'form[name="autocomplete_demo"]';
+const symfonyForm = 'form[name="autocomplete_fixture"]';
 const resetFields: ResetField[] = [
-    { id: 'autocomplete_demo_country', label: 'Country', form: symfonyForm, name: 'autocomplete_demo[country]', rendered: { FR: 'France' }, picks: [['jap', 'Japan']], changed: { JP: 'Japan' } },
-    { id: 'autocomplete_demo_languages', label: 'Languages', form: symfonyForm, name: 'autocomplete_demo[languages][]', rendered: { en: 'English', fr: 'French' }, picks: [['spa', 'Spanish']], changed: { en: 'English', fr: 'French', es: 'Spanish' } },
+    { id: 'autocomplete_fixture_country', label: 'Country', form: symfonyForm, name: 'autocomplete_fixture[country]', rendered: { FR: 'France' }, picks: [['jap', 'Japan']], changed: { JP: 'Japan' } },
+    { id: 'autocomplete_fixture_languages', label: 'Languages', form: symfonyForm, name: 'autocomplete_fixture[languages][]', rendered: { en: 'English', fr: 'French' }, picks: [['spa', 'Spanish']], changed: { en: 'English', fr: 'French', es: 'Spanish' } },
     { id: 'pet', label: 'Pet', form: '#pets-form', name: 'pet', rendered: { dog: 'Dog' }, picks: [['fis', 'Fish']], changed: { fish: 'Fish' } },
     { id: 'colors', label: 'Colors', form: '#pets-form', name: 'colors[]', rendered: { red: 'Red', blue: 'Blue' }, picks: [['gre', 'Green']], changed: { red: 'Red', blue: 'Blue', green: 'Green' } },
     // outside the pets form, tied to it by its form attribute
@@ -523,7 +523,7 @@ for (const bare of [false, true]) {
         if (bare) {
             await expect(page.locator('body')).not.toHaveAttribute('data-controller');
         } else {
-            await expect(page.locator('body')).toHaveAttribute('data-controller', 'form-reset');
+            await expect(page.locator('body')).toHaveAttribute('data-controller', 'uxor-form-reset');
         }
         await expect(wrappers(page)).toHaveCount(fields);
         for (const field of resetFields) {
@@ -556,7 +556,7 @@ for (const bare of [false, true]) {
         await page.getByRole('button', { name: 'Reset', exact: true }).click();
         await page.getByRole('button', { name: 'Reset the pets' }).click();
         await page.evaluate(() => {
-            (document.querySelector('form[name="autocomplete_demo"]') as HTMLFormElement).reset();
+            (document.querySelector('form[name="autocomplete_fixture"]') as HTMLFormElement).reset();
             (document.getElementById('pets-form') as HTMLFormElement).reset();
         });
         await settle(page);
@@ -567,7 +567,7 @@ for (const bare of [false, true]) {
         await countSelectEvents(page);
         await page.evaluate(() => {
             (window as any).__cancelReset = false;
-            (document.querySelector('form[name="autocomplete_demo"]') as HTMLFormElement).reset();
+            (document.querySelector('form[name="autocomplete_fixture"]') as HTMLFormElement).reset();
             (document.getElementById('pets-form') as HTMLFormElement).reset();
         });
         for (const field of resetFields) {
@@ -628,9 +628,9 @@ test('a reset syncs the current Tom Select once, after the controller reconnects
     expect(await syncs()).toBe(0);
 
     // connected again, twice: one listener
-    await setControllers('symfony--ux-autocomplete--autocomplete autocomplete-sync');
+    await setControllers('symfony--ux-autocomplete--autocomplete uxor-autocomplete-sync');
     await setControllers('symfony--ux-autocomplete--autocomplete');
-    await setControllers('symfony--ux-autocomplete--autocomplete autocomplete-sync');
+    await setControllers('symfony--ux-autocomplete--autocomplete uxor-autocomplete-sync');
     await pick(page, control(page, 'Pet'), 'fis', 'Fish');
     await spySync();
     await resetPets();
@@ -658,16 +658,16 @@ test('in a Live form, a reset shows the values rendered in Tom Select and sends 
     await page.goto('/lab/live-autocomplete');
     await expect(wrappers(page)).toHaveCount(2);
     // Germany chosen silently (a pick would re-render the component, which renders it as the default)
-    await page.evaluate(() => (document.getElementById('autocomplete_demo_country') as any).tomselect.setValue('DE', true));
-    await expect(page.locator('#autocomplete_demo_country')).toHaveValue('DE');
-    await expect(items(page, 'autocomplete_demo_country')).toHaveText(['Germany']);
+    await page.evaluate(() => (document.getElementById('autocomplete_fixture_country') as any).tomselect.setValue('DE', true));
+    await expect(page.locator('#autocomplete_fixture_country')).toHaveValue('DE');
+    await expect(items(page, 'autocomplete_fixture_country')).toHaveText(['Germany']);
 
     await countSelectEvents(page);
     const requests: string[] = [];
     page.on('request', (request) => request.url().includes('/_components/') && requests.push(request.url()));
-    await page.evaluate(() => (document.getElementById('autocomplete_demo_country') as HTMLSelectElement).form!.reset());
-    await expect(page.locator('#autocomplete_demo_country')).toHaveValue('');
-    await expect(items(page, 'autocomplete_demo_country')).toHaveCount(0);
+    await page.evaluate(() => (document.getElementById('autocomplete_fixture_country') as HTMLSelectElement).form!.reset());
+    await expect(page.locator('#autocomplete_fixture_country')).toHaveValue('');
+    await expect(items(page, 'autocomplete_fixture_country')).toHaveCount(0);
     // longer than Live's debounce of a model update
     await settle(page, 500);
     expect(await selectEvents(page)).toEqual({ input: 0, change: 0 });

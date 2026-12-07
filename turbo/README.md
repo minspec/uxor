@@ -6,13 +6,13 @@ What the kit's controllers ask about Turbo's copies of a page, answered in one J
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=turbo#recipes). To install `turbo` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). With the Composer dev package, `vendor/bin/uxor component turbo --format=json` reads the bundled recipe manifest offline. <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=turbo#recipes). To install `turbo` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 ## Usage
 
 The recipes that reset their state before Turbo caches a page, or clean up a cached copy as it connects, install it
 with them: `popover` (so `date-picker`), `dropdown`, `modal`, `drawer`, `toast`, `data-table`, `data-table-live`,
-`dropzone` and `layouts` (`form-reset`). Install it yourself only for a controller of your own. The recipe copies
+`dropzone` and `layouts` (`uxor-form-reset`). Install it yourself only for a controller of your own. The recipe copies
 `assets/lib/uxor-turbo.js`, a module with no dependency that a Stimulus controller imports by its relative
 path:
 

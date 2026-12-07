@@ -16,7 +16,7 @@ A key figure with its label and, optionally, how it changed over a period.
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=stat-card#recipes). To install `stat-card` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). With the Composer dev package, `vendor/bin/uxor component stat-card --format=json` reads the bundled recipe manifest offline. <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=stat-card#recipes). To install `stat-card` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 ## Usage
 
@@ -31,3 +31,7 @@ for three columns. The example above is a [container](https://tailwindcss.com/do
 (`@container`) whose grid takes three columns from `@2xl` (42rem) up. Inside a container narrower than `@3xs` (16rem),
 such as a grid cell marked `@container`, the value is a step smaller (`text-2xl`); a value still too long for its card
 wraps instead of spilling out of it.
+
+## API Reference
+
+::: api-reference

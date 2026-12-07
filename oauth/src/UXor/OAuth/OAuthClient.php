@@ -2,8 +2,8 @@
 
 namespace App\UXor\OAuth;
 
-use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\DependencyInjection\Attribute\Exclude;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Core\Exception\CustomUserMessageAuthenticationException;
 
@@ -28,13 +28,13 @@ final class OAuthClient
     /** @return list<array{provider: string, href: string}> */
     public function loginLinks(?string $returnTo = null): array
     {
-        if ($returnTo !== null && !OAuthAttemptStore::isSafeTarget($returnTo)) {
+        if (null !== $returnTo && !OAuthAttemptStore::isSafeTarget($returnTo)) {
             throw new \InvalidArgumentException('The return location must be a local absolute path.');
         }
         $links = [];
         foreach ($this->providers->keys() as $key) {
             $parameters = ['provider' => $key];
-            if ($returnTo !== null) {
+            if (null !== $returnTo) {
                 $parameters['returnTo'] = $returnTo;
             }
             $links[] = ['provider' => $key, 'href' => $this->urls->generate('uxor_oauth_start', $parameters)];
@@ -48,7 +48,7 @@ final class OAuthClient
         $provider = $request->attributes->getString('provider');
         $query = $request->query->all();
         $state = $query['state'] ?? null;
-        if (!is_string($state) || !preg_match('/^[a-f0-9]{64}$/D', $state)) {
+        if (!\is_string($state) || !preg_match('/^[a-f0-9]{64}$/D', $state)) {
             throw new CustomUserMessageAuthenticationException('This sign-in link expired or was already used. Please try again.');
         }
         $attempt = $this->attempts->consume($state, $provider);
@@ -57,7 +57,7 @@ final class OAuthClient
             throw new CustomUserMessageAuthenticationException('Sign-in was cancelled. You can choose a provider and try again.');
         }
         $code = $query['code'] ?? null;
-        if (!is_string($code) || $code === '' || strlen($code) > 4096 || !preg_match('/^[\x20-\x7e]+$/D', $code)) {
+        if (!\is_string($code) || '' === $code || \strlen($code) > 4096 || !preg_match('/^[\x20-\x7e]+$/D', $code)) {
             throw new CustomUserMessageAuthenticationException('The provider did not complete sign-in. Please try again.');
         }
         $identity = $this->providers->get($provider)->exchange($code, $attempt->verifier, $attempt->nonce, $this->callbackUrl($provider));

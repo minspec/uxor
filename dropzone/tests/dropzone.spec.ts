@@ -38,7 +38,7 @@ describeRecipe('uxor/dropzone', () => {
         act: async (page) => {
             await page.locator('input[type="file"]').dispatchEvent('dragenter');
 
-            await expect(page.locator('[data-controller~="dropzone-assist"]')).toHaveAttribute('data-dragging', '');
+            await expect(page.locator('[data-controller~="uxor-dropzone-assist"]')).toHaveAttribute('data-dragging', '');
         },
     });
 });

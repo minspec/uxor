@@ -9,6 +9,7 @@
   {
     "title": "Shared code",
     "recipes": [
+      "attributes",
       "floating",
       "navigation",
       "turbo"

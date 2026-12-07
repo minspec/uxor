@@ -85,9 +85,9 @@ test('a drop over the cap with a file accept refuses: one reject for accept, one
 
 test('a DropzoneType with max_files caps its zone in the browser', async ({ page }) => {
     await page.goto('/lab/dropzone-form');
-    const input = page.locator('#upload_demo_attachments');
-    // UploadDemoType's attachments: `max_files: 3` (the lab's Turbo form test posts two)
-    await expect(zoneOf(page, 'upload_demo_attachments')).toHaveAttribute('data-symfony--ux-dropzone--dropzone-max-files-value', '3');
+    const input = page.locator('#upload_fixture_attachments');
+    // UploadFixtureType's attachments: `max_files: 3` (the lab's Turbo form test posts two)
+    await expect(zoneOf(page, 'upload_fixture_attachments')).toHaveAttribute('data-symfony--ux-dropzone--dropzone-max-files-value', '3');
     const rejects = await recordDropzoneEvents(page, ['dropzone:reject']);
     await input.setInputFiles([text('a.txt'), text('b.txt'), text('c.txt'), text('d.txt')]);
     expect(await fileNames(input)).toEqual(['a.txt', 'b.txt', 'c.txt']);
@@ -95,7 +95,7 @@ test('a DropzoneType with max_files caps its zone in the browser', async ({ page
     // UX Dropzone 3.8's DropzoneType sets a `max_files_message` by default, which its own form theme writes into a
     // `feedback` target a task after the reject: the kit's widget renders neither, so no message shows
     await page.evaluate(() => new Promise((resolve) => setTimeout(resolve)));
-    const zone = zoneOf(page, 'upload_demo_attachments');
+    const zone = zoneOf(page, 'upload_fixture_attachments');
     await expect(zone.locator('[data-symfony--ux-dropzone--dropzone-target="feedback"], .dropzone-feedback, [role="status"]')).toHaveCount(0);
     await expect(zone).not.toContainText(/too many files|not added/i);
 });
@@ -158,7 +158,7 @@ test('a templated zone in a POST form keeps its file and its template preview af
     await expect(page.getByRole('button', { name: 'Remove kept.png' })).toBeVisible();
     expect(await fileNames(page.locator('#templated-post'))).toEqual(['kept.png']);
     // one controller per zone: five on the page, one in the streamed region
-    await expect(page.locator('[data-controller~="dropzone-assist"]')).toHaveCount(6);
+    await expect(page.locator('[data-controller~="uxor-dropzone-assist"]')).toHaveCount(6);
 
     for (const action of ['replace', 'update'] as const) {
         await page.locator('#streamed-templated').setInputFiles(png('streamed.png'));
@@ -167,7 +167,7 @@ test('a templated zone in a POST form keeps its file and its template preview af
         await expect(page.getByTestId('streamed-templated-item')).toHaveCount(0);
         await expect(zoneOf(page, 'streamed-templated').locator('[data-symfony--ux-dropzone--dropzone-target="placeholder"]')).toBeVisible();
         expect(await fileNames(page.locator('#streamed-templated'))).toEqual([]);
-        await expect(page.locator('[data-controller~="dropzone-assist"]')).toHaveCount(6);
+        await expect(page.locator('[data-controller~="uxor-dropzone-assist"]')).toHaveCount(6);
     }
 
     const events = await countEvents(page, ['dropzone:change']);
@@ -205,7 +205,7 @@ test('a templated zone for one file outside a form, after Back: no template item
     await expect(page.getByTestId('templated-item')).toHaveCount(1);
     const copyKeeps = await page.locator('#templated').evaluate((element: HTMLInputElement) => ((element.cloneNode(true) as HTMLInputElement).files?.length ?? 0) > 0);
     test.info().annotations.push({ type: 'copy of a file input', description: copyKeeps ? 'keeps its file' : 'loses its file' });
-    const clears = await countEvents(page, ['dropzone:clear'], '[data-controller~="dropzone-assist"]:has(#templated)');
+    const clears = await countEvents(page, ['dropzone:clear'], '[data-controller~="uxor-dropzone-assist"]:has(#templated)');
 
     await visit(page, 'Go to page two', 'Page two');
     await back(page, 'Page one');
@@ -229,7 +229,7 @@ test('a templated zone for several files, after Back: one template item per file
     const held = await fileNames(page.locator('#templated-list'));
     await expect(page.getByTestId('templated-list-item')).toHaveCount(held.length);
     await expect(page.getByTestId('templated-list-item').locator('[data-dropzone-slot="filename"]')).toHaveText(held);
-    await expect(page.locator('[data-controller~="dropzone-assist"]:has(#templated-list)')).toHaveCount(1);
+    await expect(page.locator('[data-controller~="uxor-dropzone-assist"]:has(#templated-list)')).toHaveCount(1);
 });
 
 test('a DropzoneType through the form theme\'s dropzone_preview_item: the item shows the file, Remove by name empties it, and the form posts the file (303)', async ({ page }) => {

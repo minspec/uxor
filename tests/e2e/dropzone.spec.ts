@@ -7,7 +7,7 @@ import { previewUrl } from './inventory';
  * The Dropzone component: UX Dropzone's controller with the kit's markup, and the kit's dropzone-assist controller
  * (focus after a pick, Remove and a removed file; drag-over state; drops outside the input refused).
  */
-const zone = (page: Page) => page.locator('[data-controller~="dropzone-assist"]');
+const zone = (page: Page) => page.locator('[data-controller~="uxor-dropzone-assist"]');
 const input = (page: Page) => page.locator('input[type="file"]');
 const listItems = (page: Page) => page.locator('.dropzone-preview-list-item');
 const fileCount = (page: Page) => input(page).evaluate((element: HTMLInputElement) => element.files?.length ?? 0);
@@ -61,7 +61,7 @@ test('the keyboard reaches the input, opens the chooser, moves to Remove after a
     await page.keyboard.press('Tab');
     const fileInput = page.getByLabel('Profile picture');
     await expect(fileInput).toBeFocused();
-    const box = page.locator('[data-controller~="dropzone-assist"] > div').first();
+    const box = page.locator('[data-controller~="uxor-dropzone-assist"] > div').first();
     expect(await box.evaluate((element) => getComputedStyle(element).boxShadow)).not.toBe('none');
 
     for (const key of ['Space', 'Enter']) {
@@ -181,7 +181,7 @@ test('a drag over the zone marks it until it leaves or drops; a drop outside the
     await expect(zone(page)).not.toHaveAttribute('data-dragging');
 
     await page.goto(previewUrl('dropzone', 'multiple-files'));
-    const list = page.locator('[data-dropzone-assist-target="list"]');
+    const list = page.locator('[data-uxor-dropzone-assist-target="list"]');
     expect(await drag(list, 'dragover')).toBe(true);
     expect(await drag(list, 'drop')).toBe(true);
     await expect(zone(page)).not.toHaveAttribute('data-dragging');
@@ -232,7 +232,7 @@ test('a file drop on the list or on the preview, outside the input, is refused: 
     await expect(zone(page)).toHaveAttribute('data-state', 'filled');
     const events = await countEvents(page, ['dropzone:change', 'dropzone:clear', 'dropzone:remove', 'dropzone:reject']);
 
-    const list = page.locator('[data-dropzone-assist-target="list"]');
+    const list = page.locator('[data-uxor-dropzone-assist-target="list"]');
     await fileDragOn(list, 'dragenter');
     await expect(zone(page)).toHaveAttribute('data-state', 'dragging');
     await expect(zone(page)).toHaveAttribute('data-dragging', '');
@@ -440,7 +440,7 @@ test('an invalid zone is red and described by its error', async ({ page }) => {
     const fileInput = page.getByLabel('Profile picture');
     await expect(fileInput).toHaveAttribute('aria-invalid', 'true');
     await expect(fileInput).toHaveAccessibleDescription(/PNG or JPG, up to 1 MB\. The file is too large/);
-    const box = page.locator('[data-controller~="dropzone-assist"] > div').first();
+    const box = page.locator('[data-controller~="uxor-dropzone-assist"] > div').first();
     const danger = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-danger-soft'));
     expect(danger).not.toBe('');
     expect(await box.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(

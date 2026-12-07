@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import { test, expect, guardPage, leavingTheDemo, markDocument } from './fixtures';
+import { test, expect, guardPage, leavingTheTestHost, markDocument } from './fixtures';
 import { png } from './files';
 
 test('links navigate with Turbo Drive (no full page load)', async ({ page }) => {
@@ -126,7 +126,7 @@ test.describe('the page guard', () => {
 
     /*
      * A local subresource the browser cancels and then requests again: Firefox, under Playwright's interception (the
-     * guard's route), aborts a frame's images at a same-document navigation and re-issues them (the gallery's preview
+     * guard's route), aborts a frame's images at a same-document navigation and re-issues them (the website's preview
      * frames). The guard excuses a cancelled request only when the same URL, from the same frame, is requested again
      * after it failed and that request succeeds; anything else is still reported. Calibrated on an image of the page
      * whose load the page itself cancels (its `src` dropped while the request is held), so the browser reports a
@@ -279,7 +279,7 @@ test.describe('the page guard', () => {
             const guard = await guardPage(page, baseURL);
             await page.goto('/lab');
             const release = await serveCalibration(page, ['hold', 'ok']);
-            // a page of the demo's origin whose document shows the same image
+            // a page of the test host's origin whose document shows the same image
             await page.route('**/guard-calibration-page', (route) => route.fulfill({ contentType: 'text/html', body: `<!doctype html><title>Calibration</title><img id="next" src="${CALIBRATION}">` }));
             await addImage(page, 'first');
             await cancelImage(page, 'first');
@@ -367,17 +367,17 @@ test.describe('the page guard', () => {
     const PREFETCH_MESSAGE = 'NetworkError when attempting to fetch resource.';
 
     /*
-     * Playwright matches requests leaving the demo on its server. App requests and in-browser images load normally.
-     * Page events report the demo's failures, answers of 400 or more and policy violations.
+     * Playwright matches requests leaving the test host on its server. App requests and in-browser images load normally.
+     * Page events report the test host's failures, answers of 400 or more and policy violations.
      */
     test.describe('requests and violations', () => {
         const OUTSIDE = 'https://uxor-guard.invalid';
 
         test('the route takes outside requests and leaves app and in-browser URLs alone', ({ baseURL }) => {
             test.skip('smoke' !== test.info().project.name, 'checks no browser: run in the smoke project only');
-            // the demo's addresses, and one made of every character a RegExp reads as syntax
+            // the test host's addresses, and one made of every character a RegExp reads as syntax
             for (const base of [baseURL ?? 'http://127.0.0.1:8000', 'https://localhost', 'http://127.0.0.1:8000', 'https://a.b+c(d)[e]{f}|g$h^i?j*k\\l']) {
-                const route = leavingTheDemo(base);
+                const route = leavingTheTestHost(base);
                 const inside = [`${base}/`, `${base}/lab?q=1#top`, `${base}/assets/app-0a1b2c.js`, `blob:${base}/file`, 'data:image/png;base64,AA'];
                 const outside = [`${base}x/`, `${base}.example.org/`, `${base}:8443/`, base, `${OUTSIDE}/${base}/`, `${OUTSIDE}/picture.png`];
                 expect(inside.filter((url) => route.test(url)), `URLs intercepted under ${base}`).toEqual([]);
@@ -385,7 +385,7 @@ test.describe('the page guard', () => {
             }
         });
 
-        test('a request leaving the demo never leaves: an image gets the placeholder, any other fails, and neither is reported', async ({ context, baseURL }) => {
+        test('a request leaving the test host never leaves: an image gets the placeholder, any other fails, and neither is reported', async ({ context, baseURL }) => {
             const page = await context.newPage();
             // registered before the guard, so it runs only for a request the guard's route lets through
             const reached: string[] = [];
@@ -394,7 +394,7 @@ test.describe('the page guard', () => {
                 return route.fulfill({ status: 200, contentType: 'text/plain', body: 'reached' });
             });
             const guard = await guardPage(page, baseURL);
-            // a page of the demo's origin without the demo's policy, so the browser asks for what it names
+            // a page of the test host's origin without the test host's policy, so the browser asks for what it names
             await page.route('**/guard-outside-page', (route) => route.fulfill({ contentType: 'text/html', body: `<!doctype html><title>Outside</title><img id="outside" src="${OUTSIDE}/picture.png">` }));
             await page.goto('/guard-outside-page');
             await loaded(page.mainFrame(), 'outside');

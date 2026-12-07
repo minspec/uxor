@@ -12,7 +12,7 @@ An opinionated OAuth2/OIDC sign-in journey using Symfony Security, with Google, 
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=oauth#recipes). To install `oauth` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). With the Composer dev package, `vendor/bin/uxor component oauth --format=json` reads the bundled recipe manifest offline. <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=oauth#recipes). To install `oauth` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 ## Usage
 
@@ -112,9 +112,8 @@ as unverified. Email can be absent. If the application requires an email or an i
 `resolve()` applies that rule and returns a safe `CustomUserMessageAuthenticationException` for the login block.
 Applications can instead allow registration without an email, then collect and verify it in their own profile flow.
 
-UXor's test host has a session-backed example of this contract (`demo/src/OAuth/DemoIdentityStore.php` in the UXor
-repository), for local demonstrations and tests. Production applications implement their own durable account store
-and transaction boundaries.
+Production applications should implement `IdentityStoreInterface` against their own durable account store
+and transaction boundaries (for example, a Doctrine entity with a unique constraint on `(provider, subject)`).
 
 ## Providers
 
@@ -201,10 +200,9 @@ session's login response out of a Turbo Frame and prevents login-page snapshots.
 application document, whose normal Turbo navigation works again. Use an ordinary application layout after sign-in;
 apply appropriate cache controls to authenticated pages, and invalidate authenticated browser snapshots on logout.
 
-UXor's test host, in its repository, has a mock sign-in at `/oauth-demo/login` that exercises these classes through a
-dedicated real Symfony firewall. Its local consent page and one-use mock grants replace remote providers; they never
-accept an arbitrary callback user.
-Provider adapter tests separately exercise real League exchanges through mocked HTTP and real signed Google tokens.
+Test your application's login and account-connection flows end to end through your real Symfony firewall
+and provider adapters (mocking remote token exchanges in automated tests rather than accepting arbitrary
+callback users).
 
 ## References
 

@@ -1,14 +1,14 @@
 # Testing patterns
 
-This contributor reference covers the website, the demo-based component tests, the independent Composer consumer and repository CI. For a Symfony application using the kit, start with [Testing an application using UXor](APPLICATION-TESTING.md).
+This contributor reference covers the website, the test host-based component tests and repository CI. For a Symfony application using the kit, start with [Testing an application using UXor](APPLICATION-TESTING.md).
 Individual patterns below can be adapted to that application's runtime and tests; UXor's fixture paths, governance,
 CI jobs and release procedures do not become application requirements.
 
-_2026-10-08. The tests of this repository, written up so they can be reused in any Symfony app built with Turbo,
+_The tests of this repository, written up so they can be reused in any Symfony app built with Turbo,
 Stimulus and Live Components. Each pattern says what it catches, shows the core of it, and links the spec that uses
 it here. The snippets use Playwright Test; the PHP ones need only the app's autoloader._
 
-The Symfony test host in `demo/` runs the Toolkit preview, form and lab fixtures, the layout fixture under
+The Symfony test host in `test-host/` runs the Toolkit preview, form and lab fixtures, the layout fixture under
 `/lab/layouts` among them. The website tests in `website/tests/` exercise the published guides,
 recipe pages, navigation and portable Markdown.
 
@@ -31,7 +31,7 @@ none of which fail an assertion on their own.
 A Playwright fixture records them for every test and fails the test at its end; a test that expects an error allows
 exactly that response. Requests leaving the app are blocked, so no test depends on the network: an image gets a local
 placeholder, and other requests fail. The browser loads `blob:` and `data:` URLs directly, including Dropzone previews.
-The guard's route names outside requests with a RegExp (`leavingTheDemo()`):
+The guard's route names outside requests with a RegExp (`leavingTheTestHost()`):
 Playwright's server, beside the browser, matches a RegExp or a glob itself and hands the test's process only what
 matches, while a function has it hand over every request of the page, the app's own scripts, styles and fonts
 included, and wait for the answer. The guard reads the app's requests from the page's events, which see every request
@@ -71,7 +71,7 @@ It also excuses one request failure: a local image that the browser cancelled an
 from the same frame and the same document (no navigation request of that frame between the two), sent after the
 cancellation and answered below 400. Firefox does that under Playwright's request interception, which the guard's route
 for requests leaving the app turns on for every request: at a same-document navigation of a frame (Turbo's
-`history.replaceState` as a page starts, in each of the gallery's preview frames), it cancels the frame's images still
+`history.replaceState` as a page starts, in each of the website's preview frames), it cancels the frame's images still
 loading (`NS_BINDING_ABORTED`) and requests them again, and they load (*Browsers*). The page is not at fault and a user
 never sees it: without the interception nothing is cancelled. Only images are excused, the one type seen and calibrated:
 a stylesheet or a script cancelled and requested again is reported (a script requested twice can run twice). Anything
@@ -174,7 +174,7 @@ Here: [`tests/e2e/transitions.ts`](../tests/e2e/transitions.ts) (`observeTurbo`,
 or waits for the heading but not for the visit, passes on a cached preview and fails on the next run.
 
 Every lab page names itself in a `data-testid="page"` heading and links the next page with `Go to page two`; a
-`history-steps` frame (`demo/templates/lab/_history_steps.html.twig`) adds a history entry per step, as a data
+`history-steps` frame (`test-host/templates/lab/_history_steps.html.twig`) adds a history entry per step, as a data
 table's pages do. Each step of the driver arms the observer, acts, waits for the operation's completion (*Wait for the
 operation to complete*, above), then for what the page shows and `turboVisitDone`:
 
@@ -438,7 +438,7 @@ rendered (GET) or as left (POST), the others as rendered.
 
 Here: [`lab.form-back.spec.ts`](../tests/e2e/lab.form-back.spec.ts),
 [`lab.data-table-back.spec.ts`](../tests/e2e/lab.data-table-back.spec.ts),
-[`form_reset_controller.js`](../layouts/assets/controllers/form_reset_controller.js).
+[`uxor_form_reset_controller.js`](../layouts/assets/controllers/uxor_form_reset_controller.js).
 
 ### The value matrix: one policy table
 
@@ -482,7 +482,7 @@ Streams replace, inside a `data-turbo-permanent` element; `?only=<key>` renders 
 it), and on `/lab/live-values`, bound to a Live Component whose `serverValues` action sets every property; the data
 tables run on their own lab pages.
 
-To add a row: render the widget in `demo/templates/lab/_value_matrix_widgets.html.twig` (or `_value_matrix_ui`)
+To add a row: render the widget in `test-host/templates/lab/_value_matrix_widgets.html.twig` (or `_value_matrix_ui`)
 under its own `only` key, and bound to a property in `LiveValues`; add a component to `COMPONENTS` with its kind (a
 new kind needs a row of `POLICY`, from the owner's decision), its `change` and `shows`, its `controllers` (and `undo`,
 `keeps`, `listeners` where it has them), and an `na` reason for each cell that cannot apply to it. A cell that fails is a kit bug, or the test's: never an expectation to relax. A
@@ -539,7 +539,7 @@ reported by both the click and the keyboard path), or not at all, where the valu
 Count the events that reach `document` from the step's start, by type, only those of the widget's own targets:
 
 ```ts
-const changes = await countEvents(page, ['change'], '[data-calendar-target="input"]');
+const changes = await countEvents(page, ['change'], '[data-uxor-calendar-target="input"]');
 await day(calendar, '2026-03-11').click();
 expect(await changes()).toEqual({ change: 1 });
 ```
@@ -637,7 +637,7 @@ Here: [`lab.turbo-stream-toast.spec.ts`](../tests/e2e/lab.turbo-stream-toast.spe
 ## Basic performance: counts, not timings
 
 Counts give the same result on every run, so they fail like any other assertion; timings belong to separate,
-repeated runs ([`PLAN-test-tiers.md`](PLAN-test-tiers.md)). The monthly job times the same steps, report only
+repeated runs. The monthly job times the same steps, report only
 (*Monthly job*, *Timings*): with `PW_TIMINGS` set, `measure()` records each counted step's time and its longest
 interaction as a `timing` annotation of the test, and never fails a test on them. The release checks time their own
 steps with the same harness (`time()`), against a baseline (*Release checks*).
@@ -718,9 +718,7 @@ reason; one that grew unexpectedly is a regression to find. A new key interactio
 its warm-up, then `counts.expect` for each step with the numbers read from a first run (`counts.measure(step)` returns
 them).
 
-The counts run in the `smoke` project (Chromium) with the rest of the suite. Nothing they read is Chromium's own: run
-locally in Firefox and WebKit (October 2026, three times each), every step that ran gave Chromium's numbers; WebKit's date
-picker stayed open after a pick, a behavior to look at before WebKit joins CI. The request kinds are the likeliest to
+The counts run in the `smoke` project (Chromium) with the rest of the suite. The request kinds are the likeliest to
 differ between browsers (Playwright reports each browser's own resource type).
 
 Here: [`tests/e2e/counts.ts`](../tests/e2e/counts.ts) (`trackCounts`), [`counts.spec.ts`](../tests/e2e/counts.spec.ts)
@@ -836,8 +834,8 @@ await page.locator('[data-controller~="live"]').first().evaluate(async (element)
 });
 ```
 
-Here: [`OrdersTableTest.php`](../demo/tests/Live/OrdersTableTest.php) (a selection cut to the table's limit, hostile
-ids dropped, a full selection taking no more rows until cleared), [`SelectionTest.php`](../demo/tests/DataTableLive/SelectionTest.php)
+Here: [`OrdersTableTest.php`](../test-host/tests/Live/OrdersTableTest.php) (a selection cut to the table's limit, hostile
+ids dropped, a full selection taking no more rows until cleared), [`SelectionTest.php`](../test-host/tests/DataTableLive/SelectionTest.php)
 (the rule alone); in a browser, [`lab.date-picker.spec.ts`](../tests/e2e/lab.date-picker.spec.ts) (the server's
 value set from the page's code while a picker is open).
 
@@ -871,20 +869,20 @@ self::assertSame(['count', 'rows@9950'], $table->calls); // one count, one load,
 
 Through a real request, the same count comes from the profiler (below, *Counts from the profiler*).
 
-Here: [`demo/tests/DataTable/`](../demo/tests/DataTable/), [`SelectionTest.php`](../demo/tests/DataTableLive/SelectionTest.php).
+Here: [`test-host/tests/DataTable/`](../test-host/tests/DataTable/), [`SelectionTest.php`](../test-host/tests/DataTableLive/SelectionTest.php).
 
 The same folder holds the data table's extension contracts, through a representative extension
-([`Fixtures/ProductsTable.php`](../demo/tests/DataTable/Fixtures/ProductsTable.php): a server sort field, numeric
+([`Fixtures/ProductsTable.php`](../test-host/tests/DataTable/Fixtures/ProductsTable.php): a server sort field, numeric
 filter choices, a default sort, a prefix): what `TableQuery` makes of untrusted values, what `AbstractDataTable` reads
 from a request and takes as a row's id, and the page window, URLs and hidden fields of `DataTableView`. Each pins a
 boundary an app relies on, not every getter.
 
 ## PHP tests (PHPUnit)
 
-The demo has PHPUnit 13 and Symfony's test tools (what `symfony/test-pack` installs: `phpunit/phpunit`,
+The test host has PHPUnit 13 and Symfony's test tools (what `symfony/test-pack` installs: `phpunit/phpunit`,
 `symfony/browser-kit`, `symfony/css-selector`), set up by the PHPUnit Flex recipe (`phpunit.dist.xml`,
-`tests/bootstrap.php`, `.env.test`). The tests are in `demo/tests/`, by area (`DataTable/`, `Editor/`, `MarkdownEditor/`, `Live/`,
-`Twig/`, `Functional/`). Run them from `demo/`:
+`tests/bootstrap.php`, `.env.test`). The tests are in `test-host/tests/`, by area (`DataTable/`, `Editor/`, `MarkdownEditor/`, `Live/`,
+`Twig/`, `Functional/`). Run them from `test-host/`:
 
 ```sh
 export CREATE_SNAPSHOTS=false
@@ -893,39 +891,39 @@ bin/phpunit tests/Live                       # one folder
 bin/phpunit --filter testAPagePastTheEnd     # by name
 ```
 
-They render the recipes as the demo has them: run `tools/sync-demo` first, and `bin/console app:build-styles` for the
+They render the recipes as the test host has them: run `tools/sync-test-host` first, and `bin/console tailwind:build` for the
 page tests (a page links the built CSS). PHPStan checks the tests with its PHPUnit and Symfony extensions
 (`tools/phpstan.neon`).
 
 ### Kit PHP
 
-This job catches PHP syntax errors in the kit, demo, package and tooling. It also compiles the kit and demo Twig templates, including templates that PHPUnit never renders. The website job checks the website’s own PHP and templates.
+This job catches PHP syntax errors in the kit, test host and tooling. It also compiles the kit and test-host Twig templates, including templates that PHPUnit never renders. The website job checks the website’s own PHP and templates.
 
 CI's *Kit PHP* job runs, in order:
 
-1. **Syntax:** `php -l` on tracked PHP files outside `website/` (the recipes, the demo and its tests, the package, the tools
-   and their fixtures) and the PHP scripts without an extension (`bin/console`, `tools/sync-demo`…), in about a second;
+1. **Syntax:** `php -l` on tracked PHP files outside `website/` (the recipes, the test host and its tests, the tools
+   and their fixtures) and the PHP scripts without an extension (`bin/console`, `tools/sync-test-host`…), in about a second;
    it lists every file that fails, not only the first.
-2. **Install the demo:** `tools/sync-demo`, `composer install`, the CSS.
-3. **Twig syntax:** `bin/console lint:twig` on the demo's templates and each recipe's, compiled by the demo's Twig with
+2. **Install the test host:** `tools/sync-test-host`, `composer install`, the CSS.
+3. **Twig syntax:** `bin/console lint:twig` on the test host's templates and each recipe's, compiled by the test host's Twig with
    its extensions, in about 2 s. A syntax error, an unknown tag (a misspelled `props`), filter or function fails here.
    PHPUnit renders only some of the recipes' templates: an unclosed `{% if %}` in the modal's or the button group's
    template passed every PHPUnit test, and before this step first failed in the browser jobs. It compiles without
    rendering, so an HTML component tag naming no component (`<twig:NoSuch />`), a wrong prop or an error raised while
    rendering still fails only where the template is rendered (PHPUnit, the browser tests).
-4. **PHPUnit**, then **PHPStan** (level 8, `tools/phpstan.neon`, on the recipes' `src/`, `demo/src/Demo` and
-   `demo/tests`).
+4. **PHPUnit**, then **PHPStan** (level 8, `tools/phpstan.neon`, on the recipes' `src/`, `test-host/src/DataTable` and
+   `test-host/tests`).
 
-From the demo's install on, each step runs whatever one before it found (`!cancelled()`), so one run reports a syntax
+From the test host's install on, each step runs whatever one before it found (`!cancelled()`), so one run reports a syntax
 error, a template error, a failing test and a PHPStan error together; the job fails when any of them failed. None of
 them runs after a failed PHP setup, where the runner's own PHP would run them on another version, and PHPStan finds the
 recipes' `src/` directories in its own step, where no earlier step can change the paths it analyses. The same
 locally, from the repository root:
 
 ```sh
-{ git ls-files -z '*.php' ':(exclude)website/**'; git ls-files -z demo/bin/console demo/bin/phpunit packages/uxor/bin/uxor packages/uxor/dev/app/bin/console tools/sync-demo; } | xargs -0 -n1 php -l -f
+{ git ls-files -z '*.php' ':(exclude)website/**'; git ls-files -z test-host/bin/console test-host/bin/phpunit tools/sync-test-host; } | xargs -0 -n1 php -l -f
 (
-    cd demo
+    cd test-host
     dirs=(templates)
     for manifest in ../*/manifest.json; do
         dir="${manifest%/manifest.json}/templates"
@@ -962,7 +960,7 @@ final class OrdersTableTest extends KernelTestCase
 `call('sortBy', ['column' => 'status'])` runs an action; `component()` gives the component as the next request would
 hydrate it, `render()` its HTML with a `crawler()`.
 
-Here: [`demo/tests/Live/OrdersTableTest.php`](../demo/tests/Live/OrdersTableTest.php) (the page past the end, the
+Here: [`test-host/tests/Live/OrdersTableTest.php`](../test-host/tests/Live/OrdersTableTest.php) (the page past the end, the
 page sizes, the sort limited to the sortable columns, the selection's limit).
 
 ### A Twig component rendered, and its snapshot
@@ -993,8 +991,8 @@ $html = self::getContainer()->get('twig')->createTemplate('<twig:Breadcrumb><twi
 - Snapshot what reviewers should see change; assert the rule itself (a tag allowlist, a link scheme) with the
   crawler, so a snapshot update cannot hide it.
 
-Here: [`demo/tests/Twig/ComponentsTest.php`](../demo/tests/Twig/ComponentsTest.php),
-[`Html5Driver.php`](../demo/tests/Snapshot/Html5Driver.php).
+Here: [`test-host/tests/Twig/ComponentsTest.php`](../test-host/tests/Twig/ComponentsTest.php),
+[`Html5Driver.php`](../test-host/tests/Snapshot/Html5Driver.php).
 
 ### Counts from the profiler
 
@@ -1015,16 +1013,16 @@ self::assertSame(['OrdersTable: count', 'OrdersTable: rows@50'], $calls); // one
   collects only with `PROFILER_COLLECT=1` (below). No WebProfilerBundle is needed.
 - With Doctrine, `$profile->getCollector('db')->getQueryCount()` counts the queries. For your own calls, add a
   collector: a service extending `AbstractDataCollector` that the code records into, copied into the profile in
-  `collect()` ([`DataTableCollector.php`](../demo/src/Demo/DataTableCollector.php)).
+  `collect()` ([`DataTableCollector.php`](../test-host/src/DataTable/DataTableCollector.php)).
 - A Live request too: pass the client to `createLiveComponent('OrdersTable', [], $client)`, call `enableProfiler()`,
   then `call()` the action. The data table's `selectPage` action reads the page, and the render must not read it again.
 
-Here: [`demo/tests/Functional/DataTableRequestsTest.php`](../demo/tests/Functional/DataTableRequestsTest.php).
+Here: [`test-host/tests/Functional/DataTableRequestsTest.php`](../test-host/tests/Functional/DataTableRequestsTest.php).
 
 **Before writing the assertion, read the numbers.** [Symfony AI Mate](https://symfony.com/doc/current/ai/components/mate.html)
-(`symfony/ai-mate`, a dev dependency of the demo, with `symfony/ai-symfony-mate-extension`) reads the demo's profiles
+(`symfony/ai-mate`, a dev dependency of the test host, with `symfony/ai-symfony-mate-extension`) reads the test host's profiles
 and container from the command line, for a person or a coding agent. With `PROFILER_COLLECT=1` in
-`demo/.env.dev.local`, open a page, then:
+`test-host/.env.dev.local`, open a page, then:
 
 ```bash
 vendor/bin/mate tools:call symfony-profiler-list --limit=1          # the last request, with its token
@@ -1033,7 +1031,7 @@ vendor/bin/mate resources:read symfony-profiler://profile/<token>/twig_component
 vendor/bin/mate tools:call symfony-services --query=DataTable       # services in the container
 ```
 
-What it reports is data captured from the app, not instructions. `demo/mate/AGENT_INSTRUCTIONS.md` lists the tools.
+What it reports is data captured from the app, not instructions. `test-host/mate/AGENT_INSTRUCTIONS.md` lists the tools.
 
 ### Browser request profiles
 
@@ -1044,34 +1042,34 @@ npm run test:e2e:diagnostics -- tests/e2e/smoke.spec.ts -g 'the index lists ever
 ```
 
 Each test writes `browser-diagnostics.json` beside `trace.zip` under `playwright-results/diagnostics/`, even on a pass.
-Read a test's artifact with the UXor Composer CLI from the repository root:
+Inspect the JSON directly (or with `jq`) to see profiled HTTP responses, failed requests and uncaught page errors:
 
 ```bash
-php packages/uxor/bin/uxor browser-diagnostics playwright-results/diagnostics/<test-result>/browser-diagnostics.json --format=json
+jq '.' playwright-results/diagnostics/<test-result>/browser-diagnostics.json
 ```
 
-The result lists profiled HTTP responses, failed requests and uncaught page errors. `requestId` links a failed request
+`requestId` links a failed request
 to its response when the browser received headers before the failure. Pick the exact token for the request you want.
-The same URL can appear in both a frame request and a history restoration. Read the profile in `demo/` after the run:
+The same URL can appear in both a frame request and a history restoration. Read the profile in `test-host/` after the run:
 
 ```bash
-cd demo
+cd test-host
 token=TOKEN_FROM_BROWSER_DIAGNOSTICS
 vendor/bin/mate tools:call symfony-profiler-get --token="$token" --format=json
 ```
 
-For an already running Docker demo, set `PROFILER_COLLECT=1` in `demo/.env.dev.local` before starting or restarting it,
-prefix the test command with `DEMO_URL=https://localhost`, and run Mate with `docker compose exec -T php vendor/bin/mate`
-from `demo/`. An already running native server needs the [Symfony router](../tools/plant-router.php),
-`PROFILER_COLLECT=1` at startup, and matching `DEMO_URL` and `PHP_BINARY` settings for the test command. Use
-a distinct `DEMO_PORT` when running managed native servers in parallel.
+For an already running Docker test host, set `PROFILER_COLLECT=1` in `test-host/.env.dev.local` before starting or restarting it,
+prefix the test command with `TEST_HOST_URL=https://localhost`, and run Mate with `docker compose exec -T php vendor/bin/mate`
+from `test-host/`. An already running native server needs the [Symfony router](../tools/test-host-router.php),
+`PROFILER_COLLECT=1` at startup, and matching `TEST_HOST_URL` and `PHP_BINARY` settings for the test command. Use
+a distinct `TEST_HOST_PORT` when running managed native servers in parallel.
 
 An empty response list can mean the server has collection disabled or the browser received no profiled response.
 The `dropped` counts identify entries omitted from noisy captures. Use the Playwright trace for the action timeline.
 Use normal test runs to measure timings, since collecting profiles changes server work.
 
-The Composer package ships the same Playwright fixture and provides `uxor_browser_diagnostics` in Mate.
-See the [package operations guide](../packages/uxor/OPERATIONS.md#browser-diagnostics) for application setup.
+Consuming applications that want the same Playwright fixture and Mate tool can install the optional
+[`xormania/php-xor`](../INSTALL.md#optional-companion-packages) companion plugin.
 
 ## Hostile values in markup
 
@@ -1098,17 +1096,17 @@ where the focus lands. So `ran` (a payload that ran) stays a signal for those ca
 attribute named `on…`. A test plants two autofocus handlers among ordinary cases and expects both seen, which fails
 when every case is batched.
 
-Here: [`hostile-props.spec.ts`](../tests/e2e/hostile-props.spec.ts), [`HostilePropsCommand.php`](../demo/src/Command/HostilePropsCommand.php).
+Here: [`hostile-props.spec.ts`](../tests/e2e/hostile-props.spec.ts), [`HostilePropsCommand.php`](../test-host/src/Command/HostilePropsCommand.php).
 
 What a server-side sanitizer or renderer returns is a string: test it where it runs, with PHPUnit, on the same hostile
 inputs, and keep the browser for the component that prints it. The editor's HTML policy and the Markdown renderer are
-unit tests ([`EditorHtmlPolicyTest.php`](../demo/tests/Editor/EditorHtmlPolicyTest.php),
-[`MarkdownRendererTest.php`](../demo/tests/MarkdownEditor/MarkdownRendererTest.php)); the Editor and the
+unit tests ([`EditorHtmlPolicyTest.php`](../test-host/tests/Editor/EditorHtmlPolicyTest.php),
+[`MarkdownRendererTest.php`](../test-host/tests/MarkdownEditor/MarkdownRendererTest.php)); the Editor and the
 MarkdownEditor given a hostile value stay in `hostile-props.spec.ts`, parsed by the browser.
 
 Their form types' limits (bytes against characters, Windows line breaks, null, a refused submit kept as sent) are
-form tests on `form.factory` ([`EditorTypeTest.php`](../demo/tests/Editor/EditorTypeTest.php),
-[`MarkdownTypeTest.php`](../demo/tests/MarkdownEditor/MarkdownTypeTest.php)). A test that finds a fault not fixed yet
+form tests on `form.factory` ([`EditorTypeTest.php`](../test-host/tests/Editor/EditorTypeTest.php),
+[`MarkdownTypeTest.php`](../test-host/tests/MarkdownEditor/MarkdownTypeTest.php)). A test that finds a fault not fixed yet
 asserts the wanted behavior and calls `markTestIncomplete()` with the finding when it fails, so it reports the fault
 without failing CI, and passes on its own once the fault is fixed.
 
@@ -1125,46 +1123,46 @@ browser test on a violation, in every engine, so the whole suite runs under the 
 in full in Chromium, Firefox and WebKit by another spec. `csp.spec.ts` keeps what only a browser shows: fresh nonces
 per response, and what a blocked inline script or style would silently break.
 
-Here: [`SecurityHeadersTest.php`](../demo/tests/Security/SecurityHeadersTest.php), [`csp.spec.ts`](../tests/e2e/csp.spec.ts),
-[`SecurityHeadersListener.php`](../demo/src/EventListener/SecurityHeadersListener.php).
+Here: [`SecurityHeadersTest.php`](../test-host/tests/Security/SecurityHeadersTest.php), [`csp.spec.ts`](../tests/e2e/csp.spec.ts),
+[`SecurityHeadersListener.php`](../test-host/src/EventListener/SecurityHeadersListener.php).
 
 ## Production boot and route trust boundaries
 
 **Catches:** an accidental public deployment of the dynamic fixture, a new route whose exposure was never decided,
 a read-only route accepting another method, or a public POST route with no named CSRF mechanism.
 
-The demo's kernel refuses production without an explicit opt-in and a unique secret. A kernel test tries the unsafe
+The test host's kernel refuses production without an explicit opt-in and a unique secret. A kernel test tries the unsafe
 combinations and a real production boot. A second test reads the compiled route collection: every app controller's
 route carries one reviewed category, and its methods and CSRF mechanism agree with that category. The categories and
-the limit of the production opt-in are in [`DEMO-SECURITY.md`](DEMO-SECURITY.md).
+the limit of the production opt-in are in [`TEST-HOST-SECURITY.md`](TEST-HOST-SECURITY.md).
 
-Here: [`ProductionConfigurationTest.php`](../demo/tests/Security/ProductionConfigurationTest.php),
-[`RouteSecurityTest.php`](../demo/tests/Security/RouteSecurityTest.php).
+Here: [`ProductionConfigurationTest.php`](../test-host/tests/Security/ProductionConfigurationTest.php),
+[`RouteSecurityTest.php`](../test-host/tests/Security/RouteSecurityTest.php).
 
 ## The production image
 
-**Catches:** a production image (`demo/Dockerfile`, target `frankenphp_prod`) that no longer builds, boots without
+**Catches:** a production image (`test-host/Dockerfile`, target `frankenphp_prod`) that no longer builds, boots without
 the opt-in, bakes a secret, ships a development package or Xdebug, or cannot serve the lab index, the layout
 fixture's pages and the recipe previews.
 
 CI and the release checks build the `frankenphp_prod` target for linux/amd64. The
 [image harness](../tools/tests/prod-image.sh) checks the opt-in and secret, health, PHP extensions,
 server root and locked runtime dependencies, and in a running container the lab index, the forms page, the
-layout fixture's pages and the recipe previews. It also checks the image excludes the website source and
-package development files. The website's own tests exercise its guides, catalog, HTML, Markdown and discovery
+layout fixture's pages and the recipe previews. It also checks the image excludes the website source.
+The website's own tests exercise its guides, catalog, HTML, Markdown and discovery
 metadata against the generated static files.
 
-The build context is the repository, read through `demo/Dockerfile.dockerignore` alone, an allow-list at every level:
-the recipes' sources and READMEs, the shared kit reader, `tools/sync-demo`, and from `demo/`
+The build context is the repository, read through `test-host/Dockerfile.dockerignore` alone, an allow-list at every level:
+the recipes' sources and READMEs, the shared kit reader, `tools/sync-test-host`, and from `test-host/`
 only the twelve entries the build and the pages use. Three rules keep it tight, each stated in the file: a re-include
 below the root starts with a letter or a digit (`![a-z0-9]*/…`, never `!*/…`, which once took `.git/config`); every
 exclusion names the directory and everything below it (`x` and `x/**`), since a file is judged by the last pattern
-matching its own path; and `demo/` is admitted entry by entry (`!demo/<entry>`), so a developer's secrets key, local
-env file or editor folder stays out. The context check admits `tools/sync-demo` and `tools/kit/KitReader.php`,
-verifies the expected demo files and detects leaked repository metadata, website or package sources, guide files,
+matching its own path; and `test-host/` is admitted entry by entry (`!test-host/<entry>`), so a developer's secrets key, local
+env file or editor folder stays out. The context check admits `tools/sync-test-host` and `tools/kit/KitReader.php`,
+verifies the expected test-host files and detects leaked repository metadata, website sources, guide files,
 tests and machine-local files. It records whether the checkout is a clone or a linked worktree. A clone lets
 the harness inspect a real `.git/` directory. Every file in the
-context must be tracked by git or be a copy `tools/sync-demo` writes. CI builds from a clone, which holds only tracked
+context must be tracked by git or be a copy `tools/sync-test-host` writes. CI builds from a clone, which holds only tracked
 files; a developer's checkout can hold local files inside the admitted directories (a `config/packages/local.yaml`, a
 file a global gitignore hides), and the image copies those directories whole. Build it by hand from a clean clone, or
 run the context check first: `tools/tests/prod-image.sh no-such-image` checks the context without building.
@@ -1173,21 +1171,18 @@ What the build downloads is pinned but not all verified: the importmap packages 
 the Tailwind standalone binary by version, its checksum verified only when its release publishes one. The dev image's
 build downloads the same, with the same exposure.
 
-The *Production image* selector covers the Dockerfile, Compose configuration and image harness, the demo's
-runtime sources, `tools/sync-demo`, the shared kit reader and the recipe files the image consumes. Root inputs
+The *Production image* selector covers the Dockerfile, Compose configuration and image harness, the test host's
+runtime sources, `tools/sync-test-host`, the shared kit reader and the recipe files the image consumes. Root inputs
 include `manifest.json`, `kit.css`, `kit.js`, `LICENSE` and `NOTICE`. Website templates and the published guides
 belong to the *Static site* job. [The selection cases](../tools/tests/ci-changes.sh) list the expected jobs for
 each kind of input.
 
-When the release suite runs, its production-image job can reuse the normal CI push's successful build and smoke test
-for the exact same tree. The workflow checks the producing repository, branch, head, CI workflow and attempt and
-verifies that both steps passed within a day. Reuse also requires both production job definitions and their
-workflow-level defaults to match the implementations checked for equivalence. If the matching push is active, the
-job waits briefly for its image result while the release browser tests run. Missing or failed evidence, manual runs
-and daily runs perform their own build and smoke test. The required *Release checks* verdict still waits for the
-image job, and a daily image failure keeps its issue open. The fallback is a plain build without the dev-image cache.
+When the release suite runs, its production-image job always builds and smoke-tests the target tree fresh (reading the
+shared `frankenphp_base` registry cache when available so unchanged base layers stay fast, with no artifact-marker
+reuse or pass borrowing). The required *Release checks* verdict waits for the image job, and a daily image failure
+keeps its issue open.
 [`tools/tests/prod-image-workflow.test.mjs`](../tools/tests/prod-image-workflow.test.mjs) checks that both lanes exist,
-build from the root with `demo/Dockerfile` for linux/amd64 only, run on those paths and not on a browser spec, a
+build from the root with `test-host/Dockerfile` for linux/amd64 only, run on those paths and not on a browser spec, a
 recipe's tests, the docs or the tools, and that the dev image's bake steps read the compose files from the root.
 
 ## Accessibility
@@ -1214,7 +1209,7 @@ The scan runs axe in the page itself (`setLegacyMode()` of the axe-core Playwrig
 run in each frame finished in a blank page of its own, which injects axe a second time and opens a page per scan. Both
 give the same result lists, rule for rule and node for node: compared on every page `a11y.spec.ts` scans (in
 Chromium, its only engine) and on every other `expectA11y` call in Chromium, Firefox and WebKit. It is safe because
-every frame of the demo has the demo's origin. Legacy mode does not scan a cross-origin frame: a page with one that
+every frame of the test host has the test host's origin. Legacy mode does not scan a cross-origin frame: a page with one that
 must be scanned (an embed from another origin) needs the default mode back for that scan.
 
 ```ts
@@ -1226,7 +1221,7 @@ await expectA11y(page, { impact: 'all', include: '#drawer-lab-mobile-nav' }, 'op
 
 Here: [`fixtures.ts`](../tests/e2e/fixtures.ts) (`expectA11y`, `controllersConnected`), [`a11y.spec.ts`](../tests/e2e/a11y.spec.ts) (every page),
 [`lab-pages.json`](../tests/e2e/lab-pages.json) (the lab URLs the spec scans),
-[`LabPageInventoryTest`](../demo/tests/Functional/LabPageInventoryTest.php) (checks the list against Symfony's registered lab routes),
+[`LabPageInventoryTest`](../test-host/tests/Functional/LabPageInventoryTest.php) (checks the list against Symfony's registered lab routes),
 and the specs of the dropzone, editor, markdown-editor, forms, lab.layouts, lab.side-nav, lab.section-nav, lab.mobile-nav
 and lab.nav-menu.
 
@@ -1245,60 +1240,10 @@ Here: [`fresh-install.sh`](../tools/tests/fresh-install.sh), [`docker-install.sh
 their shared steps [`install-scenario.sh`](../tools/tests/install-scenario.sh),
 [`check-fresh-app.sh`](../tools/tests/check-fresh-app.sh).
 
-## The Composer package
-
-This section checks the package being developed in the UXor checkout. The demo and the independent application
-fixture have separate roots and dependencies; neither supplies the configuration of an outside application using
-the released package. For that application, use [application testing](APPLICATION-TESTING.md) and the
-[installed package's operations](../packages/uxor/OPERATIONS.md).
-
-**Catches:** a `composer.json` that points at a moved path, a file the package needs left out of the archive or a
-development file let into it, an operation or Mate tool that reads outside its bounds, a tampered bundled reference,
-a CLI that no longer starts.
-
-From the repository root, run `composer install`, then `composer test` for the package suite under
-`packages/uxor/tests/`. It covers CLI and Mate operations, application wiring, development tooling and the
-generated references. `ReferenceBundleTest` exercises the generators on temporary source trees and checks
-that a stale output is reported without modifying it. After editing a guide, configuration default or catalog,
-run `composer docs:generate`, then `composer docs:check`. These commands refresh and verify the command and
-configuration references, website categories and discovery files, and the package's offline bundle. `packages/uxor/tools/check-package.py` builds the archive both installs receive with
-`git archive HEAD` (what GitHub serves; committed files only) and checks it against its own lists, independent of
-`.gitattributes`: the archive holds the files the script lists and every path `composer.json` declares, and nothing
-else: no development file, nothing outside the kit's root files, its recipes and the package's entries. The lists are
-the oracle for the export rules. CI's *Quick checks* runs archive verification and
-`php packages/uxor/tools/generate-reference.php --check`. The generator compares the bundled references byte for
-byte and checks the Composer install block against the package configuration. *Package* checks the command
-reference against the registered CLI and runs `python3 packages/uxor/tools/validate-composer.py`. This runs strict
-Composer validation and accepts the exact-version advisories for the release-matched Mago SDK and Symfony wiring.
-The job also exercises `php packages/uxor/bin/uxor list` and `catalog`.
-
-The package is also tested from the side of an application that uses it, in `packages/uxor/dev/`
-([its README](../packages/uxor/dev/README.md)). `check-package.py --consumer` installs the same archive as a Composer
-dependency in a copy of the independent consumer (`packages/uxor/dev/app`): Mate's initialization and discovery, the
-package's tools, references and skills, a repeated initialization, an update to a newer archive that keeps the
-consumer's own instructions and a custom component, then a production render without development dependencies. The
-Python tests in `packages/uxor/dev/tests/` check the development runner and the Mago and Serena providers without a
-real Docker engine: that the repository, package and application roots agree, and that a stale build or a failed
-health check is never reported as ready. *Package* runs both. The [fixture checks](../packages/uxor/dev/README.md#checks) describe the locked
-Chromium journey and production `/customers` check with recipes installed from the tested revision, and record
-which checks run in CI.
-[*Development images*](../.github/workflows/development-images.yml) checks the consumer's Docker stack on matching
-pushes and manual runs.
-
-**Catches, too:** a doc, recipe README or manifest changed without regenerating the references the package ships. The
-references record no commit, which a file cannot name for the commit that holds it: their `index.json` records the
-SHA-256 of each input and of all of them (`source.inputs_sha256`, `sha256sum`'s lines for the sorted input paths,
-hashed again), and the ref their repository links use (`source.ref`, the latest version heading in `CHANGELOG.md`
-unless `--ref` explicitly selects another ref).
-
-Here: [`packages/uxor/tests/`](../packages/uxor/tests/),
-[`check-package.py`](../packages/uxor/tools/check-package.py),
-[`phpunit.xml.dist`](../packages/uxor/phpunit.xml.dist), [`packages/uxor/dev/`](../packages/uxor/dev/).
-
 ## Repository security policy
 
-These controls govern contributions and publication to UXor. Applications using the kit or the Composer helper
-retain their own repository policies; the product's component-security and tool-execution contracts still apply.
+These controls govern contributions and publication to UXor. Applications using the kit retain their own
+repository policies; the product's component-security contracts still apply.
 
 **Catches:** a mutable external Action, privileged pull-request workflow, broad workflow permission, remote shell pipe,
 new executable rendering sink, tracked dependency or build output, stale supported-version table, or removal of the
@@ -1306,7 +1251,7 @@ repository's ownership and agent-safety rules.
 
 `tools/security-policy.mjs` runs in the always-on *Tool tests* checks (the *Quick checks* job). Its rendering-sink manifest names the exact line
 shape, expected count and reason for every accepted Twig raw output and DOM HTML write in installed recipe code, plus
-the dynamic demo's trusted preview boundary. A new or moved sink fails until its data flow and reason are reviewed;
+the dynamic test host's trusted preview boundary. A new or moved sink fails until its data flow and reason are reviewed;
 the manifest is an inventory, not a sanitizer. Unit cases plant each class of failure. CODEOWNERS protects the tool,
 manifest, tests, workflows and agent rules when the branch ruleset requires code-owner approval.
 
@@ -1324,21 +1269,17 @@ The dependency-advisory workflow (`.github/workflows/audit.yml`) checks each npm
 | Project | Lockfile or importmap |
 |---|---|
 | Repository browser tests | `package-lock.json` |
-| Consumer browser checks | `packages/uxor/dev/package-lock.json` |
-| Package and its development tools | `composer.lock` |
-| Demo | `demo/composer.lock` |
-| Consumer harness | `packages/uxor/dev/app/composer.lock` |
+| Website | `website/composer.lock` |
+| Test host | `test-host/composer.lock` |
 | CI PHPStan and its extensions | `tools/ci/phpstan/composer.lock` |
-| Demo's browser packages | `demo/importmap.php` |
-| Consumer harness's browser packages | `packages/uxor/dev/app/importmap.php` |
+| Test host's browser packages | `test-host/importmap.php` |
 
 It runs weekly on `dev` (started by the scheduled workflow on `main`), by hand on the selected branch, and on pull
 requests that change an audited manifest, lockfile or the workflow. On a pull request only the affected project's
 audit runs; a workflow change runs them all. The lockfile audits read the lockfiles without installing
 dependencies or executing project scripts; the importmap audits install dependencies but run no scripts. Each project reports its own result; captured failures have separate advisory-diagnostic
 artifacts, and one failed audit does not cancel the others. Dependabot proposes weekly updates for each audited lockfile
-against `dev`. The repository's Playwright version follows its pinned Docker browser image and is updated manually;
-the consumer browser checks install Chromium for their own Playwright version.
+against `dev`. The repository's Playwright version follows its pinned Docker browser image and is updated manually.
 `tools/tests/dependency-audit.test.mjs` checks the tracked-lockfile coverage and exercises the actual change-selection
 and audit shell steps with local fixtures.
 
@@ -1369,19 +1310,18 @@ ours in it may reflect a dependency release: read the versions it resolved befor
 
 | Job | Fixed | Resolved at each run | Where the versions are |
 |---|---|---|---|
-| *Importmap packages* | `importmap.php`; the demo's `composer.lock` for the command | the CDN's answer (three attempts); the files are shared with the jobs below | the download step's log |
-| *Kit PHP*, *Runtime export* | the demo's `composer.lock`; PHP 8.4 (`PHP_VERSION`); PHPStan and its extensions by version | the PHP patch release; PHPStan's own dependencies | the composer and PHPStan steps' logs |
+| *Importmap packages* | `importmap.php`; the test host's `composer.lock` for the command | the CDN's answer (three attempts); the files are shared with the jobs below | the download step's log |
+| *Kit PHP*, *Runtime export* | the test host's `composer.lock`; PHP 8.4 (`PHP_VERSION`); PHPStan and its extensions by version | the PHP patch release; PHPStan's own dependencies | the composer and PHPStan steps' logs |
 | *Static site* | `website/composer.lock`, the root `package-lock.json` and the matching Chromium build | the PHP patch release | the website install and browser check logs |
-| *Toolkit browser verification* | `composer.lock`, `importmap.php`, `package-lock.json`; Playwright's image by digest (`tools/playwright-image.json`, its tag the locked `@playwright/test`); the demo's base images by digest (`demo/Dockerfile`: `dunglas/frankenphp:1-php8.5`, `debian:13-slim`, moved by Dependabot pull requests) | the Debian packages and PHP extensions the demo's image installs as it builds (`apt-get`, `install-php-extensions`), when the build cache misses | the job summary: PHP, Symfony, Turbo, Node, Playwright |
-| *Lint kit* | two lanes, each installing `symfony/ux-toolkit` in a scratch project: *locked*, the version `demo/composer.lock` holds, read at each run; *minimum*, the minimum supported version (`UX_TOOLKIT_MINIMUM_VERSION`, `ci.yml`) | the Toolkit's dependencies | each lane's install step's log (the locked lane's earlier step prints the version it read) |
+| *Toolkit browser verification* | `composer.lock`, `importmap.php`, `package-lock.json`; Playwright's image by digest (`tools/playwright-image.json`, its tag the locked `@playwright/test`); the test host's base images by digest (`test-host/Dockerfile`: `dunglas/frankenphp:1-php8.5`, `debian:13-slim`, moved by Dependabot pull requests) | the Debian packages and PHP extensions the test host's image installs as it builds (`apt-get`, `install-php-extensions`), when the build cache misses | the job summary: PHP, Symfony, Turbo, Node, Playwright |
+| *Lint kit* | two lanes, each installing `symfony/ux-toolkit` in a scratch project: *locked*, the version `test-host/composer.lock` holds, read at each run; *minimum*, the minimum supported version (`UX_TOOLKIT_MINIMUM_VERSION`, `ci.yml`) | the Toolkit's dependencies | each lane's install step's log (the locked lane's earlier step prints the version it read) |
 | *Fresh install* | `symfony/ux-toolkit` at the minimum supported version (`UX_TOOLKIT_MINIMUM_VERSION`) | `symfony/skeleton` 7.4.\* and every other package, as for a new user | the composer steps' logs |
-| *Fresh install (Symfony Docker)* | the Symfony Docker template's commit, `symfony/ux-toolkit` at the minimum supported version (`UX_TOOLKIT_MINIMUM_VERSION`) | Symfony 8.1.\*, the template's FrankenPHP image (its own `Dockerfile`, by tag, pulled at build: not the demo's pinned one), every other package | the last line (`ok: Symfony …`) and the logs |
+| *Fresh install (Symfony Docker)* | the Symfony Docker template's commit, `symfony/ux-toolkit` at the minimum supported version (`UX_TOOLKIT_MINIMUM_VERSION`) | Symfony 8.1.\*, the template's FrankenPHP image (its own `Dockerfile`, by tag, pulled at build: not the test host's pinned one), every other package | the last line (`ok: Symfony …`) and the logs |
 | *Workflows*, *Contrast* | actionlint and ShellCheck by version and SHA-256; `package-lock.json` | Node 26's patch release | the job's log |
-| *Package* | the root `composer.lock`; PHP 8.4, pinned in the job (the package's minimum) | the PHP patch release; Composer 2's release | the install step's log |
 
 The moving parts are on purpose: the install jobs are the kit as a user installs it. The Toolkit is the exception: the
 fresh installs use the minimum supported version (`UX_TOOLKIT_MINIMUM_VERSION` in `ci.yml`), so the kit keeps installing
-with it, and *Lint kit* checks the kit against both that minimum and the version the demo locks.
+with it, and *Lint kit* checks the kit against both that minimum and the version the test host locks.
 
 ## One place for shared code
 
@@ -1409,9 +1349,9 @@ fails without them. [The fault catalog](../tools/planted-faults.json) records ea
 in a rendered page or its imported controller. Add `--baseline` to run the same specs on the unmodified revision and confirm the marker is absent.
 
 From a UXor checkout, select a committed revision with `--ref` (default `HEAD`). The runner prepares a temporary
-clone with the demo's Composer dependencies, syncs the recipes and starts a PHP server on its own loopback port.
+clone with the test host's Composer dependencies, syncs the recipes and starts a PHP server on its own loopback port.
 It checks the served marker before starting the selected Playwright tests. The test command returns Playwright's
-exit status and prints the failing titles. The original checkout and its running demo stay available throughout.
+exit status and prints the failing titles. The original checkout and its running test host stay available throughout.
 The temporary clone is removed after success, failure or Ctrl-C.
 
 ```sh
@@ -1420,37 +1360,10 @@ python3 tools/plant-fault.py calendar-silent-removal --confirm-only
 python3 tools/plant-fault.py calendar-silent-removal --ref HEAD -- tests/e2e/calendar.spec.ts --project=smoke --retries=0
 ```
 
-The last cleanup, the duplicated helpers of [`TEST-INVENTORY.md`](TEST-INVENTORY.md) moved into shared modules, in
-Chromium: the tests failing on each fault, the same before (the specs of `dev`) and after, title for title.
-
-| Fault | Helpers it proves | Failing, before and after |
-|---|---|---|
-| `calendar-select-nothing`: a day takes no pick | `day`, `dayCell`, `reloadFrames` | 51 of 260: calendar 6, date-picker 3, lab.calendar 4, lab.date-picker 6 (the frame reloaded three times among them), forms 1, lab.form-back 1, counts 1, lab.value-matrix 29 |
-| `calendar-change-twice`: a pick dispatches two change events | `countEvents` | 6 of 23: calendar 1, lab.calendar 3, lab.date-picker 2 |
-| `calendar-silent-removal`: the last date deselected dispatches no change | `countEvents` (calendar's listener moved from its root to `document`) | 1 of 11: calendar "in multiple mode, the inputs keep their attributes…" |
-| `dropzone-remove-name`: Remove loses the file's name | `png`, `text`, `previewUrl`, `sendStream` | 7 of 71: dropzone 2, lab.dropzone 5 (forms and csp stay green: they never name Remove); lab.value-matrix "a dropzone in a POST form" 10 of 10 |
-| `popover-escape-focus`: Escape leaves the focus | `previewUrl` | 1 of 6: popover |
-| `data-table-status-short`: the status counts a row less | `tableStatus`, `tableParams` | 8 of 18: lab.data-table-back 5, lab.data-table-frame 2, counts 1 |
-| `data-table-live-status-short`: the same in DataTableLive | `tableStatus`, `tableParams` | lab.data-table-live 5 of 5; lab.value-matrix "a Live data table page" 9 of 9 |
-| `data-table-live-selection`: a selected row too many | `selectionStatus` | lab.data-table-live 1 of 5; lab.value-matrix "a Live data table selection" 10 of 10 |
-| `data-table-page-link-next`: each page link goes one page further | `follow`, `tableStatus` | 20 of 29: lab.data-table-interrupt 17, lab.data-table-frame 2, counts 1 |
-| `dropdown-disconnect-leak`: a disconnected dropdown keeps its listeners | `reloadFrames`, `sendStream` (from code), the listener tracker's global view | 4 of 27: lab.overlays 3 (the frame reloaded three times, the Streams), counts 1; lab.value-matrix "a dropdown left open" 1 of 10 |
-| `dropdown-close-leak`: closing keeps the outside click listener | the listener tracker's two views (`trackCounts`, `trackGlobalListeners`) | 4 of 27: counts "dropdown: opening and closing…", lab.overlays 3 |
-| `modal-not-modal`: the modal opens with `show()` | `dialogState` | 3 of 13: lab.live-modal 1, lab.turbo-restore 2; lab.value-matrix "a modal left open" 10 of 10 |
-| `drawer-not-modal`: a modal drawer opens with `show()` | `dialogState` | 3 of 14: lab.live-drawer 1, lab.turbo-restore 2 |
-| `theme-after-first-paint`: the layouts set the theme on `DOMContentLoaded` | `recordDarkAtFirstBody` | 7 of 31: csp 1, theme-toggle 6 |
-| `lab-link-full-load`: the Main navigation's Lab link loads in full | `markDocument` | 14 of 36: smoke 7, theme-toggle 7 |
-| `sidebar-not-permanent`: the app layout's sidebar is replaced on each Turbo visit | the layout fixture's tests | 1 of 1: lab.side-nav 1 |
-| `toast-region-not-permanent`: the toast region is replaced on each Turbo visit | the layout fixture's tests | 1 of 1: lab.layouts 1 |
-| `importmap-not-reload-tracked`: the layouts track the importmap as `dynamic`, not `reload` | the layout fixture's tests | 1 of 1: lab.layouts 1 |
-
-The last three rows, and the theme row's count, prove the tests of the layout fixture (`/lab/layouts`), the kit's
-layouts as they ship. Removing the importmap's `data-turbo-track` instead of changing it fails nothing: UX Turbo's
-bundle sets the same `reload` on every importmap.
-
-Not proven by a fault yet: the `dropzone:change` counts of dropzone and lab.dropzone (`countEvents`: the event is UX
-Dropzone's, no kit edit doubles it), the files of forms and csp (`png`), the frame reloads and Streams of lab.chart,
-lab.editor, lab.markdown-editor, lab.popover and lab.tooltip, and release.timings (report only).
+[The fault catalog](../tools/planted-faults.json) covers calendar picking and change events, dropzone remove labels,
+popover Escape focus, Turbo Frame and Live data-table status/selection/pagination, dropdown listener teardown, modal and
+drawer top-layer state, first-paint theme setup, and layout permanence/tracking. Each entry's schema and marker are
+validated by `tools/tests/planted-faults.test.mjs`.
 
 ## Browsers
 
@@ -1479,10 +1392,8 @@ dispatch uses four shards per engine for the same full suites. The pass requires
 Each job starts the browser server itself (*Start the browser server*, the pinned image on the runner's network, failing at
 once when port 3000 is taken or the server does not answer), and the Playwright step sets `PW_DIRECT_NETWORK=1`, so the
 browser reaches `https://localhost` itself. Without it (a local run, the default), `playwright.config.ts` has the
-browser's requests to the demo's loopback address go through the test's process (`exposeNetwork`), which works where
-the container cannot reach the host's loopback, as under Docker Desktop. Measured in CI against the same suite
-through the tunnel: the Chromium shards' summed test time fell from 1,719 to 1,037 s (run 43971587193), Firefox's by 16%,
-WebKit's within the runners' spread.
+browser's requests to the test host's loopback address go through the test's process (`exposeNetwork`), which works where
+the container cannot reach the host's loopback, as under Docker Desktop.
 
 **A temporary Firefox override.** A content-process crash in Playwright 1.65.1's Firefox build (r1572), fixed
 upstream in r1575, has the browser server run r1575 in r1572's place. `tools/ci/firefox-override.json` pins its
@@ -1492,18 +1403,17 @@ applies it to a managed server when a Firefox project can run (no `--project`, o
 the server and the other browsers stay those of Playwright 1.65.1. Delete both files and their two uses once the pinned
 image's own Firefox no longer crashes.
 
-**When Firefox and WebKit run (a trial, `ENGINES_ON: daily` in `ci.yml`).** Chromium runs on every push that selects
-the browser tests. Firefox and WebKit run:
+**When Firefox and WebKit run (`ENGINES_ON: daily` in `ci.yml`).** Chromium runs on every push that selects the
+browser tests. Firefox and WebKit run fresh:
 
-- on `dev`'s daily run, when `dev`'s inputs changed since their last pass (no valid engines pass for its fingerprint);
-  a failure opens the `engines` issue, or comments on it, with the short SHAs, count and compare link of the commits
-  since the last engines pass in `dev`'s history (never their subjects), a run that did not complete says so in its own
-  words, and a pass, or a pass on these inputs reused, closes it;
-- on every push to `main`;
+- on `dev`'s daily run; a failure opens the `engines` issue, or comments on it, with the short SHAs, count and compare
+  link of the commits since the last engines pass in `dev`'s history (never their subjects), a run that did not
+  complete says so in its own words, and a fresh pass closes it;
+- on every push to `main` and every `release/*` branch push;
 - in a manual run of CI with *engines* checked (with everything else), or *engines_only* (Firefox and WebKit alone), on
   any branch;
-- for the release pull request: *Release checks* dispatches an engines-only run when evidence is missing and
-  requires verified engine evidence on the head.
+- on every pull request targeting `main`: *Release checks* runs Firefox and WebKit directly on the pull request's head
+  in its own `engines` job, unconditionally fresh (zero artifact-marker reuse or pass borrowing).
 
 An engines-only run (named *CI: Firefox and WebKit only*) has a concurrency group of its own, so it never cancels a
 push's run or is cancelled by one. Its verdict covers the browser jobs and their setup. The accompanying push or full
@@ -1512,25 +1422,22 @@ result (daily)*. A branch push, a full manual run or a fork pull request publish
 rulesets require. The fork checks its proposed merge with the target branch. A same-repository pull request
 uses its branch's push result.
 
-On any other push, a branch's or `dev`'s, they wait: *CI result* reports the lane as *NOT RUN AT THIS STAGE*, which
-fails nothing and is never read as a pass, unless a pass on the same inputs already exists (then *reused*). This
-changes when an engine-specific defect (an event order, a focus rule, a load's failure wording) is first caught: on
-`dev`'s next daily run, on the release pull request or in a manual run, no longer before a branch merges. Setting
-`ENGINES_ON: every-push` (one line in `ci.yml`) runs them on every push again.
+On any other feature-branch push or `dev` push, Firefox and WebKit wait: *CI result* reports the lane as *NOT RUN AT
+THIS STAGE*, which fails nothing and is never read as a pass. This changes when an engine-specific defect (an event
+order, a focus rule, a load's failure wording) is first caught: on `dev`'s next daily run, on `release/*`, on the
+release pull request, or in a manual run. Setting `ENGINES_ON: every-push` (one line in `ci.yml`) runs them on every
+push again.
 
 `PW_SCREENSHOTS=all` turns the Firefox and WebKit projects around: they run the
 tagged tests only, compared with the Chromium baselines, to report how far the other engines render from them. Any
 difference fails that run, so its exit status is no verdict: run it apart from the behavior tests and report it,
 never gate on it. It never writes a baseline (`updateSnapshots: 'none'`).
 
-Locally against the Docker demo, run `DEMO_URL=https://localhost npx playwright test --workers=2`, the worker count of
-a CI shard (*Worker budget*), with Xdebug off, which is how the demo starts (`compose.override.yaml`; CONTRIBUTING.md,
-*Setup*, for the ports and project name). With Xdebug's `develop` mode on, the demo aborted some requests ("Xdebug has
-detected a possible infinite loop, and aborted your script with a stack depth of '512' frames", in
-`docker compose logs php`, run from `demo/`) and answered 500, and tests failed that pass without it. On one checkout,
-three full Chromium runs with it on gave 32, 35 and 30 failures, a different set each time, and a run with it off
-gave 1 failure in 1225 tests. CI sets `XDEBUG_MODE: 'off'` in the browser jobs, the monthly job and the release checks.
-To read the mode of a running demo, from `demo/`:
+Locally against the Docker test host, run `TEST_HOST_URL=https://localhost npx playwright test --workers=2`, the worker count of
+a CI shard (*Worker budget*), with Xdebug off, which is how the test host starts (`compose.override.yaml`; CONTRIBUTING.md,
+*Setup*, for the ports and project name). With Xdebug's `develop` mode on, its 512-frame stack limit aborts deep Twig
+component renders with HTTP 500. CI pins `XDEBUG_MODE: 'off'` in the browser jobs, the monthly job and the release checks.
+To read the mode of a running test host, from `test-host/`:
 
 ```bash
 docker compose exec php php -r 'echo json_encode(xdebug_info("mode"));'   # [] when off, ["develop"] when develop is on
@@ -1560,15 +1467,11 @@ What differs between the engines, met so far, and how the kit and the suite stay
   document replaces the old one (`FETCH_CANCELLED_BY_UNLOAD`); a navigation that fails or leaves the document in place
   (a 204) ends that window. Anywhere else they fail the test: `smoke.spec.ts` ("the page guard") plants them during a
   full load, outside one and after a 204, in every engine.
-- **A same-document navigation of a frame, under request interception:** Firefox cancels the frame's subresources still
-  loading (`NS_BINDING_ABORTED`) and requests them again, which load. The gallery's preview frames did it as they
-  started (Turbo's `history.replaceState`): while the demo served the gallery, its 320px tests of `/r/social-login` and
-  `/r/oauth-provider-button` failed on the cancelled first attempts of the Google logos (17 of 40 runs locally). Those
-  pages are now the static website's, whose browser tests (`website/tests/browser/website.spec.ts`) put a stand-in in
-  each preview frame; `smoke.spec.ts` ("the page guard › a cancelled local subresource") plants the case. It
-  happens only because the guard's route turns on interception for every request, in Firefox: without it, nothing is
-  cancelled. `guardPage()` excuses such a cancelled image only once the same URL, from the same frame and document, was
-  requested again after it and received (*Every test: fail on what the user would not see*).
+- **A same-document navigation of a frame, under request interception:** Firefox cancels a frame's in-flight subresources
+  (`NS_BINDING_ABORTED`) and requests them again when the frame runs `history.replaceState` while request interception is
+  active. `guardPage()` excuses such a cancelled image only once the same URL, from the same frame and document, was
+  requested again after it and received (*Every test: fail on what the user would not see*); `smoke.spec.ts` ("the page
+  guard › a cancelled local subresource") covers the case.
 - **A full load while Turbo's prefetch runs:** Firefox cancels the request (`NS_BINDING_ABORTED`) and rejects the
   fetch with a TypeError, *NetworkError when attempting to fetch resource.*, not an AbortError. Turbo 8.0.23 starts
   its prefetch from a timer with no catch (`PrefetchCache.putLater`) and rethrows all but an AbortError, so the page
@@ -1617,8 +1520,8 @@ each shard runs [`tools/ci/playwright-summary.mjs`](../tools/ci/playwright-summa
 - **The job summary** (the run's *Summary* page, one section per shard under its job name, such as
   `Browser checks (Cross-browser verification, firefox 2/3)`) gives the counts, then each failed and each
   flaky test as `[project] file:line › title` with the first lines of each failed attempt's error, the tested commit,
-  the shard, the projects and the runtime versions (Node, Playwright, and PHP, Symfony and Turbo from the demo's
-  container). The same text is the last step of the job log (*Playwright summary*), after the demo's logs.
+  the shard, the projects and the runtime versions (Node, Playwright, and PHP, Symfony and Turbo from the test host's
+  container). The same text is the last step of the job log (*Playwright summary*), after the test host's logs.
 - **Annotations:** an error at the line that failed for each failed test, a warning for each flaky one. They show on
   the run's page and on the commit; GitHub shows at most 10 of each kind per step, so the summary is the full list. A
   recipe's own spec runs as a copy `tools/prepare-tests.mjs` generates in `tests/e2e/examples/recipes/`: its annotation points at the committed
@@ -1627,7 +1530,7 @@ each shard runs [`tools/ci/playwright-summary.mjs`](../tools/ci/playwright-summa
   instead of *all N passed*, and the shard keeps the traces (`playwright-report-<browser>-<shard>`, 7 days). A flaky test is a
   test to fix or a bug to find (see *Wait for the operation to complete*), not noise.
 - **No evidence** is said as such, and fails the step: *tests not reached: setup failed at &lt;step&gt;* (the image,
-  the demo's start, a check on Chromium's shard 1, the Playwright install or the tests' preparation failed, so no test ran), *no test evidence: tests not
+  the test host's start, a check on Chromium's shard 1, the Playwright install or the tests' preparation failed, so no test ran), *no test evidence: tests not
   reached or report not written* (Playwright ran but left no report), *report invalid* (it does not parse).
 - **Kept 30 days** in `playwright-results-<browser>-<shard>`: `results.json` (every test's attempts), `summary.md`, and
   `failed-attempts.json`, one entry per failed attempt, retry-recovered ones included (test id, file, line, title,
@@ -1644,101 +1547,23 @@ The script's exit status says what it found: 0 a report it read (whatever its te
 report, 4 tests not reached. Run it on a local report with `node tools/ci/playwright-summary.mjs` after
 `CI=1 npx playwright test` (CI writes the JSON report); its cases: `node --test tools/tests/*.test.mjs`.
 
-### Reused lanes
+### Fresh release verification
 
-**Catches:** a push that changes only the changelog or the contributor docs running the browser tests again on code
-that already passed, and the reverse, a pass carried over to inputs it never tested.
+**Catches:** stale passes or hand-tuned skip heuristics masking regressions when a release ships.
 
-A feature push normally compares with its merge base with `dev`. For an open same-repository pull request aimed at
-`main`, `dev`, or an owner’s or collaborator’s active release branch into `main`, CI can use a closer shared commit with that target.
-Before the PR opens, a single active owner or collaborator release can supply the same comparison. In both cases, that exact commit
-must have passed the target branch’s own full push CI, including *CI result*. An ambiguous target or missing evidence
-leaves the comparison at `dev`. A fork PR uses its actual target base and runs the selected jobs fresh.
+On feature branches and `dev`, the *Changes* job runs [`tools/ci-changes.sh`](../tools/ci-changes.sh) from the
+verified comparison base so unaffected lanes can be skipped for faster iteration. Every selected lane runs fresh via
+[`tools/ci/plan-lanes.mjs`](../tools/ci/plan-lanes.mjs) — CI never skips a lane by reusing prior artifact markers.
 
-After comparing paths, the *Changes* job asks [`tools/ci/lane-evidence.mjs`](../tools/ci/lane-evidence.mjs)
-which selected jobs have already passed on the same inputs. *Kit PHP*, *Toolkit browser verification*
-(`demo` in the CI plan), *Cross-browser verification* (`engines`) and *Production image* can reuse evidence for 14 days.
-Both *Fresh install* jobs (`fresh-install`), *Lint kit*'s two jobs (`lint-kit`) and *Package* can reuse evidence for 24 hours.
-CI result distinguishes browser lanes by their matrix jobs. The two static output checks, *Contrast* and *Workflows*
-run fresh when selected. *Tool tests* runs every time.
+On release branches (`release/*`), pushes to `main`, and pull requests targeting `main`, **every verification lane runs
+unconditionally fresh** against the exact commit under test:
 
-**The 24-hour lanes.** The installs, Lint kit and Package resolve dependencies live: a fresh Symfony skeleton and
-Symfony Docker, the Toolkit and its packages, the consumer's packages from Packagist. Their evidence goes stale with
-time, not with the tree, so a pass counts for a day (`MAX_AGE_HOURS` in the tool, one table). `dev`'s daily run checks drift for
-fresh installs and Package without reusing their evidence. Lint kit runs when normal lane selection requests it. Within a day, a pass on the same tree
-says what a run minutes later would say. One thing a reused *Fresh install (Symfony Docker, from GitHub)* does not
-re-prove: it downloaded GitHub's archive of another commit with the same tree, which holds the same files, so the
-download of this commit's archive is not checked again within those 24 hours.
-
-- **Inputs:** a lane's fingerprint hashes the commit's whole tree (`git ls-tree -r`), but only the path and mode of
-  `CHANGELOG.md`, `CONTRIBUTING.md`, `AGENTS.md`, `SECURITY.md` and `.github/pull_request_template.md`, for the lanes
-  that never read their content (they are export-ignored, the production image does not hold them, and the demo only
-  links them on GitHub; `EXCLUDED_FOR` in the tool ties each file to its lanes): *Package*'s references read
-  `CHANGELOG.md`'s latest version, so its content is *Package*'s input. Editing an excluded file keeps the lanes'
-  fingerprints. Deleting it or changing its Git mode changes the fingerprint.
-- **Browser evidence.** Chromium, Firefox and WebKit use the same [checkout rules](../tools/ci/browser-checkout.patterns).
-  Git applies those rules both to the runner's checkout and to the file list used to qualify a previous pass.
-  A package-only change, a root README correction or an edit to a release workflow can therefore reuse a verified
-  browser run, including on a release branch or a stack. The demo renders previews from recipe READMEs.
-  A recipe README, the shared browser recorder, a demo Playwright spec, the demo lock or the CI workflow can
-  invalidate browser evidence. The website, including its navigation and templates, and the project guides
-  (`INSTALL.md` and `docs/GUIDE.md`, for example) are outside the browser checkout. New paths outside the
-  exclusions are included. A symlink or submodule makes browser qualification hash the whole tree.
-- **Playwright spec edits.** Kit PHP, Package, Production image, Lint kit and Fresh install can reuse their
-  previous passes after an edit to an existing Playwright spec under `tests/e2e/` or in a recipe's test suite.
-  The spec's path and Git mode still count, so moving a spec or replacing it with a link triggers validation.
-  The demo browser lanes count the contents of their specs. Release checks run the release-only specs in a separate checkout.
-- **Age.** The runner's image version is recorded, not compared; a pass counts for 14 days, or 24 hours for the lanes above, from
-  its lane jobs' completion (the oldest job's, as GitHub's job list reports it and as the marker must say), never from
-  its marker's creation.
-- **Evidence:** CI result records one artifact per lane that ran in its run, reuse on or off:
-  `ci-pass-v1-<lane>-<fingerprint>` when every job of the lane passed in its latest attempt (a shard that passed on
-  its retry counts, its flaky count recorded), `ci-fail-v1-<lane>-<fingerprint>` when one failed, nothing when one was
-  cancelled. A browser shard that failed before its tests started (its setup) is incomplete, not a failure: it records
-  nothing. A later attempt of the run replaces its earlier marker of the same kind, so the newest attempt stands; a
-  lane whose jobs all ran in an earlier attempt is not recorded again, so a re-run cannot make an old pass look young. A
-  reused lane records nothing, so the evidence always names the run that executed the tests. A failure marker that
-  cannot be recorded or uploaded fails *CI result*'s step; a lost pass marker only warns. Without the run's job list,
-  a failed browser job makes the engines' failure marker due as well as Chromium's: which shard failed, and whether its
-  tests had started, cannot be told, so the loss is reported rather than an older pass left to stand.
-- **Reuse:** the markers for the fingerprint are read newest first. A failure from a push or manual run of `ci.yml`
-  in this repository stops the search and runs the lane, but only one verified like a pass: that run's latest attempt
-  failed a job of the lane (the tests, for the browser lanes), the marker's record agrees, and the fingerprint
-  recomputed at its commit is this one. Any job of such a run could upload a marker under the predictable name, so one
-  from anywhere else, or one that fails these checks, counts for nothing; a lookup that fails runs the lane. The first pass
-  that verifies is reused: at most 14 days old, from such a run (any branch: the tree is what was tested), whose jobs
-  of the lane all passed in its latest attempt, the same jobs the marker names (a producer whose lane ran again since
-  falls back to the next pass), and the fingerprint recomputed at that run's commit equal to this commit's. A missing
-  shard, an expired or unreadable marker, an unexpected answer or an API call that fails runs the lane. The plan
-  fetches its lookups for every lane at the same time (at most eight calls at once). The Changes job's log has one line
-  per lane: its decision, the reason and the run it reuses.
-- **Verdict:** *CI result* reports each lane as *fresh*, *reused* (with the producing run, attempt, commit and flaky
-  count), *not applicable* or *incomplete*, in its summary with the time and API calls the plan took. It checks each
-  reused lane's evidence again before passing, retrying an API error twice: evidence that disappeared or expired, a
-  producer whose lane ran again or a failure recorded since the plan fails the run. Age is decided once, by the plan,
-  so a pass planned at the edge of its age is not refused minutes later. Re-running failed jobs keeps the
-  plan, so only *Re-run all jobs* plans the lanes again. The build cache on `dev` and `main` is written whether the
-  browser lane ran or was reused.
-- **The plan's integrity:** *CI result* runs the tool from its own checkout of the run's commit (only `tools/ci`, no
-  credentials kept), never a copy from an artifact, since another job of the run could replace an artifact of a
-  predictable name. It takes only `plan.json` from the Changes job's artifact, downloaded by the artifact id Changes
-  outputs, and checks its SHA-256 against Changes' output before anything reads it. When Changes did not succeed, or
-  the digest differs, there is no record and no verdict, and *CI result* fails.
-- **Work orders:** a push to a work order's own branch runs like any branch's, its pull request a draft or not. When
-  its jobs are stacked, its tree after a job's merge is that job's, so it reuses the job's passes; a merge of jobs made
-  side by side makes a new tree, which runs what it selects (`CONTRIBUTING.md`, *Work orders*).
-- **Off:** `main` always runs every selected lane fresh. The repository variable `CI_REUSE=off`, or a manual run
-  with *reuse* unchecked, turns reuse off everywhere. Both stop only the lookups: the lanes' markers are still
-  recorded, so a failure there still counts.
-
-The Changes job runs the selector as the base branch has it (a branch could otherwise skip its own checks by editing
-it), but this tool as the branch has it: the tool and `ci.yml` are inside every fingerprint, so a branch's own copy
-can only match a pass recorded by that same copy and workflow, and a push already runs the branch's own `ci.yml`. Its
-cases: `node --test tools/tests/lane-evidence.test.mjs`. Its acceptance cases,
-`tools/tests/lane-evidence.acceptance.test.mjs`, are written from the CI performance specification's acceptance
-scenarios, one per row this tool answers for: each drives the real commands through CI runs on a scratch repository
-and a simulated GitHub, the markers being the ones the tool records. A row the tool does not meet yet is a `todo`
-case named FINDING, reported as failing without failing the suite.
+- `ci.yml` forces all lanes (`lint-kit`, `php`, `static-site`, `runtime-export`, `fresh-install`, `contrast`, `test-host`,
+  `workflows`, `prod-image`, and `importmap`) to `run`, plus Firefox and WebKit on `main` (and on `dev`'s daily run).
+- `release-checks.yml` runs `Release suite` (`release`, `dark`, `harsh` + randomized PHPUnit properties), `Production
+  image` (`frankenphp_prod` build and smoke checks), and (on pull requests into `main`) `Cross-browser verification`
+  (`firefox` and `webkit`) unconditionally fresh on the release merge commit.
+- `tools/security-policy.mjs` enforces that artifact-marker reuse and release skip shortcuts cannot be reintroduced.
 
 ### Quick checks
 
@@ -1750,7 +1575,7 @@ every run; *Contrast* and *Workflows* when `tools/ci-changes.sh` selects them. E
 (`!cancelled()`), and the last step writes each check's outcome to the job's outputs and the summary page: success,
 failure (naming the failed steps), skipped (not selected) or incomplete (a selected step did not run). The job fails
 when a selected check did not pass, and *CI result* reads the outcomes per lane, so a failed Contrast is never reported
-as a failed Workflows. *Static site* builds the documentation and checks it in a browser. *Runtime export* uses the demo's importmap packages to render the recipe previews. *Lint kit* and *Package* have independent jobs so their results can be reused.
+as a failed Workflows. *Static site* builds the documentation and checks it in a browser. *Runtime export* uses the test host's importmap packages to render the recipe previews.
 
 The setups count: a setup that did not succeed leaves every selected check *incomplete*, since the checks then ran on
 the runner image's own Node or PHP. *CI result* requires the job itself to have passed too: a red or cancelled *Quick
@@ -1758,66 +1583,33 @@ checks* whose outputs all say success (a failed setup, a lost summary) leaves it
 
 The checks share one workspace, so their order guards what they check. The *Workflows* checks run first, before any
 step runs repository code, and the release dry run comes before the release plan's own cases; then *Tool tests*' file
-checks (security policy, references, inventory, archive, names) before the tools' own cases; then *Contrast*. Each group
+checks (security policy, inventory, archive, names) before the tools' own cases; then *Contrast*. Each group
 starts with the same guard, `git status --porcelain --untracked-files=no` and `git diff --quiet HEAD`: a tracked file
 that differs from the commit on disk, rewritten by an earlier step's repository code, fails that check, so no check
 validates a restored file while Git keeps another blob for a release to run. The guards take well under a second each;
 a job of its own for *Workflows* would cost a runner admission instead.
 
-### CI metrics
+### Build cache
 
-The demo image's build cache is an image in the repository's GitHub packages, `ghcr.io/<owner>/<repo>-cache`, with
+The test host image's build cache is an image in the repository's GitHub packages, `ghcr.io/<owner>/<repo>-cache`, with
 two tags, `dev` and `main`, which every build reads (a push run could read the GitHub Actions cache only from its own
 branch and `main`, so a new branch rebuilt from main's stale cache). CI's *Build cache* job writes them, on pushes to
 `dev` and `main` only, and it is the only job that holds `packages: write`: no branch's run, and no package, image or
 test a run executes, holds a token that can write a package. A failed write never fails CI. `monthly.yml` and
 `release-checks.yml` read the same tags and write none; a workflow that reads a cache no build writes fails
-`tools/tests/workflow-cache.test.mjs`. Only CI writes it: a local build reads it, never pushes, since a local checkout can hold
-`.env.local` (`demo/Dockerfile.dockerignore` keeps it out of the image anyway). The package holds the test host's and
-the Mago Serena image's build-cache layers; make it public once, in the package's settings, so it does not count
-against private package storage.
-
-CI records its own numbers, report only, so a later change to the shards, workers, caches or setup can be measured
-instead of guessed. Nothing here has a threshold or changes a verdict: each step is `continue-on-error`, and the tool
-exits 0 whatever it reads ([`tools/ci/ci-metrics.mjs`](../tools/ci/ci-metrics.mjs)).
-
-- **Each browser shard** writes `job-metrics.json` next to its results (`playwright-results-<browser>-<shard>`, 30
-  days): the demo image's build records from `docker buildx history ls` (cached of total steps: whether the build
-  cache served the build), whether `setup-node` restored the npm cache, the seconds of `npm ci`, of the Playwright
-  image's pull and of *Install Playwright*'s wait for it. The Playwright browsers come from that image, pulled on every
-  run: there is no browser cache to hit. The pull starts once buildx is set up (earlier, unpacking its layers slowed
-  the builder's start from 2 to 16 s) and runs while the demo builds and starts ([`tools/ci/background.mjs`](../tools/ci/background.mjs)); *Install Playwright* waits for it, at most 5 min, and
-  fails with the pull's own error, so only the wait is on the job's path.
-- **CI metrics**, a job after *CI result* on every run (so the required check never waits for it; it may fail without
-  failing the run, and no ruleset names it), reads every shard's `durations.json` and `job-metrics.json` and the
-  run's jobs from GitHub's API (each job's queue time and each step's start and end, to the second), and writes one
-  section on the run's *Summary* page and `ci-metrics.json` in the `ci-metrics-<run>-<attempt>` artifact (90 days):
-  - per browser, the shard balance: the shards' wall times (max, min, mean), the imbalance ((max − min) / mean), the
-    tests, the mean job and setup time, and the shards that left no results or did not reach their tests;
-  - per shard, its tests, retries, failed and flaky tests, wall and summed test time, worker use (summed test time
-    over wall time × workers; the rest is idle worker time: worker start, waits, an unbalanced tail), and its job's
-    queue, setup (up to the Playwright step), tests step and the rest (reports, uploads), with its cache hits;
-  - the browser jobs' mean time per step and browser (checkout, image build, the demo's start, Playwright's install,
-    the tests' preparation, the tests, the uploads);
-  - the 20 slowest tests and 15 slowest files of the run, with their browser and shard, and every retried test;
-  - every job's queue time, duration and steps, the run's wall time and its longest job;
-  - beside them, `shard-timings.json`: `tests/shard-timings.json` refreshed from this run (*Shard balance*).
-
-What it cannot see: the runner's CPU and memory use (no sampler runs), the time inside a test spent in fixtures or a
-worker's start (Playwright's report does not split it; idle worker time is the bound), the bytes the image cache
-moves, and the *CI metrics* job itself. Comparing runs means downloading their `ci-metrics.json` artifacts
-(`gh run download <run> --pattern 'ci-metrics-*'`).
+`tools/tests/workflow-cache.test.mjs`. Only CI writes it: a local build reads it, never pushes, since a local checkout
+can hold `.env.local` (`test-host/Dockerfile.dockerignore` keeps it out of the image anyway). The Playwright image pull
+starts once buildx is set up and runs in the background while the test host builds and starts
+([`tools/ci/background.mjs`](../tools/ci/background.mjs)).
 
 ### Shard balance
 
 **Catches:** one shard holding the slow tests (the axe scans, the value matrix, the heavy recipes) and setting CI's
 critical path while the others idle, and a split that drops or repeats a test.
 
-Playwright's `--shard=N/M` splits by test count. On the last count-split run on dev
-([38103383677](https://github.com/xormania/uxor/actions/runs/38103383677)) Chromium's four shards summed 971, 746,
-699 and 626 s of test time (wall 498, 384, 366, 324 s), so the first ran almost three minutes longer than the last.
-CI now splits by time instead, with [`tools/ci/shard-plan.mjs`](../tools/ci/shard-plan.mjs) in each browser job's
-*Plan the shard's tests* step:
+Playwright's `--shard=N/M` splits by test count, which leaves slow specs (axe scans, the value matrix, heavy recipes)
+clustered on one shard. CI splits by recorded duration instead, with
+[`tools/ci/shard-plan.mjs`](../tools/ci/shard-plan.mjs) in each browser job's *Plan the shard's tests* step:
 
 1. Playwright lists the job's tests (`--list --reporter=json`, the same projects as the run), so the plan follows
    `playwright.config.ts`: the screenshot and `a11y.spec.ts` tests in Chromium only, the release checks nowhere (their
@@ -1842,182 +1634,26 @@ CI now splits by time instead, with [`tools/ci/shard-plan.mjs`](../tools/ci/shar
    balances and asks for a refresh (a notice on the run).
 
 The job's summary says how the shard was split and every shard's recorded test time; the plan, with every shard's
-tests, is `shard-plan.json` in the shard's results. The recorded time is summed over the shard's tests, so with two
-workers its wall time is about half of it (0.52 in that run, in every shard).
+tests, is `shard-plan.json` in the shard's results. Because each shard runs two workers, wall time is roughly half the
+summed recorded test time, subject to runner speed variance.
 
-Measured on that run's tests, with the timings taken from the run before it on dev
-([38102452994](https://github.com/xormania/uxor/actions/runs/38102452994), three Chromium shards then) and priced
-with the later run's own times (summed test time per shard; the wall time estimated at that run's ratio):
-
-| Browser | `--shard` (measured) | By time (same tests) | Slowest shard's wall |
-|---|---|---|---|
-| Chromium, 4 shards | 971, 746, 699, 626 s | 760, 756, 760, 766 s | 498 s → about 396 s |
-| Firefox, 3 shards | 659, 781, 664 s | 691, 721, 692 s | 402 s → about 374 s |
-| WebKit, 3 shards | 740, 686, 659 s | 689, 695, 701 s | 384 s → about 363 s |
-
-What is left is the runners: the same tests took from 0.78 to 1.16 times as long from one run's shard to the next's
-(the shard's machine, not its tests), which no split decided before the run can even out. A test's time is never a
-verdict, and a slower run only makes the split less even, never incomplete. The first run with every test timed
-([38108411984](https://github.com/xormania/uxor/actions/runs/38108411984)) had Chromium's walls at 387, 392, 394 and
-416 s (497, 385, 364 and 326 s before), WebKit's at 364, 257 and 364 s (383, 356, 344 s) and Firefox's at 403, 300 and
-375 s (342, 404, 347 s): its fast runners finished early, its slowest shard as slow as before.
-
-**Refreshing the timings.** *CI metrics* writes `shard-timings.json` into the run's `ci-metrics-<run>-<attempt>`
-artifact: the timings the run planned from, merged with its durations (a browser whose every shard reported replaces
-its times, so a deleted test leaves; a partial one updates what it ran; a failed test keeps its old time). Each run
-plans from the newest of those: CI's *Changes* job reads `shard-timings.json` from the `ci-metrics` artifact of
-`dev`'s last green push run, checks that it is schema 1 with a time for every test, and shares it with every shard as
-the run's `shard-timings-<run>-<attempt>` artifact, so all shards plan from the same file. Without one (no green run
-yet, an expired artifact, a file that does not check out) the run plans from the committed `tests/shard-timings.json`,
-and the run's summary says which it used. The committed file is the fallback; refresh it now and then, from a green
-run on `dev`:
+**Refreshing the timings.** Each browser shard plans directly from the committed `tests/shard-timings.json`.
+Refresh it from a green run's shard artifacts whenever test durations drift:
 
 ```bash
-gh run download <run> --pattern 'ci-metrics-*' --dir /tmp/ci-metrics
-cp /tmp/ci-metrics/ci-metrics-*/shard-timings.json tests/shard-timings.json
-# or from the shards' results: gh run download <run> --pattern 'playwright-results-*' --dir /tmp/shards
+gh run download <run> --pattern 'playwright-results-*' --dir /tmp/shards
 node tools/ci/shard-plan.mjs timings --shards /tmp/shards --previous tests/shard-timings.json --out tests/shard-timings.json
 ```
 
-A change to the timings runs the browser job, so its pull request shows the new balance. The first file was read from
-run 38103383677's job logs (Playwright's list reporter, to 100 ms, the tags it appends to a title removed), since that
-run's artifacts were not reachable from where it was written. The tool's cases: `node --test tools/tests/*.test.mjs`.
+A change to the timings runs the browser job, so its pull request shows the new balance. The tool's cases live in
+`tools/tests/shard-plan.test.mjs`.
 
 ### Worker budget
 
-Each CI shard runs two Playwright workers: `--workers=2` in `ci.yml` (*Playwright* step). Before that was set, CI
-ran Playwright's default, half the machine's CPUs (`'50%'` of `os.cpus().length`, `@playwright/test` 1.58.2's
-`resolveWorkers`), which is 2 on GitHub's 4-vCPU `ubuntu-24.04` runners and matches the two workers the sampled CI
-runs reported. Stating it keeps the budget from changing with the runner, and makes a change to it a reviewed one.
-
-The local study behind it (October 2026, when Chromium ran three shards): shard 2/3 (392 smoke tests: the `lab.*` specs, CSP, theme, data table),
-`--retries=0`, runs interleaved (1, 2, 3, 2, 3, 1, ...), on a 4-CPU machine where the demo (PHP's built-in server
-with 4 workers, `PHP_CLI_SERVER_WORKERS=4`) and the browser also run:
-
-| Workers | Runs | Wall time, s (median, all runs) | Summed test time, s (median) | Mean per test, s | Failed |
-|---:|---:|---|---:|---:|---|
-| 1 | 4 | 765 (716, 753, 777, 778) | 753 | 1.92 | 0 in every run |
-| 2 | 3 | 509 (478, 509, 514) | 989 | 2.52 | 0 in every run |
-| 3 | 3 | 446 (440, 446, 454) | 1286 | 3.28 | 0 in every run |
-
-Two workers take a third off one worker's wall time; a third worker takes 12% more off, while each test runs 30%
-slower than with two, which leaves less margin to every timing-sensitive test, on a runner that also hosts the demo
-and the browser. No run failed, so the study shows no flake rate to tell them apart (with `--retries=0`, a flaky test
-fails its run). Two, the default CI already ran, is kept.
-
-These are local timings, not CI's: the demo runs in FrankenPHP there, the runner's CPUs differ, and the a11y (shard 1)
-and screenshot (shard 3) shards were not measured. Three workers in CI is untested; the shards' `durations.json`
-and the run's `ci-metrics.json` (*Reading CI results*) are where a later change would be measured, against the same
-run with two.
-
-### Jev diagnosis (advisory)
-
-When a job fails (for the browser shards, in CI, the release checks and the monthly *Browsers* jobs: when a test
-failed or was flaky), [`tools/ci/jev-diagnosis.mjs`](../tools/ci/jev-diagnosis.mjs) asks Jev (TypeSafe's model, pinned
-in [`tools/ci/jev-ci.json`](../tools/ci/jev-ci.json)) two questions about each failed attempt in
-`failed-attempts.json`, retry-recovered ones included: which category of the policy's rubric the cause likely belongs
-to (`environment_failure`, `product_defect`, `test_defect`, `timing_assertion`, or `unknown` for Playwright browser
-attempts; `environment_failure`, `dependency_advisory`, `product_defect`, `test_defect`, or `unknown` via
-`step_failure_question` for `step`, `node`, and `phpunit` attempts), and which of the
-supplied excerpts best helps investigate it (or none). It is a starting hypothesis for whoever investigates, not a
-verdict: the test result decides, nothing waits for the diagnosis, and a missing key, a provider error or an answer
-that does not validate gives an *unavailable* assessment, never a failure.
-
-It runs in two places, keeping the producer's workflow and tested code away from the key:
-
-1. **In the failed job, without the key:** the composite action
-   [`.github/actions/jev-diagnosis`](../.github/actions/jev-diagnosis/action.yml) builds the job's
-   `failed-attempts.json`, copies its server log and uploads both, with the job's name and shard, as
-   `jev-input-<workflow>-<job>-<run>-<attempt>` (kept 3 days).
-2. **In an independent *Jev diagnosis* workflow, with the key:**
-   [`.github/workflows/jev.yml`](../.github/workflows/jev.yml) runs after a producing workflow completes. GitHub's
-   `workflow_run` event loads this YAML from the default branch (`main`), so a pull request cannot replace the
-   secret-bearing consumer by editing a relative reusable workflow. On a fresh runner where no package, image or
-   test has run, it downloads only the source run ID and attempt's `jev-input` artifacts into the runner's temporary
-   directory (normalizing single-artifact flat downloads from `actions/download-artifact` into a subdirectory) and, for
-   *CI* runs, optionally downloads `ci-metrics-<run>-<attempt>` into a separate temporary directory. Every producer key
-   is included: a *Release* run can also hold the nested *Pages* build's inputs.
-   Artifacts are data, never executable code, and stay outside the trusted checkout. The diagnosis runs `tools/ci`
-   from the literal `main` branch when the source ran on `main`, or literal `dev` otherwise. No artifact, pull request
-   field or source SHA chooses the executable code. Its assessments, silent telemetry (`telemetry.json`) and silent
-   experimental triage (`experiments/*.json`) are uploaded together as the `jev-run-<source run>-<source attempt>`
-   artifact. Assessment provenance identifies the source SHA, run ID and attempt; the consumer's default-branch
-   commit never substitutes for the code that was tested. A change to the diagnosis script becomes active after it reaches the selected trusted branch; its
-   cases run on the change itself. Fork-head runs are skipped, preserving the same-repository credential boundary.
-
-The attempts come from one of three places:
-
-| Job | Its failed attempts | Server log | Artifact |
-|---|---|---|---|
-| CI browser lanes, monthly *Browsers*, *Release checks* | each failed attempt, retry-recovered ones included (`playwright-summary.mjs`) | `docker compose logs --timestamps php` | `jev-input-ci-<browser>-<shard>-…`, `jev-input-monthly-<kind>-<browser>-<shard>-…`, `jev-input-release-checks-<lane>-chromium-…` |
-| *Kit PHP* | each failed PHPUnit test, from its JUnit report ([`junit-attempts.mjs`](../tools/ci/junit-attempts.mjs)) | `demo/var/log/test.log` | `jev-input-ci-phpunit-…` |
-| *Tool tests* | each failed case, from Node's JUnit report (`--test-reporter=junit` beside the console's TAP): file and line from the failure's stack, a case named with its `describe()` and `t.test()` suites | none | `jev-input-ci-tools-…` |
-| *Changes*, *Lint kit*, *Importmap packages*, *Static site*, *Runtime export*, *Fresh install*, *Fresh install (Symfony Docker, from GitHub)*, *Contrast*, *Workflows*, *Package*; monthly *PHP coverage and mutants*; `audit.yml`'s *npm audit*, *composer audit* and *importmap audit*; `metadata.yml`'s *Mentions*; `release.yml`'s install check, tag and release; `pages.yml`'s build | the step that failed the job, one attempt ([`step-attempts.mjs`](../tools/ci/step-attempts.mjs)): its name and command, read from the workflow, and the lines of its log that the policy's `error_pattern` selects, with the last 5, numbered, within the policy's 16 KiB error budget | none | `jev-input-<workflow>-<job id>-…` |
-
-A step whose log Jev reads captures it one way, which the tool's cases check in every workflow: it has an `id`, its
-`run` starts with `set -o pipefail`, and its command's output goes through `2>&1 | tee "$RUNNER_TEMP/jev-<id>.log"`.
-What the command does is unchanged; its exit status is still the step's. A job that failed in a step without a captured
-log (a checkout, a tool's download) gets no diagnosis: the step uploads nothing, and the consumer finds nothing.
-
-The newly collecting *Changes*, audit, *Mentions* and monthly PHP jobs reserve three minutes beyond their original
-job limits for the collector and its upload. *Mentions* also uses the checker's `--redact` option before capturing
-its output: rejected account tokens become a neutral marker, while the source, line, column, destination and failure
-status remain. The captured attempts and any Jev excerpts therefore cannot publish those rejected references again.
-
-- **Where:** a warning per assessed attempt at the line that failed (the category, its confidence, and where the
-  selected excerpt comes from: `test error lines a-b` or `server log lines a-b`, with its text); a *Jev diagnosis*
-  section on the independent *Jev diagnosis* run's *Summary* page; and the `jev-run-<source run>-<source attempt>` artifact, kept 30
-  days, with, per collected job, one `attempts/<NN>-<test>/assessment.json` per failed attempt (the request sent, the validated answer with its
-  probabilities, the policy, the model, the elapsed time) and `summary.md`, plus silent run-level observation data
-  written by [`tools/ci/jev-observe.mjs`](../tools/ci/jev-observe.mjs) (`telemetry.json`, `experiments/run-triage.json`,
-  `experiments/flaky-triage.json`, and `experiments/ci-slowdown.json` — strictly artifact-only with no warnings or step
-  summary entries).
-- **Confidence:** each answer comes with Jev's confidence. Below 0.65 (the policy's `min_confidence`) the category is
-  shown as `unknown` and no excerpt is selected; the answer itself stays in `assessment.json`. The threshold decides
-  what is shown, it is not a measured accuracy: nothing here says how often Jev is right on this repository's
-  failures. A timeout or an assertion alone does not prove a timing problem, and neither does a pass on retry.
-- **Bounds:** at most 10 attempts per job, first attempts of every test before their retries; the rest are listed as
-  *not assessed: cap*. Attempts left when the 90-second budget runs out are *not assessed: deadline*. Each request
-  holds at most 8 excerpts and 28,000 bytes (server log excerpts are dropped first, then error excerpts, and the
-  omissions are recorded); one retry on 429 or 529, 8 seconds per request.
-  Across all collected jobs, the workflow spends at most 10 minutes diagnosing them, plus at most 45 seconds (in a
-  2-minute step) for silent observation, within its 17-minute job.
-  Each command gets at most 110 seconds and no more than the total budget remaining. Budget exhaustion warns and
-  leaves later jobs without assessments; completed assessments are still uploaded. The diagnosis and silent-observation
-  steps leave at least four minutes for setup and upload.
-- **What leaves the runner:** the attempt's identity (file, line, title, project, retry, outcome), excerpts of its
-  error and of the demo's server log during the attempt (`docker compose logs --timestamps php`, ±5 seconds), sent to
-  TypeSafe. For a failed step, its error is its name, its command as the workflow writes it (resolving YAML step
-  aliases, never variable values) and the selected lines of its log. Silent observation sends bounded summaries and
-  sanitized sample excerpts already drawn from those assessments (for run-level and flaky-attempt triage), together with
-  numeric CI timing/cache metrics. They are filtered first: the key and every environment value whose name looks like a secret, bearer
-  strings, and JSON fields named like credentials, passwords or tokens are replaced with `[REDACTED]`. The filter
-  cannot find every secret in arbitrary text, so a test must not print one.
-
-Only the failure-diagnosis and silent-observation steps in the trusted `jev.yml` workflow receive
-`TYPESAFE_API_KEY`. The repository security policy limits secret use to that workflow, and the Jev workflow
-tests check those specific steps. Without a configured key, every collected attempt is *unavailable
-(missing_credential)*. Browser attempts use `failure_question`, while `step`, `node` and `phpunit` attempts use
-`step_failure_question` in `tools/ci/jev-ci.json`. Turn both steps off with `"enabled": false` in the policy. Their cases run with the summarizer's, against a local stand-in for the provider:
-`node --test tools/tests/*.test.mjs`. They check what is sent and accepted, not how good the diagnosis is.
-
-**Rollout and secret scope.** The independent consumer starts only after `jev.yml` reaches the default branch through
-the normal release. A branch or `dev` copy cannot register a `workflow_run` consumer; until that release, producers
-still upload their inputs but this new consumer does not run. The old secret-bearing caller jobs are removed.
-This change closes the producer's relative-workflow path; it does not make repository secrets inaccessible to a
-malicious collaborator who can add another workflow on a branch. To enforce that stronger boundary, the owner moves
-the key to a dedicated environment, restricts deployment branches to the protected default branch, removes any
-repository or organization copy available to this repository, and configures the diagnosis job to use that
-environment. Optional required reviewers add approval before secret access. Never claim that a code condition or
-trusted checkout alone enforces this repository setting.
-
-The workflow's data boundary is exercised by `tools/tests/jev-boundary.test.mjs`: hostile branch names cannot choose
-a checkout; source run and attempt select the download; both release and nested gallery inputs reach only the trusted
-script, even with executable artifact files and shell syntax in metadata. The existing diagnosis cases verify its
-request sanitization and bounded transport. The consumer restores no dependency cache and installs no project code.
-See GitHub's [reusable workflow resolution](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows),
-[workflow_run event and artifact example](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run),
-and [environment secret protection](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments).
+Each CI shard runs two Playwright workers (`--workers=2` in `ci.yml`'s *Playwright* step), matching half the CPUs on
+GitHub's 4-vCPU `ubuntu-24.04` runners while leaving headroom for the containerized test host and browser running on the
+same machine. Stating `--workers=2` explicitly keeps the budget from drifting when runner sizes change; evaluate any
+change using shard `durations.json` (*Reading CI results*).
 
 ## Monthly job
 
@@ -2032,7 +1668,7 @@ requests. It runs independently of push CI.
 
 | Job | What it measures | Where it reads |
 |---|---|---|
-| *PHP coverage and mutants* | The demo's PHPUnit tests with PCOV: lines and methods of the recipes' `src/`, per file and class, and the methods no test runs. Then [Infection](https://infection.github.io/) on the same directories and tests: the MSI and every surviving mutant (escaped, or on a line no test runs) with its diff | job summary; `php-coverage` artifact: `php-coverage.md`, `clover.xml`, `html/`, `infection.md`, `survivors.md`, Infection's own logs |
+| *PHP coverage and mutants* | The test host's PHPUnit tests with PCOV: lines and methods of the recipes' `src/`, per file and class, and the methods no test runs. Then [Infection](https://infection.github.io/) on the same directories and tests: the MSI and every surviving mutant (escaped, or on a line no test runs) with its diff | job summary; `php-coverage` artifact: `php-coverage.md`, `clover.xml`, `html/`, `infection.md`, `survivors.md`, Infection's own logs |
 | *Browsers (coverage-chromium-1–3)* | The whole browser suite in Chromium, split into three shards, with V8 coverage of the scripts under `/assets/controllers/` | each shard's Playwright summary; raw recordings, 7 days |
 | *Browsers (engines-firefox-1–3, engines-webkit-1–3)* | The selected projects in each engine split across three shards: every `@screenshot` test against the Chromium baselines (`PW_SCREENSHOTS=all`, no retries), report only: each one matches, differs (with the ratio of different pixels Playwright gives) or fails another way. Their behavior tests run in CI (*Browsers*, Firefox and WebKit), not here | `screenshots-<browser>-<shard>` (`tools/monthly/screenshots.mjs`) and, where some differ, `screenshot-diffs-<browser>-<shard>` (the expected, actual and diff images), 30 days |
 | *Browsers (timings-chromium-1)* | The interaction-count specs (`counts.spec.ts`), 5 runs one after another with `PW_TIMINGS` set: per counted step, the median, the spread (25th to 75th percentile), min and max of its time, from its action until the update it waits for has landed, Playwright's round trips included, and the median of its longest interaction (INP, Event Timing). A count that differs fails the job as in CI | job summary; `timings` artifact (`timings.json`, `timings.md`, `tools/monthly/timings.mjs`), 90 days |
@@ -2043,12 +1679,12 @@ report says why, instead of showing 0%: PCOV not loaded, no `clover.xml` (the te
 measured line, no Infection log or one without a mutant, no recorded JS coverage. A browser test that fails fails its
 shard as in CI; the coverage it recorded is still reported. Branches are not measured: PCOV measures lines.
 
-**Scope.** The demo's autoloader maps `App\UXor\…` to the recipes' own `src/` (`demo/composer.json`), so the
-tests run the recipes' files, not the copies `tools/sync-demo` writes. [`tools/monthly/php-scope.php`](../tools/monthly/php-scope.php)
-writes a PHPUnit configuration (the demo's, with absolute paths and its `<source>` set to every recipe's `src/`) and
-Infection's: the demo's own code, its copies of the recipes and the tests' fixtures are outside both. On the JS side,
+**Scope.** The test host's autoloader maps `App\UXor\…` to the recipes' own `src/` (`test-host/composer.json`), so the
+tests run the recipes' files, not the copies `tools/sync-test-host` writes. [`tools/monthly/php-scope.php`](../tools/monthly/php-scope.php)
+writes a PHPUnit configuration (the test host's, with absolute paths and its `<source>` set to every recipe's `src/`) and
+Infection's: the test host's own code, its copies of the recipes and the tests' fixtures are outside both. On the JS side,
 [`tests/e2e/coverage.ts`](../tests/e2e/coverage.ts) records only the scripts served from `/assets/controllers/`, and
-[`tools/monthly/js-coverage.mjs`](../tools/monthly/js-coverage.mjs) keeps the recipes' controllers (not the demo's
+[`tools/monthly/js-coverage.mjs`](../tools/monthly/js-coverage.mjs) keeps the recipes' controllers (not the test host's
 own); vendor and importmap packages are never recorded. A line counts as run when its first character outside a
 comment ran; a controller no test loaded lists every method it declares. A test's own extra pages
 (`context.newPage()`) are not recorded.
@@ -2080,17 +1716,17 @@ Monthly workflow checks its [branch eligibility](../.github/workflows/monthly.ym
 proposed merge and compare it with the last successful run on `dev`. Use the manual run above for another branch.
 This reporting workflow is separate from the required *Release checks*.
 
-**Locally**, from the repository root, with the demo installed (*PHP tests*); the reports go to `coverage/`
-(gitignored). PCOV or Xdebug (`XDEBUG_MODE=coverage`) can measure; Infection runs as its PHAR, outside the demo's
+**Locally**, from the repository root, with the test host installed (*PHP tests*); the reports go to `coverage/`
+(gitignored). PCOV or Xdebug (`XDEBUG_MODE=coverage`) can measure; Infection runs as its PHAR, outside the test host's
 dependencies:
 
 ```sh
 php tools/monthly/php-scope.php coverage/php
-(cd demo && CREATE_SNAPSHOTS=false bin/phpunit --configuration ../coverage/php/phpunit.xml --coverage-clover ../coverage/php/clover.xml)
+(cd test-host && CREATE_SNAPSHOTS=false bin/phpunit --configuration ../coverage/php/phpunit.xml --coverage-clover ../coverage/php/clover.xml)
 node tools/monthly/php-coverage.mjs --out coverage/php coverage/php/clover.xml
-(cd demo && php /path/to/infection.phar --configuration=../coverage/php/infection.json5 --threads=max)
+(cd test-host && php /path/to/infection.phar --configuration=../coverage/php/infection.json5 --threads=max)
 node tools/monthly/infection.mjs --out coverage/php coverage/php/infection/infection.json
-JS_COVERAGE=$PWD/coverage/js/raw DEMO_URL=https://localhost npx playwright test --project=smoke --project=examples   # Chromium projects; add --shard as in CI
+JS_COVERAGE=$PWD/coverage/js/raw TEST_HOST_URL=https://localhost npx playwright test --project=smoke --project=examples   # Chromium projects; add --shard as in CI
 node tools/monthly/js-coverage.mjs --out coverage/js coverage/js/raw
 node tools/monthly/trends.mjs --out coverage/trends --php coverage/php/php-coverage.json \
     --infection coverage/php/infection-summary.json --js coverage/js/js-coverage.json [--previous monthly.json]
@@ -2106,53 +1742,38 @@ node --test 'tools/monthly/*.test.mjs'   # the report tools' cases
 alive after `disconnect()` (one visit hides it, fifty show it), a transition that only holds on a fast desktop, a
 query string, a Live prop value or a form post that makes the server fail or echo markup, a sequence of clicks, keys,
 Back, Forward and theme switches that throws or connects a controller twice, a sanitizer whose output changes when
-sanitized again, an overlay or an editor that breaks in the dark theme. Tier 3 of
-[`PLAN-test-tiers.md`](PLAN-test-tiers.md): Chromium only, and not on every push.
+sanitized again, an overlay or an editor that breaks in the dark theme. Tier 3 release verification: Chromium only for
+the `release`/`dark`/`harsh` lanes (with cross-browser Firefox and WebKit alongside them on release PRs), and not on
+every push.
 
-[`.github/workflows/release-checks.yml`](../.github/workflows/release-checks.yml) runs on the release pull request targeting `main`, once a day on `dev` unless the release checks already passed on `dev`'s head, and by hand
-(Actions › *Release checks* › *Run workflow*). GitHub runs the schedule on the default branch, `main`; that run only
-starts the daily run on `dev` (a *Run workflow* with `daily`, by its *Start on dev* job), so the daily run is `dev`'s,
-with `dev`'s copy of the workflow, and its failures show on `dev`, never on `main`. A passing daily run uploads a
-`release-checks-passed-v2-<sha>` artifact. The daily run accepts only a successful daily run on `dev` of this workflow
-in this repository using the same workflow revision. Other manual runs, pull request runs and older markers cannot
-suppress it; a change to either the target or the workflow requires another real daily pass.
+[`.github/workflows/release-checks.yml`](../.github/workflows/release-checks.yml) runs on every pull request targeting
+`main`, once a day on `dev`, and by hand (Actions › *Release checks* › *Run workflow*). GitHub runs the schedule on the
+default branch, `main`; that run only starts the daily run on `dev` (a *Run workflow* with `daily`, by its *Start on
+dev* job), so the daily run is `dev`'s, with `dev`'s copy of the workflow, and its failures show on `dev`, never on
+`main`.
 
-On the release pull request, the verdict also requires a Firefox and WebKit pass on the head (*Browsers*): *What to
-check* asks `tools/ci/lane-evidence.mjs require --lane engines` for a pass marker of CI's engines lane on the head's
-inputs, once the merge is shown to test the head's own tree; the pull request's own copy of the tool and of this
-workflow decide its gate, as the workflow file always did. With none, *Start the engines* (a job of its own, with no
-checkout, the only one that may start a workflow) starts an engines-only CI run on the pull request's branch, unless
-one for that head is already queued or running. The verdict checks the engine result and marker itself. The
-[release workflow](../.github/workflows/release-checks.yml) defines the handoff and reports missing evidence. When
-main has commits the branch lacks, the merge tests another tree than the head and no run on the head can
-stand for it: nothing is started, and the verdict says to bring main into the branch. Marking the pull request ready
-for review runs this check too. Only the pull request publishes *Release checks*, the check main's ruleset requires:
-the daily and manual runs, which test the suite but not the engines, publish *Release checks (daily)* and *Release
-checks (manual)*.
+**Always fresh — no reuse or skip shortcuts.** Every pull request into `main` runs the full release battery fresh on
+the exact merge commit (`github.sha`):
 
-On the release pull request, the suite can reuse a verified pass from the last 14 days against the same base when
-its runtime inputs are unchanged. A passing pull request run uploads a
-`release-checks-pr-passed-v1-<base>-<head>` artifact named by the two parents of the merge commit it tested, read from
-that commit. The consumer downloads the marker as a bounded ZIP and reads its single `commit` entry without
-extracting files. It verifies the producing run's repository, workflow, event and successful conclusion through
-GitHub, then looks up the recorded merge commit's two parents. The first must be the current base; the second must
-be that producing run's immutable `head_sha` (Actions reports the PR head here, not the synthetic merge SHA).
-The artifact name must match those independently verified parents. The recorded merge's tree must match its
-producer head's tree. The next run compares that tree with its prospective merge. Changes limited to the website,
-documentation, packaged references, or the root Composer `docs:check` and `docs:generate` scripts can reuse the
-pass. Changes to a runtime input, including the package browser recorder, the release workflow and its tools,
-require a fresh run. A moved base, a fork producer, stale or missing evidence, or a tree whose inputs cannot be
-compared also requires a fresh run.
+- *What to check* runs `tools/release-plan.sh --dry-run --expect` and `node tools/check-companions.mjs --live`, and
+  freezes the tested SHA.
+- *Release suite (`release`, `dark`, `harsh`)* runs the Chromium release projects and randomized PHPUnit properties.
+- *Cross-browser verification (`firefox` and `webkit`, 3 shards each)* runs directly in parallel on the pull request's
+  merge commit — no cross-workflow dispatch, polling or artifact-marker lookup.
+- *Production image* builds and runs `frankenphp_prod` fresh (`tools/tests/prod-image.sh`).
+
+Only the pull request publishes *Release checks*, the check `main`'s ruleset requires; the daily and manual runs
+publish *Release checks (daily)* and *Release checks (manual)*.
 
 The workflow resolves the expected target once. Its checkout independently trusts only the immutable triggering
 event SHA (for the daily run, the `dev` commit it was started on); the resolver output cannot select another revision
 to execute. The checkout lives under `release-checks-target/`, and its HEAD must equal the frozen expected SHA before
-setup or tests run. The runner, structural-evidence checker and diagnostic tools come from a separate checkout at
+setup or tests run. The runner, structural-evidence checker and summary tools come from a separate checkout at
 `github.workflow_sha`; the evidence checker is resolved beside the runner, independently of a missing or modified
-target helper. Event,
-workflow, resolved target and actual checkout revisions are recorded separately in the summary and JSON artifacts.
+target helper. Event, workflow, resolved target and actual checkout revisions are recorded separately in the summary
+and JSON artifacts.
 
-After preparing the demo, [`tools/ci/release-checks.mjs`](../tools/ci/release-checks.mjs) discovers the target's
+After preparing the test host, [`tools/ci/release-checks.mjs`](../tools/ci/release-checks.mjs) discovers the target's
 Playwright project contract before launching its assigned lane. Three jobs run concurrently on separate machines:
 `release` (timings, fuzzing and long sessions) uses one worker, while `dark` and `harsh` use two workers each.
 Timing measurements never compete with either behavior lane. The target must configure exactly the
@@ -2168,28 +1789,21 @@ The layout fixture's timing scenario opens Settings through the keyboard, includ
 the branch wrapper intentionally rejects pointer clicks. Timing scenarios retain their repeated-measurement budget,
 with individual actions limited to 10 seconds and navigations to 30 seconds. CI's browser job never runs
 the release projects: they exist only with `RELEASE_CHECKS` set, and `smoke` ignores `release.*.spec.ts`.
-The required check is the *Release checks* job, which runs
-whatever happened before it: it fails when *What to check*, any lane or *Complete release suite* did not pass, so a skipped suite never
-reads as a pass; only a daily run that found the checks already passed, and a pull request skipped as above, pass
-without the suite. The reports, the
-result artifacts and the passed marker are advisory: their upload never decides the verdict. Each lane has distinct
-`release-checks-results-<lane>`, `release-checks-report-<lane>` and Jev input artifacts. *Complete release suite*
-independently verifies the frozen checkout again and publishes pass markers only after every lane passed; a single
-lane cannot publish a reusable suite pass. Recorded baselines are candidates in the timing lane's results artifact
-until this aggregate job publishes `release-baseline`, again only after all lanes passed.
+The required check is the *Release checks* job, which runs whatever happened before it: it fails when *What to check*,
+any release lane, *Complete release suite*, *Production image*, or (on pull requests) *Cross-browser verification* did
+not pass, so a skipped suite never reads as a pass. Each lane uploads distinct `release-checks-results-<lane>` and
+`release-checks-report-<lane>` artifacts. *Complete release suite* independently verifies the frozen checkout again
+before publishing a recorded `release-baseline` (only on manual `record=true` runs after all lanes pass).
 A daily run that fails opens one issue labeled `release-checks`, or comments on the open one; a green one closes it.
-Issue updates link the run; each lane's summary and artifacts identify its first failed step and failure category. Missing browser reports retain unavailable counts
-and seeds. A valid report with a global setup/run error and no reported failed test remains a general
-Playwright run failure; a parsed report alone does not establish that a browser test failed. A failed Playwright invocation is captured for the existing advisory Jev step even if no browser attempt
-was written; the command's original exit status remains the verdict.
+Issue updates link the run; each lane's summary and artifacts identify its first failed step and failure category.
+Missing browser reports retain unavailable counts and seeds. A valid report with a global setup/run error and no
+reported failed test remains a general Playwright run failure; a parsed report alone does not establish that a browser
+test failed.
 
 **Deployment of a repair:** the daily run uses `dev`'s copy of the workflow, so a fix to it takes effect once merged
 into `dev`. Only the *Start on dev* job comes from `main`: a change to it reaches the schedule through the normal
 release. Verify a fresh daily run against a recorded `dev` SHA actually executes all required projects/specs and PHP
-properties. This change does not merge or dispatch a workflow automatically. The
-[issue 134](https://github.com/xormania/uxor/issues/134) proof and coverage bundle, [kept in the history at release 0.3.2](https://github.com/xormania/uxor/tree/8bea08b6e8d42a27df79b2cbbb41e9fb23729abb/docs/ci/issue-134),
-includes replay instructions (run from a checkout of that release), red/green receipts, coverage overlap, CI timing
-observations and the remaining acceptance matrix.
+properties.
 
 | Group | Where | What it checks |
 |---|---|---|
@@ -2198,7 +1812,7 @@ observations and the remaining acceptance matrix.
 | Harsh conditions | the `release-harsh` project | The data tables, the editor, the date picker, the autocomplete and the chart specs again, with the CPU 4 times slower (`Emulation.setCPUThrottlingRate`), DevTools' "Slow 4G" network and a phone's viewport (`harshConditions`, [`fixtures.ts`](../tests/e2e/fixtures.ts)): their behavior holds |
 | Wide matrices | the `release-dark` project | The overlay specs (dropdown, modal, drawer, popover, tooltip, their Live labs) and the editor specs again in the dark theme; `smoke` runs them in the light one |
 | Fuzzing | [`release.fuzz.spec.ts`](../tests/e2e/release.fuzz.spec.ts) | Seeded, 30 s per target (`FUZZ_BUDGET_MS`). Random query strings on the data table pages and random values for the Live data table's writable props, sent as the live controller sends them; random form posts on `/forms` and the lab's POST forms (long strings, unicode, markup, arrays where a value is expected, fields left out; the CSRF field kept, and one post in three through the page's own form in the browser): no 5xx, no slow answer, no injected element or handler, no CSP violation or console error. UI runs on the lab pages: random clicks (on controls and links that stay in the lab), keys, Back, Forward, the theme toggle and the system theme, each followed by a wait for the page to settle: no console or page error, and one Stimulus controller per element and identifier |
-| Properties | [`demo/tests/Property/`](../demo/tests/Property/) (`--group property`) | `TableQuery::fromValues()` on any values and any table: the offset stays below `maxRows()`; the editor's HTML policy and the Markdown renderer on random hostile markup: no `<script>`, `on*` attribute or unsafe link, and the output is stable when sanitized again. CI runs them with a fixed seed and 300 runs; the release checks with a random seed and 2000 |
+| Properties | [`test-host/tests/Property/`](../test-host/tests/Property/) (`--group property`) | `TableQuery::fromValues()` on any values and any table: the offset stays below `maxRows()`; the editor's HTML policy and the Markdown renderer on random hostile markup: no `<script>`, `on*` attribute or unsafe link, and the output is stable when sanitized again. CI runs them with a fixed seed and 300 runs; the release checks with a random seed and 2000 |
 
 The release checks are selected by file and project, never by a Playwright tag: a tag starts with an at-sign, and
 that text, copied into a commit message or a pull request, reads as a GitHub account reference (`CONTRIBUTING.md`,
@@ -2207,42 +1821,36 @@ and example sizes. The monthly job's coverage run, like CI, has no release proje
 
 **Report only, for now.** The timings never fail a run: each timed step's metrics are printed against
 [`tests/perf/baseline.json`](../tests/perf/baseline.json) in the job summary
-([`tools/ci/release-timings.mjs`](../tools/ci/release-timings.mjs)), until the owner sets a tolerance per metric (the
-plan's step 8). A behavior assertion, a leak counter over its tolerance, a fuzzing or property failure fails the run
-as any test does. `main`'s ruleset requires the *Release checks* check on the release pull request from 0.2.0 (decision 4
-of the plan): every failure above blocks the release; the timings do not until step 8. A recorded baseline comes only
+([`tools/ci/release-timings.mjs`](../tools/ci/release-timings.mjs)) until per-metric tolerances are configured. A
+behavior assertion, a leak counter over its tolerance, or a fuzzing or property failure fails the run as any test does.
+`main`'s ruleset requires *Release checks* on every release pull request. A recorded baseline comes only
 from a run whose tests, properties and evidence all passed, and `--record` refuses a partial run (a step with fewer
 than 5 runs, or a step of the baseline not timed, whatever harness recorded it) and writes nothing.
 
 A malformed form post (an array where the controller reads a string) is a 400, answered with Symfony's error page,
-whose inline styles the demo's policy blocks: the form fuzzing checks markup and the CSP on the answers the app renders
+whose inline styles the test host's policy blocks: the form fuzzing checks markup and the CSP on the answers the app renders
 (a 2xx, a redirect, the form's 422) and the status alone on the others; the browser gets a 400's status with an empty
 page.
 
 **Replaying.** Fuzzing and the properties print their seed: `RELEASE_CHECKS=1 SEED=<seed> npx playwright test tests/e2e/release.fuzz.spec.ts --project=release`
-or `SEED=<seed> PROPERTY_RUNS=2000 bin/phpunit --group property` (in `demo/`) runs the same values again. A failure
+or `SEED=<seed> PROPERTY_RUNS=2000 bin/phpunit --group property` (in `test-host/`) runs the same values again. A failure
 found becomes a tier 1 test once fixed (the first: `EditorHtmlPolicyTest`'s "a heading in an unwrapped block in a
 heading", from `MarkupPropertyTest`).
 
-**The long session in this demo.** The demo runs Symfony's dev environment, where Stimulus logs every connect with its
+**The long session in this test host.** The test host runs Symfony's dev environment, where Stimulus logs every connect with its
 element; with the console recorded, as Playwright records it, each logged element keeps its detached page alive. The
 spec turns Stimulus' debug log off and discards the console's messages before each reading, so it measures what the
-page keeps. `Memory.prepareForLeakDetection` crashed Playwright 1.58.2's Chromium 145.0.7632.6 renderer, and its
-optional capability probe could consume most of the session's time budget, so that exact build uses the existing
-`Memory.simulatePressureNotification` fallback directly, before the same forced collections and counter assertions.
-Other builds still probe the detector in a separate context and use the fallback when it fails. The pinned Chromium
-159.0.8154.6 (Playwright 1.65.1) answers the probe with the same "Failed to run leak detection" and a crashed renderer,
-but within a second, so it is probed and then uses the fallback. The annotation reports
-the selected mode. Unit cases in `tools/tests/leak-detector.test.mjs` cover selection; the unchanged long-session test
-checks the actual retained DOM and heap.
+page keeps. Before running, the spec probes `Memory.prepareForLeakDetection` in a separate browser context and falls
+back to `Memory.simulatePressureNotification` (followed by forced collections and counter assertions) when the browser
+build rejects or crashes the probe, recording the selected mode in its annotation (`tools/tests/leak-detector.test.mjs`).
 
-**Locally**, with the demo up (`DEMO_URL=https://localhost` for the Docker demo):
+**Locally**, with the test host up (`TEST_HOST_URL=https://localhost` for the Docker test host):
 
 ```sh
 RELEASE_CHECKS=1 npx playwright test --project=release --project=release-dark --project=release-harsh --workers=1   # every release check locally, serially; CI uses three isolated lanes
 RELEASE_CHECKS=1 npx playwright test tests/e2e/release.long-session.spec.ts --project=release
 RELEASE_CHECKS=1 FUZZ_BUDGET_MS=60000 npx playwright test tests/e2e/release.fuzz.spec.ts --project=release
-(cd demo && SEED=$RANDOM PROPERTY_RUNS=2000 bin/phpunit --group property)
+(cd test-host && SEED=$RANDOM PROPERTY_RUNS=2000 bin/phpunit --group property)
 # the timings against the baseline, and a baseline recorded from them (one worker: the timings are the point)
 RELEASE_CHECKS=1 PLAYWRIGHT_JSON_OUTPUT_NAME=test-results/timings.json npx playwright test tests/e2e/release.timings.spec.ts --project=release --workers=1 --reporter=json
 node tools/ci/release-timings.mjs --baseline tests/perf/baseline.json test-results/timings.json
@@ -2254,18 +1862,15 @@ the run's timings as a `baseline.json` (per step and metric, INP included, the m
 the commit, the date and the timing harness). It replaces `tests/perf/baseline.json` through a pull request that shows the
 old and new numbers (the report of that run, which compares them). A baseline of another timing harness (`HARNESS` in
 `tools/ci/release-timings.mjs`, raised whenever a metric starts measuring something else) is not compared with: the
-report says to record it again. The first file was recorded locally on `dev` (`3bd5b88`, 2026-10-10, the Docker demo on a
-development machine, one worker) with harness 1, whose duration ended before the frame that presents the update; harness
-2 counts that frame, so the report waits for CI's first `record` run, whose machine also sets the numbers the
-tolerances will be read against.
+report says to record it again.
 
 ## Mocked provider authentication
 
-**Catches:** a sign-in demonstration that bypasses the installed callback or only renders a public dashboard, a
+**Catches:** a sign-in fixture that bypasses the installed callback or only renders a public dashboard, a
 provider handoff accidentally fetched by Turbo, a lost protected-page destination, or an expired session trapped
 inside a Frame.
 
-The OAuth demo uses a dedicated firewall and session-backed example account store. A local consent page creates a
+The OAuth fixture uses a dedicated firewall and session-backed example account store. A local consent page creates a
 one-use provider grant bound to the verifier, nonce and callback. The actual OAuthClient, controller and authenticator
 consume it and establish Symfony's session; a subsequent protected request forces the configured user provider to
 reload the user. Adapter tests separately run real League code exchanges through mocked HTTP and real signed Google
@@ -2277,7 +1882,7 @@ helper to establish the full handoff and later retained-document Turbo visit. Cl
 protected Frame request proves authentication recovery without fabricating a login response. The detailed callback
 validation matrix stays in PHPUnit; browser tests own the observable journeys.
 
-Here: `demo/tests/OAuth/ProviderTest.php`, `demo/tests/OAuth/OAuthFlowTest.php` and `tests/e2e/oauth.spec.ts`.
+Here: `test-host/tests/OAuth/ProviderTest.php`, `test-host/tests/OAuth/OAuthFlowTest.php` and `tests/e2e/oauth.spec.ts`.
 
 The shared fresh-install scenario also installs `oauth`, then binds a disposable application's own user/store and
 provider fixture. The smoke check starts from an anonymous protected request, follows the installed start and callback

@@ -38,7 +38,7 @@ Use the modal component to show interactive dialogs and notifications to your we
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=modal#recipes). To install `modal` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). With the Composer dev package, `vendor/bin/uxor component modal --format=json` reads the bundled recipe manifest offline. <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=modal#recipes). To install `modal` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 ## Usage
 
@@ -112,7 +112,7 @@ You can use this modal example to show a pop-up decision dialog to your users es
         <twig:Modal:Content class="sm:max-w-md" :showCloseButton="false">
 
             <twig:Modal:Body class="text-center">
-                <twig:ux:icon name="flowbite:exclamation-circle-outline" class="mx-auto size-12 text-fg-disabled" aria-hidden="true" />
+                <twig:ux:icon name="lucide:circle-alert" class="mx-auto size-12 text-fg-disabled" aria-hidden="true" />
                 <twig:Modal:Title>Are you sure you want to delete this product from your account?</twig:Modal:Title>
                 <div class="flex items-center space-x-4 justify-center">
                     <twig:Button variant="danger">

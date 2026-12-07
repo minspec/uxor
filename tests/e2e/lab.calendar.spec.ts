@@ -49,7 +49,7 @@ test('beside a frame visit promoted to history, the calendar keeps the pick; Bac
         await expect(grid(calendar), url).toHaveAccessibleName('March 2026');
         await expect(input).toHaveValue('2026-03-12');
         await expect(day(calendar, '2026-03-12')).toHaveAttribute('data-selected-single', 'true');
-        await expect(page.locator('[data-controller~="calendar"]')).toHaveCount(5);
+        await expect(page.locator('[data-controller~="uxor-calendar"]')).toHaveCount(5);
     }
 
     // the selected day takes the focus in the grid; the arrows move it, Enter picks: one change, one controller
@@ -72,7 +72,7 @@ test('repeated Turbo visits leave one controller per calendar and one change per
         await page.getByRole('link', { name: /Go to page/ }).click();
         await turboVisitDone(page);
     }
-    await expect(page.locator('[data-controller~="calendar"]')).toHaveCount(5);
+    await expect(page.locator('[data-controller~="uxor-calendar"]')).toHaveCount(5);
     const changes = await countCalendarChanges(page);
     const calendar = page.getByRole('group', { name: 'Day' });
     await day(calendar, '2026-03-11').click();
@@ -99,7 +99,7 @@ test('inside a Turbo Frame reloaded three times, the calendar works', async ({ p
     const framed = page.getByRole('group', { name: 'Framed' });
     await framed.getByRole('button', { name: 'Next month' }).click();
     await expect(grid(framed)).toHaveAccessibleName('April 2026');
-    await expect(page.locator('[data-controller~="calendar"]')).toHaveCount(5);
+    await expect(page.locator('[data-controller~="uxor-calendar"]')).toHaveCount(5);
 });
 
 test('Live properties follow the picks, and bounds, locale and a clear from the server update the grid', async ({ page }) => {
@@ -129,5 +129,5 @@ test('Live properties follow the picks, and bounds, locale and a clear from the 
     await expect(page.getByTestId('stay')).toHaveText('..');
     await expect(dayCalendar.locator('[data-selected="true"]')).toHaveCount(0);
     await expect(stay.locator('[data-selected="true"]')).toHaveCount(0);
-    await expect(page.locator('[data-calendar-target="input"]')).toHaveCount(3);
+    await expect(page.locator('[data-uxor-calendar-target="input"]')).toHaveCount(3);
 });

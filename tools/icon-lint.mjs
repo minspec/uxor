@@ -1,16 +1,16 @@
 #!/usr/bin/env node
-// Fails when an icon is not from UX Icons' `flowbite` set, written in full. It reads every `<twig:ux:icon>` tag and
-// `ux_icon()` call in the recipes' templates (`<recipe>/templates/`) and in the markdown (outside demo/: code blocks,
+// Fails when an icon is not from UX Icons' `lucide` set, written in full. It reads every `<twig:ux:icon>` tag and
+// `ux_icon()` call in the recipes' templates (`<recipe>/templates/`) and in the markdown (outside test-host/: code blocks,
 // and the prose outside inline code, as tools/docs-lint.mjs reads it), and checks the name:
 //
-// - a literal (`name="flowbite:search-outline"`, `ux_icon('flowbite:search-outline')`, `:name="'flowbite:…'"`) is
-//   a quoted `flowbite:` name: `tabler:search`, `search-outline` or `flowbite:Search` fail;
+// - a literal (`name="lucide:search"`, `ux_icon('lucide:search')`, `:name="'lucide:…'"`) is
+//   a quoted `lucide:` name: `tabler:search`, `search` or `lucide:Search` fail;
 // - a Twig expression (`name="{{ icons[variant] }}"`, `:name="_icon"`, `ux_icon(item.icon)`) only chooses between
 //   names written in full, where `ux:icons:lock` finds them: it fails when it builds a name (`~`, `#{…}`, text
-//   around `{{ }}` as in `flowbite:arrow-{{ dir }}-outline`), changes one with a filter other than `default`
-//   (`|upper`), quotes a value that is not a `flowbite:` name written in full (`'search-outline'`, `'flowbite:'`;
+//   around `{{ }}` as in `lucide:arrow-{{ dir }}`), changes one with a filter other than `default`
+//   (`|upper`), quotes a value that is not a `lucide:` name written in full (`'search'`, `'lucide:'`;
 //   a map's or a lookup's key and a side of a comparison are not values), or is a variable with no quoted
-//   `flowbite:` name in its template or code block (Toast's `icons` map). It passes otherwise, and is listed. The
+//   `lucide:` name in its template or code block (Toast's `icons` map). It passes otherwise, and is listed. The
 //   values of a map are not traced to the variable;
 // - a tag or call without a name fails.
 //
@@ -18,12 +18,12 @@
 //
 //   node tools/icon-lint.mjs            # the recipes' templates and every markdown file
 //   node tools/icon-lint.mjs a.md b.twig  # these files only
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { REPO_ROOT as root, listMarkdownFiles, listRecipeFiles } from './lib/kit.mjs';
+import { scanMarkdown, stripInlineCode } from './lib/markdown.mjs';
 
-const root = fileURLToPath(new URL('..', import.meta.url));
-const flowbite = /^flowbite:[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const lucide = /^lucide:[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const problems = [];
 const expressions = [];
 
@@ -121,7 +121,7 @@ const unquoted = (expression) => {
 // what is wrong with a name: a literal, or a Twig expression (`expression` true) read in text; null when it is fine
 function fault(name, expression, text) {
     if (!expression) {
-        return name === '' ? 'icon without a name' : flowbite.test(name) ? null : `icon not a flowbite: name written in full (${name})`;
+        return name === '' ? 'icon without a name' : lucide.test(name) ? null : `icon not a lucide: name written in full (${name})`;
     }
     if (name === '') {
         return 'icon without a name';
@@ -133,14 +133,14 @@ function fault(name, expression, text) {
     if (/\|\s*(?!default\b)[a-z_]/i.test(unquoted(name))) {
         return `icon name changed by a filter, ux:icons:lock misses it (${name})`;
     }
-    const other = candidates(name).filter((value) => !flowbite.test(value));
+    const other = candidates(name).filter((value) => !lucide.test(value));
     if (other.length) {
-        return `icon not a flowbite: name written in full (${other.join(', ')})`;
+        return `icon not a lucide: name written in full (${other.join(', ')})`;
     }
     // a variable or a lookup: the names it takes are written in full in the same template or code block
-    return candidates(name).some((value) => flowbite.test(value)) || strings(text).some((value) => flowbite.test(value))
+    return candidates(name).some((value) => lucide.test(value)) || strings(text).some((value) => lucide.test(value))
         ? null
-        : `icon name from a variable, and no flowbite: name written in full beside it for ux:icons:lock to find (${name})`;
+        : `icon name from a variable, and no lucide: name written in full beside it for ux:icons:lock to find (${name})`;
 }
 
 // file: shown path, text: what is read, line: the line number of text's first line
@@ -181,7 +181,7 @@ function check(file, text, line) {
             }
         }
         if (expression && name.length >= 2 && quoted(name, 0)?.end === name.length) {
-            // :name="'flowbite:…'" is a literal
+            // :name="'lucide:…'" is a literal
             [name, expression] = [quoted(name, 0).value, false];
         }
         const message = fault(name ?? '', expression, text);
@@ -208,55 +208,22 @@ function check(file, text, line) {
     }
 }
 
-// docs-lint's reading of a markdown file: code blocks (a markdown block as a document of its own, a do-not block
-// skipped) and the prose outside inline code
-const fence = /^(\s*)(`{3,}|~{3,})(.*)$/;
-function scan(file, lines, offset, inner) {
-    for (let i = 0; i < lines.length; i++) {
-        const open = lines[i].match(fence);
-        if (!open || open[2][0] === '`' && open[3].includes('`')) {
-            if (!inner) {
-                check(file, lines[i].replace(/(`+)[^`]*?\1/g, ''), offset + i + 1);
-            }
-            continue;
-        }
-        const [, , marks, info] = open;
-        const close = new RegExp(`^\\s*${marks[0] === '`' ? '`' : '~'}{${marks.length},}\\s*$`);
-        let end = i + 1;
-        while (end < lines.length && !close.test(lines[end])) {
-            end++;
-        }
-        const body = lines.slice(i + 1, end);
-        const words = info.trim().split(/\s+/);
-        if (/^(markdown|md)$/i.test(words[0])) {
-            scan(file, body, offset + i + 1, true);
-        } else if (!words.includes('do-not')) {
-            check(file, body.join('\n'), offset + i + 2);
-        }
-        i = end;
-    }
-}
-
-function walk(dir, keep) {
-    return readdirSync(join(root, dir), { withFileTypes: true }).flatMap((entry) => {
-        const path = dir ? `${dir}/${entry.name}` : entry.name;
-        if (entry.isDirectory()) {
-            return ['demo', 'node_modules', 'vendor', 'test-results', 'playwright-report', 'playwright-results'].includes(entry.name) || entry.name.startsWith('.') && entry.name !== '.github'
-                ? []
-                : walk(path, keep);
-        }
-        return keep(path) ? [path] : [];
+function scan(file, markdown) {
+    scanMarkdown(markdown, {
+        onProseLine(line, lineNumber) {
+            check(file, stripInlineCode(line), lineNumber);
+        },
+        onCodeBlock({ text, startLine }) {
+            check(file, text, startLine);
+        },
     });
 }
 
-const recipes = readdirSync(root, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && existsSync(join(root, entry.name, 'manifest.json')))
-    .map((entry) => entry.name);
 const files = process.argv.length > 2
     ? process.argv.slice(2).map((path) => relative(root, resolve(path)))
     : [
-        ...walk('', (path) => path.endsWith('.md')),
-        ...recipes.filter((recipe) => existsSync(join(root, recipe, 'templates'))).flatMap((recipe) => walk(`${recipe}/templates`, (path) => path.endsWith('.twig'))),
+        ...listMarkdownFiles(root),
+        ...listRecipeFiles(root, 'templates', (path) => path.endsWith('.twig')),
     ];
 for (const file of files.sort()) {
     if (!existsSync(join(root, file))) {
@@ -264,7 +231,7 @@ for (const file of files.sort()) {
     }
     const text = readFileSync(join(root, file), 'utf8');
     if (file.endsWith('.md')) {
-        scan(file, text.split('\n'), 0, false);
+        scan(file, text);
     } else {
         check(file, text, 1);
     }
@@ -272,8 +239,8 @@ for (const file of files.sort()) {
 
 if (problems.length) {
     console.error(problems.join('\n'));
-    console.error(`\n${problems.length} problem(s). Use a name of UX Icons' flowbite set written in full, quoted (flowbite:search-outline), so ux:icons:lock finds it (FOR-AGENTS.md, *Working well*).`);
+    console.error(`\n${problems.length} problem(s). Use a name of UX Icons' lucide set written in full, quoted (lucide:search), so ux:icons:lock finds it (FOR-AGENTS.md, *Working well*).`);
     process.exit(1);
 }
-console.log(`icon-lint: ${files.length} templates and markdown files show only flowbite: icons written in full; ${expressions.length} names are Twig expressions choosing between them:`);
+console.log(`icon-lint: ${files.length} templates and markdown files show only lucide: icons written in full; ${expressions.length} names are Twig expressions choosing between them:`);
 console.log(expressions.map((line) => `  ${line}`).join('\n'));

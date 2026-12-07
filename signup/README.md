@@ -12,11 +12,11 @@ A registration card rendering a Symfony form through the form theme.
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=signup#recipes). To install `signup` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). With the Composer dev package, `vendor/bin/uxor component signup --format=json` reads the bundled recipe manifest offline. <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=signup#recipes). To install `signup` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 ## Usage
 
-`SignupForm` applies the form theme (`form/flowbite_layout.html.twig`, from the `form-theme` recipe) to its own form, so you do not need a `twig.form_themes` setting. It renders every field of the form, in order.
+`SignupForm` applies the form theme (`form/uxor_layout.html.twig`, from the `form-theme` recipe) to its own form, so you do not need a `twig.form_themes` setting. It renders every field of the form, in order.
 
 ```php
 // src/Form/RegistrationType.php
@@ -62,3 +62,7 @@ The page below extends the `layouts` recipe's `auth.html.twig` (`ux:install layo
     <twig:SignupForm :form="form" loginHref="{{ path('app_login') }}" />
 {% endblock %}
 ```
+
+## API Reference
+
+::: api-reference

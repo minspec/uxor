@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { stepIn } from '../ci/step-attempts.mjs';
+import { stepIn } from './workflow-step.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const workflow = readFileSync(join(root, '.github/workflows/pages.yml'), 'utf8');
@@ -145,7 +145,7 @@ test('release.yml hands Pages the version it released, never the commit its CI p
     assert.doesNotMatch(workflow, /github\.ref_name|github\.sha/);
 });
 
-test('no local action runs where the release is checked out; the Jev job collects the build log with its own tools', (t) => {
+test('no local action runs where the release is checked out', () => {
     const job = (name) => {
         const start = workflow.indexOf(`\n    ${name}:\n`);
         const next = workflow.slice(start + 1).search(/\n {4}[a-z-]+:\n/);
@@ -154,25 +154,6 @@ test('no local action runs where the release is checked out; the Jev job collect
     // the build checks out a commit chosen at run time, in the default branch's context: no local action there
     // (CodeQL: cache poisoning)
     assert.doesNotMatch(job('build'), /uses: \.\//);
-    const jev = job('diagnose');
-    assert.match(jev, /ref: \$\{\{ github\.workflow_sha \}\}/);
-    assert.doesNotMatch(jev, /outputs\.commit/);
-    assert.match(jev, /job-id: build/);
-    // the step the Jev job names is the build job's build step, whose log the build uploads
-    assert.equal(stepIn(workflow, 'build', 'build').name, 'Build and check the site');
-    const steps = JSON.parse(/steps: '([^']+)'/.exec(jev)[1]);
-    assert.deepEqual(Object.keys(steps), ['build']);
-
-    // step-attempts names the build job's step from another job, with --job
-    const dir = scratch(t);
-    writeFileSync(join(dir, 'jev-build.log'), 'PHP Fatal error: the export failed\n');
-    const out = join(dir, 'attempts.json');
-    const run = spawnSync('node', [join(root, 'tools/ci/step-attempts.mjs'), '--steps', JSON.stringify(steps), '--logs', dir,
-        '--workflow', join(root, '.github/workflows/pages.yml'), '--job', 'build', out], { encoding: 'utf8', env: { PATH: process.env.PATH } });
-    assert.equal(run.status, 0, run.stderr);
-    const [attempt] = JSON.parse(readFileSync(out, 'utf8')).attempts;
-    assert.equal(attempt.title, 'Build and check the site');
-    assert.match(attempt.error, /tools\/build-static\.sh _site/);
 });
 
 // the deployed site as curl gets it: files under a fixture directory, by their path after the site's URL; a missing
@@ -182,6 +163,7 @@ function deployedSite(t, files) {
     const dir = scratch(t);
     const site = join(dir, 'site');
     for (const [path, body] of Object.entries(files)) {
+        if (undefined === body) continue;
         const file = join(site, path.endsWith('/') ? `${path}index.html` : path);
         mkdirSync(dirname(file), { recursive: true });
         writeFileSync(file, body);
@@ -209,13 +191,19 @@ function liveSite(overrides = {}) {
         'index.html': page(''),
         'r/button/': page('r/button/'),
         'install/': page('install/'),
-        'guide/': page('guide/'),
+        'docs/': page('docs/'),
+        'changelog/': page('changelog/'),
         'preview/button/default/light/': '<meta name="robots" content="noindex">',
         'sitemap.xml': `<urlset><url><loc>${url}/</loc></url><url><loc>${url}/r/button/</loc></url></urlset>`,
         'robots.txt': `User-agent: *\nAllow: /\nDisallow: /project/preview/\n\nSitemap: ${url}/sitemap.xml\n`,
         'llms.txt': `# Project\n\n- [button](${url}/r/button.md): a button\n`,
         'llms-full.txt': `# Project — Full Documentation\n\n- Website: ${url}/\n`,
-        'recipes.json': JSON.stringify({ name: 'Project', recipes: [{ name: 'button', url: `${url}/r/button/` }] }),
+        'recipes.json': JSON.stringify({
+            name: 'Project',
+            entryPoints: { home: `${url}/`, install: `${url}/install/`, docs: `${url}/docs/`, changelog: `${url}/changelog/`, llms: `${url}/llms.txt` },
+            guides: [{ slug: 'install' }, { slug: 'docs' }, { slug: 'changelog' }],
+            recipes: [{ name: 'button', url: `${url}/r/button/` }],
+        }),
         'r/button.md': '# Button\n\nA button.\n',
         ...overrides,
     };
@@ -238,7 +226,8 @@ test('the deploy checks the site where readers get it: the release it shows, its
     for (const [name, site, message] of [
         ['an older release still served', liveSite({ 'release.json': JSON.stringify({ version: '0.3.0', commit: sha('b') }) }), /release\.json is .*0\.3\.0.*not 0\.4\.0/],
         ['a page naming another host as canonical', liveSite({ 'r/button/': '<link rel="canonical" href="https://elsewhere.example/r/button/">' }), /\/r\/button\/ does not name https:\/\/example\.github\.io\/project\/r\/button\/ as its canonical URL/],
-        ['a guide missing', liveSite({ 'guide/': undefined }), /\/guide\/ does not answer/],
+        ['a guide missing', liveSite({ 'docs/': undefined }), /\/docs\/ does not answer/],
+        ['changelog missing', liveSite({ 'changelog/': undefined }), /\/changelog\/ does not answer/],
         ['a preview falling back to the site homepage', liveSite({ 'preview/button/default/light/': '<h1>UXor</h1>' }), /does not serve a runtime preview/],
         ['a sitemap under another base path', liveSite({ 'sitemap.xml': '<loc>https://example.github.io/r/button/</loc>' }), /sitemap\.xml does not list/],
         ['robots.txt naming another sitemap', liveSite({ 'robots.txt': 'Sitemap: https://example.github.io/sitemap.xml\n' }), /robots\.txt does not link/],

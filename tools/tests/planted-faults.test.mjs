@@ -1,4 +1,4 @@
-// The runner's public CLI, with a local demo and a stand-in for Playwright. No dependency downloads.
+// The runner's public CLI, with a local test host and a stand-in for Playwright. No dependency downloads.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
@@ -43,7 +43,7 @@ test('served confirmation gates Playwright, propagates failures, and preserves a
     mkdirSync(scratch);
     const clone = spawnSync('git', ['clone', '--quiet', '--shared', '--', root, repo], { encoding: 'utf8' });
     assert.equal(clone.status, 0, clone.stderr);
-    const occupied = join(repo, 'demo/templates/base.html.twig');
+    const occupied = join(repo, 'test-host/templates/base.html.twig');
     writeFileSync(occupied, 'in-progress work that must survive\n');
     const executable = (name, source) => {
         const path = join(bin, name);
@@ -69,7 +69,7 @@ set -eu
 mkdir -p node_modules/.bin
 cat >node_modules/.bin/playwright <<'PLAYWRIGHT'
 #!/bin/sh
-printf '%s\\n' "$DEMO_URL" "$@" > "$PLANT_TEST_ARGS"
+printf '%s\\n' "$TEST_HOST_URL" "$@" > "$PLANT_TEST_ARGS"
 if [ -n "$WAIT_FOR_SIGNAL" ]; then exec sleep 60; fi
 exit 19
 PLAYWRIGHT
@@ -79,7 +79,7 @@ chmod +x node_modules/.bin/playwright
     const options = {
         cwd: repo, encoding: 'utf8', timeout: 25000,
         env: { ...process.env, PATH: bin + ':' + process.env.PATH, TMPDIR: scratch,
-            PLANT_TEST_ARGS: log, DEMO_URL: 'https://occupied.invalid' },
+            PLANT_TEST_ARGS: log, TEST_HOST_URL: 'https://occupied.invalid' },
     };
     const args = [runner, 'lab-link-full-load', '--', 'tests/e2e/smoke.spec.ts', '--retries=0'];
     for (const stale of [true, false]) {

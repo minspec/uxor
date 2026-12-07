@@ -14,7 +14,7 @@ A provider sign-in link that starts the application's OAuth flow with a full bro
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=oauth-provider-button#recipes). To install `oauth-provider-button` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). With the Composer dev package, `vendor/bin/uxor component oauth-provider-button --format=json` reads the bundled recipe manifest offline. <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=oauth-provider-button#recipes). To install `oauth-provider-button` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 ## Usage
 
@@ -45,4 +45,8 @@ For providers other than Google, `label` replaces the full button text. For anot
 </div>
 ```
 
-The preview links are placeholders. The application's OAuth demo must exercise its real start route, callback and Symfony session against a mock of the external provider.
+The preview links are placeholders. An application's OAuth integration should exercise its real start route, callback and Symfony session against a mock of the external provider.
+
+## API Reference
+
+::: api-reference

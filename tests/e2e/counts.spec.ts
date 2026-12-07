@@ -6,7 +6,7 @@ import { trackCounts } from './counts';
 import { follow, turboOperation } from './transitions';
 
 /*
- * Tier 2 of docs/PLAN-test-tiers.md, the gates on what each key interaction costs: the requests it makes, by kind, the
+ * Tier 2 (docs/TESTING.md, *Basic performance*), the gates on what each key interaction costs: the requests it makes, by kind, the
  * Stimulus controllers it connects and disconnects (a controller connected twice shows there), the event listeners it
  * adds and removes (an open overlay's, none left once it closes), and the bytes of its responses under a budget. Each
  * test runs its steps once uncounted (warmUp), then counts them; the numbers are the same on every run of the same
@@ -17,7 +17,7 @@ import { follow, turboOperation } from './transitions';
  */
 
 // what an open dropdown or date picker (a popover) adds to the document and the window, and closing it removes: the
-// outside click, and repositioning on scroll and resize (dropdown_controller.js, popover_controller.js)
+// outside click, and repositioning on scroll and resize (uxor_dropdown_controller.js, uxor_popover_controller.js)
 const FLOATING_OPEN = { 'document click capture': 1, 'window resize': 1, 'window scroll capture': 1 };
 const FLOATING_CLOSED = { 'document click capture': -1, 'window resize': -1, 'window scroll capture': -1 };
 const NOTHING = { requests: {}, connected: {}, disconnected: {}, listeners: {}, maxBytes: 0 };
@@ -109,7 +109,7 @@ test('a Live action re-sorting rows makes one request and reconnects each row\'s
     await counts.warmUp(sortByStock('banana'), sortByStock('cherry'));
 
     // the rows move: Stimulus disconnects and connects the controllers of each moved element, the same instances
-    const resorted = { requests: { fetch: 1 }, connected: { dropdown: 4, tooltip: 4 }, disconnected: { dropdown: 4, tooltip: 4 }, listeners: {} };
+    const resorted = { requests: { fetch: 1 }, connected: { 'uxor-dropdown': 4, 'uxor-tooltip': 4 }, disconnected: { 'uxor-dropdown': 4, 'uxor-tooltip': 4 }, listeners: {} };
     await counts.expect('live-table sort', sortByStock('banana'), { ...resorted, maxBytes: 12_000 });
 });
 
@@ -135,8 +135,8 @@ test('date-picker: opening and picking a date make no request and leave no liste
 test('editor: typing makes no request, connects nothing and adds no listener', async ({ page }) => {
     const counts = await trackCounts(page);
     await page.goto('/lab/editor-turbo');
-    await expect(page.locator('[data-editor-target="preview"]')).toHaveCount(0); // every editor mounted
-    const field = page.locator('textarea[name="editor_demo[body]"]');
+    await expect(page.locator('[data-uxor-editor-target="preview"]')).toHaveCount(0); // every editor mounted
+    const field = page.locator('textarea[name="editor_fixture[body]"]');
     await page.getByRole('textbox', { name: 'Body' }).click();
     const type = (text: string) => async () => {
         await page.keyboard.type(text);

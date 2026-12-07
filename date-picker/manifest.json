@@ -7,7 +7,14 @@
         "templates/": "templates/"
     },
     "dependencies": {
-        "recipe": ["calendar", "popover"],
+        "recipe": [
+            "attributes",
+            "button",
+            "calendar",
+            "form-theme",
+            "input",
+            "popover"
+        ],
         "composer": [
             "twig/extra-bundle",
             "twig/html-extra:^3.24.0",

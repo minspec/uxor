@@ -11,21 +11,27 @@
 
     <div class="recipe-layout">
         <nav class="recipe-nav" aria-label="Recipes">
-            <div>
-                {% for group in recipe_categories %}
-                    <p class="group-title">{{ group.title }}</p>
-                    <ul>
-                        {% for item in group.recipes %}
-                            <li>
-                                {% if item.name == recipe.name %}
-                                    <a href="{{ path('app_recipe', {recipe: item.name}) }}" aria-current="page">{{ item.name }}</a>
-                                {% else %}
-                                    <a href="{{ path('app_recipe', {recipe: item.name}) }}">{{ item.name }}</a>
-                                {% endif %}
-                            </li>
-                        {% endfor %}
-                    </ul>
-                {% endfor %}
+            <button type="button" class="recipe-nav-toggle" aria-expanded="false" aria-controls="recipe-nav-panel">
+                <span>Browse recipes</span>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="recipe-nav-panel" id="recipe-nav-panel">
+                <div>
+                    {% for group in recipe_categories %}
+                        <p class="group-title">{{ group.title }}</p>
+                        <ul>
+                            {% for item in group.recipes %}
+                                <li>
+                                    {% if item.name == recipe.name %}
+                                        <a href="{{ path('app_recipe', {recipe: item.name}) }}" aria-current="page">{{ item.name }}</a>
+                                    {% else %}
+                                        <a href="{{ path('app_recipe', {recipe: item.name}) }}">{{ item.name }}</a>
+                                    {% endif %}
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% endfor %}
+                </div>
             </div>
         </nav>
 
@@ -51,7 +57,7 @@
             {%- if server_notice %}
                 <p class="notice" data-testid="server-only">
                     In this static copy, {{ server_notice }}.
-                    <a href="{{ repository }}/blob/{{ ref }}/CONTRIBUTING.md#setup">Run the previews locally</a> to try it.
+                    Install the recipe in your Symfony application to try the server interaction.
                 </p>
             {%- endif %}
 
@@ -60,8 +66,8 @@
                 <dl class="dependencies">
                     <dt>Copies</dt>
                     <dd>
-                        {% for source_path, destination in recipe.manifest.copyFiles %}
-                            <code>{{ source_path }}</code> → <code>{{ destination }}</code>{% if not loop.last %}<br>{% endif %}
+                        {% for file_source, destination in recipe.manifest.copyFiles %}
+                            <code>{{ file_source }}</code> → <code>{{ destination }}</code>{% if not loop.last %}<br>{% endif %}
                         {% else %}
                             nothing
                         {% endfor %}

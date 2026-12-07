@@ -16,7 +16,7 @@ final class DatesController extends AbstractController
             ->add('startsOn', DateType::class, [
                 'widget' => 'single_text',
                 'input' => 'datetime_immutable',
-                'block_prefix' => 'flowbite_date_picker',
+                'block_prefix' => 'uxor_date_picker',
                 'attr' => ['min' => '2026-01-01'],
             ])
             ->getForm();

@@ -18,7 +18,7 @@ Use these responsive card components to show data entries and information to you
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=card#recipes). To install `card` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). With the Composer dev package, `vendor/bin/uxor component card --format=json` reads the bundled recipe manifest offline. <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=card#recipes). To install `card` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 ## Usage
 
@@ -57,7 +57,7 @@ For this example, install the [button](../button/README.md) recipe and run `comp
     <twig:Card:Footer>
         <twig:Button as="a" href="#">
             Read more
-            <twig:ux:icon name="flowbite:arrow-right-outline" class="w-4 h-4 ms-1.5 -me-0.5" aria-hidden="true"/>
+            <twig:ux:icon name="lucide:arrow-right" class="w-4 h-4 ms-1.5 -me-0.5" aria-hidden="true"/>
         </twig:Button>
     </twig:Card:Footer>
 </twig:Card>
@@ -82,7 +82,7 @@ For this example, install the [badge](../badge/README.md) and [button](../button
 
     <twig:Card:Content>
         <twig:Badge border="bordered" class="mb-2">
-            <twig:ux:icon name="flowbite:fire-outline" class="w-3 h-3 me-1" aria-hidden="true"/>
+            <twig:ux:icon name="lucide:flame" class="w-3 h-3 me-1" aria-hidden="true"/>
             Trending
         </twig:Badge>
         <a href="#">
@@ -94,7 +94,7 @@ For this example, install the [badge](../badge/README.md) and [button](../button
     <twig:Card:Footer>
         <twig:Button variant="secondary" as="a" href="#">
             Read more
-            <twig:ux:icon name="flowbite:arrow-right-outline" class="w-4 h-4 ms-1.5 -me-0.5" aria-hidden="true"/>
+            <twig:ux:icon name="lucide:arrow-right" class="w-4 h-4 ms-1.5 -me-0.5" aria-hidden="true"/>
         </twig:Button>
     </twig:Card:Footer>
 </twig:Card>

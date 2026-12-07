@@ -96,7 +96,7 @@ test('repeated Turbo visits leave one tooltip per trigger and no document or win
             baseline = await listeners();
         }
     }
-    await expect(page.locator('[data-controller~="tooltip"]')).toHaveCount(6);
+    await expect(page.locator('[data-controller~="uxor-tooltip"]')).toHaveCount(6);
     await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveCount(6);
     expect(await listeners()).toEqual(baseline);
     await expectWorks(page, page.getByRole('button', { name: 'Delete' }), 'Delete the draft');
@@ -127,7 +127,7 @@ test('inside a Turbo Frame reloaded three times from a link with a tooltip, the 
         },
     });
     await expect(tooltip(page, 'Loads the frame again')).toBeHidden();
-    await expect(page.locator('[data-controller~="tooltip"]')).toHaveCount(6);
+    await expect(page.locator('[data-controller~="uxor-tooltip"]')).toHaveCount(6);
     await expectWorks(page, page.getByRole('button', { name: 'Framed' }), 'In a frame, load 3');
     await expectWorks(page, page.getByRole('link', { name: 'Reload the frame' }), 'Loads the frame again');
 });

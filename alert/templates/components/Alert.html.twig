@@ -6,8 +6,7 @@
     ## boolean Whether the alert can be dismissible.
     dismissible = false
 -%}
-{#- the attributes given, in any case: no `on…` handler, `srcset` or `ping`; `href` and `formaction` through the link policy, `src` through the image policy -#}
-{%- set attributes = attributes.without(...attributes.all|keys).defaults(attributes.all|filter((value, name) => not ((name ~ '')|trim("\x00..\x20", 'left')|lower matches '/^(?:on|(?:srcset|ping)$)/'))|map((value, name) => (name ~ '')|trim("\x00..\x20", 'left')|lower not in ['href', 'formaction', 'src'] or value is null or value is same as(false) or value is same as(true) ? value : ((value ~ '')|replace({"\t": '', "\n": '', "\r": ''})|trim("\x00..\x20", 'left') matches ((name ~ '')|trim("\x00..\x20", 'left')|lower == 'src' ? '/^(?:https?:|(?![a-z][a-z0-9+.-]*:))/i' : '/^(?:(?:https?|mailto|tel):|(?![a-z][a-z0-9+.-]*:))/i') ? value ~ '' : ((name ~ '')|trim("\x00..\x20", 'left')|lower == 'src' ? null : '#')))) -%}
+{%- set attributes = attributes|uxor_safe_attributes -%}
 {%- set style = html_cva(
     base: "flex gap-2 text-sm p-4 rounded-base border-transparent *:[svg:not([class*='size-'])]:size-4 [&_a]:hover:no-underline [&_a]:underline group/alert",
     variants: {
@@ -28,13 +27,12 @@
 
 <div
     role="alert"
-    {% if dismissible %}
-    data-controller="alert"
-    data-alert-target="alert"
-    {% endif %}
+    {% if dismissible %}data-uxor-alert-target="alert"{% endif %}
     {{ attributes.defaults({
         class: style.apply({variant: variant, border: border})|tailwind_classes,
-    }) }}
+    }|merge(dismissible ? {
+        'data-controller': 'uxor-alert',
+    } : {})) }}
 >
     {##- The alert icon, typically includes `twig:ux:icon`. -#}
     {%- block icon %}{% endblock -%}
@@ -43,9 +41,8 @@
         {%- block content %}{% endblock -%}
     </div>
     {% if dismissible %}
-        <button type="button" class="ms-auto -mx-1.5 -my-1.5 rounded focus:ring-2 focus:ring-[currentColor]/20 hover:bg-[currentColor]/10 inline-flex items-center justify-center h-8 w-8 shrink-0" data-action="click->alert#close" aria-label="Close">
-            <span class="sr-only">Close</span>
-            <twig:ux:icon name="flowbite:close-outline" class="size-4" />
+        <button type="button" class="ms-auto -mx-1.5 -my-1.5 rounded focus:ring-2 focus:ring-[currentColor]/20 hover:bg-[currentColor]/10 inline-flex items-center justify-center h-8 w-8 shrink-0" data-action="click->uxor-alert#close" aria-label="Close">
+            <twig:ux:icon name="lucide:x" class="size-4" aria-hidden="true" />
         </button>
     {% endif %}
 </div>

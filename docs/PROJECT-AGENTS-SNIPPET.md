@@ -4,7 +4,7 @@ This is a short starting point for a Symfony application using UXor recipes. Ada
 UXor guidance is part of the application's setup, and merge it with existing project-owned instructions.
 The application's workflow and permissions remain authoritative for work in that application.
 
-If the optional Composer helper already supplies [package-managed guidance](../packages/uxor/README.md), use its
+If the optional `xormania/uxor` Composer companion already supplies UXor Mate skills and references, use its
 integration rather than duplicating this block. Component details belong in the recipe READMEs; use
 [FOR-AGENTS.md](../FOR-AGENTS.md) and [application testing](APPLICATION-TESTING.md) as reference guides.
 
@@ -21,7 +21,7 @@ The helper package's version does not prove the origin of copied or customized r
   full commit SHA; record that revision and the test results. Keep an unknown existing recipe revision explicit.
 - Read the relevant recipe README and UXor's guide at the chosen revision when the task needs them.
   Prefer the installed components and their documented extension points before adding a parallel implementation.
-- Keep UXor behavior in Stimulus controllers; do not load Flowbite JavaScript or call initFlowbite().
+- Keep UXor interactive behavior in its `uxor-*` Stimulus controllers.
   Preserve Turbo and Live Component lifecycle behavior and use stable ids in re-rendered markup.
 - Use UXor's semantic color roles, including on-fill text roles, from `assets/styles/uxor.css`, and place project
   brand or token overrides (such as `--uxor-brand`) in a separate stylesheet imported after `uxor.css`.

@@ -2,8 +2,8 @@
 {%- set popover_trigger_attrs = {
     type: 'button',
     id: _popover_id ~ '-trigger',
-    'data-popover-target': 'trigger',
-    'data-action': 'click->popover#toggle',
+    'data-uxor-popover-target': 'trigger',
+    'data-action': 'click->uxor-popover#toggle',
     'aria-haspopup': 'dialog',
     'aria-expanded': inject('popover.open', false) ? 'true' : 'false',
     'aria-controls': _popover_id ~ '-content',

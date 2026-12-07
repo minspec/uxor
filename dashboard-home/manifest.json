@@ -2,12 +2,12 @@
     "$schema": "https://raw.githubusercontent.com/symfony/ux/f152d0ba5b403e8086e90ce8f09bcade1405e217/src/Toolkit/schema-kit-recipe-v1.json",
     "type": "block",
     "name": "DashboardHome",
-    "description": "A dashboard home: page header, key figures, two cards and a table of recent orders.",
     "copy-files": {
         "templates/": "templates/"
     },
     "dependencies": {
         "recipe": [
+            "attributes",
             "layouts",
             "page-header",
             "stat-card",

@@ -37,7 +37,7 @@ type Overlay = {
 const overlays: Overlay[] = [
     {
         recipe: 'dropdown',
-        controller: 'dropdown',
+        controller: 'uxor-dropdown',
         prefix: 'dropdown',
         main: { id: 'actions', name: 'Actions' },
         visitLink: (page, other) => page.getByRole('menuitem', { name: `Page ${other} from the menu` }),
@@ -47,7 +47,7 @@ const overlays: Overlay[] = [
     },
     {
         recipe: 'modal',
-        controller: 'flowbite-modal',
+        controller: 'uxor-modal',
         prefix: 'modal',
         main: { id: 'details', name: 'Details' },
         visitLink: (page, other) => page.getByRole('link', { name: `Page ${other} from the dialog` }),
@@ -57,7 +57,7 @@ const overlays: Overlay[] = [
     },
     {
         recipe: 'drawer',
-        controller: 'drawer',
+        controller: 'uxor-drawer',
         prefix: 'drawer',
         main: { id: 'details', name: 'Details' },
         visitLink: (page, other) => page.getByRole('link', { name: `Page ${other} from the dialog` }),

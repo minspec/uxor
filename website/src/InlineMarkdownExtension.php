@@ -6,7 +6,7 @@ use Twig\Extension\AbstractExtension;
 use Twig\TwigFilter;
 
 /**
- * A recipe's description is the first paragraph of its README, in Markdown: the gallery prints its code spans and
+ * A recipe's description is the first paragraph of its README, in Markdown: the website prints its code spans and
  * links rendered, not as source.
  */
 final class InlineMarkdownExtension extends AbstractExtension

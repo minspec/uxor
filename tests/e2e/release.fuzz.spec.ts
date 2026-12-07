@@ -2,7 +2,7 @@ import type { APIResponse, Page } from '@playwright/test';
 import { test, expect, controllersConnected, stimulusControllers } from './fixtures';
 
 /*
- * Release checks (docs/PLAN-test-tiers.md, tier 3), fuzzing: random requests against the data tables, seeded and under
+ * Release checks (tier 3), fuzzing: random requests against the data tables, seeded and under
  * a time budget. Each run prints its seed; `SEED=<seed>` replays it (FUZZ_BUDGET_MS sets the budget per target, 30 s by
  * default). A failure names the seed and the request, and becomes a tier 1 test once fixed.
  *
@@ -45,7 +45,7 @@ function generator(seed: number) {
 }
 type Random = ReturnType<typeof generator>;
 
-// what an injected value would add: an element or an attribute named fuzz (none exists in the demo)
+// what an injected value would add: an element or an attribute named fuzz (none exists in the test host)
 const MARKUP = [
     '<fuzz-x data-fuzz="1">',
     '"><fuzz-x data-fuzz="1">',
@@ -157,7 +157,7 @@ test.describe('release fuzz', () => {
     test('random values for the Live data table\'s writable props: no 5xx, nothing injected, no CSP violation', async ({ page }) => {
         // A value the server refuses (Live's 400 for a value it cannot set) is fine, a server error is not. The values go
         // from the test, not through the live controller in the page: it adds the page's bound fields to `updated`,
-        // and in the demo's dev environment shows a refused request's error page in a modal, whose inline styles the
+        // and in the test host's dev environment shows a refused request's error page in a modal, whose inline styles the
         // page's policy blocks.
         const random = generator(SEED + 1);
         const errors: string[] = [];
@@ -285,7 +285,7 @@ test.describe('release fuzz', () => {
                 }
             }
             if (0 === random.int(4)) {
-                data[random.pick(['extra', 'demo[extra]', '_method', 'demo'])] = value(random);
+                data[random.pick(['extra', 'fixture_form[extra]', '_method', 'fixture_form'])] = value(random);
             }
             posts++;
             const replay = `SEED=${SEED}, post ${posts}: ${form.action} ${JSON.stringify(data).slice(0, 300)}`;
@@ -311,7 +311,7 @@ test.describe('release fuzz', () => {
                 await open(path);
                 errors.length = 0;
                 // A body the controller cannot read (an array where it reads a string) is a 400, rendered by Symfony's
-                // error page, whose inline styles the demo's policy blocks in the dev environment: not the app's markup.
+                // error page, whose inline styles the test host's policy blocks in the dev environment: not the app's markup.
                 // The browser gets the status with an empty page instead; every other answer as the server sent it.
                 const action = new URL(form.action);
                 const submitted = (url: URL) => url.origin === action.origin && url.pathname === action.pathname;
@@ -371,17 +371,37 @@ test.describe('release fuzz', () => {
         page.on('request', (request) => void inFlight.add(request));
         page.on('requestfinished', (request) => void inFlight.delete(request));
         page.on('requestfailed', (request) => void inFlight.delete(request));
-        // nothing in flight, no visit or frame busy, then two frames: what the action started has landed
+        // nothing in flight, no visit or frame busy, every frame's `loaded` promise settled (Turbo 8 clears [busy]
+        // when response headers arrive, three animation frames before FrameRenderer finishes and releases its
+        // FetchRequest), then two frames, rechecked until quiet so a request started during those frames lands too
+        const quietInPage = () =>
+            !document.documentElement.hasAttribute('aria-busy') &&
+            !document.querySelector('turbo-frame[busy], turbo-frame[src]:not([complete]):not([loading="lazy"]), [data-controller~="live"][aria-busy="true"]');
         const settle = async () => {
-            for (let i = 0; i < 200 && inFlight.size; i++) {
-                await page.waitForTimeout(50);
+            for (let pass = 0; pass < 6; pass++) {
+                for (let i = 0; i < 200 && inFlight.size; i++) {
+                    await page.waitForTimeout(50);
+                }
+                await page.waitForFunction(quietInPage, null, { timeout: 5_000 }).catch(() => undefined);
+                await page
+                    .evaluate(() =>
+                        Promise.race([
+                            Promise.all(
+                                [...document.querySelectorAll('turbo-frame')].map((frame) =>
+                                    Promise.resolve((frame as HTMLElement & { loaded?: Promise<unknown> }).loaded).catch(() => undefined),
+                                ),
+                            ),
+                            new Promise((resolve) => setTimeout(resolve, 5_000)),
+                        ]),
+                    )
+                    .catch(() => undefined);
+                await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))).catch(() => undefined);
+                if (!inFlight.size && (await page.evaluate(quietInPage).catch(() => true))) {
+                    break;
+                }
             }
-            await page
-                .waitForFunction(() => !document.documentElement.hasAttribute('aria-busy') && !document.querySelector('turbo-frame[busy]'), null, { timeout: 5_000 })
-                .catch(() => undefined);
-            await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))).catch(() => undefined);
         };
-        // links that stay in the lab: a gallery page's preview frames would still be loading when the run leaves it
+        // links that stay in the lab: a website page's preview frames would still be loading when the run leaves it
         const CLICKABLE = 'main :is(a[href^="/lab/"], a[href^="?"], a[href="#"], button, [role="tab"], [role="menuitem"], [role="option"], [role="treeitem"], summary, input[type="checkbox"], input[type="radio"], label)';
         const KEYS = ['Escape', 'Tab', 'Shift+Tab', 'Enter', 'Space', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'a'];
 

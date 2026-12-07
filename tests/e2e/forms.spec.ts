@@ -88,10 +88,10 @@ test('a valid submit redirects with a success message', async ({ page }) => {
 
 test('label_attr and help_attr reach the row label and help', async ({ page }) => {
     await page.goto('/forms');
-    await expect(page.locator('label[for="demo_website"]')).toHaveAttribute('title', 'Your public site');
+    await expect(page.locator('label[for="fixture_form_website"]')).toHaveAttribute('title', 'Your public site');
     await expect(page.getByTestId('website-help')).toHaveText('Shown on your profile.');
-    await expect(page.getByTestId('website-help')).toHaveAttribute('id', 'demo_website_help');
-    await expect(page.getByTestId('terms-label')).toHaveAttribute('for', 'demo_terms');
+    await expect(page.getByTestId('website-help')).toHaveAttribute('id', 'fixture_form_website_help');
+    await expect(page.getByTestId('terms-label')).toHaveAttribute('for', 'fixture_form_terms');
     await expect(page.getByTestId('terms-label')).toHaveClass(/\bselect-none\b/);
 });
 
@@ -99,7 +99,7 @@ test('the date picker opt-in submits the pick; a date the server refuses comes b
     allowHttpError(/\/forms$/, 422);
     await page.goto('/forms');
     const field = page.getByRole('textbox', { name: 'Starts on' });
-    const hidden = page.locator('input[name="demo[startsOn]"]');
+    const hidden = page.locator('input[name="fixture_form[startsOn]"]');
     // empty, with a past minimum: the calendar opens on today's month, not the minimum's
     const now = new Date();
     const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-15`;
@@ -115,7 +115,7 @@ test('the date picker opt-in submits the pick; a date the server refuses comes b
     await expect(field).toHaveAttribute('aria-invalid', 'true');
     await expect(field).toHaveValue('2025-06-01');
     await expect(field).toHaveAccessibleDescription(/^The first day of your subscription\. This value should be greater than or equal to/);
-    await expect(page.locator('input[name="demo[startsOn]"]')).toHaveValue('');
+    await expect(page.locator('input[name="fixture_form[startsOn]"]')).toHaveValue('');
 });
 
 /** Fills every required field of /forms with a valid value. */
@@ -133,13 +133,13 @@ test('a DropzoneType renders through the dropzone recipe, labelled and described
     await page.goto('/forms');
     const photo = page.getByLabel('Photo', { exact: true });
     await expect(photo).toHaveAttribute('type', 'file');
-    await expect(photo).toHaveAttribute('name', 'demo[photo]');
+    await expect(photo).toHaveAttribute('name', 'fixture_form[photo]');
     await expect(photo).toHaveAccessibleDescription('PNG or JPG, up to 1 MB.');
-    await expect(page.locator('[data-controller~="dropzone-assist"]:has(#demo_photo)')).toContainText('Drop a photo or browse');
-    const attachments = page.locator('#demo_attachments');
-    await expect(attachments).toHaveAttribute('name', 'demo[attachments][]');
+    await expect(page.locator('[data-controller~="uxor-dropzone-assist"]:has(#fixture_form_photo)')).toContainText('Drop a photo or browse');
+    const attachments = page.locator('#fixture_form_attachments');
+    await expect(attachments).toHaveAttribute('name', 'fixture_form[attachments][]');
     await expect(attachments).toHaveAttribute('multiple', '');
-    await expect(page.locator('form[name="demo"]')).toHaveAttribute('enctype', 'multipart/form-data');
+    await expect(page.locator('form[name="fixture_form"]')).toHaveAttribute('enctype', 'multipart/form-data');
     await expect(page.locator('.dropzone-container')).toHaveCount(0);
 });
 
@@ -147,51 +147,51 @@ test('a file the server refuses comes back with its error on the file input', as
     allowHttpError(/\/forms$/, 422);
     await page.goto('/forms');
     await fillValid(page);
-    await page.locator('#demo_photo').setInputFiles(text('x.png'));
+    await page.locator('#fixture_form_photo').setInputFiles(text('x.png'));
     await page.getByRole('button', { name: 'Create account' }).click();
-    const photo = page.locator('#demo_photo');
+    const photo = page.locator('#fixture_form_photo');
     await expect(photo).toHaveAttribute('aria-invalid', 'true');
     await expect(photo).toHaveAccessibleDescription(/^PNG or JPG, up to 1 MB\. .*(valid image|mime type)/);
 
-    await page.locator('#demo_photo').setInputFiles(png('big.png', 1_500_000));
+    await page.locator('#fixture_form_photo').setInputFiles(png('big.png', 1_500_000));
     await page.getByLabel('Password').fill('correct horse battery');
     await page.getByRole('button', { name: 'Create account' }).click();
-    await expect(page.locator('#demo_photo')).toHaveAccessibleDescription(/too large/);
+    await expect(page.locator('#fixture_form_photo')).toHaveAccessibleDescription(/too large/);
 });
 
 test('valid files sent back by other errors are named in the box: choose them again', async ({ page, allowHttpError }) => {
     allowHttpError(/\/forms$/, 422);
     await page.goto('/forms');
-    await page.locator('#demo_photo').setInputFiles(png('tiny.png'));
-    await page.locator('#demo_attachments').setInputFiles([text('a.txt'), text('b.txt')]);
+    await page.locator('#fixture_form_photo').setInputFiles(png('tiny.png'));
+    await page.locator('#fixture_form_attachments').setInputFiles([text('a.txt'), text('b.txt')]);
     await page.getByRole('button', { name: 'Create account' }).click();
     await expect(page.getByRole('textbox', { name: 'Name' })).toHaveAttribute('aria-invalid', 'true');
-    const photo = page.locator('#demo_photo');
+    const photo = page.locator('#fixture_form_photo');
     await expect(photo).not.toHaveAttribute('aria-invalid');
     await expect(photo).toHaveAccessibleDescription('PNG or JPG, up to 1 MB. tiny.png was not kept: choose it again.');
-    await expect(page.locator('#demo_attachments')).toHaveAccessibleDescription(/2 files were not kept: choose them again\.$/);
+    await expect(page.locator('#fixture_form_attachments')).toHaveAccessibleDescription(/2 files were not kept: choose them again\.$/);
     expect(await photo.evaluate((input: HTMLInputElement) => input.files?.length)).toBe(0);
 });
 
 test('a valid submit with a photo and two attachments redirects with the success message', async ({ page }) => {
     await page.goto('/forms');
     await fillValid(page);
-    await page.locator('#demo_photo').setInputFiles(png('tiny.png'));
-    await page.locator('#demo_attachments').setInputFiles([text('a.txt'), text('b.txt')]);
+    await page.locator('#fixture_form_photo').setInputFiles(png('tiny.png'));
+    await page.locator('#fixture_form_attachments').setInputFiles([text('a.txt'), text('b.txt')]);
     await page.getByRole('button', { name: 'Create account' }).click();
     await expect(page.getByText('Account created.')).toBeVisible();
 });
 
 // A file over upload_max_filesize (2M) in a body under post_max_size (8M): PHP keeps the other fields and reports the
-// file's upload error, which the field shows. A body over post_max_size is not tested: FrankenPHP's worker (CI's demo)
+// file's upload error, which the field shows. A body over post_max_size is not tested: FrankenPHP's worker (CI's test host)
 // fails the request with a fatal error before Symfony runs (the dropzone README's Limits).
 test('a file over upload_max_filesize gives its field the size error', async ({ page, allowHttpError }) => {
     allowHttpError(/\/forms$/, 422);
     await page.goto('/forms');
     await fillValid(page);
-    await page.locator('#demo_attachments').setInputFiles([text('a.txt'), { name: 'big.txt', mimeType: 'text/plain', buffer: Buffer.alloc(3 * 1024 * 1024, 'a') }]);
+    await page.locator('#fixture_form_attachments').setInputFiles([text('a.txt'), { name: 'big.txt', mimeType: 'text/plain', buffer: Buffer.alloc(3 * 1024 * 1024, 'a') }]);
     await page.getByRole('button', { name: 'Create account' }).click();
-    const attachments = page.locator('#demo_attachments');
+    const attachments = page.locator('#fixture_form_attachments');
     await expect(attachments).toHaveAttribute('aria-invalid', 'true');
     await expect(attachments).toHaveAccessibleDescription(/too large/);
     await expect(page.getByText(/CSRF token/i)).toHaveCount(0);
