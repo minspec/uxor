@@ -1,7 +1,7 @@
 {% extends 'layouts/auth.html.twig' %}
 
 {% block head %}<link rel="icon" href="data:,">{% endblock %}
-{% block stylesheets %}{{ include('_toolkit_stylesheets.html.twig') }}{% endblock %}
+{% block stylesheets %}<link rel="stylesheet" href="{{ asset('styles/toolkit-fixtures.css') }}">{% endblock %}
 
 {% block title %}Sign in — Lab{% endblock %}
 {% block brand %}{{ include('lab/layouts/_brand.html.twig') }}{% endblock %}

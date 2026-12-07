@@ -280,7 +280,13 @@ else
                 for theme in light dark; do
                     url="/preview/$recipe/$id?theme=$theme"
                     code="$(curl -s -o "$body" -w '%{http_code}' --max-time 30 "$base$url" || true)"
-                    if [ "$code" != 200 ] || ! grep -qF "<title>$recipe / $id</title>" "$body" || ! grep -qF "data-bs-theme=\"$theme\"" "$body"; then
+                    theme_ok=0
+                    if [ "$theme" = dark ]; then
+                        grep -qF '<html lang="en" class="dark">' "$body" && theme_ok=1
+                    else
+                        grep -qF '<html lang="en">' "$body" && theme_ok=1
+                    fi
+                    if [ "$code" != 200 ] || ! grep -qF "<title>$recipe / $id</title>" "$body" || [ "$theme_ok" -ne 1 ]; then
                         failed+=("$url ($code)")
                     fi
                     previews=$((previews + 1))

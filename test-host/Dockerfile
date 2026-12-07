@@ -100,7 +100,7 @@ RUN <<-EOF
 	# the auto-scripts: cache:clear, assets:install, importmap:install (the browser packages)
 	composer run-script --no-dev post-install-cmd
 	# the stylesheet (the Tailwind standalone CLI, downloaded at the pinned version), then the compiled assets
-	php bin/console app:build-styles --minify
+	php bin/console tailwind:build --minify
 	php bin/console asset-map:compile
 	rm /app/tools/sync-test-host
 	chmod +x bin/console

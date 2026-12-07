@@ -16,7 +16,7 @@ final readonly class FixtureUser implements UserInterface
         public string $displayName,
     ) {
         if ('' === $identifier) {
-            throw new \InvalidArgumentException('A demonstration user needs a nonempty identifier.');
+            throw new \InvalidArgumentException('A fixture user needs a nonempty identifier.');
         }
         $this->identifier = $identifier;
     }

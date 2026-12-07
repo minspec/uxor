@@ -101,7 +101,7 @@ final class OAuthFixtureController extends AbstractController
 
         $form = $this->createFormBuilder(null, ['csrf_token_id' => 'oauth_fixture_consent'])
             ->add('scenario', ChoiceType::class, [
-                'label' => 'Demonstration account',
+                'label' => 'Fixture account',
                 'choices' => [
                     'Ada Example' => 'standard',
                     'Account without an email address' => 'missing-email',

@@ -893,7 +893,7 @@ bin/phpunit tests/Live                       # one folder
 bin/phpunit --filter testAPagePastTheEnd     # by name
 ```
 
-They render the recipes as the test host has them: run `tools/sync-test-host` first, and `bin/console app:build-styles` for the
+They render the recipes as the test host has them: run `tools/sync-test-host` first, and `bin/console tailwind:build` for the
 page tests (a page links the built CSS). PHPStan checks the tests with its PHPUnit and Symfony extensions
 (`tools/phpstan.neon`).
 

@@ -18,7 +18,7 @@
         </script>
         {% block stylesheets %}
         {% endblock %}
-        {{ include('_toolkit_stylesheets.html.twig') }}
+        <link rel="stylesheet" href="{{ asset('styles/toolkit-fixtures.css') }}">
 
         {% block javascripts %}
             {% block importmap %}{{ importmap('app', {nonce: csp_script_nonce ~ ''}) }}{% endblock %}

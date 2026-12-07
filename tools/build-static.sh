@@ -81,7 +81,7 @@ if [ "$scope" != website-only ]; then
             exit 1
         fi
         echo "Tailwind compiler: ${tailwind_version} (symfonycasts_tailwind binary_version)"
-        "$php" bin/console app:build-styles --minify
+        "$php" bin/console tailwind:build --minify
         "$php" bin/console asset-map:compile
         "$php" bin/console app:export-static "$work/runtime-export" --base-path="$base_path"
     )
