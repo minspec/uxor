@@ -91,7 +91,8 @@ unchecked. On top of escaping, the components check what shapes their markup:
   `Pagination:Link`, `Sidebar:Item`, `SideNav:Item`, `SectionNav:Item` and `NavMenu:Link` `href`, `LoginForm`
   `forgotPasswordHref` and `signupHref`, `ForgotPasswordForm` and `SignupForm` `loginHref`, and `NotFound` `homeHref`)
   keep a relative, `http(s)`, `mailto` or `tel` URL, read as browsers read it (in any case, after leading spaces and
-  control characters, with tabs and newlines inside). Any other scheme, `javascript:` and `data:` but also `sms:` or
+  control characters, with tabs and newlines inside); `OAuthProviderButton` `href` and `SocialLogin` `alternativeHref`
+  keep only a relative or `http(s)` URL. Any other scheme, `javascript:` and `data:` but also `sms:` or
   an app's `slack://`, silently renders `#`, and a sidebar, side nav or section nav item linking to `#` is never marked as the current page.
   The value is printed as text, even a `Markup` one (`|raw`).
 - **Image props.** `Avatar:Image` keeps a relative or `http(s)` `src`; another scheme renders no `src`, so the

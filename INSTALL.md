@@ -1,4 +1,4 @@
-# Set up the toolkit directly
+# Set up the toolkit
 
 Use this guide to set up Symfony UX Toolkit, assets and the theme in your application. For offline
 recipe search, Mate skills and component wiring checks alongside the kit, see
@@ -8,7 +8,7 @@ recipe search, Mate skills and component wiring checks alongside the kit, see
 
 The kit needs PHP 8.4 or later with the `zip` extension and Tailwind CSS v4.
 The standard setup uses AssetMapper and TailwindBundle's standalone binary. UXor tests the kit on Symfony 7.4
-LTS and 8.1. For `calendar` and `date-picker` in locales other than `en`, enable PHP's `intl` extension.
+LTS and 8.x. For `calendar` and `date-picker` in locales other than `en`, enable PHP's `intl` extension.
 
 For a new Symfony application, create a project (for example `composer create-project symfony/skeleton`),
 then run the *Symfony* steps below from its root. With Symfony Docker, run Composer and Symfony commands in
@@ -40,7 +40,7 @@ Keep `php bin/console tailwind:build --watch` running while you work.
    and base form-control styles. Use color roles through utilities such as `bg-brand`, `text-heading` and
    `border-default`. Then make `assets/styles/app.css` import Tailwind and `uxor.css`:
 
-```
+```bash
 php bin/console ux:install theme --kit=https://github.com/xormania/uxor:<version>
 ```
 
@@ -60,7 +60,7 @@ See [Choosing a revision](#choosing-a-revision) for a new installation, an updat
 2. Choose a recipe from [the toolkit catalog](https://github.com/xormania/uxor/blob/0.3.8/docs/RECIPES.md). After installing it, run
    the `composer require` and `importmap:require` commands that Toolkit prints for its dependencies.
 
-```
+```bash
 php bin/console ux:install <recipe> --kit=https://github.com/xormania/uxor:<version>
 ```
 
@@ -74,7 +74,7 @@ For an existing application, keep its chosen release unless the task includes an
 in every `--kit` argument; omitting it selects the repository's moving default branch.
 
 Establish an existing recipe's origin from the application's installation or update records. Copied files may
-have been customized, and the optional helper package's version does not prove their origin. If the revision is
+have been customized, and the optional companion package's version does not prove their origin. If the revision is
 unknown, report it as unknown; choosing a revision for new work does not establish the history of existing files.
 
 For explicitly authorized testing of unreleased UXor work, replace `<version>` with the full 40-character commit

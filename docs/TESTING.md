@@ -4,7 +4,7 @@ This contributor reference covers the website, the test host-based component tes
 Individual patterns below can be adapted to that application's runtime and tests; UXor's fixture paths, governance,
 CI jobs and release procedures do not become application requirements.
 
-_2026-10-08. The tests of this repository, written up so they can be reused in any Symfony app built with Turbo,
+_The tests of this repository, written up so they can be reused in any Symfony app built with Turbo,
 Stimulus and Live Components. Each pattern says what it catches, shows the core of it, and links the spec that uses
 it here. The snippets use Playwright Test; the PHP ones need only the app's autoloader._
 
@@ -718,9 +718,7 @@ reason; one that grew unexpectedly is a regression to find. A new key interactio
 its warm-up, then `counts.expect` for each step with the numbers read from a first run (`counts.measure(step)` returns
 them).
 
-The counts run in the `smoke` project (Chromium) with the rest of the suite. Nothing they read is Chromium's own: run
-locally in Firefox and WebKit (October 2026, three times each), every step that ran gave Chromium's numbers; WebKit's date
-picker stayed open after a pick, a behavior to look at before WebKit joins CI. The request kinds are the likeliest to
+The counts run in the `smoke` project (Chromium) with the rest of the suite. The request kinds are the likeliest to
 differ between browsers (Playwright reports each browser's own resource type).
 
 Here: [`tests/e2e/counts.ts`](../tests/e2e/counts.ts) (`trackCounts`), [`counts.spec.ts`](../tests/e2e/counts.spec.ts)
@@ -1362,37 +1360,10 @@ python3 tools/plant-fault.py calendar-silent-removal --confirm-only
 python3 tools/plant-fault.py calendar-silent-removal --ref HEAD -- tests/e2e/calendar.spec.ts --project=smoke --retries=0
 ```
 
-The last cleanup, the duplicated helpers of [`TEST-INVENTORY.md`](TEST-INVENTORY.md) moved into shared modules, in
-Chromium: the tests failing on each fault, the same before (the specs of `dev`) and after, title for title.
-
-| Fault | Helpers it proves | Failing, before and after |
-|---|---|---|
-| `calendar-select-nothing`: a day takes no pick | `day`, `dayCell`, `reloadFrames` | 51 of 260: calendar 6, date-picker 3, lab.calendar 4, lab.date-picker 6 (the frame reloaded three times among them), forms 1, lab.form-back 1, counts 1, lab.value-matrix 29 |
-| `calendar-change-twice`: a pick dispatches two change events | `countEvents` | 6 of 23: calendar 1, lab.calendar 3, lab.date-picker 2 |
-| `calendar-silent-removal`: the last date deselected dispatches no change | `countEvents` (calendar's listener moved from its root to `document`) | 1 of 11: calendar "in multiple mode, the inputs keep their attributes…" |
-| `dropzone-remove-name`: Remove loses the file's name | `png`, `text`, `previewUrl`, `sendStream` | 7 of 71: dropzone 2, lab.dropzone 5 (forms and csp stay green: they never name Remove); lab.value-matrix "a dropzone in a POST form" 10 of 10 |
-| `popover-escape-focus`: Escape leaves the focus | `previewUrl` | 1 of 6: popover |
-| `data-table-status-short`: the status counts a row less | `tableStatus`, `tableParams` | 8 of 18: lab.data-table-back 5, lab.data-table-frame 2, counts 1 |
-| `data-table-live-status-short`: the same in DataTableLive | `tableStatus`, `tableParams` | lab.data-table-live 5 of 5; lab.value-matrix "a Live data table page" 9 of 9 |
-| `data-table-live-selection`: a selected row too many | `selectionStatus` | lab.data-table-live 1 of 5; lab.value-matrix "a Live data table selection" 10 of 10 |
-| `data-table-page-link-next`: each page link goes one page further | `follow`, `tableStatus` | 20 of 29: lab.data-table-interrupt 17, lab.data-table-frame 2, counts 1 |
-| `dropdown-disconnect-leak`: a disconnected dropdown keeps its listeners | `reloadFrames`, `sendStream` (from code), the listener tracker's global view | 4 of 27: lab.overlays 3 (the frame reloaded three times, the Streams), counts 1; lab.value-matrix "a dropdown left open" 1 of 10 |
-| `dropdown-close-leak`: closing keeps the outside click listener | the listener tracker's two views (`trackCounts`, `trackGlobalListeners`) | 4 of 27: counts "dropdown: opening and closing…", lab.overlays 3 |
-| `modal-not-modal`: the modal opens with `show()` | `dialogState` | 3 of 13: lab.live-modal 1, lab.turbo-restore 2; lab.value-matrix "a modal left open" 10 of 10 |
-| `drawer-not-modal`: a modal drawer opens with `show()` | `dialogState` | 3 of 14: lab.live-drawer 1, lab.turbo-restore 2 |
-| `theme-after-first-paint`: the layouts set the theme on `DOMContentLoaded` | `recordDarkAtFirstBody` | 7 of 31: csp 1, theme-toggle 6 |
-| `lab-link-full-load`: the Main navigation's Lab link loads in full | `markDocument` | 14 of 36: smoke 7, theme-toggle 7 |
-| `sidebar-not-permanent`: the app layout's sidebar is replaced on each Turbo visit | the layout fixture's tests | 1 of 1: lab.side-nav 1 |
-| `toast-region-not-permanent`: the toast region is replaced on each Turbo visit | the layout fixture's tests | 1 of 1: lab.layouts 1 |
-| `importmap-not-reload-tracked`: the layouts track the importmap as `dynamic`, not `reload` | the layout fixture's tests | 1 of 1: lab.layouts 1 |
-
-The last three rows, and the theme row's count, prove the tests of the layout fixture (`/lab/layouts`), the kit's
-layouts as they ship. Removing the importmap's `data-turbo-track` instead of changing it fails nothing: UX Turbo's
-bundle sets the same `reload` on every importmap.
-
-Not proven by a fault yet: the `dropzone:change` counts of dropzone and lab.dropzone (`countEvents`: the event is UX
-Dropzone's, no kit edit doubles it), the files of forms and csp (`png`), the frame reloads and Streams of lab.chart,
-lab.editor, lab.markdown-editor, lab.popover and lab.tooltip, and release.timings (report only).
+[The fault catalog](../tools/planted-faults.json) covers calendar picking and change events, dropzone remove labels,
+popover Escape focus, Turbo Frame and Live data-table status/selection/pagination, dropdown listener teardown, modal and
+drawer top-layer state, first-paint theme setup, and layout permanence/tracking. Each entry's schema and marker are
+validated by `tools/tests/planted-faults.test.mjs`.
 
 ## Browsers
 
@@ -1422,9 +1393,7 @@ Each job starts the browser server itself (*Start the browser server*, the pinne
 once when port 3000 is taken or the server does not answer), and the Playwright step sets `PW_DIRECT_NETWORK=1`, so the
 browser reaches `https://localhost` itself. Without it (a local run, the default), `playwright.config.ts` has the
 browser's requests to the test host's loopback address go through the test's process (`exposeNetwork`), which works where
-the container cannot reach the host's loopback, as under Docker Desktop. Measured in CI against the same suite
-through the tunnel: the Chromium shards' summed test time fell from 1,719 to 1,037 s (run 43971587193), Firefox's by 16%,
-WebKit's within the runners' spread.
+the container cannot reach the host's loopback, as under Docker Desktop.
 
 **A temporary Firefox override.** A content-process crash in Playwright 1.65.1's Firefox build (r1572), fixed
 upstream in r1575, has the browser server run r1575 in r1572's place. `tools/ci/firefox-override.json` pins its
@@ -1466,11 +1435,8 @@ never gate on it. It never writes a baseline (`updateSnapshots: 'none'`).
 
 Locally against the Docker test host, run `TEST_HOST_URL=https://localhost npx playwright test --workers=2`, the worker count of
 a CI shard (*Worker budget*), with Xdebug off, which is how the test host starts (`compose.override.yaml`; CONTRIBUTING.md,
-*Setup*, for the ports and project name). With Xdebug's `develop` mode on, the test host aborted some requests ("Xdebug has
-detected a possible infinite loop, and aborted your script with a stack depth of '512' frames", in
-`docker compose logs php`, run from `test-host/`) and answered 500, and tests failed that pass without it. On one checkout,
-three full Chromium runs with it on gave 32, 35 and 30 failures, a different set each time, and a run with it off
-gave 1 failure in 1225 tests. CI sets `XDEBUG_MODE: 'off'` in the browser jobs, the monthly job and the release checks.
+*Setup*, for the ports and project name). With Xdebug's `develop` mode on, its 512-frame stack limit aborts deep Twig
+component renders with HTTP 500. CI pins `XDEBUG_MODE: 'off'` in the browser jobs, the monthly job and the release checks.
 To read the mode of a running test host, from `test-host/`:
 
 ```bash
@@ -1501,15 +1467,11 @@ What differs between the engines, met so far, and how the kit and the suite stay
   document replaces the old one (`FETCH_CANCELLED_BY_UNLOAD`); a navigation that fails or leaves the document in place
   (a 204) ends that window. Anywhere else they fail the test: `smoke.spec.ts` ("the page guard") plants them during a
   full load, outside one and after a 204, in every engine.
-- **A same-document navigation of a frame, under request interception:** Firefox cancels the frame's subresources still
-  loading (`NS_BINDING_ABORTED`) and requests them again, which load. The website's preview frames did it as they
-  started (Turbo's `history.replaceState`): while the test host served the website, its 320px tests of `/r/social-login` and
-  `/r/oauth-provider-button` failed on the cancelled first attempts of the Google logos (17 of 40 runs locally). Those
-  pages are now the static website's, whose browser tests (`website/tests/browser/website.spec.ts`) put a stand-in in
-  each preview frame; `smoke.spec.ts` ("the page guard › a cancelled local subresource") plants the case. It
-  happens only because the guard's route turns on interception for every request, in Firefox: without it, nothing is
-  cancelled. `guardPage()` excuses such a cancelled image only once the same URL, from the same frame and document, was
-  requested again after it and received (*Every test: fail on what the user would not see*).
+- **A same-document navigation of a frame, under request interception:** Firefox cancels a frame's in-flight subresources
+  (`NS_BINDING_ABORTED`) and requests them again when the frame runs `history.replaceState` while request interception is
+  active. `guardPage()` excuses such a cancelled image only once the same URL, from the same frame and document, was
+  requested again after it and received (*Every test: fail on what the user would not see*); `smoke.spec.ts` ("the page
+  guard › a cancelled local subresource") covers the case.
 - **A full load while Turbo's prefetch runs:** Firefox cancels the request (`NS_BINDING_ABORTED`) and rejects the
   fetch with a TypeError, *NetworkError when attempting to fetch resource.*, not an AbortError. Turbo 8.0.23 starts
   its prefetch from a timer with no catch (`PrefetchCache.putLater`) and rethrows all but an AbortError, so the page
@@ -1645,11 +1607,9 @@ starts once buildx is set up and runs in the background while the test host buil
 **Catches:** one shard holding the slow tests (the axe scans, the value matrix, the heavy recipes) and setting CI's
 critical path while the others idle, and a split that drops or repeats a test.
 
-Playwright's `--shard=N/M` splits by test count. On the last count-split run on dev
-([38103383677](https://github.com/xormania/uxor/actions/runs/38103383677)) Chromium's four shards summed 971, 746,
-699 and 626 s of test time (wall 498, 384, 366, 324 s), so the first ran almost three minutes longer than the last.
-CI now splits by time instead, with [`tools/ci/shard-plan.mjs`](../tools/ci/shard-plan.mjs) in each browser job's
-*Plan the shard's tests* step:
+Playwright's `--shard=N/M` splits by test count, which leaves slow specs (axe scans, the value matrix, heavy recipes)
+clustered on one shard. CI splits by recorded duration instead, with
+[`tools/ci/shard-plan.mjs`](../tools/ci/shard-plan.mjs) in each browser job's *Plan the shard's tests* step:
 
 1. Playwright lists the job's tests (`--list --reporter=json`, the same projects as the run), so the plan follows
    `playwright.config.ts`: the screenshot and `a11y.spec.ts` tests in Chromium only, the release checks nowhere (their
@@ -1674,25 +1634,8 @@ CI now splits by time instead, with [`tools/ci/shard-plan.mjs`](../tools/ci/shar
    balances and asks for a refresh (a notice on the run).
 
 The job's summary says how the shard was split and every shard's recorded test time; the plan, with every shard's
-tests, is `shard-plan.json` in the shard's results. The recorded time is summed over the shard's tests, so with two
-workers its wall time is about half of it (0.52 in that run, in every shard).
-
-Measured on that run's tests, with the timings taken from the run before it on dev
-([38102452994](https://github.com/xormania/uxor/actions/runs/38102452994), three Chromium shards then) and priced
-with the later run's own times (summed test time per shard; the wall time estimated at that run's ratio):
-
-| Browser | `--shard` (measured) | By time (same tests) | Slowest shard's wall |
-|---|---|---|---|
-| Chromium, 4 shards | 971, 746, 699, 626 s | 760, 756, 760, 766 s | 498 s → about 396 s |
-| Firefox, 3 shards | 659, 781, 664 s | 691, 721, 692 s | 402 s → about 374 s |
-| WebKit, 3 shards | 740, 686, 659 s | 689, 695, 701 s | 384 s → about 363 s |
-
-What is left is the runners: the same tests took from 0.78 to 1.16 times as long from one run's shard to the next's
-(the shard's machine, not its tests), which no split decided before the run can even out. A test's time is never a
-verdict, and a slower run only makes the split less even, never incomplete. The first run with every test timed
-([38108411984](https://github.com/xormania/uxor/actions/runs/38108411984)) had Chromium's walls at 387, 392, 394 and
-416 s (497, 385, 364 and 326 s before), WebKit's at 364, 257 and 364 s (383, 356, 344 s) and Firefox's at 403, 300 and
-375 s (342, 404, 347 s): its fast runners finished early, its slowest shard as slow as before.
+tests, is `shard-plan.json` in the shard's results. Because each shard runs two workers, wall time is roughly half the
+summed recorded test time, subject to runner speed variance.
 
 **Refreshing the timings.** Each browser shard plans directly from the committed `tests/shard-timings.json`.
 Refresh it from a green run's shard artifacts whenever test durations drift:
@@ -1702,35 +1645,15 @@ gh run download <run> --pattern 'playwright-results-*' --dir /tmp/shards
 node tools/ci/shard-plan.mjs timings --shards /tmp/shards --previous tests/shard-timings.json --out tests/shard-timings.json
 ```
 
-A change to the timings runs the browser job, so its pull request shows the new balance. The first file was read from
-run 38103383677's job logs (Playwright's list reporter, to 100 ms, the tags it appends to a title removed), since that
-run's artifacts were not reachable from where it was written. The tool's cases: `node --test tools/tests/*.test.mjs`.
+A change to the timings runs the browser job, so its pull request shows the new balance. The tool's cases live in
+`tools/tests/shard-plan.test.mjs`.
 
 ### Worker budget
 
-Each CI shard runs two Playwright workers: `--workers=2` in `ci.yml` (*Playwright* step). Before that was set, CI
-ran Playwright's default, half the machine's CPUs (`'50%'` of `os.cpus().length`, `@playwright/test` 1.58.2's
-`resolveWorkers`), which is 2 on GitHub's 4-vCPU `ubuntu-24.04` runners and matches the two workers the sampled CI
-runs reported. Stating it keeps the budget from changing with the runner, and makes a change to it a reviewed one.
-
-The local study behind it (October 2026, when Chromium ran three shards): shard 2/3 (392 smoke tests: the `lab.*` specs, CSP, theme, data table),
-`--retries=0`, runs interleaved (1, 2, 3, 2, 3, 1, ...), on a 4-CPU machine where the test host (PHP's built-in server
-with 4 workers, `PHP_CLI_SERVER_WORKERS=4`) and the browser also run:
-
-| Workers | Runs | Wall time, s (median, all runs) | Summed test time, s (median) | Mean per test, s | Failed |
-|---:|---:|---|---:|---:|---|
-| 1 | 4 | 765 (716, 753, 777, 778) | 753 | 1.92 | 0 in every run |
-| 2 | 3 | 509 (478, 509, 514) | 989 | 2.52 | 0 in every run |
-| 3 | 3 | 446 (440, 446, 454) | 1286 | 3.28 | 0 in every run |
-
-Two workers take a third off one worker's wall time; a third worker takes 12% more off, while each test runs 30%
-slower than with two, which leaves less margin to every timing-sensitive test, on a runner that also hosts the test host
-and the browser. No run failed, so the study shows no flake rate to tell them apart (with `--retries=0`, a flaky test
-fails its run). Two, the default CI already ran, is kept.
-
-These are local timings, not CI's: the test host runs in FrankenPHP there, the runner's CPUs differ, and the a11y (shard 1)
-and screenshot (shard 3) shards were not measured. Three workers in CI is untested; the shards' `durations.json`
-(*Reading CI results*) is where a later change would be measured, against the same run with two.
+Each CI shard runs two Playwright workers (`--workers=2` in `ci.yml`'s *Playwright* step), matching half the CPUs on
+GitHub's 4-vCPU `ubuntu-24.04` runners while leaving headroom for the containerized test host and browser running on the
+same machine. Stating `--workers=2` explicitly keeps the budget from drifting when runner sizes change; evaluate any
+change using shard `durations.json` (*Reading CI results*).
 
 ## Monthly job
 
@@ -1880,10 +1803,7 @@ test failed.
 **Deployment of a repair:** the daily run uses `dev`'s copy of the workflow, so a fix to it takes effect once merged
 into `dev`. Only the *Start on dev* job comes from `main`: a change to it reaches the schedule through the normal
 release. Verify a fresh daily run against a recorded `dev` SHA actually executes all required projects/specs and PHP
-properties. This change does not merge or dispatch a workflow automatically. The
-[issue 134](https://github.com/xormania/uxor/issues/134) proof and coverage bundle, [kept in the history at release 0.3.2](https://github.com/xormania/uxor/tree/8bea08b6e8d42a27df79b2cbbb41e9fb23729abb/docs/ci/issue-134),
-includes replay instructions (run from a checkout of that release), red/green receipts, coverage overlap, CI timing
-observations and the remaining acceptance matrix.
+properties.
 
 | Group | Where | What it checks |
 |---|---|---|
@@ -1901,10 +1821,9 @@ and example sizes. The monthly job's coverage run, like CI, has no release proje
 
 **Report only, for now.** The timings never fail a run: each timed step's metrics are printed against
 [`tests/perf/baseline.json`](../tests/perf/baseline.json) in the job summary
-([`tools/ci/release-timings.mjs`](../tools/ci/release-timings.mjs)), until the owner sets a tolerance per metric (the
-plan's step 8). A behavior assertion, a leak counter over its tolerance, a fuzzing or property failure fails the run
-as any test does. `main`'s ruleset requires the *Release checks* check on the release pull request from 0.2.0 (decision 4
-of the plan): every failure above blocks the release; the timings do not until step 8. A recorded baseline comes only
+([`tools/ci/release-timings.mjs`](../tools/ci/release-timings.mjs)) until per-metric tolerances are configured. A
+behavior assertion, a leak counter over its tolerance, or a fuzzing or property failure fails the run as any test does.
+`main`'s ruleset requires *Release checks* on every release pull request. A recorded baseline comes only
 from a run whose tests, properties and evidence all passed, and `--record` refuses a partial run (a step with fewer
 than 5 runs, or a step of the baseline not timed, whatever harness recorded it) and writes nothing.
 
@@ -1921,14 +1840,9 @@ heading", from `MarkupPropertyTest`).
 **The long session in this test host.** The test host runs Symfony's dev environment, where Stimulus logs every connect with its
 element; with the console recorded, as Playwright records it, each logged element keeps its detached page alive. The
 spec turns Stimulus' debug log off and discards the console's messages before each reading, so it measures what the
-page keeps. `Memory.prepareForLeakDetection` crashed Playwright 1.58.2's Chromium 145.0.7632.6 renderer, and its
-optional capability probe could consume most of the session's time budget, so that exact build uses the existing
-`Memory.simulatePressureNotification` fallback directly, before the same forced collections and counter assertions.
-Other builds still probe the detector in a separate context and use the fallback when it fails. The pinned Chromium
-159.0.8154.6 (Playwright 1.65.1) answers the probe with the same "Failed to run leak detection" and a crashed renderer,
-but within a second, so it is probed and then uses the fallback. The annotation reports
-the selected mode. Unit cases in `tools/tests/leak-detector.test.mjs` cover selection; the unchanged long-session test
-checks the actual retained DOM and heap.
+page keeps. Before running, the spec probes `Memory.prepareForLeakDetection` in a separate browser context and falls
+back to `Memory.simulatePressureNotification` (followed by forced collections and counter assertions) when the browser
+build rejects or crashes the probe, recording the selected mode in its annotation (`tools/tests/leak-detector.test.mjs`).
 
 **Locally**, with the test host up (`TEST_HOST_URL=https://localhost` for the Docker test host):
 
@@ -1948,14 +1862,11 @@ the run's timings as a `baseline.json` (per step and metric, INP included, the m
 the commit, the date and the timing harness). It replaces `tests/perf/baseline.json` through a pull request that shows the
 old and new numbers (the report of that run, which compares them). A baseline of another timing harness (`HARNESS` in
 `tools/ci/release-timings.mjs`, raised whenever a metric starts measuring something else) is not compared with: the
-report says to record it again. The first file was recorded locally on `dev` (`3bd5b88`, 2026-10-10, the Docker test host on a
-development machine, one worker) with harness 1, whose duration ended before the frame that presents the update; harness
-2 counts that frame, so the report waits for CI's first `record` run, whose machine also sets the numbers the
-tolerances will be read against.
+report says to record it again.
 
 ## Mocked provider authentication
 
-**Catches:** a sign-in demonstration that bypasses the installed callback or only renders a public dashboard, a
+**Catches:** a sign-in fixture that bypasses the installed callback or only renders a public dashboard, a
 provider handoff accidentally fetched by Turbo, a lost protected-page destination, or an expired session trapped
 inside a Frame.
 

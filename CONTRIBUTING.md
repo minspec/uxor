@@ -33,7 +33,7 @@ that install UXor: those applications keep their own instructions, ownership, re
 |---|---|---|
 | Toolkit contribution | Root `manifest.json` and top-level recipe directories | This guide and [root agent guidance](AGENTS.md); edit recipe sources here |
 | Project documentation website | `website/` | Builds release guides, recipe pages, portable Markdown and discovery files from the kit sources. See [Docs](#docs). |
-| Toolkit test host | `test-host/` | [Local Docker setup](#setup) and [demo guidance](test-host/AGENTS.md). Pages uses its exported recipe previews at `/preview/`. The host also runs the local lab, layout and form fixtures. The public demo app is a separate project, linked from the kit's site. |
+| Toolkit test host | `test-host/` | [Local Docker setup](#setup) and [test-host guidance](test-host/AGENTS.md). Pages uses its exported recipe previews at `/preview/`. The host also runs the local lab, layout, OAuth and form fixtures. The public demo app is a separate project, linked from the kit's site. |
 | Application using UXor | The application's own root | [FOR-AGENTS.md](FOR-AGENTS.md) for kit use; the application owner's governance and runtime |
 
 The test host is a test host for this repository, not a template for consuming applications. Diagnose it through the
@@ -76,7 +76,7 @@ local, ignored settings rather than tracked project guidance. The ignore rules c
 | `tools/check-kit-archive.mjs` | no | fail-closed allowlist check for `git archive HEAD`: permits only the shipped root files plus each recipe's `manifest.json`, `README.md`, and declared `copy-files` sources (excluding `<recipe>/tests/`), rejecting unexpected files, directories, symlinks, hardlinks, non-regular entries and path traversal (*Checks*) |
 | `tools/security-policy.mjs`, `tools/security-sinks.json` | no | the repository trust gate: immutable Actions, read-only workflow defaults, reviewed executable rendering sinks, no tracked generated output, current release support and protected agent instructions ([`docs/AGENT-ASSURANCE.md`](docs/AGENT-ASSURANCE.md)) |
 | `tools/phpstan.neon` | no | PHPStan's level and extensions (Symfony, PHPUnit) for the recipes' PHP and the test host's tables and tests |
-| `mago.toml` | no | optional local Mago configuration for recipe and test-host PHP |
+| `mago.toml` | no | optional local Mago configuration for recipe and test-host PHP (used with `xormania/php-xor`) |
 | `tools/tests/` | no | the cases of `tools/ci-changes.sh`, `tools/ci/plan-lanes.mjs`, `tools/ci/playwright-summary.mjs`, `tools/ci/shard-plan.mjs`, `tools/ci/background.mjs`, `tools/ci/wait-for-job.mjs`, `tools/ci/release-timings.mjs`, `tools/ci/release-evidence.mjs`, `tools/prepare-tests.mjs`, `tools/icon-lint.mjs`, `tools/readme-versions.mjs`, `tools/readme-pairing.mjs`, `tools/recipe-imports.mjs` and `tools/js-duplication.mjs` (both also on the kit itself), `tools/security-policy.mjs`, `tools/check-github-mentions.mjs` and `tools/release-plan.sh`; `release.yml`'s check and release jobs, with `gh`, `git push` and the install check stubbed; that every workflow reads only build caches some build writes; `sync-test-host` parity with `ux:install`; install of the kit on a fresh Symfony skeleton (exported kit, Symfony 7.4) and in a fresh Symfony Docker project (GitHub's archive, Symfony 8.1) |
 | `tests/e2e/`, `playwright.config.ts`, `<recipe>/tests/` | no | Playwright tests against the test host; screenshot baselines |
 | `tests/perf/baseline.json` | no | the release checks' timing baseline: per step and metric, the median and spread, with the commit and date ([`docs/TESTING.md`](docs/TESTING.md), *Release checks*) |
@@ -128,25 +128,19 @@ uses it for this Dockerfile alone). To build it by hand, run `docker compose bui
 relative `context` against its own working directory, not the file's, so CI's bake steps run from the root with
 `--set '*.context=.'`.
 
-The production image is the test host built to run on its own (target `frankenphp_prod`): the kit beside the app in the
-image as on disk (`/app`, the app in `/app/test-host`), its recipes copied and its CSS and assets compiled at build time.
-GitHub Pages publishes only the static outputs described under [Releases](#releases). The dynamic app requires a production opt-in ([`docs/TEST-HOST-SECURITY.md`](docs/TEST-HOST-SECURITY.md)).
-Build and check it with
+The production image (`frankenphp_prod`) bundles the kit, synced recipes, and compiled assets into one container. Build
+and verify it from a clean clone with
 `docker buildx build --platform linux/amd64 --target frankenphp_prod --load -t uxor-test-host-prod -f test-host/Dockerfile .`
-then `tools/tests/prod-image.sh uxor-test-host-prod`. The image copies whole directories of the checkout, so a local-only
-file inside them (a `test-host/config/packages/local.yaml`, a file a global gitignore hides) would be included: build it from
-a clean clone, or run the harness's context check first (`tools/tests/prod-image.sh no-such-image`, which checks the
-context without building). To run it yourself, pass `UXOR_TEST_HOST_ALLOW_PRODUCTION=1`, a random
-`APP_SECRET` of at least 32 characters and the Mercure keys `compose.yaml` sets (`docker run -e …`). CI builds and runs
-it when the test host's files it holds or its build inputs change (*Production image*), and the release checks on every
-release.
+and `tools/tests/prod-image.sh uxor-test-host-prod` (run `tools/tests/prod-image.sh no-such-image` to check build
+context cleanliness without building). Production boot fails closed unless `UXOR_TEST_HOST_ALLOW_PRODUCTION=1` and a
+unique 32+ character `APP_SECRET` are set; see [`docs/TEST-HOST-SECURITY.md`](docs/TEST-HOST-SECURITY.md).
 
 Without Docker, with PHP 8.4 or later and Composer: run `tools/sync-test-host`, then
 `(cd test-host && composer install && php bin/console tailwind:build && php bin/console asset-map:compile)`, and serve
 the test host with `php -S 127.0.0.1:8000 -t test-host/public tools/test-host-router.php`. The router forwards application
 and AssetMapper routes to Symfony and serves public files directly. Recompile when using compiled assets.
 
-For the repository's Node-based checks and Playwright runner, use Node.js (CI uses 22) and install the tooling
+For the repository's Node-based checks and Playwright runner, use Node.js (CI uses 26) and install the tooling
 from the checkout root:
 
 ```bash
@@ -167,15 +161,9 @@ ships [Symfony AI Mate](https://symfony.com/doc/current/ai/components/mate.html)
 native setup ([`docs/TESTING.md`](docs/TESTING.md), *Counts from the profiler*). Coding agents read
 `test-host/AGENTS.md`; Mate maintains the marked block, while repository guidance lives outside it.
 
-The test host trusts the repository it serves. It compiles every `{"preview":true}` README example as a Twig template and
-runs it with the app's services, and shows the result in its own origin, where the previews' frames share the
-pages' cookies and storage. README examples are code: review them as such, and never run the test host on a kit, a
-branch or a pull request you do not trust. Sandboxing the preview frames does not help: it stops their Stimulus
-controllers. Previewing untrusted code would need a separate origin and container.
-
-The public website is the static export. The dynamic application refuses to boot in production unless its operator
-explicitly opts in and supplies a non-default secret; that is an accident guard, not permission to expose its lab and
-trusted-code preview routes. See [`docs/TEST-HOST-SECURITY.md`](docs/TEST-HOST-SECURITY.md).
+The test host trusts the repository it serves: it compiles every `{"preview":true}` README example as Twig and exposes
+development lab routes, so run it only on trusted checkouts. The public website is the static export; see
+[`docs/TEST-HOST-SECURITY.md`](docs/TEST-HOST-SECURITY.md) for the trust boundary and route inventory.
 
 ### Publishing consumer guides
 
@@ -216,12 +204,10 @@ comparison base on feature and `dev` runs, so a change cannot alter its own lane
 know runs. A path with no classification counts as kit input until the classifier and its tests say otherwise. A
 deletion counts as a change to its path, and a rename as a change to both paths.
 
-*Tool tests*, *Contrast* and *Workflows* below are checks, run as the steps of one job, *Quick checks*: Tool tests on
-every run, the other two when selected. *Toolkit browser verification* runs the Toolkit's Chromium shards fresh
-whenever selected. Firefox and WebKit run on `dev`'s daily run, on `main`, on `release/*`, in a manual run with
-*engines*, and directly inside *Release checks* on every pull request targeting `main`, a trial set by `ENGINES_ON` in
-`ci.yml` (`docs/TESTING.md`, *Browsers*). This staging is deliberate: a feature pull request runs the lanes its paths
-select, and the other engines, the daily jobs and the release checks follow on `dev`, on `main` and on every release.
+*Tool tests*, *Contrast* and *Workflows* run as steps of *Quick checks* (Tool tests on every run, the other two when
+selected). *Toolkit browser verification* runs Chromium shards fresh whenever selected. Firefox and WebKit run on
+`dev`'s daily run, on `main`, on `release/*`, on manual `engines_only` dispatches, and inside *Release checks* on every
+pull request targeting `main` (`ENGINES_ON` in `ci.yml`; see [`docs/TESTING.md`](docs/TESTING.md#browsers)).
 
 To see which jobs a path selects, run the classifier from the repository root:
 
@@ -278,17 +264,11 @@ KIT_REF=<pushed commit SHA or tag> tools/tests/docker-install.sh   # the same in
 KIT_REF=<pushed commit SHA or tag> tools/tests/docker-install.sh --smoke   # Docker CI: representative installed pages, assets and a Live action over HTTPS
 npx playwright test                                 # every browser test, in Chromium, Firefox and WebKit: see below
 npx playwright test --project=smoke --project=examples   # Toolkit on Chromium, including screenshots and the layout fixture
-RELEASE_CHECKS=1 npx playwright test --project=release --project=release-dark --project=release-harsh --workers=1   # the three release browser projects (docs/TESTING.md also lists PHP properties and the production image)
-node --test 'tools/monthly/*.test.mjs'              # the cases of the monthly job's report tools (tools/monthly/)
-php tools/monthly/php-scope.php coverage/php        # the monthly job's PHP scope: coverage/php/phpunit.xml and infection.json5 (the recipes' src/)
-(cd test-host && bin/phpunit -c ../coverage/php/phpunit.xml --coverage-clover ../coverage/php/clover.xml) && node tools/monthly/php-coverage.mjs --out coverage/php coverage/php/clover.xml   # PHP coverage per recipe class (needs PCOV, or Xdebug with XDEBUG_MODE=coverage)
-(cd test-host && php infection.phar -c ../coverage/php/infection.json5) && node tools/monthly/infection.mjs --out coverage/php coverage/php/infection/infection.json   # Infection's MSI and surviving mutants (the PHAR CI pins in monthly.yml)
-JS_COVERAGE=$PWD/coverage/js/raw npx playwright test --project=smoke --project=examples && node tools/monthly/js-coverage.mjs --out coverage/js coverage/js/raw   # the controllers' JS coverage and the methods no test runs (Chromium)
-PW_TIMINGS=1 PLAYWRIGHT_JSON_OUTPUT_NAME=coverage/timings.json npx playwright test tests/e2e/counts.spec.ts --project=smoke --repeat-each=5 --workers=1 --reporter=json && node tools/monthly/timings.mjs --out coverage/timings coverage/timings.json   # the interaction timings, report only (Chromium)
-PW_SCREENSHOTS=all PLAYWRIGHT_JSON_OUTPUT_NAME=coverage/screens.json npx playwright test --project=smoke-firefox --project=examples-firefox --retries=0 --reporter=json; node tools/monthly/screenshots.mjs --browser firefox --shard 1/1 --out coverage/screens coverage/screens.json   # Firefox's screenshots against the Chromium baselines (fails on any difference; the report reads it)
-node tools/monthly/trends.mjs --out coverage/trends --php coverage/php/php-coverage.json --infection coverage/php/infection-summary.json --js coverage/js/js-coverage.json --timings coverage/timings/timings.json   # the numbers in one monthly.json, against --previous <monthly.json>
 actionlint                                          # every workflow, with ShellCheck on its run steps (CI pins actionlint 1.7.12 and ShellCheck 0.11.0)
 ```
+
+For the release-check browser projects and monthly coverage, mutation, timing, and cross-browser screenshot commands,
+see [`docs/TESTING.md`](docs/TESTING.md) (*Release checks* and *Monthly job*).
 
 Run `tools/sync-test-host` and `bin/console tailwind:build` first so the PHP tests render the current recipes and CSS.
 Use `CREATE_SNAPSHOTS=true bin/phpunit` to create intentionally added snapshots. A change in a component's markup changes its snapshot in
@@ -303,21 +283,11 @@ scans of `a11y.spec.ts`. See [Browsers](docs/TESTING.md#browsers) for the cross-
 A project can leave a spec's tagged cases out, so before reading a red or a green, list what runs:
 `npx playwright test --list <spec>` prints each test with its project.
 
-The [CI workflow](.github/workflows/ci.yml) uses eight Chromium shards for the Toolkit.
-Firefox and WebKit normally use three shards each. The dedicated `engines_only` dispatch
-uses four per engine. Each shard has its own test host and browser. Each shard retries a failed test once and ends with its summary: the counts, every failed test and every
-flaky one (passed only on its retry) with its error, on the run's *Summary* page, as annotations at the failing lines
-and as the last step of the job log; a shard whose tests did not run says which step failed. A flaky test keeps the run
-green but is reported as flaky, never as a clean pass. See [`docs/TESTING.md`](docs/TESTING.md), *Reading CI results*.
-
-The test host's importmap packages are downloaded once per run, by the *Importmap packages* job (three attempts against
-the CDN), and shared as the `importmap-packages` artifact with the active browser shards,
-*Kit PHP* and *Runtime export*. AssetMapper skips a package that is already there, so their installs download nothing;
-each shard checks that its install left the packages as downloaded. The shards do not queue behind that job: they
-start beside it and wait for it by name just before they need its artifact ([`tools/ci/wait-for-job.mjs`](tools/ci/wait-for-job.mjs)),
-and fail naming it when it did not succeed. The *Fresh install* jobs still download for themselves: that is part of
-what they check. Every release (`release/* -> main` and `main`) verifies the full product fresh with no artifact-marker
-reuse or prior-run pass borrowing.
+CI runs 8 Chromium shards (and 3 Firefox / 3 WebKit shards, or 4 per engine on `engines_only`), sharing a single
+`importmap-packages` artifact downloaded once per run (`tools/ci/wait-for-job.mjs`). Shards retry a failed test once
+and report failures and flakes in the job summary and annotations; see [`docs/TESTING.md`](docs/TESTING.md) (*Reading CI
+results*, *Shard balance*, and *Fresh release verification*). Every release (`release/* -> main` and `main`) verifies
+the full product fresh with no artifact-marker reuse or prior-run pass borrowing.
 
 - `smoke` checks Toolkit behavior, including forms, Turbo and Live Component labs, the layout fixture's layouts and
   block flows (`/lab/layouts`), hostile props, CSP and interaction counts. Its Chromium accessibility scans cover forms, labs and actual light and dark recipe
@@ -491,8 +461,9 @@ are on the default branch.
    `<recipe>/templates/components/<Name>/<Part>.html.twig`, and a controller in
    `<recipe>/assets/controllers/<snake_name>_controller.js` (`uxor_theme_toggle_controller.js` for `theme-toggle`).
 3. Write `<recipe>/README.md` in this order: `# Title`, a one-line summary, a first example, `## Installation` holding
-   only the line `::: installation` (the toolkit replaces it with the install steps), `## Usage`, then more examples
-   under `##` or `###` headings. Open each example with ```` ```twig {"preview":true} ````: the test host renders it and
+   only the line `::: installation` (the toolkit replaces it with the install steps), `## Usage`, more examples under
+   `##` or `###` headings, and `## API Reference` holding `::: api-reference` for recipes with Twig components or
+   documented Stimulus controllers. Open each example with ```` ```twig {"preview":true} ````: the test host renders it and
    Playwright screenshots it in light and dark. A plain ```` ```twig ```` block is shown as code only.
 4. Run `tools/sync-test-host`, then `(cd test-host && php bin/console tailwind:build && php bin/console asset-map:compile)`: the
    host serves the compiled CSS. Open `/preview/<recipe>/<example>?theme=dark` on the running [Symfony host](#setup).
@@ -519,8 +490,7 @@ are on the default branch.
    add a row there: `fg`, `bg`, `min` (4.5 for text, 3 for icons, bars and focus rings) and `usage`.
 7. Add a row for the recipe to the matching table in `docs/RECIPES.md` (mark it ✦ if it ships a Stimulus
    controller), run `node tools/llms-txt.mjs` to refresh the website categories and agent indexes,
-   and add an entry to `CHANGELOG.md` (see *Changelog*). If it is close to another recipe, say which to pick in the list under
-   that table (*Which recipe*). Commit, then run
+   and add an entry to `CHANGELOG.md` (see *Changelog*). Commit, then run
    the checks that cover a new recipe: the kit lint, `ux-toolkit-kit-debug`, `node tools/contrast/check.mjs` if you added pairs, and
    `npx playwright test`. CI runs all of them.
 
@@ -564,7 +534,6 @@ The recipe tables in `docs/RECIPES.md` supply the website’s category index, th
 `--check` mode in *Contrast*. It fails when:
 
 - a directory with a `manifest.json` is missing from the tables, listed twice, or a row names no recipe;
-- a plan's status does not match the recipes that ship (*Plans* below);
 - the website category index in `website/resources/recipe-categories.json`, `llms.txt` or the generated recipe
   table in `FOR-AGENTS.md` differs from the generator output;
 - `FOR-AGENTS.md` or `docs/PROJECT-AGENTS-SNIPPET.md` names a recipe that does not exist (`ux:install <name>`, a
@@ -665,10 +634,8 @@ Examples include `feat(stat-card): show the trend as text` and `fix(layouts): sh
 **Branches** use `type/short-topic` for ordinary contributions. Choose a commit type and a lower-kebab-case topic
 that describe the work, such as `fix/modal-focus` or `docs/install-guide`. Keep agent, provider and harness names
 out of branch prefixes and topics. Start work branches from `dev` and target ordinary pull requests at `dev`.
-Maintainers use `release/X.Y.Z` for release branches that target `main` (*Releases* below). Work orders use the
-names below, and automation uses its configured branch names. Existing integration and release branches can
-finish under their current names. Maintainers review and merge contributions. Contributors can use a fork
-and need only the permissions to open a pull request.
+Maintainers use `release/X.Y.Z` for release branches that target `main` (*Releases* below). Maintainers review and
+merge contributions; contributors can use a fork and need only the permissions to open a pull request.
 
 **Trying unreleased work in an app.** The consumer documentation (README, `INSTALL.md`, the guide, `FOR-AGENTS.md`,
 `llms.txt`, the website) names a release.
@@ -677,23 +644,9 @@ since the last release, and a full 40-character commit SHA takes one commit (a b
 `feat/x`, does not work: use its SHA). Without a version, `ux:install` takes `main`.
 
 **Work orders (optional):** for a larger change, agree with a maintainer whether linked pull requests or an
-integration branch will make review easier. Ordinary contributions need no work order or particular agent.
-
-- An integration branch uses `work/<name>`, with jobs on `work/<name>--<job>`. Use lower kebab case for each name
-  and job. The double hyphen avoids Git's conflict between a branch and a directory of the same name.
-- Before using an integration branch, a maintainer verifies its branch pattern is covered by a
-  [ruleset](https://github.com/xormania/uxor/rules) requiring pull requests, *CI result*, *CodeQL* and resolved
-  conversations. The `work-orders` ruleset should include `work/*` and exclude `work/*--*` job branches.
-  Keep earlier patterns while their integration branches are active. Jobs merge by pull request;
-  updates from `dev` also arrive through a job, such as
-  `work/<name>--sync`. Contributors should not push directly to the protected integration branch.
-- Its draft pull request into `dev` records the objective, completion criteria, links to the jobs and remaining
-  work. Each job receives normal review and includes the documentation, changelog and test evidence its change needs.
-- CI runs fresh for every selected lane on each integration merge
-  ([`docs/TESTING.md`](docs/TESTING.md#fresh-release-verification)).
-- Mark the final pull request ready when its agreed scope is complete, it includes current `dev`, its checks pass
-  and the description explains how the completion criteria were met. Record deferred or superseded work with links.
-  The maintainer decides when to merge and when completed branches can be removed.
+integration branch (`work/<name>`, with job branches `work/<name>--<job>` in lower kebab case) will make review
+easier. When using an integration branch, confirm `work/*` is covered by the `work-orders` ruleset (excluding
+`work/*--*`), track scope and remaining work in its draft pull request to `dev`, and merge jobs via pull request.
 
 **Pull request titles** follow the commit title format and describe the overall outcome, such as
 `ci: give skipped jobs readable names`. Keep each pull request to one topic. Use GitHub's Draft status while
@@ -706,45 +659,23 @@ when it makes a larger change easier to review. Update [`docs/TEST-INVENTORY.md`
 coverage map changes. Documentation-only changes can simply say that no runtime behavior changed. Report checks
 as passed, failed or not run, and give the relevant CI result for the current commit before merge.
 
-**Authorship and credit:** commit under your own chosen Git identity and preserve other contributors' human
-authorship. Accurate human co-author trailers and acknowledgements are welcome. Preserve required legal attribution.
-You remain responsible for reviewing the code, its provenance and the evidence you submit.
+**Authorship, attribution, and mentions:** commit under your own authorized Git identity, preserve human authorship and
+legal attribution, and never publish which AI model, assistant, provider, or version performed, reviewed, or routed
+project work (in commits, branch names, pull requests, issues, comments, files, or artifacts; technical docs may still
+name supported tools and integrations). Never write an at-sign followed by an account or team name in public GitHub text
+unless [`.github/mention-allowlist`](.github/mention-allowlist) permits it — describe scoped packages, test tags, and
+bot commands in plain words.
 
-**Public work attribution:** do not publish which AI model, assistant, provider or version performed, reviewed or
-routed project work. This applies to commit metadata and messages, branch names, pull requests, issues, reviews,
-comments, repository files and published reports or artifacts. Omit AI co-author trailers, generated attribution
-footers, identifying delegation or task-routing records, and session traces or links that disclose those assignments.
+The *Metadata* workflow runs [`tools/check-github-mentions.mjs`](tools/check-github-mentions.mjs) against pull request
+titles, descriptions, and new commits (using `.github/mention-allowlist` and `.github/ai-credits` to reject unallowlisted
+mentions, AI `<Word>-by:` trailers, and last-paragraph "Generated with" footers). Check outgoing text locally before
+pushing:
 
-Technical documentation may identify a tool, dependency or supported integration to explain product behavior,
-configuration or compatibility. It must not use that documentation to identify the AI system behind a project task.
+```bash
+node tools/check-github-mentions.mjs --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits <message-file>
+```
 
-**Account references:** the existing mention restriction remains in force. Pull request titles, descriptions and
-commit messages must not contain an at-sign directly followed by an account or team name, including in code spans,
-unless [`.github/mention-allowlist`](.github/mention-allowlist) permits it. Apply the same rule to comments and review
-replies. Describe test tags, package scopes and bot commands in words in these public messages; a required account
-reference needs the maintainer's agreement and an allowlist entry.
-
-The *Metadata* workflow checks titles, descriptions and commit messages with
-[`tools/check-github-mentions.mjs`](tools/check-github-mentions.mjs). Dependabot's own pull requests are exempt.
-When a release carries dependency-update commits, an exemption requires GitHub evidence of a merged Dependabot
-pull request in this repository; a human commit in it is still checked, and unavailable evidence grants no exemption.
-The release's own title and description are always checked.
-
-The same check refuses AI attribution in its two usual forms: a `<Word>-by:` trailer (such as `Co-authored-by:`)
-whose whole name is an AI assistant's or tool's (a product, with a qualifier or a version after it), or whose
-address is a listed no-reply address or that of a bot named for a product, and a "Generated with" footer whose
-credited name is one. The footer is read on the first line holding letters (so past a `---` rule) of the last
-paragraph, or of the paragraph before it when the last paragraph is all trailers, with either line ending; a credit
-on a later line of a paragraph is not read. [`.github/ai-credits`](.github/ai-credits) lists the products, vendors
-and addresses for the check. It reads the title, the description and each commit that neither
-`dev` nor `main` holds yet, so older commits keep the text they were merged with. Prose that names a product or its files passes, and so does a
-person whatever words their name holds, unless their whole recorded name is one listed product word (just
-"Claude"): such a person adds a surname.
-
-The check that runs on every pull request can be run by hand on a message file before pushing:
-`node tools/check-github-mentions.mjs --allow-file .github/mention-allowlist <message-file>`.
-The check covers syntax only. Review public text and attachments for AI execution attribution separately; passing it
-does not prove compliance with the public work attribution rule.
+Passing this syntax check does not by itself prove compliance with the public work attribution rule.
 
 Use plain words throughout. Pull requests are merged with a merge commit (no squash, no rebase), preserving the
 branch's commits and their authorship.
@@ -817,47 +748,20 @@ The tag `X.Y.Z` is on the release pull request's merge commit, which only `main`
 `git describe` on `dev` (`tools/build-static.sh` reads it) still names the previous release, and the next release
 pull request may need `main` merged into it before it can merge.
 
-Once the release pull request is merged and CI has passed on `main`, `.github/workflows/release.yml` does the rest: its
-*Check the new version's install* job, with a read-only token, checks that the merge commit installs from GitHub in a
-fresh Symfony Docker project (`tools/tests/docker-install.sh`); then its *Tag and publish new versions* job, which
-runs no install and keeps no credentials in its checkout, tags that commit `X.Y.Z` (only if that very commit's
-install was checked) and publishes a GitHub Release with the section as its notes, marked *Latest*. Both jobs check out
-`main` by name and read the commit CI passed on as history (it must be on `main`), so the code they run is `main`'s. If it fails, fix the cause and re-run it: it skips what is already done. An older version that is
-tagged but has no Release (a tag pushed by hand, a run that stopped before its Release) gets its Release in the same
-run, after the new one: its notes, not *Latest*, and no install check, since today's check installs today's recipes,
-which an older version lacks. That step is best effort: if it fails, it warns, and the job and the website go on. An
-older version with neither tag nor Release is never tagged by the workflow: it warns with the command to tag it by
-hand, and a re-run publishes its Release.
+Once the release pull request is merged and CI passes on `main`, `.github/workflows/release.yml` finishes publication:
 
-[`tools/release-plan.sh`](tools/release-plan.sh) makes that decision for each version: the commit is the first one of
-`main`'s first-parent history that adds the version's heading (the release pull request's merge commit), the notes
-are the version's section of `CHANGELOG.md` at that commit (a later edit to an old section changes no published
-notes), and an existing tag, lightweight or annotated, must point at that commit. A tag that points elsewhere is
-refused: the run fails at *Plan the tags*, before any install check, tag or release. Compare the tag and the planned
-commit with the maintainer. A correction to a published release needs a new
-release number. See the plan before a release, or after a refusal, with
-`git fetch origin main --tags && tools/release-plan.sh --dry-run --ref origin/main`: for every version, the tag, the
-commit, whether the tag exists and where it points, the decision and the notes; it creates nothing. CI's *Workflows*
-job runs the same dry run, and the script's cases (`tools/tests/release-plan.sh`), whenever `release.yml` or the
-script changes. If GitHub refuses the workflow's tag push
-("refusing to allow a GitHub App to create or update workflow … without `workflows` permission", as for `0.1.0`,
-whose commit's workflows differed from `main`'s), push the tag by hand
-(`git tag -a X.Y.Z <merge commit> -m "UXor X.Y.Z" && git push origin X.Y.Z`) and re-run the workflow: it
-checks the tag and publishes the Release. After a release, it publishes the website on GitHub Pages (`pages.yml`,
-given the version it released). The website always shows the latest published release:
-`pages.yml` reads GitHub's latest Release (never a
-draft or a prerelease) and the commit its tag points at from the API alone, and stops if release.yml's version is not
-that one; no input chooses what is checked out, since the build runs in the default branch's context (CodeQL's cache
-poisoning). It builds that commit, checks the pages install that version, writes `release.json` (the version and the
-commit) beside them, and before deploying checks the release is still the latest at that commit, so an older or
-re-run build never replaces a newer release's site. After deploying it checks the site where readers get it, at the
-URL Pages gives: `release.json` holds that version and commit; the index, `r/button/` and the guides name their
-canonical URL at that address; the sitemap, `llms.txt` and `r/button.md` answer. It asks again for about two minutes
-while Pages serves the new deployment, then fails the run, with the problem in its log. If the website fails after its
-Release exists, run `pages.yml` by hand on `main`: it rebuilds the latest release. *Re-run failed jobs* works too (a
-full re-run finds the release done and skips the website). Only tagged releases reach the public website. From that tag the workflow runs
-`tools/build-static.sh <dir> --base-path=/<repository> --release-from-tags --branch=main`.
-The website build publishes the guides, catalog and discovery metadata. The test host export supplies
-the recipe preview pages and their compiled assets. Both use the release's version, commit and public base path.
-Documentation corrections reach Pages through an ordinary release. Locally, delete
-`test-host/public/assets/` after building the runtime export to resume serving development assets.
+1. **Plan tags ([`tools/release-plan.sh`](tools/release-plan.sh)):** maps each `## [X.Y.Z]` heading to the first-parent
+   merge commit on `main` that introduced it, extracts its changelog notes at that commit, and fails if an existing tag
+   points to another commit. Preview the plan anytime with
+   `git fetch origin main --tags && tools/release-plan.sh --dry-run --ref origin/main`.
+2. **Verify install:** with a read-only token, installs the merge commit from GitHub in a fresh Symfony Docker app
+   (`tools/tests/docker-install.sh`).
+3. **Tag and release:** tags that verified commit `X.Y.Z` and publishes the GitHub Release marked *Latest* (if GitHub
+   refuses a workflow-modifying tag push, push `git tag -a X.Y.Z <merge commit> -m "UXor X.Y.Z" && git push origin X.Y.Z`
+   by hand and re-run `release.yml`).
+4. **Publish GitHub Pages (`.github/workflows/pages.yml`):** builds the latest published non-prerelease tag with
+   `tools/build-static.sh <dir> --base-path=/<repository> --release-from-tags --branch=main` (combining the static
+   website from `website/` and exported recipe previews from `test-host/`), checks that no newer release superseded it,
+   deploys to Pages, and verifies `release.json`, canonical URLs, `sitemap.xml`, `llms.txt`, and Markdown handoffs live.
+   If Pages fails after the Release exists, re-run `pages.yml` manually on `main`. Locally, delete
+   `test-host/public/assets/` after running a runtime export to resume serving development assets.

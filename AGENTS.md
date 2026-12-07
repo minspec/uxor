@@ -23,7 +23,7 @@ you are working on. UXor's contribution and publication policies do not govern a
   repositories; this repository ships only the Toolkit kit, its static documentation website, and its test host.
 - The project documentation website lives in `website/`. It renders the kit guides from their release
   sources. The Symfony host in `test-host/` is the Toolkit's test host: it serves the Toolkit fixtures at `/lab`,
-  `/forms`, and `/preview`, with the layout fixture under `/lab/layouts`. Pages publishes the static website and
+  `/forms`, `/oauth-fixture`, and `/preview`, with the layout fixture under `/lab/layouts`. Pages publishes the static website and
   runtime export together. The public demo app is a separate project, linked from the kit's site.
 - UXor's requirements govern its design and compatibility. Preserve legal attribution in `NOTICE`.
 - Keep Node.js out of the test host and the kit's install, build and runtime requirements. Browser packages use
