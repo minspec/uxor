@@ -371,15 +371,35 @@ test.describe('release fuzz', () => {
         page.on('request', (request) => void inFlight.add(request));
         page.on('requestfinished', (request) => void inFlight.delete(request));
         page.on('requestfailed', (request) => void inFlight.delete(request));
-        // nothing in flight, no visit or frame busy, then two frames: what the action started has landed
+        // nothing in flight, no visit or frame busy, every frame's `loaded` promise settled (Turbo 8 clears [busy]
+        // when response headers arrive, three animation frames before FrameRenderer finishes and releases its
+        // FetchRequest), then two frames, rechecked until quiet so a request started during those frames lands too
+        const quietInPage = () =>
+            !document.documentElement.hasAttribute('aria-busy') &&
+            !document.querySelector('turbo-frame[busy], turbo-frame[src]:not([complete]):not([loading="lazy"]), [data-controller~="live"][aria-busy="true"]');
         const settle = async () => {
-            for (let i = 0; i < 200 && inFlight.size; i++) {
-                await page.waitForTimeout(50);
+            for (let pass = 0; pass < 6; pass++) {
+                for (let i = 0; i < 200 && inFlight.size; i++) {
+                    await page.waitForTimeout(50);
+                }
+                await page.waitForFunction(quietInPage, null, { timeout: 5_000 }).catch(() => undefined);
+                await page
+                    .evaluate(() =>
+                        Promise.race([
+                            Promise.all(
+                                [...document.querySelectorAll('turbo-frame')].map((frame) =>
+                                    Promise.resolve((frame as HTMLElement & { loaded?: Promise<unknown> }).loaded).catch(() => undefined),
+                                ),
+                            ),
+                            new Promise((resolve) => setTimeout(resolve, 5_000)),
+                        ]),
+                    )
+                    .catch(() => undefined);
+                await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))).catch(() => undefined);
+                if (!inFlight.size && (await page.evaluate(quietInPage).catch(() => true))) {
+                    break;
+                }
             }
-            await page
-                .waitForFunction(() => !document.documentElement.hasAttribute('aria-busy') && !document.querySelector('turbo-frame[busy]'), null, { timeout: 5_000 })
-                .catch(() => undefined);
-            await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))).catch(() => undefined);
         };
         // links that stay in the lab: a gallery page's preview frames would still be loading when the run leaves it
         const CLICKABLE = 'main :is(a[href^="/lab/"], a[href^="?"], a[href="#"], button, [role="tab"], [role="menuitem"], [role="option"], [role="treeitem"], summary, input[type="checkbox"], input[type="radio"], label)';
