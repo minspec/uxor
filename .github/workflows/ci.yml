@@ -664,7 +664,7 @@ jobs:
               if: ${{ !cancelled() && steps.php-setup.outcome == 'success' }}
               run: |
                   php tools/sync-test-host
-                  (cd test-host && composer install --no-interaction --no-progress && bin/console app:build-styles)
+                  (cd test-host && composer install --no-interaction --no-progress && bin/console tailwind:build)
 
             - name: Check the test host's Mate guidance
               if: ${{ !cancelled() && steps.test-host-install.outcome == 'success' }}

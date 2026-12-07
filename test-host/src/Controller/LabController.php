@@ -28,7 +28,6 @@ final class LabController extends AbstractController
      * Scenario name => description; each scenario gets its own "/lab/<name>" route.
      */
     private const SCENARIOS = [
-        'live-dropdown' => 'A Dropdown open while its Live Component re-renders (action and model change).',
         'live-modal' => 'A Modal (<dialog>) across Live re-renders, open and closed.',
         'live-table' => 'A Live table re-sorting rows that hold Dropdowns and Tooltips.',
         'live-form' => 'A form rendered by the form theme in a Live Component: changed fields are validated on the server, focus and typed values survive the re-render.',
@@ -42,12 +41,8 @@ final class LabController extends AbstractController
         'data-table-live-permanent' => 'A Live DataTable inside a data-turbo-permanent element: it keeps its state across Turbo visits.',
         'data-table-live-stream' => 'A Live DataTable replaced and updated by Turbo Streams: it reconnects and starts from the server state.',
         'autocomplete' => 'Autocomplete fields in a Symfony form (one choice, several, a remote search) and the Autocomplete component outside a form, across Turbo visits and Back; a reset button puts back the values rendered (?defaults=1 gives the form some), in the Symfony form and in a form of Autocomplete components, one of them outside it (the form attribute), also without the layouts\' form-reset controller (?bare=1).',
-        'autocomplete-frame' => 'An Autocomplete inside a Turbo Frame that reloads.',
-        'autocomplete-stream' => 'An Autocomplete replaced by a Turbo Stream.',
         'live-autocomplete' => 'Autocomplete fields in a Live form that re-renders.',
         'popover-turbo' => 'Popovers across Turbo visits and Back: a plain one, a group, one inside a data-turbo-permanent element, one inside a Turbo Frame that reloads, and one whose link steps a frame whose visits are promoted to history (rendered open with ?open=1).',
-        'popover-stream' => 'A Popover replaced and updated by Turbo Streams.',
-        'live-popover' => 'A Popover open while its Live Component re-renders (action and model change).',
         'tooltip-turbo' => 'Tooltips across Turbo visits, Back and Forward: on the link that visits, on an icon button, inside a data-turbo-permanent element, inside a Turbo Frame that reloads, and on the link of a frame whose visits are promoted to history.',
         'tooltip-stream' => 'A Tooltip replaced and updated by Turbo Streams.',
         'dropdown-turbo' => 'Dropdowns across Turbo visits and Back: a plain one with a link to the other page, one inside a data-turbo-permanent element, one inside a Turbo Frame that its own menu reloads; page two waits for a stylesheet, so Turbo copies page one before its controllers disconnect. Beside a frame whose visits are promoted to history, stepped from a link in the menu or from the page\'s code, the open menu stays open; Back shows it closed.',
@@ -57,10 +52,8 @@ final class LabController extends AbstractController
         'drawer-turbo' => 'Drawers across Turbo visits and Back: a plain one with a link to the other page, one inside a data-turbo-permanent element, one inside a Turbo Frame that a link in the open drawer reloads; page two waits for a stylesheet, so Turbo copies page one before its controllers disconnect. Beside a frame whose visits are promoted to history, stepped from a link in the open drawer or from the page\'s code, the open drawer stays open; Back shows it closed.',
         'drawer-stream' => 'A Drawer replaced and updated by Turbo Streams while open.',
         'calendar-turbo' => 'Calendars in a GET form (one date, a range, several dates) across Turbo visits and Back, one inside a data-turbo-permanent element, one inside a Turbo Frame that reloads.',
-        'calendar-stream' => 'A Calendar replaced and updated by Turbo Streams.',
         'live-calendar' => 'Calendars bound to Live Component properties: a date, a range, bounds and a locale changed by the server.',
         'date-picker-turbo' => 'Date pickers across Turbo visits and Back: one in a GET form, one inside a data-turbo-permanent element, one inside a Turbo Frame that reloads, beside a frame whose visits are promoted to history.',
-        'date-picker-stream' => 'A DatePicker replaced and updated by Turbo Streams.',
         'live-date-picker' => 'Date pickers in a Live form through the form theme: each pick reaches the server, and the end date follows the start.',
         'chart-turbo' => 'Charts across Turbo visits and Back: a bar chart, a doughnut in a card, one inside a data-turbo-permanent element, one inside a Turbo Frame that reloads; each follows the theme.',
         'chart-stream' => 'A Chart replaced and updated by Turbo Streams.',
@@ -73,11 +66,9 @@ final class LabController extends AbstractController
         'live-dropzone' => 'Files uploaded from a Live Component through a files action: re-renders leave the picked files alone, and each upload gives a fresh zone.',
         'dropzone-options' => 'Dropzones with the options of UX Dropzone 3.8: zones capped at two files (one also limited to images), zones whose preview comes from a template (one file, several files, one in a POST form across Turbo visits and Back), and a templated zone replaced and updated by Turbo Streams.',
         'editor-turbo' => 'Editors across Turbo visits and Back: a Symfony form posted through Turbo (303, or 422 with the errors), one inside a data-turbo-permanent element, one inside a Turbo Frame that reloads.',
-        'editor-stream' => 'An Editor replaced and updated by Turbo Streams.',
         'live-editor' => 'An Editor bound to a Live Component property: unrelated re-renders leave the typing alone, a save reads the content, a reset from the server replaces it.',
         'turbo-restore' => 'Overlays left open when a link inside them visits another page, and a tooltip shown on such a link: Back shows them closed and working, also when the next page waits for a new stylesheet (Turbo then caches the page before the controllers disconnect). A toast outside the permanent region is not shown again on Back. Beside a frame whose visits are promoted to history, an open menu and the toast stay on screen; Back shows the menu closed and the toast gone.',
         'markdown-turbo' => 'Markdown editors across Turbo visits and Back: a Symfony form posted through Turbo (303, or 422 with the errors), one inside a data-turbo-permanent element, one inside a Turbo Frame that reloads.',
-        'markdown-stream' => 'A MarkdownEditor replaced and updated by Turbo Streams.',
         'form-back' => 'What Back shows in a form, a GET one (/lab/form-back/get) and a POST one (/lab/form-back/post), each with a text field, an Autocomplete and a DatePicker rendered with the values of the URL: after a Turbo visit and Back, the GET form shows the values of the URL, the POST form what was typed and picked.',
         'data-table-frame' => 'A DataTable in its Turbo Frame: search, filter, sort, page and page size each add a history entry that Back and Forward walk through, in the same document.',
         'side-nav' => 'A multi-level SideNav across Turbo visits, Back and reloads: the open branches hold, the branch of the current page opens, and the keyboard moves through the tree.',
@@ -96,14 +87,12 @@ final class LabController extends AbstractController
         return $this->render('lab/index.html.twig', ['scenarios' => self::SCENARIOS]);
     }
 
-    #[Route('/live-dropdown', name: 'app_lab_live_dropdown')]
     #[Route('/live-modal', name: 'app_lab_live_modal')]
     #[Route('/live-table', name: 'app_lab_live_table')]
     #[Route('/live-drawer', name: 'app_lab_live_drawer')]
     #[Route('/live-form', name: 'app_lab_live_form')]
     #[Route('/live-date-picker', name: 'app_lab_live_date_picker')]
     #[Route('/live-calendar', name: 'app_lab_live_calendar')]
-    #[Route('/live-popover', name: 'app_lab_live_popover')]
     #[Route('/live-autocomplete', name: 'app_lab_live_autocomplete')]
     #[Route('/live-chart', name: 'app_lab_live_chart')]
     #[Route('/live-dropzone', name: 'app_lab_live_dropzone')]
@@ -306,24 +295,6 @@ final class LabController extends AbstractController
         ], new Response(null, $form->isSubmitted() ? 422 : 200));
     }
 
-    #[Route('/autocomplete-frame', name: 'app_lab_autocomplete_frame')]
-    public function autocompleteFrame(Request $request): Response
-    {
-        return $this->render('lab/autocomplete_frame.html.twig', ['load' => $request->query->getInt('load'), 'description' => self::SCENARIOS['autocomplete-frame']]);
-    }
-
-    #[Route('/autocomplete-stream', name: 'app_lab_autocomplete_stream', methods: ['GET', 'POST'])]
-    public function autocompleteStream(Request $request): Response
-    {
-        if ($request->isMethod('POST')) {
-            $request->setRequestFormat(TurboBundle::STREAM_FORMAT);
-
-            return $this->render('lab/autocomplete_stream.stream.html.twig', ['count' => 1]);
-        }
-
-        return $this->render('lab/autocomplete_stream.html.twig', ['description' => self::SCENARIOS['autocomplete-stream']]);
-    }
-
     #[Route('/popover-turbo/{page}', name: 'app_lab_popover_turbo', requirements: ['page' => 'one|two'], defaults: ['page' => 'one'])]
     public function popoverTurbo(Request $request, string $page): Response
     {
@@ -418,20 +389,6 @@ final class LabController extends AbstractController
         return $this->render('lab/nav_menu.html.twig', ['page' => $page, 'description' => self::SCENARIOS['nav-menu']]);
     }
 
-    #[Route('/popover-stream', name: 'app_lab_popover_stream', methods: ['GET', 'POST'])]
-    public function popoverStream(Request $request): Response
-    {
-        if ($request->isMethod('POST')) {
-            $request->setRequestFormat(TurboBundle::STREAM_FORMAT);
-
-            return $this->render('lab/popover_stream.stream.html.twig', [
-                'action' => 'update' === $request->request->get('action') ? 'update' : 'replace',
-            ]);
-        }
-
-        return $this->render('lab/popover_stream.html.twig', ['description' => self::SCENARIOS['popover-stream']]);
-    }
-
     #[Route('/chart-turbo/{page}', name: 'app_lab_chart_turbo', requirements: ['page' => 'one|two'], defaults: ['page' => 'one'])]
     public function chartTurbo(Request $request, string $page): Response
     {
@@ -480,20 +437,6 @@ final class LabController extends AbstractController
         ]);
     }
 
-    #[Route('/calendar-stream', name: 'app_lab_calendar_stream', methods: ['GET', 'POST'])]
-    public function calendarStream(Request $request): Response
-    {
-        if ($request->isMethod('POST')) {
-            $request->setRequestFormat(TurboBundle::STREAM_FORMAT);
-
-            return $this->render('lab/calendar_stream.stream.html.twig', [
-                'action' => 'update' === $request->request->get('action') ? 'update' : 'replace',
-            ]);
-        }
-
-        return $this->render('lab/calendar_stream.html.twig', ['description' => self::SCENARIOS['calendar-stream']]);
-    }
-
     #[Route('/date-picker-turbo/{page}', name: 'app_lab_date_picker_turbo', requirements: ['page' => 'one|two'], defaults: ['page' => 'one'])]
     public function datePickerTurbo(Request $request, string $page): Response
     {
@@ -504,20 +447,6 @@ final class LabController extends AbstractController
             'submitted' => $request->query->has('due') ? $request->query->getString('due') : null,
             'description' => self::SCENARIOS['date-picker-turbo'],
         ]);
-    }
-
-    #[Route('/date-picker-stream', name: 'app_lab_date_picker_stream', methods: ['GET', 'POST'])]
-    public function datePickerStream(Request $request): Response
-    {
-        if ($request->isMethod('POST')) {
-            $request->setRequestFormat(TurboBundle::STREAM_FORMAT);
-
-            return $this->render('lab/date_picker_stream.stream.html.twig', [
-                'action' => 'update' === $request->request->get('action') ? 'update' : 'replace',
-            ]);
-        }
-
-        return $this->render('lab/date_picker_stream.html.twig', ['description' => self::SCENARIOS['date-picker-stream']]);
     }
 
     #[Route('/dropzone-turbo/{page}', name: 'app_lab_dropzone_turbo', requirements: ['page' => 'one|two'], defaults: ['page' => 'one'], methods: ['GET', 'POST'])]
@@ -649,20 +578,6 @@ final class LabController extends AbstractController
         ], new Response(null, $form->isSubmitted() ? 422 : 200));
     }
 
-    #[Route('/editor-stream', name: 'app_lab_editor_stream', methods: ['GET', 'POST'])]
-    public function editorStream(Request $request): Response
-    {
-        if ($request->isMethod('POST')) {
-            $request->setRequestFormat(TurboBundle::STREAM_FORMAT);
-
-            return $this->render('lab/editor_stream.stream.html.twig', [
-                'action' => 'update' === $request->request->get('action') ? 'update' : 'replace',
-            ]);
-        }
-
-        return $this->render('lab/editor_stream.html.twig', ['description' => self::SCENARIOS['editor-stream']]);
-    }
-
     #[Route('/markdown-turbo/{page}', name: 'app_lab_markdown_turbo', requirements: ['page' => 'one|two'], defaults: ['page' => 'one'], methods: ['GET', 'POST'])]
     public function markdownTurbo(Request $request, string $page): Response
     {
@@ -683,19 +598,5 @@ final class LabController extends AbstractController
             'saved' => $request->query->getBoolean('saved') ? $request->getSession()->get('lab_markdown_body') : null,
             'description' => self::SCENARIOS['markdown-turbo'],
         ], new Response(null, $form->isSubmitted() ? 422 : 200));
-    }
-
-    #[Route('/markdown-stream', name: 'app_lab_markdown_stream', methods: ['GET', 'POST'])]
-    public function markdownStream(Request $request): Response
-    {
-        if ($request->isMethod('POST')) {
-            $request->setRequestFormat(TurboBundle::STREAM_FORMAT);
-
-            return $this->render('lab/markdown_stream.stream.html.twig', [
-                'action' => 'update' === $request->request->get('action') ? 'update' : 'replace',
-            ]);
-        }
-
-        return $this->render('lab/markdown_stream.html.twig', ['description' => self::SCENARIOS['markdown-stream']]);
     }
 }

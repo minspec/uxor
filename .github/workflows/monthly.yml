@@ -114,7 +114,7 @@ jobs:
               id: install
               run: |
                   php tools/sync-test-host
-                  (cd test-host && composer install --no-interaction --no-progress && bin/console app:build-styles)
+                  (cd test-host && composer install --no-interaction --no-progress && bin/console tailwind:build)
 
             - name: Coverage scope (the recipes' src/)
               id: scope

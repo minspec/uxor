@@ -194,12 +194,10 @@ test('the Tailwind build record tracks its entrypoint, scanned content and input
     const toolkit = 'toolkit-fixtures';
     const entrypoints = [toolkit];
     writeFileSync(join(dir, '.gitignore'), '/test-host/vendor/\n/test-host/assets/vendor/\n/test-host/templates/components/\n/node_modules/\n');
-    const shared = readFileSync(join(styles, 'shared.css'), 'utf8');
-    assert.match(shared, /@import "tailwindcss" source\(none\);/, 'only explicit sources contribute candidates');
     const sources = Object.fromEntries(entrypoints.map((entrypoint) => {
         const content = readFileSync(join(styles, `${entrypoint}.css`), 'utf8');
-        assert.match(content, /@import "\.\/shared\.css";/);
-        return [entrypoint, [...(shared + '\n' + content).matchAll(/^@source (not )?"([^"]+)";/gm)].map(([, excluded, path]) => ({
+        assert.match(content, /@import "tailwindcss" source\(none\);/, 'only explicit sources contribute candidates');
+        return [entrypoint, [...content.matchAll(/^@source (not )?"([^"]+)";/gm)].map(([, excluded, path]) => ({
             excluded: !!excluded, pattern: relative(root, resolve(styles, path)),
         }))];
     }));
@@ -208,12 +206,14 @@ test('the Tailwind build record tracks its entrypoint, scanned content and input
         'test-host/src/Form/ProfileType.php',
         'test-host/vendor/symfony/twig-bridge/Resources/views/Form/tailwind_2_layout.html.twig',
         'test-host/vendor/symfony/twig-bridge/Resources/views/Form/form_div_layout.html.twig'];
-    const scannedByToolkit = ['test-host/templates/base.html.twig', 'test-host/templates/preview.html.twig', 'test-host/templates/_toolkit_stylesheets.html.twig', 'test-host/templates/forms/index.html.twig',
+    const scannedByToolkit = ['test-host/templates/base.html.twig', 'test-host/templates/preview.html.twig', 'test-host/templates/forms/index.html.twig',
         'test-host/templates/lab/index.html.twig', 'test-host/templates/oauth/login.html.twig',
-        'test-host/src/Controller/LabController.php', 'test-host/src/Controller/PreviewController.php',
+        'test-host/src/Controller/HomeController.php', 'test-host/src/Controller/LabController.php',
+        'test-host/src/Controller/LabLayoutsController.php', 'test-host/src/Controller/OAuthFixtureController.php',
+        'test-host/src/Controller/PreviewController.php',
         'test-host/assets/controllers/dropzone_echo_controller.js', 'alert/README.md', 'other/README.md', 'kit.js'];
     const buildInputs = ['alert/templates/button.html.twig', 'test-host/config/packages/symfonycasts_tailwind.yaml', 'test-host/composer.lock',
-        'test-host/assets/styles/shared.css', 'test-host/assets/styles/xor.css', 'kit.css',
+        'test-host/assets/styles/xor.css', 'kit.css',
         'test-host/vendor/symfony/ux-live-component/assets/dist/live.min.css'];
     const omitted = ['README.md', 'test-host/README.md', 'docs/GUIDE.md', 'INSTALL.md', 'website/templates/recipe.html.twig',
         'website/assets/site.css', 'website/src/Renderer.php', 'website/README.md', 'docs/README.md', 'docs/templates/snippet.html.twig', 'docs/subdir/review.md',

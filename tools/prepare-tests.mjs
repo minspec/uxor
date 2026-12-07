@@ -32,10 +32,11 @@ const LOCK_TIMEOUT_MS = 10 * 60_000;
 const CSS_ENTRYPOINTS = {
     'toolkit-fixtures': {
         sources: [
-            'test-host/templates/base.html.twig', 'test-host/templates/preview.html.twig', 'test-host/templates/_toolkit_stylesheets.html.twig',
+            'test-host/templates/base.html.twig', 'test-host/templates/preview.html.twig',
             'test-host/templates/forms', 'test-host/templates/lab', 'test-host/templates/oauth',
             'test-host/src/DataTable', 'test-host/src/Kit', 'test-host/src/OAuth',
-            'test-host/src/Controller/FormsController.php', 'test-host/src/Controller/LabController.php',
+            'test-host/src/Controller/FormsController.php', 'test-host/src/Controller/HomeController.php',
+            'test-host/src/Controller/LabController.php', 'test-host/src/Controller/LabLayoutsController.php',
             'test-host/src/Controller/OAuthFixtureController.php', 'test-host/src/Controller/PreviewController.php',
         ],
         readsExamples: true,
@@ -107,7 +108,7 @@ export function cssSourcesDigest(entrypoint, root = repository) {
         ...controls, 'kit.css', 'tools/sync-test-host', 'tools/prepare-tests.mjs',
         'test-host/composer.json', 'test-host/composer.lock', 'test-host/importmap.php', 'test-host/symfony.lock',
         'test-host/config/packages/symfonycasts_tailwind.yaml', 'test-host/templates/shared', 'test-host/src/Form',
-        'test-host/assets/styles/shared.css', 'test-host/assets/styles/xor.css', `test-host/assets/styles/${entrypoint}.css`,
+        'test-host/assets/styles/xor.css', `test-host/assets/styles/${entrypoint}.css`,
         ...COPIED_RECIPE_INPUTS, ...sources,
     ];
     const uiDirectories = ['test-host', 'test-host/templates', 'test-host/assets', 'test-host/assets/styles', 'test-host/src', 'test-host/src/Controller'];

@@ -1,14 +1,24 @@
-/* Recipe previews, interaction labs, form and OAuth fixtures. */
-@import "./shared.css";
+@import "tailwindcss" source(none);
+/* Include Live loading indicators in the main stylesheet for the first paint. */
+@import "../../vendor/symfony/ux-live-component/assets/dist/live.min.css";
+@import "../../../kit.css";
+@import "../../../autocomplete/assets/styles/uxor-autocomplete.css";
+@import "../../../dropzone/assets/styles/uxor-dropzone.css";
+@import "../../../editor/assets/styles/uxor-editor.css";
+@import "./xor.css";
 
-@source "../../templates/{base.html.twig,preview.html.twig,_toolkit_stylesheets.html.twig,forms/**/*,lab/**/*,oauth/**/*}";
-@source "../../src/{DataTable,Kit,OAuth}/**/*.php";
-@source "../../src/Controller/{Forms,Lab,OAuthDemo,Preview}Controller.php";
+/* Installed Toolkit recipes, shared host fragments, recipe previews, interaction labs, form and OAuth fixtures. */
+@source "../../templates/{base.html.twig,preview.html.twig,components/**/*,form/**/*,forms/**/*,lab/**/*,layouts/**/*,oauth/**/*,shared/**/*}";
+@source "../../src/{DataTable,Form,Kit,OAuth,UXor}/**/*.php";
+@source "../../src/Controller/{Forms,Home,Lab,LabLayouts,OAuthFixture,Preview}Controller.php";
+@source "../{controllers,lib}/**/*.js";
+/* The Toolkit form theme inherits these Symfony widgets. */
+@source "../../vendor/symfony/twig-bridge/Resources/views/Form/{tailwind_2_layout,form_div_layout}.html.twig";
 
 /* PreviewController renders the annotated Twig examples in recipe READMEs. */
 @source "../../../*/README.md";
 @source not "../../README.md";
 @source "../../../*/manifest.json";
 @source "../../../kit.js";
-@source not "../../../{docs,node_modules,packages,tests,tools,vendor,website}";
+@source not "../../../{docs,node_modules,tests,tools,vendor,website}";
 @source not "../../../.*";

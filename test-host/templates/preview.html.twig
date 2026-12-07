@@ -1,6 +1,6 @@
 {# Same page as symfony/ux apps/toolkit/templates/preview.html.twig, with this app's importmap entrypoint and Content Security Policy nonces. #}
 <!DOCTYPE html>
-<html lang="en" class="{{ theme == 'dark' ? 'dark' }}" data-bs-theme="{{ theme }}">
+<html lang="en"{% if theme == 'dark' %} class="dark"{% endif %}>
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -18,7 +18,7 @@
                 {% endif %}
             }
         </style>
-        {{ include('_toolkit_stylesheets.html.twig') }}
+        <link rel="stylesheet" href="{{ asset('styles/toolkit-fixtures.css') }}">
         {{ importmap('app', {nonce: csp_script_nonce ~ ''}) }}
     </head>
     <body>{{ html|raw }}</body>

@@ -52,7 +52,7 @@ final class MockProvider implements ProviderInterface
         $authorizations = $this->requests->getSession()->get(self::AUTHORIZATIONS, []);
         $authorization = $authorizations[$ticket] ?? null;
         if (!\is_array($authorization)) {
-            throw new CustomUserMessageAuthenticationException('This demonstration sign-in expired. Start again.');
+            throw new CustomUserMessageAuthenticationException('This fixture sign-in expired. Start again.');
         }
         $provider = $authorization['provider'] ?? null;
         $state = $authorization['state'] ?? null;
@@ -63,7 +63,7 @@ final class MockProvider implements ProviderInterface
         if (!\is_string($provider) || $provider !== $this->provider || !\is_string($state) || '' === $state
             || !\is_string($challenge) || '' === $challenge || !\is_string($nonce) || '' === $nonce
             || !\is_string($redirect) || '' === $redirect || !\is_int($expires) || $expires < time()) {
-            throw new CustomUserMessageAuthenticationException('This demonstration sign-in expired. Start again.');
+            throw new CustomUserMessageAuthenticationException('This fixture sign-in expired. Start again.');
         }
 
         return ['provider' => $provider, 'state' => $state, 'challenge' => $challenge, 'nonce' => $nonce, 'redirect' => $redirect, 'expires' => $expires];
@@ -99,7 +99,7 @@ final class MockProvider implements ProviderInterface
         if (!\is_array($grant) || ($grant['provider'] ?? null) !== $this->provider || ($grant['expires'] ?? 0) < time()
             || !hash_equals($grant['challenge'], hash('sha256', $verifier))
             || !hash_equals($grant['nonce'], $nonce) || $grant['redirect'] !== $redirectUri) {
-            throw new CustomUserMessageAuthenticationException('The demonstration provider rejected this sign-in. Start again.');
+            throw new CustomUserMessageAuthenticationException('The fixture provider rejected this sign-in. Start again.');
         }
 
         $scenario = $grant['scenario'];

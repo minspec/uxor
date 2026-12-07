@@ -14,7 +14,7 @@ use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 use Symfony\Component\Security\Core\Exception\CustomUserMessageAuthenticationException;
 
-/** The real installed controller/authenticator/firewall against the demonstration provider boundary. */
+/** The real installed controller/authenticator/firewall against the fixture provider boundary. */
 final class OAuthFlowTest extends WebTestCase
 {
     /** @return iterable<string, array{string}> */
@@ -110,7 +110,7 @@ final class OAuthFlowTest extends WebTestCase
         self::assertSelectorExists('#oauth-identity');
     }
 
-    public function testTheDemoAccountStoreRejectsRemovingTheLastProvider(): void
+    public function testTheFixtureAccountStoreRejectsRemovingTheLastProvider(): void
     {
         $request = new Request();
         $request->setSession(new Session(new MockArraySessionStorage()));

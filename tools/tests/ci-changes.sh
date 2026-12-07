@@ -83,7 +83,7 @@ for path in test-host/templates/lab/{nav_menu,_nav_menu_items,_header}.html.twig
     test-host/src/Controller/{Forms,Preview}Controller.php test-host/assets/controllers/dropzone_echo_controller.js; do
     check 'php runtime-export test-host prod-image' "$path"
 done
-check 'php runtime-export test-host prod-image' test-host/templates/shared/_brand.html.twig test-host/assets/styles/shared.css test-host/config/packages/symfonycasts_tailwind.yaml
+check 'php runtime-export test-host prod-image' test-host/templates/shared/_brand.html.twig test-host/assets/styles/xor.css test-host/config/packages/symfonycasts_tailwind.yaml
 check 'php static-site runtime-export test-host prod-image' tools/kit/KitReader.php
 
 # Read by people and agents: Contrast checks the generated lists and what the markdown teaches

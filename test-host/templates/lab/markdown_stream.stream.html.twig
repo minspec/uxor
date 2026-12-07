@@ -1,9 +1,0 @@
-<turbo-stream action="{{ action }}" target="markdown-region">
-    <template>
-        {%- if action == 'replace' -%}
-            <div id="markdown-region" class="max-w-xl">{{ include('lab/_markdown_streamed.html.twig') }}</div>
-        {%- else -%}
-            {{ include('lab/_markdown_streamed.html.twig') }}
-        {%- endif -%}
-    </template>
-</turbo-stream>

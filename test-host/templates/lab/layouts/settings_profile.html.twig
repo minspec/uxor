@@ -3,7 +3,7 @@
 
 {% block body_class %}{{ parent() }} uxor-page-transition{% endblock %}
 {% block head %}<link rel="icon" href="data:,">{% endblock %}
-{% block stylesheets %}{{ include('_toolkit_stylesheets.html.twig') }}{% endblock %}
+{% block stylesheets %}<link rel="stylesheet" href="{{ asset('styles/toolkit-fixtures.css') }}">{% endblock %}
 
 {% block title %}Settings (Profile) — Lab{% endblock %}
 {% block brand %}{{ include('lab/layouts/_brand.html.twig') }}{% endblock %}

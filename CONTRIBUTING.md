@@ -94,9 +94,9 @@ and `SECURITY.md`). Keep any new path out of the archive the same way unless use
 The test host runs in [Symfony Docker](https://github.com/dunglas/symfony-docker) with FrankenPHP in worker mode,
 PHP 8.5 and HTTPS. Docker is enough to serve it locally. Symfony AssetMapper fetches browser packages and
 TailwindBundle builds CSS with the standalone Tailwind binary. The host has one stylesheet entry, the
-[Toolkit fixture stylesheet](test-host/assets/styles/toolkit-fixtures.css). It scans labs (the layout fixture among them),
-forms, OAuth fixtures, and the recipe README examples, and imports [the installed Toolkit and shared host styles](test-host/assets/styles/shared.css).
-When adding utility sources, include each source in the stylesheet that uses it and in the
+[Toolkit fixture stylesheet](test-host/assets/styles/toolkit-fixtures.css), which imports the kit stylesheet and scans
+installed recipes, labs (the layout fixture among them), forms, OAuth fixtures, and recipe README examples.
+When adding utility sources, include each source in `toolkit-fixtures.css` and in the
 [CSS rebuild check](tools/prepare-tests.mjs).
 
 ```bash
@@ -104,7 +104,7 @@ When adding utility sources, include each source in the stylesheet that uses it 
     cd test-host
     docker compose up --wait
     docker compose exec php php ../tools/sync-test-host
-    docker compose exec php bin/console app:build-styles
+    docker compose exec php bin/console tailwind:build
 )
 ```
 
@@ -118,7 +118,7 @@ Do not run the browser tests with `develop` on ([`docs/TESTING.md`](docs/TESTING
 Open https://localhost to reach the lab index (the test host listens on this machine only) and accept the certificate of Caddy's local
 authority. The container sees the whole repository in `/app` and runs the test host from `/app/test-host`, as on disk;
 FrankenPHP restarts its workers when a file changes. After changing a recipe, run `tools/sync-test-host` and
-`app:build-styles` again. `tools/sync-test-host` never deletes: remove a renamed or deleted recipe file from `test-host/`
+`tailwind:build` again. `tools/sync-test-host` never deletes: remove a renamed or deleted recipe file from `test-host/`
 yourself. `docker compose down` stops the test host.
 
 The test host image builds from the repository, not from `test-host/`: `compose.override.yaml` sets `context: ..` and
@@ -142,7 +142,7 @@ it when the test host's files it holds or its build inputs change (*Production i
 release.
 
 Without Docker, with PHP 8.4 or later and Composer: run `tools/sync-test-host`, then
-`(cd test-host && composer install && php bin/console app:build-styles && php bin/console asset-map:compile)`, and serve
+`(cd test-host && composer install && php bin/console tailwind:build && php bin/console asset-map:compile)`, and serve
 the test host with `php -S 127.0.0.1:8000 -t test-host/public tools/test-host-router.php`. The router forwards application
 and AssetMapper routes to Symfony and serves public files directly. Recompile when using compiled assets.
 
@@ -290,7 +290,7 @@ node tools/monthly/trends.mjs --out coverage/trends --php coverage/php/php-cover
 actionlint                                          # every workflow, with ShellCheck on its run steps (CI pins actionlint 1.7.12 and ShellCheck 0.11.0)
 ```
 
-Run `tools/sync-test-host` and `bin/console app:build-styles` first so the PHP tests render the current recipes and CSS.
+Run `tools/sync-test-host` and `bin/console tailwind:build` first so the PHP tests render the current recipes and CSS.
 Use `CREATE_SNAPSHOTS=true bin/phpunit` to create intentionally added snapshots. A change in a component's markup changes its snapshot in
 `test-host/tests/Twig/__snapshots__/`: rewrite it with `UPDATE_SNAPSHOTS=true bin/phpunit` and review it like code. CI
 runs them with `CREATE_SNAPSHOTS=false`, so a missing snapshot fails there. The patterns are in
@@ -494,7 +494,7 @@ are on the default branch.
    only the line `::: installation` (the toolkit replaces it with the install steps), `## Usage`, then more examples
    under `##` or `###` headings. Open each example with ```` ```twig {"preview":true} ````: the test host renders it and
    Playwright screenshots it in light and dark. A plain ```` ```twig ```` block is shown as code only.
-4. Run `tools/sync-test-host`, then `(cd test-host && php bin/console app:build-styles && php bin/console asset-map:compile)`: the
+4. Run `tools/sync-test-host`, then `(cd test-host && php bin/console tailwind:build && php bin/console asset-map:compile)`: the
    host serves the compiled CSS. Open `/preview/<recipe>/<example>?theme=dark` on the running [Symfony host](#setup).
    To review the rendered documentation and its embedded previews together, build the complete [local site](#docs)
    and open `/uxor/r/<recipe>/`.
@@ -530,8 +530,7 @@ are on the default branch.
   ([`docs/TEST-HOST-SECURITY.md`](docs/TEST-HOST-SECURITY.md), *Route inventory*), and outside `/lab` the `uxor_csrf`
   mechanism of a route that accepts POST; `RouteSecurityTest` checks both;
 - a `/lab` page's path in `tests/e2e/lab-pages.json`, or its name and reason in `NON_PAGE_ROUTES` (step 6);
-- the path lists that name the page: `test-host/tests/Security/SecurityHeadersTest.php`,
-  `test-host/tests/Functional/StylesheetBoundaryTest.php` and `tests/e2e/inventory.ts`;
+- the path lists that name the page: `test-host/tests/Security/SecurityHeadersTest.php` and `tests/e2e/inventory.ts`;
 - the rows of `docs/TEST-INVENTORY.md` that cite its spec or its test titles, and its screenshot baselines.
 
 ## Docs
