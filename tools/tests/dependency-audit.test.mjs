@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, posix } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { stepIn } from '../ci/step-attempts.mjs';
+import { stepIn } from './workflow-step.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const workflowPath = '.github/workflows/audit.yml';
@@ -159,27 +159,14 @@ test(`${name}'s manual runs audit every lane, and project selection gates its au
     }
 });
 
-test(`${name} lanes fail independently and keep distinct advisory artifacts without tolerating audit failures`, () => {
+test(`${name} lanes fail independently without tolerating audit failures`, () => {
     assert.match(jobText(job), /^ {12}fail-fast: false$/m);
     const audit = stepText(job, 'audit');
     assert.notEqual(property(audit, 'continue-on-error', 14), 'true');
     assert.equal(property(audit, 'working-directory', 14), '${{ matrix.directory }}');
-    const diagnosis = steps(job).find((step) => /uses: \.\/\.github\/actions\/jev-diagnosis/.test(step));
-    assert.ok(diagnosis);
-    assert.equal(property(diagnosis, 'if', 14), 'failure()');
-    assert.equal(property(diagnosis, 'continue-on-error', 14), 'true');
-    const timeout = Number(property(diagnosis, 'timeout-minutes', 14));
-    assert.ok(timeout > 0 && timeout <= 3, 'advisory diagnosis is bounded');
-    const artifact = property(diagnosis, 'artifact', 18);
-    assert.ok(artifact);
-    assert.ok(artifact.includes('${{ github.job }}'), 'the two ecosystems cannot overwrite each other\'s artifacts');
-    const names = projects.map(({ project }) => artifact.replaceAll('${{ github.job }}', job)
-        .replaceAll('${{ matrix.project }}', project).replaceAll('${{ github.run_id }}', '123').replaceAll('${{ github.run_attempt }}', '1'));
-    assert.equal(new Set(names).size, projects.length, 'matrix lanes cannot overwrite each other\'s evidence');
-    assert.ok(names.every((name) => !name.includes('${{')), 'all artifact identifiers are understood');
 });
 
-test(`${name}'s actual audit shell reads only the lock, captures each lane's output, and preserves a failure`, (t) => {
+test(`${name}'s actual audit shell reads only the lock and preserves a failure`, (t) => {
     const dir = scratch(t);
     const bin = join(dir, 'bin');
     mkdirSync(bin);
@@ -208,9 +195,8 @@ process.exit(Number(process.env.AUDIT_STATUS));
             assert.equal(run.status, status, `${project}: ${run.stdout}${run.stderr}`);
             const invocations = readFileSync(calls, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
             assert.deepEqual(invocations, [{ args: ecosystem.args, cwd }], 'one locked audit, no install or dependency resolution');
-            const log = readFileSync(join(runner, 'jev-audit.log'), 'utf8');
-            assert.equal(log, `audit stdout: ${project}\naudit stderr: ${project}\n`);
-            assert.equal(run.stdout, log, 'captured output also reaches the job log');
+            assert.equal(run.stdout, `audit stdout: ${project}\n`);
+            assert.equal(run.stderr, `audit stderr: ${project}\n`);
             assert.equal(existsSync(join(cwd, ecosystem.installed)), false);
         }
     }

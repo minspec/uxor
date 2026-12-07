@@ -35,7 +35,7 @@ jobs:
             && github.event.workflow_run.head_repository.full_name == github.repository
             || github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         runs-on: ubuntu-24.04
-        timeout-minutes: 33 # 30, plus 3 for the advisory Jev step
+        timeout-minutes: 30
         outputs:
             commit: ${{ steps.commit.outputs.commit }}
             versions: ${{ steps.versions.outputs.versions }}
@@ -89,44 +89,29 @@ jobs:
                   # shellcheck disable=SC2086
                   tools/release-plan.sh --ref "$COMMIT" --notes-dir "$RUNNER_TEMP/notes" $VERSIONS > "$RUNNER_TEMP/plan"
 
-            # The newest version, untagged: its commit installs from GitHub before any tag makes it a version (its
-            # output also goes to $RUNNER_TEMP/jev-install.log, for the Jev step: tools/ci/step-attempts.mjs)
+            # The newest version, untagged: its commit installs from GitHub before any tag makes it a version
             - name: Check the install
               id: install
               if: steps.versions.outputs.versions != ''
               env:
                   NEWEST: ${{ steps.versions.outputs.newest }}
               run: |
-                  set -o pipefail
-                  {
-                      # the plan on its own descriptor: the install check's commands cannot read it from stdin
-                      while read -r -u 3 version commit state; do
-                          [ "$version" = "$NEWEST" ] || continue # an older version gets no install check
-                          echo "$version: $state, $(git log -1 --format='%h %s' "$commit")"
-                          if [ "$state" = untagged ]; then
-                              KIT_REF="$commit" tools/tests/docker-install.sh
-                              echo "checked=$commit" >> "$GITHUB_OUTPUT"
-                          fi
-                      done 3< "$RUNNER_TEMP/plan"
-                  } 2>&1 | tee "$RUNNER_TEMP/jev-install.log"
-
-            # Advisory diagnosis of the failed install check (.github/actions/jev-diagnosis): never the job's verdict
-            - name: Jev diagnosis (advisory)
-              if: failure()
-              continue-on-error: true
-              timeout-minutes: 3
-              uses: ./.github/actions/jev-diagnosis
-              with:
-                  steps: ${{ toJSON(steps) }}
-                  job: Check the new version's install
-                  artifact: jev-input-release-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+                  # the plan on its own descriptor: the install check's commands cannot read it from stdin
+                  while read -r -u 3 version commit state; do
+                      [ "$version" = "$NEWEST" ] || continue # an older version gets no install check
+                      echo "$version: $state, $(git log -1 --format='%h %s' "$commit")"
+                      if [ "$state" = untagged ]; then
+                          KIT_REF="$commit" tools/tests/docker-install.sh
+                          echo "checked=$commit" >> "$GITHUB_OUTPUT"
+                      fi
+                  done 3< "$RUNNER_TEMP/plan"
 
     release:
         name: Tag and publish new versions
         needs: check
         if: needs.check.outputs.versions != ''
         runs-on: ubuntu-24.04
-        timeout-minutes: 13 # 10, plus 3 for the advisory Jev step
+        timeout-minutes: 10
         outputs:
             versions: ${{ needs.check.outputs.versions }}
         # one release at a time; on the job, so that the skipped runs (CI on other branches and pull requests) never
@@ -158,8 +143,7 @@ jobs:
                   # shellcheck disable=SC2086
                   tools/release-plan.sh --ref "$COMMIT" --notes-dir "$RUNNER_TEMP/notes" $VERSIONS > "$RUNNER_TEMP/plan"
 
-            # The newest version: tagged only if the check job checked the install of this very commit (its output also
-            # goes to $RUNNER_TEMP/jev-publish.log, for the Jev step: tools/ci/step-attempts.mjs)
+            # The newest version: tagged only if the check job checked the install of this very commit
             - name: Tag and publish
               id: publish
               env:
@@ -167,39 +151,36 @@ jobs:
                   NEWEST: ${{ needs.check.outputs.newest }}
                   CHECKED: ${{ needs.check.outputs.checked }}
               run: |
-                  set -o pipefail
-                  {
-                      git config user.name 'github-actions[bot]'
-                      git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-                      while read -r version commit state; do
-                          [ "$version" = "$NEWEST" ] || continue # an older version: the next step
-                          # published by an overlapping run while this one waited for the release slot: nothing to do
-                          if gh release view "$version" > /dev/null 2>&1; then
-                              echo "$version: already released"
-                              continue
-                          fi
-                          echo "$version: $state, $(git log -1 --format='%h %s' "$commit")"
-                          case "$state" in
-                              untagged)
-                                  if [ "$CHECKED" != "$commit" ]; then
-                                      echo "::error::$version: the install of $commit was not checked (checked: ${CHECKED:-none}); re-run the workflow"
-                                      exit 1
-                                  fi
-                                  git tag -a "$version" "$commit" -m "$(jq -r .name manifest.json) $version"
-                                  # the token for this push alone, in git's environment, never in the checkout's config
-                                  GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
-                                      GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \
-                                      git push origin "refs/tags/$version"
-                                  ;;
-                              tagged)
-                                  # on the expected commit: by an earlier run, after its install check passed, or by
-                                  # hand when GitHub refused that run's push (CONTRIBUTING.md, Releases)
-                                  ;;
-                              *) echo "::error::$version: $state"; exit 1 ;;
-                          esac
-                          gh release create "$version" --verify-tag --latest --title "$version" --notes-file "$RUNNER_TEMP/notes/$version.md"
-                      done < "$RUNNER_TEMP/plan"
-                  } 2>&1 | tee "$RUNNER_TEMP/jev-publish.log"
+                  git config user.name 'github-actions[bot]'
+                  git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+                  while read -r version commit state; do
+                      [ "$version" = "$NEWEST" ] || continue # an older version: the next step
+                      # published by an overlapping run while this one waited for the release slot: nothing to do
+                      if gh release view "$version" > /dev/null 2>&1; then
+                          echo "$version: already released"
+                          continue
+                      fi
+                      echo "$version: $state, $(git log -1 --format='%h %s' "$commit")"
+                      case "$state" in
+                          untagged)
+                              if [ "$CHECKED" != "$commit" ]; then
+                                  echo "::error::$version: the install of $commit was not checked (checked: ${CHECKED:-none}); re-run the workflow"
+                                  exit 1
+                              fi
+                              git tag -a "$version" "$commit" -m "$(jq -r .name manifest.json) $version"
+                              # the token for this push alone, in git's environment, never in the checkout's config
+                              GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
+                                  GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \
+                                  git push origin "refs/tags/$version"
+                              ;;
+                          tagged)
+                              # on the expected commit: by an earlier run, after its install check passed, or by
+                              # hand when GitHub refused that run's push (CONTRIBUTING.md, Releases)
+                              ;;
+                          *) echo "::error::$version: $state"; exit 1 ;;
+                      esac
+                      gh release create "$version" --verify-tag --latest --title "$version" --notes-file "$RUNNER_TEMP/notes/$version.md"
+                  done < "$RUNNER_TEMP/plan"
 
             # Older versions without a Release, after the newest one: a tagged one gets its Release from its notes at
             # its tag, not "Latest"; none gets an install check (today's check installs today's recipes, which an older
@@ -234,17 +215,6 @@ jobs:
                       esac
                   done < "$RUNNER_TEMP/plan"
                   exit "$status"
-
-            # Advisory diagnosis of the failed tag or release (.github/actions/jev-diagnosis): never the job's verdict
-            - name: Jev diagnosis (advisory)
-              if: failure()
-              continue-on-error: true
-              timeout-minutes: 3
-              uses: ./.github/actions/jev-diagnosis
-              with:
-                  steps: ${{ toJSON(steps) }}
-                  job: Tag and publish new versions
-                  artifact: jev-input-release-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
 
     pages:
         name: Publish documentation

@@ -1,6 +1,4 @@
 name: CI
-# an engines-only run (Release checks' Start the engines, or by hand) is named so that Start the engines can find one already
-# queued or running for a head; every other run keeps GitHub's own name (the commit's title, or the workflow's)
 run-name: "${{ github.event_name == 'workflow_dispatch' && inputs.engines_only && 'CI: Firefox and WebKit only' || '' }}"
 
 # Every push to a branch runs CI, so a same-repository branch is green before its PR opens. Fork pull requests run
@@ -8,9 +6,8 @@ run-name: "${{ github.event_name == 'workflow_dispatch' && inputs.engines_only &
 # A same-repository pull_request run skips the work and uses a different result name: its skipped check must never
 # satisfy CI result while the branch's push run is still running. Tag pushes do not run CI: release.yml checks a
 # release's install before tagging it. Actions are pinned by commit; Dependabot proposes their updates.
-# Once a day the install jobs that resolve consumer dependencies afresh run alone, on dev (the Changes job): a new
-# Symfony skeleton or Symfony Docker, the consumer's packages from Packagist, which a dev push that touches no install
-# may no longer run. The schedule on main only starts the daily run on dev, so a failure shows on dev.
+# Release branches (release/*), main, and pull requests targeting main run every verification lane unconditionally fresh.
+# Once a day the install jobs and cross-browser engines run on dev; the schedule on main only starts that daily run on dev.
 
 on:
     push:
@@ -22,21 +19,17 @@ on:
     workflow_dispatch:
         inputs:
             daily:
-                description: 'On dev only, the daily run: install checks with fresh consumer dependency resolution (what the schedule starts)'
+                description: 'On dev only, the daily run: install checks and cross-browser engines (what the schedule starts)'
                 type: boolean
                 default: false
             engines:
-                description: 'Run the browser tests in Firefox and WebKit too (on a push they wait for dev''s daily run: docs/TESTING.md, *Browsers*)'
+                description: 'Run the browser tests in Firefox and WebKit too'
                 type: boolean
                 default: false
             engines_only:
-                description: 'Run only the Firefox and WebKit browser tests, for this head (what Release checks starts); its result is CI result (engines only)'
+                description: 'Run only the Firefox and WebKit browser tests; its result is CI result (engines only)'
                 type: boolean
                 default: false
-            reuse:
-                description: 'Reuse an earlier pass of a lane whose inputs are unchanged (docs/TESTING.md, *Reused lanes*); off runs every selected lane fresh'
-                type: boolean
-                default: true
 
 permissions:
     contents: read
@@ -77,26 +70,20 @@ jobs:
                   REPO: ${{ github.repository }}
               run: gh workflow run ci.yml --repo "$REPO" --ref dev -f daily=true
 
-    # Which jobs this change could affect (tools/ci-changes.sh): a job it cannot affect is skipped, and a skipped job
-    # passes the branch rulesets. Pushes to main, a full manual run and a change to this workflow run everything.
-    # Feature pushes check every change since the verified integration base, falling back to where they left dev. A push to
-    # dev is compared with the commit of dev's last successful run, so every merge since is checked, those of a run that
-    # was cancelled or failed included; with none (a first run, a force push), everything runs. The daily run runs the
-    # installs only. A work order's own branch (work/<name>) runs like any branch, its pull request a draft or not:
-    # when its jobs are stacked, its tree after a job's merge is that job's, whose passes it reuses (CONTRIBUTING.md,
-    # *Work orders*).
+    # Which jobs this change could affect (tools/ci-changes.sh): a job it cannot affect is skipped on feature branches
+    # and dev. Pushes to main, release/* branches, pull requests targeting main, full manual runs and changes to this
+    # workflow run every lane unconditionally fresh (no artifact-marker reuse).
     changes:
         name: Changes
         if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
         runs-on: ubuntu-24.04
-        timeout-minutes: 8 # 5 for the job, plus 3 for the advisory collector and its upload
+        timeout-minutes: 5
         permissions:
             contents: read
-            actions: read # validated comparison baselines and shard timings
+            actions: read # validated comparison baselines on feature/dev pushes
             pull-requests: read # identify same-repository integration targets
         outputs:
-            timings: ${{ steps.timings.outputs.artifact }}
-            # each lane: run, reuse (an earlier pass with the same inputs) or skip (the change cannot affect it)
+            # each lane: run (always fresh) or skip (the change cannot affect it on feature/dev)
             lint-kit: ${{ steps.plan.outputs.lint-kit }}
             php: ${{ steps.plan.outputs.php }}
             static-site: ${{ steps.plan.outputs.static-site }}
@@ -107,16 +94,11 @@ jobs:
             workflows: ${{ steps.plan.outputs.workflows }}
             prod-image: ${{ steps.plan.outputs.prod-image }}
             importmap: ${{ steps.plan.outputs.importmap }}
-            # the browser job: Firefox and WebKit, job selection, and the matrix labels and configuration
             engines: ${{ steps.plan.outputs.engines }}
             browsers: ${{ steps.plan.outputs.browsers }}
             browser-matrix: ${{ steps.plan.outputs.browser-matrix }}
             browser-config: ${{ steps.plan.outputs.browser-config }}
-            # the plan's artifact, named once: a re-run of failed jobs keeps this job's outputs and reads the same plan
-            lane-plan: ${{ steps.plan.outputs.artifact }}
-            # the plan's artifact by id and its plan.json's SHA-256: CI result takes nothing else from it, and checks both
-            lane-plan-id: ${{ steps.plan-upload.outputs.artifact-id }}
-            lane-plan-sha256: ${{ steps.plan.outputs.sha256 }}
+            plan: ${{ steps.plan.outputs.plan }}
             base: ${{ steps.jobs.outputs.base }}
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -126,9 +108,7 @@ jobs:
 
             - name: The script's own cases
               id: cases
-              run: |
-                  set -o pipefail
-                  tools/tests/ci-changes.sh 2>&1 | tee "$RUNNER_TEMP/jev-cases.log"
+              run: tools/tests/ci-changes.sh
 
             - id: jobs
               env:
@@ -137,25 +117,18 @@ jobs:
                   ENGINES_ONLY: ${{ inputs.engines_only }}
                   REF: ${{ github.ref }}
                   PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+                  PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
                   GH_TOKEN: ${{ github.token }}
                   REPO: ${{ github.repository }}
               run: |
-                  # A pull request is checked out at its prospective merge. GitHub supplies the target base, which
-                  # must be a full commit ID in that merge's history. A feature push compares with its verified
-                  # upstream or the branch point from dev. Contrast reads the same comparison base.
                   if [ "$EVENT" = pull_request ]; then
                       if ! [[ "${PR_BASE_SHA:-}" =~ ^[0-9a-f]{40}$ ]] || ! git merge-base --is-ancestor "$PR_BASE_SHA" HEAD 2>/dev/null; then
                           echo "::error::The pull request base is missing, invalid or not an ancestor of the tested merge"
                           exit 1
                       fi
                       base=$PR_BASE_SHA
-                  elif [ "$EVENT" = push ] && [ "$REF" != refs/heads/main ] && [ "$REF" != refs/heads/dev ]; then
+                  elif [ "$EVENT" = push ] && [ "$REF" != refs/heads/main ] && [ "$REF" != refs/heads/dev ] && [[ "$REF" != refs/heads/release/* ]]; then
                       base=$(git merge-base HEAD origin/dev 2>/dev/null || true)
-                      # A push can precede its PR. In that case only a single active release PR into
-                      # main opened by the repository owner or a collaborator is a candidate. Branch
-                      # names and ancestry alone cannot certify the inherited changes. Use the
-                      # merge-base only after the target's own full CI verdict on that exact commit
-                      # has passed.
                       target=
                       if pulls=$(gh api --paginate "repos/$REPO/pulls?state=open&per_page=100"); then
                           target=$(jq -rs --arg repo "$REPO" --arg head "${REF#refs/heads/}" '
@@ -190,8 +163,6 @@ jobs:
                       base=
                   fi
                   echo "base=$base" >> "$GITHUB_OUTPUT"
-                  # dev: the commit of its last successful push run (dev changes only through reviewed pull requests, and
-                  # only a commit dev's history holds counts). Only for the jobs: Contrast's README pairing keeps no base
                   from=$base
                   if [ "$EVENT" = push ] && [ "$REF" = refs/heads/dev ]; then
                       green=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?branch=dev&event=push&status=success&per_page=10" \
@@ -201,148 +172,50 @@ jobs:
                       fi
                   fi
                   echo "comparison-base=$from" >> "$GITHUB_OUTPUT"
-                  # The classifier runs as it is at the base, which the change cannot edit: a branch that changes
-                  # tools/ci-changes.sh is classified by the base's copy (which runs everything for that path), and a base
-                  # without the script runs everything.
-                  # the daily run on dev only: elsewhere `daily` is ignored and everything runs, so a dispatch on a
-                  # branch cannot pass CI result with its checks skipped
                   if [ "$EVENT" = workflow_dispatch ] && [ "$ENGINES_ONLY" = true ]; then
-                      # Firefox and WebKit only, for the release pull request's head (Release checks) or by hand: every
-                      # other lane already has its result on this head's push run
                       echo "Firefox and WebKit only"
                       for job in lint-kit php static-site runtime-export fresh-install contrast demo workflows prod-image; do
                           echo "$job=false"
                       done > "$RUNNER_TEMP/jobs"
-                      echo "engines=true" >> "$RUNNER_TEMP/jobs"
                   elif [ "$EVENT" = workflow_dispatch ] && [ "$DAILY" = true ] && [ "$REF" = refs/heads/dev ]; then
-                      echo "The daily run: install checks with fresh dependency resolution"
+                      echo "The daily run: fresh install checks and cross-browser engines"
                       for job in lint-kit php static-site runtime-export fresh-install contrast demo workflows prod-image; do
                           case "$job" in fresh-install) echo "$job=true" ;; *) echo "$job=false" ;; esac
                       done > "$RUNNER_TEMP/jobs"
-                      # and Firefox and WebKit, unless they already passed on dev's inputs (the plan)
-                      echo "engines=true" >> "$RUNNER_TEMP/jobs"
+                  elif [ "$EVENT" = pull_request ] && [ "$PR_BASE_REF" = main ]; then
+                      echo "Everything runs fresh (pull request targeting main)"
+                      : > "$RUNNER_TEMP/jobs"
                   elif [ -n "$from" ] && git show "$from:tools/ci-changes.sh" > "$RUNNER_TEMP/ci-changes.sh" 2>/dev/null; then
                       echo "Changed since $from:"
                       git diff --name-only --no-renames "$from" HEAD | tee /dev/stderr | bash "$RUNNER_TEMP/ci-changes.sh" "$from" > "$RUNNER_TEMP/jobs"
                   else
-                      echo "Everything runs ($EVENT on $REF)"
+                      echo "Everything runs fresh ($EVENT on $REF)"
                       : > "$RUNNER_TEMP/jobs"
                   fi
-                  # a job the base's classifier does not know (one this branch adds) runs
                   for job in lint-kit php static-site runtime-export fresh-install contrast demo workflows prod-image; do
                       grep -q "^$job=" "$RUNNER_TEMP/jobs" || echo "$job=true" >> "$RUNNER_TEMP/jobs"
                   done
                   cat "$RUNNER_TEMP/jobs"
 
-            # One browser matrix runs Toolkit Chromium (demo) and
-            # Firefox and WebKit (engines), which with ENGINES_ON=daily wait on a push and run on the daily run
-            # (unless they passed on these inputs), on main and when a manual run asks; the plan writes the job's matrix.
-            # Each selected lane runs, or reuses an earlier pass with the same inputs (tools/ci/lane-evidence.mjs,
-            # docs/TESTING.md, *Reused lanes*): the markers for the lane's fingerprint, newest first, until a failure from
-            # a verified producer (which runs the lane) or a pass that verifies: at most 14 days old, recorded by CI result
-            # of a push or manual ci.yml run of this repository whose lane jobs all passed in their latest attempt, the
-            # fingerprint recomputed at that run's commit this one's. Never on main; off with the repository variable
-            # CI_REUSE=off or a manual run's `reuse` unchecked (both only stop the lookups: the run still records its
-            # markers). A lookup that fails runs the lane.
-            # This runs the branch's own copy of the tool, unlike the selector above, which runs as the base has it: the
-            # selector decides from the diff what a change can affect, so a branch could skip its own checks by editing
-            # it. The tool and ci.yml are inside every fingerprint, so a branch's own copy can only match a pass recorded
-            # by that same copy and workflow, and a push already runs the branch's own ci.yml.
-            # Fork PRs run selected lanes fresh. Their results remain useful to reviewers but are not trusted
-            # producers for later branch reuse: lane-evidence.mjs still accepts only same-repository push/manual runs.
             - name: Plan the lanes
               id: plan
               env:
-                  GH_TOKEN: ${{ github.token }}
-                  REPO: ${{ github.repository }}
-                  SHA: ${{ github.sha }}
                   REF: ${{ github.ref }}
-                  REUSE: ${{ (github.event_name == 'pull_request' || vars.CI_REUSE == 'off' || (github.event_name == 'workflow_dispatch' && !inputs.reuse)) && 'off' || 'on' }}
-                  ARTIFACT: lane-plan-${{ github.run_id }}-${{ github.run_attempt }}
+                  BASE_REF: ${{ github.event.pull_request.base.ref }}
                   ENGINES: ${{ inputs.engines && 'true' || 'false' }}
                   PLAN_EVENT: ${{ github.event_name == 'pull_request' && 'pull_request' || github.event_name == 'workflow_dispatch' && (inputs.engines_only && 'engines' || inputs.daily && github.ref == 'refs/heads/dev' && 'daily' || 'dispatch') || 'push' }}
               run: |
-                  echo "artifact=$ARTIFACT" >> "$GITHUB_OUTPUT"
-                  mkdir -p "$RUNNER_TEMP/lane-plan"
-                  node tools/ci/lane-evidence.mjs plan --repo "$REPO" --sha "$SHA" --ref "$REF" --reuse "$REUSE" \
-                      --event "$PLAN_EVENT" --engines-on "$ENGINES_ON" --engines "$ENGINES" --chromium-shards "$CHROMIUM_SHARDS" \
-                      --selection "$RUNNER_TEMP/jobs" --out "$RUNNER_TEMP/lane-plan/plan.json" --github-output "$GITHUB_OUTPUT"
-                  echo "sha256=$(sha256sum "$RUNNER_TEMP/lane-plan/plan.json" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-                  jq -r '"Lanes planned in \(.elapsed_ms) ms, \(.api_calls) API calls"' "$RUNNER_TEMP/lane-plan/plan.json" >> "$GITHUB_STEP_SUMMARY"
-
-            # the plan alone, for CI result's record and verdict (which run the tool of the run's own commit, never a copy
-            # from an artifact: another job of the run could replace an artifact of a predictable name)
-            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-              id: plan-upload
-              with:
-                  name: ${{ steps.plan.outputs.artifact }}
-                  path: ${{ runner.temp }}/lane-plan/plan.json
-                  if-no-files-found: error
-                  retention-days: 7
-
-            # The browser shards' timings, read once for the whole run so every shard plans from the same file: the
-            # shard-timings.json of dev's last green run (its ci-metrics artifact, written by the CI metrics job), else the
-            # committed tests/shard-timings.json. A file that is not schema 1 with a time in ms for every test is not
-            # used. dev changes only through reviewed pull requests; the times only balance the shards, and every
-            # shard's plan still checks that it runs each listed test once (docs/TESTING.md, *Shard balance*)
-            - name: Shard timings
-              id: timings
-              env:
-                  GH_TOKEN: ${{ github.token }}
-                  REPO: ${{ github.repository }}
-                  ARTIFACT: shard-timings-${{ github.run_id }}-${{ github.run_attempt }}
-              run: |
-                  out="$RUNNER_TEMP/shard-timings"
-                  mkdir -p "$out"
-                  cp tests/shard-timings.json "$out/shard-timings.json"
-                  source="the committed tests/shard-timings.json"
-                  # any event, not pushes only: dev's daily and engines-only runs are the ones that run Firefox and WebKit,
-                  # and each run's file carries every browser's newest times forward
-                  run=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?branch=dev&status=success&per_page=5" \
-                      --jq ".workflow_runs[] | select(.head_repository.full_name == \"$REPO\") | .id" 2>/dev/null | head -n1 || true)
-                  if [ -n "$run" ]; then
-                      artifact=$(gh api "repos/$REPO/actions/runs/$run/artifacts?per_page=100" \
-                          --jq '.artifacts[] | select(.name | startswith("ci-metrics-")) | select(.expired | not) | .id' 2>/dev/null | head -n1 || true)
-                      if [ -n "$artifact" ] && gh api "repos/$REPO/actions/artifacts/$artifact/zip" > "$RUNNER_TEMP/ci-metrics.zip" 2>/dev/null \
-                          && unzip -p "$RUNNER_TEMP/ci-metrics.zip" shard-timings.json > "$RUNNER_TEMP/candidate.json" 2>/dev/null \
-                          && node -e '
-                              const t = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
-                              const times = Object.values(t.tests ?? {});
-                              if (t.schema !== 1 || times.length === 0 || !times.every((v) => Number.isFinite(v) && v >= 0)) process.exit(1);
-                          ' "$RUNNER_TEMP/candidate.json"; then
-                          cp "$RUNNER_TEMP/candidate.json" "$out/shard-timings.json"
-                          source="dev's run $run"
-                      fi
-                  fi
-                  echo "Shard timings: $source"
-                  echo "Shard timings: $source" >> "$GITHUB_STEP_SUMMARY"
-                  echo "artifact=$ARTIFACT" >> "$GITHUB_OUTPUT"
-
-            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-              with:
-                  name: shard-timings-${{ github.run_id }}-${{ github.run_attempt }}
-                  path: ${{ runner.temp }}/shard-timings/shard-timings.json
-                  if-no-files-found: error
-                  retention-days: 7
-
-            # Advisory diagnosis of the step that failed (.github/actions/jev-diagnosis): never the job's verdict
-            - name: Jev diagnosis (advisory)
-              if: failure()
-              continue-on-error: true
-              timeout-minutes: 3
-              uses: ./.github/actions/jev-diagnosis
-              with:
-                  steps: ${{ toJSON(steps) }}
-                  job: Changes
-                  artifact: jev-input-ci-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+                  node tools/ci/plan-lanes.mjs plan \
+                      --ref "$REF" --base-ref "$BASE_REF" --event "$PLAN_EVENT" \
+                      --engines-on "$ENGINES_ON" --engines "$ENGINES" --chromium-shards "$CHROMIUM_SHARDS" \
+                      --selection "$RUNNER_TEMP/jobs" --github-output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY"
 
     # Quick checks: the short checks of three former jobs, as steps of one job (one runner, one admission, one setup):
     #
     # - Tool tests, on every run: every tool's own cases (tools/tests/*.test.mjs and tools/monthly/*.test.mjs; Node
-    #   built-ins only, no install, a few seconds; no browser job runs them again; Node's JUnit report, beside the
-    #   console's TAP, gives Jev each failed case), the repository security policy (the workflows, executable sinks,
-    #   tracked paths and ownership controls), and what any path can break whichever lanes the change runs: the test
-    #   inventory's names, the archive's payload, and the name check, which reads every file.
+    #   built-ins only, no install, a few seconds; no browser job runs them again), the repository security policy (the
+    #   workflows, executable sinks, tracked paths and ownership controls), and what any path can break whichever lanes
+    #   the change runs: the test inventory's names, the archive's payload, and the name check, which reads every file.
     # - Contrast, when tools/ci-changes.sh selects it: the theme's contrast, kit.css, llms.txt, what the markdown
     #   teaches, the icons, the README examples, the READMEs' versions and the README pairing (which reads the branch's
     #   commits since the Changes job's base).
@@ -354,15 +227,14 @@ jobs:
     # Every check is a step whose id names its check (tools-, contrast-, workflows-) and runs whatever another did
     # (`!cancelled()`), so a failure never hides the rest. The summary then writes each check's outcome (success, failure,
     # skipped when not selected, incomplete when a selected step did not run) to the job's outputs, which CI result reads
-    # per lane, and to the summary page, and fails the job when a selected check did not pass. (Each check's output also
-    # goes to $RUNNER_TEMP/jev-<id>.log, for the Jev step: tools/ci/step-attempts.mjs.)
+    # per lane, and to the summary page, and fails the job when a selected check did not pass.
     quick:
         name: Quick checks
         needs: changes
         # The dedicated engine dispatch publishes its own verdict. The push or full run still owns Tool tests.
         if: github.event_name != 'schedule' && !inputs.engines_only && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
         runs-on: ubuntu-24.04
-        timeout-minutes: 15 # the three checks' 5, 10 and 5 in a row, plus 3 for the advisory Jev steps
+        timeout-minutes: 12
         env:
             ACTIONLINT_VERSION: '1.7.12'
             ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8 # actionlint_1.7.12_linux_amd64.tar.gz
@@ -429,25 +301,20 @@ jobs:
               id: workflows-actionlint
               if: ${{ !cancelled() && needs.changes.outputs.workflows == 'run' }}
               run: |
-                  set -o pipefail
-                  "$RUNNER_TEMP/bin/actionlint" -shellcheck="$RUNNER_TEMP/bin/shellcheck" -pyflakes= 2>&1 | tee "$RUNNER_TEMP/jev-workflows-actionlint.log"
+                  "$RUNNER_TEMP/bin/actionlint" -shellcheck="$RUNNER_TEMP/bin/shellcheck" -pyflakes=
 
 
             # what release.yml would tag and publish from main, with this commit's script; it creates nothing
             - name: Release dry run on main
               id: workflows-dry-run
               if: ${{ !cancelled() && needs.changes.outputs.workflows == 'run' }}
-              run: |
-                  set -o pipefail
-                  tools/release-plan.sh --dry-run --ref origin/main 2>&1 | tee "$RUNNER_TEMP/jev-workflows-dry-run.log"
+              run: tools/release-plan.sh --dry-run --ref origin/main
 
 
             - name: The release plan's own cases
               id: workflows-release-plan
               if: ${{ !cancelled() && needs.changes.outputs.workflows == 'run' }}
-              run: |
-                  set -o pipefail
-                  tools/tests/release-plan.sh 2>&1 | tee "$RUNNER_TEMP/jev-workflows-release-plan.log"
+              run: tools/tests/release-plan.sh
 
 
             # Tool tests -----------------------------------------------------------------------------------------------
@@ -475,9 +342,7 @@ jobs:
             - name: Test inventory references
               id: tools-inventory
               if: ${{ !cancelled() }}
-              run: |
-                  set -o pipefail
-                  node tools/test-inventory.mjs 2>&1 | tee "$RUNNER_TEMP/jev-tools-inventory.log"
+              run: node tools/test-inventory.mjs
 
 
             - name: Every URL of the kit's repository is manifest.json's homepage
@@ -495,23 +360,7 @@ jobs:
             - name: The tools' own cases
               id: tools-cases
               if: ${{ !cancelled() }}
-              run: >-
-                  node --test --test-reporter=tap --test-reporter-destination=stdout
-                  --test-reporter=junit --test-reporter-destination="$RUNNER_TEMP/node-tests.xml"
-                  'tools/tests/*.test.mjs' 'tools/monthly/*.test.mjs'
-
-
-            # Advisory diagnosis of each failed case (.github/actions/jev-diagnosis): never the job's verdict
-            - name: Jev diagnosis of the tools' cases (advisory)
-              if: ${{ failure() && steps.tools-cases.outcome == 'failure' }}
-              continue-on-error: true
-              timeout-minutes: 3
-              uses: ./.github/actions/jev-diagnosis
-              with:
-                  junit: ${{ runner.temp }}/node-tests.xml
-                  junit-project: node
-                  job: Quick checks
-                  artifact: jev-input-ci-${{ github.job }}-cases-${{ github.run_id }}-${{ github.run_attempt }}
+              run: node --test 'tools/tests/*.test.mjs' 'tools/monthly/*.test.mjs'
 
 
             # Contrast -------------------------------------------------------------------------------------------------
@@ -538,57 +387,43 @@ jobs:
             - name: Token contrast (tools/contrast/pairs.json, both themes)
               id: contrast-tokens
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
-              run: |
-                  set -o pipefail
-                  node tools/contrast/check.mjs 2>&1 | tee "$RUNNER_TEMP/jev-contrast-tokens.log"
+              run: node tools/contrast/check.mjs
 
 
             - name: The theme recipe ships kit.css unchanged
               id: contrast-theme-css
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
-              run: |
-                  set -o pipefail
-                  cmp kit.css theme/assets/styles/uxor.css 2>&1 | tee "$RUNNER_TEMP/jev-contrast-theme-css.log"
+              run: cmp kit.css theme/assets/styles/uxor.css
 
 
             - name: llms.txt matches docs/RECIPES.md's recipe tables
               id: contrast-llms
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
-              run: |
-                  set -o pipefail
-                  node tools/llms-txt.mjs --check 2>&1 | tee "$RUNNER_TEMP/jev-contrast-llms.log"
+              run: node tools/llms-txt.mjs --check
 
 
             - name: The markdown teaches no Flowbite JS, palette color, inline handler or style
               id: contrast-docs-lint
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
-              run: |
-                  set -o pipefail
-                  node tools/docs-lint.mjs 2>&1 | tee "$RUNNER_TEMP/jev-contrast-docs-lint.log"
+              run: node tools/docs-lint.mjs
 
 
             - name: Icons are flowbite names written in full, in the recipes' templates and the markdown
               id: contrast-icons
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
-              run: |
-                  set -o pipefail
-                  node tools/icon-lint.mjs 2>&1 | tee "$RUNNER_TEMP/jev-contrast-icons.log"
+              run: node tools/icon-lint.mjs
 
 
             - name: Every README example is one the demo reads
               id: contrast-fences
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
-              run: |
-                  set -o pipefail
-                  node tools/fence-coverage.mjs 2>&1 | tee "$RUNNER_TEMP/jev-contrast-fences.log"
+              run: node tools/fence-coverage.mjs
 
 
             - name: Each recipe README renders its manifest's dependencies and writes no version table
               id: contrast-readme-versions
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
-              run: |
-                  set -o pipefail
-                  node tools/readme-versions.mjs 2>&1 | tee "$RUNNER_TEMP/jev-contrast-readme-versions.log"
+              run: node tools/readme-versions.mjs
 
 
             # The Changes job's base: none for main, dev or a run by hand, which compares nothing
@@ -597,21 +432,7 @@ jobs:
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
               env:
                   BASE: ${{ needs.changes.outputs.base }}
-              run: |
-                  set -o pipefail
-                  node tools/readme-pairing.mjs --base "$BASE" 2>&1 | tee "$RUNNER_TEMP/jev-contrast-readme-pairing.log"
-
-
-            # Advisory diagnosis of the steps that failed (.github/actions/jev-diagnosis): never the job's verdict
-            - name: Jev diagnosis (advisory)
-              if: failure()
-              continue-on-error: true
-              timeout-minutes: 3
-              uses: ./.github/actions/jev-diagnosis
-              with:
-                  steps: ${{ toJSON(steps) }}
-                  job: Quick checks
-                  artifact: jev-input-ci-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+              run: node tools/readme-pairing.mjs --base "$BASE"
 
 
             # Each check's outcome, from its steps: the job's outputs (CI result reads them per lane) and the summary page
@@ -671,7 +492,7 @@ jobs:
             matrix:
                 toolkit: [locked, minimum]
         runs-on: ubuntu-24.04
-        timeout-minutes: 13 # 10, plus 3 for the advisory Jev step (.github/actions/jev-diagnosis): a diagnosis must never be what times the job out
+        timeout-minutes: 10
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -721,23 +542,11 @@ jobs:
             - name: Lint
               id: lint
               run: |
-                  set -o pipefail
-                  "$RUNNER_TEMP/toolkit/vendor/bin/ux-toolkit-kit-lint" "$RUNNER_TEMP/kit" 2>&1 | tee "$RUNNER_TEMP/jev-lint.log"
+                  "$RUNNER_TEMP/toolkit/vendor/bin/ux-toolkit-kit-lint" "$RUNNER_TEMP/kit"
 
             - name: Debug (what the toolkit sees in the repository)
               run: |
                   "$RUNNER_TEMP/toolkit/vendor/bin/ux-toolkit-kit-debug" "$GITHUB_WORKSPACE"
-
-            # Advisory diagnosis of the step that failed (.github/actions/jev-diagnosis): never the job's verdict
-            - name: Jev diagnosis (advisory)
-              if: failure()
-              continue-on-error: true
-              timeout-minutes: 3
-              uses: ./.github/actions/jev-diagnosis
-              with:
-                  steps: ${{ toJSON(steps) }}
-                  job: Lint kit (${{ matrix.toolkit }})
-                  artifact: jev-input-ci-${{ github.job }}-${{ matrix.toolkit }}-${{ github.run_id }}-${{ github.run_attempt }}
 
     # The demo's importmap packages (demo/importmap.php), downloaded once per run from the CDN (jsdelivr) and shared as
     # an artifact with every job that installs the demo: the browser shards, Kit PHP and the static site. AssetMapper
@@ -749,7 +558,7 @@ jobs:
         needs: changes
         if: needs.changes.outputs.importmap == 'run'
         runs-on: ubuntu-24.04
-        timeout-minutes: 13 # 10, plus 3 for the advisory Jev step (.github/actions/jev-diagnosis): a diagnosis must never be what times the job out
+        timeout-minutes: 10
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -763,32 +572,26 @@ jobs:
                   coverage: none
 
             # without the auto-scripts, whose importmap:install would download once, unretried
-            # (its output, and the download's, also go to $RUNNER_TEMP/jev-<id>.log, for the Jev step)
             - name: Install the demo's dependencies
               id: deps
               working-directory: demo
-              run: |
-                  set -o pipefail
-                  composer install --no-interaction --no-progress --no-scripts 2>&1 | tee "$RUNNER_TEMP/jev-deps.log"
+              run: composer install --no-interaction --no-progress --no-scripts
 
             - name: Download the importmap packages (3 attempts)
               id: download
               working-directory: demo
               run: |
-                  set -o pipefail
-                  {
-                      for attempt in 1 2 3; do
-                          if bin/console importmap:install; then
-                              exit 0
-                          fi
-                          if [ "$attempt" -lt 3 ]; then
-                              echo "::warning::importmap:install failed (attempt $attempt of 3); retrying in $((attempt * 20)) s"
-                              sleep $((attempt * 20))
-                          fi
-                      done
-                      echo "::error::importmap:install failed 3 times: the CDN did not answer"
-                      exit 1
-                  } 2>&1 | tee "$RUNNER_TEMP/jev-download.log"
+                  for attempt in 1 2 3; do
+                      if bin/console importmap:install; then
+                          exit 0
+                      fi
+                      if [ "$attempt" -lt 3 ]; then
+                          echo "::warning::importmap:install failed (attempt $attempt of 3); retrying in $((attempt * 20)) s"
+                          sleep $((attempt * 20))
+                      fi
+                  done
+                  echo "::error::importmap:install failed 3 times: the CDN did not answer"
+                  exit 1
 
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
@@ -797,23 +600,12 @@ jobs:
                   if-no-files-found: error
                   retention-days: 1
 
-            # Advisory diagnosis of the step that failed (.github/actions/jev-diagnosis): never the job's verdict
-            - name: Jev diagnosis (advisory)
-              if: failure()
-              continue-on-error: true
-              timeout-minutes: 3
-              uses: ./.github/actions/jev-diagnosis
-              with:
-                  steps: ${{ toJSON(steps) }}
-                  job: Importmap packages
-                  artifact: jev-input-ci-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
-
     php:
         name: Kit PHP
         needs: [changes, importmap]
         if: needs.changes.outputs.php == 'run'
         runs-on: ubuntu-24.04
-        timeout-minutes: 18 # 15, plus 3 for the advisory Jev step (.github/actions/jev-diagnosis): a diagnosis must never be what times the job out
+        timeout-minutes: 15
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -904,22 +696,7 @@ jobs:
               working-directory: demo
               env:
                   CREATE_SNAPSHOTS: 'false'
-              run: bin/phpunit --log-junit "$RUNNER_TEMP/phpunit.xml"
-
-            # Advisory diagnosis of each failed PHPUnit test by Jev (TypeSafe), as for the browser tests: the JUnit report
-            # becomes the same failed-attempts.json (tools/ci/junit-attempts.mjs), with the test log as the server log. It
-            # never changes the verdict (continue-on-error, and it exits 0 without the key or when the provider fails).
-            - name: Jev diagnosis (advisory)
-              if: ${{ failure() && steps.phpunit.outcome == 'failure' }}
-              continue-on-error: true
-              timeout-minutes: 3
-              uses: ./.github/actions/jev-diagnosis
-              with:
-                  junit: ${{ runner.temp }}/phpunit.xml
-                  server-log: demo/var/log/test.log
-                  job: Kit PHP
-                  dir: ${{ runner.temp }}/jev-phpunit
-                  artifact: jev-input-ci-phpunit-${{ github.run_id }}-${{ github.run_attempt }}
+              run: bin/phpunit
 
             # PHPStan reads the classes the kit's PHP uses (Symfony) from the demo's dependencies, and also checks the
             # demo's tables and tests; it is installed in a scratch directory with its Symfony and PHPUnit extensions
@@ -953,7 +730,7 @@ jobs:
         needs: changes
         if: needs.changes.outputs.static-site == 'run'
         runs-on: ubuntu-24.04
-        timeout-minutes: 13
+        timeout-minutes: 10
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -980,62 +757,40 @@ jobs:
 
             - name: Build the website
               id: build
-              run: |
-                  set -o pipefail
-                  tools/build-static.sh _site/uxor --website-only --base-path=/uxor 2>&1 | tee "$RUNNER_TEMP/jev-build.log"
+              run: tools/build-static.sh _site/uxor --website-only --base-path=/uxor
 
             - name: Test website publishing
               id: publishing
               working-directory: website
-              run: |
-                  set -o pipefail
-                  vendor/bin/phpunit 2>&1 | tee "$RUNNER_TEMP/jev-publishing.log"
+              run: vendor/bin/phpunit
 
             - name: Install the website test client
               id: website-browser-install
-              run: |
-                  set -o pipefail
-                  npm ci --no-audit --no-fund 2>&1 | tee "$RUNNER_TEMP/jev-website-browser-install.log"
+              run: npm ci --no-audit --no-fund
 
             - name: Wait for the website Playwright image
               id: wait-website-browser
               run: |
-                  set -o pipefail
-                  {
-                      status=0
-                      node tools/ci/background.mjs wait website-browser --timeout 300 || status=$?
-                      if [ "$status" -eq 2 ]; then
-                          bash tools/ci/with-playwright-browser.sh website --pull
-                      elif [ "$status" -ne 0 ]; then
-                          exit "$status"
-                      fi
-                  } 2>&1 | tee "$RUNNER_TEMP/jev-wait-website-browser.log"
+                  status=0
+                  node tools/ci/background.mjs wait website-browser --timeout 300 || status=$?
+                  if [ "$status" -eq 2 ]; then
+                      bash tools/ci/with-playwright-browser.sh website --pull
+                  elif [ "$status" -ne 0 ]; then
+                      exit "$status"
+                  fi
 
             - name: Check website navigation in Chromium
               id: navigation
               env:
                   WEBSITE_OUTPUT: ${{ github.workspace }}/_site/uxor
-              run: |
-                  set -o pipefail
-                  bash tools/ci/with-playwright-browser.sh website npx playwright test --config=website/playwright.config.ts \
-                      2>&1 | tee "$RUNNER_TEMP/jev-navigation.log"
-
-            - name: Jev diagnosis (advisory)
-              if: failure()
-              continue-on-error: true
-              timeout-minutes: 3
-              uses: ./.github/actions/jev-diagnosis
-              with:
-                  steps: ${{ toJSON(steps) }}
-                  job: Static site
-                  artifact: jev-input-ci-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+              run: bash tools/ci/with-playwright-browser.sh website npx playwright test --config=website/playwright.config.ts
 
     runtime-export:
         name: Runtime export
         needs: [changes, importmap]
         if: needs.changes.outputs.runtime-export == 'run'
         runs-on: ubuntu-24.04
-        timeout-minutes: 18 # 15, plus 3 for the advisory Jev step (.github/actions/jev-diagnosis): a diagnosis must never be what times the job out
+        timeout-minutes: 15
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -1054,30 +809,16 @@ jobs:
                   name: importmap-packages
                   path: demo/assets/vendor
 
-            # (its output also goes to $RUNNER_TEMP/jev-build.log, for the Jev step)
             - name: Build and check the runtime export
               id: build
-              run: |
-                  set -o pipefail
-                  tools/build-static.sh _site --runtime-only --base-path="/${GITHUB_REPOSITORY#*/}" 2>&1 | tee "$RUNNER_TEMP/jev-build.log"
-
-            # Advisory diagnosis of the step that failed (.github/actions/jev-diagnosis): never the job's verdict
-            - name: Jev diagnosis (advisory)
-              if: failure()
-              continue-on-error: true
-              timeout-minutes: 3
-              uses: ./.github/actions/jev-diagnosis
-              with:
-                  steps: ${{ toJSON(steps) }}
-                  job: Runtime export
-                  artifact: jev-input-ci-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+              run: tools/build-static.sh _site --runtime-only --base-path="/${GITHUB_REPOSITORY#*/}"
 
     fresh-install:
         name: Fresh install
         needs: changes
         if: needs.changes.outputs.fresh-install == 'run'
         runs-on: ubuntu-24.04
-        timeout-minutes: 13 # 10, plus 3 for the advisory Jev step (.github/actions/jev-diagnosis): a diagnosis must never be what times the job out
+        timeout-minutes: 10
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -1091,59 +832,32 @@ jobs:
                   coverage: none
 
             # a fresh Symfony skeleton, set up as README.md says: `ux:install` of a page block and a form block works
-            # (the output also goes to $RUNNER_TEMP/jev-install.log, for the Jev step)
             - name: ux:install dashboard-home on a fresh Symfony skeleton
               id: install
               env:
                   UX_TOOLKIT_VERSION: ${{ env.UX_TOOLKIT_MINIMUM_VERSION }}
-              run: |
-                  set -o pipefail
-                  tools/tests/fresh-install.sh 2>&1 | tee "$RUNNER_TEMP/jev-install.log"
-
-            # Advisory diagnosis of the step that failed (.github/actions/jev-diagnosis): never the job's verdict
-            - name: Jev diagnosis (advisory)
-              if: failure()
-              continue-on-error: true
-              timeout-minutes: 3
-              uses: ./.github/actions/jev-diagnosis
-              with:
-                  steps: ${{ toJSON(steps) }}
-                  job: Fresh install
-                  artifact: jev-input-ci-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+              run: tools/tests/fresh-install.sh
 
     docker-install:
         name: Fresh install (Symfony Docker, from GitHub)
         needs: changes
         if: needs.changes.outputs.fresh-install == 'run'
         runs-on: ubuntu-24.04
-        timeout-minutes: 23 # 20, plus 3 for the advisory Jev step (.github/actions/jev-diagnosis): a diagnosis must never be what times the job out
+        timeout-minutes: 20
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   persist-credentials: false
 
             # the kit as users get it: GitHub's archive of this commit, installed and exercised over HTTPS in a new
-            # Symfony Docker project. The host job runs the full scenario (the log also goes to Jev).
+            # Symfony Docker project. The host job runs the full scenario.
             - name: ux:install from GitHub in a fresh Symfony Docker project
               id: install
               env:
                   KIT_REPOSITORY: ${{ github.repository }}
                   KIT_REF: ${{ github.sha }}
                   UX_TOOLKIT_VERSION: ${{ env.UX_TOOLKIT_MINIMUM_VERSION }}
-              run: |
-                  set -o pipefail
-                  tools/tests/docker-install.sh --smoke 2>&1 | tee "$RUNNER_TEMP/jev-install.log"
-
-            # Advisory diagnosis of the step that failed (.github/actions/jev-diagnosis): never the job's verdict
-            - name: Jev diagnosis (advisory)
-              if: failure()
-              continue-on-error: true
-              timeout-minutes: 3
-              uses: ./.github/actions/jev-diagnosis
-              with:
-                  steps: ${{ toJSON(steps) }}
-                  job: Fresh install (Symfony Docker, from GitHub)
-                  artifact: jev-input-ci-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+              run: tools/tests/docker-install.sh --smoke
 
     # The demo's production image (demo/Dockerfile, target frankenphp_prod), which no other job builds: built from the
     # repository as the dev image is (the kit beside the demo, demo/Dockerfile.dockerignore naming what it holds), for
@@ -1156,7 +870,7 @@ jobs:
         needs: changes
         if: needs.changes.outputs.prod-image == 'run'
         runs-on: ubuntu-24.04
-        timeout-minutes: 23 # 20, plus 3 for the advisory Jev step (.github/actions/jev-diagnosis): a diagnosis must never be what times the job out
+        timeout-minutes: 20
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -1164,32 +878,13 @@ jobs:
 
             - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-            # (the output also goes to $RUNNER_TEMP/jev-build.log, for the Jev step)
             - name: Build the production image
               id: build
-              run: |
-                  set -o pipefail
-                  {
-                      docker buildx build --platform linux/amd64 --target frankenphp_prod --load --progress plain -t uxor-demo-prod:ci -f demo/Dockerfile .
-                  } 2>&1 | tee "$RUNNER_TEMP/jev-build.log"
+              run: docker buildx build --platform linux/amd64 --target frankenphp_prod --load --progress plain -t uxor-demo-prod:ci -f demo/Dockerfile .
 
-            # (the output also goes to $RUNNER_TEMP/jev-prod-image.log, for the Jev step)
             - name: Run the production image
               id: prod-image
-              run: |
-                  set -o pipefail
-                  tools/tests/prod-image.sh uxor-demo-prod:ci 2>&1 | tee "$RUNNER_TEMP/jev-prod-image.log"
-
-            # Advisory diagnosis of the step that failed (.github/actions/jev-diagnosis): never the job's verdict
-            - name: Jev diagnosis (advisory)
-              if: failure()
-              continue-on-error: true
-              timeout-minutes: 3
-              uses: ./.github/actions/jev-diagnosis
-              with:
-                  steps: ${{ toJSON(steps) }}
-                  job: Production image
-                  artifact: jev-input-ci-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+              run: tools/tests/prod-image.sh uxor-demo-prod:ci
 
     # The demo build cache. This is the only job that can write a package.
     # It runs only on dev and main, whose code changes through reviewed pull requests, and only builds images and
@@ -1197,7 +892,7 @@ jobs:
     cache:
         name: Build cache
         needs: changes
-        if: (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && (needs.changes.outputs.demo == 'run' || needs.changes.outputs.demo == 'reuse')
+        if: (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && needs.changes.outputs.demo == 'run'
         runs-on: ubuntu-24.04
         timeout-minutes: 30
         continue-on-error: true
@@ -1226,7 +921,7 @@ jobs:
               run: printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
 
             - name: Build the demo image into the cache
-              if: needs.changes.outputs.demo == 'run' || needs.changes.outputs.demo == 'reuse'
+              if: needs.changes.outputs.demo == 'run'
               uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
               env:
                   DOCKER_BUILD_SUMMARY: 'false' # no build summary and no .dockerbuild record artifact per build
@@ -1257,9 +952,7 @@ jobs:
         permissions:
             contents: read # no packages: write: the build cache is written by the cache job alone, on dev and main
             actions: read # the run's jobs, to wait for Importmap packages
-        # 25 for the tests, plus 3 for the advisory Jev step and its upload (.github/actions/jev-diagnosis): a diagnosis
-        # must never be what times the job out
-        timeout-minutes: 28
+        timeout-minutes: 25
         # The three browser lanes share their Symfony host, pinned browser image and setup steps.
         # The Changes job lists the selected suites and shards. See docs/TESTING.md, *Browsers*.
         env:
@@ -1284,7 +977,7 @@ jobs:
               run: git sparse-checkout set --no-cone --stdin < tools/ci/browser-checkout.patterns
 
             - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-              id: node # its cache-hit output, for the job's metrics
+              id: node
               with:
                   node-version: 26
                   cache: npm
@@ -1399,20 +1092,16 @@ jobs:
 
             # The browser runs in the Playwright image pinned by UXor (see playwright.config.ts), so
             # screenshot comparisons use a reproducible browser environment and UXor's committed baselines. The image
-            # holds the three browsers; the tests launch only the job's own. Each part's seconds go to the job's metrics.
+            # holds the three browsers; the tests launch only the job's own.
             - name: Install Playwright
               id: install
               run: |
-                  start=$SECONDS
                   npm ci
-                  echo "npm-ci-seconds=$((SECONDS - start))" >> "$GITHUB_OUTPUT"
                   # the pull started at the top of the job; pulled here when it was not started (exit status 2)
                   status=0
                   node tools/ci/background.mjs wait playwright-image --timeout 300 || status=$?
                   if [ "$status" -eq 2 ]; then
-                      start=$SECONDS
                       docker pull "$(node tools/playwright-image.mjs)"
-                      echo "playwright-image-seconds=$((SECONDS - start))" >> "$GITHUB_OUTPUT"
                   elif [ "$status" -ne 0 ]; then
                       exit "$status"
                   fi
@@ -1425,19 +1114,12 @@ jobs:
                   DEMO_URL: https://localhost
               run: node tools/prepare-tests.mjs
 
-            # the run's shard timings, the same file in every shard (the Changes job)
-            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-              with:
-                  name: ${{ needs.changes.outputs.timings }}
-                  path: ${{ runner.temp }}/shard-timings
-
             # The shard's tests, split by recorded test time instead of Playwright's count split (tools/ci/shard-plan.mjs,
             # tests/shard-timings.json): every shard lists the job's tests with the same projects and filters as the run
             # below, computes the same plan (longest first to the least loaded shard), and runs its own list
             # (--test-list), after checking that Playwright selects exactly its planned tests. Missing or stale timings
             # (under half the listed tests timed) fall back to --shard=N/M in every shard alike. A list that cannot be
             # read, or a plan that would drop or repeat a test, fails here: a shard never runs a guess.
-            # docs/TESTING.md, *Shard balance*
             - name: Plan the shard's tests
               id: plan
               env:
@@ -1449,7 +1131,7 @@ jobs:
                   read -r -a projects <<< "$BROWSER_PROJECTS"
                   PLAYWRIGHT_JSON_OUTPUT_FILE="$PLAN_DIR/all.json" npx playwright test --list --reporter=json "${projects[@]}" \
                       > "$PLAN_DIR/all.log" 2>&1 || { cat "$PLAN_DIR/all.log"; exit 1; }
-                  node tools/ci/shard-plan.mjs plan --list "$PLAN_DIR/all.json" --timings "$RUNNER_TEMP/shard-timings/shard-timings.json" \
+                  node tools/ci/shard-plan.mjs plan --list "$PLAN_DIR/all.json" --timings tests/shard-timings.json \
                       --shard "$BROWSER_SHARD" --shards "$BROWSER_SHARD_COUNT" --out "$PLAN_DIR"
                   mkdir -p playwright-results
                   cp "$PLAN_DIR/plan.json" playwright-results/shard-plan.json
@@ -1544,30 +1226,7 @@ jobs:
                   fi
                   node tools/ci/playwright-summary.mjs playwright-results/results.json
 
-            # CI's own numbers, for later optimizations (tools/ci/ci-metrics.mjs job), report only: the demo image's
-            # build records (cached of total steps: did the build cache serve the build), the npm cache hit and
-            # the seconds of npm ci and of the Playwright image's pull, in job-metrics.json next to the results. CI
-            # result gathers every shard's with their durations.json. It never fails the job.
-            - name: Record the job's metrics (advisory)
-              if: ${{ !cancelled() }}
-              continue-on-error: true
-              timeout-minutes: 1
-              env:
-                  BROWSER: ${{ env.BROWSER_ARTIFACT_KEY }}
-                  SHARD: ${{ env.BROWSER_SHARD }}/${{ env.BROWSER_SHARD_COUNT }}
-                  NPM_CACHE_HIT: ${{ steps.node.outputs.cache-hit }}
-                  NPM_CI_SECONDS: ${{ steps.install.outputs.npm-ci-seconds }}
-                  IMAGE_PULL_SECONDS: ${{ steps.install.outputs.playwright-image-seconds }}
-                  IMAGE_PULL_WAIT_SECONDS: ${{ steps.install.outputs.playwright-image-wait-seconds }}
-              run: |
-                  timeout 30 docker buildx history ls --format json > "$RUNNER_TEMP/buildx-history.jsonl" || true
-                  node tools/ci/ci-metrics.mjs job --buildx "$RUNNER_TEMP/buildx-history.jsonl" --out playwright-results/job-metrics.json
-
-            # Every shard keeps its results, green or red: results.json (each test's attempts, durations and outcome:
-            # passed, failed, flaky), failed-attempts.json (every failed attempt, retry-recovered ones included),
-            # durations.json (wall time, summed test time, slowest tests, per-file totals: report-only, to compare runs),
-            # job-metrics.json (the build cache and setup times above), shard-plan.json (how the shard's tests were
-            # chosen, and every shard's planned tests and time) and summary.md, so a test that failed once and passed on its retry leaves a record
+            # Every shard keeps its results, green or red: results.json, durations.json, shard-plan.json and summary.md
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               if: ${{ !cancelled() }}
               with:
@@ -1594,25 +1253,6 @@ jobs:
                       test-results/
                   retention-days: 7
 
-            # Advisory diagnosis of each failed attempt, retry-recovered ones included, by Jev (TypeSafe):
-            # tools/ci/jev-diagnosis.mjs sends each attempt's sanitized error and the server log lines of its time span,
-            # and shows the likely cause and the excerpt it selects as a warning; one assessment.json per failed attempt
-            # and the summary are kept like the results, 30 days (.github/actions/jev-diagnosis). It never changes the
-            # verdict: it may fail or time out (continue-on-error), it exits 0 when the key is missing or the provider
-            # fails, and it runs after the tests. The key is given to this step only.
-            - name: Jev diagnosis (advisory)
-              if: ${{ always() && (steps.results.outputs.failed > 0 || steps.results.outputs.flaky > 0) }}
-              continue-on-error: true
-              timeout-minutes: 3
-              uses: ./.github/actions/jev-diagnosis
-              with:
-                  attempts: playwright-results/failed-attempts.json
-                  compose-logs: demo
-                  shard: ${{ env.BROWSER_ARTIFACT_KEY }} ${{ env.BROWSER_SHARD }}/${{ env.BROWSER_SHARD_COUNT }}
-                  job: Browser checks (${{ matrix.label }})
-                  dir: ${{ runner.temp }}/jev-${{ env.BROWSER_ARTIFACT_KEY }}-${{ env.BROWSER_SHARD }}
-                  artifact: jev-input-ci-${{ env.BROWSER_ARTIFACT_KEY }}-${{ env.BROWSER_SHARD }}-${{ github.run_id }}-${{ github.run_attempt }}
-
             # Last, so the end of the job log names what failed (after the demo's logs): the summary written above
             - name: Playwright summary
               if: ${{ !cancelled() }}
@@ -1620,31 +1260,19 @@ jobs:
                   cat playwright-results/summary.md 2>/dev/null || echo "No summary, the Read the results step did not run to the end"
 
     # One check for the branch rulesets to require. Requiring an individual shard would leave a pull request pending
-    # when that shard is not selected. The verdict passes when each lane ran fresh and passed, reused a pass whose evidence
-    # still holds (requalified here), or was skipped as unaffected; and records the lanes that ran fresh, for later runs
-    # (tools/ci/lane-evidence.mjs, docs/TESTING.md, *Reused lanes*).
+    # when that shard is not selected. Every selected lane must run fresh and pass; no artifact markers or reuse.
     result:
-        # Pushes, full manual runs and fork PRs publish the required check. A same-repository PR's skipped job has a
-        # different name, so it cannot satisfy CI result before the push run. Partial manual runs keep their own names.
         name: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && 'CI result (push runs separately)' || github.event_name == 'workflow_dispatch' && inputs.engines_only && 'CI result (engines only)' || github.event_name == 'workflow_dispatch' && inputs.daily && github.ref == 'refs/heads/dev' && 'CI result (daily)' || 'CI result' }}
         if: ${{ always() && github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository) }}
         needs: [changes, quick, importmap, lint-kit, php, static-site, runtime-export, fresh-install, docker-install, demo, prod-image]
         runs-on: ubuntu-24.04
-        # the daily run's engines, for the Engines issue job: passed or failed, and what changed since their last pass
         outputs:
             engines-status: ${{ steps.finish.outputs.engines-status }}
             engines-report: ${{ steps.finish.outputs.engines-report }}
         timeout-minutes: 5
         permissions:
             contents: read
-            actions: read # the run's jobs, the lanes' markers
-        # No setup-node: the tool (Node's own modules only) runs on the runner image's Node, which it checks is 20 or later.
-        # It is the tool of the run's own commit, from a sparse checkout: only plan.json comes from the Changes job's
-        # artifact. The advisory CI metrics are the CI metrics job, after this one.
         steps:
-            # The finish below runs the tool of the run's own commit, checked out here, never anything from
-            # an artifact: only plan.json comes from the Changes job's artifact, by its id, and its SHA-256 (a Changes job
-            # output) is checked before anything reads it
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               if: ${{ always() }}
               with:
@@ -1652,239 +1280,17 @@ jobs:
                   sparse-checkout: |
                       tools/ci
 
-            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-              if: ${{ always() && needs.changes.result == 'success' }}
-              continue-on-error: true
-              with:
-                  artifact-ids: ${{ needs.changes.outputs.lane-plan-id }}
-                  merge-multiple: true
-                  path: ${{ runner.temp }}/lane-plan
-
-            # The Changes job must have succeeded, and plan.json must be the one it wrote: else no record and no verdict,
-            # and this step fails the job
-            - name: The lane plan is the one the Changes job wrote
-              id: lane-plan
-              if: ${{ always() }}
-              env:
-                  CHANGES: ${{ needs.changes.result }}
-                  PLAN_SHA256: ${{ needs.changes.outputs.lane-plan-sha256 }}
-              run: |
-                  if [ "$CHANGES" != success ]; then
-                      echo "::error::the Changes job ended with $CHANGES: no plan, no verdict"
-                      exit 1
-                  fi
-                  plan="$RUNNER_TEMP/lane-plan/plan.json"
-                  if [ ! -f "$plan" ] || [ -z "$PLAN_SHA256" ] || ! printf '%s  %s\n' "$PLAN_SHA256" "$plan" | sha256sum --check --status; then
-                      echo "::error::plan.json is not the one the Changes job wrote (missing, or another SHA-256 than its output): no verdict"
-                      exit 1
-                  fi
-
-            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-              if: ${{ always() && needs.demo.result != 'skipped' }}
-              continue-on-error: true
-              with:
-                  pattern: playwright-results-*
-                  path: ${{ runner.temp }}/shards
-
-            # One step, the tool's finish: the markers of the lanes that ran (reuse on or off: a pass when every job of the
-            # lane passed in its latest attempt, a failure when one failed, nothing when one was cancelled), then the
-            # verdict, per lane: fresh, reused (its evidence checked again), not applicable, NOT RUN AT THIS STAGE (the
-            # engines, deferred) or incomplete. Changes, Tool tests and Importmap packages must pass or be skipped. A
-            # failure marker is never best effort: one that cannot be recorded (the job
-            # list unreadable) fails this step, and its upload below is never continue-on-error; a lost pass marker warns.
-            - name: Every lane passed, was reused or was skipped
+            - name: Every selected lane passed fresh
               id: finish
-              if: ${{ always() && steps.lane-plan.outcome == 'success' }}
-              timeout-minutes: 3
+              if: ${{ always() }}
               env:
                   NEEDS: ${{ toJSON(needs) }}
-                  GH_TOKEN: ${{ github.token }}
-                  REPO: ${{ github.repository }}
-                  RUN_ID: ${{ github.run_id }}
-                  RUN_ATTEMPT: ${{ github.run_attempt }}
+                  PLAN: ${{ needs.changes.outputs.plan }}
+                  PLAN_EVENT: ${{ github.event_name == 'pull_request' && 'pull_request' || github.event_name == 'workflow_dispatch' && (inputs.engines_only && 'engines' || inputs.daily && github.ref == 'refs/heads/dev' && 'daily' || 'dispatch') || 'push' }}
               run: |
-                  set -o pipefail
-                  echo "Node $(node --version)"
                   printf '%s' "$NEEDS" > "$RUNNER_TEMP/needs.json"
-                  # a listing that fails leaves no file: the tool then fails if a failure marker was due, and the verdict
-                  # looks the jobs up itself when the browser job ran
-                  if ! gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/jobs?filter=latest&per_page=100" --jq '.jobs[]' | jq -s . > "$RUNNER_TEMP/run-jobs.json"; then
-                      echo "::warning::the run's jobs could not be listed"
-                      rm -f "$RUNNER_TEMP/run-jobs.json"
-                  fi
-                  node tools/ci/lane-evidence.mjs finish --plan "$RUNNER_TEMP/lane-plan/plan.json" --needs "$RUNNER_TEMP/needs.json" \
-                      --jobs "$RUNNER_TEMP/run-jobs.json" --shards "$RUNNER_TEMP/shards" --run-id "$RUN_ID" --run-attempt "$RUN_ATTEMPT" \
-                      --out "$RUNNER_TEMP/lane-markers" --repo "$REPO" \
+                  node tools/ci/plan-lanes.mjs verdict --needs "$RUNNER_TEMP/needs.json" --plan "$PLAN" --event "$PLAN_EVENT" \
                       --summary "$GITHUB_STEP_SUMMARY" --github-output "$GITHUB_OUTPUT"
-
-            # One artifact per lane and kind: its name is the marker a later run looks up (kept a day past the 14 days the
-            # longest-lived counts). Names are unique within a run, so a later attempt's marker replaces the earlier one
-            # (overwrite): the newest attempt's result is the one that stands. A failure's upload may not fail quietly.
-            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-              if: ${{ always() && steps.finish.outputs.php-kind == 'pass' }}
-              continue-on-error: true
-              with:
-                  name: ${{ steps.finish.outputs.php-marker }}
-                  path: ${{ runner.temp }}/lane-markers/${{ steps.finish.outputs.php-marker }}/evidence.json
-                  overwrite: true
-                  retention-days: 15
-            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-              if: ${{ always() && steps.finish.outputs.php-kind == 'fail' }}
-              with:
-                  name: ${{ steps.finish.outputs.php-marker }}
-                  path: ${{ runner.temp }}/lane-markers/${{ steps.finish.outputs.php-marker }}/evidence.json
-                  overwrite: true
-                  retention-days: 15
-            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-              if: ${{ always() && steps.finish.outputs.demo-kind == 'pass' }}
-              continue-on-error: true
-              with:
-                  name: ${{ steps.finish.outputs.demo-marker }}
-                  path: ${{ runner.temp }}/lane-markers/${{ steps.finish.outputs.demo-marker }}/evidence.json
-                  overwrite: true
-                  retention-days: 15
-            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-              if: ${{ always() && steps.finish.outputs.demo-kind == 'fail' }}
-              with:
-                  name: ${{ steps.finish.outputs.demo-marker }}
-                  path: ${{ runner.temp }}/lane-markers/${{ steps.finish.outputs.demo-marker }}/evidence.json
-                  overwrite: true
-                  retention-days: 15
-            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-              if: ${{ always() && steps.finish.outputs.engines-kind == 'pass' }}
-              continue-on-error: true
-              with:
-                  name: ${{ steps.finish.outputs.engines-marker }}
-                  path: ${{ runner.temp }}/lane-markers/${{ steps.finish.outputs.engines-marker }}/evidence.json
-                  overwrite: true
-                  retention-days: 15
-            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-              if: ${{ always() && steps.finish.outputs.engines-kind == 'fail' }}
-              with:
-                  name: ${{ steps.finish.outputs.engines-marker }}
-                  path: ${{ runner.temp }}/lane-markers/${{ steps.finish.outputs.engines-marker }}/evidence.json
-                  overwrite: true
-                  retention-days: 15
-            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-              if: ${{ always() && steps.finish.outputs.prod-image-kind == 'pass' }}
-              continue-on-error: true
-              with:
-                  name: ${{ steps.finish.outputs.prod-image-marker }}
-                  path: ${{ runner.temp }}/lane-markers/${{ steps.finish.outputs.prod-image-marker }}/evidence.json
-                  overwrite: true
-                  retention-days: 15
-            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-              if: ${{ always() && steps.finish.outputs.prod-image-kind == 'fail' }}
-              with:
-                  name: ${{ steps.finish.outputs.prod-image-marker }}
-                  path: ${{ runner.temp }}/lane-markers/${{ steps.finish.outputs.prod-image-marker }}/evidence.json
-                  overwrite: true
-                  retention-days: 15
-            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-              if: ${{ always() && steps.finish.outputs.fresh-install-kind == 'pass' }}
-              continue-on-error: true
-              with:
-                  name: ${{ steps.finish.outputs.fresh-install-marker }}
-                  path: ${{ runner.temp }}/lane-markers/${{ steps.finish.outputs.fresh-install-marker }}/evidence.json
-                  overwrite: true
-                  retention-days: 15
-            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-              if: ${{ always() && steps.finish.outputs.fresh-install-kind == 'fail' }}
-              with:
-                  name: ${{ steps.finish.outputs.fresh-install-marker }}
-                  path: ${{ runner.temp }}/lane-markers/${{ steps.finish.outputs.fresh-install-marker }}/evidence.json
-                  overwrite: true
-                  retention-days: 15
-            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-              if: ${{ always() && steps.finish.outputs.lint-kit-kind == 'pass' }}
-              continue-on-error: true
-              with:
-                  name: ${{ steps.finish.outputs.lint-kit-marker }}
-                  path: ${{ runner.temp }}/lane-markers/${{ steps.finish.outputs.lint-kit-marker }}/evidence.json
-                  overwrite: true
-                  retention-days: 15
-            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-              if: ${{ always() && steps.finish.outputs.lint-kit-kind == 'fail' }}
-              with:
-                  name: ${{ steps.finish.outputs.lint-kit-marker }}
-                  path: ${{ runner.temp }}/lane-markers/${{ steps.finish.outputs.lint-kit-marker }}/evidence.json
-                  overwrite: true
-                  retention-days: 15
-
-    # CI's own numbers, for later optimizations (tools/ci/ci-metrics.mjs run), report only, after CI result so the
-    # required check never waits for them, and allowed to fail without failing the run (release.yml and the lookups of
-    # dev's last green run read the run's conclusion). No ruleset names this job. Every shard's durations.json and
-    # job-metrics.json, and every job's queue and step times from GitHub's API but this job's own, in one summary (the
-    # shard balance per browser, each shard's setup, tests and worker use, the run's slowest tests and files, the retried
-    # tests, the browser jobs' time per step) and ci-metrics.json, kept 90 days to compare runs: docs/TESTING.md, *CI
-    # metrics*. With them, shard-timings.json: tests/shard-timings.json refreshed from this run's durations
-    # (tools/ci/shard-plan.mjs timings), to copy over the committed one when the shards drift: docs/TESTING.md, *Shard
-    # balance*; the next run's Changes job plans its shards from it (the ci-metrics artifact)
-    metrics:
-        name: CI metrics
-        needs: [changes, demo, result]
-        if: ${{ always() && github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository) }}
-        runs-on: ubuntu-24.04
-        timeout-minutes: 5
-        continue-on-error: true
-        permissions:
-            contents: read
-            actions: read # the run's jobs and their step times
-        steps:
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              with:
-                  persist-credentials: false
-                  sparse-checkout: |
-                      tools/ci
-                      tests
-
-            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-              with:
-                  node-version: 26
-
-            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-              if: ${{ needs.demo.result != 'skipped' }}
-              continue-on-error: true
-              with:
-                  pattern: playwright-results-*
-                  path: ${{ runner.temp }}/shards
-
-            # The timings this run planned from, preserved even when its browser jobs were skipped.
-            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-              continue-on-error: true
-              with:
-                  name: ${{ needs.changes.outputs.timings }}
-                  path: ${{ runner.temp }}/shard-timings
-
-            - name: CI metrics (advisory)
-              continue-on-error: true
-              timeout-minutes: 2
-              env:
-                  GH_TOKEN: ${{ github.token }}
-                  REPO: ${{ github.repository }}
-                  RUN_ID: ${{ github.run_id }}
-                  RUN_ATTEMPT: ${{ github.run_attempt }}
-              run: |
-                  gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs?per_page=100" --jq '.jobs[] | select(.name != "CI metrics")' \
-                      > "$RUNNER_TEMP/jobs.jsonl" || echo "::warning::CI metrics: the run's jobs could not be listed"
-                  node tools/ci/ci-metrics.mjs run --shards "$RUNNER_TEMP/shards" --jobs "$RUNNER_TEMP/jobs.jsonl" --out "$RUNNER_TEMP/ci-metrics"
-
-            - name: Shard timings (advisory)
-              continue-on-error: true
-              timeout-minutes: 1
-              run: |
-                  previous="$RUNNER_TEMP/shard-timings/shard-timings.json"
-                  [ -f "$previous" ] || previous=tests/shard-timings.json
-                  node tools/ci/shard-plan.mjs timings --shards "$RUNNER_TEMP/shards" --previous "$previous" \
-                      --out "$RUNNER_TEMP/ci-metrics/shard-timings.json"
-
-            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-              continue-on-error: true
-              with:
-                  name: ci-metrics-${{ github.run_id }}-${{ github.run_attempt }}
-                  path: ${{ runner.temp }}/ci-metrics/
-                  if-no-files-found: warn
-                  retention-days: 90
 
     # The daily run's Firefox and WebKit verdict on one issue labeled engines, after the release checks' issue: a failure
     # opens it, or comments on the open one, naming the commits since their last all-browser pass; a pass closes it. Only

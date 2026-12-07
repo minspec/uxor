@@ -43,6 +43,9 @@ you are working on. UXor's contribution and publication policies do not govern a
 
 - Run the [checks](CONTRIBUTING.md#checks) relevant to the change; report failures and checks not run. CI must pass
   before merge. Use the documented [browser diagnostics](docs/TESTING.md#browser-request-profiles) for browser failures.
+- Every release verifies the full product fresh: never add artifact-marker reuse, cross-workflow pass borrowing,
+  or doc-only skip heuristics on releases (`release/* -> main` or `main`). If CI is slow, optimize or consolidate
+  the tests themselves rather than skipping release verification.
 - Develop in an isolated branch worktree on shared machines without disturbing another checkout's working tree or
   running servers, keep untracked dependency files out of the worktree, and re-run committed-tree checks after
   committing.

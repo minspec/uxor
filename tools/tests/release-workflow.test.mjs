@@ -173,7 +173,7 @@ function runSteps(fx, job, env, calls, needs = {}) {
     let log = '';
     for (const [index, step] of steps(workflow, job).entries()) {
         if (!holds(step.if, outputs, failed)) continue;
-        if (step.uses) continue; // the checkout (the scratch repository is checked out) and the Jev step
+        if (step.uses) continue; // the checkout (the scratch repository is checked out)
         if (!step.run) continue;
         const script = join(temp, `step-${index}.sh`);
         const output = join(temp, `output-${index}`);

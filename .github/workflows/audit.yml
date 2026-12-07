@@ -47,7 +47,7 @@ jobs:
         name: npm audit (${{ matrix.project }})
         if: github.event_name != 'schedule'
         runs-on: ubuntu-24.04
-        timeout-minutes: 8 # 5 for the job, plus 3 for the advisory collector and its upload
+        timeout-minutes: 5
         strategy:
             fail-fast: false
             matrix:
@@ -71,26 +71,13 @@ jobs:
               id: audit
               if: github.event_name != 'pull_request' || steps.changed.outputs.files
               working-directory: ${{ matrix.directory }}
-              run: |
-                  set -o pipefail
-                  npm audit --package-lock-only 2>&1 | tee "$RUNNER_TEMP/jev-audit.log"
-
-            # Advisory diagnosis of the step that failed (.github/actions/jev-diagnosis): never the job's verdict
-            - name: Jev diagnosis (advisory)
-              if: failure()
-              continue-on-error: true
-              timeout-minutes: 3
-              uses: ./.github/actions/jev-diagnosis
-              with:
-                  steps: ${{ toJSON(steps) }}
-                  job: npm audit (${{ matrix.project }})
-                  artifact: jev-input-audit-${{ github.job }}-${{ matrix.project }}-${{ github.run_id }}-${{ github.run_attempt }}
+              run: npm audit --package-lock-only
 
     composer-audit:
         name: composer audit (${{ matrix.project }})
         if: github.event_name != 'schedule'
         runs-on: ubuntu-24.04
-        timeout-minutes: 8 # 5 for the job, plus 3 for the advisory collector and its upload
+        timeout-minutes: 5
         strategy:
             fail-fast: false
             matrix:
@@ -125,20 +112,7 @@ jobs:
               id: audit
               if: github.event_name != 'pull_request' || steps.changed.outputs.files
               working-directory: ${{ matrix.directory }}
-              run: |
-                  set -o pipefail
-                  composer audit --locked 2>&1 | tee "$RUNNER_TEMP/jev-audit.log"
-
-            # Advisory diagnosis of the step that failed (.github/actions/jev-diagnosis): never the job's verdict
-            - name: Jev diagnosis (advisory)
-              if: failure()
-              continue-on-error: true
-              timeout-minutes: 3
-              uses: ./.github/actions/jev-diagnosis
-              with:
-                  steps: ${{ toJSON(steps) }}
-                  job: composer audit (${{ matrix.project }})
-                  artifact: jev-input-audit-${{ github.job }}-${{ matrix.project }}-${{ github.run_id }}-${{ github.run_attempt }}
+              run: composer audit --locked
 
     # The browser packages an importmap.php selects (AssetMapper downloads them from npm): no lock file lists them, so
     # composer audit cannot see them. The audit fails the lane on an advisory; a newer version is not one, so
@@ -147,7 +121,7 @@ jobs:
         name: importmap audit (${{ matrix.project }})
         if: github.event_name != 'schedule'
         runs-on: ubuntu-24.04
-        timeout-minutes: 8 # 5 for the job, plus 3 for the advisory collector and its upload
+        timeout-minutes: 5
         strategy:
             fail-fast: false
             matrix:
@@ -199,7 +173,6 @@ jobs:
               env:
                   AUDIT_GITHUB_TOKEN: ${{ github.token }}
               run: |
-                  set -o pipefail
                   if [ -n "${AUDIT_GITHUB_TOKEN:-}" ]; then
                       trap 'rm -f config/packages/zz_audit_github.yaml' EXIT
                       rm -rf var/cache
@@ -216,7 +189,7 @@ jobs:
                           alias: audit_github.client
                   YAML
                   fi
-                  bin/console importmap:audit 2>&1 | tee "$RUNNER_TEMP/jev-audit.log"
+                  bin/console importmap:audit
 
             # newer versions are reported, never a failure, and leave a notice, not an error annotation: the command exits
             # 1 both when something is outdated and when it cannot check, so its JSON on stdout tells the two apart (an
@@ -237,14 +210,3 @@ jobs:
                       cat "$RUNNER_TEMP/outdated.json"
                       echo "::warning::importmap:outdated could not check for newer versions (exit $status, error above): nothing is known about them"
                   fi
-
-            # Advisory diagnosis of the step that failed (.github/actions/jev-diagnosis): never the job's verdict
-            - name: Jev diagnosis (advisory)
-              if: failure()
-              continue-on-error: true
-              timeout-minutes: 3
-              uses: ./.github/actions/jev-diagnosis
-              with:
-                  steps: ${{ toJSON(steps) }}
-                  job: importmap audit (${{ matrix.project }})
-                  artifact: jev-input-audit-${{ github.job }}-${{ matrix.project }}-${{ github.run_id }}-${{ github.run_attempt }}
