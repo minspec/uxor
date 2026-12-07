@@ -76,7 +76,7 @@ while IFS= read -r path; do
         # with RELEASE_CHECKS: release-checks.yml), never in CI's browser job; the inventory names the specs, and the
         # detector's cases run in Tool tests
         tests/e2e/release.*.spec.ts) on contrast ;;
-        tests/e2e/leak-detector.mjs) ;;
+        tests/e2e/leak-detector.mjs | tests/perf/baseline.json) ;;
         tests/e2e/*.spec.ts) on contrast demo ;;
         # tools/playwright-image.*: the browser image the browser job pulls and playwright.config.ts runs (its cases run
         # in Tool tests, on every run)
@@ -119,6 +119,7 @@ while IFS= read -r path; do
         # Tool tests runs each of these against the real kit or its own config, on every run, and nothing else does
         tools/check-companions.mjs | tools/check-github-mentions.mjs | tools/js-duplication.mjs | tools/kit-former-names.json) ;;
         tools/recipe-imports.mjs | tools/security-policy.mjs | tools/security-sinks.json | tools/tests/fixtures/release-checks/*) ;;
+        tools/plant-fault.py | tools/plant-router.php | tools/planted-faults.json) ;;
         # The kit archive allowlist runs in Quick checks on every run and in Lint kit
         tools/check-kit-archive.mjs) on lint-kit ;;
         # the PHP binary of the browser tests against a Docker demo (playwright.config.ts, PHP_BINARY)
@@ -161,6 +162,11 @@ while IFS= read -r path; do
         README.md) on contrast ;;
         INSTALL.md) on static-site contrast ;;
 
+        # Repository metadata and archive-only root files: never need the demo browser shards.
+        .gitignore | .editorconfig | mago.toml) ;;
+        .gitattributes) on lint-kit fresh-install ;;
+        icon.svg) on lint-kit ;;
+
         # The runtime and installs consume the root kit assets. The published website serves its own CSS and JS.
         kit.css) on lint-kit php runtime-export fresh-install contrast demo prod-image ;;
         kit.js) on lint-kit php runtime-export fresh-install demo prod-image ;;
@@ -193,11 +199,7 @@ while IFS= read -r path; do
                     on prod-image
                 fi
             else
-                case "$path" in
-                    # Root files omitted from the production image's runtime context.
-                    icon.svg | .gitattributes | .gitignore | .editorconfig) ;;
-                    *) on prod-image ;;
-                esac
+                on prod-image
             fi
             case "$path" in
                 # manifest.json: llms.txt holds its description, name and homepage (tools/llms-txt.mjs)

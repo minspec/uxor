@@ -139,7 +139,7 @@ check 'workflows'                 .github/workflows/monthly.yml
 # projects only; their cases are Tool tests', the inventory names the specs (Contrast)
 check 'workflows'                 .github/workflows/release-checks.yml
 check ''                          tools/ci/release-timings.mjs tools/ci/release-checks.mjs tools/ci/release-evidence.mjs tools/ci/release-failure.mjs
-check 'demo'                      tests/perf/baseline.json
+check ''                          tests/perf/baseline.json
 check ''                          tools/tests/release-timings.test.mjs
 check 'contrast'                  tests/e2e/release.fuzz.spec.ts tests/e2e/release.long-session.spec.ts
 check ''                          tests/e2e/leak-detector.mjs tools/tests/leak-detector.test.mjs
@@ -181,7 +181,8 @@ check "$kit_contrast prod-image"             brand-new-dir/notes.txt
 check "$kit_contrast prod-image"             NEW-ROOT-FILE.md
 check "$kit prod-image"                      NEW-ROOT-FILE.txt
 check 'lint-kit php runtime-export fresh-install demo prod-image' kit.js
-check "$kit"                                 icon.svg
+check 'lint-kit'                             icon.svg
+check ''                                     .gitignore .editorconfig mago.toml
 check_git "$kit_contrast prod-image"         'mkdir -p old-top-dir && echo x > old-top-dir/file.txt && git add old-top-dir && git -c user.name=t -c user.email=t@t commit -qm old && git rm -q -r old-top-dir'
 check_git "$kit_contrast prod-image"         'mkdir -p added-recipe/templates && echo "{}" > added-recipe/manifest.json && echo x > added-recipe/templates/X.html.twig && git add added-recipe'
 # a README in a directory that is not a recipe is a new directory too; an existing recipe's README is not
@@ -243,6 +244,7 @@ check 'php runtime-export demo prod-image' tools/sync-demo
 # tools Tool tests runs against the real kit or its own config, on every run
 check ''                          tools/security-policy.mjs tools/security-sinks.json tools/check-github-mentions.mjs tools/check-companions.mjs
 check ''                          tools/js-duplication.mjs tools/recipe-imports.mjs tools/kit-former-names.json
+check ''                          tools/plant-fault.py tools/plant-router.php tools/planted-faults.json
 check ''                          tools/tests/fixtures/release-checks/run.json
 check 'lint-kit'                  tools/check-kit-archive.mjs
 check 'demo'                      tools/demo-php
@@ -270,8 +272,8 @@ check 'lint-kit php runtime-export fresh-install contrast demo prod-image' kit.c
 check "$kit_contrast prod-image"             theme/assets/styles/uxor.css
 check "$kit_contrast prod-image"             button/templates/components/Button.html.twig
 check "$kit_contrast prod-image"             layouts/templates/layouts/app.html.twig
-# what the kit archive holds (.gitattributes): the kit's jobs
-check "$kit"                      .gitattributes
+# what the kit archive holds (.gitattributes): only archive-consuming jobs (lint-kit, fresh-install)
+check 'lint-kit fresh-install'    .gitattributes
 # tools/readme-pairing.mjs (Contrast) pairs a recipe's code with its README, tools/readme-versions.mjs its README with
 # its manifest: any file of a recipe runs Contrast, a README alone and a manifest alone too
 check "$kit_contrast prod-image"             alert/templates/components/Alert.html.twig
