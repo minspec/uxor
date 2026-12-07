@@ -15,11 +15,12 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 ### Added
 
 - `attributes`: shared Twig extension (`App\UXor\Attributes\SafeAttributesExtension`) providing `|uxor_safe_attributes`
-  and `|uxor_safe_url` filters, installed automatically by all 55 Twig component recipes instead of repeating inline
-  attribute/URL sanitization expressions in every template.
+  (for `ComponentAttributes` and plain attribute arrays) and `|uxor_safe_url` filters, installed automatically by
+  all Twig component recipes and `form-theme` instead of repeating inline sanitization expressions in every template.
 - Project ontology (`tools/ontology.json`, `tools/ontology.mjs`, generated `docs/ONTOLOGY.md`): single
   CODEOWNERS-protected source of canonical terms, standing boundaries, relationships, and retired-term checks wired
   into CI, `llms.txt`, and `recipes.json`.
+- Generated `## API Reference` (`::: api-reference`) sections across all 57 component and block recipe READMEs.
 
 ### Changed
 
@@ -54,11 +55,16 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 - Updated `README.md`, `website/assets/og-image.jpg`, contributor skills, and repository testing documentation to
   remove stale pre-split package and consumer-harness context.
 - Upgraded the static documentation website (`website/`) and GitHub Pages verification to match the four-URL entry
-  contract (`/`, `/install/`, `/docs/`, `/changelog/`, plus `/llms.txt` and backward-compatible `/guide/` redirect),
+  contract (`/`, `/install/`, `/docs/`, `/changelog/`, plus `/llms.txt` and `/recipes.json`),
   serve `site.<hash>.js` as a compact single-line ES module with non-empty image `alt` text, and add zero-CLS
   responsive mobile navigation, cross-document CSS View Transitions, hover/focus link prefetching, live recipe search,
   copy buttons, TOC scroll-spy, heading permalinks, reading progress bar, and back-to-top navigation while keeping
   static HTML and AEO exports clean for crawlers and coding agents.
+- Raised the minimum supported `symfony/ux-toolkit` version to `^3.8`, aligned `Dropdown` placement attributes to
+  `data-placement` (matching `Popover` and `Tooltip`), pruned 17 unused CSS tokens from `theme/assets/styles/uxor.css`,
+  reused `--uxor-select-chevron` in `autocomplete` and `--uxor-motion-*` tokens across `alert`, `modal`, `sidebar`,
+  and `toast`, standardized all 65 recipe `manifest.json` files to the UX Toolkit recipe schema, and added Tailwind CSS
+  Forms attribution to `NOTICE`.
 - Removed the advisory Jev diagnosis, CI metrics, and artifact-marker lane-reuse CI subsystems (`jev.yml`,
   `ci-metrics.mjs`, `lane-evidence.mjs`, `release-runtime.mjs`) and enforced unconditionally fresh full-suite
   verification on release branches (`release/*`), `main`, and release pull requests (`release-checks.yml` now runs
@@ -70,6 +76,17 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
   `"gallery"` and removed-subsystem wording across the website and contributor docs, removed unlinked pre-split
   notes in `docs/experiments/`, and narrowed `tools/ci-changes.sh` so repository metadata, documentation, and
   offline tool edits skip the browser shards.
+
+### Fixed
+
+- Added missing `button`, `input`, and `form-theme` recipe dependencies to `date-picker/manifest.json` and `attributes`
+  to `form-theme/manifest.json`, and included `attributes/src` in `mago.toml`.
+- Removed Flowbite `aria-hidden="true"` and `tabindex="-1"` attributes from native `<dialog>` in `Modal:Content`,
+  forwarded `|uxor_safe_attributes` on `Modal:Content` and `Drawer:Content`, preserved caller `class` on
+  `Pagination:Link`, merged `data-controller` inside `attributes.defaults()` on `Alert` and `Tabs`, routed `labelAttr`
+  and `helpAttr` through `|uxor_safe_attributes` (and forwarded non-class `help_attr` on standalone `form_help`),
+  removed duplicate close labels on `Alert` and undocumented `triggerType="none"` on `Dropdown`, dropped redundant
+  `turbo:before-cache` cleanup on `MobileNav`, and added `aria-hidden="true"` to five decorative icons.
 
 ### Security
 

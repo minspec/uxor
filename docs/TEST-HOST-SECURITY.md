@@ -2,7 +2,7 @@
 
 GitHub Pages serves the documentation website and the static recipe previews. The website embeds the recipe examples
 marked for preview. In the running Symfony fixture, the preview route can load any catalogued README example and
-compile its Twig. The fixture also exposes routes for Live Components and uploads, and uses a known demonstration
+compile its Twig. The fixture also exposes routes for Live Components and uploads, and uses a known fixture
 login. Run it only from a trusted checkout and keep its Compose ports on loopback.
 
 Production mode therefore fails closed. `App\Kernel` refuses to boot in `prod` unless both conditions hold:
@@ -12,7 +12,7 @@ Production mode therefore fails closed. `App\Kernel` refuses to boot in `prod` u
   are refused.
 
 This guard prevents an accidental `APP_ENV=prod` deployment; it is not a production-hardening switch. A deliberate
-dynamic deployment must also remove or authenticate the lab and preview routes, replace the demonstration user,
+dynamic deployment must also remove or authenticate the lab and preview routes, replace the fixture user,
 review uploads and Live actions for its own authorization rules, restrict outbound traffic, and put the app behind a
 maintained TLS reverse proxy. Prefer the static export whenever interaction with a Symfony server is unnecessary.
 
@@ -53,4 +53,4 @@ provider. These protected routes prove authentication.
 Consent POSTs use Symfony forms. Core connection and disconnection POSTs require full authentication and their named
 CSRF tokens; identity ownership and remaining-sign-in rules are enforced by the example store. The fixture's records
 live in the test host session and are not a durable production account store. The public static export includes recipe
-presentation examples and explanations, never the protected demonstration routes or executable mock callbacks.
+presentation examples and explanations, never the protected fixture routes or executable mock callbacks.

@@ -1,6 +1,6 @@
 # For agents
 
-For a new or existing Symfony application, start with [Set up the toolkit directly](INSTALL.md).
+For a new or existing Symfony application, start with [Set up the toolkit](INSTALL.md).
 If the application also installs the optional [`xormania/uxor`](https://github.com/xormania/uxor-companion) Composer
 companion package ([Optional companion packages](INSTALL.md#optional-companion-packages)), use its Mate tools
 (`uxor_catalog`, `uxor_component`, `uxor_project`, `uxor_reference`, `uxor_workflow`, `uxor_doctor`) and skills (`uxor-setup`, `uxor-build`,
@@ -33,7 +33,7 @@ requirements and compatibility commitments.
 ## Set up the application
 
 Inspect the application's existing dependencies, asset pipeline and installed components. Follow
-[Set up the toolkit directly](INSTALL.md) to configure Symfony UX Toolkit, AssetMapper, StimulusBundle and
+[Set up the toolkit](INSTALL.md) to configure Symfony UX Toolkit, AssetMapper, StimulusBundle and
 Tailwind CSS v4. Keep the project's chosen recipe revision and customized templates.
 [Choosing a revision](INSTALL.md#choosing-a-revision) covers a first install, an existing recipe and an
 explicitly requested evaluation of unreleased work.
@@ -41,7 +41,7 @@ explicitly requested evaluation of unreleased work.
 ## Building with the recipes
 
 1. Establish the installed recipe revision from the application's recorded installation or update history.
-   If it is unknown, say so; the helper package's version and the current documentation do not establish the
+   If it is unknown, say so; the optional companion package's version and the current documentation do not establish the
    origin of copied or customized recipe files.
 2. Install the recipes the task needs. `ux:install` brings the recipes a recipe depends on. Run the printed
    `composer require` and `importmap:require` commands for the recipe's packages.

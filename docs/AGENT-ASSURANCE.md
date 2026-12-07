@@ -34,8 +34,7 @@ applications own their own workflows and tool permissions; UXor's contribution g
   Reviewers inspect the diff and verify evidence rather than relying on an agent's claim that checks passed.
 
 `CODEOWNERS` assigns maintainer review responsibility; GitHub enforces it only when the branch ruleset requires
-code-owner approval.
-The ruleset is therefore part of this control and must be checked in repository settings after this file lands.
+code-owner approval. The ruleset is therefore part of this control and must remain enabled in repository settings.
 
 ## Executable repository policy
 

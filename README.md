@@ -6,17 +6,17 @@
 </p>
 
 <p align="center">
-  <a href="https://xormania.github.io/uxor/"><strong>Docs &amp; Recipes</strong></a> ·
+  <a href="https://xormania.github.io/uxor/"><strong>Catalog &amp; Recipes</strong></a> ·
   <a href="https://xormania.github.io/uxor-demo-app/"><strong>Live Demo App</strong></a> ·
   <a href="INSTALL.md"><strong>Install Guide</strong></a> ·
-  <a href="https://xormania.github.io/uxor/docs/"><strong>Docs &amp; Guide</strong></a> ·
+  <a href="https://xormania.github.io/uxor/docs/"><strong>Usage Guide</strong></a> ·
   <a href="https://xormania.github.io/uxor/changelog/"><strong>Changelog</strong></a> ·
   <a href="https://github.com/xormania/uxor/releases"><strong>Releases</strong></a>
 </p>
 
 <p align="center">
   <a href="https://xormania.github.io/uxor/">
-    <img src="docs/images/demo-dashboard.png" width="900" alt="UXor dark-mode demo application on desktop and mobile, showing sidebar navigation, interactive charts, pill tabs, calendar, alerts, and stat cards">
+    <img src="https://github.com/xormania/uxor/blob/0.3.8/docs/images/demo-dashboard.png?raw=1" width="900" alt="UXor dark-mode demo application on desktop and mobile, showing sidebar navigation, interactive charts, pill tabs, calendar, alerts, and stat cards">
   </a>
 </p>
 

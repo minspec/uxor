@@ -108,9 +108,10 @@ Installed with the recipes that use it; install it yourself only for code of you
 ## Blocks
 
 A block is a ready-made part of a page, built from the components above. Each one is a Twig component with
-its own name: `dashboard-home` renders as `<twig:DashboardHome>`, `login` as `<twig:LoginForm>`, `signup` as
-`<twig:SignupForm>`, `forgot-password` as `<twig:ForgotPasswordForm>`, `settings-profile` as
-`<twig:SettingsProfile>` and `not-found` as `<twig:NotFound>`.
+its own name: `dashboard-home` renders as `<twig:DashboardHome>`, `login` as `<twig:LoginForm>`, `social-login`
+as `<twig:SocialLogin>`, `signup` as `<twig:SignupForm>`, `forgot-password` as `<twig:ForgotPasswordForm>`,
+`settings-profile` as `<twig:SettingsProfile>`, `connected-accounts` as `<twig:ConnectedAccounts>` and
+`not-found` as `<twig:NotFound>`.
 
 | Recipe | |
 |---|---|
