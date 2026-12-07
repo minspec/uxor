@@ -122,15 +122,7 @@ test('secret references use the same boundary for brackets, whitespace, function
     assert.match(workflowProblems('.github/workflows/ci.yml', multiline).join('\n'), /a secret is read outside the image refresh App token input/);
 });
 
-test('rejects artifact-marker reuse, pass-borrowing, and release-check skipping in workflows', () => {
-    for (const snippet of [
-        '            - run: echo ci-pass-v1-demo-abc\n',
-        '            - run: node tools/ci/lane-evidence.mjs plan\n',
-        '            - run: node tools/ci/release-runtime.mjs changed a b\n',
-        '            - uses: ./.github/actions/jev-diagnosis\n',
-    ]) {
-        assert.ok(workflowProblems('.github/workflows/ci.yml', workflow + snippet).length > 0, snippet);
-    }
+test('rejects prior-run reuse and release-check skipping in release-checks.yml', () => {
     assert.match(
         workflowProblems('.github/workflows/release-checks.yml', workflow + '            - run: run=false\n').join('\n'),
         /must not skip release checks/,

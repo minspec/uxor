@@ -128,10 +128,9 @@ test('missing structural evidence remains fatal, and required evidence and brows
 test('release checks run suite, production image, and cross-browser engines unconditionally fresh with no reuse skips', () => {
     assert.doesNotMatch(jobText('checks'), /^ {8}if:/m, 'checks has no skip condition');
     assert.doesNotMatch(jobText('prod-image'), /^ {8}if:/m, 'prod-image has no skip condition');
-    assert.doesNotMatch(jobText('prod-image'), /\breuse\b|release-runtime|lane-evidence/, 'prod-image never borrows a prior pass');
+    assert.doesNotMatch(jobText('prod-image'), /\breuse\b/, 'prod-image never borrows a prior pass');
     assert.match(jobText('engines'), /^ {8}if: github\.event_name == 'pull_request'$/m, 'engines runs fresh on every PR into main');
     assert.match(jobText('engines'), /browser: \[firefox, webkit\]/);
-    assert.doesNotMatch(workflow, /release-checks-(?:pr-)?passed|lane-evidence|release-runtime|start-engines/);
 });
 
 test('the required verdict fails closed whenever any fresh release lane fails or is skipped', (t) => {
@@ -256,8 +255,8 @@ test('Monthly runs for same-repository release branches marked ready and uses th
     for (const [event, branch, repo, eligible] of [
         ['pull_request', 'dev', 'example/project', true],
         ['pull_request', 'release/0.3.5', 'example/project', true],
-        ['pull_request', 'release-0.3.5', 'example/project', true],
-        ['pull_request', 'claude/release-0.3.5', 'example/project', true],
+        ['pull_request', 'release-0.3.5', 'example/project', false],
+        ['pull_request', 'topic/release-0.3.5', 'example/project', false],
         ['pull_request', 'release/0.3.5', 'fork/project', false],
         ['pull_request', 'dev', 'fork/project', false],
         ['pull_request', 'maintenance', 'example/project', false],

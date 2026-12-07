@@ -32,7 +32,7 @@
         "symfony/ux-dropzone": "^3.8",
         "symfony/ux-icons": "^3.8.1",
         "symfony/ux-live-component": "^3.8.1",
-        "symfony/ux-toolkit": "^3.5",
+        "symfony/ux-toolkit": "^3.8",
         "symfony/ux-turbo": "^3.5",
         "symfony/ux-twig-component": "^3.5",
         "symfony/validator": "8.2.*",

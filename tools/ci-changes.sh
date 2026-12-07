@@ -41,7 +41,7 @@ while IFS= read -r path; do
         # The production image holds these too (test-host/Dockerfile.dockerignore).
         LICENSE | NOTICE) on prod-image ;;
 
-        # Read by people and agents: Contrast checks the generated lists, the plans' status and what the markdown teaches.
+        # Read by people and agents: Contrast checks the generated lists and what the markdown teaches.
         CHANGELOG.md | FOR-AGENTS.md | docs/* | CONTRIBUTING.md | AGENTS.md | SECURITY.md | .agents/* | .claude/*) on contrast ;;
         .github/pull_request_template.md) on contrast ;;
         .github/dependabot.yml) ;;
@@ -96,7 +96,7 @@ while IFS= read -r path; do
         # icon-lint runs in Contrast; its cases in Tool tests, on every run
         tools/icon-lint.mjs) on contrast ;;
         tools/fence-coverage.mjs) on contrast static-site runtime-export ;;
-        # The README checks: Contrast runs them and their cases, the browser job's node --test runs the cases too
+        # The README checks: Contrast runs them and their cases
         tools/readme-versions.mjs | tools/readme-pairing.mjs) on contrast ;;
         tools/build-static.sh) on static-site runtime-export ;;
         tools/tests/fresh-install.sh | tools/tests/check-fresh-app.sh | tools/tests/docker-install.sh) on fresh-install ;;
@@ -117,8 +117,8 @@ while IFS= read -r path; do
         # release.yml's plan: Workflows runs its cases and its dry run
         tools/release-plan.sh | tools/tests/release-plan.sh) on workflows ;;
         # Tool tests runs each of these against the real kit or its own config, on every run, and nothing else does
-        tools/check-companions.mjs | tools/check-github-mentions.mjs | tools/js-duplication.mjs | tools/kit-former-names.json) ;;
-        tools/recipe-imports.mjs | tools/security-policy.mjs | tools/security-sinks.json | tools/tests/fixtures/release-checks/*) ;;
+        tools/check-companions.mjs | tools/check-github-mentions.mjs | tools/js-duplication.mjs) ;;
+        tools/recipe-imports.mjs | tools/security-policy.mjs | tools/security-sinks.json) ;;
         tools/plant-fault.py | tools/test-host-router.php | tools/planted-faults.json) ;;
         # The kit archive allowlist runs in Quick checks on every run and in Lint kit
         tools/check-kit-archive.mjs) on lint-kit ;;

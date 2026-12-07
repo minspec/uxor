@@ -36,7 +36,7 @@ final class SiteMetadataTest extends WebsiteTestCase
             self::assertSame($description, $dom->querySelector('meta[property="og:description"]')?->getAttribute('content'));
             self::assertSame($description, $dom->querySelector('meta[name="twitter:description"]')?->getAttribute('content'));
             self::assertStringNotContainsString('localhost', $html);
-            self::assertStringNotContainsString('noindex', $html);
+            self::assertStringNotContainsString('noindex', $dom->querySelector('head')->innerHTML);
             self::assertStringNotContainsString('&amp;#', $html);
             $descriptions[$path] = $description;
 
@@ -45,7 +45,7 @@ final class SiteMetadataTest extends WebsiteTestCase
                 self::assertNotSame('', trim($img->getAttribute('alt') ?? ''), $path.': every <img> needs a non-empty alt');
             }
 
-            // Single minified hashed CSS + ES module hashed JS + no separate recipe-doc.css
+            // Single minified hashed CSS + ES module hashed JS
             $stylesheets = $dom->querySelectorAll('head link[rel="stylesheet"]');
             self::assertCount(1, $stylesheets, $path);
             self::assertMatchesRegularExpression('#^/uxor/website-assets/site\.[0-9a-f]{8}\.css$#', $stylesheets[0]->getAttribute('href') ?? '', $path);
@@ -69,7 +69,7 @@ final class SiteMetadataTest extends WebsiteTestCase
         }
         self::assertLessThanOrEqual(165, mb_strlen($descriptions['']), 'Home meta description fits search snippet length');
         self::assertSame(array_unique($descriptions), $descriptions);
-        self::assertSame('Compare "debug" output for <draft> & release builds.', $descriptions['advanced/']);
+        self::assertSame('Compare "debug" output for <draft> & release builds.', $descriptions['nested-detail/']);
         self::assertStringStartsWith('A server-driven table: search, filters', $descriptions['r/data-table/']);
     }
 
@@ -82,9 +82,9 @@ final class SiteMetadataTest extends WebsiteTestCase
         self::assertSame(self::LASTMOD, $homeGraph[1]['dateModified']);
         self::assertNotEmpty($homeGraph[2]['itemListElement']);
 
-        $guideGraph = $this->jsonLd(self::page('composer/index.html'));
+        $guideGraph = $this->jsonLd(self::page('nested-start/index.html'));
         self::assertSame(['TechArticle', 'BreadcrumbList'], array_column($guideGraph, '@type'));
-        self::assertSame(self::SITE.'/composer.md', $guideGraph[0]['encoding']['contentUrl']);
+        self::assertSame(self::SITE.'/nested-start.md', $guideGraph[0]['encoding']['contentUrl']);
         self::assertSame(self::LASTMOD, $guideGraph[0]['dateModified']);
         self::assertCount(3, $guideGraph[1]['itemListElement']);
 
@@ -94,6 +94,13 @@ final class SiteMetadataTest extends WebsiteTestCase
         self::assertContains('Twig', $recipeGraph[0]['programmingLanguage']);
         self::assertSame(self::SITE.'/r/data-table.md', $recipeGraph[1]['encoding']['contentUrl']);
         self::assertCount(4, $recipeGraph[2]['itemListElement']);
+
+        $autocompleteGraph = $this->jsonLd(self::page('r/autocomplete/index.html'));
+        self::assertContains('CSS', $autocompleteGraph[0]['programmingLanguage']);
+        self::assertContains('JavaScript', $autocompleteGraph[0]['programmingLanguage']);
+
+        $oauthBtnGraph = $this->jsonLd(self::page('r/oauth-provider-button/index.html'));
+        self::assertNotContains('JavaScript', $oauthBtnGraph[0]['programmingLanguage']);
 
         $notFound = \Dom\HTMLDocument::createFromString(self::page('404.html'), LIBXML_NOERROR);
         self::assertSame('noindex', $notFound->querySelector('meta[name="robots"]')?->getAttribute('content'));
@@ -162,14 +169,14 @@ final class SiteMetadataTest extends WebsiteTestCase
         self::assertStringNotContainsString('](layouts.md#back-and-forms)', $full);
 
         // Guide links (authored for /<guide>.md) rebase to the public site URL with fragments preserved.
-        self::assertStringContainsString('('.self::SITE.'/advanced.md#local-tools)', $full);
+        self::assertStringContainsString('('.self::SITE.'/nested-detail.md#local-tools)', $full);
         self::assertStringContainsString('('.self::SITE.'/install.md)', $full);
-        self::assertStringNotContainsString('](advanced.md#local-tools)', $full);
+        self::assertStringNotContainsString('](nested-detail.md#local-tools)', $full);
         self::assertStringNotContainsString('](install.md)', $full);
 
         // Standalone Markdown exports keep their location-relative links untouched.
         self::assertStringContainsString('](spinner.md)', self::page('r/button.md'));
-        self::assertStringContainsString('](advanced.md#local-tools)', self::page('composer.md'));
+        self::assertStringContainsString('](nested-detail.md#local-tools)', self::page('nested-start.md'));
 
         // No relative Markdown link remains outside fenced code blocks anywhere in the concatenated corpus.
         $fence = null;

@@ -463,11 +463,6 @@ function timings({ shards: dir, out, previous: previousFile }) {
     const shards = existsSync(dir) ? readShardResults(dir) : [];
     const previous = previousFile ? json(previousFile) : null;
     if (!shards.length) {
-        if (previous?.schema === SCHEMA && previous.tests) {
-            // A run with no browser jobs still publishes the rolling timings for the next run, provenance included.
-            mkdirSync(dirname(resolve(out)), { recursive: true });
-            writeFileSync(out, JSON.stringify(previous, null, 1) + '\n');
-        }
         console.log(`No durations.json under ${dir}: the timings are unchanged`);
         return 0;
     }

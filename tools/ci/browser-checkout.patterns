@@ -15,7 +15,6 @@
 !/.github/CODEOWNERS
 !/.github/dependabot.yml
 !/.github/mention-allowlist
-!/.github/ISSUE_TEMPLATE/
 !/.github/workflows/*
 /.github/workflows/.gitattributes
 /.github/workflows/ci.yml

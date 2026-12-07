@@ -25,73 +25,6 @@ final class Website
     /** The demo app: a separate application built with UXor, with its own site. */
     private const DEMO_SITE = 'https://xormania.github.io/uxor-demo-app/';
 
-    /** Fallback ecosystem links when a minimal test fixture has no `tools/companions.json`. */
-    private const DEFAULT_ECOSYSTEM = [
-        ['title' => 'UXor Companion (xormania/uxor)', 'url' => 'https://xormania.github.io/uxor-companion/'],
-        ['title' => 'php-xor (xormania/php-xor)', 'url' => 'https://xormania.github.io/php-xor/'],
-        ['title' => 'UXor Demo App', 'url' => self::DEMO_SITE],
-    ];
-
-    /**
-     * Former companion guide URLs preserved after the Composer packages moved to independent repositories.
-     * Each entry emits a noindex HTML redirect at /<slug>/ and a short Markdown handoff at /<slug>.md
-     * when the current release's guides.json no longer defines that slug.
-     */
-    private const LEGACY_COMPANION_GUIDES = [
-        'composer' => [
-            'heading' => 'Composer companion (moved)',
-            'target_title' => 'UXor Companion (xormania/uxor)',
-            'target_url' => 'https://xormania.github.io/uxor-companion/',
-            'repo_url' => 'https://github.com/xormania/uxor-companion',
-            'summary' => 'The optional `xormania/uxor` Composer companion package now lives in its own repository (`xormania/uxor-companion`) with its own documentation site and release schedule.',
-            'extra_links' => [
-                ['UXor Companion — Install & overview', 'https://xormania.github.io/uxor-companion/install/'],
-                ['UXor Companion — CLI & operations', 'https://xormania.github.io/uxor-companion/docs/'],
-                ['UXor Companion — llms.txt', 'https://xormania.github.io/uxor-companion/llms.txt'],
-                ['php-xor (xormania/php-xor) developer tooling', 'https://xormania.github.io/php-xor/'],
-            ],
-        ],
-        'agent-onboarding' => [
-            'heading' => 'Agent onboarding (moved)',
-            'target_title' => 'UXor Companion — Agent onboarding',
-            'target_url' => 'https://xormania.github.io/uxor-companion/',
-            'repo_url' => 'https://github.com/xormania/uxor-companion',
-            'summary' => 'Agent skills, Mate tools, and companion onboarding moved to the independent `xormania/uxor` companion package (`xormania/uxor-companion`).',
-            'extra_links' => [
-                ['UXor Companion — Coding agent guide', 'https://xormania.github.io/uxor-companion/instructions/'],
-                ['UXor Companion — llms.txt', 'https://xormania.github.io/uxor-companion/llms.txt'],
-                ['php-xor — Agent onboarding', 'https://xormania.github.io/php-xor/onboarding/'],
-                ['Kit LLMs index', '{site}/llms.txt'],
-                ['Kit FOR-AGENTS.md', '{repository}/blob/{ref}/FOR-AGENTS.md'],
-            ],
-        ],
-        'configuration' => [
-            'heading' => 'Companion configuration (moved)',
-            'target_title' => 'php-xor (xormania/php-xor) — Configuration',
-            'target_url' => 'https://xormania.github.io/php-xor/',
-            'repo_url' => 'https://github.com/xormania/php-xor',
-            'summary' => 'Mago, Serena, and browser-diagnostics configuration moved to the independent `xormania/php-xor` Composer plugin (`xormania/php-xor`).',
-            'extra_links' => [
-                ['php-xor — Configuration reference', 'https://xormania.github.io/php-xor/configuration/'],
-                ['php-xor — llms.txt', 'https://xormania.github.io/php-xor/llms.txt'],
-                ['UXor Companion (xormania/uxor)', 'https://xormania.github.io/uxor-companion/'],
-            ],
-        ],
-        'advanced' => [
-            'heading' => 'Advanced companion tooling (moved)',
-            'target_title' => 'php-xor (xormania/php-xor) — Advanced tooling',
-            'target_url' => 'https://xormania.github.io/php-xor/',
-            'repo_url' => 'https://github.com/xormania/php-xor',
-            'summary' => 'Advanced static-analysis and headless browser diagnostics moved to the independent `xormania/php-xor` package, while kit usage and updates stay in the UXor documentation.',
-            'extra_links' => [
-                ['php-xor — CLI & operations', 'https://xormania.github.io/php-xor/docs/'],
-                ['php-xor — llms.txt', 'https://xormania.github.io/php-xor/llms.txt'],
-                ['UXor Companion (xormania/uxor)', 'https://xormania.github.io/uxor-companion/'],
-                ['Use and update UXor recipes', '{site}/docs/'],
-            ],
-        ],
-    ];
-
     /** Concise home meta description kept within standard search snippet length (~160 chars). */
     private const HOME_DESCRIPTION = 'Symfony UX Toolkit of Twig components, layouts, Tailwind CSS v4 themes and Stimulus controllers owned directly by your Symfony application.';
 
@@ -161,18 +94,16 @@ final class Website
         $this->guides = new GuideDocs($sourceRoot, $this->docs, $urls);
         $this->companions = Companions::fromSource($sourceRoot);
         $this->ontology = Ontology::fromSource($sourceRoot);
-        $ecosystem = [] !== $this->companions
-            ? [
-                ...array_map(
-                    static fn (array $companion): array => [
-                        'title' => \sprintf('%s (%s)', $companion['title'], $companion['packageName']),
-                        'url' => '' !== $companion['docsUrl'] ? $companion['docsUrl'] : $companion['sourceUrl'],
-                    ],
-                    $this->companions,
-                ),
-                ['title' => 'UXor Demo App', 'url' => self::DEMO_SITE],
-            ]
-            : self::DEFAULT_ECOSYSTEM;
+        $ecosystem = [
+            ...array_map(
+                static fn (array $companion): array => [
+                    'title' => \sprintf('%s (%s)', $companion['title'], $companion['packageName']),
+                    'url' => '' !== $companion['docsUrl'] ? $companion['docsUrl'] : $companion['sourceUrl'],
+                ],
+                $this->companions,
+            ),
+            ['title' => 'UXor Demo App', 'url' => self::DEMO_SITE],
+        ];
         $this->ref = $release ?? $branch;
         $this->twig->addGlobal('kit', $this->kit->getKit());
         $this->twig->addGlobal('repository', $this->kit->getManifest()->homepage);
@@ -269,31 +200,6 @@ final class Website
             $files->dumpFile($output.'/'.$slug.'.md', $markdown);
         }
 
-        // Keep legacy /guide/ and /guide.md URLs returning HTTP 200 when /docs/ is the canonical guide route.
-        if (isset($allGuides['docs']) && !isset($allGuides['guide'])) {
-            $files->dumpFile($output.'/guide/index.html', $this->twig->render('redirect.html.twig', [
-                'page_title' => $allGuides['docs']['title'].' · '.$siteName,
-                'target_title' => $allGuides['docs']['title'],
-                'target_canonical' => $site.'/docs/',
-                'target_path' => $this->basePath.'/docs/',
-            ]));
-            $files->dumpFile($output.'/guide.md', $guideMarkdown['docs']);
-        }
-
-        // Preserve former companion-guide HTML and Markdown URLs as redirects/handoffs when split out of guides.json.
-        foreach (self::LEGACY_COMPANION_GUIDES as $slug => $handoff) {
-            if (isset($allGuides[$slug])) {
-                continue;
-            }
-            $files->dumpFile($output.'/'.$slug.'/index.html', $this->twig->render('redirect.html.twig', [
-                'page_title' => $handoff['target_title'].' · '.$siteName,
-                'target_title' => $handoff['target_title'],
-                'target_canonical' => $handoff['target_url'],
-                'target_path' => $handoff['target_url'],
-            ]));
-            $files->dumpFile($output.'/'.$slug.'.md', $this->legacyCompanionMarkdown($handoff, $site, $repository));
-        }
-
         $recipeMarkdown = [];
         $recipeDependencies = [];
         $sourceRef = $this->commit ?? $this->ref;
@@ -346,28 +252,6 @@ final class Website
         $files->dumpFile($output.'/404.html', $this->twig->render('404.html.twig', ['canonical' => null, 'json_ld' => null]));
     }
 
-    /**
-     * @param array{heading: string, target_title: string, target_url: string, repo_url: string, summary: string, extra_links: list<array{0: string, 1: string}>} $handoff
-     */
-    private function legacyCompanionMarkdown(array $handoff, string $site, string $repository): string
-    {
-        $replace = ['{site}' => $site, '{repository}' => $repository, '{ref}' => $this->ref];
-        $lines = [
-            '# '.$handoff['heading'],
-            '',
-            $handoff['summary'],
-            '',
-            '- Documentation: ['.$handoff['target_title'].']('.$handoff['target_url'].')',
-            '- Repository: <'.$handoff['repo_url'].'>',
-            '- Compatibility, execution boundaries, and security handoff: [Optional companion packages]('.$site.'/install/#optional-companion-packages)',
-        ];
-        foreach ($handoff['extra_links'] as [$label, $templateUrl]) {
-            $lines[] = '- ['.$label.']('.strtr($templateUrl, $replace).')';
-        }
-
-        return implode("\n", $lines)."\n";
-    }
-
     private function assetPath(string $logicalName): string
     {
         $emitted = $this->assetMap[$logicalName] ?? $logicalName;
@@ -377,7 +261,7 @@ final class Website
 
     private function robotsTxt(string $site): string
     {
-        $previewPrefix = ('' !== $this->basePath ? $this->basePath : '').'/preview/';
+        $previewPrefix = $this->basePath.'/preview/';
 
         return "User-agent: *\nAllow: /\nDisallow: {$previewPrefix}\n\nSitemap: {$site}/sitemap.xml\n";
     }
@@ -428,47 +312,6 @@ final class Website
         }
         if ([] !== $additional) {
             $text = rtrim($text)."\n\n## More guides on this site\n\n".implode("\n", $additional)."\n";
-        }
-
-        if ([] !== $this->companions && !str_contains($text, '## Optional companion packages')) {
-            $companionLines = [
-                '## Optional companion packages',
-                '',
-                "Independent `require-dev` Composer packages with their own repositories, release schedules, and security boundaries (see [Optional companion packages]({$site}/install.md#optional-companion-packages)):",
-                '',
-            ];
-            foreach ($this->companions as $companion) {
-                $parts = [];
-                if ('' !== $companion['docsUrl']) {
-                    $parts[] = "[Docs]({$companion['docsUrl']})";
-                    $parts[] = "[llms.txt]({$companion['llmsUrl']})";
-                    $parts[] = "[llms-full.txt]({$companion['llmsFullUrl']})";
-                }
-                $parts[] = "[GitHub]({$companion['sourceUrl']})";
-                $parts[] = "[Packagist]({$companion['packagistUrl']})";
-                $companionLines[] = "- **{$companion['title']}** (`{$companion['packageName']}`, Composer `{$companion['composerType']}`): {$companion['role']} ".implode(' · ', $parts);
-            }
-            $text = rtrim($text)."\n\n".implode("\n", $companionLines)."\n";
-        }
-
-        if (([] !== $this->ontology['boundaries'] || [] !== $this->ontology['terms']) && !str_contains($text, '## Terminology and boundaries')) {
-            $ontologyLines = [
-                '## Terminology and boundaries',
-                '',
-                'Canonical project boundaries and terms:',
-                '',
-            ];
-            foreach ($this->ontology['boundaries'] as $boundary) {
-                $ontologyLines[] = "- **{$boundary['title']}:** {$boundary['rule']}";
-            }
-            if ([] !== $this->ontology['terms']) {
-                $ontologyLines[] = '';
-                foreach ($this->ontology['terms'] as $term) {
-                    $scope = true === $term['inKitArchive'] ? 'ships in kit archive' : 'outside kit archive';
-                    $ontologyLines[] = "- **{$term['term']}** (`{$term['id']}`, {$scope}): {$term['definition']}";
-                }
-            }
-            $text = rtrim($text)."\n\n".implode("\n", $ontologyLines)."\n";
         }
 
         $exports = "\n\n## Machine-readable exports\n\n"
@@ -572,7 +415,7 @@ final class Website
         $entryPoints = array_filter([
             'home' => $site.'/',
             'install' => isset($allGuides['install']) ? $site.'/install/' : null,
-            'docs' => isset($allGuides['docs']) ? $site.'/docs/' : (isset($allGuides['guide']) ? $site.'/guide/' : null),
+            'docs' => isset($allGuides['docs']) ? $site.'/docs/' : null,
             'changelog' => isset($allGuides['changelog']) ? $site.'/changelog/' : null,
             'llms' => $site.'/llms.txt',
         ], static fn (?string $v): bool => null !== $v);

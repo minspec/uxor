@@ -14,20 +14,8 @@ import { REPO_ROOT as root } from './lib/kit.mjs';
 
 export const COMPANION_POLICY = loadCompanions(root);
 
-// Retired actionable identities that must not reappear in docs or companion manifests.
-export const LEGACY_COMPANION_PATTERNS = [
-    /\bxormania\/symfony-dev\b/i,
-    /\bvendor\/bin\/symfony-dev(?:-[a-z0-9-]+)?\b/i,
-    /\bextra\.symfony-dev\b/i,
-    /\bsymfony_dev_[a-z0-9_]+\b/i,
-    /https?:\/\/(?:github\.com\/xormania\/symfony-dev|packagist\.org\/packages\/xormania\/symfony-dev|xormania\.github\.io\/symfony-dev)\b/i,
-];
-
-// Narrow historical migration-history framing where naming a retired identity is non-actionable.
-const MIGRATION_HISTORY_LINE_RE = /\b(?:formerly|renamed\s+from|replaced\s+by|superseded\s+by|migrated\s+from|legacy\s+name)\b/i;
-
 // Non-instructional historical/planning documents exempt from per-file handoff-link requirements
-// (they are still checked for stale version-matched claims and actionable legacy identities).
+// (they are still checked for stale version-matched claims).
 const HISTORICAL_DOC_RE = /^CHANGELOG\.md$/;
 
 const ALLOWED_LIVE_HOSTS = new Set(['raw.githubusercontent.com', 'api.github.com', 'packagist.org', 'repo.packagist.org']);
@@ -134,24 +122,6 @@ export function parseSecurityCompanionEntries(markdown) {
     flush();
 
     return { sectionFound: true, entries, duplicates };
-}
-
-function legacyIdentityViolations(path, text) {
-    const violations = [];
-    const allowHistoricalNote = HISTORICAL_DOC_RE.test(path);
-    const lines = text.split(/\r?\n/);
-    for (let i = 0; i < lines.length; i += 1) {
-        const line = lines[i];
-        if (allowHistoricalNote && MIGRATION_HISTORY_LINE_RE.test(line)) continue;
-        for (const pattern of LEGACY_COMPANION_PATTERNS) {
-            const match = pattern.exec(line);
-            if (match) {
-                violations.push(`${path}:${i + 1} references retired companion identity ${match[0]}`);
-                break;
-            }
-        }
-    }
-    return violations;
 }
 
 export function companionDocsPolicyProblems(docsByPath) {
@@ -262,7 +232,6 @@ export function companionDocsPolicyProblems(docsByPath) {
         if (/\b(?:version-matched|shared[- ]version)\b/i.test(text)) {
             problems.push(`${path} must not claim shared/version-matched companion versioning`);
         }
-        problems.push(...legacyIdentityViolations(path, text));
 
         if (path === 'INSTALL.md' || path === 'SECURITY.md' || HISTORICAL_DOC_RE.test(path)) continue;
         if (companionActionRe.test(text)) {
@@ -450,12 +419,6 @@ export function validateCompanionLiveState(entry, observed, docsByPath = null) {
         const expectedRequiredPlugins = [...(entry.requiredComposerPlugins ?? [])].sort();
         if (JSON.stringify(actualRequiredPlugins) !== JSON.stringify(expectedRequiredPlugins)) {
             problems.push(`${prefix}: pinned composer.json required Composer plugins are ${JSON.stringify(actualRequiredPlugins)}, expected ${JSON.stringify(expectedRequiredPlugins)}`);
-        }
-        for (const section of ['require', 'require-dev', 'suggest']) {
-            const deps = composer[section];
-            if (deps && typeof deps === 'object' && Object.keys(deps).some((name) => /^xormania\/symfony-dev$/i.test(name))) {
-                problems.push(`${prefix}: pinned composer.json ${section} still references retired xormania/symfony-dev`);
-            }
         }
     }
 

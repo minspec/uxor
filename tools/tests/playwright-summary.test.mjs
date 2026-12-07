@@ -35,7 +35,7 @@ function summarize(fixture, env = {}) {
             GITHUB_STEP_SUMMARY: summaryFile,
             GITHUB_OUTPUT: outputFile,
             GITHUB_SHA: '0123456789abcdef0123456789abcdef01234567',
-            GITHUB_REF_NAME: 'claude/ci-evidence',
+            GITHUB_REF_NAME: 'ci/evidence',
             SHARD: '1/3',
             RUNTIME: 'PHP=8.5.11\nSymfony=8.1.8\nTurbo=8.0.23',
             ...env,
@@ -65,7 +65,7 @@ test('a clean pass: counts, event context, runtime versions, no annotation', () 
     assert.match(run.summary, /\| 3 \| 0 \| 0 \| 0 \|/);
     assert.match(run.summary, /0123456789abcdef0123456789abcdef01234567/);
     assert.match(run.summary, /- Tested commit: unknown \(TESTED_SHA not supplied\)/);
-    assert.match(run.summary, /- Event commit: `0123456789abcdef0123456789abcdef01234567` \(claude\/ci-evidence\)/);
+    assert.match(run.summary, /- Event commit: `0123456789abcdef0123456789abcdef01234567` \(ci\/evidence\)/);
     assert.match(run.summary, /smoke, examples/);
     for (const version of [`Node ${process.version}`, 'Playwright 1.58.2', 'PHP 8.5.11', 'Symfony 8.1.8', 'Turbo 8.0.23']) {
         assert.ok(run.summary.includes(version), `the summary names ${version}`);
@@ -78,9 +78,9 @@ test('a clean pass: counts, event context, runtime versions, no annotation', () 
     assert.equal(run.attempts.status, 'valid');
     assert.equal(run.attempts.shard, '2/3');
     assert.equal(run.attempts.sha, '0123456789abcdef0123456789abcdef01234567');
-    assert.equal(run.attempts.ref, 'claude/ci-evidence');
+    assert.equal(run.attempts.ref, 'ci/evidence');
     assert.deepEqual(run.attempts.provenance, {
-        event: { sha: '0123456789abcdef0123456789abcdef01234567', ref: 'claude/ci-evidence' },
+        event: { sha: '0123456789abcdef0123456789abcdef01234567', ref: 'ci/evidence' },
         workflow: { sha: null, ref: null },
         resolved: { sha: null, ref: null },
         checkout: { sha: null, ref: null },

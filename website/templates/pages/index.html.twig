@@ -43,14 +43,14 @@
         <section aria-labelledby="demo-heading">
             <h2 id="demo-heading">See the recipes together</h2>
             <p>The <a href="{{ demo_site }}">demo app</a> is a small application built with UXor, with its own site: its dashboard and account pages show how the recipes fit together.</p>
-            {% if companions is defined and companions|length > 0 %}
+            {% if companions|length > 0 %}
                 <p>Want offline recipe search, Mate tools, or Mago/Serena browser diagnostics? Pair the kit with the optional <a href="#companions">companion Composer packages</a>.</p>
             {% endif %}
         </section>
     </div>
 
-    <section id="guides" class="section" aria-labelledby="why-heading">
-        <h2 id="why-heading">Guides</h2>
+    <section id="guides" class="section" aria-labelledby="guides-heading">
+        <h2 id="guides-heading">Guides</h2>
         <div class="guide-directory">
             {% for section in guide_sections %}
                 <section>
@@ -68,7 +68,7 @@
         </div>
     </section>
 
-    {% if companions is defined and companions|length > 0 %}
+    {% if companions|length > 0 %}
         <section id="companions" class="section" aria-labelledby="companions-heading">
             <h2 id="companions-heading">Optional companion packages</h2>
             <p>UXor recipes are copied straight into your application with zero runtime dependency. When you want offline recipe search, coding-agent workflows, or Symfony static analysis and browser diagnostics during development, pair the kit with these independent <code>require-dev</code> Composer packages. Review tested compatibility, provenance, and security boundaries in <a href="{{ path('app_guide', {name: 'install'}) }}#optional-companion-packages">Optional companion packages</a>.</p>

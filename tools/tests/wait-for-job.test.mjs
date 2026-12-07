@@ -140,9 +140,7 @@ test("ci.yml: every job that downloads the importmap packages without needing th
     }
 });
 
-// the stack's review: items 3 (requests) and 7 (attempts)
-
-test('the wait backs off, and gives up after its cap of requests (3)', async (t) => {
+test('the wait backs off, and gives up after its cap of requests', async (t) => {
     const server = await api([{ jobs: [job(NAME, 'in_progress')] }]);
     t.after(server.close);
     const result = await wait(server.url, '--name', NAME, '--timeout', '60', '--interval', '0.05', '--max-interval', '0.4', '--max-requests', '6');
@@ -153,7 +151,7 @@ test('the wait backs off, and gives up after its cap of requests (3)', async (t)
     assert.ok(gaps.at(-1) > gaps[0] * 2, `the interval grows (${gaps.join(', ')} ms)`);
 });
 
-test('a rate-limit answer waits for the reset the API reports, then asks again (3)', async (t) => {
+test('a rate-limit answer waits for the reset the API reports, then asks again', async (t) => {
     const reset = () => ({ 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(Math.ceil(Date.now() / 1000) + 1) });
     const server = await api([{ status: 403, headers: reset }, { jobs: [job(NAME, 'completed', 'success')] }]);
     t.after(server.close);
@@ -170,7 +168,7 @@ test('a rate-limit answer waits for the reset the API reports, then asks again (
     assert.equal(later.requests.length, 2);
 });
 
-test('a sustained 403 ends the wait at once: a reset past the timeout, or no rate limit at all (3)', async (t) => {
+test('a sustained 403 ends the wait at once: a reset past the timeout, or no rate limit at all', async (t) => {
     const far = await api([{ status: 403, headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(Math.ceil(Date.now() / 1000) + 3600) } }]);
     t.after(far.close);
     const begin = Date.now();
@@ -187,7 +185,7 @@ test('a sustained 403 ends the wait at once: a reset past the timeout, or no rat
     assert.match(refused.stdout, /::error::.*403/);
 });
 
-test("the job's result counts only from this attempt, or from an earlier one this attempt did not re-run (7)", async (t) => {
+test("the job's result counts only from this attempt, or from an earlier one this attempt did not re-run", async (t) => {
     // Re-run all jobs: Changes ran again in attempt 2, so the target will too; its attempt-1 success is not this attempt's
     const all = await api([
         { jobs: [job('Changes', 'completed', 'success', 2), job(NAME, 'completed', 'success', 1)] },

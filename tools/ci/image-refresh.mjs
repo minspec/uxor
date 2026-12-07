@@ -75,14 +75,6 @@ export function refresher(inspect = inspectRegistry) {
     };
 }
 
-export function updateDockerfile(content, refresh) {
-    // Docker stage aliases and named build contexts are not upstream references.
-    return content.replace(
-        /^([ \t]*(?:FROM[ \t]+(?:--platform=[^\s]+[ \t]+)?|ARG[ \t]+[A-Za-z_][A-Za-z0-9_]*=))([\w./:-]+)@(sha256:[0-9a-f]{64})(?=[ \t\r\n]|$)/gm,
-        (_original, start, tag, digest) => start + refresh(tag, digest),
-    );
-}
-
 function lockedVersion(lock, name) {
     return lock.packages?.[`node_modules/${name}`]?.version;
 }

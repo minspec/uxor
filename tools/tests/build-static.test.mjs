@@ -2,15 +2,13 @@
 // Each producer records the PHP entry points invoked and renders its side of the public URL contract.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const tools = fileURLToPath(new URL('..', import.meta.url));
-// the output directory an earlier release's build left: its runtime inventory and the trees it names
-const olderOutput = join(tools, 'tests/fixtures/build-static/older-output');
 
 // A tagged repository holding the script, its stub PHP and Composer, and both producers. The runtime exports its
 // assets and its previews; with EXPORT_ALSO it also copies that directory into the export.
@@ -128,16 +126,6 @@ test('the website and runtime build independently and publish matching URLs toge
     assert.equal(read('out/assets/manifest.json'), '{}\n');
     assert.equal(read('out/preview/button/default/dark/index.html'), 'dark button\n');
 
-    // A checkout with an older _site has no website inventory. Preserve possible local additions
-    // when replacing recognizable old output, while keeping unrelated files at their paths.
-    rmSync(join(root, 'out', '.uxor-output-website'));
-    put('out/r/button/local-notes.txt', 'mine');
-    success(build('out'));
-    const backup = readdirSync(join(root, 'out')).find((name) => name.startsWith('.uxor-before-inventory.'));
-    assert.ok(backup);
-    assert.equal(read(`out/${backup}/r/button/local-notes.txt`), 'mine');
-    assert.equal(read('out/notes.txt'), 'unrelated output');
-
     renameSync(join(root, 'website'), join(root, 'website-unavailable'));
     put('php-calls', '');
     success(build('out', ['--runtime-only']));
@@ -159,22 +147,26 @@ test('the runtime build publishes its assets and previews alone, and no other tr
 });
 
 test('the runtime build stops when the export writes a tree besides assets and preview', (t) => {
-    const { root, build } = repository(t);
-    const extra = build('out', ['--runtime-only'], { EXPORT_ALSO: join(olderOutput, 'demo') });
+    const { root, put, build } = repository(t);
+    put('unexpected-tree/index.html', '<h1>Extra</h1>\n');
+    const extra = build('out', ['--runtime-only'], { EXPORT_ALSO: join(root, 'unexpected-tree') });
     assert.notEqual(extra.status, 0, extra.stdout + extra.stderr);
-    assert.match(extra.stderr, /the runtime wrote outside its export paths: demo$/m);
+    assert.match(extra.stderr, /the runtime wrote outside its export paths: unexpected-tree$/m);
     assert.deepEqual(published(root, 'out'), [], 'nothing is published');
 });
 
-test('a rebuild into an output directory whose runtime inventory names a tree this build does not make asks for a fresh directory', (t) => {
-    const { root, build } = repository(t);
-    cpSync(olderOutput, join(root, 'out'), { recursive: true });
+test('a rebuild into an output directory whose runtime inventory names an unexpected tree asks for a fresh directory', (t) => {
+    const { root, put, read, build } = repository(t);
+    put('out/assets/manifest.json', '{}\n');
+    put('out/preview/button/default/light/index.html', 'light button\n');
+    put('out/unexpected-tree/index.html', '<h1>Extra</h1>\n');
+    put('out/.uxor-output-runtime', 'assets\npreview\nunexpected-tree\n');
     const before = published(root, 'out');
     const rebuilt = build('out', ['--runtime-only']);
     const log = rebuilt.stdout + rebuilt.stderr;
     assert.notEqual(rebuilt.status, 0, log);
-    assert.match(log, /older build/, log);
+    assert.match(log, /unexpected inventory entry/, log);
     assert.match(log, /fresh output directory/, log);
-    assert.deepEqual(published(root, 'out'), before, 'the older output is left as it was');
-    assert.equal(readFileSync(join(root, 'out/.uxor-output-runtime'), 'utf8'), readFileSync(join(olderOutput, '.uxor-output-runtime'), 'utf8'));
+    assert.deepEqual(published(root, 'out'), before, 'the existing output is left as it was');
+    assert.equal(read('out/.uxor-output-runtime'), 'assets\npreview\nunexpected-tree\n');
 });

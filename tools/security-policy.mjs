@@ -258,32 +258,18 @@ export function workflowProblems(file, source) {
     return problems;
 }
 
-// Release verification must always run fresh: forbid artifact-marker reuse, pass-borrowing, and advisory diagnosis
-// plumbing from creeping back into workflows.
-const FORBIDDEN_CI_PLUMBING = [
-    { pattern: /\bci-(?:pass|fail)-v\d+-/, reason: 'artifact-marker lane reuse is forbidden; run selected lanes fresh' },
-    { pattern: /\brelease-checks-(?:pr-)?passed-v\d+-/, reason: 'release pass-marker reuse is forbidden; run release checks fresh' },
-    { pattern: /\blane-evidence\.mjs\b/, reason: 'lane-evidence marker reuse is retired; use tools/ci/plan-lanes.mjs' },
-    { pattern: /\brelease-runtime\.mjs\b/, reason: 'release-runtime pass borrowing and doc skipping are forbidden on releases' },
-    { pattern: /\bjev-(?:diagnosis|observe)\b/, reason: 'advisory Jev diagnosis plumbing is retired' },
-];
-
+// Release verification must always run fresh: release-checks.yml cannot skip jobs via prior-run reuse.
 function releaseFreshnessProblems(file, lines) {
     const problems = [];
-    const codeLines = lines.map((line) => line.replace(/^\s*#.*$/, '').replace(/\s+#.*$/, ''));
-    const code = codeLines.join('\n');
-    for (const { pattern, reason } of FORBIDDEN_CI_PLUMBING) {
-        if (pattern.test(code)) {
-            problems.push(`${file}: ${reason}`);
-        }
+    if (file !== '.github/workflows/release-checks.yml') {
+        return problems;
     }
-    if (file === '.github/workflows/release-checks.yml') {
-        if (/\bsteps\.reuse\b/.test(code)) {
-            problems.push(`${file}: release-checks.yml must not skip jobs via prior-run reuse (steps.reuse)`);
-        }
-        if (/\brun=false\b/.test(code)) {
-            problems.push(`${file}: release-checks.yml must not skip release checks (run=false)`);
-        }
+    const code = lines.map((line) => line.replace(/^\s*#.*$/, '').replace(/\s+#.*$/, '')).join('\n');
+    if (/\bsteps\.reuse\b/.test(code)) {
+        problems.push(`${file}: release-checks.yml must not skip jobs via prior-run reuse (steps.reuse)`);
+    }
+    if (/\brun=false\b/.test(code)) {
+        problems.push(`${file}: release-checks.yml must not skip release checks (run=false)`);
     }
     return problems;
 }

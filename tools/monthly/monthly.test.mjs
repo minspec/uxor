@@ -20,8 +20,8 @@ const run = (script, args) => spawnSync(process.execPath, [join(here, script), .
 const scratch = () => mkdtempSync(join(tmpdir(), 'monthly-'));
 
 test('controllerName strips AssetMapper\'s digest, a digest starting with "-" included', () => {
-    assert.equal(controllerName('https://localhost/assets/controllers/tooltip_controller-a_bKK47.js'), 'tooltip_controller');
-    assert.equal(controllerName('https://localhost/assets/controllers/calendar_controller--WTY0qc.js'), 'calendar_controller');
+    assert.equal(controllerName('https://localhost/assets/controllers/uxor_tooltip_controller-a_bKK47.js'), 'uxor_tooltip_controller');
+    assert.equal(controllerName('https://localhost/assets/controllers/uxor_calendar_controller--WTY0qc.js'), 'uxor_calendar_controller');
     assert.equal(controllerName('https://localhost/assets/vendor/@hotwired/stimulus/stimulus.index-abcdefg.js'), null);
 });
 
@@ -209,11 +209,6 @@ test('timings: per step, the median, the spread (p25–p75), min and max over ev
     assert.match(text, /\| dropdown close \| 5 \| 5 ms \| 5–5 ms \(0\) \| 5–5 ms \| — \|/);
 });
 
-test('timings: a test-level annotation is read when the results carry none (older reports)', () => {
-    const { steps } = gatherTimings([pwReport([['smoke', 'c.spec.ts', 1, 't', [{ status: 'passed' }], [timing('editor typing', 20, 8)]]])]);
-    assert.equal(steps['editor typing'].medianMs, 20);
-});
-
 test('timings.mjs fails, not reports nothing, when no step was timed', () => {
     const dir = scratch();
     writeFileSync(join(dir, 'results.json'), JSON.stringify(pwReport([['smoke', 'c.spec.ts', 1, 't', [{ status: 'passed', annotations: [] }]]])));
@@ -287,9 +282,7 @@ test('trends: timings and screenshots next to last month\'s, report only', () =>
     assert.match(text, /\| modal open \| 14 ms \| 10 ms \| \+4 \| 38 ms \| 40 ms \|/);
     assert.match(text, /\*\*Screenshots that differ now and matched last time:\*\* \n- firefox `examples badge:5 › pill` \(ratio 0\.01\)/);
     assert.match(text, /\*\*Screenshots whose difference changed:\*\* \n- firefox `examples card:3 › image` 0\.02 → 0\.05/);
-    // last month's monthly.json, written before these sections existed, still compares: not reported, not a crash
-    const old = collect({ php }, { ref: 'dev', commit: '0000000' });
-    delete old.timings;
-    delete old.screenshots;
-    assert.match(trendsMarkdown(current, old), /\| modal open \| 14 ms \| — \| +\|/);
+    // a previous monthly.json with null timings/screenshots (their job failed) compares cleanly
+    const partial = collect({ php }, { ref: 'dev', commit: '0000000' });
+    assert.match(trendsMarkdown(current, partial), /\| modal open \| 14 ms \| — \| +\|/);
 });

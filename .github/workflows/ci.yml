@@ -44,13 +44,11 @@ env:
     PHP_VERSION: '8.4'
     # The minimum supported Symfony UX Toolkit: the kit must keep linting and installing with it. Lint kit's other lane
     # takes the newest version the test host runs, read at run time; the fresh installs use this one.
-    UX_TOOLKIT_MINIMUM_VERSION: '3.5.1'
+    UX_TOOLKIT_MINIMUM_VERSION: '3.8.0'
     # The browser tests (docs/TESTING.md, *Browsers*): Chromium in CHROMIUM_SHARDS shards on every push that selects them;
-    # Firefox and WebKit, three shards each (four in a dedicated run), as ENGINES_ON says. `daily`: on dev when it changed
-    # since their last pass, on main, when a manual run asks for them (the `engines` input), and for the release pull
-    # request, whose Release checks starts them when its head has no pass; any other push defers them, said so in CI
-    # result. `every-push`: on every push, as before the trial. This line is the one switch back.
-    # eight, measured: 4 min 35 s to CI result against 5 min 37 s with six, for the same test seconds
+    # Firefox and WebKit, three shards each (four in a dedicated run), as ENGINES_ON says. `daily`: on dev's daily run,
+    # on main, when a manual run asks for them (the `engines` input), and unconditionally fresh in Release checks on
+    # pull requests targeting main; other pushes defer them. `every-push`: on every push.
     CHROMIUM_SHARDS: '8'
     ENGINES_ON: daily
 
@@ -136,7 +134,7 @@ jobs:
                           target=$(jq -rs --arg repo "$REPO" --arg head "${REF#refs/heads/}" '
                               add | map(select(.head.repo.full_name == $repo and .base.repo.full_name == $repo)) as $prs |
                               [$prs[] | select(.base.ref == "main" and (.author_association == "OWNER" or .author_association == "COLLABORATOR") and
-                                  (.head.ref | test("(^release/|(^|/)release-)[0-9]+[.][0-9]+[.][0-9]+$"))) | .head.ref] | unique as $releases |
+                                  (.head.ref | test("^release/[0-9]+[.][0-9]+[.][0-9]+$"))) | .head.ref] | unique as $releases |
                               [$prs[] | select(.head.ref == $head) | .base.ref] | unique |
                               if length == 0 then $releases else . end |
                               if length == 1 then .[0] as $target |
@@ -220,7 +218,7 @@ jobs:
                       --engines-on "$ENGINES_ON" --engines "$ENGINES" --chromium-shards "$CHROMIUM_SHARDS" \
                       --selection "$RUNNER_TEMP/jobs" --github-output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY"
 
-    # Quick checks: the short checks of three former jobs, as steps of one job (one runner, one admission, one setup):
+    # Quick checks: Tool tests, Contrast and Workflows as steps of one job (one runner, one setup):
     #
     # - Tool tests, on every run: every tool's own cases (tools/tests/*.test.mjs and tools/monthly/*.test.mjs; Node
     #   built-ins only, no install, a few seconds; no browser job runs them again), the repository security policy (the
@@ -1027,7 +1025,7 @@ jobs:
             # tags dev and main), not the GitHub Actions cache: a push run reads Actions caches only from its own branch
             # and main, so a new branch rebuilt from main's stale cache (~100 s instead of ~17 s); every branch reads the
             # registry's dev and main tags. The cache job below writes them, on dev and main only: no branch's run, and no
-            # code a test or package runs here, holds a token that can write a package: docs/TESTING.md, *CI metrics*
+            # code a test or package runs here, holds a token that can write a package.
             - name: Name the build cache
               id: cache
               env:

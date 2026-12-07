@@ -150,7 +150,7 @@
       "public": true,
       "location": "layouts/manifest.json",
       "inKitArchive": true,
-      "definition": "The shipped base Twig layout recipe providing app, auth, blank, and error shells with strict CSP nonces, pre-paint theming, and Turbo/form-reset wiring.",
+      "definition": "The shipped base Twig layout recipe providing app, auth, settings, blank, and error shells with strict CSP nonces, pre-paint theming, and Turbo/form-reset wiring.",
       "aliases": [],
       "relations": [
         { "type": "kind_of", "target": "recipe" },
@@ -369,9 +369,7 @@
       "flags": "",
       "use": "test-host",
       "reason": "Collides with the separate public demo application (`xormania/uxor-demo-app`) and misnames the internal Symfony test host.",
-      "allowPaths": [
-        "tools/tests/fixtures/build-static/older-output/**"
-      ],
+      "allowPaths": [],
       "allowPatterns": []
     },
     {
@@ -401,9 +399,7 @@
       "flags": "i",
       "use": "website",
       "reason": "Obscures that `website/` publishes UXor's full documentation, guides, and machine-readable indexes (`llms.txt`, `recipes.json`), not only a visual gallery.",
-      "allowPaths": [
-        "tools/tests/fixtures/build-static/older-output/**"
-      ],
+      "allowPaths": [],
       "allowPatterns": []
     },
     {
@@ -433,10 +429,7 @@
       "flags": "i",
       "use": "standard fresh CI lanes (see tools/ci/plan-lanes.mjs)",
       "reason": "Advisory Jev diagnosis plumbing was removed; referencing it suggests a subsystem that no longer exists.",
-      "allowPaths": [
-        "tools/security-policy.mjs",
-        "tools/tests/security-policy.test.mjs"
-      ],
+      "allowPaths": [],
       "allowPatterns": []
     }
   ],

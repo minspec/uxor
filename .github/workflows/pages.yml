@@ -188,43 +188,11 @@ jobs:
                       recipes_json=$(get recipes.json) || { problem='recipes.json does not answer'; return 1; }
                       jq -e --arg url "$site/r/button/" '.recipes[] | select(.name == "button" and .url == $url)' <<<"$recipes_json" >/dev/null \
                           || { problem="recipes.json does not list button at $site/r/button/"; return 1; }
-                      pages=('' r/button/ install/)
-                      has_docs=false
-                      if jq -e '(.entryPoints.docs != null) or any(.guides[]?; .slug == "docs")' <<<"$recipes_json" >/dev/null 2>&1; then
-                          has_docs=true
-                          pages+=(docs/)
-                          if jq -e '(.entryPoints.changelog != null) or any(.guides[]?; .slug == "changelog")' <<<"$recipes_json" >/dev/null 2>&1; then
-                              pages+=(changelog/)
-                          fi
-                      else
-                          pages+=(guide/)
-                      fi
-                      for page in "${pages[@]}"; do
+                      for page in '' r/button/ install/ docs/ changelog/; do
                           html=$(get "$page") || { problem="/$page does not answer"; return 1; }
                           grep -qF "<link rel=\"canonical\" href=\"$site/$page\">" <<<"$html" \
                               || { problem="/$page does not name $site/$page as its canonical URL"; return 1; }
                       done
-                      if [ "$has_docs" = true ]; then
-                          legacy_guide=$(get guide/) || { problem='/guide/ does not answer'; return 1; }
-                          grep -qF "<link rel=\"canonical\" href=\"$site/docs/\">" <<<"$legacy_guide" \
-                              || { problem='/guide/ does not redirect to /docs/'; return 1; }
-                          guide_md=$(get guide.md) || { problem='/guide.md does not answer'; return 1; }
-                          grep -q '^# ' <<<"$guide_md" || { problem='/guide.md does not return Markdown'; return 1; }
-                          for pair in \
-                              'composer|https://xormania.github.io/uxor-companion/' \
-                              'agent-onboarding|https://xormania.github.io/uxor-companion/' \
-                              'configuration|https://xormania.github.io/php-xor/' \
-                              'advanced|https://xormania.github.io/php-xor/'; do
-                              slug=${pair%%|*}
-                              target=${pair#*|}
-                              legacy_html=$(get "$slug/") || { problem="/$slug/ does not answer"; return 1; }
-                              grep -qF "<link rel=\"canonical\" href=\"$target\">" <<<"$legacy_html" \
-                                  || { problem="/$slug/ does not redirect to $target"; return 1; }
-                              legacy_md=$(get "$slug.md") || { problem="/$slug.md does not answer"; return 1; }
-                              grep -qF "$target" <<<"$legacy_md" \
-                                  || { problem="/$slug.md does not point to $target"; return 1; }
-                          done
-                      fi
                       preview=$(get preview/button/default/light/) || { problem='the button preview does not answer'; return 1; }
                       grep -qF '<meta name="robots" content="noindex">' <<<"$preview" || { problem='the preview URL does not serve a runtime preview'; return 1; }
                       sitemap=$(get sitemap.xml) || { problem='sitemap.xml does not answer'; return 1; }

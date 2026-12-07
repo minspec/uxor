@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const workflowPath = '.github/workflows/ci.yml';
 const lines = readFileSync(join(root, workflowPath), 'utf8').split('\n');
-const MINIMUM = '3.5.1';
+const MINIMUM = '3.8.0';
 
 const lockVersion = (() => {
     const lock = JSON.parse(readFileSync(join(root, 'test-host/composer.lock'), 'utf8'));

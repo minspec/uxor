@@ -66,8 +66,8 @@
                 <dl class="dependencies">
                     <dt>Copies</dt>
                     <dd>
-                        {% for source_path, destination in recipe.manifest.copyFiles %}
-                            <code>{{ source_path }}</code> → <code>{{ destination }}</code>{% if not loop.last %}<br>{% endif %}
+                        {% for file_source, destination in recipe.manifest.copyFiles %}
+                            <code>{{ file_source }}</code> → <code>{{ destination }}</code>{% if not loop.last %}<br>{% endif %}
                         {% else %}
                             nothing
                         {% endfor %}

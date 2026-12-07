@@ -9,7 +9,6 @@ use League\CommonMark\Extension\Table\TableExtension;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\UX\Toolkit\Component\ComponentDocParser;
 use Symfony\UX\Toolkit\Doc\RecipeDocRenderer;
-use Symfony\UX\Toolkit\Doc\RenderedRecipeDoc;
 use Symfony\UX\Toolkit\Markdown\Extension\Alert\AlertExtension;
 use Symfony\UX\Toolkit\Markdown\Extension\Tabs\Node\Tabs;
 use Symfony\UX\Toolkit\Markdown\Extension\Tabs\TabsExtension;
@@ -38,14 +37,13 @@ final class RecipeDocs
     }
 
     /**
-     * @param string|null $ref the release (or a development copy's branch) its install step names; null for the
-     *                         repository's default branch
+     * @param string $ref the release (or a development copy's branch) its install step names
      */
-    public function html(Recipe $recipe, ?string $ref = null): RenderedRecipeDoc
+    private function html(Recipe $recipe, string $ref): string
     {
         // the renderer's own default, without the popover extension: the API tables print the descriptions
         // (website/templates/toolkit/doc/_api_reference.md.twig)
-        // the headings' ids are their slugs, as the website's example anchors were (`/r/badge#large-badges`)
+        // heading ids use their GitHub-style slugs
         $environment = new Environment(['heading_permalink' => ['insert' => 'none', 'apply_id_to_heading' => true, 'id_prefix' => '', 'fragment_prefix' => '']]);
         $environment->addExtension(new CommonMarkCoreExtension());
         $environment->addExtension(new TableExtension());
@@ -60,9 +58,7 @@ final class RecipeDocs
 
         $doc = $this->renderer->renderAsHtml($this->kit->getKit(), $recipe, $previews, $environment);
 
-        $html = DocMarkup::resolveHtmlLinks(DocMarkup::focusableScrolling($doc->html), $recipe->name, fn (string $path): string => $this->recipePageUrl($path) ?? $this->repositoryUrl($path, $ref));
-
-        return new RenderedRecipeDoc($html, $doc->tableOfContents);
+        return DocMarkup::resolveHtmlLinks(DocMarkup::focusableScrolling($doc->html), $recipe->name, fn (string $path): string => $this->recipePageUrl($path) ?? $this->repositoryUrl($path, $ref));
     }
 
     /**
@@ -86,20 +82,28 @@ final class RecipeDocs
     }
 
     /**
-     * A file of the repository on GitHub, at the ref the page installs (the default branch without one).
+     * Prefix for GitHub blob URLs in this kit's repository.
      */
-    public function repositoryUrl(string $path, ?string $ref): string
+    public function repositoryBlobPrefix(): string
     {
-        return \sprintf('%s/blob/%s/%s', $this->kit->getManifest()->homepage, $ref ?? 'main', $path);
+        return rtrim($this->kit->getManifest()->homepage, '/').'/blob/';
+    }
+
+    /**
+     * A file of the repository on GitHub, at the ref the page installs.
+     */
+    public function repositoryUrl(string $path, string $ref): string
+    {
+        return \sprintf('%s%s/%s', $this->repositoryBlobPrefix(), $ref, $path);
     }
 
     /**
      * The documentation on the recipe page, which prints the recipe's name and description itself: the HTML without
      * the README's title and the paragraph under it (the description, KitReader's first paragraph).
      */
-    public function page(Recipe $recipe, ?string $ref = null): string
+    public function page(Recipe $recipe, string $ref): string
     {
-        $html = $this->html($recipe, $ref)->html;
+        $html = $this->html($recipe, $ref);
 
         return preg_replace('#^\s*<h1\b[^>]*>.*?</h1>\s*(?:<p>.*?</p>\s*)?#s', '', $html, 1) ?? $html;
     }

@@ -186,7 +186,6 @@ cat "$SITE_DIR/$path"
 function liveSite(overrides = {}) {
     const url = 'https://example.github.io/project';
     const page = (path) => `<html><head><link rel="canonical" href="${url}/${path}"></head></html>`;
-    const redirect = (target) => `<html><head><link rel="canonical" href="${target}"></head></html>`;
     return {
         'release.json': JSON.stringify({ version: '0.4.0', commit: sha('a'), repository: 'https://github.com/example/project' }),
         'index.html': page(''),
@@ -194,16 +193,6 @@ function liveSite(overrides = {}) {
         'install/': page('install/'),
         'docs/': page('docs/'),
         'changelog/': page('changelog/'),
-        'guide/': page('docs/'),
-        'guide.md': '# Use and update recipes\n',
-        'composer/': redirect('https://xormania.github.io/uxor-companion/'),
-        'composer.md': '# Composer companion (moved)\n\n- https://xormania.github.io/uxor-companion/\n',
-        'agent-onboarding/': redirect('https://xormania.github.io/uxor-companion/'),
-        'agent-onboarding.md': '# Agent onboarding (moved)\n\n- https://xormania.github.io/uxor-companion/\n',
-        'configuration/': redirect('https://xormania.github.io/php-xor/'),
-        'configuration.md': '# Companion configuration (moved)\n\n- https://xormania.github.io/php-xor/\n',
-        'advanced/': redirect('https://xormania.github.io/php-xor/'),
-        'advanced.md': '# Advanced companion tooling (moved)\n\n- https://xormania.github.io/php-xor/\n',
         'preview/button/default/light/': '<meta name="robots" content="noindex">',
         'sitemap.xml': `<urlset><url><loc>${url}/</loc></url><url><loc>${url}/r/button/</loc></url></urlset>`,
         'robots.txt': `User-agent: *\nAllow: /\nDisallow: /project/preview/\n\nSitemap: ${url}/sitemap.xml\n`,
@@ -239,9 +228,6 @@ test('the deploy checks the site where readers get it: the release it shows, its
         ['a page naming another host as canonical', liveSite({ 'r/button/': '<link rel="canonical" href="https://elsewhere.example/r/button/">' }), /\/r\/button\/ does not name https:\/\/example\.github\.io\/project\/r\/button\/ as its canonical URL/],
         ['a guide missing', liveSite({ 'docs/': undefined }), /\/docs\/ does not answer/],
         ['changelog missing', liveSite({ 'changelog/': undefined }), /\/changelog\/ does not answer/],
-        ['legacy guide alias missing', liveSite({ 'guide/': undefined }), /\/guide\/ does not answer/],
-        ['legacy companion HTML redirect missing', liveSite({ 'composer/': undefined }), /\/composer\/ does not answer/],
-        ['legacy companion Markdown handoff missing', liveSite({ 'configuration.md': undefined }), /\/configuration\.md does not answer/],
         ['a preview falling back to the site homepage', liveSite({ 'preview/button/default/light/': '<h1>UXor</h1>' }), /does not serve a runtime preview/],
         ['a sitemap under another base path', liveSite({ 'sitemap.xml': '<loc>https://example.github.io/r/button/</loc>' }), /sitemap\.xml does not list/],
         ['robots.txt naming another sitemap', liveSite({ 'robots.txt': 'Sitemap: https://example.github.io/sitemap.xml\n' }), /robots\.txt does not link/],
@@ -255,32 +241,6 @@ test('the deploy checks the site where readers get it: the release it shows, its
         assert.match(failed.log, message, name);
         assert.match(failed.log, /::error::The deployed site at https:\/\/example\.github\.io\/project:/, name);
     }
-
-    // a legacy release published before /docs/ and /changelog/ still verifies cleanly using its /guide/ route
-    const legacy = run(liveSite({
-        'docs/': undefined,
-        'changelog/': undefined,
-        'guide/': '<html><head><link rel="canonical" href="https://example.github.io/project/guide/"></head></html>',
-        'recipes.json': JSON.stringify({
-            name: 'Project',
-            guides: [{ slug: 'install' }, { slug: 'guide' }],
-            recipes: [{ name: 'button', url: 'https://example.github.io/project/r/button/' }],
-        }),
-    }));
-    assert.equal(legacy.status, 0, legacy.log);
-
-    const legacyMissing = run(Object.fromEntries(Object.entries(liveSite({
-        'docs/': undefined,
-        'changelog/': undefined,
-        'guide/': undefined,
-        'recipes.json': JSON.stringify({
-            name: 'Project',
-            guides: [{ slug: 'install' }, { slug: 'guide' }],
-            recipes: [{ name: 'button', url: 'https://example.github.io/project/r/button/' }],
-        }),
-    })).filter(([, body]) => undefined !== body)));
-    assert.equal(legacyMissing.status, 1, legacyMissing.log);
-    assert.match(legacyMissing.log, /\/guide\/ does not answer/);
 
     // a deployment Pages is still propagating: asked again, it passes once it answers
     const late = run(liveSite(), { ATTEMPTS: '3', READY_AFTER: '3' });

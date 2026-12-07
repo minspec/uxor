@@ -212,8 +212,7 @@ export function withLock(root, name, fn, { timeoutMs = LOCK_TIMEOUT_MS } = {}) {
 function lockOwner(lock) {
     try {
         const [marker, unexpected] = readdirSync(lock);
-        // Accept the simple marker of a lock created by an older checkout, too.
-        if (unexpected || !marker || (marker !== 'owner' && !marker.startsWith('owner-'))) return null;
+        if (unexpected || !marker || !marker.startsWith('owner-')) return null;
         const identity = readFileSync(join(lock, marker), 'utf8').trim();
         return { marker, identity };
     } catch (error) {
