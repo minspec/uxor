@@ -102,4 +102,23 @@ final class SafeAttributesExtensionTest extends TestCase
         self::assertIsString($attrs->all()['href']);
         self::assertSame('https://example.com', $attrs->all()['href']);
     }
+
+    public function testSafeAttributesAlsoSanitizesPlainArrays(): void
+    {
+        $safe = SafeAttributesExtension::safeAttributes([
+            'class' => 'extra',
+            'for' => 'ignored',
+            'onclick' => 'alert(1)',
+            'ping' => 'https://tracker.example',
+            'href' => 'javascript:alert(1)',
+            'data-note' => 'kept',
+            'hidden' => true,
+        ], ['class', 'for']);
+
+        self::assertSame([
+            'href' => '#',
+            'data-note' => 'kept',
+            'hidden' => true,
+        ], $safe);
+    }
 }

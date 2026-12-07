@@ -20,6 +20,10 @@ Flowbite (https://github.com/themesberg/flowbite)
     Copyright (c) 2023 Bergside Inc.
     Design tokens, class names and markup patterns of the Flowbite components.
 
+Tailwind CSS Forms (https://github.com/tailwindlabs/tailwindcss-forms)
+    Copyright (c) Tailwind Labs, Inc.
+    Base form-control element defaults adapted in theme/assets/styles/uxor.css.
+
 All are distributed under the MIT License; its text is in LICENSE.
 
 Lucide (https://lucide.dev, https://github.com/lucide-icons/lucide)

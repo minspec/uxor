@@ -60,3 +60,7 @@ For example:
     <twig:block name="actions"><twig:Button as="a" href="{{ path('app_report') }}">Download report</twig:Button></twig:block>
 </twig:DashboardHome>
 ```
+
+## API Reference
+
+::: api-reference

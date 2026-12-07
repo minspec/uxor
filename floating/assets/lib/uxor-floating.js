@@ -7,7 +7,7 @@
 
 const OPPOSITE = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
 
-/** The viewport's size without its scrollbars, as Popper measures it. */
+/** The viewport's size without its scrollbars. */
 export function viewportSize() {
     return { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight };
 }
@@ -34,7 +34,7 @@ export function place(reference, size, { side, align = 'center', offset = 0, vie
     const overflows = (s, point) =>
         ({ top: -point.y, bottom: point.y + size.height - viewport.height, left: -point.x, right: point.x + size.width - viewport.width })[s] > 0;
 
-    // Popper's flip, then the other axis for a side placement: a page scrolls down, not sideways
+    // Flip to the opposite side, then the other axis for a side placement: a page scrolls down, not sideways
     const candidates = vertical ? [side, OPPOSITE[side]] : [side, OPPOSITE[side], 'bottom', 'top'];
     const fits = candidates.find((s) => !overflows(s, at(s))) ?? side;
     return { side: fits, ...at(fits) };

@@ -90,3 +90,7 @@ Install `form-theme` and `button` when the slot uses them. The password form kee
     </twig:SocialLogin>
 </div>
 ```
+
+## API Reference
+
+::: api-reference

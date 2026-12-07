@@ -23,7 +23,7 @@
 <{{ as }} {{ attributes.defaults({class: 'w-full min-w-0'|tailwind_classes}) }}>
     {%- if label %}
         <{{ _label_tag }}{% if as != 'fieldset' %} for="{{ for }}"{% endif %} class="{{ ('mb-2.5 block text-sm font-medium text-heading ' ~ labelAttr.class|default(''))|tailwind_merge }}"
-            {%- for name, value in labelAttr|filter((value, name) => name not in ['class', 'for'] and not ((name ~ '')|trim("\x00..\x20", 'left')|lower starts with 'on') and value is not same as(false) and value is not null) %} {{ name|e('html_attr_relaxed') }}{% if value is not same as(true) %}="{{ value }}"{% endif %}{% endfor %}>
+            {%- for name, value in labelAttr|uxor_safe_attributes(['class', 'for'])|filter((value) => value is not same as(false) and value is not null) %} {{ name|e('html_attr_relaxed') }}{% if value is not same as(true) %}="{{ value }}"{% endif %}{% endfor %}>
             {{- label -}}
             {%- if required %}<span class="ms-0.5 text-fg-danger-strong" aria-hidden="true">*</span>{% endif -%}
         </{{ _label_tag }}>
@@ -32,7 +32,7 @@
     {%- block content %}{% endblock -%}
     {%- if help %}
         <p id="{{ for }}_help" class="{{ ('mt-2.5 text-sm text-body ' ~ helpAttr.class|default(''))|tailwind_merge }}"
-            {%- for name, value in helpAttr|filter((value, name) => name not in ['class', 'id'] and not ((name ~ '')|trim("\x00..\x20", 'left')|lower starts with 'on') and value is not same as(false) and value is not null) %} {{ name|e('html_attr_relaxed') }}{% if value is not same as(true) %}="{{ value }}"{% endif %}{% endfor %}>{{ help }}</p>
+            {%- for name, value in helpAttr|uxor_safe_attributes(['class', 'id'])|filter((value) => value is not same as(false) and value is not null) %} {{ name|e('html_attr_relaxed') }}{% if value is not same as(true) %}="{{ value }}"{% endif %}{% endfor %}>{{ help }}</p>
     {%- endif %}
     {%- if _errors|length == 1 %}
         <p id="{{ for }}_error" class="mt-2.5 text-sm text-fg-danger-strong">{{ _errors|first }}</p>

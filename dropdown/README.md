@@ -88,7 +88,7 @@ The triggers in these examples use the [button](../button/README.md) recipe. Ins
 The menu opens on its `placement` side, `offsetDistance` pixels from the trigger, flips to the other side when it does
 not fit there (a `left` or `right` menu with room on neither side, as on a phone, opens below the trigger, or above
 it, rather than pushing the page sideways), and shifts along the trigger to stay in the viewport; while open it follows the trigger on scroll and
-resize, and the final placement is in `data-popper-placement`. The placing is the
+resize, and the final placement is in `data-placement`. The placing is the
 `floating` recipe's module (`assets/lib/uxor-floating.js`), which `ux:install dropdown` installs with it:
 `popover` and `tooltip` place their content with the same module.
 

@@ -50,9 +50,7 @@ export default class extends Controller {
             this.listeners.push(() => target.removeEventListener(type, handler, options));
         };
 
-        if ('none' !== this.triggerTypeValue) {
-            on(this.triggerTarget, 'click', () => this.toggle());
-        }
+        on(this.triggerTarget, 'click', () => this.toggle());
         if ('hover' === this.triggerTypeValue) {
             // Touch generates pointerenter and pointerleave as part of a tap. Its click toggles the menu.
             const onHover = (target, type, handler) => on(target, type, (event) => {
@@ -139,7 +137,7 @@ export default class extends Controller {
      * positioning (`assets/lib/uxor-floating.js`, the `floating` recipe).
      */
     position() {
-        this.contentTarget.dataset.popperPlacement = position(this.contentTarget, this.triggerTarget, {
+        this.contentTarget.dataset.placement = position(this.contentTarget, this.triggerTarget, {
             placement: this.placementValue,
             offset: this.offsetDistanceValue,
         });
@@ -237,7 +235,7 @@ export default class extends Controller {
                 break;
             }
             case 'ArrowLeft': {
-                const parentMenu = this.element.closest('li[role="none"]')?.closest('[data-controller="uxor-dropdown"]');
+                const parentMenu = this.element.closest('li[role="none"]')?.closest('[data-controller~="uxor-dropdown"]');
                 if (parentMenu && parentMenu !== this.element) {
                     event.preventDefault();
                     this.hide({ restoreFocus: true });

@@ -26,3 +26,7 @@ For this example, install the [button](../button/README.md) recipe.
     <twig:block name="actions">…</twig:block>
 </twig:EmptyState>
 ```
+
+## API Reference
+
+::: api-reference

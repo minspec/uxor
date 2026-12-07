@@ -28,7 +28,7 @@ Keeping `assets/styles/uxor.css` unmodified lets you reinstall `theme` cleanly o
 
 ### Customizing the theme
 
-All brand roles (`brand`, `brand-strong`, `brand-medium`, `brand-light`, `brand-subtle`, `brand-soft`, `brand-softer`, `fg-brand`, `fg-brand-strong`, `fg-brand-subtle`) derive from a single `--uxor-brand` seed via `color-mix(in oklch, ...)`. Change that one property in `assets/styles/theme.css` to re-theme both light and dark modes:
+All brand roles (`brand`, `brand-strong`, `brand-medium`, `brand-subtle`, `brand-soft`, `brand-softer`, `fg-brand`, `fg-brand-strong`) derive from a single `--uxor-brand` seed via `color-mix(in oklch, ...)`. Change that one property in `assets/styles/theme.css` to re-theme both light and dark modes:
 
 ```css
 :root {
@@ -36,7 +36,7 @@ All brand roles (`brand`, `brand-strong`, `brand-medium`, `brand-light`, `brand-
 }
 ```
 
-Any Tailwind palette variable (such as `var(--color-emerald-700)`) or hex/OKLCH color works. In `.dark`, UXor lifts `--uxor-brand` slightly for dark surfaces while keeping text and control contrast intact. You can still override `--color-brand` (in `@theme` or `.dark`), `--font-sans` (which `--font-body` inherits), `--radius-base`, or any individual role directly:
+Any Tailwind palette variable (such as `var(--color-emerald-700)`) or hex/OKLCH color works. In `.dark`, UXor lifts `--uxor-brand` slightly for dark surfaces while keeping text and control contrast intact. You can still override `--color-brand` (in `@theme` or `.dark`), `--font-sans`, `--radius-base`, or any individual role directly:
 
 ```css
 @theme {
@@ -56,7 +56,7 @@ In light mode, surface and border aliases (`neutral-primary-soft`, `default-medi
 Native form controls live in `@layer base` with element-level specificity (`input:where(...)`, matching Tailwind Preflight) and no `!important`, so base controls work on plain HTML inputs while component classes and consumer rules override them cleanly. Customize the native icons or motion tokens on `:root` in `assets/styles/theme.css`:
 
 - `--uxor-select-chevron`, `--uxor-checkbox-check`, `--uxor-checkbox-indeterminate`: SVG `url(...)` values used by native selects and checkboxes. Checkboxes render their mark as a CSS mask colored by `--color-fg-on-brand`.
-- `--uxor-motion-duration-normal` (`150ms`): drawer entrances, chart animations and optional page entrances.
+- `--uxor-motion-duration-normal` (`150ms`): drawer and modal backdrop transitions, alert/toast dismissals, sidebar collapse, chart animations and optional page entrances.
 - `--uxor-motion-duration-fast` (`100ms`): tab panels and short feedback.
 - `--uxor-motion-ease-out` (`ease-out`): CSS entrances.
 

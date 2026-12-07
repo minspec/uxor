@@ -2,6 +2,7 @@
     ## boolean Whether to display the close button in the top-right corner.
     showCloseButton = true
 -%}
+{%- set attributes = attributes|uxor_safe_attributes -%}
 {%- set style = html_cva(
     base: 'fixed z-50 m-0 overflow-y-auto bg-neutral-primary-soft p-4 text-body shadow-lg border-default transition-[translate] duration-[var(--uxor-motion-duration-normal,150ms)] ease-[var(--uxor-motion-ease-out,ease-out)] motion-reduce:transition-none backdrop:bg-dark-backdrop/70 backdrop:transition-[background-color] backdrop:duration-[var(--uxor-motion-duration-normal,150ms)] backdrop:ease-[var(--uxor-motion-ease-out,ease-out)] motion-reduce:backdrop:transition-none data-drawer-enter:open:backdrop:bg-transparent',
     variants: {
@@ -19,6 +20,7 @@
     data-uxor-drawer-target="dialog"
     data-action="keydown.esc->uxor-drawer#close:prevent click->uxor-drawer#closeOnClickOutside close->uxor-drawer#closed"
     class="{{ (style.apply({placement: _drawer_placement}) ~ ' ' ~ attributes.render('class'))|tailwind_merge }}"
+    {{ attributes.without('class') }}
 >
     {##- The drawer content, typically `Drawer:Header` and `Drawer:Body`. -#}
     {%- block content %}{% endblock -%}

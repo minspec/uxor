@@ -55,3 +55,7 @@ For this example, install the [mobile-nav](../mobile-nav/README.md) recipe.
     <twig:block name="brand">…</twig:block>
 </twig:Navbar>
 ```
+
+## API Reference
+
+::: api-reference

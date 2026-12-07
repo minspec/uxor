@@ -44,3 +44,7 @@ A closed toast fades out (`opacity`), then leaves the page; under `prefers-reduc
 Whether a toast connects in a cached copy of the page, and whether it sits in a `data-turbo-permanent` region, are
 answered by the `turbo` recipe's module (`assets/lib/uxor-turbo.js`), which `ux:install toast` installs with
 it.
+
+## API Reference
+
+::: api-reference

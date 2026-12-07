@@ -3,6 +3,7 @@ php-version = "8.4"
 
 [source]
 paths = [
+    "attributes/src",
     "data-table/src",
     "data-table-live/src",
     "dropzone/src",

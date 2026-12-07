@@ -376,3 +376,7 @@ promoted to history, are answered by the `turbo` recipe's module (`assets/lib/ux
 (`docs/GUIDE.md`, *Security*), and `maxFiles` renders only as digits. The `preview_item` block (and the form theme's
 `dropzone_preview_item`) is your own markup, rendered as you write it; UX Dropzone puts each file's name in it as
 text, never as HTML.
+
+## API Reference
+
+::: api-reference

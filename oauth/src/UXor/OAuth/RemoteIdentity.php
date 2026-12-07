@@ -19,16 +19,16 @@ final readonly class RemoteIdentity
         if (!preg_match('/^[a-z][a-z0-9_-]{0,31}$/D', $provider)) {
             throw new \InvalidArgumentException('The provider key is invalid.');
         }
-        if ('' === $subject || strlen($subject) > 255 || preg_match('/[\x00-\x1f\x7f]/', $subject)) {
+        if ('' === $subject || \strlen($subject) > 255 || preg_match('/[\x00-\x1f\x7f]/', $subject)) {
             throw new \InvalidArgumentException('The provider account identifier is invalid.');
         }
-        if (null !== $email && (strlen($email) > 254 || false === filter_var($email, FILTER_VALIDATE_EMAIL))) {
+        if (null !== $email && (\strlen($email) > 254 || false === filter_var($email, FILTER_VALIDATE_EMAIL))) {
             throw new \InvalidArgumentException('The provider email address is invalid.');
         }
         if ($emailVerified && null === $email) {
             throw new \InvalidArgumentException('A verified email address must be present.');
         }
-        if ('' === trim($displayName) || strlen($displayName) > 1024 || 1 !== preg_match('/^[^\x00-\x1f\x7f]+$/uD', $displayName)) {
+        if ('' === trim($displayName) || \strlen($displayName) > 1024 || 1 !== preg_match('/^[^\x00-\x1f\x7f]+$/uD', $displayName)) {
             throw new \InvalidArgumentException('The provider display name is invalid.');
         }
         if (null !== $avatarUrl) {

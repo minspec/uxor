@@ -130,3 +130,7 @@ deeper than 20 levels and more than 500 emphasis markers on a line are kept as t
     <p id="terms" tabindex="-1" class="hidden target:block">Terms of sale: prices include taxes and orders may be returned within 30 days.</p>
 </div>
 ```
+
+## API Reference
+
+::: api-reference

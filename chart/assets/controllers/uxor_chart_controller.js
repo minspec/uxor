@@ -26,7 +26,7 @@ function motionDuration(style) {
  *
  * It sits on the chart's `<figure>`, above the canvas of UX Chart.js's controller, whose `chartjs:*` events it
  * listens to; it never creates or destroys the chart. On a `<canvas>` (`render_chart(chart, {'data-controller':
- * 'chart'})`), it themes that canvas.
+ * 'uxor-chart'})`), it themes that canvas.
  *
  * @target canvas      The canvas of the chart.
  * @target swatch      The color dot of a series in the data table (`data-index`), recolored when the server set the series' color.

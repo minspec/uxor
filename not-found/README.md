@@ -33,3 +33,7 @@ For other errors, Symfony renders `templates/bundles/TwigBundle/Exception/error.
     <twig:block name="actions"><twig:Button as="a" href="mailto:support@example.com" variant="outline">Contact support</twig:Button></twig:block>
 </twig:NotFound>
 ```
+
+## API Reference
+
+::: api-reference

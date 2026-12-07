@@ -31,3 +31,7 @@ For this example, install the [breadcrumb](../breadcrumb/README.md) recipe.
 ```
 
 The `layouts` recipe's `app.html.twig` renders a `PageHeader` from its `page_title`, `page_description`, `page_before` and `page_actions` blocks: pages that extend it fill those blocks instead.
+
+## API Reference
+
+::: api-reference

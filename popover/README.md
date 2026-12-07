@@ -135,3 +135,7 @@ For this example, install the [button](../button/README.md) recipe.
 
 Built from the `popover` recipe of the Symfony UX Toolkit shadcn kit (3.5.1, MIT), with this kit's colors and its
 shared positioning (the `floating` recipe).
+
+## API Reference
+
+::: api-reference

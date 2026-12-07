@@ -72,7 +72,8 @@
 {##- Help text outside a row, with the id and classes of FormField's help. -#}
 {%- block form_help -%}
     {%- if help -%}
-        <p id="{{ id }}_help" class="{{ help_attr.class|default('mt-2.5 text-sm text-body') }}">{{- block('form_help_content') -}}</p>
+        <p id="{{ id }}_help" class="{{ ('mt-2.5 text-sm text-body ' ~ help_attr.class|default(''))|tailwind_merge }}"
+            {%- for name, value in help_attr|uxor_safe_attributes(['class', 'id'])|filter((value) => value is not same as(false) and value is not null) %} {{ name|e('html_attr_relaxed') }}{% if value is not same as(true) %}="{{ value }}"{% endif %}{% endfor %}>{{- block('form_help_content') -}}</p>
     {%- endif -%}
 {%- endblock form_help -%}
 
@@ -175,7 +176,7 @@
     {%- set _control_attr = {multiple: multiple} -%}
     {%- set _controllers = (attr['data-controller'] ?? '')|split(' ') -%}
     {%- if 'symfony--ux-autocomplete--autocomplete' in _controllers -%}
-        {#- the autocomplete recipe's autocomplete-sync: Tom Select shows the choice a Live Component's re-render sets, and the one a reset of the select's form puts back -#}
+        {#- the autocomplete recipe's uxor-autocomplete-sync: Tom Select shows the choice a Live Component's re-render sets, and the one a reset of the select's form puts back -#}
         {%- if 'uxor-autocomplete-sync' not in _controllers -%}
             {%- set _control_attr = _control_attr|merge({'data-controller': attr['data-controller'] ~ ' uxor-autocomplete-sync'}) -%}
         {%- endif -%}

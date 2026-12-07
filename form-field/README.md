@@ -42,3 +42,7 @@ Group several controls (radios, checkboxes) with `as="fieldset"`: the label beco
 ```
 
 The `form-theme` recipe renders every Symfony form row through this component.
+
+## API Reference
+
+::: api-reference

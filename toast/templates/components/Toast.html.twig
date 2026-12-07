@@ -7,10 +7,6 @@
     closeLabel = 'Close'
 -%}
 {%- set attributes = attributes|uxor_safe_attributes -%}
-{%- set style = html_cva(
-    base: 'pointer-events-auto flex w-full items-start gap-3 rounded-base border border-default bg-neutral-primary-soft p-4 text-sm text-body shadow-lg transition-opacity duration-300 motion-reduce:transition-none',
-    variants: {variant: {info: '', success: '', warning: '', danger: ''}},
-) -%}
 {%- set icon = html_cva(
     base: 'inline-flex size-8 shrink-0 items-center justify-center rounded-base',
     variants: {
@@ -28,7 +24,7 @@
     {%- if variant == 'danger' %} role="alert"{% endif %}
     data-uxor-toast-timeout-value="{{ timeout }}"
     {{ attributes.defaults({
-        class: style.apply({variant: variant})|tailwind_classes,
+        class: 'pointer-events-auto flex w-full items-start gap-3 rounded-base border border-default bg-neutral-primary-soft p-4 text-sm text-body shadow-lg transition-opacity duration-[var(--uxor-motion-duration-normal,150ms)] ease-[var(--uxor-motion-ease-out,ease-out)] motion-reduce:transition-none'|tailwind_classes,
         'data-controller': 'uxor-toast',
         'data-action': 'mouseenter->uxor-toast#pause mouseleave->uxor-toast#resume focusin->uxor-toast#pause focusout->uxor-toast#resume',
     }) }}

@@ -178,12 +178,12 @@ for (const motion of ['reduce', 'no-preference'] as const) {
         await trigger.click();
         await expect(dialog).toBeVisible();
         await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-        await expect(dialog).toHaveAttribute('aria-hidden', 'false');
+        await expect(dialog).not.toHaveAttribute('aria-hidden');
 
         await dialog.getByRole('button', { name: 'Decline' }).click();
         await expect(dialog).toBeHidden();
         await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-        await expect(dialog).toHaveAttribute('aria-hidden', 'true');
+        await expect(dialog).not.toHaveAttribute('aria-hidden');
     });
 }
 
@@ -338,7 +338,7 @@ test('the modal backdrop fades in as the dialog opens and out before it closes',
         }
         await expect(dialog).toBeHidden();
         await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-        await expect(dialog).toHaveAttribute('aria-hidden', 'true');
+        await expect(dialog).not.toHaveAttribute('aria-hidden');
         await expect(trigger).toBeFocused();
         expect(await dialog.evaluate((element) => element.hasAttribute('data-closing')), 'no closing state left behind').toBe(false);
     }

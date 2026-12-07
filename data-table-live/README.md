@@ -129,3 +129,7 @@ at once. Turbo 8's refresh with morphing is not supported.
 Whether a `turbo:before-cache` leaves the table as it is (a frame visit promoted to history, a `data-turbo-permanent`
 element) is answered by the `turbo` recipe's module (`assets/lib/uxor-turbo.js`), which `ux:install
 data-table-live` installs with it.
+
+## API Reference
+
+::: api-reference

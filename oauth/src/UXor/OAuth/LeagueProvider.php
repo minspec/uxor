@@ -16,7 +16,7 @@ final class LeagueProvider implements ProviderInterface
         private readonly AbstractProvider $client,
         private readonly ?GoogleIdTokenVerifier $googleVerifier = null,
     ) {
-        if (!in_array($providerKey, ['github', 'google', 'facebook'], true)) {
+        if (!\in_array($providerKey, ['github', 'google', 'facebook'], true)) {
             throw new \InvalidArgumentException('The League adapter supports GitHub, Google and Facebook.');
         }
         if ('google' === $providerKey && null === $googleVerifier) {
@@ -70,7 +70,7 @@ final class LeagueProvider implements ProviderInterface
 
         if ('google' === $this->providerKey) {
             $idToken = $token->getValues()['id_token'] ?? null;
-            if (!is_string($idToken) || null === $this->googleVerifier) {
+            if (!\is_string($idToken) || null === $this->googleVerifier) {
                 throw new \UnexpectedValueException('Google returned no identity token.');
             }
             $claims = $this->googleVerifier->verify($idToken, $nonce);
@@ -101,24 +101,24 @@ final class LeagueProvider implements ProviderInterface
         // and drops the verified/primary flags, which are needed for safe registration defaults.
         $url = $this->client->getResourceOwnerDetailsUrl($token);
         $profile = $this->client->getParsedResponse($this->client->getAuthenticatedRequest('GET', $url, $token));
-        if (!is_array($profile)) {
+        if (!\is_array($profile)) {
             throw new \UnexpectedValueException('GitHub returned an invalid profile.');
         }
         $email = null;
         try {
             $addresses = $this->client->getParsedResponse($this->client->getAuthenticatedRequest('GET', $url.'/emails', $token));
-            if (!is_array($addresses)) {
+            if (!\is_array($addresses)) {
                 throw new \UnexpectedValueException('GitHub returned invalid email addresses.');
             }
             foreach ($addresses as $address) {
-                if (is_array($address) && true === ($address['verified'] ?? false) && true === ($address['primary'] ?? false)) {
+                if (\is_array($address) && true === ($address['verified'] ?? false) && true === ($address['primary'] ?? false)) {
                     $email = self::optionalString($address['email'] ?? null);
                     break;
                 }
             }
         } catch (IdentityProviderException $exception) {
             // Identity remains usable when the user withheld the email permission.
-            if (!in_array($exception->getCode(), [403, 404], true)) {
+            if (!\in_array($exception->getCode(), [403, 404], true)) {
                 throw $exception;
             }
         }
@@ -138,7 +138,7 @@ final class LeagueProvider implements ProviderInterface
 
     private static function subject(mixed $value): string
     {
-        if ((!is_string($value) && !is_int($value)) || '' === (string) $value) {
+        if ((!\is_string($value) && !\is_int($value)) || '' === (string) $value) {
             throw new \UnexpectedValueException('The provider account identifier is missing.');
         }
 
@@ -147,7 +147,7 @@ final class LeagueProvider implements ProviderInterface
 
     private static function optionalString(mixed $value): ?string
     {
-        return is_string($value) && '' !== trim($value) ? $value : null;
+        return \is_string($value) && '' !== trim($value) ? $value : null;
     }
 
     /** @param array<mixed> $profile */

@@ -31,3 +31,7 @@ for three columns. The example above is a [container](https://tailwindcss.com/do
 (`@container`) whose grid takes three columns from `@2xl` (42rem) up. Inside a container narrower than `@3xs` (16rem),
 such as a grid cell marked `@container`, the value is a step smaller (`text-2xl`); a value still too long for its card
 wraps instead of spilling out of it.
+
+## API Reference
+
+::: api-reference

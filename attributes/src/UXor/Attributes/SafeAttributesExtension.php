@@ -30,13 +30,17 @@ final class SafeAttributesExtension extends AbstractExtension
     }
 
     /**
-     * @param list<string> $exclude Exact lowercase attribute names or `prefix*` patterns to drop.
+     * @param ComponentAttributes|array<int|string, mixed> $attributes
+     * @param list<string>                                 $exclude    Exact lowercase attribute names or `prefix*` patterns to drop.
+     *
+     * @return ($attributes is ComponentAttributes ? ComponentAttributes : array<string, mixed>)
      */
-    public static function safeAttributes(ComponentAttributes $attributes, array $exclude = []): ComponentAttributes
+    public static function safeAttributes(ComponentAttributes|array $attributes, array $exclude = []): ComponentAttributes|array
     {
-        $all = $attributes->all();
+        $isComponentAttributes = $attributes instanceof ComponentAttributes;
+        $all = $isComponentAttributes ? $attributes->all() : $attributes;
         if ([] === $all) {
-            return $attributes;
+            return $isComponentAttributes ? $attributes : [];
         }
 
         $exactExcludes = [];
@@ -77,7 +81,9 @@ final class SafeAttributesExtension extends AbstractExtension
             $sanitized[$key] = $value;
         }
 
-        return $attributes->without(...array_map('strval', array_keys($all)))->defaults($sanitized);
+        return $isComponentAttributes
+            ? $attributes->without(...array_map('strval', array_keys($all)))->defaults($sanitized)
+            : $sanitized;
     }
 
     public static function safeUrl(mixed $value, string $policy = 'link', ?string $fallback = '#'): ?string

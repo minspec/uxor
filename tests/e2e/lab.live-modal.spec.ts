@@ -19,7 +19,7 @@ test('a modal whose container a Live re-render replaces is torn down cleanly, an
     // the new container's trigger, rendered anew, says the modal it now holds is open (the page behind is inert)
     const newTrigger = page.locator('#replaced-modal-1 [data-uxor-modal-target="trigger"]');
     await expect(newTrigger).toHaveAttribute('aria-expanded', 'true');
-    await expect(dialog).toHaveAttribute('aria-hidden', 'false');
+    await expect(dialog).not.toHaveAttribute('aria-hidden');
     await dialog.getByRole('button', { name: 'Done' }).click();
     await expect(dialog).toBeHidden();
     await expect(newTrigger).toHaveAttribute('aria-expanded', 'false');

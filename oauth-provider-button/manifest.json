@@ -2,7 +2,6 @@
     "$schema": "https://raw.githubusercontent.com/symfony/ux/f152d0ba5b403e8086e90ce8f09bcade1405e217/src/Toolkit/schema-kit-recipe-v1.json",
     "type": "component",
     "name": "OAuthProviderButton",
-    "description": "A provider sign-in link that starts the application's OAuth flow with a full browser navigation.",
     "copy-files": {
         "assets/": "assets/",
         "templates/": "templates/"

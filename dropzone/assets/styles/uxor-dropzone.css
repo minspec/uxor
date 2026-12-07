@@ -60,7 +60,7 @@
     outline-offset: 0;
 }
 
-/* the close-outline icon, in the button's color */
+/* close icon, in the button's color */
 .dropzone-preview-list-remove::before {
     content: '';
     width: 1.25rem;
