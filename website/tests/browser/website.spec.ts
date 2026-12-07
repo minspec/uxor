@@ -167,6 +167,21 @@ test('the public guide directory connects every registered guide to its portable
     expect(legacyGuide.status()).toBe(200);
     expect(await legacyGuide.text()).toContain(`href="${publicSite}/docs/"`);
     expect((await request.get('guide.md')).status()).toBe(200);
+    for (const [slug, target] of [
+        ['composer', 'https://xormania.github.io/uxor-companion/'],
+        ['agent-onboarding', 'https://xormania.github.io/uxor-companion/'],
+        ['configuration', 'https://xormania.github.io/php-xor/'],
+        ['advanced', 'https://xormania.github.io/php-xor/'],
+    ] as const) {
+        const html = await request.get(`${slug}/`);
+        expect(html.status(), `legacy /${slug}/`).toBe(200);
+        expect(await html.text()).toContain(`href="${target}"`);
+        const md = await request.get(`${slug}.md`);
+        expect(md.status(), `legacy /${slug}.md`).toBe(200);
+        const body = await md.text();
+        expect(body).toContain(target);
+        expect(body).toContain(`${publicSite}/install/#optional-companion-packages`);
+    }
 });
 
 test.describe('without JavaScript', () => {
@@ -317,4 +332,68 @@ test('the site publishes SEO and AEO discovery files with streamlined assets', a
         llms: 'https://xormania.github.io/uxor/llms.txt',
     });
     expect(catalog.recipes.map((r: { name: string }) => r.name).sort()).toEqual(recipes);
+});
+
+base('mobile navigation remains visible and clickable if the site module fails to load', async ({ page, baseURL }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.route('**/*', async (route) => {
+        const url = new URL(route.request().url());
+        if (url.origin !== new URL(baseURL!).origin) {
+            errors.push(`External request: ${url}`);
+            return route.abort();
+        }
+        if (/\/website-assets\/site\.[0-9a-f]{8}\.js$/.test(url.pathname)) {
+            return route.abort('failed');
+        }
+        return route.continue();
+    });
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto('./');
+    const nav = page.getByRole('navigation', { name: 'Main' });
+    await expect(nav.locator('.nav-toggle')).toBeHidden();
+    for (const name of ['Install', 'Docs', 'Changelog', 'Guides', 'Recipes', 'Demo app', 'GitHub']) {
+        const link = nav.getByRole('link', { name, exact: true });
+        await expect(link).toBeVisible();
+    }
+    await nav.getByRole('link', { name: 'Guides', exact: true }).click();
+    await expect(page).toHaveURL(/#guides$/);
+    expect(errors).toEqual([]);
+});
+
+test('fallback prefetch debounces rapid hovers and caps outstanding hints', async ({ page }) => {
+    await page.addInitScript(() => {
+        if (typeof HTMLScriptElement !== 'undefined') {
+            HTMLScriptElement.supports = () => false;
+        }
+    });
+    await page.goto('./');
+    const countHints = () => page.locator('head link[rel="prefetch"]').count();
+
+    // Sweeping quickly across dozens of recipe links must not emit prefetch hints.
+    await page.evaluate(() => {
+        const links = [...document.querySelectorAll('#recipes a.recipe-link')].slice(0, 30);
+        for (const link of links) {
+            link.dispatchEvent(new PointerEvent('pointerenter', { bubbles: false }));
+            link.dispatchEvent(new PointerEvent('pointerleave', { bubbles: false }));
+        }
+    });
+    await page.waitForTimeout(150);
+    expect(await countHints()).toBe(0);
+
+    // Dwelling on a single link emits one prefetch hint after the hover delay.
+    await page.evaluate(() => {
+        const first = document.querySelector('#recipes a.recipe-link');
+        first?.dispatchEvent(new PointerEvent('pointerenter', { bubbles: false }));
+    });
+    await expect.poll(countHints).toBe(1);
+
+    // Keyboard focus across many links remains bounded by the fallback cap (12).
+    await page.evaluate(() => {
+        const links = [...document.querySelectorAll('#recipes a.recipe-link')].slice(0, 25);
+        for (const link of links) {
+            link.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+        }
+    });
+    expect(await countHints()).toBe(12);
 });

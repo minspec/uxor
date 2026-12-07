@@ -186,6 +186,7 @@ cat "$SITE_DIR/$path"
 function liveSite(overrides = {}) {
     const url = 'https://example.github.io/project';
     const page = (path) => `<html><head><link rel="canonical" href="${url}/${path}"></head></html>`;
+    const redirect = (target) => `<html><head><link rel="canonical" href="${target}"></head></html>`;
     return {
         'release.json': JSON.stringify({ version: '0.4.0', commit: sha('a'), repository: 'https://github.com/example/project' }),
         'index.html': page(''),
@@ -194,6 +195,15 @@ function liveSite(overrides = {}) {
         'docs/': page('docs/'),
         'changelog/': page('changelog/'),
         'guide/': page('docs/'),
+        'guide.md': '# Use and update recipes\n',
+        'composer/': redirect('https://xormania.github.io/uxor-companion/'),
+        'composer.md': '# Composer companion (moved)\n\n- https://xormania.github.io/uxor-companion/\n',
+        'agent-onboarding/': redirect('https://xormania.github.io/uxor-companion/'),
+        'agent-onboarding.md': '# Agent onboarding (moved)\n\n- https://xormania.github.io/uxor-companion/\n',
+        'configuration/': redirect('https://xormania.github.io/php-xor/'),
+        'configuration.md': '# Companion configuration (moved)\n\n- https://xormania.github.io/php-xor/\n',
+        'advanced/': redirect('https://xormania.github.io/php-xor/'),
+        'advanced.md': '# Advanced companion tooling (moved)\n\n- https://xormania.github.io/php-xor/\n',
         'preview/button/default/light/': '<meta name="robots" content="noindex">',
         'sitemap.xml': `<urlset><url><loc>${url}/</loc></url><url><loc>${url}/r/button/</loc></url></urlset>`,
         'robots.txt': `User-agent: *\nAllow: /\nDisallow: /project/preview/\n\nSitemap: ${url}/sitemap.xml\n`,
@@ -230,6 +240,8 @@ test('the deploy checks the site where readers get it: the release it shows, its
         ['a guide missing', liveSite({ 'docs/': undefined }), /\/docs\/ does not answer/],
         ['changelog missing', liveSite({ 'changelog/': undefined }), /\/changelog\/ does not answer/],
         ['legacy guide alias missing', liveSite({ 'guide/': undefined }), /\/guide\/ does not answer/],
+        ['legacy companion HTML redirect missing', liveSite({ 'composer/': undefined }), /\/composer\/ does not answer/],
+        ['legacy companion Markdown handoff missing', liveSite({ 'configuration.md': undefined }), /\/configuration\.md does not answer/],
         ['a preview falling back to the site homepage', liveSite({ 'preview/button/default/light/': '<h1>UXor</h1>' }), /does not serve a runtime preview/],
         ['a sitemap under another base path', liveSite({ 'sitemap.xml': '<loc>https://example.github.io/r/button/</loc>' }), /sitemap\.xml does not list/],
         ['robots.txt naming another sitemap', liveSite({ 'robots.txt': 'Sitemap: https://example.github.io/sitemap.xml\n' }), /robots\.txt does not link/],

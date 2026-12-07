@@ -15,7 +15,7 @@
  * an invalid contract exits 1, bad usage 64. Tests: node --test tools/tests/release-checks.test.mjs
  */
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomInt } from 'node:crypto';
 import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -160,8 +160,15 @@ function run() {
     console.log(`Release selection: ${chosen.projects.join(', ')}, ${cases.length} tests`);
     const workers = ['dark', 'harsh'].includes(lane()) ? 2 : 1;
     const args = ['test', ...selectedProjects, `--workers=${workers}`, '--reporter=list,html,json'];
+    const runEnv = { ...env, PLAYWRIGHT_JSON_OUTPUT_FILE: resultsFile, PLAYWRIGHT_HTML_OPEN: 'never' };
+    // Choose the fuzz seed once per release run so Playwright retries replay the exact failing input.
+    if (chosen.projects.includes('release')) {
+        const seed = runEnv.SEED && /^\d+$/.test(runEnv.SEED) ? runEnv.SEED : String(randomInt(1, 2 ** 31));
+        runEnv.SEED = seed;
+        console.log(`Release fuzz seed: SEED=${seed}`);
+    }
     return status(spawnSync(process.execPath, [playwright, ...args], {
-        env: { ...env, PLAYWRIGHT_JSON_OUTPUT_FILE: resultsFile, PLAYWRIGHT_HTML_OPEN: 'never' }, stdio: 'inherit',
+        env: runEnv, stdio: 'inherit',
     }));
 }
 

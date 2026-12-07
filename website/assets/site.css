@@ -502,41 +502,41 @@ footer { border-top: 1px solid var(--line); padding-block: 2rem; }
     .site-nav { grid-column: 1 / -1; grid-row: 3; }
     .site-nav-inner { flex-wrap: wrap; gap: .15rem 1.25rem; }
     .site-nav a { min-height: 2.75rem; }
-    :root:not([data-js]) .masthead .site-nav { border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
-    :root[data-js] .masthead .site-nav {
+    :root:not([data-nav-ready]) .masthead .site-nav { border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+    :root[data-nav-ready] .masthead .site-nav {
         display: grid;
         grid-template-rows: 0fr;
         opacity: 0;
         visibility: hidden;
         transition: grid-template-rows var(--t-med) var(--ease), opacity var(--t-fast) var(--ease), visibility 0s linear var(--t-med);
     }
-    :root[data-js] .masthead[data-mobile-nav="open"] .site-nav {
+    :root[data-nav-ready] .masthead[data-mobile-nav="open"] .site-nav {
         grid-template-rows: 1fr;
         opacity: 1;
         visibility: visible;
         border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
         transition: grid-template-rows var(--t-med) var(--ease), opacity var(--t-med) var(--ease), visibility 0s;
     }
-    :root[data-js] .masthead .site-nav-inner { min-height: 0; overflow: hidden; }
+    :root[data-nav-ready] .masthead .site-nav-inner { min-height: 0; overflow: hidden; }
 }
 
 @media (max-width: 63.99rem) {
-    :root[data-js] .recipe-nav { display: block; }
-    :root[data-js] .recipe-nav > .recipe-nav-panel {
+    :root[data-recipe-nav-ready] .recipe-nav { display: block; }
+    :root[data-recipe-nav-ready] .recipe-nav > .recipe-nav-panel {
         display: grid;
         grid-template-rows: 0fr;
         opacity: 0;
         visibility: hidden;
         transition: grid-template-rows var(--t-med) var(--ease), opacity var(--t-fast) var(--ease), visibility 0s linear var(--t-med);
     }
-    :root[data-js] .recipe-nav[data-drawer="open"] > .recipe-nav-panel {
+    :root[data-recipe-nav-ready] .recipe-nav[data-drawer="open"] > .recipe-nav-panel {
         grid-template-rows: 1fr;
         opacity: 1;
         visibility: visible;
         margin-top: .65rem;
         transition: grid-template-rows var(--t-med) var(--ease), opacity var(--t-med) var(--ease), visibility 0s;
     }
-    :root[data-js] .recipe-nav .recipe-nav-panel > div {
+    :root[data-recipe-nav-ready] .recipe-nav .recipe-nav-panel > div {
         min-height: 0;
         overflow-y: auto;
         max-height: 22rem;
@@ -545,7 +545,7 @@ footer { border-top: 1px solid var(--line); padding-block: 2rem; }
         border-radius: var(--radius);
         background: var(--paper);
     }
-    :root[data-js] .recipe-nav[data-drawer="open"] .recipe-nav-panel > div { padding-block: .75rem; border-width: 1px; }
+    :root[data-recipe-nav-ready] .recipe-nav[data-drawer="open"] .recipe-nav-panel > div { padding-block: .75rem; border-width: 1px; }
     .recipe-nav .group-title { font-weight: 700; font-size: .86rem; color: var(--ink); margin-top: .75rem; }
     .recipe-nav .group-title:first-of-type { margin-top: 0; }
     .recipe-nav ul { padding: 0; margin: .35rem 0 .6rem; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: .15rem .5rem; }

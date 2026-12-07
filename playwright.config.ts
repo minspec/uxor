@@ -58,6 +58,9 @@ const browserServer =
  */
 if (!process.env.TEST_WORKER_INDEX) {
     syncRecipeSpecs();
+    if (process.env.RELEASE_CHECKS && !process.env.SEED) {
+        process.env.SEED = String(Math.floor(Math.random() * (2 ** 31 - 1)) + 1);
+    }
 }
 
 /*

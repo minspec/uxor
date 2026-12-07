@@ -163,6 +163,7 @@ const initMobileNav = () => {
     mobileNavMedia.addEventListener('change', () => {
         setOpen(false);
     });
+    root.dataset.navReady = '1';
 };
 
 const initTabsAndPreviews = () => {
@@ -533,6 +534,7 @@ const initRecipeSidebar = () => {
     mobileRecipeMedia.addEventListener('change', () => {
         setDrawer(false);
     });
+    root.dataset.recipeNavReady = '1';
 
     if (!mobileRecipeMedia.matches) {
         const current = inner.querySelector('[aria-current="page"]');
@@ -620,17 +622,28 @@ const initPrefetch = () => {
     }
 
     const seen = new Set();
+    const pending = new Map();
     const skipExt = ['.md', '.txt', '.json', '.xml'];
-    const maybePrefetch = (target) => {
+    const HOVER_DELAY_MS = 80;
+    const MAX_HINTS = 12;
+
+    const resolveLink = (target) => {
         const link = target && target.closest ? target.closest('a[href]') : null;
         if (!link || link.origin !== location.origin) {
-            return;
+            return null;
         }
         const url = link.origin + link.pathname;
         if (url === location.origin + location.pathname || seen.has(url)) {
-            return;
+            return null;
         }
         if (link.pathname.includes('/preview/') || skipExt.some((ext) => link.pathname.endsWith(ext))) {
+            return null;
+        }
+        return { link, url };
+    };
+
+    const enqueuePrefetch = (url) => {
+        if (seen.size >= MAX_HINTS || seen.has(url)) {
             return;
         }
         seen.add(url);
@@ -640,11 +653,40 @@ const initPrefetch = () => {
         document.head.append(hint);
     };
 
+    const cancelHover = (target) => {
+        const link = target && target.closest ? target.closest('a[href]') : null;
+        if (!link) {
+            return;
+        }
+        const timer = pending.get(link);
+        if (timer !== undefined) {
+            clearTimeout(timer);
+            pending.delete(link);
+        }
+    };
+
     document.addEventListener('pointerenter', (event) => {
-        maybePrefetch(event.target);
+        if (seen.size >= MAX_HINTS) {
+            return;
+        }
+        const resolved = resolveLink(event.target);
+        if (!resolved || pending.has(resolved.link)) {
+            return;
+        }
+        const timer = setTimeout(() => {
+            pending.delete(resolved.link);
+            enqueuePrefetch(resolved.url);
+        }, HOVER_DELAY_MS);
+        pending.set(resolved.link, timer);
+    }, true);
+    document.addEventListener('pointerleave', (event) => {
+        cancelHover(event.target);
     }, true);
     document.addEventListener('focusin', (event) => {
-        maybePrefetch(event.target);
+        const resolved = resolveLink(event.target);
+        if (resolved) {
+            enqueuePrefetch(resolved.url);
+        }
     });
 };
 
