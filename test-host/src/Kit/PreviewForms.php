@@ -8,6 +8,7 @@ use App\Form\LoginType;
 use App\Form\ProfileType;
 use App\Form\RegistrationType;
 use Symfony\Component\Form\FormFactoryInterface;
+use Symfony\Component\Form\FormTypeInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 
@@ -29,7 +30,7 @@ final class PreviewForms
      * root error rendering to `form_widget(form)` (`LoginForm` renders individual `form_row()`s and uses `error`),
      * and any required extra props.
      *
-     * @return array<string, array{component: string, formType: class-string, rootErrors: bool, props?: string}>
+     * @return array<string, array{component: string, formType: class-string<FormTypeInterface<mixed>>, rootErrors: bool, props?: string}>
      */
     public static function formBlocks(): array
     {

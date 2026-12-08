@@ -110,5 +110,13 @@ describeRecipe('uxor/copy-button', () => {
 
         await page.evaluate(() => document.dispatchEvent(new Event('turbo:before-cache')));
         await expect(wrapper.locator('[data-uxor-copy-button-target="labelDefault"] strong')).toHaveText('Copy key');
+
+        // When execCommand('copy') returns false, leave resting state and live status untouched.
+        await page.evaluate(() => {
+            document.execCommand = () => false;
+        });
+        await button.click();
+        await expect(wrapper).not.toHaveAttribute('data-copied');
+        await expect(wrapper.getByRole('status')).toHaveText('');
     });
 });
