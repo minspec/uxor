@@ -68,6 +68,10 @@ export default class extends Controller {
     }
 
     open() {
+        this.#resolve(false);
+        if (this.hasDescriptionTarget) {
+            this.descriptionTarget.textContent = this.#defaultDescription;
+        }
         this.#show(true);
     }
 
@@ -115,7 +119,7 @@ export default class extends Controller {
         this.#closing = closeDialogWithTransition(
             this.dialogTarget,
             ['opacity', 'scale'],
-            () => this.#closeNow(false),
+            () => this.#closeNow(true),
             (token) => this.#closing === token,
         );
     }

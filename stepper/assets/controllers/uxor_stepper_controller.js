@@ -69,7 +69,12 @@ export default class extends Controller {
                     ? 'current'
                     : 'upcoming';
             item.dataset.status = status;
-            const control = item.querySelector('a, button') ?? item;
+            const control = item.querySelector('a, button') ?? item.firstElementChild ?? item;
+            for (const stale of item.querySelectorAll('[aria-current]')) {
+                if (stale !== control) {
+                    stale.removeAttribute('aria-current');
+                }
+            }
             if (index === current) {
                 control.setAttribute('aria-current', 'step');
             } else {

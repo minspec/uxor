@@ -42,4 +42,37 @@ describeRecipe('uxor/stepper', () => {
         await page.getByRole('button', { name: 'Next step' }).click();
         await expect(step1).toHaveAttribute('data-status', 'error');
     });
+
+    test('clears aria-current on a noninteractive step inner element when navigating away', async ({ page, gotoExample }) => {
+        await gotoExample('uxor/stepper/default');
+
+        // Mirror Step.html.twig interactive=false markup: an inner <div> carrying aria-current="step".
+        await page.evaluate(() => {
+            const root = document.querySelector('[data-controller="uxor-stepper"]')!;
+            for (const step of ['2', '3']) {
+                const li = root.querySelector(`li[data-step="${step}"]`)!;
+                const btn = li.querySelector('button')!;
+                const div = document.createElement('div');
+                div.className = 'flex items-start gap-3 rounded-base p-2';
+                if (btn.hasAttribute('aria-current')) {
+                    div.setAttribute('aria-current', btn.getAttribute('aria-current')!);
+                }
+                while (btn.firstChild) {
+                    div.append(btn.firstChild);
+                }
+                btn.replaceWith(div);
+            }
+        });
+
+        const root = page.locator('[data-controller="uxor-stepper"]');
+        const step2Div = root.locator('li[data-step="2"] > div');
+        const step3Div = root.locator('li[data-step="3"] > div');
+        await expect(step2Div).toHaveAttribute('aria-current', 'step');
+        await expect(root.locator('[aria-current="step"]')).toHaveCount(1);
+
+        await page.getByRole('button', { name: 'Next step' }).click();
+        await expect(step2Div).not.toHaveAttribute('aria-current', 'step');
+        await expect(step3Div).toHaveAttribute('aria-current', 'step');
+        await expect(root.locator('[aria-current="step"]')).toHaveCount(1);
+    });
 });
