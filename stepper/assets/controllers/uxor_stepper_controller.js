@@ -1,14 +1,17 @@
 import { Controller } from '@hotwired/stimulus';
 
+const VALID_STATUSES = new Set(['completed', 'current', 'upcoming', 'error']);
+
 /**
  * Coordinates interactive `Stepper` progress and optional client-side step panels. Supports `goTo`, `next`,
- * and `previous` actions, syncs `aria-current="step"` and `data-status` (`completed`/`current`/`upcoming`),
- * fades newly shown panels in with `data-stepper-enter`, and dispatches `uxor-stepper:change` (`detail: { step }`).
+ * and `previous` actions, syncs `aria-current="step"`, `data-status` (`completed`/`current`/`upcoming`/`error`),
+ * disabled upcoming buttons in `linear` mode, accessible status text, fades newly shown panels in with
+ * `data-stepper-enter`, and dispatches `uxor-stepper:change` (`detail: { step }`).
  *
  * @target step   Each step list item (`data-step`).
  * @target panel  Optional panel element (`data-step`) toggled when the current step changes.
  * @value  current The active 1-based step number.
- * @value  linear  When true, clicking steps only jumps to already completed steps (`step < current`).
+ * @value  linear  When true, upcoming steps are disabled and clicking steps only jumps to completed or current steps.
  * @action goTo    Moves to the step named by `data-uxor-stepper-step-param` (respecting `linear`).
  * @action next    Advances to the next step.
  * @action previous Returns to the previous step.
@@ -20,8 +23,27 @@ export default class extends Controller {
         linear: Boolean,
     };
 
+    #connected = false;
+
     connect() {
-        this.#render(false);
+        this.#connected = true;
+        this.#render(false, true);
+    }
+
+    disconnect() {
+        this.#connected = false;
+    }
+
+    currentValueChanged() {
+        if (this.#connected) {
+            this.#render(false, false);
+        }
+    }
+
+    linearValueChanged() {
+        if (this.#connected) {
+            this.#render(false, true);
+        }
     }
 
     goTo({ params: { step } }) {
@@ -52,24 +74,27 @@ export default class extends Controller {
             return;
         }
         this.currentValue = step;
-        this.#render(true);
+        this.#render(true, false);
         this.dispatch('change', { detail: { step } });
     }
 
-    #render(animate) {
+    #render(animate, preserveInitialStatus) {
         const current = this.currentValue;
         for (const item of this.stepTargets) {
             const index = Number(item.dataset.step);
-            const explicit = item.dataset.explicitStatus;
-            const status = ['completed', 'current', 'upcoming', 'error'].includes(explicit)
-                ? explicit
-                : index < current
-                  ? 'completed'
-                  : index === current
-                    ? 'current'
-                    : 'upcoming';
+            const explicitError = 'error' === item.dataset.explicitStatus;
+            const status = explicitError
+                ? 'error'
+                : preserveInitialStatus && VALID_STATUSES.has(item.dataset.status)
+                  ? item.dataset.status
+                  : index < current
+                    ? 'completed'
+                    : index === current
+                      ? 'current'
+                      : 'upcoming';
             item.dataset.status = status;
-            const control = item.querySelector('a, button') ?? item.firstElementChild ?? item;
+
+            const control = item.querySelector('[data-stepper-control]') ?? item.firstElementChild ?? item;
             for (const stale of item.querySelectorAll('[aria-current]')) {
                 if (stale !== control) {
                     stale.removeAttribute('aria-current');
@@ -80,12 +105,25 @@ export default class extends Controller {
             } else {
                 control.removeAttribute('aria-current');
             }
+            if ('BUTTON' === control.tagName) {
+                control.disabled = this.linearValue && index > current;
+            }
+
             const checkIcon = item.querySelector('[data-stepper-check]');
+            const errorIcon = item.querySelector('[data-stepper-error]');
             const numberBadge = item.querySelector('[data-stepper-number]');
-            if (checkIcon && numberBadge) {
-                const done = 'completed' === status;
-                checkIcon.hidden = !done;
-                numberBadge.hidden = done;
+            if (checkIcon) {
+                checkIcon.hidden = 'completed' !== status;
+            }
+            if (errorIcon) {
+                errorIcon.hidden = 'error' !== status;
+            }
+            if (numberBadge) {
+                numberBadge.hidden = 'completed' === status || 'error' === status;
+            }
+            const srStatus = item.querySelector('[data-stepper-sr-status]');
+            if (srStatus) {
+                srStatus.textContent = 'completed' === status ? ' (Completed)' : 'error' === status ? ' (Error)' : '';
             }
         }
         for (const panel of this.panelTargets) {

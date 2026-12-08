@@ -44,8 +44,8 @@
         id="{{ id }}"
         aria-label="{{ label }}"
         data-uxor-command-palette-target="dialog"
-        data-action="keydown.esc->uxor-command-palette#close:prevent click->uxor-command-palette#closeOnClickOutside keydown->uxor-command-palette#keydown"
-        class="relative z-50 m-auto mt-[12vh] w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-base border border-default bg-neutral-primary-soft p-0 text-body shadow-xl transition-[opacity,scale] duration-[var(--uxor-motion-duration-normal,150ms)] ease-[var(--uxor-motion-ease-out,ease-out)] motion-reduce:transition-none data-palette-enter:opacity-0 data-palette-enter:scale-[0.97] data-closing:opacity-0 data-closing:scale-[0.97] backdrop:transition-colors backdrop:duration-[var(--uxor-motion-duration-normal,150ms)] backdrop:ease-[var(--uxor-motion-ease-out,ease-out)] motion-reduce:backdrop:transition-none open:backdrop:bg-dark-backdrop/70 starting:open:backdrop:bg-transparent data-closing:backdrop:bg-transparent"
+        data-action="keydown.esc->uxor-command-palette#handleEscape click->uxor-command-palette#closeOnClickOutside keydown->uxor-command-palette#keydown"
+        class="relative z-50 m-auto mt-[12vh] w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-base border border-default bg-neutral-primary-soft p-0 text-start text-body shadow-xl transition-[opacity,scale] duration-[var(--uxor-motion-duration-normal,150ms)] ease-[var(--uxor-motion-ease-out,ease-out)] motion-reduce:transition-none data-palette-enter:opacity-0 data-palette-enter:scale-[0.97] data-closing:opacity-0 data-closing:scale-[0.97] backdrop:transition-colors backdrop:duration-[var(--uxor-motion-duration-normal,150ms)] backdrop:ease-[var(--uxor-motion-ease-out,ease-out)] motion-reduce:backdrop:transition-none open:backdrop:bg-dark-backdrop/70 starting:open:backdrop:bg-transparent data-closing:backdrop:bg-transparent"
     >
         <div class="flex items-center gap-2 border-b border-default px-4 py-3">
             <twig:ux:icon name="lucide:search" class="size-4 shrink-0 text-body" aria-hidden="true" />
@@ -67,10 +67,12 @@
             </button>
         </div>
 
-        <div id="{{ id }}-listbox" role="listbox" aria-label="{{ label }}" class="max-h-80 overflow-y-auto p-2 space-y-2">
-            {##- The `CommandPalette:Group` sections and `CommandPalette:Item` commands. -#}
-            {%- block content %}{% endblock -%}
-            <p data-uxor-command-palette-target="empty" hidden class="px-3 py-8 text-center text-sm text-body">{{ emptyText }}</p>
+        <div class="max-h-80 overflow-y-auto p-2">
+            <div id="{{ id }}-listbox" role="listbox" aria-label="{{ label }}" data-uxor-command-palette-target="listbox" class="space-y-2">
+                {##- The `CommandPalette:Group` sections and `CommandPalette:Item` commands. -#}
+                {%- block content %}{% endblock -%}
+            </div>
+            <p data-uxor-command-palette-target="empty" role="status" aria-live="polite" hidden class="px-3 py-8 text-center text-sm text-body">{{ emptyText }}</p>
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-2 border-t border-default bg-neutral-secondary-soft px-4 py-2 text-xs text-body">

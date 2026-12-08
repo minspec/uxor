@@ -1,24 +1,26 @@
 import { Controller } from '@hotwired/stimulus';
+import { isCachedCopy, isKeptOnCache, isPermanent } from '../lib/uxor-turbo.js';
 
 /**
- * Copies a literal `value` or the text/value of a `target` selector to the clipboard, swaps the copy icon
- * for a check icon, announces the result in an `aria-live="polite"` region, and resets cleanly on timeout
- * or before Turbo caches the page.
+ * Copies a literal `value` or the text/value of a `target` selector to the clipboard, swaps icons and labels
+ * without clobbering custom button markup, announces the result in an `aria-live="polite"` region, and resets
+ * cleanly on timeout, disconnect, or Turbo cache restoration (including promoted Turbo Frame snapshots).
  *
- * @target iconCopy   The default copy icon, hidden while copied feedback is shown.
- * @target iconCopied The confirmation check icon, shown briefly after copying.
- * @target label      The optional visible button label.
- * @target status     The visually hidden live region announcing the copy result to screen readers.
- * @value  value      Literal text to copy when no target selector is used.
- * @value  target     CSS selector of an element whose `.value` or `.textContent` is copied.
- * @value  label      Default button label text.
- * @value  copiedLabel Feedback label and screen-reader announcement shown after copying.
- * @value  resetDelay Milliseconds before the button returns to its default state.
- * @action copy       Copies the text to the clipboard and shows feedback.
- * @action reset      Returns the button to its resting state (called on `turbo:before-cache`).
+ * @target iconCopy     The default copy icon, hidden while copied feedback is shown.
+ * @target iconCopied   The confirmation check icon, shown briefly after copying.
+ * @target labelDefault The default button label (preserves custom `{% block content %}` markup).
+ * @target labelCopied  The feedback label shown briefly after copying.
+ * @target status       The visually hidden live region announcing the copy result to screen readers.
+ * @value  value        Literal text to copy when no target selector is used.
+ * @value  target       CSS selector of an element whose `.value` or `.textContent` is copied.
+ * @value  label        Default button label text.
+ * @value  copiedLabel  Feedback label and screen-reader announcement shown after copying.
+ * @value  resetDelay   Milliseconds before the button returns to its default state.
+ * @action copy         Copies the text to the clipboard and shows feedback.
+ * @action reset        Returns the button to its resting state (called on `turbo:before-cache`).
  */
 export default class extends Controller {
-    static targets = ['iconCopy', 'iconCopied', 'label', 'status'];
+    static targets = ['iconCopy', 'iconCopied', 'labelDefault', 'labelCopied', 'status'];
     static values = {
         value: String,
         target: String,
@@ -28,36 +30,58 @@ export default class extends Controller {
     };
 
     #timer = null;
+    #run = 0;
+
+    connect() {
+        if (isCachedCopy(this, 'data-copied') && !isPermanent(this.element)) {
+            this.#resetNow();
+        }
+    }
 
     disconnect() {
-        this.reset();
+        this.#run++;
+        if (!isPermanent(this.element)) {
+            this.#resetNow();
+        }
     }
 
     async copy() {
-        const text = this.#resolveText();
+        const run = ++this.#run;
+        let text = '';
+        try {
+            text = this.#resolveText();
+        } catch {
+            return;
+        }
         if ('' === text) {
             return;
         }
+        let copied = false;
         try {
             if (navigator.clipboard?.writeText) {
                 await navigator.clipboard.writeText(text);
-            } else {
-                const probe = document.createElement('textarea');
-                probe.value = text;
-                probe.setAttribute('readonly', '');
-                probe.className = 'sr-only';
-                document.body.append(probe);
-                probe.select();
-                document.execCommand?.('copy');
-                probe.remove();
+                copied = true;
             }
-            this.#showCopied();
         } catch {
-            // Clipboard access denied by browser permissions: leave state unchanged.
+            copied = false;
+        }
+        if (!copied) {
+            copied = this.#fallbackCopy(text);
+        }
+        if (copied && run === this.#run && this.element.isConnected) {
+            this.#showCopied(run);
         }
     }
 
-    reset() {
+    reset(event) {
+        if ('turbo:before-cache' === event?.type && isKeptOnCache(this.element)) {
+            return;
+        }
+        this.#run++;
+        this.#resetNow();
+    }
+
+    #resetNow() {
         clearTimeout(this.#timer);
         this.#timer = null;
         this.element.removeAttribute('data-copied');
@@ -67,8 +91,11 @@ export default class extends Controller {
         if (this.hasIconCopiedTarget) {
             this.iconCopiedTarget.hidden = true;
         }
-        if (this.hasLabelTarget) {
-            this.labelTarget.textContent = this.labelValue;
+        if (this.hasLabelDefaultTarget) {
+            this.labelDefaultTarget.hidden = false;
+        }
+        if (this.hasLabelCopiedTarget) {
+            this.labelCopiedTarget.hidden = true;
         }
         if (this.hasStatusTarget) {
             this.statusTarget.textContent = '';
@@ -92,7 +119,26 @@ export default class extends Controller {
         return '';
     }
 
-    #showCopied() {
+    #fallbackCopy(text) {
+        const host = this.element.closest('dialog') ?? document.body;
+        const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        const probe = document.createElement('textarea');
+        probe.value = text;
+        probe.setAttribute('readonly', '');
+        probe.className = 'sr-only';
+        try {
+            host.append(probe);
+            probe.select();
+            return true === document.execCommand?.('copy');
+        } catch {
+            return false;
+        } finally {
+            probe.remove();
+            previousFocus?.focus?.({ preventScroll: true });
+        }
+    }
+
+    #showCopied(run) {
         clearTimeout(this.#timer);
         this.element.setAttribute('data-copied', '');
         if (this.hasIconCopyTarget) {
@@ -101,12 +147,29 @@ export default class extends Controller {
         if (this.hasIconCopiedTarget) {
             this.iconCopiedTarget.hidden = false;
         }
-        if (this.hasLabelTarget) {
-            this.labelTarget.textContent = this.copiedLabelValue;
+        if (this.hasLabelDefaultTarget) {
+            this.labelDefaultTarget.hidden = true;
+        }
+        if (this.hasLabelCopiedTarget) {
+            this.labelCopiedTarget.hidden = false;
         }
         if (this.hasStatusTarget) {
-            this.statusTarget.textContent = this.copiedLabelValue;
+            const repeated = this.statusTarget.textContent === this.copiedLabelValue;
+            if (repeated) {
+                this.statusTarget.textContent = '';
+                requestAnimationFrame(() => {
+                    if (run === this.#run && this.element.isConnected && this.hasStatusTarget) {
+                        this.statusTarget.textContent = this.copiedLabelValue;
+                    }
+                });
+            } else {
+                this.statusTarget.textContent = this.copiedLabelValue;
+            }
         }
-        this.#timer = setTimeout(() => this.reset(), Math.max(200, this.resetDelayValue));
+        this.#timer = setTimeout(() => {
+            if (run === this.#run) {
+                this.#resetNow();
+            }
+        }, Math.max(200, this.resetDelayValue));
     }
 }

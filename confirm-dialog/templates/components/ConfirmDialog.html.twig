@@ -37,6 +37,7 @@
 <div
     data-uxor-confirm-dialog-open-value="{{ open ? 'true' : 'false' }}"
     data-uxor-confirm-dialog-turbo-value="{{ turbo ? 'true' : 'false' }}"
+    data-uxor-confirm-dialog-default-description-value="{{ description }}"
     {{ attributes.defaults({
         class: 'inline-block'|tailwind_classes,
         'data-controller': 'uxor-confirm-dialog',
@@ -51,8 +52,8 @@
         aria-labelledby="{{ id }}-title"
         aria-describedby="{{ id }}-description"
         data-uxor-confirm-dialog-target="dialog"
-        data-action="keydown.esc->uxor-confirm-dialog#cancel:prevent click->uxor-confirm-dialog#closeOnClickOutside"
-        class="relative z-50 m-auto w-full max-w-md rounded-base border border-default bg-neutral-primary-soft p-5 text-body shadow-lg transition-[opacity,scale] duration-[var(--uxor-motion-duration-normal,150ms)] ease-[var(--uxor-motion-ease-out,ease-out)] motion-reduce:transition-none data-confirm-enter:opacity-0 data-confirm-enter:scale-[0.97] data-closing:opacity-0 data-closing:scale-[0.97] backdrop:transition-colors backdrop:duration-[var(--uxor-motion-duration-normal,150ms)] backdrop:ease-[var(--uxor-motion-ease-out,ease-out)] motion-reduce:backdrop:transition-none open:backdrop:bg-dark-backdrop/70 starting:open:backdrop:bg-transparent data-closing:backdrop:bg-transparent"
+        data-action="keydown.esc->uxor-confirm-dialog#handleEscape click->uxor-confirm-dialog#closeOnClickOutside"
+        class="relative z-50 m-auto w-[calc(100%-2rem)] max-w-md rounded-base border border-default bg-neutral-primary-soft p-5 text-start text-body shadow-lg transition-[opacity,scale] duration-[var(--uxor-motion-duration-normal,150ms)] ease-[var(--uxor-motion-ease-out,ease-out)] motion-reduce:transition-none data-confirm-enter:opacity-0 data-confirm-enter:scale-[0.97] data-closing:opacity-0 data-closing:scale-[0.97] backdrop:transition-colors backdrop:duration-[var(--uxor-motion-duration-normal,150ms)] backdrop:ease-[var(--uxor-motion-ease-out,ease-out)] motion-reduce:backdrop:transition-none open:backdrop:bg-dark-backdrop/70 starting:open:backdrop:bg-transparent data-closing:backdrop:bg-transparent"
     >
         <div class="flex items-start gap-4">
             <span class="{{ _icon_style.apply({variant: _variant}) }}">
@@ -68,7 +69,7 @@
         {%- block content %}{% endblock -%}
 
         <div class="mt-5 flex flex-wrap items-center justify-end gap-2">
-            <twig:Button type="button" variant="outline" size="sm" data-action="click->uxor-confirm-dialog#cancel">
+            <twig:Button type="button" variant="outline" size="sm" data-uxor-confirm-dialog-target="cancel" data-action="click->uxor-confirm-dialog#cancel">
                 {{ cancelLabel }}
             </twig:Button>
             {##- Optional custom confirm control (such as a CSRF-protected POST form); defaults to a button calling `uxor-confirm-dialog#confirm`. -#}

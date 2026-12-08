@@ -1,89 +1,65 @@
-import { Controller } from '@hotwired/stimulus';
-import {
-    DIALOG_CLOSING_ATTR,
-    clearDialogTransition,
-    closeDialogWithTransition,
-    openDialogWithTransition,
-} from '../lib/uxor-dialog.js';
-import { isKeptOnCache } from '../lib/uxor-turbo.js';
-
-const ENTER = 'data-palette-enter';
+import { DialogController } from '../lib/uxor-dialog.js';
 
 /**
- * A keyboard-first `Cmd+K` / `Ctrl+K` command dialog built on native `<dialog>`: instant client-side filtering
- * across grouped items (`data-keywords` + text), ArrowUp/ArrowDown/Home/End/Enter navigation, empty-state toggle,
- * smooth enter/exit transitions, and Turbo cache cleanup.
+ * A keyboard-first `Cmd+K` / `Ctrl+K` command dialog extending `DialogController` with WAI-ARIA Editable
+ * Combobox (`role="combobox"`, `aria-activedescendant`, `role="listbox"`), instant client-side filtering
+ * across grouped items (`data-keywords` + text), click-to-close activation, and modal-safe shortcuts.
  *
  * @target dialog  The native `<dialog>` element.
- * @target trigger Optional trigger button kept in sync via `aria-expanded`.
- * @target input   The search `<input>` filtering visible commands.
+ * @target trigger Optional trigger buttons kept in sync via `aria-expanded`.
+ * @target input   The combobox search `<input>` filtering visible commands.
+ * @target listbox The `role="listbox"` wrapper holding option groups.
  * @target group   Each command group hidden automatically when all of its items are filtered out.
- * @target item    Each selectable command (`a` or `button`).
- * @target empty   The empty-state message shown when no items match the query.
+ * @target item    Each selectable command (`a` or `button`, `tabindex="-1"`).
+ * @target empty   The polite status message shown outside the listbox when no items match.
  * @value  open    Whether the palette opens on connect.
  * @value  shortcut Whether `Cmd+K` / `Ctrl+K` toggles the palette globally.
- * @action open    Opens the dialog, resets the search input, and focuses it.
+ * @action open    Opens the dialog, resets the filter, and focuses the search input.
  * @action close   Closes the dialog with a smooth transition.
  * @action filter  Filters items and groups against the search input value.
- * @action keydown Handles ArrowUp, ArrowDown, Home, End, and Enter inside the palette.
- * @action handleShortcut Handles `Cmd+K` / `Ctrl+K` on `document`.
- * @action closeOnClickOutside Closes when clicking the backdrop outside the dialog panel.
+ * @action keydown Handles unmodified ArrowUp, ArrowDown, and Enter without hijacking input editing.
+ * @action selectItem Closes the palette when an enabled item is activated by pointer.
+ * @action handleShortcut Handles `Cmd+K` / `Ctrl+K` on `document` when no other modal or handler claimed it.
+ * @action handleEscape Closes on unmodified, non-composing Escape.
+ * @action closeOnClickOutside Closes when clicking strictly outside the dialog border box.
  */
-export default class extends Controller {
-    static targets = ['dialog', 'trigger', 'input', 'group', 'item', 'empty'];
+export default class extends DialogController {
+    static targets = ['dialog', 'trigger', 'input', 'listbox', 'group', 'item', 'empty'];
     static values = {
         open: Boolean,
         shortcut: { type: Boolean, default: true },
     };
 
-    #closing = null;
     #activeIndex = 0;
+    #nextOptionSeq = 0;
 
-    connect() {
-        document.addEventListener('turbo:before-cache', this.#beforeCache);
-        this.#ensureItemIds();
-        if (this.dialogTarget.open || this.dialogTarget.hasAttribute(DIALOG_CLOSING_ATTR)) {
-            this.#closeNow();
-        }
-        if (this.openValue) {
-            this.#show(false);
-        }
+    dialogConfig() {
+        return { ...super.dialogConfig(), enterAttr: 'data-palette-enter' };
     }
 
-    disconnect() {
-        document.removeEventListener('turbo:before-cache', this.#beforeCache);
-        if (this.hasDialogTarget && this.dialogTarget.open) {
-            this.#closeNow();
-        }
+    connect() {
+        this.#ensureItemIds();
+        super.connect();
     }
 
     handleShortcut(event) {
-        if (!this.shortcutValue || (!event.metaKey && !event.ctrlKey) || event.altKey || event.shiftKey) {
+        if (
+            !this.shortcutValue ||
+            event.defaultPrevented ||
+            event.isComposing ||
+            (!event.metaKey && !event.ctrlKey) ||
+            event.altKey ||
+            event.shiftKey ||
+            'k' !== event.key.toLowerCase()
+        ) {
             return;
         }
-        if ('k' !== event.key.toLowerCase()) {
+        const activeModal = document.querySelector('dialog:modal');
+        if (activeModal && activeModal !== this.dialogTarget) {
             return;
         }
         event.preventDefault();
-        this.dialogTarget.open ? this.close() : this.open();
-    }
-
-    open() {
-        this.#show(true);
-    }
-
-    close() {
-        if (this.#closing) {
-            return;
-        }
-        const finish = () => this.#closeNow();
-        this.#closing = closeDialogWithTransition(this.dialogTarget, ['opacity', 'scale'], finish, (t) => this.#closing === t);
-    }
-
-    closeOnClickOutside(event) {
-        if (event.target === this.dialogTarget) {
-            this.close();
-        }
+        this.isDialogOpen ? this.close() : this.open();
     }
 
     filter() {
@@ -105,6 +81,9 @@ export default class extends Controller {
             group.hidden = !hasVisible;
         }
 
+        if (this.hasListboxTarget) {
+            this.listboxTarget.hidden = 0 === visibleCount;
+        }
         if (this.hasEmptyTarget) {
             this.emptyTarget.hidden = visibleCount > 0;
         }
@@ -112,7 +91,19 @@ export default class extends Controller {
         this.#setActive(0);
     }
 
+    selectItem(event) {
+        const item = event.currentTarget;
+        if (item.disabled || 'true' === item.getAttribute('aria-disabled')) {
+            event.preventDefault();
+            return;
+        }
+        this.closeDialogNow();
+    }
+
     keydown(event) {
+        if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+            return;
+        }
         const visible = this.#visibleItems();
         if (0 === visible.length) {
             return;
@@ -126,19 +117,11 @@ export default class extends Controller {
                 event.preventDefault();
                 this.#setActive(this.#activeIndex - 1);
                 break;
-            case 'Home':
-                event.preventDefault();
-                this.#setActive(0);
-                break;
-            case 'End':
-                event.preventDefault();
-                this.#setActive(visible.length - 1);
-                break;
             case 'Enter': {
                 const current = visible[this.#activeIndex];
                 if (current && document.activeElement === this.inputTarget) {
                     event.preventDefault();
-                    this.#closeNow();
+                    this.closeDialogNow();
                     current.click();
                 }
                 break;
@@ -146,34 +129,66 @@ export default class extends Controller {
         }
     }
 
-    #show(animate) {
-        this.#cancelClose();
+    beforeDialogOpen() {
         this.#ensureItemIds();
         if (this.hasInputTarget) {
             this.inputTarget.value = '';
             this.inputTarget.setAttribute('aria-expanded', 'true');
         }
         this.filter();
-        openDialogWithTransition(this.dialogTarget, ENTER, { animate });
-        if (this.hasTriggerTarget) {
-            this.triggerTarget.setAttribute('aria-expanded', 'true');
-        }
+    }
+
+    afterDialogOpen() {
         if (this.hasInputTarget) {
-            this.inputTarget.focus();
+            this.inputTarget.focus({ preventScroll: true });
         }
+    }
+
+    afterDialogClose() {
+        this.#resetFilter();
+        if (this.hasInputTarget) {
+            this.inputTarget.setAttribute('aria-expanded', 'false');
+            this.inputTarget.removeAttribute('aria-activedescendant');
+        }
+    }
+
+    #resetFilter() {
+        if (this.hasInputTarget) {
+            this.inputTarget.value = '';
+        }
+        for (const item of this.itemTargets) {
+            item.hidden = false;
+            item.removeAttribute('data-active');
+            item.setAttribute('aria-selected', 'false');
+        }
+        for (const group of this.groupTargets) {
+            group.hidden = false;
+        }
+        if (this.hasListboxTarget) {
+            this.listboxTarget.hidden = false;
+        }
+        if (this.hasEmptyTarget) {
+            this.emptyTarget.hidden = true;
+        }
+        this.#activeIndex = 0;
     }
 
     #ensureItemIds() {
-        const prefix = this.dialogTarget.id || 'command-palette';
-        this.itemTargets.forEach((item, index) => {
-            if (!item.id) {
-                item.id = `${prefix}-option-${index + 1}`;
+        const prefix = this.dialogTarget?.id || 'command-palette';
+        for (const item of this.itemTargets) {
+            if (item.id) {
+                continue;
             }
-        });
+            let candidate;
+            do {
+                candidate = `${prefix}-option-${++this.#nextOptionSeq}`;
+            } while (document.getElementById(candidate));
+            item.id = candidate;
+        }
     }
 
     #visibleItems() {
-        return this.itemTargets.filter((item) => !item.hidden);
+        return this.itemTargets.filter((item) => !item.hidden && !item.disabled && 'true' !== item.getAttribute('aria-disabled'));
     }
 
     #setActive(index) {
@@ -199,29 +214,4 @@ export default class extends Controller {
         }
         active.scrollIntoView?.({ block: 'nearest' });
     }
-
-    #cancelClose() {
-        this.#closing = null;
-        clearDialogTransition(this.dialogTarget, ENTER);
-    }
-
-    #closeNow() {
-        this.dialogTarget.close();
-        this.#cancelClose();
-        if (this.hasInputTarget) {
-            this.inputTarget.value = '';
-            this.filter();
-            this.inputTarget.setAttribute('aria-expanded', 'false');
-            this.inputTarget.removeAttribute('aria-activedescendant');
-        }
-        if (this.hasTriggerTarget) {
-            this.triggerTarget.setAttribute('aria-expanded', 'false');
-        }
-    }
-
-    #beforeCache = () => {
-        if (this.dialogTarget.open && !isKeptOnCache(this.element)) {
-            this.#closeNow();
-        }
-    };
 }

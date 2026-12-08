@@ -1,20 +1,22 @@
 import { Controller } from '@hotwired/stimulus';
-import { isCachedCopy, isKeptOnCache } from '../lib/uxor-turbo.js';
+import { isCachedCopy, isKeptOnCache, isPermanent } from '../lib/uxor-turbo.js';
 
 /**
  * Adds a show/hide visibility toggle and an optional 4-level strength indicator to a `PasswordInput`.
- * Resets the field back to `type="password"` before Turbo caches the page or on disconnect, and clears
- * any revealed password restored from a cached snapshot (for example, after a promoted Turbo Frame visit).
+ * Re-masks on form `submit` (preventing plaintext autofill history), resets on `form.reset()`, re-masks
+ * before Turbo caches the page, and clears any revealed password restored from a cached snapshot (such
+ * as a promoted Turbo Frame visit).
  *
  * @target input         The native password `<input>`.
- * @target toggle        The button switching visibility (`aria-pressed`, `aria-label`).
+ * @target toggle        The button switching visibility via `aria-label`.
  * @target iconShow      The eye icon shown while the password is hidden.
  * @target iconHide      The eye-off icon shown while the password is visible.
  * @target strength      Optional wrapper whose `data-level` (`0`–`4`) drives the four strength bars.
- * @target strengthLabel Optional status text naming the current password strength.
- * @value  showLabel     Accessible label when the password is hidden.
- * @value  hideLabel     Accessible label when the password is visible.
- * @action toggle        Switches the input between `password` and `text`.
+ * @target strengthLabel Optional status text naming the current password strength (`aria-describedby`).
+ * @value  showLabel      Accessible label when the password is hidden.
+ * @value  hideLabel      Accessible label when the password is visible.
+ * @value  strengthLabels Five localized labels for levels 0–4.
+ * @action toggle        Switches the input between `password` and `text` without stealing focus.
  * @action hide          Forces the input back to `password` (called on `turbo:before-cache`).
  * @action evaluate      Updates the optional strength meter as the user types.
  */
@@ -23,27 +25,35 @@ export default class extends Controller {
     static values = {
         showLabel: { type: String, default: 'Show password' },
         hideLabel: { type: String, default: 'Hide password' },
+        strengthLabels: { type: Array, default: ['', 'Weak', 'Fair', 'Good', 'Strong'] },
     };
 
     connect() {
-        if (isCachedCopy(this, 'data-uxor-password-revealed') && this.hasInputTarget) {
+        const cached = isCachedCopy(this, 'data-uxor-password-revealed');
+        if (cached && !isPermanent(this.element) && this.hasInputTarget) {
             this.inputTarget.value = '';
         }
-        this.#setVisible(false);
+        if (!isPermanent(this.element) || !this.element.hasAttribute('data-uxor-password-revealed')) {
+            this.#setVisible(false);
+        }
         this.evaluate();
+        window.addEventListener('submit', this.#onFormSubmit, true);
+        window.addEventListener('reset', this.#onFormReset);
     }
 
     disconnect() {
-        this.#setVisible(false);
+        window.removeEventListener('submit', this.#onFormSubmit, true);
+        window.removeEventListener('reset', this.#onFormReset);
+        if (!isPermanent(this.element)) {
+            this.#setVisible(false);
+        }
     }
 
     toggle() {
         if (!this.hasInputTarget || this.inputTarget.disabled) {
             return;
         }
-        const reveal = 'password' === this.inputTarget.type;
-        this.#setVisible(reveal);
-        this.inputTarget.focus({ preventScroll: true });
+        this.#setVisible('password' === this.inputTarget.type);
     }
 
     hide(event) {
@@ -57,13 +67,31 @@ export default class extends Controller {
         if (!this.hasStrengthTarget || !this.hasInputTarget) {
             return;
         }
-        const value = this.inputTarget.value;
-        const level = this.#score(value);
+        const level = this.#score(this.inputTarget.value);
         this.strengthTarget.dataset.level = String(level);
         if (this.hasStrengthLabelTarget) {
-            this.strengthLabelTarget.textContent = ['', 'Weak', 'Fair', 'Good', 'Strong'][level];
+            const labels = this.strengthLabelsValue;
+            this.strengthLabelTarget.textContent = String(labels[level] ?? '');
         }
     }
+
+    #onFormSubmit = (event) => {
+        if (this.hasInputTarget && this.inputTarget.form && event.target === this.inputTarget.form) {
+            this.#setVisible(false);
+        }
+    };
+
+    #onFormReset = (event) => {
+        if (!this.hasInputTarget || !this.inputTarget.form || event.target !== this.inputTarget.form) {
+            return;
+        }
+        queueMicrotask(() => {
+            if (!event.defaultPrevented && this.element.isConnected) {
+                this.#setVisible(false);
+                this.evaluate();
+            }
+        });
+    };
 
     #setVisible(visible) {
         this.element.toggleAttribute('data-uxor-password-revealed', visible);
@@ -71,7 +99,6 @@ export default class extends Controller {
             this.inputTarget.type = visible ? 'text' : 'password';
         }
         if (this.hasToggleTarget) {
-            this.toggleTarget.setAttribute('aria-pressed', String(visible));
             this.toggleTarget.setAttribute('aria-label', visible ? this.hideLabelValue : this.showLabelValue);
         }
         if (this.hasIconShowTarget) {

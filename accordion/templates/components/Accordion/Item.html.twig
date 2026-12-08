@@ -5,8 +5,10 @@
     open = false
 -%}
 {%- set attributes = attributes|uxor_safe_attributes -%}
-{%- set _accordion_item_id = inject('accordion.idPrefix', 'accordion') ~ '-' ~ value -%}
+{%- set _safe_value = (value ~ '')|split('')|map((c) => c matches '/^[A-Za-z0-9_-]$/' ? c : '-')|join('') -%}
+{%- set _accordion_item_id = inject('accordion.idPrefix', 'accordion') ~ '-' ~ (_safe_value is not empty ? _safe_value : ('item-' ~ random())) -%}
 {%- do provide('accordion.itemId', _accordion_item_id) -%}
+{%- do provide('accordion.itemValue', value) -%}
 {%- do provide('accordion.itemOpen', open) -%}
 <div {{ attributes.defaults({class: 'w-full'|tailwind_classes}) }}>
     {##- The item's `Accordion:Trigger` and `Accordion:Content`. -#}

@@ -1,7 +1,7 @@
 import { describeRecipe, expect, test } from '../../tests/e2e/examples/fixtures';
 
 describeRecipe('uxor/accordion', () => {
-    test('expands one item at a time in single mode and navigates triggers with arrow keys', async ({ page, gotoExample }) => {
+    test('expands one item at a time in single mode, dispatches toggle events, and navigates triggers with arrow keys', async ({ page, gotoExample }) => {
         await gotoExample('uxor/accordion/default');
 
         const first = page.getByRole('button', { name: /How does UXor install/ });
@@ -11,9 +11,22 @@ describeRecipe('uxor/accordion', () => {
         await expect(first).toHaveAttribute('aria-expanded', 'true');
         await expect(second).toHaveAttribute('aria-expanded', 'false');
 
+        const toggled = page.evaluate(
+            () =>
+                new Promise<{ value: string; open: boolean }>((resolve) => {
+                    document.addEventListener('uxor-accordion:toggle', (event) => resolve((event as CustomEvent).detail), { once: true });
+                }),
+        );
+
         await second.click();
+        expect(await toggled).toEqual({ value: 'runtime', open: true });
         await expect(second).toHaveAttribute('aria-expanded', 'true');
         await expect(first).toHaveAttribute('aria-expanded', 'false');
+
+        // Modifier-chord navigation must not hijack browser shortcuts.
+        await second.focus();
+        await second.press('Alt+ArrowDown');
+        await expect(second).toBeFocused();
 
         await second.press('ArrowDown');
         await expect(third).toBeFocused();
@@ -21,6 +34,28 @@ describeRecipe('uxor/accordion', () => {
         await expect(first).toBeFocused();
         await first.press('End');
         await expect(third).toBeFocused();
+    });
+
+    test('enforces at most one open item on connect in single mode', async ({ page, gotoExample }) => {
+        await gotoExample('uxor/accordion/default');
+
+        // Simulate two items rendered open in single mode and reconnect the controller.
+        await page.evaluate(() => {
+            const root = document.querySelector('[data-controller="uxor-accordion"]')!;
+            const triggers = root.querySelectorAll<HTMLButtonElement>('[data-uxor-accordion-target="trigger"]');
+            const panels = root.querySelectorAll<HTMLElement>('[data-uxor-accordion-target="panel"]');
+            triggers[0].setAttribute('aria-expanded', 'true');
+            triggers[1].setAttribute('aria-expanded', 'true');
+            panels[0].hidden = false;
+            panels[1].hidden = false;
+            root.removeAttribute('data-controller');
+        });
+        await page.evaluate(() => {
+            document.querySelector('[data-uxor-accordion-multiple-value]')!.setAttribute('data-controller', 'uxor-accordion');
+        });
+
+        await expect(page.locator('[data-controller="uxor-accordion"] [aria-expanded="true"]')).toHaveCount(1);
+        await expect(page.locator('[data-controller="uxor-accordion"] [data-uxor-accordion-target="panel"]:not([hidden])')).toHaveCount(1);
     });
 
     test('allows multiple items to stay open in multiple mode', async ({ page, gotoExample }) => {

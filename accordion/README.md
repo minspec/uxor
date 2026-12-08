@@ -46,8 +46,9 @@ Vertically stacked disclosure sections that expand and collapse in place, with W
 </twig:Accordion>
 ```
 
-- **Single vs. multiple:** by default (`multiple=false`), expanding one item collapses the others. Pass `:multiple="true"` to let items stay open independently.
-- **Keyboard:** `ArrowUp`, `ArrowDown`, `Home`, and `End` move focus between enabled triggers; `Enter` or `Space` toggles the focused section.
+- **Single vs. multiple:** by default (`multiple=false`), expanding one item collapses the others (and `connect()` keeps at most one item open). Pass `:multiple="true"` to let items stay open independently.
+- **Headings & events:** pass `headingLevel` (`h2`–`h6`, default `h3`) to match the page outline. Toggling an item dispatches `uxor-accordion:toggle` (`detail: { value, open }`).
+- **Keyboard:** `ArrowUp`, `ArrowDown`, `Home`, and `End` (without modifier keys) move focus between enabled triggers; `Enter` or `Space` toggles the focused section.
 
 ## Examples
 

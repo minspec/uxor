@@ -46,7 +46,7 @@ An accessible native `<dialog>` confirmation prompt with smooth transitions and 
 
 ### Replacing `window.confirm()` for `data-turbo-confirm`
 
-Mount one `<twig:ConfirmDialog id="app-confirm" :turbo="true" />` in your base layout. Any Symfony form carrying `data-turbo-confirm="Archive these items?"` opens the styled dialog instead of the browser's native alert box.
+Mount one `<twig:ConfirmDialog id="app-confirm" :turbo="true" />` in your base layout. Any Symfony form carrying `data-turbo-confirm="Archive these items?"` opens the styled dialog instead of the browser's native alert box, focusing the Cancel button first and restoring the configured `description` when reopened manually.
 
 ## Examples
 

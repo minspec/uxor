@@ -26,8 +26,8 @@ A one-click clipboard button with visual check feedback, screen-reader live anno
 <twig:CopyButton target="#webhook-secret" :iconOnly="true" label="Copy secret" />
 ```
 
-- **Accessible feedback:** copies via `navigator.clipboard.writeText()`, swaps the copy icon for a check icon, and writes `copiedLabel` into a visually hidden `aria-live="polite"` status element.
-- **Turbo:** resets back to the resting state on `turbo:before-cache` so cached snapshots never show stale "Copied" feedback.
+- **Accessible feedback:** copies via `navigator.clipboard.writeText()` (with a modal-safe fallback), swaps the copy icon and label for `copiedLabel` while preserving custom block content, and writes `copiedLabel` into a visually hidden `aria-live="polite"` status element.
+- **Turbo:** resets back to the resting state on `turbo:before-cache` (leaving promoted-frame and permanent elements undisturbed while on screen) and clears stale cached `"Copied"` state on `connect()`.
 
 ## API Reference
 

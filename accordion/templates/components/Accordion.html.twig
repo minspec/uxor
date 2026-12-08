@@ -4,10 +4,13 @@
     ## 'default'|'flush' The visual container style: bordered card or divider-only flush list.
     variant = 'default',
     ## string Prefix for generated trigger and panel ids; pass a unique prefix when rendering several accordions with overlapping values.
-    idPrefix = 'accordion-' ~ random()
+    idPrefix = 'accordion-' ~ random(),
+    ## 'h2'|'h3'|'h4'|'h5'|'h6' Heading tag wrapping each accordion trigger so sections match the surrounding document outline.
+    headingLevel = 'h3'
 -%}
 {%- set attributes = attributes|uxor_safe_attributes -%}
 {%- set _variant = variant in ['default', 'flush'] ? variant : 'default' -%}
+{%- set _heading_level = headingLevel in ['h2', 'h3', 'h4', 'h5', 'h6'] ? headingLevel : 'h3' -%}
 {%- set _style = html_cva(
     base: 'w-full divide-y divide-default',
     variants: {
@@ -19,6 +22,7 @@
 ) -%}
 {%- do provide('accordion.idPrefix', idPrefix) -%}
 {%- do provide('accordion.variant', _variant) -%}
+{%- do provide('accordion.headingLevel', _heading_level) -%}
 <div
     data-uxor-accordion-multiple-value="{{ multiple ? 'true' : 'false' }}"
     {{ attributes.defaults({

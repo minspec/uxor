@@ -3,7 +3,8 @@ import { Controller } from '@hotwired/stimulus';
 /**
  * Expands and collapses `Accordion` sections with WAI-ARIA keyboard support (`Up`, `Down`, `Home`, `End`)
  * and reduced-motion-safe opacity entrance. In single mode (`multiple=false`), opening one item collapses
- * the others; in multiple mode, each item toggles independently.
+ * the others (and `connect()` enforces at most one open item); in multiple mode, each item toggles
+ * independently. Dispatches `uxor-accordion:toggle` (`detail: { value, open }`).
  *
  * @target trigger The heading button toggling a section (`aria-expanded`, `aria-controls`).
  * @target panel   The collapsible region controlled by a trigger.
@@ -17,6 +18,21 @@ export default class extends Controller {
         multiple: Boolean,
     };
 
+    connect() {
+        if (!this.multipleValue) {
+            let keptOpen = false;
+            for (const trigger of this.triggerTargets) {
+                if ('true' === trigger.getAttribute('aria-expanded')) {
+                    if (keptOpen) {
+                        this.#setExpanded(trigger, false, false);
+                    } else {
+                        keptOpen = true;
+                    }
+                }
+            }
+        }
+    }
+
     toggle({ currentTarget }) {
         const open = 'true' !== currentTarget.getAttribute('aria-expanded');
         if (open && !this.multipleValue) {
@@ -27,9 +43,13 @@ export default class extends Controller {
             }
         }
         this.#setExpanded(currentTarget, open, open);
+        this.dispatch('toggle', { detail: { value: currentTarget.dataset.value ?? '', open } });
     }
 
     keydown(event) {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+            return;
+        }
         const triggers = this.triggerTargets.filter((button) => !button.disabled);
         const index = triggers.indexOf(event.currentTarget);
         const next = {

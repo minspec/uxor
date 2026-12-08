@@ -9,7 +9,8 @@
     "dependencies": {
         "recipe": [
             "attributes",
-            "button"
+            "button",
+            "turbo"
         ],
         "composer": [
             "symfony/ux-icons:^2.20",

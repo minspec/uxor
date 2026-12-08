@@ -12,6 +12,7 @@
 {%- set _orientation = orientation in ['horizontal', 'vertical'] ? orientation : 'horizontal' -%}
 {%- do provide('stepper.current', current) -%}
 {%- do provide('stepper.orientation', _orientation) -%}
+{%- do provide('stepper.linear', linear) -%}
 <div
     data-uxor-stepper-current-value="{{ current }}"
     data-uxor-stepper-linear-value="{{ linear ? 'true' : 'false' }}"
@@ -21,7 +22,7 @@
     }) }}
 >
     <nav aria-label="{{ label }}">
-        <ol class="{{ _orientation == 'vertical' ? 'space-y-4' : 'grid grid-cols-1 gap-4 sm:grid-cols-3' }}">
+        <ol class="{{ _orientation == 'vertical' ? 'space-y-4' : 'grid grid-cols-1 gap-4 sm:grid-flow-col sm:auto-cols-fr' }}">
             {##- The step indicators, typically `Stepper:Step` components. -#}
             {%- block steps %}{% endblock -%}
         </ol>

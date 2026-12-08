@@ -1,142 +1,166 @@
-import { Controller } from '@hotwired/stimulus';
-import {
-    DIALOG_CLOSING_ATTR,
-    clearDialogTransition,
-    closeDialogWithTransition,
-    openDialogWithTransition,
-} from '../lib/uxor-dialog.js';
-import { isKeptOnCache } from '../lib/uxor-turbo.js';
-
-const ENTER = 'data-confirm-enter';
+import { DialogController } from '../lib/uxor-dialog.js';
 
 /**
- * A native `<dialog>` confirmation prompt with reduced-motion-safe entrance/exit transitions, optional
- * `Turbo.config.forms.confirm` integration (replacing `window.confirm()` on `data-turbo-confirm`), and
- * Turbo cache safety.
+ * Module-level LIFO registration stack for `Turbo.config.forms.confirm` so overlapping or out-of-order
+ * connect/disconnect cycles across `:turbo="true"` dialogs never clobber a live handler or leave a
+ * detached controller installed.
+ */
+const turboConfirmStack = [];
+let hostTurboConfirm = null;
+
+function dispatchTurboConfirm(message, element, submitter) {
+    const active = turboConfirmStack.at(-1);
+    if (active) {
+        return active.ask(message, element, submitter);
+    }
+    return hostTurboConfirm ? hostTurboConfirm(message, element, submitter) : Promise.resolve(false);
+}
+
+function registerTurboConfirm(controller) {
+    if (!window.Turbo?.config?.forms || turboConfirmStack.includes(controller)) {
+        return;
+    }
+    if (0 === turboConfirmStack.length) {
+        hostTurboConfirm = window.Turbo.config.forms.confirm;
+        window.Turbo.config.forms.confirm = dispatchTurboConfirm;
+    }
+    turboConfirmStack.push(controller);
+}
+
+function unregisterTurboConfirm(controller) {
+    const idx = turboConfirmStack.indexOf(controller);
+    if (-1 === idx) {
+        return;
+    }
+    turboConfirmStack.splice(idx, 1);
+    if (0 === turboConfirmStack.length && window.Turbo?.config?.forms) {
+        if (window.Turbo.config.forms.confirm === dispatchTurboConfirm && null !== hostTurboConfirm) {
+            window.Turbo.config.forms.confirm = hostTurboConfirm;
+        }
+        hostTurboConfirm = null;
+    }
+}
+
+/**
+ * A native `<dialog>` confirmation prompt extending `DialogController`, with optional LIFO-safe
+ * `Turbo.config.forms.confirm` integration (replacing `window.confirm()` on `data-turbo-confirm`),
+ * immutable server-configured default copy, double-click guards, and safe cancel focus.
  *
  * @target dialog      The `<dialog>` element.
- * @target trigger     Optional trigger button kept in sync via `aria-expanded`.
- * @target title       Optional title element updated for dynamic Turbo confirmations.
- * @target description Optional description element updated with the `data-turbo-confirm` message.
+ * @target trigger     Optional trigger buttons kept in sync via `aria-expanded`.
+ * @target title       Optional title element.
+ * @target description Optional description element updated during dynamic `ask()` prompts.
+ * @target cancel      The safe cancel button focused when opened or re-opened mid-close.
  * @target confirm     The confirm button when confirming programmatically or via Turbo.
- * @value  open        Whether the dialog opens on connect.
- * @value  turbo       When true, registers this dialog as `Turbo.config.forms.confirm` while connected.
- * @action open        Opens the dialog.
- * @action confirm     Confirms a pending Turbo/programmatic prompt, dispatches `uxor-confirm-dialog:confirm`, and closes.
- * @action cancel      Cancels a pending prompt and closes.
- * @action closeOnClickOutside Closes when clicking the backdrop outside the dialog panel.
+ * @value  open               Whether the dialog opens on connect.
+ * @value  turbo              When true, registers this dialog in the `Turbo.config.forms.confirm` stack while connected.
+ * @value  defaultDescription Immutable server-configured default description restored after dynamic prompts.
+ * @action open               Restores default description and opens the dialog.
+ * @action confirm            Confirms an active prompt once, dispatches `uxor-confirm-dialog:confirm`, and closes.
+ * @action cancel             Cancels an active prompt once, dispatches `uxor-confirm-dialog:cancel`, and closes.
+ * @action handleEscape       Cancels on unmodified, non-composing Escape.
+ * @action closeOnClickOutside Cancels when clicking strictly outside the dialog border box.
  */
-export default class extends Controller {
-    static targets = ['dialog', 'trigger', 'title', 'description', 'confirm'];
+export default class extends DialogController {
+    static targets = ['dialog', 'trigger', 'title', 'description', 'cancel', 'confirm'];
     static values = {
         open: Boolean,
         turbo: Boolean,
+        defaultDescription: String,
     };
 
-    #closing = null;
     #resolver = null;
-    #previousTurboConfirm = null;
-    #defaultDescription = '';
+    #connected = false;
+
+    dialogConfig() {
+        return { ...super.dialogConfig(), enterAttr: 'data-confirm-enter' };
+    }
 
     connect() {
-        if (this.hasDescriptionTarget) {
-            this.#defaultDescription = this.descriptionTarget.textContent ?? '';
+        this.#connected = true;
+        if (!this.hasDefaultDescriptionValue && this.hasDescriptionTarget) {
+            this.defaultDescriptionValue = this.descriptionTarget.textContent ?? '';
         }
-        if (this.dialogTarget.hasAttribute(DIALOG_CLOSING_ATTR) || this.dialogTarget.open) {
-            this.#closeNow(false);
+        super.connect();
+        if (!this.isDialogOpen) {
+            this.#restoreDefaultDescription();
         }
-        if (this.openValue) {
-            this.#show(false);
+        if (this.turboValue) {
+            registerTurboConfirm(this);
         }
-        if (this.turboValue && window.Turbo?.config?.forms) {
-            this.#previousTurboConfirm = window.Turbo.config.forms.confirm;
-            window.Turbo.config.forms.confirm = (message) => this.ask(message);
-        }
-        document.addEventListener('turbo:before-cache', this.#closeBeforeCache);
     }
 
     disconnect() {
-        document.removeEventListener('turbo:before-cache', this.#closeBeforeCache);
-        if (this.turboValue && window.Turbo?.config?.forms && null !== this.#previousTurboConfirm) {
-            window.Turbo.config.forms.confirm = this.#previousTurboConfirm;
-            this.#previousTurboConfirm = null;
-        }
+        this.#connected = false;
+        unregisterTurboConfirm(this);
         this.#resolve(false);
-        if (this.hasDialogTarget && this.dialogTarget.open) {
-            this.#closeNow(false);
+        super.disconnect();
+    }
+
+    turboValueChanged(enabled) {
+        if (!this.#connected) {
+            return;
         }
+        enabled ? registerTurboConfirm(this) : unregisterTurboConfirm(this);
     }
 
     open() {
         this.#resolve(false);
-        if (this.hasDescriptionTarget) {
-            this.descriptionTarget.textContent = this.#defaultDescription;
-        }
-        this.#show(true);
+        this.#restoreDefaultDescription();
+        super.open();
     }
 
     ask(message) {
         this.#resolve(false);
         if (this.hasDescriptionTarget) {
-            this.descriptionTarget.textContent = message || this.#defaultDescription;
+            this.descriptionTarget.textContent = message || this.defaultDescriptionValue;
         }
-        this.#show(true);
+        this.openDialog(true);
         return new Promise((resolve) => {
             this.#resolver = resolve;
         });
     }
 
     confirm() {
+        if (!this.isDialogOpen) {
+            return;
+        }
         this.dispatch('confirm');
         this.#resolve(true);
-        this.#closeAnimated();
+        this.close();
     }
 
     cancel() {
-        this.dispatch('cancel');
-        this.#resolve(false);
-        this.#closeAnimated();
-    }
-
-    closeOnClickOutside({ target }) {
-        if (target === this.dialogTarget) {
-            this.cancel();
-        }
-    }
-
-    #show(animate) {
-        this.#cancelClose();
-        openDialogWithTransition(this.dialogTarget, ENTER, { animate });
-        if (this.hasTriggerTarget) {
-            this.triggerTarget.setAttribute('aria-expanded', 'true');
-        }
-    }
-
-    #closeAnimated() {
-        if (null !== this.#closing) {
+        if (!this.isDialogOpen) {
             return;
         }
-        this.#closing = closeDialogWithTransition(
-            this.dialogTarget,
-            ['opacity', 'scale'],
-            () => this.#closeNow(true),
-            (token) => this.#closing === token,
-        );
+        this.dispatch('cancel');
+        this.#resolve(false);
+        this.close();
     }
 
-    #cancelClose() {
-        this.#closing = null;
-        clearDialogTransition(this.dialogTarget, ENTER);
+    onDialogDismiss() {
+        this.cancel();
     }
 
-    #closeNow(restoreDefaultDescription = true) {
-        this.dialogTarget.close();
-        this.#cancelClose();
-        if (this.hasTriggerTarget) {
-            this.triggerTarget.setAttribute('aria-expanded', 'false');
+    afterDialogOpen() {
+        if (this.hasCancelTarget) {
+            this.cancelTarget.focus({ preventScroll: true });
         }
-        if (restoreDefaultDescription && this.hasDescriptionTarget) {
-            this.descriptionTarget.textContent = this.#defaultDescription;
+    }
+
+    beforeDialogCacheClose() {
+        this.#resolve(false);
+    }
+
+    afterDialogClose() {
+        this.#resolve(false);
+        this.#restoreDefaultDescription();
+    }
+
+    #restoreDefaultDescription() {
+        if (this.hasDescriptionTarget && this.hasDefaultDescriptionValue) {
+            this.descriptionTarget.textContent = this.defaultDescriptionValue;
         }
     }
 
@@ -145,11 +169,4 @@ export default class extends Controller {
         this.#resolver = null;
         resolver?.(accepted);
     }
-
-    #closeBeforeCache = () => {
-        if (this.dialogTarget.open && !isKeptOnCache(this.element)) {
-            this.#resolve(false);
-            this.#closeNow(true);
-        }
-    };
 }

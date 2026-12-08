@@ -31,8 +31,8 @@ An exclusive pill switcher with roving-tabindex keyboard navigation, RTL support
 </twig:SegmentedControl>
 ```
 
-- **Keyboard:** `ArrowLeft`, `ArrowRight` (flipped in RTL), `ArrowUp`, `ArrowDown`, `Home`, and `End` move focus and selection across enabled items.
-- **Forms & events:** passing `name` keeps a hidden `<input>` synchronized and emits native `change`; selecting any item also dispatches `uxor-segmented-control:change` (`detail: { value }`).
+- **Keyboard:** `ArrowLeft`, `ArrowRight` (flipped in RTL), `ArrowUp`, `ArrowDown`, `Home`, and `End` (without modifier keys) move focus and selection across enabled items; if the active item is disabled or removed, the tab stop recovers to the first enabled item.
+- **Forms & events:** passing `name` keeps a hidden `<input>` synchronized, emits native `input` and `change`, and follows `form.reset()` (including `uxor-form-reset` after Turbo Back); selecting any item also dispatches `uxor-segmented-control:change` (`detail: { value }`).
 
 ## API Reference
 

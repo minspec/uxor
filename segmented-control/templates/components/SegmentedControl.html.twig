@@ -15,7 +15,7 @@
 <div
     role="radiogroup"
     aria-label="{{ label }}"
-    data-uxor-segmented-control-value-value="{{ value ?? '' }}"
+    {%- if value is not null %} data-uxor-segmented-control-value-value="{{ value }}"{% endif %}
     {{ attributes.defaults({
         class: 'inline-flex flex-wrap items-center gap-1 rounded-base border border-default bg-neutral-secondary-soft p-1'|tailwind_classes,
         'data-controller': 'uxor-segmented-control',

@@ -31,6 +31,7 @@ const PAGES = [
     '/lab/date-picker-turbo',
     '/lab/autocomplete',
     '/lab/modal-turbo',
+    '/lab/primitives',
 ];
 const HOME = '/lab';
 const VISITS = Number(process.env.LONG_SESSION_VISITS ?? 50);

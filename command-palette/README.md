@@ -44,8 +44,8 @@ Place `<twig:CommandPalette>` in the `navbar_search` block of `layouts/app.html.
 {% endblock %}
 ```
 
-- **Keyboard:** press `Cmd+K` / `Ctrl+K` to toggle, type to filter across text and `keywords`, use `ArrowUp` / `ArrowDown` / `Home` / `End` to move selection, `Enter` to run the active item, and `Esc` to close.
-- **Turbo:** closes and clears the filter input on `turbo:before-cache` so cached snapshots start closed.
+- **Keyboard:** press `Cmd+K` / `Ctrl+K` to toggle (ignored when another handler already prevented it or another modal `<dialog>` is open), type to filter across text and `keywords`, use `ArrowUp` / `ArrowDown` to move selection, `Enter` or click to run the active item and close the palette, and `Esc` to close.
+- **Turbo:** closes and clears the filter input on `turbo:before-cache` (keeping `data-turbo-permanent` palettes open across visits) so cached snapshots start closed.
 
 Dialog entrance and exit transitions use the shared `dialog` recipe (`assets/lib/uxor-dialog.js`), installed automatically with `command-palette`.
 

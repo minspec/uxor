@@ -38,7 +38,7 @@ A multi-step progress indicator supporting horizontal and vertical layouts, comp
 
 ### Multi-page Symfony wizard
 
-Pass `href` on completed steps to navigate server-rendered steps with Turbo Drive while omitting `Stepper:Panel`:
+Pass `href` on completed steps to navigate server-rendered steps with Turbo Drive while omitting `Stepper:Panel`. Horizontal steppers automatically distribute columns to fit the number of steps, `linear` mode disables upcoming interactive step buttons, and `status="error"` pairs the danger styling with an alert icon and screen-reader status text:
 
 ```twig
 <twig:Stepper :current="2" orientation="vertical">

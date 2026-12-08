@@ -13,6 +13,8 @@
     size = 'sm',
     ## boolean Whether to render only the icon (keeping an accessible name).
     iconOnly = false,
+    ## boolean Whether the copy button is disabled.
+    disabled = false,
     ## int Milliseconds before the button resets to its default state.
     resetDelay = 2000
 -%}
@@ -24,7 +26,7 @@
     data-uxor-copy-button-reset-delay-value="{{ resetDelay }}"
     {%- if value is not null %} data-uxor-copy-button-value-value="{{ value }}"{% endif %}
     {%- if target is not null %} data-uxor-copy-button-target-value="{{ target }}"{% endif %}
-    {{ attributes.defaults({
+    {{ attributes.without('disabled', 'aria-describedby').defaults({
         class: 'inline-flex items-center'|tailwind_classes,
         'data-controller': 'uxor-copy-button',
         'data-action': 'turbo:before-cache@document->uxor-copy-button#reset',
@@ -36,6 +38,8 @@
         size="{{ iconOnly and size == 'sm' ? 'icon-sm' : size }}"
         class="gap-1.5"
         data-action="click->uxor-copy-button#copy"
+        {{ ...(disabled or attributes.has('disabled') ? {disabled: true} : {}) }}
+        {{ ...(attributes.has('aria-describedby') ? {'aria-describedby': attributes.render('aria-describedby')} : {}) }}
         {{ ...(iconOnly ? {'aria-label': label} : {}) }}
     >
         <span data-uxor-copy-button-target="iconCopy" class="inline-flex items-center">
@@ -45,7 +49,8 @@
             <twig:ux:icon name="lucide:check" class="size-4 shrink-0" aria-hidden="true" />
         </span>
         {%- if not iconOnly %}
-            <span data-uxor-copy-button-target="label">{{ _content }}</span>
+            <span data-uxor-copy-button-target="labelDefault">{{ _content }}</span>
+            <span data-uxor-copy-button-target="labelCopied" hidden>{{ copiedLabel }}</span>
         {%- endif %}
     </twig:Button>
     <span class="sr-only" role="status" aria-live="polite" data-uxor-copy-button-target="status"></span>

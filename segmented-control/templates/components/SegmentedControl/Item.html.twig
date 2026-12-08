@@ -5,7 +5,8 @@
     disabled = false
 -%}
 {%- set attributes = attributes|uxor_safe_attributes -%}
-{%- set _active = inject('segmentedControl.value', null) is same as(value) -%}
+{%- set _val = inject('segmentedControl.value', null) -%}
+{%- set _active = _val is not null and (_val ~ '') is same as(value ~ '') -%}
 {%- set _size = inject('segmentedControl.size', 'default') -%}
 {%- set _style = html_cva(
     base: 'inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-sm font-medium whitespace-nowrap text-body uxor-transition-colors hover:text-heading focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-brand-medium disabled:cursor-not-allowed disabled:text-fg-disabled data-[state=active]:bg-neutral-primary data-[state=active]:text-heading data-[state=active]:shadow-xs',
@@ -25,9 +26,9 @@
     tabindex="{{ _active ? '0' : '-1' }}"
     {% if disabled %}disabled{% endif %}
     data-uxor-segmented-control-target="item"
-    data-action="click->uxor-segmented-control#select keydown->uxor-segmented-control#keydown"
     {{ attributes.defaults({
         class: _style.apply({size: _size})|tailwind_classes,
+        'data-action': 'click->uxor-segmented-control#select keydown->uxor-segmented-control#keydown',
     }) }}
 >
     {##- The option label and/or icon. -#}
