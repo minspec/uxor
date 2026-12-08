@@ -28,7 +28,7 @@
                     <div class="flex flex-wrap items-center gap-2">
                         <twig:Card:Title as="h2" class="text-lg">{{ title ~ '' }}</twig:Card:Title>
                         {%- if _total > 0 %}
-                            <twig:Badge :variant="_done == _total ? 'success' : 'brand'" size="sm">{{ _done }} of {{ _total }} completed</twig:Badge>
+                            <twig:Badge :variant="_done == _total ? 'success' : 'brand'">{{ _done }} of {{ _total }} completed</twig:Badge>
                         {%- endif %}
                     </div>
                     {%- if description %}

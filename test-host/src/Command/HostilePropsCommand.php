@@ -96,6 +96,9 @@ final class HostilePropsCommand
         ['FaqSection', 'contactHref', '<twig:FaqSection :contactHref="value" />', 'Contact support', null],
         ['BillingOverview', 'manageHref', '<twig:BillingOverview :manageHref="value" />', 'Manage billing', null],
         ['BillingOverview', 'upgradeHref', '<twig:BillingOverview :upgradeHref="value" />', 'Change plan', null],
+        ['BillingOverview', 'invoices[].downloadHref', '<twig:BillingOverview :invoices="[{number: \'INV-1\', date: \'Jan 1\', amount: \'$10\', status: \'Paid\', downloadHref: value}]" />', 'PDF', null],
+        ['OnboardingChecklist', 'steps[].href', '<twig:OnboardingChecklist :steps="[{title: \'Step 1\', href: value, actionLabel: \'Start\'}]" />', 'Start', null],
+        ['PricingTable', 'plans[].ctaHref', '<twig:PricingTable :plans="[{name: \'Pro\', price: \'$29\', features: [], ctaLabel: \'Choose Pro\', ctaHref: value}]" />', 'Choose Pro', null],
     ];
 
     /**
@@ -117,6 +120,7 @@ final class HostilePropsCommand
         ['TeamMembers', 'inviteAction', '<twig:TeamMembers idPrefix="tm-i" :inviteAction="value" inviteToken="tok" />'],
         ['TeamMembers', 'members[].removeAction', '<twig:TeamMembers idPrefix="tm-r" :members="[{name: \'Ada\', email: \'a@b.c\', role: \'Admin\', removeAction: value, removeToken: \'tok\'}]" />'],
         ['TeamMembers', 'invitations[].cancelAction', '<twig:TeamMembers idPrefix="tm-c" :invitations="[{email: \'a@b.c\', role: \'Member\', cancelAction: value, cancelToken: \'tok\'}]" />'],
+        ['OnboardingChecklist', 'dismissAction', '<twig:OnboardingChecklist :dismissAction="value" dismissToken="tok" />'],
     ];
 
     /** Inline event handlers, which every component drops, next to ordinary attributes, which it renders as given. */

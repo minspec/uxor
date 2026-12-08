@@ -1,6 +1,6 @@
 {%- props
     ## string Unique prefix passed to the inner `Accordion` for trigger and panel ids.
-    idPrefix = 'faq-section',
+    idPrefix = 'faq-section-' ~ random(),
     ## string Section heading rendered as an `h2`.
     title = 'Frequently asked questions',
     ## string|null Supporting line under the heading.

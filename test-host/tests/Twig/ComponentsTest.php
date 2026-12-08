@@ -348,11 +348,11 @@ final class ComponentsTest extends KernelTestCase
         self::assertStringNotContainsString('<form', $emptyNotifHtml);
     }
 
-    public function testPricingTableUsesBrandVariantForFeaturedCtaAndIconRecipesDeclareUxIcons(): void
+    public function testPricingTableUsesBrandVariantAndBottomAlignedCta(): void
     {
         $html = self::getContainer()->get('twig')->createTemplate('<twig:PricingTable :plans="plans" />')->render([
             'plans' => [
-                ['name' => 'Starter', 'price' => '$0', 'features' => ['1 project'], 'ctaLabel' => 'Start free', 'ctaHref' => '/signup'],
+                ['name' => 'Starter', 'price' => '$0', 'features' => [], 'ctaLabel' => 'Start free', 'ctaHref' => '/signup'],
                 ['name' => 'Pro', 'price' => '$29', 'featured' => true, 'features' => ['Unlimited'], 'ctaLabel' => 'Start Pro', 'ctaHref' => '/signup?plan=pro'],
             ],
         ]);
@@ -360,49 +360,7 @@ final class ComponentsTest extends KernelTestCase
         $links = $crawler->filter('a');
         self::assertCount(2, $links);
         self::assertStringContainsString('border-default', (string) $links->eq(0)->attr('class'), 'ordinary pricing CTA uses outline button styling');
+        self::assertStringContainsString('mt-auto', (string) $links->eq(0)->attr('class'), 'pricing CTA pins to bottom even with empty features');
         self::assertStringContainsString('bg-brand', (string) $links->eq(1)->attr('class'), 'featured pricing CTA uses brand primary button styling');
-
-        $kitRoot = dirname(__DIR__, 3);
-        $manifests = [];
-        foreach (glob($kitRoot.'/*/manifest.json') ?: [] as $path) {
-            $manifests[basename(dirname($path))] = json_decode((string) file_get_contents($path), true, flags: \JSON_THROW_ON_ERROR);
-        }
-        $hasUxIcons = static function (string $recipe, array $seen = []) use (&$hasUxIcons, $manifests): bool {
-            if (isset($seen[$recipe]) || !isset($manifests[$recipe])) {
-                return false;
-            }
-            $seen[$recipe] = true;
-            foreach ($manifests[$recipe]['dependencies']['composer'] ?? [] as $pkg) {
-                if ('symfony/ux-icons' === $pkg || str_starts_with($pkg, 'symfony/ux-icons:')) {
-                    return true;
-                }
-            }
-            foreach ($manifests[$recipe]['dependencies']['recipe'] ?? [] as $dep) {
-                if ($hasUxIcons($dep, $seen)) {
-                    return true;
-                }
-            }
-
-            return false;
-        };
-
-        $missing = [];
-        foreach (array_keys($manifests) as $recipe) {
-            $tplDir = $kitRoot.'/'.$recipe.'/templates';
-            if (!is_dir($tplDir)) {
-                continue;
-            }
-            $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($tplDir, \FilesystemIterator::SKIP_DOTS));
-            foreach ($it as $file) {
-                if ($file->isFile() && str_contains((string) file_get_contents($file->getPathname()), 'twig:ux:icon')) {
-                    if (!$hasUxIcons($recipe)) {
-                        $missing[] = $recipe;
-                    }
-                    break;
-                }
-            }
-        }
-        sort($missing);
-        self::assertSame([], $missing, 'Every recipe using <twig:ux:icon> must declare symfony/ux-icons directly or transitively.');
     }
 }

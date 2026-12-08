@@ -24,7 +24,7 @@ An expandable frequently asked questions section built on `Accordion`, with an o
 
 ## Usage
 
-Pass `items` as `{question, answer, open?}` entries. Set `multiple="true"` to allow several answers to remain expanded at once, or `variant="flush"` for a borderless divider style. `contactHref` keeps relative, `http(s)`, `mailto`, or `tel` URLs; any other scheme renders `#`.
+Pass `items` as `{question, answer, open?}` entries. Set `:multiple="true"` to allow several answers to remain expanded at once, or `variant="flush"` for a borderless divider style. `contactHref` keeps relative, `http(s)`, `mailto`, or `tel` URLs; any other scheme renders `#`.
 
 ```twig
 <twig:FaqSection

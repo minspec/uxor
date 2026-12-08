@@ -38,7 +38,7 @@
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <twig:Card:Title as="h3" class="text-lg">{{ plan.name|default('Plan') ~ '' }}</twig:Card:Title>
                             {%- if plan.badge is defined and plan.badge %}
-                                <twig:Badge :variant="_featured ? 'brand' : 'gray'" size="sm">{{ plan.badge ~ '' }}</twig:Badge>
+                                <twig:Badge :variant="_featured ? 'brand' : 'gray'">{{ plan.badge ~ '' }}</twig:Badge>
                             {%- endif %}
                         </div>
                         {%- if plan.description is defined and plan.description %}
@@ -63,7 +63,7 @@
                             </ul>
                         {%- endif %}
                         {%- if _cta_href is not null %}
-                            <twig:Button as="a" :href="_cta_href" :variant="_featured ? 'brand' : 'outline'" class="w-full">{{ _cta_label }}</twig:Button>
+                            <twig:Button as="a" :href="_cta_href" :variant="_featured ? 'brand' : 'outline'" class="mt-auto w-full">{{ _cta_label }}</twig:Button>
                         {%- endif %}
                     </twig:Card:Content>
                 </twig:Card>
