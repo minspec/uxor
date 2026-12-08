@@ -32,6 +32,7 @@ final class HostilePropsCommand
         'Avatar:GroupCount' => ['div', ['div', 'a', 'button'], '<twig:Avatar:GroupCount %s data-testid="root">+9</twig:Avatar:GroupCount>'],
         'Card:Title' => ['span', ['span', 'div', 'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'], '<twig:Card:Title %s data-testid="root">Title</twig:Card:Title>'],
         'Dropdown:Item' => ['a', ['a', 'button'], '<ul role="menu"><twig:Dropdown:Item %s data-testid="root">Item</twig:Dropdown:Item></ul>'],
+        'CommandPalette:Item' => ['a', ['a', 'button'], '<div role="listbox"><twig:CommandPalette:Item %s data-testid="root">Item</twig:CommandPalette:Item></div>'],
         'FormField' => ['div', ['div', 'fieldset'], '<twig:FormField %s for="field" label="Label" data-testid="root"><input id="field"></twig:FormField>'],
     ];
 
@@ -79,6 +80,8 @@ final class HostilePropsCommand
         ['NotFound', 'homeHref', '<twig:NotFound :homeHref="value" />', 'Back to the homepage', null],
         ['OAuthProviderButton', 'href', '<twig:OAuthProviderButton provider="github" :href="value" />', 'Continue with GitHub', null],
         ['SocialLogin', 'alternativeHref', '<twig:SocialLogin :alternativeHref="value" />', 'Create an account', null],
+        ['CommandPalette:Item', 'href', '<div role="listbox"><twig:CommandPalette:Item :href="value">Command</twig:CommandPalette:Item></div>', 'Command', null],
+        ['Stepper:Step', 'href', '<twig:Stepper :current="2"><twig:block name="steps"><twig:Stepper:Step :step="1" title="Account" :href="value" /></twig:block></twig:Stepper>', '1 Account', null],
     ];
 
     /** Inline event handlers, which every component drops, next to ordinary attributes, which it renders as given. */
@@ -119,6 +122,7 @@ final class HostilePropsCommand
     private const LEGIT_MARKUP = [
         'Button' => '<twig:Button as="a" href="/x" {{ ...handlers }}>Button</twig:Button>',
         'Badge' => '<twig:Badge as="a" href="/x" {{ ...handlers }}>Badge</twig:Badge>',
+        'CommandPalette:Item' => '<twig:CommandPalette id="cp-legit"><twig:CommandPalette:Group heading="G"><twig:CommandPalette:Item href="/x" {{ ...handlers }}>Item</twig:CommandPalette:Item></twig:CommandPalette:Group></twig:CommandPalette>',
         'Dropdown:Item' => '<ul role="menu"><twig:Dropdown:Item href="/x" {{ ...handlers }}>Item</twig:Dropdown:Item></ul>',
         'Pagination:Link' => '<twig:Pagination:Link href="/x" {{ ...handlers }}>2</twig:Pagination:Link>',
         'Avatar:GroupCount' => '<twig:Avatar:GroupCount as="a" HREF="/x" FormAction="/f" {{ ...handlers }}>+9</twig:Avatar:GroupCount>',
@@ -130,7 +134,14 @@ final class HostilePropsCommand
      * attributes), and the recipe whose preview variables it takes (`form`, `table`).
      */
     private const HANDLER_MARKUP = [
+        'Accordion:Content' => ['<twig:Accordion idPrefix="a"><twig:Accordion:Item value="x" :open="true"><twig:Accordion:Trigger>T</twig:Accordion:Trigger><twig:Accordion:Content %2$s>Text</twig:Accordion:Content></twig:Accordion:Item></twig:Accordion>', null],
+        'Accordion:Item' => ['<twig:Accordion idPrefix="a"><twig:Accordion:Item value="x" %2$s><twig:Accordion:Trigger>T</twig:Accordion:Trigger><twig:Accordion:Content>Text</twig:Accordion:Content></twig:Accordion:Item></twig:Accordion>', null],
+        'Accordion:Trigger' => ['<twig:Accordion idPrefix="a"><twig:Accordion:Item value="x"><twig:Accordion:Trigger %2$s>T</twig:Accordion:Trigger><twig:Accordion:Content>Text</twig:Accordion:Content></twig:Accordion:Item></twig:Accordion>', null],
         'Chart' => ['<twig:Chart title="Visits" :labels="[\'Mon\']" :datasets="[{label: \'Visits\', data: [1]}]" %2$s />', null],
+        'CommandPalette' => ['<twig:CommandPalette id="cp" %2$s><twig:CommandPalette:Group heading="G"><twig:CommandPalette:Item href="/x">Text</twig:CommandPalette:Item></twig:CommandPalette:Group></twig:CommandPalette>', null],
+        'CommandPalette:Group' => ['<twig:CommandPalette id="cp"><twig:CommandPalette:Group heading="G" %2$s><twig:CommandPalette:Item href="/x">Text</twig:CommandPalette:Item></twig:CommandPalette:Group></twig:CommandPalette>', null],
+        'CommandPalette:Item' => ['<twig:CommandPalette id="cp"><twig:CommandPalette:Group heading="G"><twig:CommandPalette:Item href="/x" %2$s>Text</twig:CommandPalette:Item></twig:CommandPalette:Group></twig:CommandPalette>', null],
+        'ConfirmDialog' => ['<twig:ConfirmDialog id="cd" %2$s />', null],
         'DataTable' => ['<twig:DataTable :table="table" id="orders" label="Orders" %2$s />', 'data-table'],
         'DataTableLive' => ['<twig:OrdersTable %2$s />', null],
         'Drawer' => ['<twig:Drawer id="d" %2$s><twig:Drawer:Content>Text</twig:Drawer:Content></twig:Drawer>', null],
@@ -154,12 +165,15 @@ final class HostilePropsCommand
         'OAuthProviderButton' => ['<twig:OAuthProviderButton provider="github" href="/oauth/github/start" %2$s />', null],
         'PageHeader' => ['<twig:PageHeader title="Title" %2$s />', null],
         'SectionNav:Item' => ['<ul><twig:SectionNav:Item href="/x" %2$s>Text</twig:SectionNav:Item></ul>', null],
+        'SegmentedControl:Item' => ['<twig:SegmentedControl value="a"><twig:SegmentedControl:Item value="a" %2$s>A</twig:SegmentedControl:Item></twig:SegmentedControl>', null],
         'SettingsProfile' => ['<twig:SettingsProfile :form="form" name="Bonnie Green" email="bonnie@example.com" %2$s />', 'settings-profile'],
         'SideNav:Branch' => ['<ul role="tree" aria-label="Tree"><twig:SideNav:Branch label="More" %2$s><twig:SideNav:Item href="/x">Text</twig:SideNav:Item></twig:SideNav:Branch></ul>', null],
         'SideNav:Item' => ['<ul role="tree" aria-label="Tree"><twig:SideNav:Item href="/x" %2$s>Text</twig:SideNav:Item></ul>', null],
         'Sidebar:Item' => ['<ul><twig:Sidebar:Item href="/x" %2$s>Text</twig:Sidebar:Item></ul>', null],
         'SignupForm' => ['<twig:SignupForm :form="form" %2$s />', 'signup'],
         'StatCard' => ['<twig:StatCard label="Revenue" value="1" %2$s />', null],
+        'Stepper:Panel' => ['<twig:Stepper :current="1"><twig:block name="steps"><twig:Stepper:Step :step="1" title="S1" /></twig:block><twig:Stepper:Panel :step="1" %2$s>Text</twig:Stepper:Panel></twig:Stepper>', null],
+        'Stepper:Step' => ['<twig:Stepper :current="1"><twig:block name="steps"><twig:Stepper:Step :step="1" title="S1" %2$s /></twig:block></twig:Stepper>', null],
         'Table:Body' => ['<table><twig:Table:Body %2$s><tr><td>Text</td></tr></twig:Table:Body></table>', null],
         'Table:Caption' => ['<table><twig:Table:Caption %2$s>Text</twig:Table:Caption></table>', null],
         'Table:Cell' => ['<table><tbody><tr><twig:Table:Cell %2$s>Text</twig:Table:Cell></tr></tbody></table>', null],

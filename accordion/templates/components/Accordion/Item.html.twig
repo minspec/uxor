@@ -1,0 +1,14 @@
+{%- props
+    ## string Unique identifier for this item within the accordion.
+    value,
+    ## boolean Whether the item renders expanded.
+    open = false
+-%}
+{%- set attributes = attributes|uxor_safe_attributes -%}
+{%- set _accordion_item_id = inject('accordion.idPrefix', 'accordion') ~ '-' ~ value -%}
+{%- do provide('accordion.itemId', _accordion_item_id) -%}
+{%- do provide('accordion.itemOpen', open) -%}
+<div {{ attributes.defaults({class: 'w-full'|tailwind_classes}) }}>
+    {##- The item's `Accordion:Trigger` and `Accordion:Content`. -#}
+    {%- block content %}{% endblock -%}
+</div>

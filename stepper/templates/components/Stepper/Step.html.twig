@@ -1,0 +1,70 @@
+{%- props
+    ## int The 1-based position of this step.
+    step,
+    ## string Visible title of this step.
+    title,
+    ## string|null Optional supporting description shown under the title.
+    description = null,
+    ## 'completed'|'current'|'upcoming'|'error'|null Explicit status; derived from `step` vs `current` when null.
+    status = null,
+    ## string|null Optional link URL for multi-page wizards; unsafe URLs render `#`.
+    href = null,
+    ## boolean Whether clicking this step triggers client-side `uxor-stepper#goTo` when `href` is null.
+    interactive = true
+-%}
+{%- set attributes = attributes|uxor_safe_attributes -%}
+{%- set _current = inject('stepper.current', 1) -%}
+{%- set _status = status in ['completed', 'current', 'upcoming', 'error'] ? status : (step < _current ? 'completed' : (step == _current ? 'current' : 'upcoming')) -%}
+{%- set _href = href|uxor_safe_url -%}
+{%- set _badge_classes = 'inline-flex size-8 shrink-0 items-center justify-center rounded-full border text-xs font-semibold uxor-transition-colors group-data-[status=completed]/step:border-brand group-data-[status=completed]/step:bg-brand group-data-[status=completed]/step:text-fg-on-brand group-data-[status=current]/step:border-brand group-data-[status=current]/step:bg-brand-softer group-data-[status=current]/step:text-fg-brand-strong group-data-[status=upcoming]/step:border-default-medium group-data-[status=upcoming]/step:bg-neutral-primary-soft group-data-[status=upcoming]/step:text-body group-data-[status=error]/step:border-danger group-data-[status=error]/step:bg-danger-soft group-data-[status=error]/step:text-fg-danger-strong' -%}
+<li
+    data-uxor-stepper-target="step"
+    data-step="{{ step }}"
+    data-status="{{ _status }}"
+    {{ attributes.defaults({class: 'group/step min-w-0'|tailwind_classes}) }}
+>
+    {%- if _href is not null -%}
+        <a
+            href="{{ _href }}"
+            {%- if _status == 'current' %} aria-current="step"{% endif %}
+            class="flex items-start gap-3 rounded-base p-2 text-start uxor-transition-colors hover:bg-neutral-secondary-soft focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-brand-medium"
+        >
+            <span class="{{ _badge_classes }}" aria-hidden="true"><span data-stepper-check{% if _status != 'completed' %} hidden{% endif %}><twig:ux:icon name="lucide:check" class="size-4" aria-hidden="true" /></span><span data-stepper-number{% if _status == 'completed' %} hidden{% endif %}>{{ step }}</span></span> <span class="min-w-0 flex-1"><span class="block text-sm font-semibold text-heading">{{ title }}</span>{%- if description is not null %}<span class="block text-xs text-body">{{ description }}</span>{%- endif %}</span>
+        </a>
+    {%- elseif interactive -%}
+        <button
+            type="button"
+            {%- if _status == 'current' %} aria-current="step"{% endif %}
+            data-action="click->uxor-stepper#goTo"
+            data-uxor-stepper-step-param="{{ step }}"
+            class="flex w-full cursor-pointer items-start gap-3 rounded-base p-2 text-start uxor-transition-colors hover:bg-neutral-secondary-soft focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-brand-medium"
+        >
+            <span class="{{ _badge_classes }}" aria-hidden="true">
+                <span data-stepper-check{% if _status != 'completed' %} hidden{% endif %}><twig:ux:icon name="lucide:check" class="size-4" aria-hidden="true" /></span>
+                <span data-stepper-number{% if _status == 'completed' %} hidden{% endif %}>{{ step }}</span>
+            </span>
+            <span class="min-w-0 flex-1">
+                <span class="block text-sm font-semibold text-heading">{{ title }}</span>
+                {%- if description is not null %}
+                    <span class="block text-xs text-body">{{ description }}</span>
+                {%- endif %}
+            </span>
+        </button>
+    {%- else -%}
+        <div
+            {%- if _status == 'current' %} aria-current="step"{% endif %}
+            class="flex items-start gap-3 rounded-base p-2"
+        >
+            <span class="{{ _badge_classes }}" aria-hidden="true">
+                <span data-stepper-check{% if _status != 'completed' %} hidden{% endif %}><twig:ux:icon name="lucide:check" class="size-4" aria-hidden="true" /></span>
+                <span data-stepper-number{% if _status == 'completed' %} hidden{% endif %}>{{ step }}</span>
+            </span>
+            <span class="min-w-0 flex-1">
+                <span class="block text-sm font-semibold text-heading">{{ title }}</span>
+                {%- if description is not null %}
+                    <span class="block text-xs text-body">{{ description }}</span>
+                {%- endif %}
+            </span>
+        </div>
+    {%- endif -%}
+</li>

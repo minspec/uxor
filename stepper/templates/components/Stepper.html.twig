@@ -1,0 +1,31 @@
+{%- props
+    ## int The 1-based active step number.
+    current = 1,
+    ## 'horizontal'|'vertical' Layout direction of the step indicators.
+    orientation = 'horizontal',
+    ## boolean When true, clicking steps only navigates backward to completed steps.
+    linear = false,
+    ## string Accessible name for the step navigation (`aria-label`).
+    label = 'Progress'
+-%}
+{%- set attributes = attributes|uxor_safe_attributes -%}
+{%- set _orientation = orientation in ['horizontal', 'vertical'] ? orientation : 'horizontal' -%}
+{%- do provide('stepper.current', current) -%}
+{%- do provide('stepper.orientation', _orientation) -%}
+<div
+    data-uxor-stepper-current-value="{{ current }}"
+    data-uxor-stepper-linear-value="{{ linear ? 'true' : 'false' }}"
+    {{ attributes.defaults({
+        class: 'w-full space-y-6'|tailwind_classes,
+        'data-controller': 'uxor-stepper',
+    }) }}
+>
+    <nav aria-label="{{ label }}">
+        <ol class="{{ _orientation == 'vertical' ? 'space-y-4' : 'grid grid-cols-1 gap-4 sm:grid-cols-3' }}">
+            {##- The step indicators, typically `Stepper:Step` components. -#}
+            {%- block steps %}{% endblock -%}
+        </ol>
+    </nav>
+    {##- Optional client-side `Stepper:Panel` sections and navigation controls. -#}
+    {%- block content %}{% endblock -%}
+</div>
