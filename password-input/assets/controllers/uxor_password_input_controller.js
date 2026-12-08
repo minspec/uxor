@@ -1,9 +1,10 @@
 import { Controller } from '@hotwired/stimulus';
+import { isCachedCopy, isKeptOnCache } from '../lib/uxor-turbo.js';
 
 /**
  * Adds a show/hide visibility toggle and an optional 4-level strength indicator to a `PasswordInput`.
- * Resets the field back to `type="password"` before Turbo caches the page or on disconnect so a revealed
- * password is never captured in a cached snapshot.
+ * Resets the field back to `type="password"` before Turbo caches the page or on disconnect, and clears
+ * any revealed password restored from a cached snapshot (for example, after a promoted Turbo Frame visit).
  *
  * @target input         The native password `<input>`.
  * @target toggle        The button switching visibility (`aria-pressed`, `aria-label`).
@@ -25,12 +26,15 @@ export default class extends Controller {
     };
 
     connect() {
-        this.hide();
+        if (isCachedCopy(this, 'data-uxor-password-revealed') && this.hasInputTarget) {
+            this.inputTarget.value = '';
+        }
+        this.#setVisible(false);
         this.evaluate();
     }
 
     disconnect() {
-        this.hide();
+        this.#setVisible(false);
     }
 
     toggle() {
@@ -42,7 +46,10 @@ export default class extends Controller {
         this.inputTarget.focus({ preventScroll: true });
     }
 
-    hide() {
+    hide(event) {
+        if ('turbo:before-cache' === event?.type && isKeptOnCache(this.element)) {
+            return;
+        }
         this.#setVisible(false);
     }
 
@@ -59,6 +66,7 @@ export default class extends Controller {
     }
 
     #setVisible(visible) {
+        this.element.toggleAttribute('data-uxor-password-revealed', visible);
         if (this.hasInputTarget) {
             this.inputTarget.type = visible ? 'text' : 'password';
         }

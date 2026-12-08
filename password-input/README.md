@@ -29,7 +29,7 @@ A password field with an accessible show/hide toggle, optional live strength met
 </twig:FormField>
 ```
 
-- **Turbo cache safety:** `uxor-password-input` forces the input back to `type="password"` on `turbo:before-cache` and `disconnect()` so a revealed password never enters a cached snapshot.
+- **Turbo cache safety:** `uxor-password-input` forces the input back to `type="password"` on `turbo:before-cache` (leaving promoted-frame and permanent elements undisturbed while they stay on screen) and `disconnect()`, and clears any revealed password restored from a cached snapshot on `connect()`.
 - **Strict CSP:** the strength meter toggles four semantic Tailwind bars via `data-level` (`0`–`4`) with zero inline `style` attributes.
 
 ## API Reference
