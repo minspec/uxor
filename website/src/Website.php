@@ -302,7 +302,19 @@ final class Website
             (new Filesystem())->readFile(Path::join($this->sourceRoot, 'llms.txt')),
         );
 
-        // A branch can build against the last release's frozen index while its website already serves new guides.
+        // A branch can build against the last release's frozen index while its website already serves new guides or recipes.
+        $additionalRecipes = [];
+        foreach ($this->kit->getRecipes() as $recipe) {
+            $target = '('.$site.'/r/'.$recipe->name.'.md)';
+            if (!str_contains($text, ']'.$target)) {
+                $description = InlineMarkdownExtension::plain($recipe->getDescription() ?: $recipe->manifest->name);
+                $additionalRecipes[] = '- ['.$recipe->name.']'.$target.': '.$description;
+            }
+        }
+        if ([] !== $additionalRecipes) {
+            $text = rtrim($text)."\n\n## More recipes on this site\n\n".implode("\n", $additionalRecipes)."\n";
+        }
+
         $additional = [];
         foreach ($this->guides->all() as $slug => $guide) {
             $target = '('.$site.'/'.$slug.'.md)';

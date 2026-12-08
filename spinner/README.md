@@ -22,7 +22,7 @@ For this example, install the [button](../button/README.md) recipe.
 </twig:Button>
 ```
 
-Under `prefers-reduced-motion`, the spinner turns three times slower (3 s a turn instead of 1 s).
+Under `prefers-reduced-motion`, the spinner stays static; pair it with visible text or a status label so the pending state stays clear.
 
 ## Examples
 

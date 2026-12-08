@@ -53,6 +53,10 @@ final class MarkdownEditor
     #[LiveProp]
     public string $toolbarLabel = 'Formatting';
 
+    /** Local status text revealed while a preview request exceeds `--uxor-loading-delay`. */
+    #[LiveProp]
+    public string $pendingText = 'Preparing preview…';
+
     #[LiveProp]
     public bool $readonly = false;
 

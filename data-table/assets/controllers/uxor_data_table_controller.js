@@ -1,9 +1,12 @@
 import { Controller } from '@hotwired/stimulus';
+import { clearPendingTarget, setPendingStatus } from '../lib/uxor-pending.js';
 import { isPromotedFrameCache } from '../lib/uxor-turbo.js';
 
 /**
  * Keeps a `DataTable`'s Turbo Frame and the URL on screen in agreement after Back and Forward, even when they are
  * pressed while a change of the table is still loading: the change is then dropped, never shown at the wrong URL.
+ * Also scopes the table's delayed pending label and polite status announcement strictly to this frame's own `busy`
+ * state so busy ancestors never reveal idle nested components and failed or cancelled loads clear the label at once.
  *
  * - When the search form connects, it resets its fields to the values the server rendered (`form.reset()` restores
  *   each field's `value` and `selected` attributes). A copy Turbo restores keeps the fields as the user left them, and
@@ -22,24 +25,33 @@ import { isPromotedFrameCache } from '../lib/uxor-turbo.js';
  * The submission is tracked from `turbo:submit-start` until its response arrives or it ends.
  *
  * @target form             The search form.
+ * @target pending          The table's own `.uxor-pending-status` label.
  * @action cancelLoading    On `popstate` or `turbo:before-cache`: cancels the outgoing change before restoration.
  * @action submitStarted    On `turbo:submit-start`: tracks the form's submission.
  * @action responseReceived On `turbo:before-fetch-response`: stops tracking the submission once its response is in.
  * @action submitEnded      On `turbo:submit-end`: stops tracking the submission.
+ * @action requestFailed    On `turbo:fetch-request-error`: clears pending status when a frame or form request errors.
  */
 export default class extends Controller {
-    static targets = ['form'];
+    static targets = ['form', 'pending'];
 
     #submission = null;
+    #busyObserver = null;
 
     connect() {
         if (!this.#loadPending()) {
             this.element.removeAttribute('busy');
             this.element.removeAttribute('aria-busy');
         }
+        this.#busyObserver = new MutationObserver(() => this.#syncPending());
+        this.#busyObserver.observe(this.element, { attributes: true, attributeFilter: ['busy'] });
+        this.#syncPending();
     }
 
     disconnect() {
+        this.#busyObserver?.disconnect();
+        this.#busyObserver = null;
+        clearPendingTarget(this);
         this.#stopSubmission();
         if (!this.element.isConnected) {
             this.element.removeAttribute('src');
@@ -53,11 +65,16 @@ export default class extends Controller {
         }
     }
 
+    pendingTargetDisconnected(element) {
+        setPendingStatus(element, false);
+    }
+
     cancelLoading({ type }) {
         // A promoted frame caches the current page in place. A history traversal leaves it.
         if (type === 'turbo:before-cache' && isPromotedFrameCache()) {
             return;
         }
+        clearPendingTarget(this);
         this.#stopSubmission();
         if (this.#loadPending()) {
             // Turbo cancels the frame's request when its `src` goes; the frame keeps the content it shows
@@ -79,6 +96,20 @@ export default class extends Controller {
         if (formSubmission === this.#submission) {
             this.#submission = null;
         }
+    }
+
+    requestFailed({ target }) {
+        if (target !== this.element && target !== this.#submission?.formElement) {
+            return;
+        }
+        this.#submission = null;
+        this.element.removeAttribute('busy');
+        this.element.removeAttribute('aria-busy');
+        clearPendingTarget(this);
+    }
+
+    #syncPending() {
+        setPendingStatus(this.hasPendingTarget ? this.pendingTarget : null, this.element.hasAttribute('busy'));
     }
 
     /** A frame load started by a link or Turbo, not finished: a `src` without `complete`. */

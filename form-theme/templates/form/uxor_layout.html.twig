@@ -178,7 +178,7 @@
     {%- if 'symfony--ux-autocomplete--autocomplete' in _controllers -%}
         {#- the autocomplete recipe's uxor-autocomplete-sync: Tom Select shows the choice a Live Component's re-render sets, and the one a reset of the select's form puts back -#}
         {%- if 'uxor-autocomplete-sync' not in _controllers -%}
-            {%- set _control_attr = _control_attr|merge({'data-controller': attr['data-controller'] ~ ' uxor-autocomplete-sync'}) -%}
+            {%- set _control_attr = _control_attr|merge({'data-controller': 'uxor-autocomplete-sync ' ~ attr['data-controller']}) -%}
         {%- endif -%}
         {%- if attr['aria-labelledby'] is not defined and label is not same as(false) -%}
             {#- Tom Select (the autocomplete recipe) points the label at its own input and names it "<id>-ts-label" unless it has an id: the hidden select keeps the label's name through it -#}

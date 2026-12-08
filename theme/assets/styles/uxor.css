@@ -186,9 +186,12 @@
         --uxor-brand: var(--color-blue-700);
 
         /* Motion tokens */
+        --uxor-motion-duration-subtle: 60ms;
         --uxor-motion-duration-fast: 100ms;
         --uxor-motion-duration-normal: 150ms;
         --uxor-motion-ease-out: ease-out;
+        --uxor-loading-delay: 200ms;
+        --uxor-change-cue-hold: 400ms;
 
         /* Form-control icons */
         --uxor-select-chevron: url("data:image/svg+xml,%3csvg aria-hidden='true' xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 10 6'%3e %3cpath stroke='oklch(55.1%25 0.027 264.364)' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m1 1 4 4 4-4'/%3e %3c/svg%3e");
@@ -428,6 +431,149 @@
 
     :where(input[type="range"])::-moz-range-progress {
         background: var(--color-brand);
+    }
+}
+
+/* Shared motion helpers: keep recipe HTML compact (especially inside repeated table rows) while honoring
+   the motion tokens and stopping transitions under prefers-reduced-motion. */
+@layer components {
+    .uxor-transition-colors {
+        transition-property: color, background-color, border-color;
+        transition-duration: var(--uxor-motion-duration-fast, 100ms);
+        transition-timing-function: var(--uxor-motion-ease-out, ease-out);
+    }
+
+    .uxor-transition-button {
+        transition-property: color, background-color, border-color, scale;
+        transition-duration: var(--uxor-motion-duration-fast, 100ms);
+        transition-timing-function: var(--uxor-motion-ease-out, ease-out);
+    }
+
+    .uxor-transition-button:active {
+        scale: 0.98;
+    }
+
+    .uxor-transition-popover {
+        transition-property: opacity, translate;
+        transition-duration: var(--uxor-motion-duration-fast, 100ms);
+        transition-timing-function: var(--uxor-motion-ease-out, ease-out);
+    }
+
+    .uxor-transition-popover:is([data-dropdown-enter], [data-popover-enter]) {
+        opacity: 0;
+    }
+
+    .uxor-transition-popover:is([data-dropdown-enter], [data-popover-enter])[data-placement^="bottom"] {
+        translate: 0 -0.25rem;
+    }
+
+    .uxor-transition-popover:is([data-dropdown-enter], [data-popover-enter])[data-placement^="top"] {
+        translate: 0 0.25rem;
+    }
+
+    .uxor-transition-popover:is([data-dropdown-enter], [data-popover-enter])[data-placement^="left"] {
+        translate: 0.25rem 0;
+    }
+
+    .uxor-transition-popover:is([data-dropdown-enter], [data-popover-enter])[data-placement^="right"] {
+        translate: -0.25rem 0;
+    }
+
+    .uxor-transition-tooltip {
+        transition-property: opacity, translate;
+        transition-duration: var(--uxor-motion-duration-fast, 100ms);
+        transition-timing-function: var(--uxor-motion-ease-out, ease-out);
+    }
+
+    .uxor-transition-tooltip[data-tooltip-enter] {
+        opacity: 0;
+    }
+
+    .uxor-transition-tooltip[data-tooltip-enter][data-placement="top"] {
+        translate: 0 0.25rem;
+    }
+
+    .uxor-transition-tooltip[data-tooltip-enter][data-placement="bottom"] {
+        translate: 0 -0.25rem;
+    }
+
+    .uxor-transition-tooltip[data-tooltip-enter][data-placement="left"] {
+        translate: 0.25rem 0;
+    }
+
+    .uxor-transition-tooltip[data-tooltip-enter][data-placement="right"] {
+        translate: -0.25rem 0;
+    }
+
+    /* Subtle opacity-only entrance for fast server-swapped panels (for example MarkdownEditor Write/Preview). */
+    .uxor-transition-panel {
+        transition-property: opacity;
+        transition-duration: var(--uxor-motion-duration-subtle, 60ms);
+        transition-timing-function: var(--uxor-motion-ease-out, ease-out);
+    }
+
+    .uxor-transition-panel[data-uxor-panel-enter] {
+        opacity: 0;
+    }
+
+    /* Delayed local pending status (toggled directly on the owned label via `uxor-pending.js`): stays hidden on fast
+       responses, never leaks from a busy ancestor to an idle nested component, clears immediately on settlement, and
+       keeps layout reserved to prevent shift. */
+    .uxor-pending-status {
+        opacity: 0;
+        visibility: hidden;
+        transition-property: opacity, visibility;
+        transition-duration: 0ms, 0ms;
+        transition-delay: 0ms, 0ms;
+    }
+
+    .uxor-pending-status[data-uxor-pending] {
+        opacity: 1;
+        visibility: visible;
+        transition-duration: var(--uxor-motion-duration-fast, 100ms), 0ms;
+        transition-delay: var(--uxor-loading-delay, 200ms), var(--uxor-loading-delay, 200ms);
+        transition-timing-function: var(--uxor-motion-ease-out, ease-out), step-start;
+    }
+
+    /* Opt-in single-record change emphasis (uxor-change-cue): keeps badge text and semantic color readable from frame 1. */
+    @keyframes uxor-change-cue {
+        0%, 73% {
+            box-shadow: 0 0 0 2px var(--color-brand-subtle), 0 0 0 5px var(--color-brand-soft);
+        }
+
+        100% {
+            box-shadow: 0 0 0 0 transparent, 0 0 0 0 transparent;
+        }
+    }
+
+    [data-uxor-change-cue="active"] {
+        animation-name: uxor-change-cue;
+        animation-duration: calc(var(--uxor-change-cue-hold, 400ms) + var(--uxor-motion-duration-normal, 150ms));
+        animation-timing-function: var(--uxor-motion-ease-out, ease-out);
+        animation-iteration-count: 1;
+        animation-fill-mode: both;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .uxor-transition-colors,
+        .uxor-transition-button,
+        .uxor-transition-popover,
+        .uxor-transition-tooltip,
+        .uxor-transition-panel {
+            transition-property: none;
+        }
+
+        .uxor-pending-status[data-uxor-pending] {
+            transition-duration: 0ms, 0ms;
+        }
+
+        [data-uxor-change-cue="active"] {
+            animation: none;
+        }
+
+        .uxor-transition-button:active {
+            scale: none;
+        }
     }
 }
 

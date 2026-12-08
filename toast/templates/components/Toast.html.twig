@@ -24,9 +24,9 @@
     {%- if variant == 'danger' %} role="alert"{% endif %}
     data-uxor-toast-timeout-value="{{ timeout }}"
     {{ attributes.defaults({
-        class: 'pointer-events-auto flex w-full items-start gap-3 rounded-base border border-default bg-neutral-primary-soft p-4 text-sm text-body shadow-lg transition-opacity duration-[var(--uxor-motion-duration-normal,150ms)] ease-[var(--uxor-motion-ease-out,ease-out)] motion-reduce:transition-none'|tailwind_classes,
+        class: 'pointer-events-auto flex w-full items-start gap-3 rounded-base border border-default bg-neutral-primary-soft p-4 text-sm text-body shadow-lg transition-[opacity,translate] duration-[var(--uxor-motion-duration-normal,150ms)] ease-[var(--uxor-motion-ease-out,ease-out)] motion-reduce:transition-none data-toast-enter:opacity-0 data-toast-enter:translate-y-2 data-toast-closing:opacity-0 data-toast-closing:translate-x-2'|tailwind_classes,
         'data-controller': 'uxor-toast',
-        'data-action': 'mouseenter->uxor-toast#pause mouseleave->uxor-toast#resume focusin->uxor-toast#pause focusout->uxor-toast#resume',
+        'data-action': 'mouseenter->uxor-toast#pause mouseleave->uxor-toast#resume focusin->uxor-toast#pause focusout->uxor-toast#resume keydown.esc->uxor-toast#close',
     }) }}
 >
     <span class="{{ icon.apply({variant: variant}) }}">
@@ -36,7 +36,7 @@
         {##- The message. -#}
         {%- block content %}{% endblock -%}
     </div>
-    <button type="button" aria-label="{{ closeLabel }}" data-action="uxor-toast#close" class="-m-1.5 inline-flex size-8 shrink-0 items-center justify-center rounded-base text-body hover:bg-neutral-secondary-medium hover:text-heading focus:outline-none focus:ring-2 focus:ring-brand-medium">
+    <button type="button" aria-label="{{ closeLabel }}" data-action="uxor-toast#close" class="-m-1.5 inline-flex size-8 shrink-0 items-center justify-center rounded-base text-body uxor-transition-colors hover:bg-neutral-secondary-medium hover:text-heading focus:outline-none focus:ring-2 focus:ring-brand-medium">
         <twig:ux:icon name="lucide:x" class="size-4" aria-hidden="true" />
     </button>
 </div>

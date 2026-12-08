@@ -196,4 +196,35 @@ final class ComponentsTest extends KernelTestCase
         self::assertSame(['Team', 'Hostile'], $crawler->filter('a[data-section-nav-match-url]')->each(static fn ($link) => trim($link->text())));
         $this->assertMatchesSnapshot($html, new Html5Driver());
     }
+
+    public function testDashboardHomeScopesCasePreservingOrderKeysAndRequiresRevisionForChangeCue(): void
+    {
+        $orders = [
+            ['key' => 'PO-7', 'id' => 'PO-7', 'customer' => 'Ada', 'status' => 'paid', 'total' => '$10', 'revision' => 2, 'changed' => true],
+            ['key' => 'po-7', 'id' => 'po-7', 'customer' => 'Grace', 'status' => 'pending', 'total' => '$20', 'changed' => true],
+            ['id' => 'A/B', 'customer' => 'Linus', 'status' => 'refunded', 'total' => '$30', 'revision' => 1, 'changed' => true],
+        ];
+
+        $html = self::getContainer()->get('twig')->createTemplate(
+            '<twig:DashboardHome idPrefix="eu" :orders="orders" /><twig:DashboardHome idPrefix="us" :orders="orders" />'
+        )->render(['orders' => $orders]);
+        $crawler = (new RenderedComponent($html))->crawler();
+
+        // Explicit keys are scoped per dashboard instance and preserve case; unkeyed rows emit no fabricated positional id.
+        self::assertSame(
+            ['eu-order-PO-7', 'eu-order-po-7', 'us-order-PO-7', 'us-order-po-7'],
+            $crawler->filter('tbody tr[id]')->extract(['id']),
+        );
+        self::assertCount(6, $crawler->filter('tbody tr'));
+
+        // Only rows with BOTH a valid key and an explicit revision wire uxor-change-cue (`changed`-only and unkeyed rows do not).
+        self::assertSame(
+            ['eu-order-PO-7', 'us-order-PO-7'],
+            $crawler->filter('[data-controller="uxor-change-cue"]')->extract(['data-uxor-change-cue-key-value']),
+        );
+        self::assertSame(
+            ['2', '2'],
+            $crawler->filter('[data-controller="uxor-change-cue"]')->extract(['data-uxor-change-cue-revision-value']),
+        );
+    }
 }
