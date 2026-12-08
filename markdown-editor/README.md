@@ -65,9 +65,10 @@ One tab stop: the arrow keys, Home and End move between its buttons.
 
 Write and Preview are tabs: the arrow keys switch between them. Typing sends nothing to the server; opening Preview
 renders the current Markdown on the server and reveals the panel via `.uxor-transition-panel` (`--uxor-motion-duration-subtle`,
-instant under `prefers-reduced-motion`) while keeping the header bar still. When a Preview request takes longer than
-`--uxor-loading-delay`, `.uxor-pending-status` reveals `pendingText` (`Preparing preview…` by default) beside the tab
-list while the draft stays readable.
+instant under `prefers-reduced-motion`) while keeping the header bar height still across phone and desktop widths. When
+a Preview request takes longer than `--uxor-loading-delay`, `uxor-markdown-editor` reveals `pendingText`
+(`Preparing preview…` by default) on its own `.uxor-pending-status` label and announces it politely outside `aria-busy`
+while the draft stays readable; aborted requests and HTTP 5xx errors clear the status and preserve the draft.
 
 ### What is rendered
 

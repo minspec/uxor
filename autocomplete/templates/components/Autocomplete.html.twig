@@ -25,7 +25,7 @@
     {{ ...(url ? {('data-' ~ controller ~ '-url-value'): url} : {}) }}
     {{ ...(minCharacters is not null ? {('data-' ~ controller ~ '-min-characters-value'): minCharacters} : {}) }}
     {{ ...(options ? {('data-' ~ controller ~ '-tom-select-options-value'): options|json_encode} : {}) }}
-    {{ ...attributes.defaults({'data-controller': controller ~ ' uxor-autocomplete-sync'}) }}
+    {{ ...attributes.defaults({'data-controller': 'uxor-autocomplete-sync ' ~ controller}) }}
 >
     {##- The options (`<option>` elements); with `url`, only the selected ones. -#}
     {{- block(outerBlocks.content) -}}

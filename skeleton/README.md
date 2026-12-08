@@ -77,25 +77,29 @@ For this example, install the [card](../card/README.md) recipe.
 
 ```twig {"preview":true}
 <div class="grid w-full max-w-2xl gap-4 sm:grid-cols-2">
-    <twig:Card role="status" aria-busy="true">
+    <twig:Card>
         <twig:Card:Content class="space-y-3">
             <div class="flex items-baseline justify-between gap-2">
                 <p class="text-sm font-medium text-body">Revenue</p>
-                <span class="text-xs text-body">Loading…</span>
+                <span class="text-xs text-body" role="status">Loading…</span>
             </div>
-            <twig:Skeleton class="h-9 w-32" shape="rounded" />
-            <twig:Skeleton class="h-4 w-40" />
+            <div class="space-y-3" aria-busy="true">
+                <twig:Skeleton class="h-9 w-32" shape="rounded" />
+                <twig:Skeleton class="h-4 w-40" />
+            </div>
         </twig:Card:Content>
     </twig:Card>
 
-    <twig:Card aria-busy="true">
+    <twig:Card>
         <twig:Card:Content class="space-y-3">
             <div class="flex items-baseline justify-between gap-2">
                 <p class="text-sm font-medium text-body">Revenue</p>
                 <span class="text-xs text-body" role="status">Updating…</span>
             </div>
-            <p class="text-3xl font-bold tracking-tight text-heading">$48,250</p>
-            <p class="text-sm text-body"><span class="font-medium text-fg-success-strong">+12%</span> vs last month</p>
+            <div class="space-y-3" aria-busy="true">
+                <p class="text-3xl font-bold tracking-tight text-heading">$48,250</p>
+                <p class="text-sm text-body"><span class="font-medium text-fg-success-strong">+12%</span> vs last month</p>
+            </div>
         </twig:Card:Content>
     </twig:Card>
 </div>

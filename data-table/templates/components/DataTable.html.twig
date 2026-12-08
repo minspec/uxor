@@ -28,7 +28,7 @@
     {{ attributes.defaults({
         class: 'block min-w-0'|tailwind_classes,
         'data-controller': 'uxor-data-table',
-        'data-action': 'popstate@window->uxor-data-table#cancelLoading turbo:before-cache@document->uxor-data-table#cancelLoading turbo:submit-start->uxor-data-table#submitStarted turbo:before-fetch-response->uxor-data-table#responseReceived turbo:submit-end->uxor-data-table#submitEnded',
+        'data-action': 'popstate@window->uxor-data-table#cancelLoading turbo:before-cache@document->uxor-data-table#cancelLoading turbo:submit-start->uxor-data-table#submitStarted turbo:before-fetch-response->uxor-data-table#responseReceived turbo:submit-end->uxor-data-table#submitEnded turbo:fetch-request-error->uxor-data-table#requestFailed',
     }) }}
 >
     <form method="get" action="{{ view.path }}" class="mb-4 flex flex-wrap items-end gap-3" data-uxor-data-table-target="form" role="search" aria-label="{{ label ? label ~ ': search and filters' : 'Search and filters' }}">
@@ -38,7 +38,7 @@
         <div class="min-w-48 grow">
             <div class="mb-1 flex items-baseline justify-between gap-2">
                 <label for="{{ id }}-search" class="block text-sm font-medium text-heading">Search</label>
-                <span class="uxor-pending-status text-xs text-body select-none" data-uxor-pending-status>{{ pendingText }}</span>
+                <span class="uxor-pending-status text-xs text-body select-none" data-uxor-data-table-target="pending" data-uxor-pending-status>{{ pendingText }}</span>
             </div>
             <twig:Input type="search" id="{{ id }}-search" name="{{ view.fieldName('q') }}" value="{{ query.search }}" maxlength="100" class="px-3 py-2.5" />
         </div>

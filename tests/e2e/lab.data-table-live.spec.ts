@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, turboVisitDone } from './fixtures';
+import { test, expect, turboVisitDone, recordCspViolations } from './fixtures';
 import { selectionStatus, tableParams, tableStatus } from './data-table';
 
 test('repeated Turbo visits away and back keep one working table', async ({ page }) => {
@@ -133,14 +133,19 @@ test('selection stays quiet while a slow query shows a local status without dimm
     // 2. A slow query request keeps rows at full opacity and reveals the local cue after ~200 ms.
     holdNext = true;
     await page.getByLabel('Status').selectOption('paid');
+    await expect(pending).toHaveAttribute('data-uxor-pending', '');
+    await expect(pending).toHaveCSS('transition-delay', '0.2s, 0.2s');
     await expect.poll(() => root.locator('table').evaluate((el) => getComputedStyle(el.parentElement!).opacity)).toBe('1');
-    await expect(pending).toBeHidden();
     await expect(pending).toBeVisible();
     await expect(pending).toHaveText('Updating results…');
     await expect.poll(() => root.locator('table').evaluate((el) => getComputedStyle(el.parentElement!).opacity)).toBe('1');
+    const announcer = page.locator('[data-uxor-pending-announcer]');
+    await expect(announcer).toHaveText('Updating results…');
+    expect(await announcer.evaluate((el) => el.closest('[aria-busy="true"]') === null)).toBe(true);
     release?.();
     await expect(tableStatus(page)).toHaveText('Showing 1–10 of 19');
     await expect(pending).toBeHidden();
+    await expect(announcer).toHaveText('');
 
     // 3. Clearing a filter from zero rows (when the table wrapper is absent) still shows the delayed cue.
     await page.getByLabel('Search', { exact: true }).fill('no-such-order-match');
@@ -154,4 +159,92 @@ test('selection stays quiet while a slow query shows a local status without dimm
     release?.();
     await expect(tableStatus(page)).toHaveText('Showing 1–10 of 19');
     await expect(pending).toBeHidden();
+});
+
+test('aborted and HTTP 500 Live table requests clear the pending status and keep the last committed rows', async ({ page, context, allowHttpError }) => {
+    // 1. HTTP 500 on the guarded page (and also verify the LiveComponent 3.5.0 response:error-only path).
+    allowHttpError(/\/_components\//, 500);
+    await page.goto('/lab/data-table-live');
+    await expect(tableStatus(page)).toHaveText('Showing 1–10 of 57');
+
+    const root = page.locator('[data-controller~="uxor-data-table-live"]');
+    const pending = root.locator('[data-uxor-pending-status]');
+    let finish500!: () => void;
+    const gate500 = new Promise<void>((resolve) => {
+        finish500 = resolve;
+    });
+    await page.route('**/_components/**', async (route) => {
+        await gate500;
+        await route.fulfill({ status: 500, contentType: 'text/plain', body: 'Server error' });
+    });
+
+    await page.getByLabel('Status').selectOption('paid');
+    await expect(pending).toBeVisible();
+    await expect(page.locator('[data-uxor-pending-announcer]')).toHaveText('Updating results…');
+
+    finish500();
+    await expect(pending).toBeHidden();
+    await expect(page.locator('[data-uxor-pending-announcer]')).toHaveText('');
+    await expect(tableStatus(page)).toHaveText('Showing 1–10 of 57');
+    await expect(root.locator('tbody tr')).toHaveCount(10);
+
+    // Simulate LiveComponent 3.5.0: response:error fires without loading.state:finished.
+    const clearedByResponseErrorOnly = await root.evaluate((el: any) => {
+        const component = el.__component;
+        const hooks = component?.hooks;
+        if (!hooks) {
+            return false;
+        }
+        hooks.triggerHook('request:started', { props: {}, actions: [{ name: 'sortBy' }], updated: {} });
+        const hadPending = el.querySelector('[data-uxor-pending-status]')?.hasAttribute('data-uxor-pending') ?? false;
+        hooks.triggerHook('response:error', {}, { displayError: false });
+        const cleared = !(el.querySelector('[data-uxor-pending-status]')?.hasAttribute('data-uxor-pending') ?? true);
+        return hadPending && cleared;
+    });
+    expect(clearedByResponseErrorOnly, 'response:error alone must clear pending state (LiveComponent 3.5.0 compatibility)').toBe(true);
+
+    // 2. Aborted network connection on an isolated page with strict filtering for the one deliberate abort.
+    const abortPage = await context.newPage();
+    try {
+        const csp = await recordCspViolations(abortPage);
+        const unexpected: string[] = [];
+        abortPage.on('pageerror', (error) => {
+            if (!/Failed to fetch|NetworkError when attempting to fetch resource|Load failed/.test(error.message)) {
+                unexpected.push(`pageerror: ${error.message}`);
+            }
+        });
+        abortPage.on('requestfailed', (request) => {
+            if (!request.url().includes('/_components/')) {
+                unexpected.push(`requestfailed: ${request.method()} ${request.url()}`);
+            }
+        });
+
+        await abortPage.goto('/lab/data-table-live');
+        await expect(tableStatus(abortPage)).toHaveText('Showing 1–10 of 57');
+
+        const abortRoot = abortPage.locator('[data-controller~="uxor-data-table-live"]');
+        const abortPending = abortRoot.locator('[data-uxor-pending-status]');
+        let finishAbort!: () => void;
+        const gateAbort = new Promise<void>((resolve) => {
+            finishAbort = resolve;
+        });
+        await abortPage.route('**/_components/**', async (route) => {
+            await gateAbort;
+            await route.abort('failed');
+        });
+
+        await abortPage.getByLabel('Status').selectOption('paid');
+        await expect(abortPending).toBeVisible();
+        await expect(abortPage.locator('[data-uxor-pending-announcer]')).toHaveText('Updating results…');
+
+        finishAbort();
+        await expect(abortPending).toBeHidden();
+        await expect(abortPage.locator('[data-uxor-pending-announcer]')).toHaveText('');
+        await expect(tableStatus(abortPage)).toHaveText('Showing 1–10 of 57');
+        await expect(abortRoot.locator('tbody tr')).toHaveCount(10);
+        expect(csp).toEqual([]);
+        expect(unexpected).toEqual([]);
+    } finally {
+        await abortPage.close();
+    }
 });

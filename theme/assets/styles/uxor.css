@@ -454,14 +454,13 @@
     }
 
     .uxor-transition-popover {
-        transition-property: opacity, scale, translate;
+        transition-property: opacity, translate;
         transition-duration: var(--uxor-motion-duration-fast, 100ms);
         transition-timing-function: var(--uxor-motion-ease-out, ease-out);
     }
 
     .uxor-transition-popover:is([data-dropdown-enter], [data-popover-enter]) {
         opacity: 0;
-        scale: 0.97;
     }
 
     .uxor-transition-popover:is([data-dropdown-enter], [data-popover-enter])[data-placement^="bottom"] {
@@ -517,8 +516,9 @@
         opacity: 0;
     }
 
-    /* Delayed local pending status (Turbo Frames via [busy], Live Components via [data-uxor-pending]): stays hidden on
-       fast responses, clears immediately on settlement, and keeps layout reserved to prevent shift. */
+    /* Delayed local pending status (toggled directly on the owned label via `uxor-pending.js`): stays hidden on fast
+       responses, never leaks from a busy ancestor to an idle nested component, clears immediately on settlement, and
+       keeps layout reserved to prevent shift. */
     .uxor-pending-status {
         opacity: 0;
         visibility: hidden;
@@ -527,7 +527,7 @@
         transition-delay: 0ms, 0ms;
     }
 
-    :is(turbo-frame[busy] .uxor-pending-status, [data-uxor-pending] .uxor-pending-status, .uxor-pending-status[data-uxor-pending]) {
+    .uxor-pending-status[data-uxor-pending] {
         opacity: 1;
         visibility: visible;
         transition-duration: var(--uxor-motion-duration-fast, 100ms), 0ms;
@@ -563,7 +563,7 @@
             transition-property: none;
         }
 
-        :is(turbo-frame[busy] .uxor-pending-status, [data-uxor-pending] .uxor-pending-status, .uxor-pending-status[data-uxor-pending]) {
+        .uxor-pending-status[data-uxor-pending] {
             transition-duration: 0ms, 0ms;
         }
 

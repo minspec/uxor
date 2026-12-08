@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, turboVisitDone, markDocument } from './fixtures';
+import { test, expect, turboVisitDone, markDocument, recordCspViolations } from './fixtures';
 import { tableParams, tableStatus } from './data-table';
 import { turboOperation } from './transitions';
 
@@ -141,19 +141,71 @@ test('a slow query keeps rows opaque and reveals a delayed local status; a fast 
     await page.getByRole('button', { name: 'Apply' }).click();
     await expect(frame).toHaveAttribute('busy', '');
 
-    // Rows and controls remain at full opacity while busy, and the cue waits past the delay.
+    // Rows and controls remain at full opacity while busy, and the label applies the theme reveal delay.
+    await expect(pending).toHaveAttribute('data-uxor-pending', '');
+    await expect(pending).toHaveCSS('transition-delay', '0.2s, 0.2s');
     await expect.poll(() => frame.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
     await expect.poll(() => frame.locator('tbody').evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
-    await expect(pending).toBeHidden();
     await expect(tableStatus(page)).toHaveText('Showing 1–10 of 19');
 
     // Past the 200 ms reveal delay, the local pending cue becomes visible while rows stay readable.
     await expect(pending).toBeVisible();
     await expect(pending).toHaveText('Updating results…');
     await expect.poll(() => frame.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+    const announcer = page.locator('[data-uxor-pending-announcer]');
+    await expect(announcer).toHaveText('Updating results…');
+    expect(await announcer.evaluate((el) => el.closest('[aria-busy="true"]') === null)).toBe(true);
 
     release();
     await expect(tableStatus(page)).toHaveText('Showing 1–10 of 19');
     await expect(frame).not.toHaveAttribute('busy');
     await expect(pending).toBeHidden();
+    await expect(announcer).toHaveText('');
+});
+
+test('an aborted Turbo Frame query clears the pending status and keeps the last committed rows', async ({ context }) => {
+    const abortPage = await context.newPage();
+    try {
+        const csp = await recordCspViolations(abortPage);
+        const unexpected: string[] = [];
+        abortPage.on('pageerror', (error) => {
+            if (!/Failed to fetch|NetworkError when attempting to fetch resource|Load failed/.test(error.message)) {
+                unexpected.push(`pageerror: ${error.message}`);
+            }
+        });
+        abortPage.on('requestfailed', (request) => {
+            if (!request.url().includes('/lab/data-table-frame?')) {
+                unexpected.push(`requestfailed: ${request.method()} ${request.url()}`);
+            }
+        });
+
+        await abortPage.goto('/lab/data-table-frame');
+        await expect(tableStatus(abortPage)).toHaveText('Showing 1–10 of 57');
+
+        const frame = abortPage.locator('turbo-frame#orders');
+        const pending = frame.locator('[data-uxor-pending-status]');
+        let finish!: () => void;
+        const gate = new Promise<void>((resolve) => {
+            finish = resolve;
+        });
+        await abortPage.route('**/lab/data-table-frame?*', async (route) => {
+            await gate;
+            await route.abort('failed');
+        });
+
+        await abortPage.getByLabel('Status').selectOption('paid');
+        await abortPage.getByRole('button', { name: 'Apply' }).click();
+        await expect(pending).toBeVisible();
+        await expect(abortPage.locator('[data-uxor-pending-announcer]')).toHaveText('Updating results…');
+
+        finish();
+        await expect(pending).toBeHidden();
+        await expect(abortPage.locator('[data-uxor-pending-announcer]')).toHaveText('');
+        await expect(tableStatus(abortPage)).toHaveText('Showing 1–10 of 57');
+        await expect(frame.locator('tbody tr')).toHaveCount(10);
+        expect(csp).toEqual([]);
+        expect(unexpected).toEqual([]);
+    } finally {
+        await abortPage.close();
+    }
 });

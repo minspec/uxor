@@ -10,7 +10,8 @@
     "dependencies": {
         "recipe": [
             "attributes",
-            "form-theme"
+            "form-theme",
+            "turbo"
         ],
         "composer": [
             "league/commonmark:^2.8",

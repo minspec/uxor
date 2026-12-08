@@ -1,5 +1,7 @@
 import { Controller } from '@hotwired/stimulus';
 import { getComponent } from '@symfony/ux-live-component';
+import { bindLivePending, clearPendingTarget, setPendingStatus } from '../lib/uxor-pending.js';
+import { isKeptOnCache } from '../lib/uxor-turbo.js';
 
 /** What each toolbar button writes: around the selection, or at the start of each selected line. */
 const SYNTAX = {
@@ -25,6 +27,7 @@ const SYNTAX = {
  * @target button  A toolbar button writing `data-uxor-markdown-editor-syntax-param`.
  * @target tab     The Write and Preview tabs.
  * @target panel   The Write and Preview panels.
+ * @target pending The editor's own `.uxor-pending-status` label.
  * @target counter The text counting the characters.
  * @value  maxChars The most characters the server accepts.
  * @value  draft    The Markdown as typed, kept in the markup for Turbo's copies of the page.
@@ -37,15 +40,17 @@ const SYNTAX = {
  * @action cache    Saves the typed Markdown before Turbo caches the page.
  */
 export default class extends Controller {
-    static targets = ['source', 'button', 'tab', 'panel', 'counter'];
+    static targets = ['source', 'button', 'tab', 'panel', 'pending', 'counter'];
     static values = { maxChars: { type: Number, default: 20000 }, draft: String };
 
     #connection = 0;
     #component = null;
+    #unbindPending = null;
     #visiblePanelId = null;
 
     connect() {
         const connection = ++this.#connection;
+        clearPendingTarget(this);
         const root = this.element.closest('[data-controller~="live"]');
         if (!root) {
             return;
@@ -58,6 +63,7 @@ export default class extends Controller {
                 this.#component = component;
                 component.on('render:started', this.#onRenderStarted);
                 component.on('render:finished', this.#onRenderFinished);
+                this.#unbindPending = bindLivePending(component, this, ({ actions = [] }) => actions.some((action) => 'preview' === action.name));
                 // a copy of the page from Turbo's cache: Live's new component has set the textarea from its props
                 if (this.hasDraftValue && this.hasSourceTarget) {
                     this.sourceTarget.value = this.draftValue;
@@ -78,8 +84,15 @@ export default class extends Controller {
             this.#component.off('render:finished', this.#onRenderFinished);
             this.#component = null;
         }
+        this.#unbindPending?.();
+        this.#unbindPending = null;
+        clearPendingTarget(this);
         this.#visiblePanelId = null;
         this.panelTargets.forEach((panel) => panel.removeAttribute('data-uxor-panel-enter'));
+    }
+
+    pendingTargetDisconnected(element) {
+        setPendingStatus(element, false);
     }
 
     format({ params: { syntax } }) {
@@ -170,15 +183,23 @@ export default class extends Controller {
     }
 
     record() {
-        this.cache();
+        this.#saveDraft();
         this.count();
     }
 
     cache() {
+        this.#saveDraft();
+        if (isKeptOnCache(this.element)) {
+            return;
+        }
+        clearPendingTarget(this);
+        this.panelTargets.forEach((panel) => panel.removeAttribute('data-uxor-panel-enter'));
+    }
+
+    #saveDraft() {
         if (this.hasSourceTarget) {
             this.draftValue = this.sourceTarget.value;
         }
-        this.panelTargets.forEach((panel) => panel.removeAttribute('data-uxor-panel-enter'));
     }
 
     #onRenderStarted = () => {

@@ -162,17 +162,6 @@ export default class extends Controller {
         if (!tomSelect || this.#hooked.has(tomSelect)) {
             return;
         }
-        const existingLoading = tomSelect.settings?.render?.loading;
-        if ('function' === typeof existingLoading && !existingLoading._uxorLoading) {
-            try {
-                const sample = existingLoading.call(tomSelect, {}, (value) => value);
-                if ('string' === typeof sample && /^<div class="spinner"><\/div>$/.test(sample.trim())) {
-                    tomSelect.settings.render.loading = this.#loadingRenderer();
-                }
-            } catch {
-                // Leave custom renderers that expect specific arguments untouched.
-            }
-        }
         const cancel = () => {
             clearTimeout(tomSelect.refreshTimeout);
             tomSelect.refreshTimeout = null;
@@ -185,7 +174,7 @@ export default class extends Controller {
     }
 
     #loadingRenderer() {
-        const render = () => {
+        return () => {
             const wrapper = document.createElement('div');
             wrapper.className = 'uxor-autocomplete-loading';
             wrapper.setAttribute('role', 'status');
@@ -197,8 +186,6 @@ export default class extends Controller {
             wrapper.append(spinner, label);
             return wrapper;
         };
-        render._uxorLoading = true;
-        return render;
     }
 
     #unhook(tomSelect) {

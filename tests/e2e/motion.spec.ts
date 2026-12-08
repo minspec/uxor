@@ -43,8 +43,8 @@ const transitions: { name: string; id: string; target: (page: Page) => Locator; 
     { name: 'toggle knob', id: 'toggle/default', target: (page) => page.locator('input.peer + div').first(), pseudo: '::after', animates: ['translate', 'border-color'] },
     { name: 'button', id: 'button/default', target: (page) => page.getByRole('button').first(), animates: ['color', 'background-color', 'border-color', 'scale'] },
     { name: 'progress bar', id: 'progress/default', target: (page) => page.locator('[role="progressbar"] svg').first(), animates: ['width'] },
-    { name: 'dropdown panel', id: 'dropdown/default', target: (page) => page.locator('[data-uxor-dropdown-target="content"]').first(), animates: ['opacity', 'scale', 'translate'] },
-    { name: 'popover panel', id: 'popover/default', target: (page) => page.locator('[data-uxor-popover-target="content"]').first(), animates: ['opacity', 'scale', 'translate'] },
+    { name: 'dropdown panel', id: 'dropdown/default', target: (page) => page.locator('[data-uxor-dropdown-target="content"]').first(), animates: ['opacity', 'translate'] },
+    { name: 'popover panel', id: 'popover/default', target: (page) => page.locator('[data-uxor-popover-target="content"]').first(), animates: ['opacity', 'translate'] },
     { name: 'tooltip', id: 'tooltip/default', target: (page) => page.locator('[data-uxor-tooltip-target="tooltip"]').first(), animates: ['opacity', 'translate'] },
     { name: 'sidebar width', id: 'sidebar/default', target: (page) => page.locator('#sidebar-preview'), animates: ['width'] },
     { name: 'sidebar collapse chevron', id: 'sidebar/default', target: (page) => page.locator('#sidebar-preview [data-uxor-sidebar-target="toggle"] svg').first(), animates: ['transform', 'translate', 'scale', 'rotate'] },
@@ -167,6 +167,37 @@ for (const motion of ['reduce', 'no-preference'] as const) {
         await expect(content).toBeVisible();
     });
 
+    if (motion === 'no-preference') {
+        test('a body-positioned dropdown deep down a scrolled page does not jump during its entrance', async ({ page }) => {
+            await open(page, 'dropdown/default', 'no-preference');
+            const trigger = page.locator('[data-uxor-dropdown-target="trigger"]').first();
+            const content = page.locator('[data-uxor-dropdown-target="content"]').first();
+            if ('true' === (await trigger.getAttribute('aria-expanded'))) {
+                await trigger.click();
+                await expect(content).toBeHidden();
+            }
+
+            // Push the dropdown ~4,000 px down the page so any multiplicative scale on the translated menu would displace it by ~120 px.
+            await page.evaluate(() => {
+                const spacer = document.createElement('div');
+                spacer.style.height = '4000px';
+                document.body.prepend(spacer);
+                document.body.style.display = 'block';
+            });
+            await trigger.scrollIntoViewIfNeeded();
+
+            const sample = await trigger.evaluate(async (button: HTMLButtonElement) => {
+                button.click();
+                const menu = document.getElementById(button.getAttribute('aria-controls')!)!;
+                const startTop = menu.getBoundingClientRect().top;
+                await Promise.allSettled(menu.getAnimations().map((a) => a.finished));
+                const endTop = menu.getBoundingClientRect().top;
+                return { delta: Math.abs(endTop - startTop) };
+            });
+            expect(sample.delta, 'entrance offset stays within the 0.25rem slide (never scaled by scroll offset)').toBeLessThanOrEqual(8);
+        });
+    }
+
     test(`a popover enters cleanly with ${motion} motion without leaving transient attributes`, async ({ page }) => {
         await open(page, 'popover/default', motion);
         const trigger = page.locator('[data-uxor-popover-target="trigger"]').first();
@@ -234,6 +265,19 @@ for (const motion of ['reduce', 'no-preference'] as const) {
     });
 }
 
+test('a markdown editor header bar keeps its height on Write -> Preview at phone width', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await open(page, 'markdown-editor/default', 'no-preference');
+    const header = page.locator('[data-controller="uxor-markdown-editor"] > div').first();
+    const beforeHeight = await header.evaluate((el) => Math.round(el.getBoundingClientRect().height));
+
+    await page.getByRole('tab', { name: 'Preview' }).click();
+    await expect(page.locator('#markdown-default_preview').getByRole('heading', { level: 2, name: 'Spring release' })).toBeVisible();
+
+    const afterHeight = await header.evaluate((el) => Math.round(el.getBoundingClientRect().height));
+    expect(afterHeight, 'narrow-screen header bar must not collapse a wrapped toolbar row').toBe(beforeHeight);
+});
+
 const animationNameOf = (locator: Locator) => locator.evaluate((element) => getComputedStyle(element).animationName);
 
 test('the spinner and skeleton animate normally and stay static under reduced motion', async ({ page }) => {
@@ -268,6 +312,14 @@ test('the skeleton card placeholder uses one status region without nested pulses
     await expect(page.getByRole('status')).toHaveCount(1);
     const nestedPulses = await page.locator('.animate-pulse .animate-pulse').count();
     expect(nestedPulses).toBe(0);
+});
+
+test('the skeleton cold-versus-warm example places its status regions outside aria-busy subtrees', async ({ page }) => {
+    await open(page, 'skeleton/cold-load-versus-warm-refresh', 'no-preference');
+    const statuses = page.getByRole('status');
+    await expect(statuses).toHaveCount(2);
+    const insideBusy = await statuses.evaluateAll((elements) => elements.some((el) => el.closest('[aria-busy="true"]') !== null));
+    expect(insideBusy, 'status regions must not be inside or on aria-busy="true"').toBe(false);
 });
 
 /*
@@ -523,7 +575,7 @@ test('a modal with an endlessly spinning child closes on Escape and reopens imme
 
 test('the opt-in change cue highlights a newer visible revision once and stays quiet on unchanged, older, offscreen, cached and reduced-motion updates', async ({ page }) => {
     await open(page, 'dashboard-home/default', 'no-preference');
-    const row = page.locator('#order-1041');
+    const row = page.locator('#dashboard-home-order-1041');
     await row.scrollIntoViewIfNeeded();
     await expect(row).toBeVisible();
     const badge = row.locator('td').nth(1).locator('div').first();
@@ -532,7 +584,7 @@ test('the opt-in change cue highlights a newer visible revision once and stays q
     // 1. Initial mount records revision 1 without highlighting.
     await badge.evaluate((el) => {
         el.setAttribute('data-controller', 'uxor-change-cue');
-        el.setAttribute('data-uxor-change-cue-key-value', 'order-1041');
+        el.setAttribute('data-uxor-change-cue-key-value', 'dashboard-home-order-1041');
         el.setAttribute('data-uxor-change-cue-revision-value', '1');
     });
     await page.waitForTimeout(50);
@@ -547,7 +599,35 @@ test('the opt-in change cue highlights a newer visible revision once and stays q
     await expect.poll(() => badge.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
     await expect(badge).not.toHaveAttribute('data-uxor-change-cue', { timeout: 2000 });
 
-    // 3. Duplicate (revision 2) and delayed older (revision 1) streamed deliveries stay quiet.
+    // 3. Real Turbo Stream replacement after reordering targets the stable row id, highlights once, and suppresses duplicates.
+    await page.evaluate(() => {
+        const rowEl = document.querySelector('#dashboard-home-order-1041')!;
+        const tbody = rowEl.parentElement!;
+        // Reorder rows so #1041 moves to the end and keep it in view before the stream arrives.
+        tbody.append(rowEl);
+        rowEl.scrollIntoView({ block: 'center' });
+        const stream = document.createElement('turbo-stream');
+        stream.setAttribute('action', 'replace');
+        stream.setAttribute('target', 'dashboard-home-order-1041');
+        stream.innerHTML = `<template><tr id="dashboard-home-order-1041"><th scope="row">#1041</th><td>Jese Leos</td><td><div data-controller="uxor-change-cue" data-uxor-change-cue-key-value="dashboard-home-order-1041" data-uxor-change-cue-revision-value="3" data-uxor-change-cue-highlight-value="true">Paid</div></td><td>$84.50</td></tr></template>`;
+        document.body.append(stream);
+    });
+    const streamedBadge = page.locator('#dashboard-home-order-1041 td').nth(1).locator('div').first();
+    await expect(streamedBadge).toHaveAttribute('data-uxor-change-cue', 'active');
+    await expect(streamedBadge).not.toHaveAttribute('data-uxor-change-cue', { timeout: 2000 });
+
+    // Delivering the exact same stream again (revision 3) must NOT replay the cue.
+    await page.evaluate(() => {
+        const stream = document.createElement('turbo-stream');
+        stream.setAttribute('action', 'replace');
+        stream.setAttribute('target', 'dashboard-home-order-1041');
+        stream.innerHTML = `<template><tr id="dashboard-home-order-1041"><th scope="row">#1041</th><td>Jese Leos</td><td><div data-controller="uxor-change-cue" data-uxor-change-cue-key-value="dashboard-home-order-1041" data-uxor-change-cue-revision-value="3" data-uxor-change-cue-highlight-value="true">Paid</div></td><td>$84.50</td></tr></template>`;
+        document.body.append(stream);
+    });
+    await page.waitForTimeout(50);
+    await expect(page.locator('#dashboard-home-order-1041 td').nth(1).locator('div').first()).not.toHaveAttribute('data-uxor-change-cue');
+
+    // 4. Duplicate, delayed older, missing-revision (highlight-only), cached copy, and offscreen deliveries stay quiet.
     const results = await page.evaluate(async () => {
         const probe = async (attrs: Record<string, string>, offscreen = false) => {
             const el = document.createElement('span');
@@ -568,43 +648,48 @@ test('the opt-in change cue highlights a newer visible revision once and stays q
         return {
             duplicate: await probe({
                 'data-controller': 'uxor-change-cue',
-                'data-uxor-change-cue-key-value': 'order-1041',
-                'data-uxor-change-cue-revision-value': '2',
+                'data-uxor-change-cue-key-value': 'dashboard-home-order-1041',
+                'data-uxor-change-cue-revision-value': '3',
                 'data-uxor-change-cue-highlight-value': 'true',
             }),
             older: await probe({
                 'data-controller': 'uxor-change-cue',
-                'data-uxor-change-cue-key-value': 'order-1041',
+                'data-uxor-change-cue-key-value': 'dashboard-home-order-1041',
                 'data-uxor-change-cue-revision-value': '1',
+                'data-uxor-change-cue-highlight-value': 'true',
+            }),
+            missingRevision: await probe({
+                'data-controller': 'uxor-change-cue',
+                'data-uxor-change-cue-key-value': 'dashboard-home-order-1041',
                 'data-uxor-change-cue-highlight-value': 'true',
             }),
             cachedCopy: await probe({
                 'data-controller': 'uxor-change-cue',
-                'data-uxor-change-cue-key-value': 'order-1041',
-                'data-uxor-change-cue-revision-value': '3',
+                'data-uxor-change-cue-key-value': 'dashboard-home-order-1041',
+                'data-uxor-change-cue-revision-value': '4',
                 'data-uxor-change-cue-highlight-value': 'true',
                 'data-uxor-change-cue-shown': '',
             }),
             offscreen: await probe(
                 {
                     'data-controller': 'uxor-change-cue',
-                    'data-uxor-change-cue-key-value': 'order-1041',
-                    'data-uxor-change-cue-revision-value': '4',
+                    'data-uxor-change-cue-key-value': 'dashboard-home-order-1041',
+                    'data-uxor-change-cue-revision-value': '5',
                     'data-uxor-change-cue-highlight-value': 'true',
                 },
                 true,
             ),
         };
     });
-    expect(results).toEqual({ duplicate: null, older: null, cachedCopy: null, offscreen: null });
+    expect(results).toEqual({ duplicate: null, older: null, missingRevision: null, cachedCopy: null, offscreen: null });
 
-    // 4. Reduced motion stays completely quiet while showing the updated status text.
+    // 5. Reduced motion stays completely quiet while showing the updated status text.
     await open(page, 'dashboard-home/default', 'reduce');
-    const reducedBadge = page.locator('#order-1041 td').nth(1).locator('div').first();
+    const reducedBadge = page.locator('#dashboard-home-order-1041 td').nth(1).locator('div').first();
     await reducedBadge.evaluate((el) => {
         el.textContent = 'Paid';
         el.setAttribute('data-controller', 'uxor-change-cue');
-        el.setAttribute('data-uxor-change-cue-key-value', 'order-1041-reduced');
+        el.setAttribute('data-uxor-change-cue-key-value', 'dashboard-home-order-1041-reduced');
         el.setAttribute('data-uxor-change-cue-revision-value', '2');
         el.setAttribute('data-uxor-change-cue-highlight-value', 'true');
     });

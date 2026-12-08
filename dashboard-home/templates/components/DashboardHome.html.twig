@@ -21,16 +21,19 @@
         {text: 'New customer: Ada Lovelace', time: '5 h ago'},
         {text: 'Refund issued for order #1031', time: 'Yesterday'},
     ],
-    ## array<int,array<string,string|int|bool>> The "Recent orders" table rows: `{id, customer, status: 'paid'|'pending'|'refunded', total, revision?, changed?}`.
+    ## string DOM id prefix for order rows and change-cue keys when multiple dashboards appear on the same page.
+    idPrefix = 'dashboard-home',
+    ## array<int,array<string,string|int|bool>> The "Recent orders" table rows: `{id, customer, status: 'paid'|'pending'|'refunded', total, key?, revision?, changed?}`.
     orders = [
-        {id: '#1042', customer: 'Bonnie Green', status: 'paid', total: '$320.00'},
-        {id: '#1041', customer: 'Jese Leos', status: 'pending', total: '$84.50'},
-        {id: '#1040', customer: 'Thomas Lean', status: 'paid', total: '$1,200.00'},
-        {id: '#1039', customer: 'Lana Byrd', status: 'refunded', total: '$45.00'},
+        {key: '1042', id: '#1042', customer: 'Bonnie Green', status: 'paid', total: '$320.00'},
+        {key: '1041', id: '#1041', customer: 'Jese Leos', status: 'pending', total: '$84.50'},
+        {key: '1040', id: '#1040', customer: 'Thomas Lean', status: 'paid', total: '$1,200.00'},
+        {key: '1039', id: '#1039', customer: 'Lana Byrd', status: 'refunded', total: '$45.00'},
     ]
 -%}
 {%- set attributes = attributes|uxor_safe_attributes -%}
 {%- set _status_variant = {paid: 'success', pending: 'warning', refunded: 'gray'} -%}
+{%- set _prefix = idPrefix is defined and idPrefix is not null and (idPrefix ~ '') matches '/^[A-Za-z][A-Za-z0-9_-]*$/' ? (idPrefix ~ '') : 'dashboard-home' -%}
 <div {{ attributes.defaults({class: '@container space-y-6'|tailwind_classes}) }}>
     {%- set _actions %}{##- Buttons on the right of the page header. -#}{% block actions %}{% endblock %}{% endset %}
     <twig:PageHeader :title="title" :description="description">
@@ -80,10 +83,11 @@
             </twig:Table:Header>
             <twig:Table:Body>
                 {%- for order in orders %}
-                    {%- set _order_slug = order.id|replace({'#': ''})|trim|lower -%}
-                    {%- set _order_id = _order_slug matches '/^[a-z0-9][a-z0-9_-]*$/' ? 'order-' ~ _order_slug : 'order-row-' ~ loop.index -%}
-                    {%- set _has_cue = order.revision is defined or (order.changed ?? false) -%}
-                    <twig:Table:Row id="{{ _order_id }}">
+                    {%- set _order_key = order.key is defined and order.key is not null ? (order.key ~ '')|trim : '' -%}
+                    {%- set _order_id = _order_key matches '/^[A-Za-z0-9][A-Za-z0-9_-]*$/' ? _prefix ~ '-order-' ~ _order_key : null -%}
+                    {%- set _revision = order.revision is defined and order.revision is not null ? (order.revision ~ '')|trim : '' -%}
+                    {%- set _has_cue = _order_id is not null and _revision is not same as('') -%}
+                    <twig:Table:Row {{ ...(_order_id ? {id: _order_id} : {}) }}>
                         <twig:Table:Head scope="row" class="font-medium whitespace-nowrap text-heading">{{ order.id }}</twig:Table:Head>
                         <twig:Table:Cell>{{ order.customer }}</twig:Table:Cell>
                         <twig:Table:Cell>
@@ -92,7 +96,7 @@
                                 {{ ...(_has_cue ? {
                                     'data-controller': 'uxor-change-cue',
                                     'data-uxor-change-cue-key-value': _order_id,
-                                    ...(order.revision is defined ? {'data-uxor-change-cue-revision-value': order.revision ~ ''} : {}),
+                                    'data-uxor-change-cue-revision-value': _revision,
                                     ...(order.changed ?? false ? {'data-uxor-change-cue-highlight-value': 'true'} : {}),
                                 } : {}) }}
                             >{{ order.status|capitalize }}</twig:Badge>

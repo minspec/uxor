@@ -14,9 +14,9 @@ const CUE_ANIMATION_NAME = 'uxor-change-cue';
  * suppression live in theme CSS (`[data-uxor-change-cue="active"]`). This controller coordinates revision state and
  * clears the attribute once the CSS animation finishes (or immediately when no animation runs).
  *
- * @value key       Stable record identifier (for example `order-1041`) used to deduplicate revisions.
- * @value revision  Current revision of the record; integer values are compared numerically so older updates stay quiet.
- * @value highlight Whether a newly connected element carrying a newer revision should show the cue immediately.
+ * @value key       Stable record identifier (for example `dashboard-home-order-1041`), required to deduplicate revisions.
+ * @value revision  Current revision of the record, required to trigger a cue; integer values are compared numerically so older updates stay quiet.
+ * @value highlight Whether a newly connected element carrying a newer `key` + `revision` should show the cue immediately.
  */
 export default class extends Controller {
     static values = {
@@ -33,19 +33,18 @@ export default class extends Controller {
         document.addEventListener('turbo:before-cache', this.#beforeCache);
 
         const cached = isCachedCopy(this, 'data-uxor-change-cue-shown');
-        const hasIdentity = this.hasKeyValue && this.hasRevisionValue;
-        let newer = true;
+        const key = this.hasKeyValue ? this.keyValue.trim() : '';
+        const revision = this.hasRevisionValue ? this.revisionValue.trim() : '';
 
-        if (hasIdentity) {
-            const previous = seenRevisions.get(this.keyValue);
-            newer = this.#isNewer(previous, this.revisionValue);
+        if ('' !== key && '' !== revision) {
+            const previous = seenRevisions.get(key);
+            const newer = this.#isNewer(previous, revision);
             if (newer) {
-                seenRevisions.set(this.keyValue, this.revisionValue);
+                seenRevisions.set(key, revision);
             }
-        }
-
-        if (!cached && this.highlightValue && newer) {
-            this.#cue();
+            if (!cached && this.highlightValue && newer) {
+                this.#cue();
+            }
         }
         this.#connected = true;
     }
@@ -56,19 +55,20 @@ export default class extends Controller {
         this.#clearVisual();
     }
 
-    revisionValueChanged(current, previous) {
-        if (!this.#connected || '' === current) {
+    revisionValueChanged(current) {
+        if (!this.#connected) {
             return;
         }
-        if (this.hasKeyValue) {
-            const last = seenRevisions.get(this.keyValue);
-            if (!this.#isNewer(last, current)) {
-                return;
-            }
-            seenRevisions.set(this.keyValue, current);
-        } else if (current === previous) {
+        const key = this.hasKeyValue ? this.keyValue.trim() : '';
+        const revision = current.trim();
+        if ('' === key || '' === revision) {
             return;
         }
+        const last = seenRevisions.get(key);
+        if (!this.#isNewer(last, revision)) {
+            return;
+        }
+        seenRevisions.set(key, revision);
         this.#cue();
     }
 
