@@ -78,8 +78,8 @@
         {%- endif %}
         <twig:Card:Content>
             {{ form_start(form) }}
-                {{ form_errors(form) }}
                 {%- if _fields|trim %}
+                    {{ form_errors(form) }}
                     {{ _fields }}
                 {%- else %}
                     {{ form_widget(form) }}

@@ -6,6 +6,10 @@ use App\Tests\Snapshot\Html5Driver;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Snapshots\MatchesSnapshots;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Form\Extension\Core\Type\FormType;
+use Symfony\Component\Form\Extension\Core\Type\TextType;
+use Symfony\Component\Form\FormError;
+use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\UX\TwigComponent\Test\InteractsWithTwigComponents;
 use Symfony\UX\TwigComponent\Test\RenderedComponent;
@@ -252,5 +256,21 @@ final class ComponentsTest extends KernelTestCase
             $ids = (new RenderedComponent($html))->crawler()->filter('[id]')->extract(['id']);
             self::assertSame($ids, array_values(array_unique($ids)), sprintf('%s (%s) must not emit duplicate element IDs with form errors', $spec['component'], $recipe));
         }
+    }
+
+    public function testFormPageRendersRootFormErrorsOnceInCustomFieldLayout(): void
+    {
+        $factory = self::getContainer()->get(FormFactoryInterface::class);
+        $twig = self::getContainer()->get('twig');
+
+        $form = $factory->createBuilder(FormType::class, null, ['csrf_protection' => false])
+            ->add('name', TextType::class)
+            ->getForm();
+        $form->addError(new FormError('Invalid CSRF token.'));
+
+        $customHtml = $twig->createTemplate(
+            '<twig:FormPage :form="form" title="Edit workspace"><twig:block name="fields">{{ form_row(form.name) }}</twig:block></twig:FormPage>'
+        )->render(['form' => $form->createView()]);
+        self::assertSame(1, substr_count($customHtml, 'Invalid CSRF token.'), 'custom-fields FormPage layout must render root form errors exactly once');
     }
 }
