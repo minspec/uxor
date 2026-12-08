@@ -37,15 +37,22 @@ const transitions: { name: string; id: string; target: (page: Page) => Locator; 
     { name: 'tabs trigger (underline)', id: 'tabs/tabs-with-underline', target: (page) => page.getByRole('tab', { name: 'Profile' }), animates: ['color', 'background-color', 'border-color'] },
     { name: 'tabs trigger (pills)', id: 'tabs/pills-tabs', target: (page) => page.getByRole('tab', { name: 'Profile' }), animates: ['color', 'background-color', 'border-color'] },
     { name: 'tabs panel', id: 'tabs/default', target: (page) => page.getByRole('tabpanel', { name: 'Profile' }), animates: ['opacity'] },
-    { name: 'drawer panel', id: 'drawer/default', target: (page) => page.getByRole('dialog', { name: 'Filters' }), animates: ['translate'] },
+    { name: 'drawer panel', id: 'drawer/default', target: (page) => page.getByRole('dialog', { name: 'Filters' }), animates: ['translate', 'opacity'] },
     { name: 'drawer backdrop', id: 'drawer/default', target: (page) => page.getByRole('dialog', { name: 'Filters' }), pseudo: '::backdrop', animates: ['background-color'] },
+    { name: 'toggle track', id: 'toggle/default', target: (page) => page.locator('input.peer + div').first(), animates: ['color', 'background-color', 'border-color'] },
     { name: 'toggle knob', id: 'toggle/default', target: (page) => page.locator('input.peer + div').first(), pseudo: '::after', animates: ['translate', 'border-color'] },
+    { name: 'button', id: 'button/default', target: (page) => page.getByRole('button').first(), animates: ['color', 'background-color', 'border-color', 'scale'] },
+    { name: 'progress bar', id: 'progress/default', target: (page) => page.locator('[role="progressbar"] svg').first(), animates: ['width'] },
+    { name: 'dropdown panel', id: 'dropdown/default', target: (page) => page.locator('[data-uxor-dropdown-target="content"]').first(), animates: ['opacity', 'scale', 'translate'] },
+    { name: 'popover panel', id: 'popover/default', target: (page) => page.locator('[data-uxor-popover-target="content"]').first(), animates: ['opacity', 'scale', 'translate'] },
+    { name: 'tooltip', id: 'tooltip/default', target: (page) => page.locator('[data-uxor-tooltip-target="tooltip"]').first(), animates: ['opacity', 'translate'] },
     { name: 'sidebar width', id: 'sidebar/default', target: (page) => page.locator('#sidebar-preview'), animates: ['width'] },
     { name: 'sidebar collapse chevron', id: 'sidebar/default', target: (page) => page.locator('#sidebar-preview [data-uxor-sidebar-target="toggle"] svg').first(), animates: ['transform', 'translate', 'scale', 'rotate'] },
     { name: 'nav menu chevron', id: 'nav-menu/default', target: (page) => page.locator('[data-uxor-nav-menu-target="button"] svg.transition-transform').first(), animates: ['transform', 'translate', 'scale', 'rotate'] },
     { name: 'side nav chevron', id: 'side-nav/default', target: (page) => page.locator('[data-side-nav-toggle] svg.transition-transform').first(), animates: ['transform', 'translate', 'scale', 'rotate'] },
     { name: 'table row hover', id: 'table/default', target: (page) => page.locator('tbody tr').first(), animates: ['color', 'background-color', 'border-color'] },
-    { name: 'toast fade', id: 'toast/default', target: (page) => page.locator('[data-controller="uxor-toast"]').first(), animates: ['opacity'] },
+    { name: 'toast fade', id: 'toast/default', target: (page) => page.locator('[data-controller="uxor-toast"]').first(), animates: ['opacity', 'translate'] },
+    { name: 'modal panel', id: 'modal/default', target: (page) => page.locator('dialog').first(), animates: ['opacity', 'scale'] },
     { name: 'modal backdrop', id: 'modal/default', target: (page) => page.locator('dialog').first(), pseudo: '::backdrop', animates: ['color', 'background-color'] },
 ];
 
@@ -103,15 +110,17 @@ for (const motion of ['reduce', 'no-preference'] as const) {
         await expect(panel).toBeVisible();
     });
 
-    test(`a drawer opening with ${motion} motion takes focus immediately and can close in the same task`, async ({ page }) => {
+    test(`a drawer opening with ${motion} motion takes focus immediately and closes cleanly`, async ({ page }) => {
         await open(page, 'drawer/default', motion);
-        const dialog = page.getByRole('dialog', { name: 'Filters' });
+        const dialog = page.locator('dialog').first();
         await expect(dialog).toBeVisible();
         await expect(dialog).not.toHaveAttribute('data-drawer-enter');
         await dialog.getByRole('button', { name: 'Apply' }).click();
+        await expect(dialog).toBeHidden();
         const trigger = page.getByRole('button', { name: 'Filters' });
         await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-        const state = await trigger.evaluate((button: HTMLButtonElement) => {
+        // Opening and closing in the same task never leaves the drawer stuck open.
+        const sameTask = await trigger.evaluate((button: HTMLButtonElement) => {
             button.focus();
             button.click();
             const drawer = document.getElementById(button.getAttribute('aria-controls')!) as HTMLDialogElement;
@@ -120,7 +129,63 @@ for (const motion of ['reduce', 'no-preference'] as const) {
             drawer.querySelector<HTMLButtonElement>('[data-action*="uxor-drawer#close"]')!.click();
             return { focusedInside, sliding, closed: !drawer.open, focusReturned: document.activeElement === button };
         });
-        expect(state).toEqual({ focusedInside: true, sliding: motion === 'no-preference', closed: true, focusReturned: true });
+        expect(sameTask).toEqual({ focusedInside: true, sliding: motion === 'no-preference', closed: true, focusReturned: true });
+
+        // Opening, letting the drawer settle, then closing slides out under no-preference and closes immediately under reduced motion.
+        await trigger.click();
+        await expect(dialog).toBeVisible();
+        await page.waitForTimeout(200);
+        const closingState = await dialog.evaluate((drawer: HTMLDialogElement) => {
+            drawer.querySelector<HTMLButtonElement>('[data-action*="uxor-drawer#close"]')!.click();
+            return { open: drawer.open, closing: drawer.hasAttribute('data-closing') };
+        });
+        expect(closingState).toEqual({ open: motion === 'no-preference', closing: motion === 'no-preference' });
+        await expect(dialog).toBeHidden();
+        await expect(dialog).not.toHaveAttribute('data-closing');
+        await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    test(`a dropdown enters cleanly with ${motion} motion without leaving transient attributes`, async ({ page }) => {
+        await open(page, 'dropdown/default', motion);
+        const trigger = page.locator('[data-uxor-dropdown-target="trigger"]').first();
+        const content = page.locator('[data-uxor-dropdown-target="content"]').first();
+        // The default preview starts open; close it first to exercise an interactive open.
+        if ('true' === (await trigger.getAttribute('aria-expanded'))) {
+            await trigger.click();
+            await expect(content).toBeHidden();
+        }
+        const state = await trigger.evaluate((button: HTMLButtonElement) => {
+            button.click();
+            const menu = document.getElementById(button.getAttribute('aria-controls')!)!;
+            return {
+                fading: menu.getAnimations().some((animation) => (animation as CSSTransition).transitionProperty === 'opacity'),
+                hasEnterAttr: menu.hasAttribute('data-dropdown-enter'),
+            };
+        });
+        expect(state).toEqual({ fading: motion === 'no-preference', hasEnterAttr: false });
+        await expect(content).toBeVisible();
+    });
+
+    test(`a popover enters cleanly with ${motion} motion without leaving transient attributes`, async ({ page }) => {
+        await open(page, 'popover/default', motion);
+        const trigger = page.locator('[data-uxor-popover-target="trigger"]').first();
+        const content = page.locator('[data-uxor-popover-target="content"]').first();
+        // The default preview starts open; close it first to exercise an interactive open.
+        if ('true' === (await trigger.getAttribute('aria-expanded'))) {
+            await trigger.click();
+            await expect(content).toBeHidden();
+        }
+        const state = await trigger.evaluate(async (button: HTMLButtonElement) => {
+            button.click();
+            await Promise.resolve();
+            const panel = document.getElementById(button.getAttribute('aria-controls')!)!;
+            return {
+                fading: panel.getAnimations().some((animation) => (animation as CSSTransition).transitionProperty === 'opacity'),
+                hasEnterAttr: panel.hasAttribute('data-popover-enter'),
+            };
+        });
+        expect(state).toEqual({ fading: motion === 'no-preference', hasEnterAttr: false });
+        await expect(content).toBeVisible();
     });
 }
 
@@ -320,7 +385,7 @@ test('the modal backdrop fades in as the dialog opens and out before it closes',
         }
 
         const { open: stillOpen, closing, fadeOutMs, newFadeOut, alphaAtClick } = await declineMidFadeIn(dialog);
-        expect({ open: stillOpen, closing }, 'within the click: still open while the backdrop fades out').toEqual({ open: fades.out, closing: fades.out });
+        expect({ open: stillOpen, closing }, 'within the click: still open while the dialog panel and backdrop fade out').toEqual({ open: true, closing: true });
         if (fades.out) {
             // a fade in still running when the close starts is cancelled, and the fade out runs from its color: a fade
             // out of its own, which the dialog waits for

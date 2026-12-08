@@ -10,6 +10,19 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 
 ## [Unreleased]
 
+### Changed
+
+- Interactive recipes and transitions: added smooth, reduced-motion-safe enter/exit transitions to `modal` (panel +
+  backdrop across all engines), `drawer`/`mobile-nav` (slide-out close), `dropdown`, `popover`/`date-picker`, `tooltip`
+  (plus scroll-follow), `toast` (enter + Escape dismiss), `nav-menu`, and `side-nav`; added shared `.uxor-transition-*`
+  helpers in `theme/assets/styles/uxor.css` for compact interactive micro-interactions across `button`, `toggle`, form
+  controls, `calendar`, `dropzone`, `progress`, `data-table`, `data-table-live`, `editor`, `markdown-editor` (plus
+  `Mod+B`/`Mod+I`/`Mod+K` shortcuts), `autocomplete`, and navigation chrome.
+
+### Fixed
+
+- `editor`: stopped `.ProseMirror-gapcursor::after` blink animation under `prefers-reduced-motion: reduce`.
+
 ## [0.3.8]
 
 ### Added

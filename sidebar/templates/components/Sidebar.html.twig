@@ -22,8 +22,8 @@
             {%- block header %}{% endblock -%}
         </div>
         <button type="button" data-action="uxor-sidebar#toggle" data-uxor-sidebar-target="toggle" aria-controls="{{ id }}" aria-expanded="true" aria-label="Collapse sidebar"
-                class="inline-flex size-11 shrink-0 items-center justify-center rounded-base text-body hover:bg-neutral-secondary-medium hover:text-heading focus:outline-none focus:ring-2 focus:ring-brand-medium max-md:hidden">
-            <twig:ux:icon name="lucide:chevron-left" class="size-5 transition-transform motion-reduce:transition-none group-data-collapsed/sidebar:rotate-180" aria-hidden="true" />
+                class="inline-flex size-11 shrink-0 items-center justify-center rounded-base text-body uxor-transition-colors hover:bg-neutral-secondary-medium hover:text-heading focus:outline-none focus:ring-2 focus:ring-brand-medium max-md:hidden">
+            <twig:ux:icon name="lucide:chevron-left" class="size-5 transition-transform duration-[var(--uxor-motion-duration-normal,150ms)] ease-[var(--uxor-motion-ease-out,ease-out)] motion-reduce:transition-none group-data-collapsed/sidebar:rotate-180" aria-hidden="true" />
         </button>
     </div>
     <nav aria-label="{{ label }}" data-uxor-sidebar-target="scroll" data-action="scroll->uxor-sidebar#rememberScroll" class="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 pb-4">

@@ -18,7 +18,7 @@
     <a href="{{ _href }}" data-uxor-nav-menu-target="link"
        {%- if _active %} aria-current="page"{% endif %}
        {%- if active is not null %} data-nav-menu-active-fixed{% endif %}
-       {{ attributes.defaults({class: ('flex min-h-11 w-full items-center gap-2 rounded-base font-medium text-body hover:text-heading focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-medium aria-[current=page]:bg-brand-softer aria-[current=page]:text-fg-brand-strong ' ~ (_in_panel ? 'hover:bg-neutral-tertiary-medium' : 'hover:bg-neutral-secondary-medium') ~ (_vertical ? ' px-2' : ' px-3 whitespace-nowrap'))|tailwind_classes}) }}>
+       {{ attributes.defaults({class: ('flex min-h-11 w-full items-center gap-2 rounded-base font-medium text-body uxor-transition-colors hover:text-heading focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-medium aria-[current=page]:bg-brand-softer aria-[current=page]:text-fg-brand-strong ' ~ (_in_panel ? 'hover:bg-neutral-tertiary-medium' : 'hover:bg-neutral-secondary-medium') ~ (_vertical ? ' px-2' : ' px-3 whitespace-nowrap'))|tailwind_classes}) }}>
         {##- The link's label. -#}
         {%- block content %}{% endblock -%}
     </a>

@@ -9,7 +9,10 @@ import { isKeptOnCache } from '../lib/uxor-turbo.js';
  */
 const SHOWN_AS_MODAL = Symbol.for('uxor.modal.shownAsModal');
 
-/** The attribute that fades the backdrop out (`data-closing:backdrop:bg-transparent`) while a close waits for it. */
+/** The attribute that positions the dialog for its entrance fade/scale before removal on the same tick. */
+const ENTER = 'data-modal-enter';
+
+/** The attribute that fades the panel and backdrop out (`data-closing:*`) while a close waits for it. */
 const CLOSING = 'data-closing';
 
 export default class extends Controller {
@@ -39,7 +42,7 @@ export default class extends Controller {
             this.close();
         }
         if (this.#wasOpen ?? (this.openValue || moved)) {
-            this.open();
+            this.#show(false);
         } else if (this.modalTarget.matches(':modal')) {
             // a dialog already open and modal: a Live re-render that replaced the container moved it in, and the
             // trigger rendered with it says it is open
@@ -61,10 +64,22 @@ export default class extends Controller {
     }
 
     open() {
+        this.#show(true);
+    }
+
+    #show(animate) {
         this.#cancelFade();
-        this.modalTarget.showModal();
+        if (!this.modalTarget.open) {
+            this.modalTarget.toggleAttribute(ENTER, animate);
+            this.modalTarget.showModal();
+            if (animate) {
+                // Resolve the open dialog's entrance opacity/scale before removing it (WebKit can skip @starting-style on showModal()).
+                getComputedStyle(this.modalTarget).opacity;
+                this.modalTarget.removeAttribute(ENTER);
+            }
+        }
         this.modalTarget[SHOWN_AS_MODAL] = true;
-        this.#syncAfterTransition(true);
+        this.#markOpen();
     }
 
     closeOnClickOutside({ target }) {
@@ -73,13 +88,13 @@ export default class extends Controller {
         }
     }
 
-    // Fades the backdrop out, then closes the dialog: it stays open and modal while it fades. Without a fade to wait
-    // for (prefers-reduced-motion, a dialog not shown as a modal) it closes at once.
+    // Fades the dialog panel and backdrop out, then closes the dialog: it stays open and modal while it fades. Without
+    // a fade to wait for (prefers-reduced-motion, a dialog not shown as a modal) it closes at once.
     close() {
         if (null !== this.#closing) {
             return;
         }
-        const fades = this.modalTarget.open ? this.#fadeOutBackdrop() : [];
+        const fades = this.modalTarget.open ? this.#fadeOut() : [];
         if (0 === fades.length) {
             this.#hide();
             return;
@@ -94,25 +109,32 @@ export default class extends Controller {
         this.#closing = closing;
     }
 
-    // Starts the backdrop's fade out and returns its color transition: none under prefers-reduced-motion. Another
-    // animation on the backdrop (an app's own, which may never end) is not waited for.
-    #fadeOutBackdrop() {
+    // Starts the panel and backdrop fade out and returns only their own transitions: none under prefers-reduced-motion.
+    // Another animation (an app's own on the backdrop, which may never end) is not waited for.
+    #fadeOut() {
         this.modalTarget.setAttribute(CLOSING, '');
-        return this.modalTarget
-            .getAnimations({ subtree: true })
-            .filter((animation) => '::backdrop' === animation.effect?.pseudoElement && 'background-color' === animation.transitionProperty);
+        return this.modalTarget.getAnimations({ subtree: true }).filter((animation) => {
+            const pseudo = animation.effect?.pseudoElement;
+            if ('::backdrop' === pseudo) {
+                return 'background-color' === animation.transitionProperty;
+            }
+            return animation.effect?.target === this.modalTarget && !pseudo && ['opacity', 'scale'].includes(animation.transitionProperty);
+        });
     }
 
     #cancelFade() {
         this.#closing = null;
         this.modalTarget.removeAttribute(CLOSING);
+        this.modalTarget.removeAttribute(ENTER);
     }
 
     #hide() {
         this.modalTarget.close();
         this.#cancelFade();
         delete this.modalTarget[SHOWN_AS_MODAL];
-        this.#syncAfterTransition(false);
+        if (this.hasTriggerTarget) {
+            this.triggerTarget.setAttribute('aria-expanded', 'false');
+        }
     }
 
     // Closes the modal before Turbo caches the page, so the copy shown on Back and Forward has it closed and its
@@ -124,21 +146,6 @@ export default class extends Controller {
             this.#closeNow();
         }
     };
-
-    // Updates the trigger's expanded state once the dialog's transition ends, or at once without one.
-    #syncAfterTransition(open) {
-        if (!this.hasTriggerTarget) {
-            return;
-        }
-        const sync = () => {
-            this.triggerTarget.setAttribute('aria-expanded', String(open));
-        };
-        if (this.modalTarget.getAnimations().length > 0) {
-            this.modalTarget.addEventListener('transitionend', sync, { once: true });
-        } else {
-            sync();
-        }
-    }
 
     #markOpen() {
         if (this.hasTriggerTarget) {

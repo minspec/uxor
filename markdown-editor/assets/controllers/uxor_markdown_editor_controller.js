@@ -28,6 +28,7 @@ const SYNTAX = {
  * @value  maxChars The most characters the server accepts.
  * @value  draft    The Markdown as typed, kept in the markup for Turbo's copies of the page.
  * @action format   Writes the button's syntax around the selection or before its lines.
+ * @action shortcut Applies bold (`Mod+B`), italic (`Mod+I`) or link (`Mod+K`) formatting from the textarea.
  * @action navigate Moves the focus between the toolbar's buttons (arrow keys, Home, End).
  * @action switchTab Moves to the other tab with the arrow keys, Home and End, and opens it.
  * @action sync     Hands the textarea's value to Live before a tab's action.
@@ -96,6 +97,18 @@ export default class extends Controller {
             this.#replace(from, to, text);
             source.setSelectionRange(from, from + text.length);
         }
+    }
+
+    shortcut(event) {
+        if ((!event.metaKey && !event.ctrlKey) || event.altKey || event.shiftKey || !this.hasSourceTarget || this.sourceTarget.readOnly || this.sourceTarget.disabled) {
+            return;
+        }
+        const syntax = { b: 'bold', i: 'italic', k: 'link' }[event.key.toLowerCase()];
+        if (!syntax) {
+            return;
+        }
+        event.preventDefault();
+        this.format({ params: { syntax } });
     }
 
     navigate(event) {

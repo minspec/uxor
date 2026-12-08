@@ -73,7 +73,7 @@
             class="rounded-base border border-default"
         />
     {%- else %}
-        <div class="relative w-full overflow-x-auto rounded-base border border-default" data-loading="addClass(opacity-60)">
+        <div class="relative w-full overflow-x-auto rounded-base border border-default transition-opacity duration-[var(--uxor-motion-duration-fast,100ms)] ease-[var(--uxor-motion-ease-out,ease-out)] motion-reduce:transition-none" data-loading="addClass(opacity-60)">
             <twig:Table {{ ...(table.label ? {'aria-label': table.label} : {}) }}>
                 {%- if table.label %}
                     <twig:Table:Caption class="sr-only">{{ table.label }}</twig:Table:Caption>

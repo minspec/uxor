@@ -19,13 +19,20 @@ import { isKeptOnCache } from '../lib/uxor-turbo.js';
  * @action closeOnClickOutside Closes the drawer when its backdrop is clicked.
  * @action closed              Syncs the triggers once the dialog has closed.
  */
+/** The attribute that slides the drawer and fades its backdrop out while a close waits for it. */
+const CLOSING = 'data-closing';
+
 export default class extends Controller {
     static targets = ['trigger', 'dialog'];
     static values = { open: Boolean, modal: { type: Boolean, default: true } };
 
     #wasOpen = null;
+    #closing = null;
 
     connect() {
+        if (this.dialogTarget.hasAttribute(CLOSING)) {
+            this.#closeNow();
+        }
         // a cached copy of an open dialog keeps `open` but not its modality or focus: a new controller starts closed
         if (null === this.#wasOpen && this.dialogTarget.open) {
             this.dialogTarget.close();
@@ -41,8 +48,9 @@ export default class extends Controller {
         document.removeEventListener('turbo:before-cache', this.#closeBeforeCache);
         // a <dialog> taken out of the DOM loses its modality: close it now, reopen it on reconnect; a Live re-render that
         // replaces the container may have moved the dialog to a new controller already: nothing to close
-        this.#wasOpen = this.hasDialogTarget && this.dialogTarget.open;
-        if (this.#wasOpen) {
+        this.#wasOpen = this.hasDialogTarget && this.dialogTarget.open && null === this.#closing;
+        this.#closing = null;
+        if (this.hasDialogTarget && this.dialogTarget.open) {
             this.#closeNow();
         }
     }
@@ -52,6 +60,7 @@ export default class extends Controller {
     }
 
     #show(animate) {
+        this.#cancelClose();
         if (!this.dialogTarget.open) {
             this.dialogTarget.toggleAttribute('data-drawer-enter', animate);
             this.modalValue ? this.dialogTarget.showModal() : this.dialogTarget.show();
@@ -65,7 +74,20 @@ export default class extends Controller {
     }
 
     close() {
-        this.dialogTarget.close();
+        if (null !== this.#closing) {
+            return;
+        }
+        const fades = this.dialogTarget.open ? this.#fadeOut() : [];
+        if (0 === fades.length) {
+            this.#closeNow();
+            return;
+        }
+        const closing = Promise.allSettled(fades.map((fade) => fade.finished)).then(() => {
+            if (this.#closing === closing) {
+                this.#closeNow();
+            }
+        });
+        this.#closing = closing;
     }
 
     closeOnClickOutside({ target }) {
@@ -77,8 +99,26 @@ export default class extends Controller {
     closed() {
         // the `close` event comes a task later: the dialog may be open again by then (reopened on reconnect)
         if (!this.dialogTarget.open) {
+            this.#cancelClose();
             this.triggerTargets.forEach((trigger) => trigger.setAttribute('aria-expanded', 'false'));
         }
+    }
+
+    #fadeOut() {
+        this.dialogTarget.setAttribute(CLOSING, '');
+        return this.dialogTarget.getAnimations({ subtree: true }).filter((animation) => {
+            const pseudo = animation.effect?.pseudoElement;
+            if ('::backdrop' === pseudo) {
+                return 'background-color' === animation.transitionProperty;
+            }
+            return animation.effect?.target === this.dialogTarget && !pseudo && ['translate', 'opacity'].includes(animation.transitionProperty);
+        });
+    }
+
+    #cancelClose() {
+        this.#closing = null;
+        this.dialogTarget.removeAttribute(CLOSING);
+        this.dialogTarget.removeAttribute('data-drawer-enter');
     }
 
     // a data-turbo-permanent drawer is not in the copy Turbo shows on Back: Turbo moves the live one in; a frame visit
@@ -92,6 +132,7 @@ export default class extends Controller {
     // closes the dialog and collapses the triggers at once: its `close` event comes after Turbo has copied the page
     #closeNow() {
         this.dialogTarget.close();
+        this.#cancelClose();
         this.closed();
     }
 }

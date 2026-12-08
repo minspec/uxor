@@ -431,6 +431,92 @@
     }
 }
 
+/* Shared motion helpers: keep recipe HTML compact (especially inside repeated table rows) while honoring
+   the motion tokens and stopping transitions under prefers-reduced-motion. */
+@layer components {
+    .uxor-transition-colors {
+        transition-property: color, background-color, border-color;
+        transition-duration: var(--uxor-motion-duration-fast, 100ms);
+        transition-timing-function: var(--uxor-motion-ease-out, ease-out);
+    }
+
+    .uxor-transition-button {
+        transition-property: color, background-color, border-color, scale;
+        transition-duration: var(--uxor-motion-duration-fast, 100ms);
+        transition-timing-function: var(--uxor-motion-ease-out, ease-out);
+    }
+
+    .uxor-transition-button:active {
+        scale: 0.98;
+    }
+
+    .uxor-transition-popover {
+        transition-property: opacity, scale, translate;
+        transition-duration: var(--uxor-motion-duration-fast, 100ms);
+        transition-timing-function: var(--uxor-motion-ease-out, ease-out);
+    }
+
+    .uxor-transition-popover:is([data-dropdown-enter], [data-popover-enter]) {
+        opacity: 0;
+        scale: 0.97;
+    }
+
+    .uxor-transition-popover:is([data-dropdown-enter], [data-popover-enter])[data-placement^="bottom"] {
+        translate: 0 -0.25rem;
+    }
+
+    .uxor-transition-popover:is([data-dropdown-enter], [data-popover-enter])[data-placement^="top"] {
+        translate: 0 0.25rem;
+    }
+
+    .uxor-transition-popover:is([data-dropdown-enter], [data-popover-enter])[data-placement^="left"] {
+        translate: 0.25rem 0;
+    }
+
+    .uxor-transition-popover:is([data-dropdown-enter], [data-popover-enter])[data-placement^="right"] {
+        translate: -0.25rem 0;
+    }
+
+    .uxor-transition-tooltip {
+        transition-property: opacity, translate;
+        transition-duration: var(--uxor-motion-duration-fast, 100ms);
+        transition-timing-function: var(--uxor-motion-ease-out, ease-out);
+    }
+
+    .uxor-transition-tooltip[data-tooltip-enter] {
+        opacity: 0;
+    }
+
+    .uxor-transition-tooltip[data-tooltip-enter][data-placement="top"] {
+        translate: 0 0.25rem;
+    }
+
+    .uxor-transition-tooltip[data-tooltip-enter][data-placement="bottom"] {
+        translate: 0 -0.25rem;
+    }
+
+    .uxor-transition-tooltip[data-tooltip-enter][data-placement="left"] {
+        translate: 0.25rem 0;
+    }
+
+    .uxor-transition-tooltip[data-tooltip-enter][data-placement="right"] {
+        translate: -0.25rem 0;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .uxor-transition-colors,
+        .uxor-transition-button,
+        .uxor-transition-popover,
+        .uxor-transition-tooltip {
+            transition-property: none;
+        }
+
+        .uxor-transition-button:active {
+            scale: none;
+        }
+    }
+}
+
 /* Turbo Drive's progress bar in the brand color (layouts recipe). Unlayered and loaded after the <style> that Turbo
    adds at the top of <head>, it overrides Turbo's own color. */
 .turbo-progress-bar {

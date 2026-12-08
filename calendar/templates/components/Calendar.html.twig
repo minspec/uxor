@@ -84,7 +84,7 @@
     'data-[range-start=true]:data-[range-end=true]:bg-transparent data-[hidden=true]:invisible',
 ) -%}
 {%- set _dayButtonClass = html_classes(
-    'relative isolate z-10 flex aspect-square w-full min-w-(--cell-size) items-center justify-center rounded-base text-sm text-heading outline-none hover:bg-neutral-tertiary',
+    'relative isolate z-10 flex aspect-square w-full min-w-(--cell-size) items-center justify-center rounded-base text-sm text-heading outline-none uxor-transition-colors hover:bg-neutral-tertiary',
     'group-data-[focused=true]/day:ring-2 group-data-[focused=true]/day:ring-brand-medium',
     'group-data-[today=true]/day:bg-neutral-tertiary group-data-[today=true]/day:font-semibold',
     'group-data-[outside=true]/day:text-body-subtle',
@@ -94,7 +94,7 @@
     'data-[range-start=true]:bg-brand data-[range-start=true]:text-fg-on-brand data-[range-start=true]:hover:bg-brand-strong',
     'data-[range-end=true]:bg-brand data-[range-end=true]:text-fg-on-brand data-[range-end=true]:hover:bg-brand-strong',
 ) -%}
-{%- set _navClass = 'inline-flex size-(--cell-size) items-center justify-center rounded-base text-body outline-none hover:bg-neutral-tertiary hover:text-heading focus-visible:ring-2 focus-visible:ring-brand-medium aria-disabled:pointer-events-none aria-disabled:opacity-50' -%}
+{%- set _navClass = 'inline-flex size-(--cell-size) items-center justify-center rounded-base text-body outline-none uxor-transition-colors hover:bg-neutral-tertiary hover:text-heading focus-visible:ring-2 focus-visible:ring-brand-medium aria-disabled:pointer-events-none aria-disabled:opacity-50' -%}
 {%- set _dropdownClass = 'relative rounded-base border border-default-medium has-focus:border-brand has-focus:ring-2 has-focus:ring-brand-medium' -%}
 {#- a known Sunday: the weekday headers follow from `weekStartsOn` alone -#}
 {%- set _weekdayReference = '2024-01-07' -%}
