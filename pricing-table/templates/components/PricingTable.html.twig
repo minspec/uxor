@@ -63,7 +63,7 @@
                             </ul>
                         {%- endif %}
                         {%- if _cta_href is not null %}
-                            <twig:Button as="a" :href="_cta_href" :variant="_featured ? 'default' : 'outline'" class="w-full">{{ _cta_label }}</twig:Button>
+                            <twig:Button as="a" :href="_cta_href" :variant="_featured ? 'brand' : 'outline'" class="w-full">{{ _cta_label }}</twig:Button>
                         {%- endif %}
                     </twig:Card:Content>
                 </twig:Card>
