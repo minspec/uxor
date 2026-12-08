@@ -1,0 +1,13 @@
+{%- props
+    ## string Visible heading for this group of commands.
+    heading
+-%}
+{%- set attributes = attributes|uxor_safe_attributes -%}
+{%- set _group_id = 'command-group-' ~ random() -%}
+<div role="group" aria-labelledby="{{ _group_id }}" data-uxor-command-palette-target="group" {{ attributes.defaults({class: 'space-y-1'|tailwind_classes}) }}>
+    <p id="{{ _group_id }}" class="px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-body">{{ heading }}</p>
+    <div class="space-y-0.5">
+        {##- The `CommandPalette:Item` entries belonging to this group. -#}
+        {%- block content %}{% endblock -%}
+    </div>
+</div>

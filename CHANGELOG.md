@@ -10,6 +10,14 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 
 ## [Unreleased]
 
+### Added
+
+- Seven new interactive primitive component recipes: `accordion` (`<twig:Accordion>`), `command-palette`
+  (`<twig:CommandPalette>` with `Cmd+K`/`Ctrl+K` shortcut and live client filtering), `confirm-dialog`
+  (`<twig:ConfirmDialog>` with optional `Turbo.config.forms.confirm` bridge), `copy-button` (`<twig:CopyButton>`),
+  `password-input` (`<twig:PasswordInput>` with show/hide toggle, live strength meter, and `turbo:before-cache`
+  re-masking), `segmented-control` (`<twig:SegmentedControl>`), and `stepper` (`<twig:Stepper>`).
+
 ### Changed
 
 - Interactive recipes and transitions: added smooth, reduced-motion-safe enter/exit transitions to `modal` (panel +

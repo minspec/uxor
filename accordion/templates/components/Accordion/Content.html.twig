@@ -1,0 +1,17 @@
+{%- set attributes = attributes|uxor_safe_attributes -%}
+{%- set _id = inject('accordion.itemId', 'accordion-item') -%}
+{%- set _open = inject('accordion.itemOpen', false) -%}
+{%- set _flush = inject('accordion.variant', 'default') == 'flush' -%}
+<div
+    id="{{ _id }}-panel"
+    role="region"
+    aria-labelledby="{{ _id }}-trigger"
+    data-uxor-accordion-target="panel"
+    {% if not _open %}hidden{% endif %}
+    {{ attributes.defaults({
+        class: ('pb-4 text-sm text-body transition-opacity duration-[var(--uxor-motion-duration-fast,100ms)] ease-[var(--uxor-motion-ease-out,ease-out)] motion-reduce:transition-none data-accordion-enter:opacity-0' ~ (_flush ? ' px-1' : ' px-5'))|tailwind_classes,
+    }) }}
+>
+    {##- The collapsible panel body. -#}
+    {%- block content %}{% endblock -%}
+</div>
