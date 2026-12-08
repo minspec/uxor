@@ -1,6 +1,6 @@
 {%- props
     ## string Unique id prefix for disabled-reason descriptions when multiple instances exist.
-    idPrefix = 'verify-email',
+    idPrefix = 'verify-email-' ~ random(),
     ## string The card title rendered as the page's `h1`.
     title = 'Check your inbox',
     ## string|null The email address the verification link was sent to.
@@ -9,7 +9,7 @@
     description = 'Click the verification link we sent to finish activating your account.',
     ## string|null Optional safe feedback message (for example after resending or rate-limiting).
     feedback = null,
-    ## 'success'|'info'|'warning'|'danger' Visual style of the feedback alert.
+    ## 'brand'|'success'|'warning'|'danger' Visual style of the feedback alert.
     feedbackVariant = 'success',
     ## string|null Same-origin POST route to resend the verification email (relative or HTTP(S) only); requires `resendToken`.
     resendAction = null,
@@ -37,7 +37,7 @@
     logoutLabel = 'Sign out'
 -%}
 {%- set attributes = attributes|uxor_safe_attributes -%}
-{%- set _feedback_variant = feedbackVariant in ['success', 'info', 'warning', 'danger'] ? feedbackVariant : 'success' -%}
+{%- set _feedback_variant = feedbackVariant in ['brand', 'success', 'warning', 'danger'] ? feedbackVariant : 'success' -%}
 {%- set _resend_action = resendAction is not null ? resendAction|uxor_safe_url('http', null) : null -%}
 {%- set _resend_token = resendToken is not null ? resendToken ~ '' : '' -%}
 {%- set _resend_disabled = resendDisabled or _resend_action is null or _resend_token is empty -%}
@@ -85,7 +85,7 @@
                     {%- endif %}
                     {%- if _logout_action is not null and _logout_token is not empty %}
                         <form action="{{ _logout_action }}" method="post" data-turbo="false" data-turbo-prefetch="false">
-                            <input type="hidden" name="{{ logoutTokenName ~ '' }}" value="{{ _logout_token }}">
+                            <input type="hidden" name="{{ logoutTokenName ~ '' }}" value="{{ _logout_token }}" data-controller="csrf-protection">
                             <button type="submit" class="font-medium text-body underline hover:text-heading hover:no-underline focus-visible:outline-2 focus-visible:outline-brand rounded-xs">
                                 {{ logoutLabel ~ '' }}
                             </button>

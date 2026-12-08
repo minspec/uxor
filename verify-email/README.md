@@ -24,7 +24,7 @@ An email verification prompt card with target address, feedback alert, CSRF-prot
 
 ## Usage
 
-Render inside `layouts/auth.html.twig` after registration or when an unverified user visits a protected route. Both resending and signing out submit native POST forms with CSRF tokens.
+Render inside `layouts/auth.html.twig` after registration or when an unverified user visits a protected route. Both resending and signing out submit native POST forms with CSRF tokens, and the logout hidden input carries `data-controller="csrf-protection"` so Symfony 7.4/8.x stateless `logout` tokens work out of the box. Pass `path('app_logout')` rather than `logout_path()` (which appends `?_csrf_token=...` to the URL), and pass `feedback` as a controller variable rather than reading `app.flashes` (since `layouts/base.html.twig` already drains `app.flashes` into toasts).
 
 ```twig
 {% extends 'layouts/auth.html.twig' %}
@@ -33,12 +33,12 @@ Render inside `layouts/auth.html.twig` after registration or when an unverified 
 {% block content %}
     <twig:VerifyEmail
         :email="app.user.email"
-        :feedback="app.flashes('verify_email_info')|first"
+        :feedback="feedback"
         :resendAction="path('app_verify_email_resend')"
         :resendToken="csrf_token('verify-email-resend')"
         :resendDisabled="resendCooldownActive"
         resendDisabledReason="Wait 60 seconds before requesting another email."
-        :logoutAction="logout_path()"
+        :logoutAction="path('app_logout')"
         :logoutToken="csrf_token('logout')"
     />
 {% endblock %}

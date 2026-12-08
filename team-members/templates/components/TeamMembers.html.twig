@@ -1,6 +1,6 @@
 {%- props
     ## string Unique id prefix for inputs, confirmation dialogs, and disabled-reason descriptions.
-    idPrefix = 'team-members',
+    idPrefix = 'team-members-' ~ random(),
     ## string The card title rendered as an `h2`.
     title = 'Team members',
     ## string Supporting explanation under the title.
@@ -25,13 +25,14 @@
     readOnlyReason = 'Team membership cannot be changed here.',
     ## string|null Optional safe feedback message shown in an `Alert` at the top of the card.
     feedback = null,
-    ## 'success'|'danger'|'warning'|'info' Visual style of the feedback alert.
+    ## 'brand'|'success'|'danger'|'warning' Visual style of the feedback alert.
     feedbackVariant = 'success'
 -%}
 {%- set attributes = attributes|uxor_safe_attributes -%}
-{%- set _feedback_variant = feedbackVariant in ['success', 'danger', 'warning', 'info'] ? feedbackVariant : 'success' -%}
+{%- set _feedback_variant = feedbackVariant in ['brand', 'success', 'danger', 'warning'] ? feedbackVariant : 'success' -%}
 {%- set _invite_action = inviteAction is not null ? inviteAction|uxor_safe_url('http', null) : null -%}
 {%- set _invite_token = inviteToken is not null ? inviteToken ~ '' : '' -%}
+{%- set _readonly_id = idPrefix ~ '-readonly-reason' -%}
 <div {{ attributes.defaults({class: 'w-full'|tailwind_classes}) }}>
     <twig:Card>
         <twig:Card:Header>
@@ -45,22 +46,26 @@
                 </twig:Alert>
             {%- endif %}
 
-            {%- if not readOnly and _invite_action is not null and _invite_token is not empty %}
-                <form action="{{ _invite_action }}" method="post" class="grid grid-cols-1 gap-3 rounded-base border border-default bg-neutral-secondary-soft p-4 sm:grid-cols-[1fr_auto_auto] sm:items-end">
+            {%- if readOnly %}
+                <p id="{{ _readonly_id }}" class="text-sm text-body">{{ readOnlyReason ~ '' }}</p>
+            {%- elseif _invite_action is not null and _invite_token is not empty %}
+                <form action="{{ _invite_action }}" method="post" class="{{ ('grid grid-cols-1 gap-3 rounded-base border border-default bg-neutral-secondary-soft p-4 sm:items-end ' ~ (roles|length ? 'sm:grid-cols-[1fr_auto_auto]' : 'sm:grid-cols-[1fr_auto]'))|tailwind_classes }}">
                     <input type="hidden" name="{{ tokenName ~ '' }}" value="{{ _invite_token }}">
                     <div class="min-w-0">
                         <twig:Label for="{{ idPrefix }}-invite-email">Email address</twig:Label>
                         <twig:Input id="{{ idPrefix }}-invite-email" name="email" type="email" required placeholder="teammate@example.com" class="mt-1.5" />
                     </div>
-                    <div>
-                        <twig:Label for="{{ idPrefix }}-invite-role">Role</twig:Label>
-                        <twig:Select id="{{ idPrefix }}-invite-role" name="role" class="mt-1.5">
-                            {%- for role in roles %}
-                                <option value="{{ role.value|default('') ~ '' }}">{{ role.label|default('') ~ '' }}</option>
-                            {%- endfor %}
-                        </twig:Select>
-                    </div>
-                    <twig:Button type="submit">
+                    {%- if roles|length %}
+                        <div>
+                            <twig:Label for="{{ idPrefix }}-invite-role">Role</twig:Label>
+                            <twig:Select id="{{ idPrefix }}-invite-role" name="role" class="mt-1.5">
+                                {%- for role in roles %}
+                                    <option value="{{ role.value|default('') ~ '' }}">{{ role.label|default('') ~ '' }}</option>
+                                {%- endfor %}
+                            </twig:Select>
+                        </div>
+                    {%- endif %}
+                    <twig:Button type="submit" class="gap-1.5">
                         <twig:ux:icon name="lucide:user-plus" class="size-4" aria-hidden="true" />
                         {{ inviteLabel ~ '' }}
                     </twig:Button>
@@ -79,8 +84,8 @@
                             {%- set _rm_token = member.removeToken is defined and member.removeToken is not null ? member.removeToken ~ '' : '' -%}
                             {%- set _cannot_remove = member.cannotRemove|default(false) -%}
                             {%- set _rm_disabled = readOnly or _cannot_remove or _rm_action is null or _rm_token is empty -%}
-                            {%- set _rm_reason = (readOnly ? readOnlyReason : (_cannot_remove ? member.cannotRemoveReason|default('Keep at least one workspace owner.', true) : 'This member cannot be removed here.')) ~ '' -%}
-                            {%- set _rm_reason_id = idPrefix ~ '-member-reason-' ~ loop.index -%}
+                            {%- set _rm_reason_id = readOnly ? _readonly_id : (idPrefix ~ '-member-reason-' ~ loop.index) -%}
+                            {%- set _rm_reason = (_cannot_remove ? member.cannotRemoveReason|default('Keep at least one workspace owner.', true) : 'This member cannot be removed here.') ~ '' -%}
                             <li class="flex flex-wrap items-center justify-between gap-4 py-4 first:pt-0 last:pb-0">
                                 <div class="flex min-w-0 flex-1 items-center gap-3">
                                     <twig:Avatar class="size-10 shrink-0">
@@ -91,21 +96,21 @@
                                         <div class="flex flex-wrap items-center gap-2">
                                             <p class="truncate text-sm font-medium text-heading">{{ _m_name }}</p>
                                             {%- if member.role is defined and member.role %}
-                                                <twig:Badge :variant="_m_role_variant" size="sm">{{ member.role ~ '' }}</twig:Badge>
+                                                <twig:Badge :variant="_m_role_variant">{{ member.role ~ '' }}</twig:Badge>
                                             {%- endif %}
                                         </div>
                                         {%- if member.email is defined and member.email %}
                                             <p class="break-words text-xs text-body">{{ member.email ~ '' }}</p>
                                         {%- endif %}
-                                        {%- if _rm_disabled and (_cannot_remove or readOnly) %}
+                                        {%- if not readOnly and _cannot_remove %}
                                             <p id="{{ _rm_reason_id }}" class="mt-1 text-xs text-body">{{ _rm_reason }}</p>
                                         {%- endif %}
                                     </div>
                                 </div>
                                 <div class="shrink-0">
                                     {%- if _rm_disabled %}
-                                        <twig:Button type="button" variant="outline" size="sm" disabled aria-describedby="{{ _rm_reason_id }}" class="cursor-not-allowed opacity-60">Remove</twig:Button>
-                                        {%- if not (_cannot_remove or readOnly) %}
+                                        <twig:Button type="button" variant="outline" size="sm" disabled aria-label="Remove {{ _m_name }}" aria-describedby="{{ _rm_reason_id }}" class="cursor-not-allowed opacity-60">Remove</twig:Button>
+                                        {%- if not readOnly and not _cannot_remove %}
                                             <span id="{{ _rm_reason_id }}" class="sr-only">{{ _rm_reason }}</span>
                                         {%- endif %}
                                     {%- else %}
@@ -116,7 +121,7 @@
                                             variant="danger"
                                         >
                                             <twig:block name="trigger">
-                                                <twig:Button type="button" variant="outline" size="sm" {{ ...confirm_trigger_attrs }}>Remove</twig:Button>
+                                                <twig:Button type="button" variant="outline" size="sm" aria-label="Remove {{ _m_name }}" {{ ...confirm_trigger_attrs }}>Remove</twig:Button>
                                             </twig:block>
                                             <twig:block name="confirm">
                                                 <form action="{{ _rm_action }}" method="post">
@@ -140,14 +145,15 @@
                     <h3 class="text-sm font-semibold text-heading">Pending invitations</h3>
                     <ul class="mt-3 divide-y divide-default">
                         {%- for invite in invitations %}
+                            {%- set _invite_email = invite.email|default('') ~ '' -%}
                             {%- set _cancel_action = invite.cancelAction is defined and invite.cancelAction is not null ? invite.cancelAction|uxor_safe_url('http', null) : null -%}
                             {%- set _cancel_token = invite.cancelToken is defined and invite.cancelToken is not null ? invite.cancelToken ~ '' : '' -%}
                             <li class="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                                 <div class="min-w-0 flex-1">
                                     <div class="flex flex-wrap items-center gap-2">
-                                        <p class="break-words text-sm font-medium text-heading">{{ invite.email|default('') ~ '' }}</p>
+                                        <p class="break-words text-sm font-medium text-heading">{{ _invite_email }}</p>
                                         {%- if invite.role is defined and invite.role %}
-                                            <twig:Badge variant="gray" size="sm">{{ invite.role ~ '' }}</twig:Badge>
+                                            <twig:Badge variant="gray">{{ invite.role ~ '' }}</twig:Badge>
                                         {%- endif %}
                                     </div>
                                     {%- if invite.sentAt is defined and invite.sentAt %}
@@ -157,7 +163,7 @@
                                 {%- if not readOnly and _cancel_action is not null and _cancel_token is not empty %}
                                     <form action="{{ _cancel_action }}" method="post" class="shrink-0">
                                         <input type="hidden" name="{{ tokenName ~ '' }}" value="{{ _cancel_token }}">
-                                        <twig:Button type="submit" variant="ghost" size="sm">Cancel invite</twig:Button>
+                                        <twig:Button type="submit" variant="ghost" size="sm" aria-label="Cancel invite for {{ _invite_email }}">Cancel invite</twig:Button>
                                     </form>
                                 {%- endif %}
                             </li>

@@ -106,6 +106,14 @@ final class HostilePropsCommand
         ['DangerZone', 'action', '<twig:DangerZone id="dz-act" :action="value" token="tok" />'],
         ['NotificationCenter', 'markAllReadAction', '<twig:NotificationCenter id="nc-act" :open="true" :unreadCount="1" :markAllReadAction="value" markAllReadToken="tok" />'],
         ['UserMenu', 'logoutAction', '<twig:UserMenu id="um-act" name="Ada" :open="true" :logoutAction="value" logoutToken="tok" />'],
+        ['ApiTokens', 'createAction', '<twig:ApiTokens idPrefix="at-c" :createAction="value" createToken="tok" />'],
+        ['ApiTokens', 'tokens[].revokeAction', '<twig:ApiTokens idPrefix="at-r" :tokens="[{name: \'CI\', revokeAction: value, revokeToken: \'tok\'}]" />'],
+        ['VerifyEmail', 'resendAction', '<twig:VerifyEmail idPrefix="ve-r" :resendAction="value" resendToken="tok" />'],
+        ['VerifyEmail', 'logoutAction', '<twig:VerifyEmail idPrefix="ve-l" :logoutAction="value" logoutToken="tok" />'],
+        ['SettingsNotifications', 'action', '<twig:SettingsNotifications idPrefix="sn-a" :action="value" token="tok" :groups="[{title: \'G\', items: [{name: \'a\', label: \'A\'}]}]" />'],
+        ['TeamMembers', 'inviteAction', '<twig:TeamMembers idPrefix="tm-i" :inviteAction="value" inviteToken="tok" />'],
+        ['TeamMembers', 'members[].removeAction', '<twig:TeamMembers idPrefix="tm-r" :members="[{name: \'Ada\', email: \'a@b.c\', role: \'Admin\', removeAction: value, removeToken: \'tok\'}]" />'],
+        ['TeamMembers', 'invitations[].cancelAction', '<twig:TeamMembers idPrefix="tm-c" :invitations="[{email: \'a@b.c\', role: \'Member\', cancelAction: value, cancelToken: \'tok\'}]" />'],
     ];
 
     /** Inline event handlers, which every component drops, next to ordinary attributes, which it renders as given. */

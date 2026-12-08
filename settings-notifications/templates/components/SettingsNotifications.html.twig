@@ -1,6 +1,6 @@
 {%- props
     ## string Unique id prefix for inputs and disabled-reason descriptions.
-    idPrefix = 'settings-notifications',
+    idPrefix = 'settings-notifications-' ~ random(),
     ## string The card title rendered as an `h2`.
     title = 'Notifications',
     ## string Supporting explanation under the title.
@@ -21,11 +21,11 @@
     readOnlyReason = 'Notification preferences cannot be changed here.',
     ## string|null Optional safe feedback message shown in an `Alert` above the groups.
     feedback = null,
-    ## 'success'|'danger'|'warning'|'info' Visual style of the feedback alert.
+    ## 'brand'|'success'|'danger'|'warning' Visual style of the feedback alert.
     feedbackVariant = 'success'
 -%}
 {%- set attributes = attributes|uxor_safe_attributes -%}
-{%- set _feedback_variant = feedbackVariant in ['success', 'danger', 'warning', 'info'] ? feedbackVariant : 'success' -%}
+{%- set _feedback_variant = feedbackVariant in ['brand', 'success', 'danger', 'warning'] ? feedbackVariant : 'success' -%}
 {%- set _action = action is not null ? action|uxor_safe_url('http', null) : null -%}
 {%- set _token = token is not null ? token ~ '' : '' -%}
 {%- set _disabled = readOnly or _action is null or _token is empty -%}
@@ -43,24 +43,29 @@
                     <ul class="divide-y divide-default rounded-base border border-default">
                         {%- for item in group.items|default([]) %}
                             {%- set _item_disabled = _disabled or item.disabled|default(false) -%}
+                            {%- set _item_id = idPrefix ~ '-' ~ _group_index ~ '-' ~ loop.index -%}
+                            {%- set _item_name = item.name|default('pref_' ~ _group_index ~ '_' ~ loop.index) ~ '' -%}
+                            {%- set _has_desc = item.description is defined and item.description -%}
+                            {%- set _desc_id = _item_id ~ '-desc' -%}
                             {%- set _toggle_attrs = {
-                                id: idPrefix ~ '-' ~ _group_index ~ '-' ~ loop.index,
-                                name: item.name|default('pref_' ~ _group_index ~ '_' ~ loop.index) ~ '',
+                                id: _item_id,
+                                name: _item_name,
                                 value: item.value|default('1') ~ '',
                                 checked: item.checked|default(false) ? true : false,
                                 disabled: _item_disabled ? true : false,
-                            } -%}
+                            }|merge(_has_desc ? {'aria-describedby': _desc_id} : {}) -%}
                             <li class="flex items-start justify-between gap-4 p-4">
                                 <div class="min-w-0 flex-1">
-                                    <p class="text-sm font-medium text-heading">{{ item.label|default('') ~ '' }}</p>
-                                    {%- if item.description is defined and item.description %}
-                                        <p class="mt-0.5 text-xs text-body">{{ item.description ~ '' }}</p>
+                                    <label for="{{ _item_id }}" class="{{ ('block text-sm font-medium text-heading ' ~ (_item_disabled ? 'cursor-not-allowed opacity-75' : 'cursor-pointer'))|tailwind_classes }}">{{ item.label|default('') ~ '' }}</label>
+                                    {%- if _has_desc %}
+                                        <p id="{{ _desc_id }}" class="mt-0.5 text-xs text-body">{{ item.description ~ '' }}</p>
                                     {%- endif %}
                                 </div>
                                 <div class="shrink-0 pt-0.5">
-                                    <twig:Toggle {{ ..._toggle_attrs }}>
-                                        <span class="sr-only">{{ item.label|default('Toggle option') ~ '' }}</span>
-                                    </twig:Toggle>
+                                    {%- if not _item_disabled %}
+                                        <input type="hidden" name="{{ _item_name }}" value="0">
+                                    {%- endif %}
+                                    <twig:Toggle {{ ..._toggle_attrs }} />
                                 </div>
                             </li>
                         {%- endfor %}
@@ -85,7 +90,9 @@
                 </twig:Alert>
             {%- endif %}
 
-            {%- if _disabled %}
+            {%- if not groups|length %}
+                {{ _rows }}
+            {%- elseif _disabled %}
                 {{ _rows }}
                 <div class="mt-6 flex flex-wrap items-center gap-3">
                     <twig:Button type="button" disabled aria-describedby="{{ _reason_id }}" class="cursor-not-allowed opacity-60">{{ submitLabel ~ '' }}</twig:Button>

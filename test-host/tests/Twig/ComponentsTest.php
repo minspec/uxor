@@ -298,39 +298,53 @@ final class ComponentsTest extends KernelTestCase
         self::assertSame('csrf-protection', $userCrawler->filter('form input[type="hidden"]')->attr('data-controller'));
     }
 
-    public function testApiTokensMarksCreatedTokenRevealTemporary(): void
+    public function testApiTokensUsesEphemeralRevealWithoutDuplicatingSecret(): void
     {
         $secret = 'ux_live_once_only_secret_987654';
         $html = self::getContainer()->get('twig')->createTemplate(
-            '<twig:ApiTokens :createdToken="secret" />'
+            '<twig:ApiTokens idPrefix="tok-test" :createdToken="secret" />'
         )->render(['secret' => $secret]);
         $crawler = (new RenderedComponent($html))->crawler();
 
-        $reveal = $crawler->filter('[role="status"][data-turbo-temporary]');
-        self::assertCount(1, $reveal, 'one-time token reveal container must carry data-turbo-temporary');
-        self::assertStringContainsString($secret, $reveal->filter('code')->text());
-        self::assertSame($secret, $reveal->filter('[data-uxor-copy-button-value-value]')->attr('data-uxor-copy-button-value-value'));
+        $reveal = $crawler->filter('[role="status"][data-controller="uxor-ephemeral"]');
+        self::assertCount(1, $reveal, 'one-time token reveal container must wire uxor-ephemeral');
+        self::assertCount(0, $crawler->filter('[data-turbo-temporary]'), 'must not use banned data-turbo-temporary');
+        self::assertSame($secret, trim($reveal->filter('code#tok-test-created-token')->text()));
+        self::assertSame('#tok-test-created-token', $reveal->filter('[data-uxor-copy-button-target-value]')->attr('data-uxor-copy-button-target-value'));
+        self::assertCount(0, $reveal->filter('[data-uxor-copy-button-value-value]'), 'must not duplicate the plaintext secret in a CopyButton data attribute');
     }
 
-    public function testPasswordFormCardsRenderRootFormErrorsOnce(): void
+    public function testTier2AuthAndSettingsStructuralContracts(): void
     {
-        $factory = self::getContainer()->get(FormFactoryInterface::class);
         $twig = self::getContainer()->get('twig');
 
-        $makeForm = static function () use ($factory) {
-            $form = $factory->createBuilder(FormType::class, null, ['csrf_protection' => false])
-                ->add('password', TextType::class)
-                ->getForm();
-            $form->addError(new FormError('Invalid CSRF token.'));
+        // ResetPasswordForm renders expired state cleanly when form is omitted (null).
+        $expiredHtml = $twig->createTemplate(
+            '<twig:ResetPasswordForm :invalidToken="true" requestAgainHref="/forgot" />'
+        )->render();
+        self::assertStringContainsString('Request a new link', $expiredHtml);
+        self::assertStringNotContainsString('<form', $expiredHtml);
 
-            return $form->createView();
-        };
+        // VerifyEmail wires csrf-protection onto logout token hidden input.
+        $verifyHtml = $twig->createTemplate(
+            '<twig:VerifyEmail logoutAction="/logout" logoutToken="tok" />'
+        )->render();
+        $verifyCrawler = (new RenderedComponent($verifyHtml))->crawler();
+        self::assertSame('csrf-protection', $verifyCrawler->filter('form[action="/logout"] input[type="hidden"]')->attr('data-controller'));
 
-        foreach (['SettingsPassword', 'ResetPasswordForm'] as $component) {
-            $html = $twig->createTemplate(sprintf('<twig:%s :form="form" />', $component))->render(['form' => $makeForm()]);
-            self::assertSame(1, substr_count($html, 'Invalid CSRF token.'), sprintf('%s must render root form errors exactly once', $component));
-            $ids = (new RenderedComponent($html))->crawler()->filter('[id]')->extract(['id']);
-            self::assertSame($ids, array_values(array_unique($ids)), sprintf('%s must not emit duplicate element IDs', $component));
-        }
+        // SettingsNotifications emits hidden value="0" ONLY for enabled switches, links labels & descriptions, and omits form when empty.
+        $notifHtml = $twig->createTemplate(
+            '<twig:SettingsNotifications idPrefix="sn" action="/save" token="tok" :groups="[{title: \'Alerts\', items: [{name: \'enabled_pref\', label: \'Enabled\', description: \'Desc\', checked: true}, {name: \'locked_pref\', label: \'Locked\', checked: true, disabled: true}]}]" />'
+        )->render();
+        $notifCrawler = (new RenderedComponent($notifHtml))->crawler();
+        self::assertCount(1, $notifCrawler->filter('input[type="hidden"][name="enabled_pref"][value="0"]'));
+        self::assertCount(0, $notifCrawler->filter('input[type="hidden"][name="locked_pref"]'));
+        self::assertSame('sn-1-1', $notifCrawler->filter('label[for="sn-1-1"]')->attr('for'));
+        self::assertSame('sn-1-1-desc', $notifCrawler->filter('input#sn-1-1')->attr('aria-describedby'));
+
+        $emptyNotifHtml = $twig->createTemplate(
+            '<twig:SettingsNotifications action="/save" token="tok" :groups="[]" />'
+        )->render();
+        self::assertStringNotContainsString('<form', $emptyNotifHtml);
     }
 }

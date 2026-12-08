@@ -36,7 +36,7 @@ A grouped notification-preferences card with accessible `Toggle` switches, CSRF-
 
 ## Usage
 
-Drops into `layouts/settings.html.twig` alongside [`settings-profile`](../settings-profile/README.md) and [`settings-password`](../settings-password/README.md). Checked switches submit their `name` and `value` (default `'1'`) in a native POST form with your CSRF `token`.
+Drops into `layouts/settings.html.twig` alongside [`settings-profile`](../settings-profile/README.md) and [`settings-password`](../settings-password/README.md). Each enabled switch renders a hidden `value="0"` fallback ahead of its checkbox (disabled switches emit neither), so your controller can distinguish an unchecked enabled toggle (`'0'`) from a locked disabled preference (omitted from the POST payload). Pass `feedback` as a controller variable rather than reading `app.flashes` (since `layouts/base.html.twig` already drains `app.flashes` into toasts).
 
 ```twig
 {% extends 'layouts/settings.html.twig' %}
@@ -47,13 +47,13 @@ Drops into `layouts/settings.html.twig` alongside [`settings-profile`](../settin
     <twig:SettingsNotifications
         :action="path('app_settings_notifications')"
         :token="csrf_token('settings-notifications')"
-        :feedback="app.flashes('success')|first"
+        :feedback="feedback"
         :groups="notificationGroups"
     />
 {% endblock %}
 ```
 
-`action` accepts relative or `http(s)` URLs only. Omitting `action` or `token`, or passing `readOnly="true"`, disables all toggles and the save button with `readOnlyReason` linked via `aria-describedby`.
+`action` accepts relative or `http(s)` URLs only. Omitting `action` or `token`, or passing `:readOnly="true"`, disables all toggles and the save button with `readOnlyReason` linked via `aria-describedby`. When `groups` is empty, no form or submit button renders.
 
 ## API Reference
 

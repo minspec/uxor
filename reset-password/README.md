@@ -38,12 +38,11 @@ Pairs with [`forgot-password`](../forgot-password/README.md) inside `layouts/aut
 
 ### Expired reset link
 
-Set `invalidToken="true"` with `requestAgainHref` when the token cannot be validated or has expired.
+Set `:invalidToken="true"` with `requestAgainHref` when the token cannot be validated or has expired (`form` may be omitted).
 
 ```twig {"preview":true}
 <div class="w-full max-w-md">
     <twig:ResetPasswordForm
-        :form="form"
         :invalidToken="true"
         requestAgainHref="#"
         loginHref="#"

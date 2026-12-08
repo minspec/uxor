@@ -26,7 +26,7 @@ An API token management settings card with token generation, a one-time secret r
 
 Drops into `layouts/settings.html.twig`. Store only a secure hash and short display prefix of each token in your database. Immediately after generating a token, place the plaintext secret in a dedicated single-use session attribute (not Symfony's generic flash bag), pop it in the controller before rendering, and pass it as a dedicated `createdToken` variable. `layouts/base.html.twig` renders its `toasts` block before `body` and drains `app.flashes`, so putting a token into generic flashes would display it in a toast and leave `createdToken` empty.
 
-`ApiTokens` marks the reveal box `data-turbo-temporary` so Turbo Drive removes both the visible token and `CopyButton`'s data attribute before caching a page snapshot. When rendering a newly created token, also send `Cache-Control: no-store`.
+`ApiTokens` wires `data-controller="uxor-ephemeral"` (from the `turbo` recipe) onto the one-time reveal box and points `CopyButton` at the `<code>` element via `:target` so the secret is never duplicated into a data attribute. On normal Turbo Drive visits, `uxor-ephemeral` removes the box before caching; on promoted Turbo Frame visits (`data-turbo-action="advance"`), it leaves the live box on screen while removing it when Back restores the cached snapshot. When rendering a newly created token, also send HTTP `Cache-Control: no-store` and `<meta name="turbo-cache-control" content="no-cache">` in the page `<head>`.
 
 ```php
 // src/Controller/ApiTokensController.php
@@ -52,6 +52,12 @@ public function index(Request $request): Response
 {# templates/settings/api_tokens.html.twig #}
 {% extends 'layouts/settings.html.twig' %}
 
+{% block head %}
+    {{ parent() }}
+    {% if createdToken %}
+        <meta name="turbo-cache-control" content="no-cache">
+    {% endif %}
+{% endblock %}
 {% block title %}API tokens{% endblock %}
 {% block page_title %}Settings{% endblock %}
 {% block settings_content %}
