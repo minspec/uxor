@@ -23,6 +23,7 @@
 /assets/styles/uxor-autocomplete.css
 /assets/styles/uxor-dropzone.css
 /assets/styles/uxor-editor.css
+/assets/lib/uxor-dialog.js
 /assets/lib/uxor-floating.js
 /assets/lib/uxor-navigation.js
 /assets/lib/uxor-turbo.js
