@@ -24,6 +24,23 @@ final class PreviewForms
         'settings-profile' => ProfileType::class,
     ];
 
+    /**
+     * Maps each form-block recipe name to its Twig component name, Symfony FormType class, whether it delegates
+     * root error rendering to `form_widget(form)` (`LoginForm` renders individual `form_row()`s and uses `error`),
+     * and any required extra props.
+     *
+     * @return array<string, array{component: string, formType: class-string, rootErrors: bool, props?: string}>
+     */
+    public static function formBlocks(): array
+    {
+        return [
+            'login' => ['component' => 'LoginForm', 'formType' => LoginType::class, 'rootErrors' => false],
+            'signup' => ['component' => 'SignupForm', 'formType' => RegistrationType::class, 'rootErrors' => true],
+            'forgot-password' => ['component' => 'ForgotPasswordForm', 'formType' => ForgotPasswordType::class, 'rootErrors' => true],
+            'settings-profile' => ['component' => 'SettingsProfile', 'formType' => ProfileType::class, 'rootErrors' => true, 'props' => 'name="Bonnie Green" email="bonnie@example.com"'],
+        ];
+    }
+
     public function __construct(
         private readonly FormFactoryInterface $formFactory,
         private readonly OrdersTable $orders,

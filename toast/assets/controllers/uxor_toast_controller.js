@@ -81,7 +81,12 @@ export default class extends Controller {
             return;
         }
         this.element.setAttribute('data-toast-closing', '');
-        const duration = (Number.parseFloat(getComputedStyle(this.element).transitionDuration) || 0.15) * 1000;
+        const parsed = Number.parseFloat(getComputedStyle(this.element).transitionDuration);
+        const duration = (Number.isFinite(parsed) ? parsed : 0.15) * 1000;
+        if (duration <= 0) {
+            this.element.remove();
+            return;
+        }
         this.removeTimer = setTimeout(() => this.element.remove(), duration);
     }
 

@@ -11,7 +11,7 @@
     aria-labelledby="{{ _modal_title_id }}"
     class="{{ ('relative bg-neutral-primary-soft text-body border border-default rounded-base shadow-sm p-4 md:p-6 m-auto z-50 transition-[opacity,scale] duration-[var(--uxor-motion-duration-normal,150ms)] ease-[var(--uxor-motion-ease-out,ease-out)] motion-reduce:transition-none data-modal-enter:opacity-0 data-modal-enter:scale-[0.97] data-closing:opacity-0 data-closing:scale-[0.97] backdrop:transition-colors backdrop:duration-[var(--uxor-motion-duration-normal,150ms)] backdrop:ease-[var(--uxor-motion-ease-out,ease-out)] motion-reduce:backdrop:transition-none open:backdrop:bg-dark-backdrop/70 starting:open:backdrop:bg-transparent data-closing:backdrop:bg-transparent ' ~ attributes.render('class'))|tailwind_merge }}"
     data-uxor-modal-target="modal"
-    data-action="keydown.esc->uxor-modal#close:prevent {{ backdrop is not same as('static') ? 'click->uxor-modal#closeOnClickOutside' }}"
+    data-action="keydown.esc->uxor-modal#handleEscape {{ backdrop is not same as('static') ? 'click->uxor-modal#closeOnClickOutside' }}"
     {{ attributes.without('class') }}
 >
     {##- The modal content, typically includes `Modal:Header` and optionally `Modal:Footer`. -#}

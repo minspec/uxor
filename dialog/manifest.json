@@ -4,5 +4,10 @@
     "name": "Dialog",
     "copy-files": {
         "assets/": "assets/"
+    },
+    "dependencies": {
+        "recipe": [
+            "turbo"
+        ]
     }
 }

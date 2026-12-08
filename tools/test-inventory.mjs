@@ -54,19 +54,67 @@ for (const recipe of recipes) {
     }
 }
 
-// 2. Every test it names exists
+// 2. Every test it names exists, every G<n> gap names the recipe it covers, and Turbo/dialog controllers cannot use all `·`
+const gapRows = new Map(
+    table(section(inventory, 'docs/TEST-INVENTORY.md', 'Known gaps')).map(([id, ...rest]) => [id, rest.join(' ')]),
+);
 const spec = (name, where) => {
     if (!existsSync(join(root, 'tests/e2e', `${name}.spec.ts`))) {
         errors.push(`docs/TEST-INVENTORY.md: ${where} names ${name}, and tests/e2e/${name}.spec.ts does not exist`);
     }
 };
+const escapeWord = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 for (const [first, ...cells] of matrix) {
+    const rowRecipes = first.split(',').map((name) => name.trim()).filter(Boolean);
     for (const cell of cells) {
         for (const name of cell.replace(/\([^)]*\)/g, '').split(',').map((part) => part.trim())) {
-            if (!['', '·', 'css'].includes(name) && !/^(G\d+|T\d)$/.test(name)) {
+            if (/^G\d+$/.test(name)) {
+                const gapText = gapRows.get(name);
+                if (undefined === gapText) {
+                    errors.push(`docs/TEST-INVENTORY.md: the matrix row ${first} cites ${name}, which has no row in "## Known gaps"`);
+                } else {
+                    for (const recipe of rowRecipes) {
+                        if (!new RegExp(`(?<![\\w-])${escapeWord(recipe)}(?![\\w-])`).test(gapText)) {
+                            errors.push(
+                                `docs/TEST-INVENTORY.md: the matrix row ${first} cites ${name}, but "## Known gaps" (${name}) does not name ${recipe}`,
+                            );
+                        }
+                    }
+                }
+            } else if (!['', '·', 'css'].includes(name) && !/^T\d$/.test(name)) {
                 spec(name, `the matrix row ${first}`);
             }
         }
+    }
+    // Any controller touching Turbo caching or native <dialog> cannot claim `·` on Back / Frame, advance / Permanent simultaneously.
+    for (const recipe of rowRecipes) {
+        const ctrlDir = join(root, recipe, 'assets', 'controllers');
+        if (!existsSync(ctrlDir)) {
+            continue;
+        }
+        const sources = readdirSync(ctrlDir)
+            .filter((f) => f.endsWith('_controller.js'))
+            .map((f) => readFileSync(join(ctrlDir, f), 'utf8'))
+            .join('\n');
+        const usesTurboOrDialog = /turbo:before-cache|uxor-turbo\.js|uxor-dialog\.js|showModal\s*\(/.test(sources);
+        if (usesTurboOrDialog) {
+            const backCell = cells[0] ?? '·';
+            const frameAdvanceCell = cells[6] ?? '·';
+            const permanentCell = cells[7] ?? '·';
+            if (backCell === '·' && frameAdvanceCell === '·' && permanentCell === '·') {
+                errors.push(
+                    `docs/TEST-INVENTORY.md: ${recipe} uses Turbo cache or <dialog> lifecycle and cannot mark Back, Frame advance, and Permanent all as "·"`,
+                );
+            }
+        }
+    }
+}
+// Every recipe shipping `<recipe>/tests/*.spec.ts` must be cited via `recipe:<recipe>`
+const citedRecipeSpecs = new Set([...inventory.matchAll(/\brecipe:([a-z0-9-]+)/g)].map(([, name]) => name));
+for (const recipe of recipes) {
+    const testsDir = join(root, recipe, 'tests');
+    if (existsSync(testsDir) && readdirSync(testsDir).some((file) => file.endsWith('.spec.ts')) && !citedRecipeSpecs.has(recipe)) {
+        errors.push(`docs/TEST-INVENTORY.md: ${recipe}/tests/*.spec.ts exists but recipe:${recipe} is cited nowhere`);
     }
 }
 for (const [, name] of inventory.matchAll(/(?<![\w.-])(lab\.[a-z0-9]+(?:-[a-z0-9]+)*)/g)) {

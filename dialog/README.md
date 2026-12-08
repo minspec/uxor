@@ -51,8 +51,10 @@ export default class extends Controller {
 
 It exports:
 
+- `DialogController`: base Stimulus controller unifying enter/exit transitions, outside-rect `pointerdown`+`click` backdrop hit-testing (ignoring interior padding clicks and drag-out selections), native `cancel`/`close` synchronization, `data-turbo-permanent` reconnect state, optional Live-morph demotion recovery (`reopenIfMoved`), `turbo:before-cache` cleanup, and plural trigger `aria-expanded` synchronization.
+- `isOutsideDialog(dialog, event)`: whether a pointer/mouse event falls strictly outside a modal `<dialog>` border box.
 - `DIALOG_CLOSING_ATTR`: `'data-closing'`, the attribute toggled while an exit transition runs.
-- `openDialogWithTransition(dialog, enterAttr, options)`: opens a closed `<dialog>` (`modal: true` by default) and resolves its entrance style before removing `enterAttr` so transitions run consistently across Chromium, Firefox, and WebKit.
+- `openDialogWithTransition(dialog, enterAttr, options)`: opens a `<dialog>` (`modal: true` by default, closing first if demoted to the opposite modality) and resolves its entrance style before removing `enterAttr` so transitions run consistently across Chromium, Firefox, and WebKit.
 - `clearDialogTransition(dialog, enterAttr)`: removes `data-closing` and `enterAttr`.
 - `startDialogExit(dialog, properties)`: sets `data-closing` and returns only the panel (`properties`) and `::backdrop` (`background-color`) Web Animations to wait for, returning an empty list under `prefers-reduced-motion: reduce`.
 - `closeDialogWithTransition(dialog, properties, onFinish, isCurrent)`: calls `onFinish()` synchronously when no exit animations run, or once all matching exit animations settle if `isCurrent(token)` still holds.

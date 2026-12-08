@@ -1,4 +1,4 @@
-import { isPromotedFrameCache } from './uxor-turbo.js';
+import { isPermanent, isPromotedFrameCache } from './uxor-turbo.js';
 
 const ANNOUNCER_ATTR = 'data-uxor-pending-announcer';
 const PENDING_ATTR = 'data-uxor-pending';
@@ -35,9 +35,13 @@ function bindBeforeCache() {
             return;
         }
         for (const element of [...active.keys()]) {
-            setPendingStatus(element, false);
+            if (!isPermanent(element)) {
+                setPendingStatus(element, false);
+            }
         }
-        document.querySelector(`[${ANNOUNCER_ATTR}]`)?.remove();
+        if (0 === active.size) {
+            document.querySelector(`[${ANNOUNCER_ATTR}]`)?.remove();
+        }
     });
 }
 

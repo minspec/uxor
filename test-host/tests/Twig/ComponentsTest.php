@@ -227,4 +227,30 @@ final class ComponentsTest extends KernelTestCase
             $crawler->filter('[data-controller="uxor-change-cue"]')->extract(['data-uxor-change-cue-revision-value']),
         );
     }
+
+    public function testEveryFormBlockRendersRootAndFieldErrorsOnceWithUniqueIds(): void
+    {
+        $factory = self::getContainer()->get(\Symfony\Component\Form\FormFactoryInterface::class);
+        $twig = self::getContainer()->get('twig');
+
+        foreach (\App\Kit\PreviewForms::formBlocks() as $recipe => $spec) {
+            $form = $factory->create($spec['formType'], null, ['csrf_protection' => false]);
+            $form->addError(new \Symfony\Component\Form\FormError('Root CSRF failure.'));
+            foreach ($form->all() as $child) {
+                $child->addError(new \Symfony\Component\Form\FormError('Field invalid.'));
+                break;
+            }
+
+            $extraProps = isset($spec['props']) ? ' '.$spec['props'] : '';
+            $html = $twig->createTemplate(sprintf('<twig:%s :form="form"%s />', $spec['component'], $extraProps))
+                ->render(['form' => $form->createView()]);
+            if ($spec['rootErrors']) {
+                self::assertSame(1, substr_count($html, 'Root CSRF failure.'), sprintf('%s (%s) must render root form errors exactly once', $spec['component'], $recipe));
+            }
+            self::assertSame(1, substr_count($html, 'Field invalid.'), sprintf('%s (%s) must render child field errors exactly once', $spec['component'], $recipe));
+
+            $ids = (new RenderedComponent($html))->crawler()->filter('[id]')->extract(['id']);
+            self::assertSame($ids, array_values(array_unique($ids)), sprintf('%s (%s) must not emit duplicate element IDs with form errors', $spec['component'], $recipe));
+        }
+    }
 }

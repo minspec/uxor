@@ -40,6 +40,6 @@ Validates a URL prop the way browsers parse schemes (stripping ASCII tabs and ne
 
 - `'link'` (default): allows relative URLs plus `http:`, `https:`, `mailto:`, and `tel:`; falls back to `'#'`.
 - `'http'`: allows relative URLs plus `http:` and `https:`; pass a second argument (such as `null` or `'#'`) to choose the fallback.
-- A `null` input returns `null`.
+- A `null` input returns `null`; an empty or whitespace-only string returns the fallback (`'#'` by default, or `null` when passed `null`).
 
 Props and attribute names remain trusted input from application code; these filters provide defense-in-depth for forwarded attributes and link/image props.

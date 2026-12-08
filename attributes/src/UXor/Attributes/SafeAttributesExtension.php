@@ -99,7 +99,11 @@ final class SafeAttributesExtension extends AbstractExtension
         };
 
         $raw = \is_scalar($value) || $value instanceof \Stringable ? (string) $value : '';
-        $normalized = ltrim(str_replace(["\t", "\n", "\r"], '', $raw), "\x00..\x20");
+        $normalized = trim(str_replace(["\t", "\n", "\r"], '', $raw), "\x00..\x20");
+
+        if ('' === $normalized) {
+            return $fallback;
+        }
 
         return 1 === preg_match($pattern, $normalized) ? $raw : $fallback;
     }

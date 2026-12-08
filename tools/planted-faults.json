@@ -161,13 +161,13 @@
         "edits": [
             {
                 "path": "modal/assets/controllers/uxor_modal_controller.js",
-                "search": "openDialogWithTransition(this.modalTarget, ENTER, { animate });",
-                "replace": "openDialogWithTransition(this.modalTarget, ENTER, { animate, modal: false });"
+                "search": "reopenIfMoved: true,",
+                "replace": "reopenIfMoved: true, modal: () => false,"
             }
         ],
         "confirm": {
             "asset": "/assets/controllers/uxor_modal_controller.js",
-            "contains": "modal: false"
+            "contains": "modal: () => false"
         }
     },
     "drawer-not-modal": {
@@ -175,13 +175,13 @@
         "edits": [
             {
                 "path": "drawer/assets/controllers/uxor_drawer_controller.js",
-                "search": "modal: this.modalValue,",
-                "replace": "modal: false,"
+                "search": "modal: () => this.modalValue,",
+                "replace": "modal: () => false,"
             }
         ],
         "confirm": {
             "asset": "/assets/controllers/uxor_drawer_controller.js",
-            "contains": "modal: false,"
+            "contains": "modal: () => false,"
         }
     },
     "theme-after-first-paint": {

@@ -22,7 +22,7 @@ Use the toggle component to switch between a binary state of true or false using
 </twig:Toggle>
 ```
 
-The knob slides (`translate`); under `prefers-reduced-motion` it moves at once.
+The knob slides (`translate`); under `prefers-reduced-motion` it moves at once. When `content` is empty (for example when an external `<label for="…">` labels the switch), the trailing label span and its `ms-3` margin are omitted.
 
 ## Examples
 

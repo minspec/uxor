@@ -106,3 +106,20 @@ keeping its text and semantic color readable from the first frame. For a Turbo S
 badge, also pass `data-uxor-change-cue-highlight-value="true"` alongside `key` and `revision` so the newly inserted
 element shows the cue once and ignores duplicate stream deliveries. Without both `key` and `revision`, `highlight`
 stays quiet.
+
+### Ephemeral one-time elements (`uxor-ephemeral`)
+
+The recipe also ships `assets/controllers/uxor_ephemeral_controller.js` as a promoted-frame-safe replacement for
+`data-turbo-temporary` (which Turbo 8 removes from the live page during a promoted frame visit while caching the
+earlier clone intact):
+
+```twig
+<div data-controller="uxor-ephemeral" role="status">
+    Copy your one-time secret now.
+</div>
+```
+
+On normal Turbo Drive visits (`!isKeptOnCache`), `uxor-ephemeral` removes the element on `turbo:before-cache` before
+Turbo clones the page. On promoted Turbo Frame visits (`data-turbo-action="advance"`), it leaves the live element on
+screen and removes the cached copy as soon as Back restores it. For responses containing secrets, pair it with
+`<meta name="turbo-cache-control" content="no-cache">` and `Cache-Control: no-store`.

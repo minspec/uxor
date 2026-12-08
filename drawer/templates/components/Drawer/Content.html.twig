@@ -18,7 +18,7 @@
     id="{{ _drawer_id }}"
     aria-labelledby="{{ _drawer_title_id }}"
     data-uxor-drawer-target="dialog"
-    data-action="keydown.esc->uxor-drawer#close:prevent click->uxor-drawer#closeOnClickOutside close->uxor-drawer#closed"
+    data-action="keydown.esc->uxor-drawer#handleEscape click->uxor-drawer#closeOnClickOutside"
     class="{{ (style.apply({placement: _drawer_placement}) ~ ' ' ~ attributes.render('class'))|tailwind_merge }}"
     {{ attributes.without('class') }}
 >

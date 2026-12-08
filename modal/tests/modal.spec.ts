@@ -142,6 +142,31 @@ describeRecipe('uxor/modal', () => {
         await expect(page.getByRole('dialog')).toBeVisible();
     });
 
+    test('does not close on interior padding click or drag-out selection, and syncs native dialog.close()', async ({ page, gotoExample }) => {
+        await gotoExample('uxor/modal/default');
+        const trigger = page.getByRole('button', { name: 'Open Modal' });
+        const dialog = page.getByRole('dialog');
+        await trigger.click();
+        await expect(dialog).toBeVisible();
+
+        const box = (await dialog.boundingBox())!;
+        // Click inside the dialog's own padding (event.target === dialog, inside its border box).
+        await page.mouse.click(box.x + 4, box.y + 4);
+        await expect(dialog).toBeVisible();
+
+        // Start a pointer gesture inside the dialog and release on the backdrop outside it.
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(5, 5);
+        await page.mouse.up();
+        await expect(dialog).toBeVisible();
+
+        // Native dialog.close() (e.g., <form method="dialog">) still syncs trigger aria-expanded.
+        await dialog.evaluate((el: HTMLDialogElement) => el.close());
+        await expect(dialog).toBeHidden();
+        await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    });
+
     test('does not close on a click on the backdrop with a static backdrop', async ({ page, gotoExample }) => {
         await gotoExample('uxor/modal/static-modal');
         await page.getByRole('button', { name: 'Open Modal' }).click();

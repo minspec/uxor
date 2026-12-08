@@ -21,6 +21,10 @@ final class SafeAttributesExtensionTest extends TestCase
     public static function safeUrlCases(): iterable
     {
         yield 'null returns null' => [null, 'link', '#', null];
+        yield 'empty string returns fallback in http' => ['', 'http', null, null];
+        yield 'whitespace string returns fallback in http' => ["  \t\n ", 'http', null, null];
+        yield 'empty string returns fallback in link' => ['', 'link', '#', '#'];
+        yield 'whitespace string returns null fallback in link' => ['   ', 'link', null, null];
         yield 'relative path allowed in link' => ['/dashboard?tab=1', 'link', '#', '/dashboard?tab=1'];
         yield 'relative path allowed in http' => ['../docs/guide', 'http', null, '../docs/guide'];
         yield 'fragment allowed' => ['#section', 'link', '#', '#section'];
