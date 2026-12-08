@@ -37,7 +37,7 @@ export default class extends Controller {
         const demoted = this.modalTarget.open && !this.modalTarget.matches(':modal');
         const moved = demoted && true === this.modalTarget[SHOWN_AS_MODAL];
         if (null === this.#wasOpen && demoted) {
-            this.close();
+            this.#closeNow();
         }
         if (this.#wasOpen ?? (this.openValue || moved)) {
             this.#show(false);

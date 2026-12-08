@@ -444,6 +444,41 @@ test('a modal whose backdrop runs an endless animation of its own still closes',
     await expect(trigger).toHaveAttribute('aria-expanded', 'false');
 });
 
+test('a demoted modal reconnecting with motion enabled closes synchronously and reopens in the top layer', async ({ page }) => {
+    await open(page, 'modal/default', 'no-preference');
+    const trigger = page.getByRole('button', { name: 'Open Modal' });
+    const dialog = page.locator('dialog').first();
+
+    await trigger.click();
+    await expect(dialog).toBeVisible();
+    await expect.poll(() => dialog.evaluate((element: HTMLDialogElement) => element.matches(':modal'))).toBe(true);
+    // Let the entrance transition settle so an animated close starts a real panel exit transition.
+    await expect.poll(() => dialog.evaluate((element: HTMLDialogElement) => element.getAnimations().length)).toBe(0);
+
+    // Reparent the open dialog into a fresh modal wrapper without moveBefore (as a Live morph does in WebKit),
+    // and let layout settle before the new controller connects so `data-closing` triggers real panel transitions.
+    await dialog.evaluate(async (element: HTMLDialogElement) => {
+        const wrapper = element.closest('[data-controller="uxor-modal"]')!;
+        const replacement = wrapper.cloneNode(false) as HTMLElement;
+        replacement.removeAttribute('data-controller');
+        const triggerClone = wrapper.querySelector('[data-uxor-modal-target="trigger"]')!.cloneNode(true) as HTMLElement;
+        triggerClone.setAttribute('aria-expanded', 'false');
+        replacement.append(triggerClone, element);
+        wrapper.replaceWith(replacement);
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        replacement.setAttribute('data-controller', 'uxor-modal');
+    });
+
+    await expect.poll(() =>
+        dialog.evaluate((element: HTMLDialogElement) => ({
+            open: element.open,
+            modal: element.matches(':modal'),
+            closing: element.hasAttribute('data-closing'),
+            expanded: element.closest('[data-controller="uxor-modal"]')?.querySelector('[data-uxor-modal-target="trigger"]')?.getAttribute('aria-expanded'),
+        })),
+    ).toEqual({ open: true, modal: true, closing: false, expanded: 'true' });
+});
+
 test('under reduced motion an alert hides at once, without waiting for a fade', async ({ page }) => {
     await open(page, 'alert/dismissing', 'reduce');
     const hidden = await page.getByRole('alert').filter({ hasText: 'A simple info alert' }).evaluate((alert) => {
