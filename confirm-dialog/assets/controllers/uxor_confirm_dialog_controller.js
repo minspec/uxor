@@ -1,8 +1,13 @@
 import { Controller } from '@hotwired/stimulus';
+import {
+    DIALOG_CLOSING_ATTR,
+    clearDialogTransition,
+    closeDialogWithTransition,
+    openDialogWithTransition,
+} from '../lib/uxor-dialog.js';
 import { isKeptOnCache } from '../lib/uxor-turbo.js';
 
 const ENTER = 'data-confirm-enter';
-const CLOSING = 'data-closing';
 
 /**
  * A native `<dialog>` confirmation prompt with reduced-motion-safe entrance/exit transitions, optional
@@ -37,7 +42,7 @@ export default class extends Controller {
         if (this.hasDescriptionTarget) {
             this.#defaultDescription = this.descriptionTarget.textContent ?? '';
         }
-        if (this.dialogTarget.hasAttribute(CLOSING) || this.dialogTarget.open) {
+        if (this.dialogTarget.hasAttribute(DIALOG_CLOSING_ATTR) || this.dialogTarget.open) {
             this.#closeNow(false);
         }
         if (this.openValue) {
@@ -97,14 +102,7 @@ export default class extends Controller {
 
     #show(animate) {
         this.#cancelClose();
-        if (!this.dialogTarget.open) {
-            this.dialogTarget.toggleAttribute(ENTER, animate);
-            this.dialogTarget.showModal();
-            if (animate) {
-                getComputedStyle(this.dialogTarget).opacity;
-                this.dialogTarget.removeAttribute(ENTER);
-            }
-        }
+        openDialogWithTransition(this.dialogTarget, ENTER, { animate });
         if (this.hasTriggerTarget) {
             this.triggerTarget.setAttribute('aria-expanded', 'true');
         }
@@ -114,34 +112,17 @@ export default class extends Controller {
         if (null !== this.#closing) {
             return;
         }
-        const fades = this.dialogTarget.open ? this.#fadeOut() : [];
-        if (0 === fades.length) {
-            this.#closeNow(false);
-            return;
-        }
-        const closing = Promise.allSettled(fades.map((fade) => fade.finished)).then(() => {
-            if (this.#closing === closing) {
-                this.#closeNow(false);
-            }
-        });
-        this.#closing = closing;
-    }
-
-    #fadeOut() {
-        this.dialogTarget.setAttribute(CLOSING, '');
-        return this.dialogTarget.getAnimations({ subtree: true }).filter((animation) => {
-            const pseudo = animation.effect?.pseudoElement;
-            if ('::backdrop' === pseudo) {
-                return 'background-color' === animation.transitionProperty;
-            }
-            return animation.effect?.target === this.dialogTarget && !pseudo && ['opacity', 'scale'].includes(animation.transitionProperty);
-        });
+        this.#closing = closeDialogWithTransition(
+            this.dialogTarget,
+            ['opacity', 'scale'],
+            () => this.#closeNow(false),
+            (token) => this.#closing === token,
+        );
     }
 
     #cancelClose() {
         this.#closing = null;
-        this.dialogTarget.removeAttribute(CLOSING);
-        this.dialogTarget.removeAttribute(ENTER);
+        clearDialogTransition(this.dialogTarget, ENTER);
     }
 
     #closeNow(restoreDefaultDescription = true) {

@@ -66,6 +66,8 @@ Mount one `<twig:ConfirmDialog id="app-confirm" :turbo="true" />` in your base l
 </twig:ConfirmDialog>
 ```
 
+Dialog entrance and exit transitions use the shared `dialog` recipe (`assets/lib/uxor-dialog.js`), installed automatically with `confirm-dialog`.
+
 ## API Reference
 
 ::: api-reference

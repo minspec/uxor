@@ -10,7 +10,7 @@ The native `<dialog>` entrance and exit transitions shared by UXor's modal and d
 
 ## Usage
 
-Installed automatically with the recipes that animate native `<dialog>` overlays (`modal`, `drawer`, and any interactive dialogs built on the same pattern). Install it yourself only for a Stimulus controller of your own. The recipe copies `assets/lib/uxor-dialog.js`, a dependency-free ES module imported by relative path:
+Installed automatically with the recipes that animate native `<dialog>` overlays (`modal`, `drawer`, `command-palette`, and `confirm-dialog`). Install it yourself only for a Stimulus controller of your own. The recipe copies `assets/lib/uxor-dialog.js`, a dependency-free ES module imported by relative path:
 
 ```js
 import { Controller } from '@hotwired/stimulus';
