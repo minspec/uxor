@@ -90,6 +90,9 @@ final class HostilePropsCommand
         ['NotificationCenter', 'items[].href', '<twig:NotificationCenter id="nc-item-url" :open="true" :items="[{title: \'Alert\', href: value}]" />', 'Alert', null],
         ['UserMenu', 'items[].href', '<twig:UserMenu id="um-item-url" name="Ada" :open="true" :items="[{label: \'Profile\', href: value}]" />', 'Profile', null],
         ['ResourceIndex', 'breadcrumbs[].href', '<twig:ResourceIndex title="Projects" :breadcrumbs="[{label: \'Home\', href: value}]" />', 'Home', null],
+        ['ResetPasswordForm', 'loginHref', '<twig:ResetPasswordForm :form="form" :loginHref="value" />', 'Back to sign in', 'reset-password'],
+        ['ResetPasswordForm', 'requestAgainHref', '<twig:ResetPasswordForm :form="form" :invalidToken="true" :requestAgainHref="value" />', 'Request a new link', 'reset-password'],
+        ['VerifyEmail', 'changeEmailHref', '<twig:VerifyEmail :changeEmailHref="value" />', 'Use a different email', null],
     ];
 
     /**
@@ -158,6 +161,7 @@ final class HostilePropsCommand
         'Accordion:Content' => ['<twig:Accordion idPrefix="a"><twig:Accordion:Item value="x" :open="true"><twig:Accordion:Trigger>T</twig:Accordion:Trigger><twig:Accordion:Content %2$s>Text</twig:Accordion:Content></twig:Accordion:Item></twig:Accordion>', null],
         'Accordion:Item' => ['<twig:Accordion idPrefix="a"><twig:Accordion:Item value="x" %2$s><twig:Accordion:Trigger>T</twig:Accordion:Trigger><twig:Accordion:Content>Text</twig:Accordion:Content></twig:Accordion:Item></twig:Accordion>', null],
         'Accordion:Trigger' => ['<twig:Accordion idPrefix="a"><twig:Accordion:Item value="x"><twig:Accordion:Trigger %2$s>T</twig:Accordion:Trigger><twig:Accordion:Content>Text</twig:Accordion:Content></twig:Accordion:Item></twig:Accordion>', null],
+        'ApiTokens' => ['<twig:ApiTokens idPrefix="at" %2$s />', null],
         'Chart' => ['<twig:Chart title="Visits" :labels="[\'Mon\']" :datasets="[{label: \'Visits\', data: [1]}]" %2$s />', null],
         'CommandPalette' => ['<twig:CommandPalette id="cp" %2$s><twig:CommandPalette:Group heading="G"><twig:CommandPalette:Item href="/x">Text</twig:CommandPalette:Item></twig:CommandPalette:Group></twig:CommandPalette>', null],
         'CommandPalette:Group' => ['<twig:CommandPalette id="cp"><twig:CommandPalette:Group heading="G" %2$s><twig:CommandPalette:Item href="/x">Text</twig:CommandPalette:Item></twig:CommandPalette:Group></twig:CommandPalette>', null],
@@ -188,10 +192,13 @@ final class HostilePropsCommand
         'NotificationCenter' => ['<twig:NotificationCenter id="nc" %2$s />', null],
         'OAuthProviderButton' => ['<twig:OAuthProviderButton provider="github" href="/oauth/github/start" %2$s />', null],
         'PageHeader' => ['<twig:PageHeader title="Title" %2$s />', null],
+        'ResetPasswordForm' => ['<twig:ResetPasswordForm :form="form" %2$s />', 'reset-password'],
         'ResourceDetail' => ['<twig:ResourceDetail title="Order #1" %2$s />', null],
         'ResourceIndex' => ['<twig:ResourceIndex title="Projects" %2$s />', null],
         'SectionNav:Item' => ['<ul><twig:SectionNav:Item href="/x" %2$s>Text</twig:SectionNav:Item></ul>', null],
         'SegmentedControl:Item' => ['<twig:SegmentedControl value="a"><twig:SegmentedControl:Item value="a" %2$s>A</twig:SegmentedControl:Item></twig:SegmentedControl>', null],
+        'SettingsNotifications' => ['<twig:SettingsNotifications idPrefix="sn" %2$s />', null],
+        'SettingsPassword' => ['<twig:SettingsPassword :form="form" %2$s />', 'settings-password'],
         'SettingsProfile' => ['<twig:SettingsProfile :form="form" name="Bonnie Green" email="bonnie@example.com" %2$s />', 'settings-profile'],
         'SideNav:Branch' => ['<ul role="tree" aria-label="Tree"><twig:SideNav:Branch label="More" %2$s><twig:SideNav:Item href="/x">Text</twig:SideNav:Item></twig:SideNav:Branch></ul>', null],
         'SideNav:Item' => ['<ul role="tree" aria-label="Tree"><twig:SideNav:Item href="/x" %2$s>Text</twig:SideNav:Item></ul>', null],
@@ -209,8 +216,10 @@ final class HostilePropsCommand
         'Table:Row' => ['<table><tbody><twig:Table:Row %2$s><td>Text</td></twig:Table:Row></tbody></table>', null],
         'Tabs:Content' => ['<twig:Tabs defaultValue="a"><twig:Tabs:List><twig:Tabs:Trigger value="a">A</twig:Tabs:Trigger></twig:Tabs:List><twig:Tabs:Content value="a" %2$s>Text</twig:Tabs:Content></twig:Tabs>', null],
         'Tabs:Trigger' => ['<twig:Tabs defaultValue="a"><twig:Tabs:List><twig:Tabs:Trigger value="a" %2$s>A</twig:Tabs:Trigger></twig:Tabs:List><twig:Tabs:Content value="a">Text</twig:Tabs:Content></twig:Tabs>', null],
+        'TeamMembers' => ['<twig:TeamMembers idPrefix="tm" %2$s />', null],
         'Tooltip' => ['<twig:Tooltip content="Hint" id="t" %2$s><button type="button">Text</button></twig:Tooltip>', null],
         'UserMenu' => ['<twig:UserMenu id="um" name="Bonnie Green" %2$s />', null],
+        'VerifyEmail' => ['<twig:VerifyEmail idPrefix="ve" %2$s />', null],
     ];
 
     /** Each guarded image prop => its markup (`value`: the URL). */

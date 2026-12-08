@@ -113,7 +113,13 @@
       "social-login",
       "signup",
       "forgot-password",
+      "reset-password",
+      "verify-email",
       "settings-profile",
+      "settings-password",
+      "settings-notifications",
+      "team-members",
+      "settings-api-tokens",
       "connected-accounts",
       "not-found"
     ]

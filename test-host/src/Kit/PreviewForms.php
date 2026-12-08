@@ -3,10 +3,12 @@
 namespace App\Kit;
 
 use App\DataTable\OrdersTable;
+use App\Form\ChangePasswordType;
 use App\Form\ForgotPasswordType;
 use App\Form\LoginType;
 use App\Form\ProfileType;
 use App\Form\RegistrationType;
+use App\Form\ResetPasswordType;
 use App\Form\ResourceFormType;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Form\FormTypeInterface;
@@ -23,7 +25,9 @@ final class PreviewForms
         'login' => LoginType::class,
         'signup' => RegistrationType::class,
         'forgot-password' => ForgotPasswordType::class,
+        'reset-password' => ResetPasswordType::class,
         'settings-profile' => ProfileType::class,
+        'settings-password' => ChangePasswordType::class,
         'form-page' => ResourceFormType::class,
     ];
 
