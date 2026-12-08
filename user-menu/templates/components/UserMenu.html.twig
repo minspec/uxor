@@ -1,0 +1,87 @@
+{%- props
+    ## string Unique id for the dropdown menu; pass a stable id inside Live Components or Turbo Frames.
+    id = 'user-menu-' ~ random(),
+    ## string Display name of the signed-in user; also used for avatar initials when `avatarSrc` is omitted.
+    name,
+    ## string|null Optional email address or secondary line shown in the menu header.
+    email = null,
+    ## string|null Optional avatar image URL; guarded by `Avatar:Image` (relative or HTTP(S) only).
+    avatarSrc = null,
+    ## 'bottom'|'top'|'left'|'right'|'bottom-start'|'bottom-end'|'top-start'|'top-end'|'left-start'|'left-end'|'right-start'|'right-end' Placement of the dropdown relative to the trigger.
+    placement = 'bottom-end',
+    ## boolean Whether the menu renders open initially.
+    open = false,
+    ## array Navigation menu items: `[{label, href}]`. Each `href` keeps relative, http(s), mailto or tel URLs, else `#`.
+    items = [],
+    ## string|null Same-origin POST logout route (relative or HTTP(S) only); requires `logoutToken` to render the sign-out form.
+    logoutAction = null,
+    ## string|null CSRF token for the logout POST form.
+    logoutToken = null,
+    ## string Hidden CSRF input name submitted in the logout POST form.
+    logoutTokenName = '_csrf_token',
+    ## string Label of the sign-out submit item.
+    logoutLabel = 'Sign out'
+-%}
+{%- set attributes = attributes|uxor_safe_attributes -%}
+{%- set _name = name ~ '' -%}
+{%- set _initials = _name|split(' ')|filter((p) => p is not empty)|map((p) => p|first)|slice(0, 2)|join|upper -%}
+{%- set _logout_action = logoutAction is not null ? logoutAction|uxor_safe_url('http', null) : null -%}
+{%- set _logout_token = logoutToken is not null ? logoutToken ~ '' : '' -%}
+{%- set _content -%}
+    {##- Optional extra `Dropdown:Group` sections rendered between `items` and the sign-out form. -#}
+    {%- block content %}{% endblock -%}
+{%- endset -%}
+<div {{ attributes.defaults({class: 'inline-block'|tailwind_classes}) }}>
+    <twig:Dropdown :id="id ~ ''" :open="open" :placement="placement ~ ''">
+        <twig:Dropdown:Trigger>
+            <twig:Button variant="ghost" class="h-auto gap-2.5 px-2 py-1.5 text-start" {{ ...dropdown_trigger_attrs }}>
+                <twig:Avatar class="size-8 shrink-0">
+                    {%- if avatarSrc %}<twig:Avatar:Image :src="avatarSrc" alt="" />{% endif -%}
+                    <twig:Avatar:Fallback>{{ _initials ?: 'U' }}</twig:Avatar:Fallback>
+                </twig:Avatar>
+                <span class="max-w-36 truncate text-sm font-medium text-heading">{{ _name }}</span>
+                <twig:ux:icon name="lucide:chevron-down" class="size-4 shrink-0 text-body" aria-hidden="true" />
+            </twig:Button>
+        </twig:Dropdown:Trigger>
+
+        <twig:Dropdown:Content class="w-56">
+            <twig:Dropdown:Header class="bg-neutral-secondary-soft">
+                <p class="truncate text-sm font-medium text-heading">{{ _name }}</p>
+                {%- if email %}
+                    <p class="truncate text-xs text-body">{{ email ~ '' }}</p>
+                {%- endif %}
+            </twig:Dropdown:Header>
+
+            {%- if items|length %}
+                <twig:Dropdown:Group>
+                    {%- for item in items %}
+                        <twig:Dropdown:Item :href="item.href|default('#')">{{ item.label|default('') ~ '' }}</twig:Dropdown:Item>
+                    {%- endfor %}
+                </twig:Dropdown:Group>
+            {%- endif %}
+
+            {%- if _content|trim %}
+                {{ _content }}
+            {%- endif %}
+
+            {%- if _logout_action is not null and _logout_token is not empty %}
+                <twig:Dropdown:Group>
+                    <li role="none">
+                        <form action="{{ _logout_action }}" method="post" data-turbo="false" data-turbo-prefetch="false">
+                            <input type="hidden" name="{{ logoutTokenName ~ '' }}" value="{{ _logout_token }}">
+                            <button
+                                type="submit"
+                                role="menuitem"
+                                tabindex="-1"
+                                class="inline-flex w-full items-center gap-2 rounded p-2 text-sm font-medium text-fg-danger-strong hover:bg-danger-soft focus-visible:outline-2 focus-visible:outline-brand uxor-transition-colors"
+                            >
+                                <twig:ux:icon name="lucide:log-out" class="size-4 shrink-0" aria-hidden="true" />
+                                {{ logoutLabel ~ '' }}
+                            </button>
+                        </form>
+                    </li>
+                </twig:Dropdown:Group>
+            {%- endif %}
+        </twig:Dropdown:Content>
+    </twig:Dropdown>
+</div>

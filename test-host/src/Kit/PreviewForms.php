@@ -7,6 +7,7 @@ use App\Form\ForgotPasswordType;
 use App\Form\LoginType;
 use App\Form\ProfileType;
 use App\Form\RegistrationType;
+use App\Form\ResourceFormType;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Form\FormTypeInterface;
 use Symfony\Component\HttpFoundation\Request;
@@ -23,6 +24,7 @@ final class PreviewForms
         'signup' => RegistrationType::class,
         'forgot-password' => ForgotPasswordType::class,
         'settings-profile' => ProfileType::class,
+        'form-page' => ResourceFormType::class,
     ];
 
     /**
@@ -60,7 +62,11 @@ final class PreviewForms
         if (!isset(self::FORMS[$recipe])) {
             return [];
         }
-        $data = 'settings-profile' === $recipe ? ['name' => 'Bonnie Green', 'email' => 'bonnie@example.com'] : null;
+        $data = match ($recipe) {
+            'settings-profile' => ['name' => 'Bonnie Green', 'email' => 'bonnie@example.com'],
+            'form-page' => ['name' => 'Atlas API', 'visibility' => 'private', 'description' => 'Core customer billing and webhook service.', 'notifications' => true],
+            default => null,
+        };
 
         return ['form' => $this->formFactory->create(self::FORMS[$recipe], $data, ['csrf_protection' => false])->createView()];
     }

@@ -1,0 +1,98 @@
+{%- props
+    ## string The resource heading rendered as an `h1` through `PageHeader`.
+    title,
+    ## string|null Supporting line under the heading (such as creation date or owner).
+    description = null,
+    ## string|null Optional status label displayed in a `Badge` above the title.
+    status = null,
+    ## 'brand'|'gray'|'danger'|'success'|'warning' Color variant of the status `Badge`.
+    statusVariant = 'gray',
+    ## array Optional breadcrumb trail items: `[{label, href?}]`.
+    breadcrumbs = [],
+    ## string|null Destination URL for the optional Edit button in the header; a URL other than relative, http(s), mailto or tel renders `#`.
+    editHref = null,
+    ## string Label for the Edit button when `editHref` is set.
+    editLabel = 'Edit',
+    ## string Heading of the metadata definition-list card when `details` is non-empty.
+    detailsTitle = 'Details',
+    ## array Structured key-value metadata rows: `[{label, value}]`.
+    details = []
+-%}
+{%- set attributes = attributes|uxor_safe_attributes -%}
+{%- set _status_variant = statusVariant in ['brand', 'gray', 'danger', 'success', 'warning'] ? statusVariant : 'gray' -%}
+{%- set _edit_href = editHref is not null ? editHref|uxor_safe_url : null -%}
+{%- set _actions -%}
+    {##- Extra header actions (for example status actions or a `ConfirmDialog` delete control). -#}
+    {%- block actions %}{% endblock -%}
+{%- endset -%}
+{%- set _content -%}
+    {##- Primary column content rendered below the metadata card (for example `Tabs` or related `Table`s). -#}
+    {%- block content %}{% endblock -%}
+{%- endset -%}
+{%- set _aside -%}
+    {##- Optional secondary column (activity feed, summary card, or `DangerZone`). When empty, the primary column takes the full width. -#}
+    {%- block aside %}{% endblock -%}
+{%- endset -%}
+{%- set _has_aside = _aside|trim is not empty -%}
+<section {{ attributes.defaults({class: '@container w-full space-y-6'|tailwind_classes}) }}>
+    <twig:PageHeader :title="title ~ ''" :description="description is not null ? description ~ '' : null">
+        <twig:block name="before">
+            {%- if breadcrumbs|length or status %}
+                <div class="mb-2 flex flex-wrap items-center gap-3">
+                    {%- if breadcrumbs|length %}
+                        <twig:Breadcrumb>
+                            {%- for crumb in breadcrumbs %}
+                                {%- if crumb.href is defined and crumb.href is not null %}
+                                    <twig:Breadcrumb:Item :href="crumb.href">{{ crumb.label ~ '' }}</twig:Breadcrumb:Item>
+                                {%- else %}
+                                    <twig:Breadcrumb:Item>{{ crumb.label ~ '' }}</twig:Breadcrumb:Item>
+                                {%- endif %}
+                            {%- endfor %}
+                        </twig:Breadcrumb>
+                    {%- endif %}
+                    {%- if status %}
+                        <twig:Badge :variant="_status_variant" size="sm">{{ status ~ '' }}</twig:Badge>
+                    {%- endif %}
+                </div>
+            {%- endif %}
+        </twig:block>
+        <twig:block name="actions">
+            {%- if _edit_href is not null %}
+                <twig:Button as="a" variant="outline" :href="_edit_href">
+                    <twig:ux:icon name="lucide:pencil" class="size-4" aria-hidden="true" />
+                    {{ editLabel ~ '' }}
+                </twig:Button>
+            {%- endif %}
+            {{ _actions }}
+        </twig:block>
+    </twig:PageHeader>
+
+    <div class="{{ ('grid grid-cols-1 gap-6' ~ (_has_aside ? ' @4xl:grid-cols-3' : ''))|tailwind_classes }}">
+        <div class="{{ ('min-w-0 space-y-6' ~ (_has_aside ? ' @4xl:col-span-2' : ''))|tailwind_classes }}">
+            {%- if details|length %}
+                <twig:Card>
+                    <twig:Card:Header>
+                        <twig:Card:Title as="h2" class="text-base">{{ detailsTitle ~ '' }}</twig:Card:Title>
+                    </twig:Card:Header>
+                    <twig:Card:Content>
+                        <dl class="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
+                            {%- for item in details %}
+                                <div class="min-w-0">
+                                    <dt class="text-xs font-medium text-body">{{ item.label|default('') ~ '' }}</dt>
+                                    <dd class="mt-1 break-words text-sm font-medium text-heading">{{ item.value|default('') ~ '' }}</dd>
+                                </div>
+                            {%- endfor %}
+                        </dl>
+                    </twig:Card:Content>
+                </twig:Card>
+            {%- endif %}
+            {%- if _content|trim %}
+                <div class="min-w-0 space-y-6">{{ _content }}</div>
+            {%- endif %}
+        </div>
+
+        {%- if _has_aside %}
+            <aside class="min-w-0 space-y-6">{{ _aside }}</aside>
+        {%- endif %}
+    </div>
+</section>

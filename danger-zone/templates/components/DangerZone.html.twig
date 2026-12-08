@@ -1,0 +1,99 @@
+{%- props
+    ## string Unique id prefix for the confirmation dialog and disabled-reason description.
+    id = 'danger-zone-' ~ random(),
+    ## string Card heading rendered as an `h2`.
+    title = 'Danger zone',
+    ## string Short explanation below the card heading.
+    description = 'Irreversible and destructive actions.',
+    ## string Label of the destructive action row.
+    actionTitle = 'Delete this resource',
+    ## string Explanation of what the destructive action removes.
+    actionDescription = 'Once deleted, this data cannot be recovered.',
+    ## string Label of the button that opens the confirmation dialog.
+    actionLabel = 'Delete',
+    ## string Heading inside the confirmation dialog.
+    confirmTitle = 'Confirm deletion',
+    ## string Warning text inside the confirmation dialog.
+    confirmDescription = 'This action cannot be undone. Are you sure you want to proceed?',
+    ## string Submit button label inside the confirmation dialog.
+    confirmLabel = 'Delete permanently',
+    ## string Cancel button label inside the confirmation dialog.
+    cancelLabel = 'Cancel',
+    ## string|null Same-origin POST route for the destructive action; relative or HTTP(S) only. Absent or unsafe values disable the action.
+    action = null,
+    ## string|null CSRF token submitted with the destructive POST form; omitting it disables the action.
+    token = null,
+    ## string Hidden CSRF input name submitted in the POST form.
+    tokenName = '_token',
+    ## string|null Optional HTTP method override submitted as a hidden `_method` input (for example `DELETE`).
+    method = null,
+    ## boolean Disables the action and explains why via `disabledReason` without rendering a form or token.
+    disabled = false,
+    ## string Explanation associated with the disabled button via `aria-describedby`.
+    disabledReason = 'This action is currently unavailable.'
+-%}
+{%- set attributes = attributes|uxor_safe_attributes -%}
+{%- set _action = action is not null ? action|uxor_safe_url('http', null) : null -%}
+{%- set _token = token is not null ? token ~ '' : '' -%}
+{%- set _disabled = disabled or _action is null or _token is empty -%}
+{%- set _reason_id = id ~ '-reason' -%}
+{%- set _content -%}
+    {##- Optional extra destructive-action rows or notes rendered inside the card below the primary action. -#}
+    {%- block content %}{% endblock -%}
+{%- endset -%}
+<div {{ attributes.defaults({class: 'w-full'|tailwind_classes}) }}>
+    <twig:Card class="border-danger-subtle">
+        <twig:Card:Header>
+            <twig:Card:Title as="h2" class="text-base text-fg-danger-strong">{{ title ~ '' }}</twig:Card:Title>
+            {%- if description %}
+                <p class="mt-1 text-sm text-body">{{ description ~ '' }}</p>
+            {%- endif %}
+        </twig:Card:Header>
+        <twig:Card:Content class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+                <div class="min-w-0 flex-1">
+                    <p class="font-medium text-heading">{{ actionTitle ~ '' }}</p>
+                    <p class="mt-1 text-sm text-body">{{ actionDescription ~ '' }}</p>
+                    {%- if _disabled %}
+                        <p id="{{ _reason_id }}" class="mt-1 text-sm text-body">{{ disabledReason ~ '' }}</p>
+                    {%- endif %}
+                </div>
+                <div class="shrink-0">
+                    {%- if _disabled %}
+                        <twig:Button type="button" variant="danger" disabled aria-describedby="{{ _reason_id }}" class="cursor-not-allowed opacity-60">
+                            <twig:ux:icon name="lucide:trash-2" class="size-4" aria-hidden="true" />
+                            {{ actionLabel ~ '' }}
+                        </twig:Button>
+                    {%- else %}
+                        <twig:ConfirmDialog
+                            :id="id ~ '-confirm'"
+                            :title="confirmTitle ~ ''"
+                            :description="confirmDescription ~ ''"
+                            :cancelLabel="cancelLabel ~ ''"
+                            variant="danger"
+                        >
+                            <twig:block name="trigger">
+                                <twig:Button type="button" variant="danger" {{ ...confirm_trigger_attrs }}>
+                                    <twig:ux:icon name="lucide:trash-2" class="size-4" aria-hidden="true" />
+                                    {{ actionLabel ~ '' }}
+                                </twig:Button>
+                            </twig:block>
+                            <twig:block name="confirm">
+                                <form action="{{ _action }}" method="post">
+                                    <input type="hidden" name="{{ tokenName ~ '' }}" value="{{ _token }}">
+                                    {%- if method %}
+                                        <input type="hidden" name="_method" value="{{ method ~ '' }}">
+                                    {%- endif %}
+                                    <twig:Button type="submit" variant="danger" size="sm">{{ confirmLabel ~ '' }}</twig:Button>
+                                </form>
+                            </twig:block>
+                        </twig:ConfirmDialog>
+                    {%- endif %}
+                </div>
+            </div>
+            {%- if _content|trim %}
+                <div class="border-t border-default pt-4">{{ _content }}</div>
+            {%- endif %}
+        </twig:Card:Content>
+    </twig:Card>
+</div>

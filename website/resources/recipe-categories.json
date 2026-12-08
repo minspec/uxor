@@ -103,6 +103,12 @@
     "title": "Blocks",
     "recipes": [
       "dashboard-home",
+      "resource-index",
+      "resource-detail",
+      "form-page",
+      "danger-zone",
+      "user-menu",
+      "notification-center",
       "login",
       "social-login",
       "signup",
