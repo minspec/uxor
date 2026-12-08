@@ -311,4 +311,26 @@ final class ComponentsTest extends KernelTestCase
         self::assertStringContainsString($secret, $reveal->filter('code')->text());
         self::assertSame($secret, $reveal->filter('[data-uxor-copy-button-value-value]')->attr('data-uxor-copy-button-value-value'));
     }
+
+    public function testPasswordFormCardsRenderRootFormErrorsOnce(): void
+    {
+        $factory = self::getContainer()->get(FormFactoryInterface::class);
+        $twig = self::getContainer()->get('twig');
+
+        $makeForm = static function () use ($factory) {
+            $form = $factory->createBuilder(FormType::class, null, ['csrf_protection' => false])
+                ->add('password', TextType::class)
+                ->getForm();
+            $form->addError(new FormError('Invalid CSRF token.'));
+
+            return $form->createView();
+        };
+
+        foreach (['SettingsPassword', 'ResetPasswordForm'] as $component) {
+            $html = $twig->createTemplate(sprintf('<twig:%s :form="form" />', $component))->render(['form' => $makeForm()]);
+            self::assertSame(1, substr_count($html, 'Invalid CSRF token.'), sprintf('%s must render root form errors exactly once', $component));
+            $ids = (new RenderedComponent($html))->crawler()->filter('[id]')->extract(['id']);
+            self::assertSame($ids, array_values(array_unique($ids)), sprintf('%s must not emit duplicate element IDs', $component));
+        }
+    }
 }
