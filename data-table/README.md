@@ -167,8 +167,9 @@ Back or Forward cancels a pending change when history navigation starts. Even if
 the URL and its frame is still rendering, the rows and controls match the history entry you chose.
 
 Changing the search, a filter, the sort or the page size goes back to the first page. While a frame update takes longer
-than `--uxor-loading-delay` (200 ms), the table keeps the current rows and controls at full contrast and reveals a local
-`Updating results…` label beside the Search label; fast responses show no loader.
+than `--uxor-loading-delay` (`200ms` by default in `theme`), the table keeps the current rows and controls at full
+contrast and reveals its local `pendingText` label (`Updating results…` by default) via `.uxor-pending-status`; fast
+responses show no loader.
 
 Whether a `turbo:before-cache` comes from a frame visit promoted to history (nothing is cancelled then) is answered by
 the `turbo` recipe's module (`assets/lib/uxor-turbo.js`), which `ux:install data-table` installs with it.

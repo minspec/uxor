@@ -2,25 +2,27 @@ import { Controller } from '@hotwired/stimulus';
 import { getComponent } from '@symfony/ux-live-component';
 import { isKeptOnCache } from '../lib/uxor-turbo.js';
 
-const QUERY_ACTIONS = new Set(['sortBy', 'goTo']);
-
 /**
- * Coordinates Turbo cache cleanup and query-only loading feedback for `DataTableLive`:
+ * Coordinates Turbo cache cleanup and query-only loading state for `DataTableLive`:
  *
  * - Row selection belongs to the visit, not to the URL: leaving the page drops it. Before Turbo copies the page, the
  *   table is marked, and a marked table clears its selection on the server (`clearSelection`) as it connects. A table
  *   inside a `data-turbo-permanent` element or beside a promoted frame visit keeps its selection.
- * - Query changes (`search`, `filterValues.*`, `pageSize`, `sortBy`, `goTo`) reveal the reserved local pending status
- *   after `--uxor-loading-delay` (200 ms) while keeping the current rows at full contrast, including when clearing a
- *   filter from zero rows. Selection-only requests stay quiet (comparing against normalized server props so select
- *   string/int or empty filter coercions never masquerade as query changes).
+ * - Query changes (`search`, `filterValues.*`, `pageSize`, or actions listed in `queryActions`) set `data-uxor-pending`
+ *   on the table root so theme CSS (`.uxor-pending-status`) reveals the local pending label after `--uxor-loading-delay`.
+ *   Selection-only requests stay quiet, comparing against normalized server props so select string/int or empty filter
+ *   coercions never trigger the query state.
  *
- * @action cache On `turbo:before-cache`: marks the table for Turbo's cached copy and hides any pending status.
+ * @value  queryActions Live action names treated as query updates (default: `['sortBy', 'goTo']`).
+ * @action cache        On `turbo:before-cache`: marks the table for Turbo's cached copy and clears pending state.
  */
 export default class extends Controller {
+    static values = {
+        queryActions: { type: Array, default: ['sortBy', 'goTo'] },
+    };
+
     #component = null;
     #connection = 0;
-    #delayTimer = null;
 
     connect() {
         const connection = ++this.#connection;
@@ -28,7 +30,7 @@ export default class extends Controller {
         if (clearCachedSelection) {
             this.element.removeAttribute('data-data-table-live-copy');
         }
-        this.#hidePending();
+        this.#clearPending();
 
         getComponent(this.element).then(
             (component) => {
@@ -49,7 +51,7 @@ export default class extends Controller {
 
     disconnect() {
         this.#connection++;
-        this.#hidePending();
+        this.#clearPending();
         if (this.#component) {
             this.#component.off('request:started', this.#onRequestStarted);
             this.#component.off('loading.state:started', this.#onLoadingStarted);
@@ -62,44 +64,36 @@ export default class extends Controller {
         if (isKeptOnCache(this.element)) {
             return;
         }
-        this.#hidePending();
+        this.#clearPending();
         // Turbo copies the page once this event's listeners have run, also after the table disconnected: the mark stays
         this.element.setAttribute('data-data-table-live-copy', '');
     }
 
     #onRequestStarted = ({ props = {}, actions = [], updated = {} }) => {
-        if (!this.#isQueryChange(props, actions, updated)) {
-            this.#hidePending();
-            return;
+        if (this.#isQueryChange(props, actions, updated)) {
+            this.element.setAttribute('data-uxor-pending', '');
+        } else {
+            this.#clearPending();
         }
-        this.#hidePending();
-        const raw = getComputedStyle(this.element).getPropertyValue('--uxor-loading-delay').trim();
-        const parsed = Number.parseFloat(raw);
-        const delayMs = Number.isFinite(parsed) && parsed >= 0 ? (raw.endsWith('s') && !raw.endsWith('ms') ? parsed * 1000 : parsed) : 200;
-        this.#delayTimer = setTimeout(() => {
-            this.#delayTimer = null;
-            this.element.querySelector('[data-uxor-pending-status]')?.classList.remove('invisible');
-        }, delayMs);
     };
 
     #onLoadingStarted = (_element, backendRequest) => {
         backendRequest?.promise?.catch(() => {
-            this.#hidePending();
+            this.#clearPending();
         });
     };
 
     #onLoadingFinished = () => {
-        this.#hidePending();
+        this.#clearPending();
     };
 
-    #hidePending() {
-        clearTimeout(this.#delayTimer);
-        this.#delayTimer = null;
-        this.element.querySelector('[data-uxor-pending-status]')?.classList.add('invisible');
+    #clearPending() {
+        this.element.removeAttribute('data-uxor-pending');
     }
 
     #isQueryChange(props, actions, updated) {
-        if (actions.some((action) => QUERY_ACTIONS.has(action.name))) {
+        const queryActions = new Set(this.queryActionsValue);
+        if (actions.some((action) => queryActions.has(action.name))) {
             return true;
         }
         if (Object.hasOwn(updated, 'search') && String(updated.search ?? '') !== String(props.search ?? '')) {

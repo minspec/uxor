@@ -24,6 +24,7 @@ const SYNTAX = {
  * @target source  The textarea holding the Markdown, named like the field.
  * @target button  A toolbar button writing `data-uxor-markdown-editor-syntax-param`.
  * @target tab     The Write and Preview tabs.
+ * @target panel   The Write and Preview panels.
  * @target counter The text counting the characters.
  * @value  maxChars The most characters the server accepts.
  * @value  draft    The Markdown as typed, kept in the markup for Turbo's copies of the page.
@@ -36,27 +37,34 @@ const SYNTAX = {
  * @action cache    Saves the typed Markdown before Turbo caches the page.
  */
 export default class extends Controller {
-    static targets = ['source', 'button', 'tab', 'counter'];
+    static targets = ['source', 'button', 'tab', 'panel', 'counter'];
     static values = { maxChars: { type: Number, default: 20000 }, draft: String };
 
     #connection = 0;
+    #component = null;
+    #visiblePanelId = null;
 
     connect() {
         const connection = ++this.#connection;
         const root = this.element.closest('[data-controller~="live"]');
-        if (!this.hasDraftValue || !this.hasSourceTarget || !root) {
+        if (!root) {
             return;
         }
-        // a copy of the page from Turbo's cache: Live's new component has set the textarea from its props
         getComponent(root).then(
             (component) => {
-                if (connection !== this.#connection || !this.hasDraftValue) {
+                if (connection !== this.#connection || !this.element.isConnected) {
                     return;
                 }
-                this.sourceTarget.value = this.draftValue;
-                // the model only: nothing is sent until a tab is opened
-                component.set('value', this.draftValue, false);
-                this.count();
+                this.#component = component;
+                component.on('render:started', this.#onRenderStarted);
+                component.on('render:finished', this.#onRenderFinished);
+                // a copy of the page from Turbo's cache: Live's new component has set the textarea from its props
+                if (this.hasDraftValue && this.hasSourceTarget) {
+                    this.sourceTarget.value = this.draftValue;
+                    // the model only: nothing is sent until a tab is opened
+                    component.set('value', this.draftValue, false);
+                    this.count();
+                }
             },
             () => {},
         );
@@ -65,6 +73,13 @@ export default class extends Controller {
     disconnect() {
         // a pending restoration belongs to this connection only
         this.#connection++;
+        if (this.#component) {
+            this.#component.off('render:started', this.#onRenderStarted);
+            this.#component.off('render:finished', this.#onRenderFinished);
+            this.#component = null;
+        }
+        this.#visiblePanelId = null;
+        this.panelTargets.forEach((panel) => panel.removeAttribute('data-uxor-panel-enter'));
     }
 
     format({ params: { syntax } }) {
@@ -163,7 +178,24 @@ export default class extends Controller {
         if (this.hasSourceTarget) {
             this.draftValue = this.sourceTarget.value;
         }
+        this.panelTargets.forEach((panel) => panel.removeAttribute('data-uxor-panel-enter'));
     }
+
+    #onRenderStarted = () => {
+        this.#visiblePanelId = this.panelTargets.find((panel) => !panel.hidden)?.id ?? null;
+    };
+
+    #onRenderFinished = () => {
+        const previousId = this.#visiblePanelId;
+        this.#visiblePanelId = null;
+        const panel = this.panelTargets.find((candidate) => !candidate.hidden);
+        if (!panel || !previousId || panel.id === previousId) {
+            return;
+        }
+        panel.setAttribute('data-uxor-panel-enter', '');
+        getComputedStyle(panel).opacity;
+        panel.removeAttribute('data-uxor-panel-enter');
+    };
 
     /** Replaces a range of the textarea, as typing would: the browser's undo keeps it, and `input` follows. */
     #replace(start, end, text) {

@@ -53,7 +53,7 @@ it.
 
 - `label` names the textarea when no label points at it; a `FormField`'s label points at it through `id`.
 - `value` is the initial Markdown.
-- `placeholder`, `rows` (8), `maxChars` (the counter), `counterText` (`%count%`, `%max%`), `toolbarLabel`,
+- `placeholder`, `rows` (8), `maxChars` (the counter), `counterText` (`%count%`, `%max%`), `toolbarLabel`, `pendingText`,
   `readonly`, `disabled`.
 - `aria-describedby`, `aria-invalid` and `aria-required` go to the textarea, as on a form control.
 
@@ -64,8 +64,10 @@ selected lines (a heading, a bulleted or numbered list; again to remove it). Its
 One tab stop: the arrow keys, Home and End move between its buttons.
 
 Write and Preview are tabs: the arrow keys switch between them. Typing sends nothing to the server; opening Preview
-renders the current Markdown on the server. When a Preview request takes longer than 200 ms, a local `Preparing preview…`
-label appears beside the tab list while the draft stays readable.
+renders the current Markdown on the server and reveals the panel via `.uxor-transition-panel` (`--uxor-motion-duration-subtle`,
+instant under `prefers-reduced-motion`) while keeping the header bar still. When a Preview request takes longer than
+`--uxor-loading-delay`, `.uxor-pending-status` reveals `pendingText` (`Preparing preview…` by default) beside the tab
+list while the draft stays readable.
 
 ### What is rendered
 

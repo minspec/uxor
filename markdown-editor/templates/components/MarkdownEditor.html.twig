@@ -22,10 +22,10 @@
                 <button type="button" role="tab" id="{{ id }}_write_tab" aria-controls="{{ id }}_write" aria-selected="{{ previewing ? 'false' : 'true' }}" tabindex="{{ previewing ? '-1' : '0' }}" class="{{ _tab }}" data-uxor-markdown-editor-target="tab" data-action="uxor-markdown-editor#sync live#action" data-live-action-param="write">Write</button>
                 <button type="button" role="tab" id="{{ id }}_preview_tab" aria-controls="{{ id }}_preview" aria-selected="{{ previewing ? 'true' : 'false' }}" tabindex="{{ previewing ? '0' : '-1' }}" class="{{ _tab }}" data-uxor-markdown-editor-target="tab" data-action="uxor-markdown-editor#sync live#action" data-live-action-param="preview">Preview</button>
             </div>
-            <span class="invisible text-xs text-body select-none" data-loading="action(preview)|delay|removeClass(invisible)" data-uxor-pending-status>Preparing preview…</span>
+            <span class="uxor-pending-status text-xs text-body select-none" data-loading="action(preview)|addAttribute(data-uxor-pending)" data-uxor-pending-status>{{ pendingText }}</span>
         </div>
-        {%- if _editable and not previewing %}
-        <div role="toolbar" aria-label="{{ toolbarLabel }}" aria-controls="{{ id }}" class="flex flex-wrap items-center gap-0.5 py-1.5" data-action="keydown->uxor-markdown-editor#navigate">
+        {%- if _editable %}
+        <div role="toolbar" aria-label="{{ toolbarLabel }}" aria-controls="{{ id }}" class="flex flex-wrap items-center gap-0.5 py-1.5{{ previewing ? ' invisible pointer-events-none max-sm:hidden' : '' }}"{{ previewing ? ' aria-hidden="true" inert' : '' }} data-action="keydown->uxor-markdown-editor#navigate">
             <button type="button" tabindex="0" class="{{ _button }}" data-uxor-markdown-editor-target="button" data-action="uxor-markdown-editor#format" data-uxor-markdown-editor-syntax-param="heading" aria-label="Heading"><span aria-hidden="true">H</span></button>
             <button type="button" tabindex="-1" class="{{ _button }}" data-uxor-markdown-editor-target="button" data-action="uxor-markdown-editor#format" data-uxor-markdown-editor-syntax-param="bold" aria-label="Bold"><twig:ux:icon name="lucide:bold" class="size-5" aria-hidden="true" /></button>
             <button type="button" tabindex="-1" class="{{ _button }}" data-uxor-markdown-editor-target="button" data-action="uxor-markdown-editor#format" data-uxor-markdown-editor-syntax-param="italic" aria-label="Italic"><twig:ux:icon name="lucide:italic" class="size-5" aria-hidden="true" /></button>
@@ -35,7 +35,7 @@
         </div>
         {%- endif %}
     </div>
-    <div id="{{ id }}_write" role="tabpanel" aria-labelledby="{{ id }}_write_tab"{% if previewing %} hidden{% endif %}>
+    <div id="{{ id }}_write" role="tabpanel" aria-labelledby="{{ id }}_write_tab" class="uxor-transition-panel" data-uxor-markdown-editor-target="panel"{% if previewing %} hidden{% endif %}>
         <textarea
             id="{{ id }}"
             name="{{ name }}"
@@ -53,7 +53,7 @@
             data-action="input->uxor-markdown-editor#record keydown->uxor-markdown-editor#shortcut"
         >{{ value }}</textarea>
     </div>
-    <div id="{{ id }}_preview" role="tabpanel" aria-labelledby="{{ id }}_preview_tab" tabindex="0" class="{{ _content_class }}"{% if not previewing %} hidden{% endif %}>
+    <div id="{{ id }}_preview" role="tabpanel" aria-labelledby="{{ id }}_preview_tab" tabindex="0" class="{{ _content_class }} uxor-transition-panel" data-uxor-markdown-editor-target="panel"{% if not previewing %} hidden{% endif %}>
         {%- if previewing -%}
             {%- set _html = this.previewHtml -%}
             {%- if _html is null -%}

@@ -54,6 +54,7 @@ const transitions: { name: string; id: string; target: (page: Page) => Locator; 
     { name: 'toast fade', id: 'toast/default', target: (page) => page.locator('[data-controller="uxor-toast"]').first(), animates: ['opacity', 'translate'] },
     { name: 'modal panel', id: 'modal/default', target: (page) => page.locator('dialog').first(), animates: ['opacity', 'scale'] },
     { name: 'modal backdrop', id: 'modal/default', target: (page) => page.locator('dialog').first(), pseudo: '::backdrop', animates: ['color', 'background-color'] },
+    { name: 'markdown editor panel', id: 'markdown-editor/default', target: (page) => page.locator('#markdown-default_write'), animates: ['opacity'] },
 ];
 
 for (const { name, id, target, pseudo, animates } of transitions) {
@@ -186,6 +187,50 @@ for (const motion of ['reduce', 'no-preference'] as const) {
         });
         expect(state).toEqual({ fading: motion === 'no-preference', hasEnterAttr: false });
         await expect(content).toBeVisible();
+    });
+
+    test(`a markdown editor panel enters using the theme subtle motion token with ${motion} motion while keeping the header bar still`, async ({ page }) => {
+        await open(page, 'markdown-editor/default', motion);
+        const editor = page.locator('[data-controller="uxor-markdown-editor"]').first();
+        const header = editor.locator('> div').first();
+        const previewPanel = page.locator('#markdown-default_preview');
+        const beforeHeight = await header.evaluate((el) => Math.round(el.getBoundingClientRect().height));
+
+        const timing = await previewPanel.evaluate((el) => {
+            const rootToken = getComputedStyle(document.documentElement).getPropertyValue('--uxor-motion-duration-subtle').trim();
+            const tokenMs = rootToken.endsWith('ms') ? Number.parseFloat(rootToken) : Number.parseFloat(rootToken) * 1000;
+            const computed = getComputedStyle(el).transitionDuration;
+            const computedMs = computed.endsWith('ms') ? Number.parseFloat(computed) : Number.parseFloat(computed) * 1000;
+            return { tokenMs, computedMs };
+        });
+        if (motion === 'no-preference') {
+            expect(timing.tokenMs).toBeGreaterThan(0);
+            expect(timing.computedMs).toBeCloseTo(timing.tokenMs, 1);
+        }
+
+        await previewPanel.evaluate((el) => {
+            const seen: string[] = [];
+            (window as unknown as { mdTransitions: string[] }).mdTransitions = seen;
+            el.addEventListener('transitionrun', (event) => {
+                if (event.target === el) {
+                    seen.push((event as TransitionEvent).propertyName);
+                }
+            });
+        });
+
+        await page.getByRole('tab', { name: 'Preview' }).click();
+        await expect(previewPanel.getByRole('heading', { level: 2, name: 'Spring release' })).toBeVisible();
+        await expect(previewPanel).not.toHaveAttribute('data-uxor-panel-enter');
+
+        const afterHeight = await header.evaluate((el) => Math.round(el.getBoundingClientRect().height));
+        expect(afterHeight, 'header bar height stays still when toolbar hides').toBe(beforeHeight);
+
+        const ran = await page.evaluate(() => (window as unknown as { mdTransitions: string[] }).mdTransitions);
+        if (motion === 'no-preference') {
+            expect(ran).toContain('opacity');
+        } else {
+            expect(ran).toEqual([]);
+        }
     });
 }
 

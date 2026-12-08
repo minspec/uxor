@@ -186,6 +186,7 @@
         --uxor-brand: var(--color-blue-700);
 
         /* Motion tokens */
+        --uxor-motion-duration-subtle: 60ms;
         --uxor-motion-duration-fast: 100ms;
         --uxor-motion-duration-normal: 150ms;
         --uxor-motion-ease-out: ease-out;
@@ -505,8 +506,20 @@
         translate: -0.25rem 0;
     }
 
-    /* Delayed local pending status inside a busy Turbo Frame: stays hidden on fast responses and clears immediately. */
-    .uxor-frame-pending {
+    /* Subtle opacity-only entrance for fast server-swapped panels (for example MarkdownEditor Write/Preview). */
+    .uxor-transition-panel {
+        transition-property: opacity;
+        transition-duration: var(--uxor-motion-duration-subtle, 60ms);
+        transition-timing-function: var(--uxor-motion-ease-out, ease-out);
+    }
+
+    .uxor-transition-panel[data-uxor-panel-enter] {
+        opacity: 0;
+    }
+
+    /* Delayed local pending status (Turbo Frames via [busy], Live Components via [data-uxor-pending]): stays hidden on
+       fast responses, clears immediately on settlement, and keeps layout reserved to prevent shift. */
+    .uxor-pending-status {
         opacity: 0;
         visibility: hidden;
         transition-property: opacity, visibility;
@@ -514,7 +527,7 @@
         transition-delay: 0ms, 0ms;
     }
 
-    turbo-frame[busy] .uxor-frame-pending {
+    :is(turbo-frame[busy] .uxor-pending-status, [data-uxor-pending] .uxor-pending-status, .uxor-pending-status[data-uxor-pending]) {
         opacity: 1;
         visibility: visible;
         transition-duration: var(--uxor-motion-duration-fast, 100ms), 0ms;
@@ -523,15 +536,22 @@
     }
 
     /* Opt-in single-record change emphasis (uxor-change-cue): keeps badge text and semantic color readable from frame 1. */
-    [data-uxor-change-cue="active"] {
-        box-shadow: 0 0 0 2px var(--color-brand-subtle), 0 0 0 5px var(--color-brand-soft);
+    @keyframes uxor-change-cue {
+        0%, 73% {
+            box-shadow: 0 0 0 2px var(--color-brand-subtle), 0 0 0 5px var(--color-brand-soft);
+        }
+
+        100% {
+            box-shadow: 0 0 0 0 transparent, 0 0 0 0 transparent;
+        }
     }
 
-    [data-uxor-change-cue="fading"] {
-        box-shadow: 0 0 0 0 transparent, 0 0 0 0 transparent;
-        transition-property: box-shadow;
-        transition-duration: var(--uxor-motion-duration-normal, 150ms);
-        transition-timing-function: var(--uxor-motion-ease-out, ease-out);
+    [data-uxor-change-cue="active"] {
+        animation-name: uxor-change-cue;
+        animation-duration: calc(var(--uxor-change-cue-hold, 400ms) + var(--uxor-motion-duration-normal, 150ms));
+        animation-timing-function: var(--uxor-motion-ease-out, ease-out);
+        animation-iteration-count: 1;
+        animation-fill-mode: both;
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -539,12 +559,16 @@
         .uxor-transition-button,
         .uxor-transition-popover,
         .uxor-transition-tooltip,
-        [data-uxor-change-cue="fading"] {
+        .uxor-transition-panel {
             transition-property: none;
         }
 
-        turbo-frame[busy] .uxor-frame-pending {
+        :is(turbo-frame[busy] .uxor-pending-status, [data-uxor-pending] .uxor-pending-status, .uxor-pending-status[data-uxor-pending]) {
             transition-duration: 0ms, 0ms;
+        }
+
+        [data-uxor-change-cue="active"] {
+            animation: none;
         }
 
         .uxor-transition-button:active {

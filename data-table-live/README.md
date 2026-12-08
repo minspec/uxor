@@ -128,9 +128,11 @@ at once. Turbo 8's refresh with morphing is not supported.
 
 Whether a `turbo:before-cache` leaves the table as it is (a frame visit promoted to history, a `data-turbo-permanent`
 element) is answered by the `turbo` recipe's module (`assets/lib/uxor-turbo.js`), which `ux:install
-data-table-live` installs with it. While a query update (`search`, filters, sort, page or page size) takes longer than
-`--uxor-loading-delay` (200 ms), `uxor-data-table-live` reveals a local `Updating results…` label beside the Search
-label without dimming the rows, including when clearing a filter from zero rows; row selection stays quiet.
+data-table-live` installs with it. While a query update (`search`, filters, page size, or any Live action listed in
+`data-uxor-data-table-live-query-actions-value`, defaulting to `["sortBy","goTo"]`) takes longer than
+`--uxor-loading-delay`, `uxor-data-table-live` marks `data-uxor-pending` so `.uxor-pending-status` reveals `pendingText`
+(`Updating results…` by default) without dimming the rows, including when clearing a filter from zero rows; row
+selection stays quiet.
 
 ## API Reference
 

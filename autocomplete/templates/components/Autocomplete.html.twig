@@ -6,7 +6,9 @@
     ## array Tom Select settings, e.g. `{create: true}` to let users add their own values (tags), `{maxItems: 3}`.
     options = {},
     ## boolean Whether several values can be chosen.
-    multiple = false
+    multiple = false,
+    ## string Status text paired with the dropdown spinner while remote results load.
+    loadingText = 'Searching…'
 -%}
 {%- set controller = 'symfony--ux-autocomplete--autocomplete' -%}
 {#- the texts UX Autocomplete's form type sets (in English): override one with its attribute, e.g. `data-symfony--ux-autocomplete--autocomplete-no-results-found-text-value` -#}
@@ -17,6 +19,7 @@
     data-symfony--ux-autocomplete--autocomplete-no-results-found-text-value="No results found"
     data-symfony--ux-autocomplete--autocomplete-no-more-results-text-value="No more results"
     data-symfony--ux-autocomplete--autocomplete-create-option-text-value="Add %placeholder%..."
+    data-uxor-autocomplete-sync-loading-text-value="{{ loadingText }}"
     {{ ...(multiple ? {multiple: true} : {}) }}
     {{ ...(attributes.has('id') ? {'aria-labelledby': attributes.all.id ~ '-ts-label'} : {}) }}
     {{ ...(url ? {('data-' ~ controller ~ '-url-value'): url} : {}) }}

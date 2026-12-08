@@ -25,7 +25,7 @@
         <div class="min-w-48 grow">
             <div class="mb-1 flex items-baseline justify-between gap-2">
                 <label for="{{ id }}-search" class="block text-sm font-medium text-heading">Search</label>
-                <span class="invisible text-xs text-body select-none" data-uxor-pending-status>Updating results…</span>
+                <span class="uxor-pending-status text-xs text-body select-none" data-uxor-pending-status>{{ table.pendingText }}</span>
             </div>
             <input type="search" id="{{ id }}-search" value="{{ query.search }}" maxlength="100" class="{{ ('bg-neutral-secondary-medium border border-default-medium text-heading text-sm rounded-base focus:ring-brand focus:border-brand block w-full shadow-xs placeholder:text-body [&:disabled:not([readonly])]:text-fg-disabled aria-invalid:bg-danger-soft aria-invalid:border-danger-subtle aria-invalid:text-fg-danger-strong aria-invalid:focus:ring-danger aria-invalid:focus:border-danger aria-invalid:placeholder:text-fg-danger-strong px-3 py-2.5')|tailwind_classes }}" data-model="debounce(300)|search">
         </div>

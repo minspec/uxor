@@ -4,7 +4,9 @@
     ## string The id of the table's Turbo Frame, unique on the page; it also prefixes the rows' ids.
     id,
     ## string|null The table's accessible name, also shown as its caption.
-    label = null
+    label = null,
+    ## string Local status text revealed while a frame request exceeds `--uxor-loading-delay`.
+    pendingText = 'Updating results…'
 -%}
 {%- set attributes = attributes|uxor_safe_attributes -%}
 {%- set view = table -%}
@@ -36,7 +38,7 @@
         <div class="min-w-48 grow">
             <div class="mb-1 flex items-baseline justify-between gap-2">
                 <label for="{{ id }}-search" class="block text-sm font-medium text-heading">Search</label>
-                <span class="uxor-frame-pending text-xs text-body select-none" data-uxor-pending-status>Updating results…</span>
+                <span class="uxor-pending-status text-xs text-body select-none" data-uxor-pending-status>{{ pendingText }}</span>
             </div>
             <twig:Input type="search" id="{{ id }}-search" name="{{ view.fieldName('q') }}" value="{{ query.search }}" maxlength="100" class="px-3 py-2.5" />
         </div>
