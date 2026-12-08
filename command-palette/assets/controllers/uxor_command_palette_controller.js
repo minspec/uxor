@@ -41,6 +41,7 @@ export default class extends Controller {
 
     connect() {
         document.addEventListener('turbo:before-cache', this.#beforeCache);
+        this.#ensureItemIds();
         if (this.dialogTarget.open || this.dialogTarget.hasAttribute(DIALOG_CLOSING_ATTR)) {
             this.#closeNow();
         }
@@ -147,8 +148,10 @@ export default class extends Controller {
 
     #show(animate) {
         this.#cancelClose();
+        this.#ensureItemIds();
         if (this.hasInputTarget) {
             this.inputTarget.value = '';
+            this.inputTarget.setAttribute('aria-expanded', 'true');
         }
         this.filter();
         openDialogWithTransition(this.dialogTarget, ENTER, { animate });
@@ -158,6 +161,15 @@ export default class extends Controller {
         if (this.hasInputTarget) {
             this.inputTarget.focus();
         }
+    }
+
+    #ensureItemIds() {
+        const prefix = this.dialogTarget.id || 'command-palette';
+        this.itemTargets.forEach((item, index) => {
+            if (!item.id) {
+                item.id = `${prefix}-option-${index + 1}`;
+            }
+        });
     }
 
     #visibleItems() {
@@ -172,12 +184,19 @@ export default class extends Controller {
         }
         if (0 === visible.length) {
             this.#activeIndex = 0;
+            if (this.hasInputTarget) {
+                this.inputTarget.removeAttribute('aria-activedescendant');
+            }
             return;
         }
+        this.#ensureItemIds();
         this.#activeIndex = ((index % visible.length) + visible.length) % visible.length;
         const active = visible[this.#activeIndex];
         active.setAttribute('data-active', '');
         active.setAttribute('aria-selected', 'true');
+        if (this.hasInputTarget) {
+            this.inputTarget.setAttribute('aria-activedescendant', active.id);
+        }
         active.scrollIntoView?.({ block: 'nearest' });
     }
 
@@ -192,6 +211,8 @@ export default class extends Controller {
         if (this.hasInputTarget) {
             this.inputTarget.value = '';
             this.filter();
+            this.inputTarget.setAttribute('aria-expanded', 'false');
+            this.inputTarget.removeAttribute('aria-activedescendant');
         }
         if (this.hasTriggerTarget) {
             this.triggerTarget.setAttribute('aria-expanded', 'false');

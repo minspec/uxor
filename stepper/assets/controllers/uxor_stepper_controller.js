@@ -60,8 +60,14 @@ export default class extends Controller {
         const current = this.currentValue;
         for (const item of this.stepTargets) {
             const index = Number(item.dataset.step);
-            const explicitError = 'error' === item.dataset.status && index === current;
-            const status = explicitError ? 'error' : index < current ? 'completed' : index === current ? 'current' : 'upcoming';
+            const explicit = item.dataset.explicitStatus;
+            const status = ['completed', 'current', 'upcoming', 'error'].includes(explicit)
+                ? explicit
+                : index < current
+                  ? 'completed'
+                  : index === current
+                    ? 'current'
+                    : 'upcoming';
             item.dataset.status = status;
             const control = item.querySelector('a, button') ?? item;
             if (index === current) {

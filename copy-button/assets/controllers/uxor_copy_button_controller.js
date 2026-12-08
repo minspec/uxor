@@ -84,7 +84,10 @@ export default class extends Controller {
             if (!source) {
                 return '';
             }
-            return ('value' in source ? String(source.value ?? '') : source.textContent ?? '').trim();
+            if (source instanceof HTMLInputElement || source instanceof HTMLTextAreaElement || source instanceof HTMLSelectElement) {
+                return source.value;
+            }
+            return (source.textContent ?? '').trim();
         }
         return '';
     }

@@ -51,6 +51,10 @@
             <twig:ux:icon name="lucide:search" class="size-4 shrink-0 text-body" aria-hidden="true" />
             <input
                 type="search"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded="{{ open ? 'true' : 'false' }}"
+                aria-controls="{{ id }}-listbox"
                 aria-label="{{ label }}"
                 placeholder="{{ placeholder }}"
                 autocomplete="off"
@@ -63,7 +67,7 @@
             </button>
         </div>
 
-        <div role="listbox" aria-label="{{ label }}" class="max-h-80 overflow-y-auto p-2 space-y-2">
+        <div id="{{ id }}-listbox" role="listbox" aria-label="{{ label }}" class="max-h-80 overflow-y-auto p-2 space-y-2">
             {##- The `CommandPalette:Group` sections and `CommandPalette:Item` commands. -#}
             {%- block content %}{% endblock -%}
             <p data-uxor-command-palette-target="empty" hidden class="px-3 py-8 text-center text-sm text-body">{{ emptyText }}</p>

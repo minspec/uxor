@@ -14,13 +14,15 @@
 -%}
 {%- set attributes = attributes|uxor_safe_attributes -%}
 {%- set _current = inject('stepper.current', 1) -%}
-{%- set _status = status in ['completed', 'current', 'upcoming', 'error'] ? status : (step < _current ? 'completed' : (step == _current ? 'current' : 'upcoming')) -%}
+{%- set _explicit_status = status in ['completed', 'current', 'upcoming', 'error'] ? status : null -%}
+{%- set _status = _explicit_status ?? (step < _current ? 'completed' : (step == _current ? 'current' : 'upcoming')) -%}
 {%- set _href = href|uxor_safe_url -%}
 {%- set _badge_classes = 'inline-flex size-8 shrink-0 items-center justify-center rounded-full border text-xs font-semibold uxor-transition-colors group-data-[status=completed]/step:border-brand group-data-[status=completed]/step:bg-brand group-data-[status=completed]/step:text-fg-on-brand group-data-[status=current]/step:border-brand group-data-[status=current]/step:bg-brand-softer group-data-[status=current]/step:text-fg-brand-strong group-data-[status=upcoming]/step:border-default-medium group-data-[status=upcoming]/step:bg-neutral-primary-soft group-data-[status=upcoming]/step:text-body group-data-[status=error]/step:border-danger group-data-[status=error]/step:bg-danger-soft group-data-[status=error]/step:text-fg-danger-strong' -%}
 <li
     data-uxor-stepper-target="step"
     data-step="{{ step }}"
     data-status="{{ _status }}"
+    {%- if _explicit_status is not null %} data-explicit-status="{{ _explicit_status }}"{% endif %}
     {{ attributes.defaults({class: 'group/step min-w-0'|tailwind_classes}) }}
 >
     {%- if _href is not null -%}
