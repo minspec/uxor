@@ -340,8 +340,9 @@ The [Refresh images workflow](.github/workflows/refresh-images.yml) checks the P
 to the client ID of an App installed only for this repository with Contents and Pull requests write access.
 Put `UXOR_IMAGE_REFRESH_APP_PRIVATE_KEY` in the `image-refresh` environment and restrict deployment branches
 for that environment to `main`. Without the App configuration the workflow reports available changes.
-Dependabot's regular version checks have a later weekly slot. GitHub runs the schedules after the workflows
-are on the default branch.
+Dependabot's regular version checks run on a consolidated monthly slot targeting `dev` (with auto-rebase
+disabled and a 7-day cooldown; security updates remain immediate). GitHub runs the schedules after the
+workflows are on the default branch.
 
 ## Conventions
 
