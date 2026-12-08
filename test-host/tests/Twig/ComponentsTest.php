@@ -297,4 +297,18 @@ final class ComponentsTest extends KernelTestCase
         self::assertSame('button', $userCrawler->filter('[data-uxor-dropdown-target="trigger"]')->attr('type'));
         self::assertSame('csrf-protection', $userCrawler->filter('form input[type="hidden"]')->attr('data-controller'));
     }
+
+    public function testApiTokensMarksCreatedTokenRevealTemporary(): void
+    {
+        $secret = 'ux_live_once_only_secret_987654';
+        $html = self::getContainer()->get('twig')->createTemplate(
+            '<twig:ApiTokens :createdToken="secret" />'
+        )->render(['secret' => $secret]);
+        $crawler = (new RenderedComponent($html))->crawler();
+
+        $reveal = $crawler->filter('[role="status"][data-turbo-temporary]');
+        self::assertCount(1, $reveal, 'one-time token reveal container must carry data-turbo-temporary');
+        self::assertStringContainsString($secret, $reveal->filter('code')->text());
+        self::assertSame($secret, $reveal->filter('[data-uxor-copy-button-value-value]')->attr('data-uxor-copy-button-value-value'));
+    }
 }

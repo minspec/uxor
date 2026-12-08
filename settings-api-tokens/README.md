@@ -24,16 +24,39 @@ An API token management settings card with token generation, a one-time secret r
 
 ## Usage
 
-Drops into `layouts/settings.html.twig`. Flash the plaintext token once after generation and pass it via `createdToken` (never store plaintext tokens in your database—store only a secure hash and short display prefix).
+Drops into `layouts/settings.html.twig`. Store only a secure hash and short display prefix of each token in your database. Immediately after generating a token, place the plaintext secret in a dedicated single-use session attribute (not Symfony's generic flash bag), pop it in the controller before rendering, and pass it as a dedicated `createdToken` variable. `layouts/base.html.twig` renders its `toasts` block before `body` and drains `app.flashes`, so putting a token into generic flashes would display it in a toast and leave `createdToken` empty.
+
+`ApiTokens` marks the reveal box `data-turbo-temporary` so Turbo Drive removes both the visible token and `CopyButton`'s data attribute before caching a page snapshot. When rendering a newly created token, also send `Cache-Control: no-store`.
+
+```php
+// src/Controller/ApiTokensController.php
+#[Route('/settings/api-tokens', name: 'app_api_tokens', methods: ['GET'])]
+public function index(Request $request): Response
+{
+    $createdToken = $request->hasSession() ? $request->getSession()->remove('api_token_created') : null;
+
+    $response = $this->render('settings/api_tokens.html.twig', [
+        'createdToken' => is_string($createdToken) ? $createdToken : null,
+        'tokens' => $this->tokenRepository->listForUser($this->getUser()),
+    ]);
+
+    if (is_string($createdToken)) {
+        $response->headers->set('Cache-Control', 'no-store');
+    }
+
+    return $response;
+}
+```
 
 ```twig
+{# templates/settings/api_tokens.html.twig #}
 {% extends 'layouts/settings.html.twig' %}
 
 {% block title %}API tokens{% endblock %}
 {% block page_title %}Settings{% endblock %}
 {% block settings_content %}
     <twig:ApiTokens
-        :createdToken="app.flashes('api_token_created')|first"
+        :createdToken="createdToken"
         :createAction="path('app_api_tokens_create')"
         :createToken="csrf_token('api-tokens-create')"
         :tokens="tokens"
