@@ -1,0 +1,77 @@
+{%- props
+    ## string Section heading rendered as an `h2`.
+    title = 'Simple, transparent pricing',
+    ## string|null Supporting line under the heading.
+    description = null,
+    ## array Pricing tiers: `[{name, description?, price, period?, badge?, featured?, features: string[], ctaLabel?, ctaHref?}]`.
+    plans = []
+-%}
+{%- set attributes = attributes|uxor_safe_attributes -%}
+{%- set _header -%}
+    {##- Optional extra header control below the description, such as a billing-cycle `SegmentedControl`. -#}
+    {%- block header %}{% endblock -%}
+{%- endset -%}
+{%- set _footer -%}
+    {##- Optional footnote or enterprise note rendered below the pricing grid. -#}
+    {%- block footer %}{% endblock -%}
+{%- endset -%}
+{%- set _grid_cols = plans|length == 2 ? 'grid-cols-1 @2xl:grid-cols-2' : (plans|length >= 3 ? 'grid-cols-1 @3xl:grid-cols-3' : 'grid-cols-1') -%}
+<section {{ attributes.defaults({class: '@container w-full space-y-8'|tailwind_classes}) }}>
+    <div class="mx-auto max-w-2xl text-center">
+        <h2 class="text-2xl font-semibold tracking-tight text-heading">{{ title ~ '' }}</h2>
+        {%- if description %}
+            <p class="mt-2 text-sm text-body">{{ description ~ '' }}</p>
+        {%- endif %}
+        {%- if _header|trim %}
+            <div class="mt-5 flex justify-center">{{ _header }}</div>
+        {%- endif %}
+    </div>
+
+    {%- if plans|length %}
+        <div class="{{ ('grid gap-6 ' ~ _grid_cols)|tailwind_classes }}">
+            {%- for plan in plans %}
+                {%- set _featured = plan.featured|default(false) -%}
+                {%- set _cta_href = plan.ctaHref is defined and plan.ctaHref is not null ? plan.ctaHref|uxor_safe_url : null -%}
+                {%- set _cta_label = plan.ctaLabel|default('Get started') ~ '' -%}
+                <twig:Card class="{{ (_featured ? 'flex flex-col border-brand ring-1 ring-brand' : 'flex flex-col')|tailwind_classes }}">
+                    <twig:Card:Header>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <twig:Card:Title as="h3" class="text-lg">{{ plan.name|default('Plan') ~ '' }}</twig:Card:Title>
+                            {%- if plan.badge is defined and plan.badge %}
+                                <twig:Badge :variant="_featured ? 'brand' : 'gray'" size="sm">{{ plan.badge ~ '' }}</twig:Badge>
+                            {%- endif %}
+                        </div>
+                        {%- if plan.description is defined and plan.description %}
+                            <p class="mt-1.5 text-sm text-body">{{ plan.description ~ '' }}</p>
+                        {%- endif %}
+                        <p class="mt-4 flex items-baseline gap-1">
+                            <span class="text-3xl font-bold tracking-tight text-heading">{{ plan.price|default('$0') ~ '' }}</span>
+                            {%- if plan.period is defined and plan.period %}
+                                <span class="text-sm text-body">{{ plan.period ~ '' }}</span>
+                            {%- endif %}
+                        </p>
+                    </twig:Card:Header>
+                    <twig:Card:Content class="flex flex-1 flex-col justify-between gap-6">
+                        {%- if plan.features is defined and plan.features|length %}
+                            <ul class="space-y-2.5 text-sm text-body">
+                                {%- for feature in plan.features %}
+                                    <li class="flex items-start gap-2.5">
+                                        <twig:ux:icon name="lucide:check" class="mt-0.5 size-4 shrink-0 text-fg-success-strong" aria-hidden="true" />
+                                        <span>{{ feature ~ '' }}</span>
+                                    </li>
+                                {%- endfor %}
+                            </ul>
+                        {%- endif %}
+                        {%- if _cta_href is not null %}
+                            <twig:Button as="a" :href="_cta_href" :variant="_featured ? 'default' : 'outline'" class="w-full">{{ _cta_label }}</twig:Button>
+                        {%- endif %}
+                    </twig:Card:Content>
+                </twig:Card>
+            {%- endfor %}
+        </div>
+    {%- endif %}
+
+    {%- if _footer|trim %}
+        <div class="text-center text-sm text-body">{{ _footer }}</div>
+    {%- endif %}
+</section>

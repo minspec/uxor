@@ -115,16 +115,19 @@ Installed with the recipes that use it; install it yourself only for code of you
 
 ## Blocks
 
-A block is a ready-made part of a page, built from the components above. Each one is a Twig component with
-its own name: `dashboard-home` renders as `<twig:DashboardHome>`, `resource-index` as `<twig:ResourceIndex>`,
-`resource-detail` as `<twig:ResourceDetail>`, `form-page` as `<twig:FormPage>`, `danger-zone` as `<twig:DangerZone>`,
-`user-menu` as `<twig:UserMenu>`, `notification-center` as `<twig:NotificationCenter>`, `login` as `<twig:LoginForm>`,
-`social-login` as `<twig:SocialLogin>`, `signup` as `<twig:SignupForm>`, `forgot-password` as `<twig:ForgotPasswordForm>`,
-`reset-password` as `<twig:ResetPasswordForm>`, `verify-email` as `<twig:VerifyEmail>`,
-`settings-profile` as `<twig:SettingsProfile>`, `settings-password` as `<twig:SettingsPassword>`,
-`settings-notifications` as `<twig:SettingsNotifications>`, `team-members` as `<twig:TeamMembers>`,
-`settings-api-tokens` as `<twig:ApiTokens>`, `connected-accounts` as `<twig:ConnectedAccounts>` and
-`not-found` as `<twig:NotFound>`.
+A block is a ready-made part of a page, built from the components above. Start with a block when building a
+standard screen (CRUD, auth, settings, SaaS marketing, or app shell chrome) instead of assembling primitives
+from scratch. Each block is a Twig component with its own name: `dashboard-home` renders as
+`<twig:DashboardHome>`, `resource-index` as `<twig:ResourceIndex>`, `resource-detail` as `<twig:ResourceDetail>`,
+`form-page` as `<twig:FormPage>`, `danger-zone` as `<twig:DangerZone>`, `user-menu` as `<twig:UserMenu>`,
+`notification-center` as `<twig:NotificationCenter>`, `login` as `<twig:LoginForm>`, `social-login` as
+`<twig:SocialLogin>`, `signup` as `<twig:SignupForm>`, `forgot-password` as `<twig:ForgotPasswordForm>`,
+`reset-password` as `<twig:ResetPasswordForm>`, `verify-email` as `<twig:VerifyEmail>`, `settings-profile` as
+`<twig:SettingsProfile>`, `settings-password` as `<twig:SettingsPassword>`, `settings-notifications` as
+`<twig:SettingsNotifications>`, `team-members` as `<twig:TeamMembers>`, `settings-api-tokens` as
+`<twig:ApiTokens>`, `connected-accounts` as `<twig:ConnectedAccounts>`, `billing-overview` as
+`<twig:BillingOverview>`, `pricing-table` as `<twig:PricingTable>`, `faq-section` as `<twig:FaqSection>`,
+`onboarding-checklist` as `<twig:OnboardingChecklist>` and `not-found` as `<twig:NotFound>`.
 
 | Recipe | |
 |---|---|
@@ -147,4 +150,22 @@ its own name: `dashboard-home` renders as `<twig:DashboardHome>`, `resource-inde
 | [`team-members`](../team-members/README.md) | A workspace team card with invite form, member roles, last-owner protection, `ConfirmDialog` removal and pending invitations. |
 | [`settings-api-tokens`](../settings-api-tokens/README.md) | An API token settings card with generation form, one-time secret `CopyButton` reveal, active token table and `ConfirmDialog` revocation. |
 | [`connected-accounts`](../connected-accounts/README.md) | Connected provider identities with distinct CSRF-protected POST connection and disconnection forms, and explanations for unavailable actions. |
+| [`billing-overview`](../billing-overview/README.md) | A billing settings screen combining current plan card, quota meters, portal actions and invoice history table. |
+| [`pricing-table`](../pricing-table/README.md) | A responsive multi-tier pricing section with featured plan emphasis, feature checklists, CTA links and billing header slot. |
+| [`faq-section`](../faq-section/README.md) | An expandable frequently asked questions section built on `Accordion` with an optional contact support prompt. |
+| [`onboarding-checklist`](../onboarding-checklist/README.md) | A workspace setup card with automatic completion `Progress` bar, ordered step items, action links and dismiss form. |
 | [`not-found`](../not-found/README.md) | The content of a 404 (or any error) page: status, title, explanation and a way back. |
+
+### Screen-to-block map
+
+| Screen | Install block(s) | Twig component(s) | Layout |
+|---|---|---|---|
+| App dashboard | `dashboard-home`, `onboarding-checklist` | `<twig:DashboardHome>`, `<twig:OnboardingChecklist>` | `layouts/app.html.twig` |
+| App navbar account & alerts | `user-menu`, `notification-center`, `command-palette` | `<twig:UserMenu>`, `<twig:NotificationCenter>`, `<twig:CommandPalette>` | `layouts/app.html.twig` (`navbar_actions`) |
+| Collection / CRUD list | `resource-index` (+ `data-table` or `data-table-live`) | `<twig:ResourceIndex>` | `layouts/app.html.twig` |
+| Resource show / detail | `resource-detail` | `<twig:ResourceDetail>` | `layouts/app.html.twig` |
+| Resource create / edit | `form-page`, `danger-zone` | `<twig:FormPage>`, `<twig:DangerZone>` | `layouts/app.html.twig` |
+| Auth flow | `login`, `social-login`, `signup`, `forgot-password`, `reset-password`, `verify-email` | `<twig:LoginForm>`, `<twig:SocialLogin>`, `<twig:SignupForm>`, `<twig:ForgotPasswordForm>`, `<twig:ResetPasswordForm>`, `<twig:VerifyEmail>` | `layouts/auth.html.twig` |
+| Account & team settings | `settings-profile`, `settings-password`, `settings-notifications`, `connected-accounts`, `team-members`, `settings-api-tokens`, `billing-overview`, `danger-zone` | `<twig:SettingsProfile>`, `<twig:SettingsPassword>`, `<twig:SettingsNotifications>`, `<twig:ConnectedAccounts>`, `<twig:TeamMembers>`, `<twig:ApiTokens>`, `<twig:BillingOverview>`, `<twig:DangerZone>` | `layouts/settings.html.twig` |
+| Pricing & FAQ | `pricing-table`, `faq-section` | `<twig:PricingTable>`, `<twig:FaqSection>` | `layouts/blank.html.twig` or `layouts/app.html.twig` |
+| Error page | `not-found` | `<twig:NotFound>` | `layouts/error.html.twig` |

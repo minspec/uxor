@@ -1,0 +1,62 @@
+{%- props
+    ## string Unique prefix passed to the inner `Accordion` for trigger and panel ids.
+    idPrefix = 'faq-section',
+    ## string Section heading rendered as an `h2`.
+    title = 'Frequently asked questions',
+    ## string|null Supporting line under the heading.
+    description = null,
+    ## array Question and answer items: `[{question, answer, open?}]`.
+    items = [],
+    ## boolean Whether multiple FAQ items may remain open simultaneously.
+    multiple = false,
+    ## 'default'|'flush' Visual style forwarded to `Accordion`.
+    variant = 'default',
+    ## string|null Optional heading for the contact prompt shown below the accordion when `contactHref` is set.
+    contactTitle = 'Still have questions?',
+    ## string|null Optional description for the contact prompt.
+    contactDescription = 'Reach out to our team and we will get back to you quickly.',
+    ## string|null Destination URL for the contact CTA button; a URL other than relative, http(s), mailto or tel renders `#`.
+    contactHref = null,
+    ## string Label of the contact CTA button.
+    contactLabel = 'Contact support'
+-%}
+{%- set attributes = attributes|uxor_safe_attributes -%}
+{%- set _variant = variant in ['default', 'flush'] ? variant : 'default' -%}
+{%- set _contact_href = contactHref is not null ? contactHref|uxor_safe_url : null -%}
+<section {{ attributes.defaults({class: 'w-full max-w-3xl space-y-6'|tailwind_classes}) }}>
+    <div>
+        <h2 class="text-2xl font-semibold tracking-tight text-heading">{{ title ~ '' }}</h2>
+        {%- if description %}
+            <p class="mt-2 text-sm text-body">{{ description ~ '' }}</p>
+        {%- endif %}
+    </div>
+
+    {%- if items|length %}
+        <twig:Accordion :idPrefix="idPrefix ~ ''" :multiple="multiple" :variant="_variant">
+            {%- for item in items %}
+                {%- set _item_val = 'q-' ~ loop.index -%}
+                {%- set _item_open = item.open|default(false) -%}
+                {%- set _question = item.question|default('') ~ '' -%}
+                {%- set _answer = item.answer|default('') ~ '' -%}
+                <twig:Accordion:Item :value="_item_val" :open="_item_open">
+                    <twig:Accordion:Trigger>{{ _question }}</twig:Accordion:Trigger>
+                    <twig:Accordion:Content>{{ _answer }}</twig:Accordion:Content>
+                </twig:Accordion:Item>
+            {%- endfor %}
+        </twig:Accordion>
+    {%- endif %}
+
+    {%- if _contact_href is not null %}
+        <div class="flex flex-wrap items-center justify-between gap-4 rounded-base border border-default bg-neutral-secondary-soft p-5">
+            <div class="min-w-0 flex-1">
+                {%- if contactTitle %}
+                    <p class="font-medium text-heading">{{ contactTitle ~ '' }}</p>
+                {%- endif %}
+                {%- if contactDescription %}
+                    <p class="mt-0.5 text-sm text-body">{{ contactDescription ~ '' }}</p>
+                {%- endif %}
+            </div>
+            <twig:Button as="a" variant="outline" :href="_contact_href" class="shrink-0">{{ contactLabel ~ '' }}</twig:Button>
+        </div>
+    {%- endif %}
+</section>

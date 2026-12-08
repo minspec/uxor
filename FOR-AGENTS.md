@@ -56,8 +56,12 @@ explicitly requested evaluation of unreleased work.
 
 3. Read the recipe's README for the chosen revision before using it: `<recipe>/README.md` in UXor.
    Check the application's installed files for local adaptations.
-4. Pages extend `layouts/app.html.twig` (`ux:install layouts`), or `auth`, `settings`, `error` or `blank`. A block
-   such as `dashboard-home` or `login` shows a whole page, controller included, in its README.
+4. **Start with blocks first.** Pages extend `layouts/app.html.twig` (`ux:install layouts`), or `auth`, `settings`,
+   `error` or `blank`. Check the **Blocks** table (and the screen-to-block map in [`docs/RECIPES.md`](docs/RECIPES.md#screen-to-block-map))
+   before hand-assembling primitives: blocks such as `resource-index`, `resource-detail`, `form-page`, `danger-zone`,
+   `user-menu`, `notification-center`, `settings-*`, `team-members`, `billing-overview`, `pricing-table`, `faq-section`,
+   `onboarding-checklist`, `login`, `reset-password`, and `verify-email` compose the kit's primitives, security checks,
+   and responsive container queries for you.
 
 ## Optional Composer companion and application guidance
 
@@ -207,6 +211,10 @@ Every recipe, as [`docs/RECIPES.md`](docs/RECIPES.md) lists it:
 | [`team-members`](team-members/README.md) | A workspace team card with invite form, member roles, last-owner protection, `ConfirmDialog` removal and pending invitations. |
 | [`settings-api-tokens`](settings-api-tokens/README.md) | An API token settings card with generation form, one-time secret `CopyButton` reveal, active token table and `ConfirmDialog` revocation. |
 | [`connected-accounts`](connected-accounts/README.md) | Connected provider identities with distinct CSRF-protected POST connection and disconnection forms, and explanations for unavailable actions. |
+| [`billing-overview`](billing-overview/README.md) | A billing settings screen combining current plan card, quota meters, portal actions and invoice history table. |
+| [`pricing-table`](pricing-table/README.md) | A responsive multi-tier pricing section with featured plan emphasis, feature checklists, CTA links and billing header slot. |
+| [`faq-section`](faq-section/README.md) | An expandable frequently asked questions section built on `Accordion` with an optional contact support prompt. |
+| [`onboarding-checklist`](onboarding-checklist/README.md) | A workspace setup card with automatic completion `Progress` bar, ordered step items, action links and dismiss form. |
 | [`not-found`](not-found/README.md) | The content of a 404 (or any error) page: status, title, explanation and a way back. |
 
 <!-- recipes:end -->

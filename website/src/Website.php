@@ -10,10 +10,12 @@ use Symfony\Component\Routing\Generator\UrlGenerator;
 use Symfony\Component\Routing\RequestContext;
 use Symfony\Component\Routing\Route;
 use Symfony\Component\Routing\RouteCollection;
+use Symfony\UX\Toolkit\Component\ComponentDocParser;
 use Symfony\UX\Toolkit\Dependency\ImportmapPackageDependency;
 use Symfony\UX\Toolkit\Dependency\PhpPackageDependency;
 use Symfony\UX\Toolkit\Dependency\RecipeDependency;
 use Symfony\UX\Toolkit\Recipe\Recipe;
+use Symfony\UX\Toolkit\Recipe\RecipeType;
 use Twig\Environment;
 use Twig\Loader\FilesystemLoader;
 use Twig\TwigFunction;
@@ -394,6 +396,43 @@ final class Website
             ];
         }
 
+        $docParser = new ComponentDocParser();
+        $directRecipeDeps = [];
+        foreach ($recipeDependencies as $name => $deps) {
+            $directRecipeDeps[$name] = array_map(static fn (RecipeDependency $dep): string => $dep->name, $deps['recipes']);
+        }
+        $transitiveByRecipe = [];
+        foreach (array_keys($directRecipeDeps) as $name) {
+            $visited = [];
+            $queue = $directRecipeDeps[$name];
+            while ([] !== $queue) {
+                $depName = array_shift($queue);
+                if ($depName === $name || isset($visited[$depName])) {
+                    continue;
+                }
+                $visited[$depName] = true;
+                foreach ($directRecipeDeps[$depName] ?? [] as $next) {
+                    if (!isset($visited[$next])) {
+                        $queue[] = $next;
+                    }
+                }
+            }
+            $list = array_keys($visited);
+            sort($list);
+            $transitiveByRecipe[$name] = $list;
+        }
+        $usedInBlocks = [];
+        foreach ($categories as $category) {
+            foreach ($category['recipes'] as $recipe) {
+                if (RecipeType::Block !== $recipe->manifest->type) {
+                    continue;
+                }
+                foreach ($transitiveByRecipe[$recipe->name] ?? [] as $depName) {
+                    $usedInBlocks[$depName][$recipe->name] = true;
+                }
+            }
+        }
+
         $categoryList = [];
         $recipeList = [];
         foreach ($categories as $category) {
@@ -404,6 +443,13 @@ final class Website
             ];
             foreach ($category['recipes'] as $recipe) {
                 $deps = $recipeDependencies[$recipe->name] ?? ['recipes' => [], 'composer' => [], 'importmap' => []];
+                $composerDeps = array_map(static fn (PhpPackageDependency $dep): string => (string) $dep, $deps['composer']);
+                $importmapDeps = array_map(static fn (ImportmapPackageDependency $dep): string => (string) $dep, $deps['importmap']);
+                $transitive = $transitiveByRecipe[$recipe->name] ?? [];
+                $meta = $this->recipeMetadata($recipe, $docParser, $composerDeps, $transitive);
+                $blocksUsing = array_keys($usedInBlocks[$recipe->name] ?? []);
+                sort($blocksUsing);
+
                 $recipeList[] = [
                     'name' => $recipe->name,
                     'title' => $recipe->manifest->name,
@@ -415,11 +461,17 @@ final class Website
                     'sourceUrl' => $manifest->homepage.'/tree/'.$sourceRef.'/'.$recipe->name,
                     'installCommand' => \sprintf('php bin/console ux:install %s --kit=%s:%s', $recipe->name, $manifest->homepage, $this->ref),
                     'examples' => $counts[$recipe->name] ?? 0,
+                    'twigComponents' => $meta['twigComponents'],
+                    'files' => $meta['files'],
+                    'controllers' => $meta['controllers'],
+                    'capabilities' => $meta['capabilities'],
                     'dependencies' => [
-                        'recipes' => array_map(static fn (RecipeDependency $dep): string => $dep->name, $deps['recipes']),
-                        'composer' => array_map(static fn (PhpPackageDependency $dep): string => (string) $dep, $deps['composer']),
-                        'importmap' => array_map(static fn (ImportmapPackageDependency $dep): string => (string) $dep, $deps['importmap']),
+                        'recipes' => $directRecipeDeps[$recipe->name] ?? [],
+                        'composer' => $composerDeps,
+                        'importmap' => $importmapDeps,
                     ],
+                    'transitiveDependencies' => $transitive,
+                    'usedInBlocks' => $blocksUsing,
                 ];
             }
         }
@@ -471,5 +523,107 @@ final class Website
         ], static fn (mixed $v): bool => null !== $v);
 
         return json_encode($payload, \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE | \JSON_THROW_ON_ERROR)."\n";
+    }
+
+    /**
+     * @param list<string> $composerDeps
+     * @param list<string> $transitiveDeps
+     *
+     * @return array{
+     *     twigComponents: list<array{name: string, template: string, props: list<array<string, mixed>>, blocks: list<array{name: string, description: string}>}>,
+     *     files: list<string>,
+     *     controllers: list<string>,
+     *     capabilities: list<string>,
+     * }
+     */
+    private function recipeMetadata(Recipe $recipe, ComponentDocParser $docParser, array $composerDeps, array $transitiveDeps): array
+    {
+        $files = [];
+        $controllers = [];
+        $twigComponents = [];
+        $capabilities = [];
+
+        foreach ($recipe->getFiles() as $file) {
+            $dest = str_replace('\\', '/', $file->destinationRelativePathName);
+            $files[] = $dest;
+
+            if (preg_match('#(?:^|/)controllers/([a-z0-9_]+)_controller\.js$#', $dest, $match)) {
+                $controllers[] = str_replace('_', '-', $match[1]);
+                $capabilities['interactive'] = true;
+            }
+            if (str_ends_with($dest, '.css')) {
+                $capabilities['stylesheets'] = true;
+            }
+            if (str_starts_with($dest, 'src/') && str_ends_with($dest, '.php')) {
+                $capabilities['php-classes'] = true;
+            }
+
+            if (preg_match('#(?:^|/)templates/components/(.+)\.html\.twig$#', $dest, $match)) {
+                $componentName = str_replace('/', ':', $match[1]);
+                $source = (string) file_get_contents(Path::join($recipe->absolutePath, $file->sourceRelativePathName));
+                if (str_contains($source, 'ux:icon')) {
+                    $capabilities['icons'] = true;
+                }
+                if (str_contains($source, 'data-turbo') || str_contains($source, 'turbo-frame')) {
+                    $capabilities['turbo'] = true;
+                }
+                if (str_contains($source, 'form_theme') || str_contains($source, 'FormView')) {
+                    $capabilities['form'] = true;
+                }
+
+                $doc = $docParser->parse($source);
+                $props = [];
+                foreach ($doc->props as $prop) {
+                    $entry = [
+                        'name' => $prop->name,
+                        'type' => $prop->type,
+                        'description' => $prop->description,
+                        'required' => null === $prop->default,
+                    ];
+                    if (null !== $prop->default) {
+                        $entry['default'] = $prop->default;
+                    }
+                    $props[] = $entry;
+                }
+                $blocks = [];
+                foreach ($doc->blocks as $block) {
+                    $blocks[] = [
+                        'name' => $block->name,
+                        'description' => $block->description,
+                    ];
+                }
+                $twigComponents[] = [
+                    'name' => $componentName,
+                    'template' => $dest,
+                    'props' => $props,
+                    'blocks' => $blocks,
+                ];
+            }
+        }
+
+        if (\in_array('form-theme', $transitiveDeps, true) || 'form-theme' === $recipe->name) {
+            $capabilities['form'] = true;
+        }
+        if (\in_array('turbo', $transitiveDeps, true) || 'turbo' === $recipe->name) {
+            $capabilities['turbo'] = true;
+        }
+        foreach ($composerDeps as $pkg) {
+            if (str_starts_with($pkg, 'symfony/ux-live-component')) {
+                $capabilities['live'] = true;
+            }
+        }
+
+        sort($files);
+        $controllers = array_values(array_unique($controllers));
+        sort($controllers);
+        $capabilityList = array_keys($capabilities);
+        sort($capabilityList);
+
+        return [
+            'twigComponents' => $twigComponents,
+            'files' => $files,
+            'controllers' => $controllers,
+            'capabilities' => $capabilityList,
+        ];
     }
 }

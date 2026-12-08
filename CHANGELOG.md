@@ -12,6 +12,12 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 
 ### Added
 
+- Four Tier 3 SaaS, onboarding, and billing block recipes: `pricing-table` (`<twig:PricingTable>`), `faq-section`
+  (`<twig:FaqSection>`), `onboarding-checklist` (`<twig:OnboardingChecklist>`), and `billing-overview`
+  (`<twig:BillingOverview>`), plus a screen-to-block composition map in `docs/RECIPES.md` and `FOR-AGENTS.md`.
+- Enriched `recipes.json` catalog metadata exported by `website/`: each recipe now exposes parsed `twigComponents`
+  (props and blocks), copied `files`, Stimulus `controllers`, `capabilities`, `transitiveDependencies`, and
+  `usedInBlocks`.
 - Six Tier 2 authentication and account settings block recipes: `reset-password` (`<twig:ResetPasswordForm>`),
   `verify-email` (`<twig:VerifyEmail>`), `settings-password` (`<twig:SettingsPassword>`), `settings-notifications`
   (`<twig:SettingsNotifications>`), `team-members` (`<twig:TeamMembers>`), and `settings-api-tokens`
