@@ -100,7 +100,7 @@ function inspect(doc: Document, link: string, text: string): Parsed {
         root: root ? { tag: root.localName, type: root.getAttribute('type') } : null,
         legends: doc.querySelectorAll('legend').length,
         links: [...doc.querySelectorAll('a')]
-            .filter((a) => a.textContent?.trim() === link)
+            .filter((a) => a.textContent?.replace(/\s+/g, ' ').trim() === link)
             .map((a) => ({ href: a.getAttribute('href'), protocol: a.protocol })),
         image: image ? { src: image.getAttribute('src'), protocol: image.src ? new URL(image.src).protocol : '' } : null,
         textProtocol: protocolOf(text),
