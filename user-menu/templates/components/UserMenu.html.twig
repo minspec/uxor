@@ -34,8 +34,8 @@
 <div {{ attributes.defaults({class: 'inline-block'|tailwind_classes}) }}>
     <twig:Dropdown :id="id ~ ''" :open="open" :placement="placement ~ ''">
         <twig:Dropdown:Trigger>
-            <twig:Button variant="ghost" class="h-auto gap-2.5 px-2 py-1.5 text-start" {{ ...dropdown_trigger_attrs }}>
-                <twig:Avatar class="size-8 shrink-0">
+            <twig:Button type="button" variant="ghost" class="h-auto gap-2.5 px-2 py-1.5 text-start" {{ ...dropdown_trigger_attrs }}>
+                <twig:Avatar size="sm" class="shrink-0">
                     {%- if avatarSrc %}<twig:Avatar:Image :src="avatarSrc" alt="" />{% endif -%}
                     <twig:Avatar:Fallback>{{ _initials ?: 'U' }}</twig:Avatar:Fallback>
                 </twig:Avatar>
@@ -68,7 +68,7 @@
                 <twig:Dropdown:Group>
                     <li role="none">
                         <form action="{{ _logout_action }}" method="post" data-turbo="false" data-turbo-prefetch="false">
-                            <input type="hidden" name="{{ logoutTokenName ~ '' }}" value="{{ _logout_token }}">
+                            <input type="hidden" name="{{ logoutTokenName ~ '' }}" value="{{ _logout_token }}" data-controller="csrf-protection">
                             <button
                                 type="submit"
                                 role="menuitem"

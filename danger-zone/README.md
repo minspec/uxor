@@ -49,7 +49,7 @@ Supply a server-generated `action` route and a CSRF `token`. Clicking the danger
 
 ### Unavailable action
 
-Use `disabled="true"` with `disabledReason` when policy blocks deletion (for example when active subscriptions or other owners must be removed first).
+Use `:disabled="true"` with `disabledReason` when policy blocks deletion (for example when active subscriptions or other owners must be removed first).
 
 ```twig {"preview":true}
 <div class="w-full max-w-xl">

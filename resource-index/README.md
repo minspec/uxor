@@ -41,12 +41,12 @@ For this example, install the [segmented-control](../segmented-control/README.md
                     <twig:Table:Row>
                         <twig:Table:Cell class="font-medium text-heading">Atlas API</twig:Table:Cell>
                         <twig:Table:Cell>Bonnie Green</twig:Table:Cell>
-                        <twig:Table:Cell><twig:Badge variant="success" size="sm">Active</twig:Badge></twig:Table:Cell>
+                        <twig:Table:Cell><twig:Badge variant="success">Active</twig:Badge></twig:Table:Cell>
                     </twig:Table:Row>
                     <twig:Table:Row>
                         <twig:Table:Cell class="font-medium text-heading">Northwind Portal</twig:Table:Cell>
                         <twig:Table:Cell>Jese Leos</twig:Table:Cell>
-                        <twig:Table:Cell><twig:Badge variant="warning" size="sm">In review</twig:Badge></twig:Table:Cell>
+                        <twig:Table:Cell><twig:Badge variant="warning">In review</twig:Badge></twig:Table:Cell>
                     </twig:Table:Row>
                 </twig:Table:Body>
             </twig:Table>
@@ -91,7 +91,7 @@ For this example, install the [segmented-control](../segmented-control/README.md
 
 ### Empty collection
 
-Pass `empty="true"` to swap the collection slot for an `EmptyState` card automatically reusing `createLabel` and `createHref` (or overriding them with `emptyActionLabel`, `emptyActionHref`, or the `emptyActions` block).
+Pass `:empty="true"` to swap the collection slot for an `EmptyState` card automatically reusing `createLabel` and `createHref` (or overriding them with `emptyActionLabel`, `emptyActionHref`, or the `emptyActions` block).
 
 ```twig {"preview":true}
 <div class="w-full">

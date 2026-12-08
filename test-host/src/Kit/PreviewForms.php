@@ -41,6 +41,7 @@ final class PreviewForms
             'signup' => ['component' => 'SignupForm', 'formType' => RegistrationType::class, 'rootErrors' => true],
             'forgot-password' => ['component' => 'ForgotPasswordForm', 'formType' => ForgotPasswordType::class, 'rootErrors' => true],
             'settings-profile' => ['component' => 'SettingsProfile', 'formType' => ProfileType::class, 'rootErrors' => true, 'props' => 'name="Bonnie Green" email="bonnie@example.com"'],
+            'form-page' => ['component' => 'FormPage', 'formType' => ResourceFormType::class, 'rootErrors' => true, 'props' => 'title="Edit project"'],
         ];
     }
 

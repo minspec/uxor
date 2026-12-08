@@ -72,7 +72,7 @@
         <twig:block name="actions">
             {{ _actions }}
             {%- if _create_href is not null and createLabel %}
-                <twig:Button as="a" :href="_create_href">
+                <twig:Button as="a" :href="_create_href" class="gap-1.5">
                     <twig:ux:icon name="lucide:plus" class="size-4" aria-hidden="true" />
                     {{ createLabel ~ '' }}
                 </twig:Button>
@@ -88,7 +88,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="min-w-0 flex-1">{{ _toolbar }}</div>
             {%- if count is not null %}
-                <twig:Badge variant="gray" size="sm" class="shrink-0">{{ count ~ '' }}</twig:Badge>
+                <twig:Badge variant="gray" class="shrink-0">{{ count ~ '' }}</twig:Badge>
             {%- endif %}
         </div>
     {%- endif %}
@@ -108,7 +108,7 @@
                         {%- if _empty_actions|trim %}
                             {{ _empty_actions }}
                         {%- elseif _empty_href is not null and _empty_label %}
-                            <twig:Button as="a" :href="_empty_href">
+                            <twig:Button as="a" :href="_empty_href" class="gap-1.5">
                                 <twig:ux:icon name="lucide:plus" class="size-4" aria-hidden="true" />
                                 {{ _empty_label ~ '' }}
                             </twig:Button>

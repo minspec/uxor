@@ -24,7 +24,7 @@ A create or edit screen wrapping a Symfony form in a card with breadcrumbs, page
 
 ## Usage
 
-`FormPage` applies `form/uxor_layout.html.twig` directly to `form`, so it works even if `twig.form_themes` is not configured globally. By default it renders every field via `form_widget(form)`; override the `fields` block when you want a multi-column grid or grouped sections.
+`FormPage` renders its own `PageHeader` (`h1`), so leave a layout's `page_title` block empty when extending `layouts/app.html.twig`. It applies `form/uxor_layout.html.twig` directly to `form`, so it works even if `twig.form_themes` is not configured globally. By default it renders every field via `form_widget(form)`; override the `fields` block when you want a multi-column grid or grouped sections.
 
 ```twig
 {% extends 'layouts/app.html.twig' %}

@@ -87,6 +87,9 @@ final class HostilePropsCommand
         ['ResourceDetail', 'editHref', '<twig:ResourceDetail title="Order #1" :editHref="value" />', 'Edit', null],
         ['FormPage', 'cancelHref', '<twig:FormPage :form="form" title="Edit project" :cancelHref="value" />', 'Cancel', 'form-page'],
         ['NotificationCenter', 'viewAllHref', '<twig:NotificationCenter id="nc-url" :open="true" :viewAllHref="value" />', 'View all notifications', null],
+        ['NotificationCenter', 'items[].href', '<twig:NotificationCenter id="nc-item-url" :open="true" :items="[{title: \'Alert\', href: value}]" />', 'Alert', null],
+        ['UserMenu', 'items[].href', '<twig:UserMenu id="um-item-url" name="Ada" :open="true" :items="[{label: \'Profile\', href: value}]" />', 'Profile', null],
+        ['ResourceIndex', 'breadcrumbs[].href', '<twig:ResourceIndex title="Projects" :breadcrumbs="[{label: \'Home\', href: value}]" />', 'Home', null],
     ];
 
     /**
@@ -97,6 +100,9 @@ final class HostilePropsCommand
     private const ACTION_PROPS = [
         ['ConnectedAccounts', 'accounts[].connectAction', '<twig:ConnectedAccounts idPrefix="ca-c" :accounts="[{provider: \'github\', connected: false, connectAction: value, connectToken: \'tok\'}]" />'],
         ['ConnectedAccounts', 'accounts[].disconnectAction', '<twig:ConnectedAccounts idPrefix="ca-d" :accounts="[{provider: \'github\', connected: true, subject: \'sub-1\', disconnectAction: value, disconnectToken: \'tok\'}]" />'],
+        ['DangerZone', 'action', '<twig:DangerZone id="dz-act" :action="value" token="tok" />'],
+        ['NotificationCenter', 'markAllReadAction', '<twig:NotificationCenter id="nc-act" :open="true" :unreadCount="1" :markAllReadAction="value" markAllReadToken="tok" />'],
+        ['UserMenu', 'logoutAction', '<twig:UserMenu id="um-act" name="Ada" :open="true" :logoutAction="value" logoutToken="tok" />'],
     ];
 
     /** Inline event handlers, which every component drops, next to ordinary attributes, which it renders as given. */

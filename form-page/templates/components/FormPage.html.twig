@@ -19,11 +19,11 @@
     cancelLabel = 'Cancel',
     ## string|null Optional safe message shown in an `Alert` above the form.
     feedback = null,
-    ## 'danger'|'warning'|'success'|'info' Visual style of the feedback alert.
+    ## 'brand'|'danger'|'warning'|'success' Visual style of the feedback alert.
     feedbackVariant = 'danger'
 -%}
 {%- set attributes = attributes|uxor_safe_attributes -%}
-{%- set _feedback_variant = feedbackVariant in ['danger', 'warning', 'success', 'info'] ? feedbackVariant : 'danger' -%}
+{%- set _feedback_variant = feedbackVariant in ['brand', 'danger', 'warning', 'success'] ? feedbackVariant : 'danger' -%}
 {%- set _cancel_href = cancelHref is not null ? cancelHref|uxor_safe_url : null -%}
 {#- the block renders its form through the form-theme recipe, whatever twig.form_themes says -#}
 {%- form_theme form 'form/uxor_layout.html.twig' -%}

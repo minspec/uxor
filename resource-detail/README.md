@@ -77,7 +77,7 @@ For this example, install the [table](../table/README.md) recipe.
 
 ## Usage
 
-`ResourceDetail` uses a container query (`@4xl:grid-cols-3`) so the sidebar column sits next to the main column only when the block itself has room beside an app sidebar, and collapses cleanly to one column on phones or narrow containers. Omit the `aside` block to give the primary column the full width.
+`ResourceDetail` renders its own `PageHeader` (`h1`), so leave a layout's `page_title` block empty when extending `layouts/app.html.twig`. It uses a container query (`@4xl:grid-cols-3`) so the sidebar column sits next to the main column only when the block itself has room beside an app sidebar, and collapses cleanly to one column on phones or narrow containers. Omit the `aside` block to give the primary column the full width.
 
 ```twig
 {% extends 'layouts/app.html.twig' %}

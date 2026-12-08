@@ -51,14 +51,14 @@
                         </twig:Breadcrumb>
                     {%- endif %}
                     {%- if status %}
-                        <twig:Badge :variant="_status_variant" size="sm">{{ status ~ '' }}</twig:Badge>
+                        <twig:Badge :variant="_status_variant">{{ status ~ '' }}</twig:Badge>
                     {%- endif %}
                 </div>
             {%- endif %}
         </twig:block>
         <twig:block name="actions">
             {%- if _edit_href is not null %}
-                <twig:Button as="a" variant="outline" :href="_edit_href">
+                <twig:Button as="a" variant="outline" :href="_edit_href" class="gap-1.5">
                     <twig:ux:icon name="lucide:pencil" class="size-4" aria-hidden="true" />
                     {{ editLabel ~ '' }}
                 </twig:Button>

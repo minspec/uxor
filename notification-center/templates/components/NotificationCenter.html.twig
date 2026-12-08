@@ -32,7 +32,7 @@
 -%}
 {%- set attributes = attributes|uxor_safe_attributes -%}
 {%- set _computed_unread = items|filter((item) => item.unread|default(false))|length -%}
-{%- set _unread = unreadCount is not null ? (unreadCount + 0) : _computed_unread -%}
+{%- set _unread = unreadCount is not null and (unreadCount ~ '') matches '/^-?[0-9]+$/' ? max(0, unreadCount + 0) : _computed_unread -%}
 {%- set _trigger_label = _unread > 0 ? (triggerLabel ~ ' (' ~ _unread ~ ' unread)') : (triggerLabel ~ '') -%}
 {%- set _mark_action = markAllReadAction is not null ? markAllReadAction|uxor_safe_url('http', null) : null -%}
 {%- set _mark_token = markAllReadToken is not null ? markAllReadToken ~ '' : '' -%}
@@ -42,7 +42,7 @@
     {%- block footer %}{% endblock -%}
 {%- endset -%}
 <div {{ attributes.defaults({class: 'inline-block'|tailwind_classes}) }}>
-    <twig:Popover :id="id ~ ''" :open="open" :placement="placement ~ ''">
+    <twig:Popover :id="id ~ ''" :open="open" :placement="placement ~ ''" class="static inline-block">
         <twig:Popover:Trigger>
             <twig:Button variant="ghost" size="icon" class="relative" aria-label="{{ _trigger_label }}" {{ ...popover_trigger_attrs }}>
                 <twig:ux:icon name="lucide:bell" class="size-5" aria-hidden="true" />
@@ -57,7 +57,7 @@
                 <div class="flex items-center gap-2">
                     <p class="text-sm font-semibold text-heading">{{ title ~ '' }}</p>
                     {%- if _unread > 0 %}
-                        <twig:Badge variant="brand" size="sm">{{ _unread }}</twig:Badge>
+                        <twig:Badge variant="brand">{{ _unread }}</twig:Badge>
                     {%- endif %}
                 </div>
                 {%- if _mark_action is not null and _mark_token is not empty and _unread > 0 %}
@@ -83,7 +83,7 @@
                             {%- endif %}
                                 <span class="{{ ('mt-1.5 size-2 shrink-0 rounded-full ' ~ (_item_unread ? 'bg-brand' : 'bg-transparent'))|tailwind_classes }}" aria-hidden="true"></span>
                                 <div class="min-w-0 flex-1">
-                                    <p class="text-sm font-medium text-heading">{{ item.title|default('') ~ '' }}</p>
+                                    <p class="text-sm font-medium text-heading">{{ item.title|default('') ~ '' }}{% if _item_unread %}<span class="sr-only"> (Unread)</span>{% endif %}</p>
                                     {%- if item.description is defined and item.description %}
                                         <p class="mt-0.5 text-xs text-body">{{ item.description ~ '' }}</p>
                                     {%- endif %}

@@ -27,7 +27,7 @@ An application shell notifications bell with an unread indicator, anchored popov
 
 ## Usage
 
-Place `NotificationCenter` in your `Navbar` actions slot alongside `UserMenu`. When `unreadCount` is omitted, unread items are counted from `items` entries with `unread: true`.
+Place `NotificationCenter` in your `Navbar` actions slot alongside `UserMenu`. When `unreadCount` is omitted or non-numeric, unread items are counted from `items` entries with `unread: true`, and each unread row pairs its visual dot with screen-reader `(Unread)` text.
 
 ```twig
 <twig:NotificationCenter
