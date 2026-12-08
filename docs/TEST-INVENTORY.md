@@ -37,7 +37,7 @@ the recipes' templates and PHP for `data-controller`, `symfony--ux-*`, `AsLiveCo
 
 1. **It ships a Stimulus controller (`uxor_*_controller.js`):** alert, autocomplete (`uxor_autocomplete_sync`), avatar, calendar (with `uxor_calendar_display`), chart, data-table, data-table-live, date-picker, drawer,
    dropdown, dropzone (`uxor_dropzone_assist`), editor, layouts (`uxor_form_reset`), markdown-editor, mobile-nav, modal (`uxor_modal`), nav-menu,
-   navbar, popover, section-nav, side-nav, sidebar, tabs, theme-toggle, toast, tooltip. `tools/test-inventory.mjs`
+   navbar, popover, section-nav, side-nav, sidebar, tabs, theme-toggle, toast, tooltip, turbo (`uxor_change_cue`). `tools/test-inventory.mjs`
    (CI's *Contrast*) fails when one has no row in the matrix.
 2. **It wires a Symfony UX controller:** autocomplete (and form-theme's `AutocompleteType` rows), chart (UX Chart.js),
    dropzone (UX Dropzone).
@@ -108,6 +108,7 @@ its own URL over the one the Live table wrote, two owners of one URL that no rec
 | autocomplete | lab.autocomplete, lab.form-back, lab.value-matrix | · | lab.value-matrix | lab.autocomplete | lab.value-matrix | lab.value-matrix | lab.value-matrix | lab.value-matrix | lab.autocomplete, lab.value-matrix | T3 | · |
 | data-table | lab.data-table-frame, lab.data-table-back, lab.data-table-interrupt | · | lab.data-table-frame, lab.data-table-back, lab.data-table-interrupt | lab.data-table-frame | · | lab.data-table-frame | lab.data-table-frame, lab.data-table-back, lab.data-table-interrupt | · | · | css | · |
 | data-table-live | lab.data-table-back, lab.value-matrix | · | lab.value-matrix | lab.data-table-live | lab.value-matrix | lab.value-matrix | lab.value-matrix (n/a) | lab.value-matrix | lab.data-table-live | css | · |
+| turbo | motion | · | · | · | · | · | · | motion | motion | css | · |
 
 "Back, slow" is `·` for the recipes whose cached copy does not depend on the disconnect order: they save their state
 on `turbo:before-cache` (popover, date-picker, editor, markdown-editor; popover and date-picker also close a copy the
@@ -541,7 +542,7 @@ by these UI recipes.
 ### motion (every recipe that moves)
 
 States: no preference or `prefers-reduced-motion: reduce`. Each transition names its properties and stops under
-reduced motion; an animation that is the content runs three times slower there.
+reduced motion; loaders (spinner, skeleton, autocomplete's remote spinner) stay static there too.
 
 | Recipe | State or transition | Scope | Covered by |
 |---|---|---|---|
@@ -549,7 +550,10 @@ reduced motion; an animation that is the content runs three times slower there.
 | layouts | Dashboard and settings enter on load and forward visits, fade at the restored position on Back, and skip motion for cached previews and reduced motion | E2E test host | lab.layouts "dashboard and settings enter on load, a forward visit and Back…", "a cached settings preview stays still and the fresh response enters" |
 | drawer, tabs, chart | Recipe entrances use the theme’s motion settings, and chart options can override the default duration | E2E test host | motion, chart |
 | tabs | No `all`, no layout property, a non-zero duration (the `transition-all` axe raced: `expectA11y` waits for running finite animations) | E2E test host | motion "a tabs trigger animates its colors only…" |
-| spinner, skeleton | `animation-duration` 1 s and 2 s, 3 s and 6 s under reduced motion; every animated element of their previews, a README example's own `animate-*` class included | E2E test host | motion "the spinner and the skeleton pulse run three times slower under reduced motion", "every animation in … is slowed under reduced motion" (5 previews) |
+| spinner, skeleton, autocomplete | `animation-duration` 1 s and 2 s normally, `animation-name: none` (static) under reduced motion across all skeleton/spinner previews and autocomplete's remote search dropdown; skeleton card placeholder has one `role="status"` and no nested pulses; remote autocomplete pairs its spinner with a `Searching…` status label | E2E test host | motion "the spinner and skeleton animate normally and stay static under reduced motion", "every loader in … is static under reduced motion" (6 previews), "the skeleton card placeholder uses one status region without nested pulses"; lab.autocomplete "a remote autocomplete search shows a Searching label and static spinner under reduced motion" |
+| data-table, data-table-live, markdown-editor | Slow queries and first Markdown previews keep existing content at full contrast and reveal a delayed (~200 ms) local pending label (`Updating results…` / `Preparing preview…`) outside conditional results and hidden panels; fast responses show none; selection-only Live table requests stay quiet | E2E test host | lab.data-table-frame "a slow query keeps rows opaque…", lab.data-table-live "selection stays quiet while a slow query…", markdown-editor "a slow first Preview reveals a local status…" |
+| turbo, dashboard-home | Opt-in `uxor-change-cue` highlights a newer visible revision once and stays quiet on unchanged, older, offscreen, cached and reduced-motion updates; `DashboardHome` orders rows have stable ids (`#order-1041`) | E2E test host | motion "the opt-in change cue highlights a newer visible revision once…" |
+| modal | A modal with an endlessly animated child closes on Escape and reopens immediately | E2E test host | motion "a modal with an endlessly spinning child closes on Escape and reopens immediately" |
 | alert, toast, modal | Hide, removal and `aria-*` updates complete under reduced motion | E2E test host | motion (rows of alert, toast, modal above) |
 | all | Screenshots are taken under reduced motion with animations disabled: the end states | screenshot | shot:tabs, shot:alert |
 

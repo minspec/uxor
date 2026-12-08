@@ -21,7 +21,7 @@
         {text: 'New customer: Ada Lovelace', time: '5 h ago'},
         {text: 'Refund issued for order #1031', time: 'Yesterday'},
     ],
-    ## array<int,array<string,string>> The "Recent orders" table rows: `{id, customer, status: 'paid'|'pending'|'refunded', total}`.
+    ## array<int,array<string,string|int|bool>> The "Recent orders" table rows: `{id, customer, status: 'paid'|'pending'|'refunded', total, revision?, changed?}`.
     orders = [
         {id: '#1042', customer: 'Bonnie Green', status: 'paid', total: '$320.00'},
         {id: '#1041', customer: 'Jese Leos', status: 'pending', total: '$84.50'},
@@ -80,10 +80,23 @@
             </twig:Table:Header>
             <twig:Table:Body>
                 {%- for order in orders %}
-                    <twig:Table:Row>
+                    {%- set _order_slug = order.id|replace({'#': ''})|trim|lower -%}
+                    {%- set _order_id = _order_slug matches '/^[a-z0-9][a-z0-9_-]*$/' ? 'order-' ~ _order_slug : 'order-row-' ~ loop.index -%}
+                    {%- set _has_cue = order.revision is defined or (order.changed ?? false) -%}
+                    <twig:Table:Row id="{{ _order_id }}">
                         <twig:Table:Head scope="row" class="font-medium whitespace-nowrap text-heading">{{ order.id }}</twig:Table:Head>
                         <twig:Table:Cell>{{ order.customer }}</twig:Table:Cell>
-                        <twig:Table:Cell><twig:Badge :variant="_status_variant[order.status]|default('gray')">{{ order.status|capitalize }}</twig:Badge></twig:Table:Cell>
+                        <twig:Table:Cell>
+                            <twig:Badge
+                                :variant="_status_variant[order.status]|default('gray')"
+                                {{ ...(_has_cue ? {
+                                    'data-controller': 'uxor-change-cue',
+                                    'data-uxor-change-cue-key-value': _order_id,
+                                    ...(order.revision is defined ? {'data-uxor-change-cue-revision-value': order.revision ~ ''} : {}),
+                                    ...(order.changed ?? false ? {'data-uxor-change-cue-highlight-value': 'true'} : {}),
+                                } : {}) }}
+                            >{{ order.status|capitalize }}</twig:Badge>
+                        </twig:Table:Cell>
                         <twig:Table:Cell class="text-end">{{ order.total }}</twig:Table:Cell>
                     </twig:Table:Row>
                 {%- endfor %}

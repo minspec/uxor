@@ -67,3 +67,25 @@ It exports:
 
 A controller listens to `turbo:before-cache` with a Stimulus action on the document, or adds and removes its own
 listener in `connect()` and `disconnect()`; the module adds no listener.
+
+### Opt-in change cue (`uxor-change-cue`)
+
+The recipe also ships `assets/controllers/uxor_change_cue_controller.js` for briefly emphasizing one meaningful record
+change (such as an order badge moving from Pending to Paid) without flashing routine refreshes of unchanged data,
+delayed older updates, offscreen rows, cached Back/Forward copies or reduced-motion views.
+
+For a Live Component that re-renders in place, mount the controller with a stable `key` and `revision`:
+
+```twig
+<twig:Badge
+    :variant="order.status == 'paid' ? 'success' : 'warning'"
+    data-controller="uxor-change-cue"
+    data-uxor-change-cue-key-value="order-{{ order.id }}"
+    data-uxor-change-cue-revision-value="{{ order.revision }}"
+>{{ order.status|capitalize }}</twig:Badge>
+```
+
+Initial render records the revision silently; when a later update delivers a newer revision, the badge receives a brief
+theme-colored backing (`--uxor-change-cue-hold`, default `400ms`, then fades over `--uxor-motion-duration-normal`) while
+keeping its text and semantic color readable from the first frame. For a Turbo Stream replacing just the changed row or
+badge, also pass `data-uxor-change-cue-highlight-value="true"` so the newly inserted element shows the cue once.

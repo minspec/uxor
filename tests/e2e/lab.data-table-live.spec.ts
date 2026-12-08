@@ -99,3 +99,59 @@ test('its state is in the URL: a Turbo visit away and Back show the same rows, a
     await page.getByRole('link', { name: 'Page 4' }).click();
     await expect(tableStatus(page)).toHaveText('Showing 31–40 of 57');
 });
+
+test('selection stays quiet while a slow query shows a local status without dimming rows, including from zero rows', async ({ page }) => {
+    await page.goto('/lab/data-table-live');
+    await expect(tableStatus(page)).toHaveText('Showing 1–10 of 57');
+
+    const root = page.locator('[data-controller~="uxor-data-table-live"]');
+    const pending = root.locator('[data-uxor-pending-status]');
+    await expect(pending).toBeHidden();
+
+    // Hold Live Component requests on demand.
+    let release: (() => void) | null = null;
+    let holdNext = false;
+    await page.route('**/_components/**', async (route) => {
+        if (holdNext) {
+            holdNext = false;
+            await new Promise<void>((resolve) => {
+                release = resolve;
+            });
+        }
+        await route.continue();
+    });
+
+    // 1. A selection-only request must never dim the rows or trigger the query cue.
+    holdNext = true;
+    await page.getByRole('checkbox', { name: 'Select row 57' }).check();
+    await page.waitForTimeout(280);
+    await expect.poll(() => root.locator('table').evaluate((el) => getComputedStyle(el.parentElement!).opacity)).toBe('1');
+    await expect(pending).toBeHidden();
+    release?.();
+    await expect(selectionStatus(page)).toHaveText('1 selected');
+
+    // 2. A slow query request keeps rows at full opacity and reveals the local cue after ~200 ms.
+    holdNext = true;
+    await page.getByLabel('Status').selectOption('paid');
+    await expect.poll(() => root.locator('table').evaluate((el) => getComputedStyle(el.parentElement!).opacity)).toBe('1');
+    await expect(pending).toBeHidden();
+    await expect(pending).toBeVisible();
+    await expect(pending).toHaveText('Updating results…');
+    await expect.poll(() => root.locator('table').evaluate((el) => getComputedStyle(el.parentElement!).opacity)).toBe('1');
+    release?.();
+    await expect(tableStatus(page)).toHaveText('Showing 1–10 of 19');
+    await expect(pending).toBeHidden();
+
+    // 3. Clearing a filter from zero rows (when the table wrapper is absent) still shows the delayed cue.
+    await page.getByLabel('Search', { exact: true }).fill('no-such-order-match');
+    await expect(tableStatus(page)).toHaveText('No rows');
+    await expect(pending).toBeHidden();
+
+    holdNext = true;
+    await page.getByLabel('Search', { exact: true }).fill('');
+    await expect(pending).toBeVisible({ timeout: 2000 });
+    await expect(pending).toHaveText('Updating results…');
+    release?.();
+    await expect(tableStatus(page)).toHaveText('Showing 1–10 of 19');
+    await expect(pending).toBeHidden();
+});

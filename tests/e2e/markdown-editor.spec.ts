@@ -36,6 +36,53 @@ test('the preview tab renders the Markdown on the server, and Write comes back t
     await expect(page.getByRole('toolbar', { name: 'Formatting' })).toBeVisible();
 });
 
+test('a slow first Preview reveals a local status beside the tabs without dimming or stealing focus from the draft', async ({ page }) => {
+    await open(page, 'default');
+    const source = page.getByRole('textbox', { name: 'Release notes' });
+    const pending = page.locator('[data-uxor-pending-status]');
+    await expect(pending).toBeHidden();
+
+    // Typing sends no request and shows no loader.
+    let requestCount = 0;
+    let release: (() => void) | null = null;
+    let holdNext = false;
+    await page.route('**/_components/**', async (route) => {
+        requestCount++;
+        if (holdNext) {
+            holdNext = false;
+            await new Promise<void>((resolve) => {
+                release = resolve;
+            });
+        }
+        await route.continue();
+    });
+
+    await source.focus();
+    await source.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(el.value.length, el.value.length));
+    await page.keyboard.type('\n\nExtra draft line.');
+    await page.waitForTimeout(250);
+    expect(requestCount).toBe(0);
+    await expect(pending).toBeHidden();
+
+    // Hold the first Write -> Preview request across the 200 ms delay while moving focus back to the draft.
+    holdNext = true;
+    await tab(page, 'Preview').click();
+    await source.focus();
+    await expect(source).toBeVisible();
+    await expect.poll(() => source.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+    await expect(pending).toBeHidden();
+
+    await expect(pending).toBeVisible();
+    await expect(pending).toHaveText('Preparing preview…');
+    await expect(source).toBeVisible();
+    await expect(source).toBeFocused();
+
+    release?.();
+    await expect(preview(page).getByRole('heading', { level: 2, name: 'Spring release' })).toBeVisible();
+    await expect(preview(page)).toContainText('Extra draft line.');
+    await expect(pending).toBeHidden();
+});
+
 test('the preview shows what was just typed, without raw HTML, images or unsafe links', async ({ page }) => {
     await open(page, 'placeholder-and-help');
     const source = page.getByRole('textbox', { name: 'Your message' });

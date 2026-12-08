@@ -23,7 +23,10 @@
 <div {{ attributes.defaults({class: 'block min-w-0'|tailwind_classes, 'data-controller': 'uxor-data-table-live', 'data-action': 'turbo:before-cache@document->uxor-data-table-live#cache'}) }}>
     <div class="mb-4 flex flex-wrap items-end gap-3" role="search" aria-label="{{ table.label ? table.label ~ ': search and filters' : 'Search and filters' }}">
         <div class="min-w-48 grow">
-            <label for="{{ id }}-search" class="mb-1 block text-sm font-medium text-heading">Search</label>
+            <div class="mb-1 flex items-baseline justify-between gap-2">
+                <label for="{{ id }}-search" class="block text-sm font-medium text-heading">Search</label>
+                <span class="invisible text-xs text-body select-none" data-uxor-pending-status>Updating results…</span>
+            </div>
             <input type="search" id="{{ id }}-search" value="{{ query.search }}" maxlength="100" class="{{ ('bg-neutral-secondary-medium border border-default-medium text-heading text-sm rounded-base focus:ring-brand focus:border-brand block w-full shadow-xs placeholder:text-body [&:disabled:not([readonly])]:text-fg-disabled aria-invalid:bg-danger-soft aria-invalid:border-danger-subtle aria-invalid:text-fg-danger-strong aria-invalid:focus:ring-danger aria-invalid:focus:border-danger aria-invalid:placeholder:text-fg-danger-strong px-3 py-2.5')|tailwind_classes }}" data-model="debounce(300)|search">
         </div>
         {%- for filter in view.table.filters %}
@@ -73,7 +76,7 @@
             class="rounded-base border border-default"
         />
     {%- else %}
-        <div class="relative w-full overflow-x-auto rounded-base border border-default transition-opacity duration-[var(--uxor-motion-duration-fast,100ms)] ease-[var(--uxor-motion-ease-out,ease-out)] motion-reduce:transition-none" data-loading="addClass(opacity-60)">
+        <div class="relative w-full overflow-x-auto rounded-base border border-default">
             <twig:Table {{ ...(table.label ? {'aria-label': table.label} : {}) }}>
                 {%- if table.label %}
                     <twig:Table:Caption class="sr-only">{{ table.label }}</twig:Table:Caption>

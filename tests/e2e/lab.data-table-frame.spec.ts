@@ -108,3 +108,52 @@ test('Turbo visits away and back keep a single working table', async ({ page }) 
     await page.getByRole('link', { name: 'Page 3' }).click();
     await expect(tableStatus(page)).toHaveText('Showing 21–30 of 57');
 });
+
+test('a slow query keeps rows opaque and reveals a delayed local status; a fast one shows none', async ({ page }) => {
+    await page.goto('/lab/data-table-frame');
+    await expect(tableStatus(page)).toHaveText('Showing 1–10 of 57');
+
+    const frame = page.locator('turbo-frame#orders');
+    const pending = frame.locator('[data-uxor-pending-status]');
+    await expect(pending).toBeHidden();
+
+    // Fast request: settles before the reveal delay, so the pending label never flashes.
+    await page.getByLabel('Status').selectOption('refunded');
+    await page.getByRole('button', { name: 'Apply' }).click();
+    await expect(tableStatus(page)).toHaveText('Showing 1–10 of 19');
+    await expect(pending).toBeHidden();
+
+    // Slow request: hold the frame response across the 200 ms reveal threshold.
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+        release = resolve;
+    });
+    let held = false;
+    await page.route('**/lab/data-table-frame?*', async (route) => {
+        if (!held) {
+            held = true;
+            await gate;
+        }
+        await route.continue();
+    });
+
+    await page.getByLabel('Status').selectOption('paid');
+    await page.getByRole('button', { name: 'Apply' }).click();
+    await expect(frame).toHaveAttribute('busy', '');
+
+    // Rows and controls remain at full opacity while busy, and the cue waits past the delay.
+    await expect.poll(() => frame.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+    await expect.poll(() => frame.locator('tbody').evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+    await expect(pending).toBeHidden();
+    await expect(tableStatus(page)).toHaveText('Showing 1–10 of 19');
+
+    // Past the 200 ms reveal delay, the local pending cue becomes visible while rows stay readable.
+    await expect(pending).toBeVisible();
+    await expect(pending).toHaveText('Updating results…');
+    await expect.poll(() => frame.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+
+    release();
+    await expect(tableStatus(page)).toHaveText('Showing 1–10 of 19');
+    await expect(frame).not.toHaveAttribute('busy');
+    await expect(pending).toBeHidden();
+});

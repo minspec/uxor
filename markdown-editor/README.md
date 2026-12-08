@@ -64,7 +64,8 @@ selected lines (a heading, a bulleted or numbered list; again to remove it). Its
 One tab stop: the arrow keys, Home and End move between its buttons.
 
 Write and Preview are tabs: the arrow keys switch between them. Typing sends nothing to the server; opening Preview
-renders the current Markdown on the server.
+renders the current Markdown on the server. When a Preview request takes longer than 200 ms, a local `Preparing preview…`
+label appears beside the tab list while the draft stays readable.
 
 ### What is rendered
 

@@ -36,6 +36,8 @@ import { Controller } from '@hotwired/stimulus';
  *   than the earlier results.
  */
 export default class extends Controller {
+    static values = { loadingText: { type: String, default: 'Searching…' } };
+
     #observer = null;
     #form = null;
     // the syncs waiting for their reset event to be over
@@ -46,6 +48,7 @@ export default class extends Controller {
     connect() {
         this.#removeCopiedTomSelect();
         this.#hook(this.element.tomselect);
+        this.element.addEventListener('autocomplete:pre-connect', this.#tomSelectPreConnect);
         this.element.addEventListener('autocomplete:connect', this.#tomSelectConnected);
         this.#observer = new MutationObserver(() => this.#sync());
         this.#observer.observe(this.element, { childList: true });
@@ -54,6 +57,7 @@ export default class extends Controller {
     }
 
     disconnect() {
+        this.element.removeEventListener('autocomplete:pre-connect', this.#tomSelectPreConnect);
         this.element.removeEventListener('autocomplete:connect', this.#tomSelectConnected);
         for (const tomSelect of [...this.#hooked.keys()]) {
             this.#unhook(tomSelect);
@@ -128,6 +132,20 @@ export default class extends Controller {
         }
     }
 
+    #tomSelectPreConnect = (event) => {
+        if (event.target !== this.element) {
+            return;
+        }
+        const options = event.detail?.options;
+        if (!options) {
+            return;
+        }
+        options.render = options.render ?? {};
+        if (!options.render.loading) {
+            options.render.loading = this.#loadingRenderer();
+        }
+    };
+
     #tomSelectConnected = (event) => {
         if (event.target === this.element) {
             // the Tom Select it replaces is destroyed: its listeners go with it
@@ -144,6 +162,17 @@ export default class extends Controller {
         if (!tomSelect || this.#hooked.has(tomSelect)) {
             return;
         }
+        const existingLoading = tomSelect.settings?.render?.loading;
+        if ('function' === typeof existingLoading && !existingLoading._uxorLoading) {
+            try {
+                const sample = existingLoading.call(tomSelect, {}, (value) => value);
+                if ('string' === typeof sample && /^<div class="spinner"><\/div>$/.test(sample.trim())) {
+                    tomSelect.settings.render.loading = this.#loadingRenderer();
+                }
+            } catch {
+                // Leave custom renderers that expect specific arguments untouched.
+            }
+        }
         const cancel = () => {
             clearTimeout(tomSelect.refreshTimeout);
             tomSelect.refreshTimeout = null;
@@ -153,6 +182,23 @@ export default class extends Controller {
             tomSelect.on(name, listener);
         }
         this.#hooked.set(tomSelect, listeners);
+    }
+
+    #loadingRenderer() {
+        const render = () => {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'uxor-autocomplete-loading';
+            wrapper.setAttribute('role', 'status');
+            const spinner = document.createElement('span');
+            spinner.className = 'spinner';
+            spinner.setAttribute('aria-hidden', 'true');
+            const label = document.createElement('span');
+            label.textContent = this.loadingTextValue;
+            wrapper.append(spinner, label);
+            return wrapper;
+        };
+        render._uxorLoading = true;
+        return render;
     }
 
     #unhook(tomSelect) {

@@ -46,7 +46,7 @@ Then pass your own data. Each prop is a list of arrays, and text values are show
   narrow column;
 - `channels`: `{label, value}`, the value from 0 to 100;
 - `activity`: `{text, time}`;
-- `orders`: `{id, customer, status, total}`, the status `paid`, `pending` or `refunded`.
+- `orders`: `{id, customer, status, total}`, the status `paid`, `pending` or `refunded`. Each row renders with a stable DOM id derived from `id` (for example `#order-1041`), and optional `revision` / `changed` keys opt the status badge into the `turbo` recipe's [`uxor-change-cue`](../turbo/README.md#opt-in-change-cue-uxor-change-cue) when a single meaningful update arrives (such as order `#1041` moving from `pending` to `paid`) while unchanged rows stay quiet.
 
 For example:
 

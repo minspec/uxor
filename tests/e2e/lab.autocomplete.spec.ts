@@ -673,3 +673,35 @@ test('in a Live form, a reset shows the values rendered in Tom Select and sends 
     expect(await selectEvents(page)).toEqual({ input: 0, change: 0 });
     expect(requests).toEqual([]);
 });
+
+test('a remote autocomplete search shows a Searching label and static spinner under reduced motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/lab/autocomplete');
+    await expect(wrappers(page)).toHaveCount(fields);
+
+    let release: (() => void) | null = null;
+    let holdNext = false;
+    await page.route('**/autocomplete/customer_autocomplete_field*', async (route) => {
+        if (holdNext) {
+            holdNext = false;
+            await new Promise<void>((resolve) => {
+                release = resolve;
+            });
+        }
+        await route.continue();
+    });
+
+    const customer = control(page, 'Customer');
+    const list = await listbox(page, customer);
+    holdNext = true;
+    await customer.locator('xpath=ancestor::div[contains(@class, "ts-control")]').click();
+    await page.keyboard.type('bon');
+
+    const status = list.getByRole('status');
+    await expect(status).toBeVisible();
+    await expect(status).toHaveText('Searching…');
+    await expect.poll(() => list.locator('.spinner').evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
+
+    release?.();
+    await expect(list.getByRole('option', { name: 'Bonnie Green', exact: true })).toBeVisible();
+});

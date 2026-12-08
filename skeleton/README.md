@@ -30,7 +30,7 @@ Use the skeleton component to indicate a loading status with placeholder element
 <twig:Skeleton class="h-[20px] w-[100px]" />
 ```
 
-Under `prefers-reduced-motion`, the pulse runs three times slower (6 s instead of 2 s).
+Under `prefers-reduced-motion`, the placeholder stays static. Pair placeholders with a single `role="status"` message so screen readers announce the pending region once.
 
 ## Examples
 
@@ -41,11 +41,10 @@ Use this example to show a placeholder when loading content inside a card.
 For this example, install the [card](../card/README.md) recipe and run `composer require symfony/ux-icons`.
 
 ```twig {"preview":true}
-<twig:Card class="animate-pulse motion-reduce:[animation-duration:6s]!" role="status">
+<twig:Card role="status">
     <twig:Card:Header>
-        <twig:Skeleton class="flex items-center justify-center h-48 max-w-sm" shape="rounded" role="status">
+        <twig:Skeleton class="flex items-center justify-center h-48 max-w-sm" shape="rounded">
             <twig:ux:icon name="lucide:image" class="w-11 h-11 text-fg-disabled" aria-hidden="true" />
-            <span class="sr-only">Loading...</span>
         </twig:Skeleton>
     </twig:Card:Header>
 
@@ -68,6 +67,38 @@ For this example, install the [card](../card/README.md) recipe and run `composer
         <span class="sr-only">Loading...</span>
     </twig:Card:Content>
 </twig:Card>
+```
+
+### Cold load versus warm refresh
+
+Use a geometry-matched `Skeleton` only for an initial load that has no content yet (for example inside a deferred or lazy Live Component `placeholder`, or a lazy Turbo Frame). Once content is on screen, keep the committed value readable during a warm refresh and show a quiet local status instead of replacing the card with a placeholder.
+
+For this example, install the [card](../card/README.md) recipe.
+
+```twig {"preview":true}
+<div class="grid w-full max-w-2xl gap-4 sm:grid-cols-2">
+    <twig:Card role="status" aria-busy="true">
+        <twig:Card:Content class="space-y-3">
+            <div class="flex items-baseline justify-between gap-2">
+                <p class="text-sm font-medium text-body">Revenue</p>
+                <span class="text-xs text-body">Loading…</span>
+            </div>
+            <twig:Skeleton class="h-9 w-32" shape="rounded" />
+            <twig:Skeleton class="h-4 w-40" />
+        </twig:Card:Content>
+    </twig:Card>
+
+    <twig:Card aria-busy="true">
+        <twig:Card:Content class="space-y-3">
+            <div class="flex items-baseline justify-between gap-2">
+                <p class="text-sm font-medium text-body">Revenue</p>
+                <span class="text-xs text-body" role="status">Updating…</span>
+            </div>
+            <p class="text-3xl font-bold tracking-tight text-heading">$48,250</p>
+            <p class="text-sm text-body"><span class="font-medium text-fg-success-strong">+12%</span> vs last month</p>
+        </twig:Card:Content>
+    </twig:Card>
+</div>
 ```
 
 ## API Reference

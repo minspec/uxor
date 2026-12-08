@@ -189,6 +189,8 @@
         --uxor-motion-duration-fast: 100ms;
         --uxor-motion-duration-normal: 150ms;
         --uxor-motion-ease-out: ease-out;
+        --uxor-loading-delay: 200ms;
+        --uxor-change-cue-hold: 400ms;
 
         /* Form-control icons */
         --uxor-select-chevron: url("data:image/svg+xml,%3csvg aria-hidden='true' xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 10 6'%3e %3cpath stroke='oklch(55.1%25 0.027 264.364)' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m1 1 4 4 4-4'/%3e %3c/svg%3e");
@@ -503,12 +505,46 @@
         translate: -0.25rem 0;
     }
 
+    /* Delayed local pending status inside a busy Turbo Frame: stays hidden on fast responses and clears immediately. */
+    .uxor-frame-pending {
+        opacity: 0;
+        visibility: hidden;
+        transition-property: opacity, visibility;
+        transition-duration: 0ms, 0ms;
+        transition-delay: 0ms, 0ms;
+    }
+
+    turbo-frame[busy] .uxor-frame-pending {
+        opacity: 1;
+        visibility: visible;
+        transition-duration: var(--uxor-motion-duration-fast, 100ms), 0ms;
+        transition-delay: var(--uxor-loading-delay, 200ms), var(--uxor-loading-delay, 200ms);
+        transition-timing-function: var(--uxor-motion-ease-out, ease-out), step-start;
+    }
+
+    /* Opt-in single-record change emphasis (uxor-change-cue): keeps badge text and semantic color readable from frame 1. */
+    [data-uxor-change-cue="active"] {
+        box-shadow: 0 0 0 2px var(--color-brand-subtle), 0 0 0 5px var(--color-brand-soft);
+    }
+
+    [data-uxor-change-cue="fading"] {
+        box-shadow: 0 0 0 0 transparent, 0 0 0 0 transparent;
+        transition-property: box-shadow;
+        transition-duration: var(--uxor-motion-duration-normal, 150ms);
+        transition-timing-function: var(--uxor-motion-ease-out, ease-out);
+    }
+
     @media (prefers-reduced-motion: reduce) {
         .uxor-transition-colors,
         .uxor-transition-button,
         .uxor-transition-popover,
-        .uxor-transition-tooltip {
+        .uxor-transition-tooltip,
+        [data-uxor-change-cue="fading"] {
             transition-property: none;
+        }
+
+        turbo-frame[busy] .uxor-frame-pending {
+            transition-duration: 0ms, 0ms;
         }
 
         .uxor-transition-button:active {

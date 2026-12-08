@@ -3,9 +3,9 @@ import { test, expect } from './fixtures';
 
 /*
  * Motion: every transition in a recipe names the properties it animates (never `all`, never a layout property it does
- * not need) and stops under `prefers-reduced-motion: reduce`; an animation that is the content (a spinner, a skeleton's
- * pulse) runs slower there. A control that waits for its fade before hiding or removing an element still finishes
- * under reduced motion, at once, without a fade left to wait for.
+ * not need) and stops under `prefers-reduced-motion: reduce`; loaders (spinner, skeleton) are static there too. A
+ * control that waits for its fade before hiding or removing an element still finishes under reduced motion, at once,
+ * without a fade left to wait for.
  */
 
 type Motion = 'reduce' | 'no-preference';
@@ -189,32 +189,41 @@ for (const motion of ['reduce', 'no-preference'] as const) {
     });
 }
 
-test('the spinner and the skeleton pulse run three times slower under reduced motion', async ({ page }) => {
+const animationNameOf = (locator: Locator) => locator.evaluate((element) => getComputedStyle(element).animationName);
+
+test('the spinner and skeleton animate normally and stay static under reduced motion', async ({ page }) => {
     await open(page, 'spinner/default', 'no-preference');
     await expect.poll(() => animationDurationOf(page.locator('svg.animate-spin').first())).toBe('1s');
     await open(page, 'spinner/default', 'reduce');
-    await expect.poll(() => animationDurationOf(page.locator('svg.animate-spin').first())).toBe('3s');
+    await expect.poll(() => animationNameOf(page.locator('svg.animate-spin').first())).toBe('none');
 
     await open(page, 'skeleton/default', 'no-preference');
     await expect.poll(() => animationDurationOf(page.locator('.animate-pulse').first())).toBe('2s');
     await open(page, 'skeleton/default', 'reduce');
-    await expect.poll(() => animationDurationOf(page.locator('.animate-pulse').first())).toBe('6s');
+    await expect.poll(() => animationNameOf(page.locator('.animate-pulse').first())).toBe('none');
 });
 
-// every animated element of the skeleton and spinner previews, the README examples' own classes included (a card that
-// pulses around its skeletons): slowed three times under reduced motion, spin 1 s → 3 s, pulse 2 s → 6 s
-for (const id of ['skeleton/default', 'skeleton/card-placeholder', 'spinner/default', 'spinner/spinner-with-card', 'spinner/buttons']) {
-    test(`every animation in ${id} is slowed under reduced motion`, async ({ page }) => {
+// every animated element of the skeleton and spinner previews stays static under reduced motion, and the skeleton
+// card placeholder exposes a single status region without nested pulses
+for (const id of ['skeleton/default', 'skeleton/card-placeholder', 'skeleton/cold-load-versus-warm-refresh', 'spinner/default', 'spinner/spinner-with-card', 'spinner/buttons']) {
+    test(`every loader in ${id} is static under reduced motion`, async ({ page }) => {
         await open(page, id, 'reduce');
-        await expect(page.locator('.animate-pulse, .animate-spin').first()).toBeAttached();
-        const durations = await page
-            .locator('.animate-pulse, .animate-spin')
-            .evaluateAll((elements) => elements.map((element) => `${element.classList.contains('animate-spin') ? 'spin' : 'pulse'} ${getComputedStyle(element).animationDuration}`));
-        for (const duration of durations) {
-            expect(['spin 3s', 'pulse 6s'], duration).toContain(duration);
+        const loaders = page.locator('.animate-pulse, .animate-spin');
+        const count = await loaders.count();
+        expect(count, `${id}: expected loader elements`).toBeGreaterThan(0);
+        const names = await loaders.evaluateAll((elements) => elements.map((element) => getComputedStyle(element).animationName));
+        for (const name of names) {
+            expect(name, `${id}: expected static loader under reduced motion`).toBe('none');
         }
     });
 }
+
+test('the skeleton card placeholder uses one status region without nested pulses', async ({ page }) => {
+    await open(page, 'skeleton/card-placeholder', 'no-preference');
+    await expect(page.getByRole('status')).toHaveCount(1);
+    const nestedPulses = await page.locator('.animate-pulse .animate-pulse').count();
+    expect(nestedPulses).toBe(0);
+});
 
 /*
  * Dismissing: the alert hides and the toast leaves the DOM after their fade. Under reduced motion there is no fade:
@@ -442,6 +451,120 @@ test('a modal whose backdrop runs an endless animation of its own still closes',
     await dialog.getByRole('button', { name: 'Decline' }).click();
     await expect(dialog).toBeHidden();
     await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('a modal with an endlessly spinning child closes on Escape and reopens immediately', async ({ page }) => {
+    await open(page, 'modal/default', 'no-preference');
+    const trigger = page.getByRole('button', { name: 'Open Modal' });
+    const dialog = page.locator('dialog').first();
+
+    await trigger.click();
+    await expect(dialog).toBeVisible();
+    await dialog.evaluate((element) => {
+        const spinner = document.createElement('span');
+        spinner.setAttribute('data-testid', 'child-loader');
+        element.append(spinner);
+        spinner.animate({ transform: ['rotate(0deg)', 'rotate(360deg)'] }, { duration: 1000, iterations: Infinity });
+    });
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    await trigger.click();
+    await expect(dialog).toBeVisible();
+    await expect.poll(() => dialog.evaluate((element: HTMLDialogElement) => element.matches(':modal'))).toBe(true);
+});
+
+test('the opt-in change cue highlights a newer visible revision once and stays quiet on unchanged, older, offscreen, cached and reduced-motion updates', async ({ page }) => {
+    await open(page, 'dashboard-home/default', 'no-preference');
+    const row = page.locator('#order-1041');
+    await row.scrollIntoViewIfNeeded();
+    await expect(row).toBeVisible();
+    const badge = row.locator('td').nth(1).locator('div').first();
+    await expect(badge).toHaveText('Pending');
+
+    // 1. Initial mount records revision 1 without highlighting.
+    await badge.evaluate((el) => {
+        el.setAttribute('data-controller', 'uxor-change-cue');
+        el.setAttribute('data-uxor-change-cue-key-value', 'order-1041');
+        el.setAttribute('data-uxor-change-cue-revision-value', '1');
+    });
+    await page.waitForTimeout(50);
+    await expect(badge).not.toHaveAttribute('data-uxor-change-cue');
+
+    // 2. Meaningful change (revision 2: Pending -> Paid) highlights once and clears cleanly while staying readable.
+    await badge.evaluate((el) => {
+        el.textContent = 'Paid';
+        el.setAttribute('data-uxor-change-cue-revision-value', '2');
+    });
+    await expect(badge).toHaveAttribute('data-uxor-change-cue', 'active');
+    await expect.poll(() => badge.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+    await expect(badge).not.toHaveAttribute('data-uxor-change-cue', { timeout: 2000 });
+
+    // 3. Duplicate (revision 2) and delayed older (revision 1) streamed deliveries stay quiet.
+    const results = await page.evaluate(async () => {
+        const probe = async (attrs: Record<string, string>, offscreen = false) => {
+            const el = document.createElement('span');
+            el.textContent = 'Paid';
+            if (offscreen) {
+                el.style.position = 'fixed';
+                el.style.top = '5000px';
+            }
+            for (const [name, value] of Object.entries(attrs)) {
+                el.setAttribute(name, value);
+            }
+            document.body.append(el);
+            await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            const state = el.getAttribute('data-uxor-change-cue');
+            el.remove();
+            return state;
+        };
+        return {
+            duplicate: await probe({
+                'data-controller': 'uxor-change-cue',
+                'data-uxor-change-cue-key-value': 'order-1041',
+                'data-uxor-change-cue-revision-value': '2',
+                'data-uxor-change-cue-highlight-value': 'true',
+            }),
+            older: await probe({
+                'data-controller': 'uxor-change-cue',
+                'data-uxor-change-cue-key-value': 'order-1041',
+                'data-uxor-change-cue-revision-value': '1',
+                'data-uxor-change-cue-highlight-value': 'true',
+            }),
+            cachedCopy: await probe({
+                'data-controller': 'uxor-change-cue',
+                'data-uxor-change-cue-key-value': 'order-1041',
+                'data-uxor-change-cue-revision-value': '3',
+                'data-uxor-change-cue-highlight-value': 'true',
+                'data-uxor-change-cue-shown': '',
+            }),
+            offscreen: await probe(
+                {
+                    'data-controller': 'uxor-change-cue',
+                    'data-uxor-change-cue-key-value': 'order-1041',
+                    'data-uxor-change-cue-revision-value': '4',
+                    'data-uxor-change-cue-highlight-value': 'true',
+                },
+                true,
+            ),
+        };
+    });
+    expect(results).toEqual({ duplicate: null, older: null, cachedCopy: null, offscreen: null });
+
+    // 4. Reduced motion stays completely quiet while showing the updated status text.
+    await open(page, 'dashboard-home/default', 'reduce');
+    const reducedBadge = page.locator('#order-1041 td').nth(1).locator('div').first();
+    await reducedBadge.evaluate((el) => {
+        el.textContent = 'Paid';
+        el.setAttribute('data-controller', 'uxor-change-cue');
+        el.setAttribute('data-uxor-change-cue-key-value', 'order-1041-reduced');
+        el.setAttribute('data-uxor-change-cue-revision-value', '2');
+        el.setAttribute('data-uxor-change-cue-highlight-value', 'true');
+    });
+    await page.waitForTimeout(50);
+    await expect(reducedBadge).not.toHaveAttribute('data-uxor-change-cue');
 });
 
 test('a demoted modal reconnecting with motion enabled closes synchronously and reopens in the top layer', async ({ page }) => {
