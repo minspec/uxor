@@ -123,4 +123,76 @@ describeRecipe('uxor/settings-api-tokens', () => {
         await expect(page.getByText('CI deploy runner', { exact: true })).toBeVisible();
         await expect(page.getByText(secret)).toHaveCount(0);
     });
+
+    test('removes the one-time token on native full-document navigation (pagehide and persisted pageshow bfcache)', async ({ page, gotoExample }) => {
+        const secret = 'ux_live_example_9f8a7b6c5d4e3f2a1b0c';
+
+        // 1. Non-persisted pageshow keeps the live reveal; persisted pageshow (bfcache restore) removes it immediately.
+        await gotoExample('uxor/settings-api-tokens/default');
+        await expect(page.getByText(secret)).toBeVisible();
+
+        await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false })));
+        await expect(page.getByText(secret)).toBeVisible();
+
+        await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+        await expect(page.getByText(secret)).toHaveCount(0);
+
+        // 2. Real native full-document navigation (data-turbo="false") from a single-use Cache-Control: no-store page -> Back.
+        let loads = 0;
+        await page.route('**/preview/settings-api-tokens/default*', async (route) => {
+            loads++;
+            const response = await route.fetch();
+            let body = await response.text();
+            if (loads > 1) {
+                // Simulate a real single-use session reveal that is only rendered on the initial GET.
+                body = body.replace(/<div role="status" data-controller="uxor-ephemeral"[\s\S]*?<\/div>\s*<\/div>/, '');
+            }
+            await route.fulfill({
+                status: response.status(),
+                headers: {
+                    ...response.headers(),
+                    'cache-control': 'no-store',
+                },
+                body,
+            });
+        });
+
+        await gotoExample('uxor/settings-api-tokens/default');
+        await expect(page.getByText(secret)).toBeVisible();
+
+        await page.evaluate((tok) => {
+            sessionStorage.removeItem('uxor-api-token-pagehide');
+            window.addEventListener('pagehide', () => {
+                sessionStorage.setItem(
+                    'uxor-api-token-pagehide',
+                    JSON.stringify({
+                        hasSecretText: (document.body.textContent ?? '').includes(tok),
+                        ephemeralCount: document.querySelectorAll('[data-controller~="uxor-ephemeral"]').length,
+                    }),
+                );
+            });
+            const link = document.createElement('a');
+            link.href = '/preview/settings-api-tokens/empty-token-list?theme=light';
+            link.setAttribute('data-turbo', 'false');
+            link.textContent = 'Native leave tokens';
+            document.body.append(link);
+        }, secret);
+
+        await Promise.all([
+            page.waitForURL('**/preview/settings-api-tokens/empty-token-list*'),
+            page.getByRole('link', { name: 'Native leave tokens' }).click(),
+        ]);
+        await expect(page.getByText('No active API tokens')).toBeVisible();
+
+        const onPageHide = await page.evaluate(() => JSON.parse(sessionStorage.getItem('uxor-api-token-pagehide') ?? 'null'));
+        expect(onPageHide, 'pagehide removes the ephemeral token before native bfcache freezes the document').toEqual({
+            hasSecretText: false,
+            ephemeralCount: 0,
+        });
+
+        await page.goBack();
+        await page.waitForURL('**/preview/settings-api-tokens/default*');
+        await expect(page.getByText('CI deploy runner', { exact: true })).toBeVisible();
+        await expect(page.getByText(secret)).toHaveCount(0);
+    });
 });
