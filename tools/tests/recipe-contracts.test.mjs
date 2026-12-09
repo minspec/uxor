@@ -258,6 +258,103 @@ test('catches outer component props shadowed inside nested <twig:Child> blocks u
     assert.deepEqual(checkRecipeContracts(passingKit), []);
 });
 
+test('blocks ephemeral or secret expressions inside ARIA live regions while allowing non-secret status siblings', () => {
+    const failingKit = {
+        attributes: baseAttributes,
+        reveal: {
+            manifest: { dependencies: { recipe: ['attributes'], composer: ['symfony/ux-twig-component:^3.5'] } },
+            files: {
+                'templates/components/Reveal.html.twig': `
+<div role="status" data-controller="uxor-ephemeral">
+    <code>{{ createdToken ~ '' }}</code>
+</div>
+<section aria-live="polite">
+    <div><code id="s">{{ webhookSecret }}</code></div>
+</section>`,
+            },
+            readme: null,
+        },
+    };
+    const problems = checkRecipeContracts(failingKit);
+    assert.ok(problems.some((p) => p.includes('uxor-ephemeral') && p.includes('live region')));
+    assert.ok(problems.some((p) => p.includes('webhookSecret') && p.includes('live region')));
+
+    const passingKit = {
+        attributes: baseAttributes,
+        reveal: {
+            manifest: { dependencies: { recipe: ['attributes'], composer: ['symfony/ux-twig-component:^3.5'] } },
+            files: {
+                'templates/components/Reveal.html.twig': `
+<div role="region" aria-labelledby="t" data-controller="uxor-ephemeral">
+    <p id="t" role="status">{{ createdTokenTitle ~ '' }}</p>
+    <code>{{ createdToken ~ '' }}</code>
+</div>`,
+            },
+            readme: null,
+        },
+    };
+    assert.deepEqual(checkRecipeContracts(passingKit), []);
+});
+
+test('blocks capability-style URLs and secrets in CopyButton literal values across templates and READMEs', () => {
+    const baseCopy = {
+        manifest: { dependencies: { recipe: ['attributes'], composer: ['symfony/ux-twig-component:^3.5'] } },
+        files: {
+            'templates/components/CopyButton.html.twig': '{%- props value = null, target = null -%}<span></span>',
+        },
+        readme: [
+            '```twig',
+            '<twig:CopyButton value="https://example.com/invite/abc123" />',
+            '<twig:CopyButton value="https://example.com/reset-password?token=xyz" />',
+            '<twig:CopyButton value="https://example.com/download?sig=deadbeef" />',
+            '<twig:CopyButton value="https://example.com/docs/getting-started" />',
+            '```',
+        ].join('\n'),
+    };
+    const problems = checkRecipeContracts({ attributes: baseAttributes, 'copy-button': baseCopy });
+    assert.equal(problems.length, 3);
+    assert.ok(problems.every((p) => p.includes('README.md#fence-1') && p.includes('CopyButton')));
+});
+
+test('blocks dynamic document.querySelector(this.*Value) in recipe Stimulus controllers', () => {
+    const failingKit = {
+        attributes: baseAttributes,
+        copier: {
+            manifest: { dependencies: { recipe: [], composer: [] } },
+            files: {
+                'assets/controllers/uxor_copier_controller.js': `
+export default class {
+    resolve() {
+        return document.querySelector(this.targetValue);
+    }
+}`,
+            },
+            readme: null,
+        },
+    };
+    const problems = checkRecipeContracts(failingKit);
+    assert.equal(problems.length, 1);
+    assert.match(problems[0], /uxor_copier_controller\.js.*querySelector\(this\.targetValue\)/);
+
+    const passingKit = {
+        attributes: baseAttributes,
+        copier: {
+            manifest: { dependencies: { recipe: [], composer: [] } },
+            files: {
+                'assets/controllers/uxor_copier_controller.js': `
+export default class {
+    resolve() {
+        const matches = this.element.getRootNode().querySelectorAll(this.targetValue);
+        return 1 === matches.length ? matches[0] : null;
+    }
+}`,
+            },
+            readme: null,
+        },
+    };
+    assert.deepEqual(checkRecipeContracts(passingKit), []);
+});
+
 test('the real kit passes all recipe contract checks', () => {
     const kit = loadKitContracts(fileURLToPath(new URL('../..', import.meta.url)));
     assert.deepEqual(checkRecipeContracts(kit), []);
