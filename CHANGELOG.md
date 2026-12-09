@@ -12,6 +12,9 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 
 ### Added
 
+- Six Tier 1 CRUD and application shell block recipes: `resource-index` (`<twig:ResourceIndex>`), `resource-detail`
+  (`<twig:ResourceDetail>`), `form-page` (`<twig:FormPage>`), `danger-zone` (`<twig:DangerZone>`), `user-menu`
+  (`<twig:UserMenu>`), and `notification-center` (`<twig:NotificationCenter>`).
 - Seven new interactive primitive component recipes: `accordion` (`<twig:Accordion>`), `command-palette`
   (`<twig:CommandPalette>` with `Cmd+K`/`Ctrl+K` shortcut and live client filtering), `confirm-dialog`
   (`<twig:ConfirmDialog>` with optional `Turbo.config.forms.confirm` bridge), `copy-button` (`<twig:CopyButton>`),

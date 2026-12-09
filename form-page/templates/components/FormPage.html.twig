@@ -1,0 +1,101 @@
+{%- props
+    ## Symfony\Component\Form\FormView The Symfony form rendered through the `form-theme` recipe.
+    form,
+    ## string The page heading rendered as an `h1` through `PageHeader`.
+    title,
+    ## string|null Supporting line under the page heading.
+    description = null,
+    ## array Optional breadcrumb trail items: `[{label, href?}]`.
+    breadcrumbs = [],
+    ## string|null Optional heading (`h2`) for the form card.
+    sectionTitle = null,
+    ## string|null Optional explanation under `sectionTitle`.
+    sectionDescription = null,
+    ## string Label of the primary submit button.
+    submitLabel = 'Save changes',
+    ## string|null Optional destination for the Cancel link button; a URL other than relative, http(s), mailto or tel renders `#`.
+    cancelHref = null,
+    ## string Label of the Cancel button when `cancelHref` is set.
+    cancelLabel = 'Cancel',
+    ## string|null Optional safe message shown in an `Alert` above the form.
+    feedback = null,
+    ## 'brand'|'danger'|'warning'|'success' Visual style of the feedback alert.
+    feedbackVariant = 'danger'
+-%}
+{%- set attributes = attributes|uxor_safe_attributes -%}
+{%- set _feedback_variant = feedbackVariant in ['brand', 'danger', 'warning', 'success'] ? feedbackVariant : 'danger' -%}
+{%- set _cancel_href = cancelHref is not null ? cancelHref|uxor_safe_url : null -%}
+{#- the block renders its form through the form-theme recipe, whatever twig.form_themes says -#}
+{%- form_theme form 'form/uxor_layout.html.twig' -%}
+{%- set _header_actions -%}
+    {##- Optional extra actions in the page header. -#}
+    {%- block headerActions %}{% endblock -%}
+{%- endset -%}
+{%- set _fields -%}
+    {##- Optional custom field layout inside the `<form>`; defaults to rendering all fields with `form_widget(form)`. -#}
+    {%- block fields %}{% endblock -%}
+{%- endset -%}
+{%- set _actions -%}
+    {##- Optional extra footer controls placed beside the Save and Cancel buttons. -#}
+    {%- block actions %}{% endblock -%}
+{%- endset -%}
+{%- set _danger -%}
+    {##- Optional section below the form card, such as a `DangerZone`. -#}
+    {%- block danger %}{% endblock -%}
+{%- endset -%}
+<section {{ attributes.defaults({class: 'w-full max-w-3xl space-y-6'|tailwind_classes}) }}>
+    <twig:PageHeader :title="title ~ ''" :description="description is not null ? description ~ '' : null">
+        <twig:block name="before">
+            {%- if breadcrumbs|length %}
+                <twig:Breadcrumb class="mb-2">
+                    {%- for crumb in breadcrumbs %}
+                        {%- if crumb.href is defined and crumb.href is not null %}
+                            <twig:Breadcrumb:Item :href="crumb.href">{{ crumb.label ~ '' }}</twig:Breadcrumb:Item>
+                        {%- else %}
+                            <twig:Breadcrumb:Item>{{ crumb.label ~ '' }}</twig:Breadcrumb:Item>
+                        {%- endif %}
+                    {%- endfor %}
+                </twig:Breadcrumb>
+            {%- endif %}
+        </twig:block>
+        <twig:block name="actions">{{ _header_actions }}</twig:block>
+    </twig:PageHeader>
+
+    {%- if feedback %}
+        <twig:Alert :variant="_feedback_variant">
+            <twig:Alert:Description>{{ feedback ~ '' }}</twig:Alert:Description>
+        </twig:Alert>
+    {%- endif %}
+
+    <twig:Card>
+        {%- if sectionTitle %}
+            <twig:Card:Header>
+                <twig:Card:Title as="h2" class="text-base">{{ sectionTitle ~ '' }}</twig:Card:Title>
+                {%- if sectionDescription %}
+                    <p class="mt-1 text-sm text-body">{{ sectionDescription ~ '' }}</p>
+                {%- endif %}
+            </twig:Card:Header>
+        {%- endif %}
+        <twig:Card:Content>
+            {{ form_start(form) }}
+                {%- if _fields|trim %}
+                    {{ form_errors(form) }}
+                    {{ _fields }}
+                {%- else %}
+                    {{ form_widget(form) }}
+                {%- endif %}
+                <div class="mt-6 flex flex-wrap items-center justify-end gap-3 border-t border-default pt-5">
+                    {{ _actions }}
+                    {%- if _cancel_href is not null %}
+                        <twig:Button as="a" variant="outline" :href="_cancel_href">{{ cancelLabel ~ '' }}</twig:Button>
+                    {%- endif %}
+                    <twig:Button type="submit">{{ submitLabel ~ '' }}</twig:Button>
+                </div>
+            {{ form_end(form) }}
+        </twig:Card:Content>
+    </twig:Card>
+
+    {%- if _danger|trim %}
+        <div>{{ _danger }}</div>
+    {%- endif %}
+</section>

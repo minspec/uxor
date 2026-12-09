@@ -189,6 +189,12 @@ Every recipe, as [`docs/RECIPES.md`](docs/RECIPES.md) lists it:
 | Install | What it is |
 |---|---|
 | [`dashboard-home`](dashboard-home/README.md) | A dashboard home: page header, key figures, two cards and a table of recent orders. |
+| [`resource-index`](resource-index/README.md) | A collection index screen with breadcrumb, page header, optional KPI strip, toolbar, list area and built-in empty state. |
+| [`resource-detail`](resource-detail/README.md) | A resource detail screen with breadcrumb, status badge, metadata card, main content area and responsive aside column. |
+| [`form-page`](form-page/README.md) | A create or edit screen wrapping a Symfony form in a card with header, feedback alert, Save/Cancel footer and danger slot. |
+| [`danger-zone`](danger-zone/README.md) | A danger-bordered destructive action card with confirmation dialog, CSRF POST form and explicit disabled-state explanations. |
+| [`user-menu`](user-menu/README.md) | An application shell user menu with avatar trigger, identity header, links and CSRF-protected POST sign-out form. |
+| [`notification-center`](notification-center/README.md) | A navbar notification bell with unread indicator, popover feed, mark-all-read POST action and automatic empty state. |
 | [`login`](login/README.md) | A sign-in card rendering a Symfony login form through the form theme, with the last authentication error. |
 | [`social-login`](social-login/README.md) | Provider login or registration choices, safe feedback and an optional password-form slot in one authentication card. |
 | [`signup`](signup/README.md) | A registration card rendering a Symfony form through the form theme. |

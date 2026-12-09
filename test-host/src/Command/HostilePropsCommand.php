@@ -82,6 +82,14 @@ final class HostilePropsCommand
         ['SocialLogin', 'alternativeHref', '<twig:SocialLogin :alternativeHref="value" />', 'Create an account', null],
         ['CommandPalette:Item', 'href', '<div role="listbox"><twig:CommandPalette:Item :href="value">Command</twig:CommandPalette:Item></div>', 'Command', null],
         ['Stepper:Step', 'href', '<twig:Stepper :current="2"><twig:block name="steps"><twig:Stepper:Step :step="1" title="Account" :href="value" /></twig:block></twig:Stepper>', '1 Account (Completed)', null],
+        ['ResourceIndex', 'createHref', '<twig:ResourceIndex title="Projects" createLabel="New project" :createHref="value" />', 'New project', null],
+        ['ResourceIndex', 'emptyActionHref', '<twig:ResourceIndex title="Projects" :empty="true" emptyActionLabel="Create one" :emptyActionHref="value" />', 'Create one', null],
+        ['ResourceDetail', 'editHref', '<twig:ResourceDetail title="Order #1" :editHref="value" />', 'Edit', null],
+        ['FormPage', 'cancelHref', '<twig:FormPage :form="form" title="Edit project" :cancelHref="value" />', 'Cancel', 'form-page'],
+        ['NotificationCenter', 'viewAllHref', '<twig:NotificationCenter id="nc-url" :open="true" :viewAllHref="value" />', 'View all notifications', null],
+        ['NotificationCenter', 'items[].href', '<twig:NotificationCenter id="nc-item-url" :open="true" :items="[{title: \'Alert\', href: value}]" />', 'Alert', null],
+        ['UserMenu', 'items[].href', '<twig:UserMenu id="um-item-url" name="Ada" :open="true" :items="[{label: \'Profile\', href: value}]" />', 'Profile', null],
+        ['ResourceIndex', 'breadcrumbs[].href', '<twig:ResourceIndex title="Projects" :breadcrumbs="[{label: \'Home\', href: value}]" />', 'Home', null],
     ];
 
     /**
@@ -92,6 +100,9 @@ final class HostilePropsCommand
     private const ACTION_PROPS = [
         ['ConnectedAccounts', 'accounts[].connectAction', '<twig:ConnectedAccounts idPrefix="ca-c" :accounts="[{provider: \'github\', connected: false, connectAction: value, connectToken: \'tok\'}]" />'],
         ['ConnectedAccounts', 'accounts[].disconnectAction', '<twig:ConnectedAccounts idPrefix="ca-d" :accounts="[{provider: \'github\', connected: true, subject: \'sub-1\', disconnectAction: value, disconnectToken: \'tok\'}]" />'],
+        ['DangerZone', 'action', '<twig:DangerZone id="dz-act" :action="value" token="tok" />'],
+        ['NotificationCenter', 'markAllReadAction', '<twig:NotificationCenter id="nc-act" :open="true" :unreadCount="1" :markAllReadAction="value" markAllReadToken="tok" />'],
+        ['UserMenu', 'logoutAction', '<twig:UserMenu id="um-act" name="Ada" :open="true" :logoutAction="value" logoutToken="tok" />'],
     ];
 
     /** Inline event handlers, which every component drops, next to ordinary attributes, which it renders as given. */
@@ -152,6 +163,7 @@ final class HostilePropsCommand
         'CommandPalette:Group' => ['<twig:CommandPalette id="cp"><twig:CommandPalette:Group heading="G" %2$s><twig:CommandPalette:Item href="/x">Text</twig:CommandPalette:Item></twig:CommandPalette:Group></twig:CommandPalette>', null],
         'CommandPalette:Item' => ['<twig:CommandPalette id="cp"><twig:CommandPalette:Group heading="G"><twig:CommandPalette:Item href="/x" %2$s>Text</twig:CommandPalette:Item></twig:CommandPalette:Group></twig:CommandPalette>', null],
         'ConfirmDialog' => ['<twig:ConfirmDialog id="cd" %2$s />', null],
+        'DangerZone' => ['<twig:DangerZone id="dz" %2$s />', null],
         'DataTable' => ['<twig:DataTable :table="table" id="orders" label="Orders" %2$s />', 'data-table'],
         'DataTableLive' => ['<twig:OrdersTable %2$s />', null],
         'Drawer' => ['<twig:Drawer id="d" %2$s><twig:Drawer:Content>Text</twig:Drawer:Content></twig:Drawer>', null],
@@ -164,6 +176,7 @@ final class HostilePropsCommand
         'Editor' => ['<twig:Editor id="e" name="body" %2$s />', null],
         'EmptyState' => ['<twig:EmptyState title="Title" %2$s />', null],
         'FormField' => ['<twig:FormField for="f" label="Label" help="Help" %2$s><input id="f"></twig:FormField>', null],
+        'FormPage' => ['<twig:FormPage :form="form" title="Edit project" %2$s />', 'form-page'],
         'ForgotPasswordForm' => ['<twig:ForgotPasswordForm :form="form" %2$s />', 'forgot-password'],
         'LoginForm' => ['<twig:LoginForm :form="form" %2$s />', 'login'],
         'MarkdownEditor' => ['<twig:MarkdownEditor id="m" name="body" %2$s />', null],
@@ -172,8 +185,11 @@ final class HostilePropsCommand
         'Modal:Title' => ['<twig:Modal id="m"><twig:Modal:Content><twig:Modal:Title %2$s>Text</twig:Modal:Title></twig:Modal:Content></twig:Modal>', null],
         'NavMenu:Link' => ['<twig:NavMenu><twig:NavMenu:Link href="/x" %2$s>Text</twig:NavMenu:Link></twig:NavMenu>', null],
         'NavMenu:Submenu' => ['<twig:NavMenu><twig:NavMenu:Submenu label="More" %2$s><twig:NavMenu:Link href="/x">Text</twig:NavMenu:Link></twig:NavMenu:Submenu></twig:NavMenu>', null],
+        'NotificationCenter' => ['<twig:NotificationCenter id="nc" %2$s />', null],
         'OAuthProviderButton' => ['<twig:OAuthProviderButton provider="github" href="/oauth/github/start" %2$s />', null],
         'PageHeader' => ['<twig:PageHeader title="Title" %2$s />', null],
+        'ResourceDetail' => ['<twig:ResourceDetail title="Order #1" %2$s />', null],
+        'ResourceIndex' => ['<twig:ResourceIndex title="Projects" %2$s />', null],
         'SectionNav:Item' => ['<ul><twig:SectionNav:Item href="/x" %2$s>Text</twig:SectionNav:Item></ul>', null],
         'SegmentedControl:Item' => ['<twig:SegmentedControl value="a"><twig:SegmentedControl:Item value="a" %2$s>A</twig:SegmentedControl:Item></twig:SegmentedControl>', null],
         'SettingsProfile' => ['<twig:SettingsProfile :form="form" name="Bonnie Green" email="bonnie@example.com" %2$s />', 'settings-profile'],
@@ -194,6 +210,7 @@ final class HostilePropsCommand
         'Tabs:Content' => ['<twig:Tabs defaultValue="a"><twig:Tabs:List><twig:Tabs:Trigger value="a">A</twig:Tabs:Trigger></twig:Tabs:List><twig:Tabs:Content value="a" %2$s>Text</twig:Tabs:Content></twig:Tabs>', null],
         'Tabs:Trigger' => ['<twig:Tabs defaultValue="a"><twig:Tabs:List><twig:Tabs:Trigger value="a" %2$s>A</twig:Tabs:Trigger></twig:Tabs:List><twig:Tabs:Content value="a">Text</twig:Tabs:Content></twig:Tabs>', null],
         'Tooltip' => ['<twig:Tooltip content="Hint" id="t" %2$s><button type="button">Text</button></twig:Tooltip>', null],
+        'UserMenu' => ['<twig:UserMenu id="um" name="Bonnie Green" %2$s />', null],
     ];
 
     /** Each guarded image prop => its markup (`value`: the URL). */

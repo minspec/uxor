@@ -6,6 +6,10 @@ use App\Tests\Snapshot\Html5Driver;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Snapshots\MatchesSnapshots;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Form\Extension\Core\Type\FormType;
+use Symfony\Component\Form\Extension\Core\Type\TextType;
+use Symfony\Component\Form\FormError;
+use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\UX\TwigComponent\Test\InteractsWithTwigComponents;
 use Symfony\UX\TwigComponent\Test\RenderedComponent;
@@ -252,5 +256,45 @@ final class ComponentsTest extends KernelTestCase
             $ids = (new RenderedComponent($html))->crawler()->filter('[id]')->extract(['id']);
             self::assertSame($ids, array_values(array_unique($ids)), sprintf('%s (%s) must not emit duplicate element IDs with form errors', $spec['component'], $recipe));
         }
+    }
+
+    public function testFormPageRendersRootFormErrorsOnceInCustomFieldLayout(): void
+    {
+        $factory = self::getContainer()->get(FormFactoryInterface::class);
+        $twig = self::getContainer()->get('twig');
+
+        $form = $factory->createBuilder(FormType::class, null, ['csrf_protection' => false])
+            ->add('name', TextType::class)
+            ->getForm();
+        $form->addError(new FormError('Invalid CSRF token.'));
+
+        $customHtml = $twig->createTemplate(
+            '<twig:FormPage :form="form" title="Edit workspace"><twig:block name="fields">{{ form_row(form.name) }}</twig:block></twig:FormPage>'
+        )->render(['form' => $form->createView()]);
+        self::assertSame(1, substr_count($customHtml, 'Invalid CSRF token.'), 'custom-fields FormPage layout must render root form errors exactly once');
+    }
+
+    public function testNotificationCenterHandlesNonNumericUnreadCountAndUserMenuWiresCsrfProtection(): void
+    {
+        $twig = self::getContainer()->get('twig');
+
+        $notifHtml = $twig->createTemplate(
+            '<twig:NotificationCenter id="nc-test" :open="true" unreadCount="" :items="[{title: \'Deployed\', unread: true}]" />'
+        )->render();
+        $notifCrawler = (new RenderedComponent($notifHtml))->crawler();
+        self::assertSame('(Unread)', trim($notifCrawler->filter('.sr-only')->text()));
+
+        $explicitCountHtml = $twig->createTemplate(
+            '<twig:NotificationCenter id="nc-explicit" :open="true" :unreadCount="3" markAllReadAction="/read-all" markAllReadToken="tok" />'
+        )->render();
+        self::assertStringContainsString('Notifications (3 unread)', $explicitCountHtml);
+        self::assertStringContainsString('action="/read-all"', $explicitCountHtml);
+
+        $userHtml = $twig->createTemplate(
+            '<twig:UserMenu id="um-test" name="Ada Lovelace" logoutAction="/logout" logoutToken="tok" />'
+        )->render();
+        $userCrawler = (new RenderedComponent($userHtml))->crawler();
+        self::assertSame('button', $userCrawler->filter('[data-uxor-dropdown-target="trigger"]')->attr('type'));
+        self::assertSame('csrf-protection', $userCrawler->filter('form input[type="hidden"]')->attr('data-controller'));
     }
 }
