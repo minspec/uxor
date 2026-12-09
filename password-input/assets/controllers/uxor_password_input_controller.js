@@ -37,11 +37,15 @@ export default class extends Controller {
         this.evaluate();
         window.addEventListener('submit', this.#onFormSubmit, true);
         window.addEventListener('reset', this.#onFormReset);
+        window.addEventListener('pagehide', this.#onPageHide);
+        window.addEventListener('pageshow', this.#onPageShow);
     }
 
     disconnect() {
         window.removeEventListener('submit', this.#onFormSubmit, true);
         window.removeEventListener('reset', this.#onFormReset);
+        window.removeEventListener('pagehide', this.#onPageHide);
+        window.removeEventListener('pageshow', this.#onPageShow);
         this.#setVisible(false);
     }
 
@@ -88,6 +92,24 @@ export default class extends Controller {
             }
         });
     };
+
+    #onPageHide = () => {
+        this.#clearRevealedSecret();
+    };
+
+    #onPageShow = (event) => {
+        if (event.persisted) {
+            this.#clearRevealedSecret();
+        }
+    };
+
+    #clearRevealedSecret() {
+        if (this.element.hasAttribute('data-uxor-password-revealed') && this.hasInputTarget) {
+            this.inputTarget.value = '';
+        }
+        this.#setVisible(false);
+        this.evaluate();
+    }
 
     #setVisible(visible) {
         this.element.toggleAttribute('data-uxor-password-revealed', visible);

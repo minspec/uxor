@@ -318,6 +318,83 @@ test.describe('lab primitives', () => {
         await expect(page.getByTestId('ephemeral-unmatched')).toHaveCount(0);
     });
 
+    test('native full-document navigation (pagehide and persisted pageshow) clears revealed passwords and ephemeral notices from bfcache', async ({ page }) => {
+        // 1. Non-persisted pageshow leaves live elements alone; persisted pageshow removes ephemeral notices and clears/masks revealed passwords.
+        await page.goto('/lab/primitives');
+        await controllersConnected(page);
+
+        const main = page.getByTestId('main-set');
+        const pwInput = main.locator('#main-password');
+        const pwToggle = main.locator('[data-uxor-password-input-target="toggle"]');
+        const pwStrength = main.locator('[data-uxor-password-input-target="strength"]');
+
+        await pwInput.fill('NativeBfcacheSecret99!');
+        await pwToggle.click();
+        await expect(pwInput).toHaveAttribute('type', 'text');
+        await expect(pwStrength).toHaveAttribute('data-level', '4');
+        await expect(page.getByTestId('ephemeral-notice')).toBeVisible();
+
+        await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false })));
+        await expect(pwInput).toHaveAttribute('type', 'text');
+        await expect(pwInput).toHaveValue('NativeBfcacheSecret99!');
+        await expect(page.getByTestId('ephemeral-notice')).toBeVisible();
+
+        await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+        await expect(pwInput).toHaveAttribute('type', 'password');
+        await expect(pwInput).toHaveValue('');
+        await expect(pwStrength).toHaveAttribute('data-level', '0');
+        await expect(page.getByTestId('ephemeral-notice')).toHaveCount(0);
+
+        // 2. Real full-document navigation (data-turbo="false") -> Back: pagehide cleans secrets before bfcache freezes the page.
+        await page.goto('/lab/primitives');
+        await controllersConnected(page);
+
+        await pwInput.fill('NativeNavSecret99!');
+        await pwToggle.click();
+        await expect(pwInput).toHaveAttribute('type', 'text');
+        await expect(page.getByTestId('ephemeral-notice')).toBeVisible();
+
+        await page.evaluate(() => {
+            sessionStorage.removeItem('uxor-bfcache-check');
+            // Registered after controllers connected, so this sees the DOM state left by pagehide cleanup.
+            window.addEventListener('pagehide', () => {
+                const pw = document.querySelector('#main-password') as HTMLInputElement | null;
+                sessionStorage.setItem(
+                    'uxor-bfcache-check',
+                    JSON.stringify({
+                        ephemeralCount: document.querySelectorAll('[data-testid="ephemeral-notice"]').length,
+                        pwType: pw?.type ?? null,
+                        pwValue: pw?.value ?? null,
+                    }),
+                );
+            });
+            const link = document.createElement('a');
+            link.href = '/lab/primitives/two';
+            link.setAttribute('data-turbo', 'false');
+            link.textContent = 'Native leave';
+            document.body.append(link);
+        });
+
+        await Promise.all([
+            page.waitForURL('**/lab/primitives/two'),
+            page.getByRole('link', { name: 'Native leave' }).click(),
+        ]);
+        await shown(page, 'Page two');
+
+        const recorded = await page.evaluate(() => JSON.parse(sessionStorage.getItem('uxor-bfcache-check') ?? 'null'));
+        expect(recorded).toEqual({
+            ephemeralCount: 0,
+            pwType: 'password',
+            pwValue: '',
+        });
+
+        await page.goBack();
+        await page.waitForURL(/\/lab\/primitives$/);
+        await shown(page, 'Page one');
+        await expect(pwInput).toHaveAttribute('type', 'password');
+        await expect(pwInput).toHaveValue('');
+    });
+
     test('Turbo Frame reload, Turbo Stream replace/update, and repeated N visits keep one controller per element and zero listener leaks', async ({ page }) => {
         await installMockClipboard(page);
         const listeners = await trackGlobalListeners(page);

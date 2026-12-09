@@ -124,5 +124,7 @@ earlier clone intact):
 On normal Turbo Drive visits (`!isPromotedFrameCache()`), `uxor-ephemeral` removes the element on `turbo:before-cache`
 before Turbo clones the page — even inside a `data-turbo-permanent` ancestor whose `id` may be missing or absent from
 the destination. On promoted Turbo Frame visits (`data-turbo-action="advance"`), it leaves the live element on
-screen and removes any cached copy unconditionally as soon as Back restores it. For responses containing secrets, pair
-it with `<meta name="turbo-cache-control" content="no-cache">` and `Cache-Control: no-store`.
+screen and removes any cached copy unconditionally as soon as Back restores it. On full-document navigations, it also
+removes the element on `pagehide` and persisted `pageshow` (`event.persisted`) so browsers that bfcache
+`Cache-Control: no-store` responses do not restore one-time content on Back. For responses containing secrets, pair it
+with `<meta name="turbo-cache-control" content="no-cache">` and `Cache-Control: no-store`.
