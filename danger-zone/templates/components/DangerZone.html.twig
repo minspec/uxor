@@ -19,7 +19,7 @@
     confirmLabel = 'Delete permanently',
     ## string Cancel button label inside the confirmation dialog.
     cancelLabel = 'Cancel',
-    ## string|null Same-origin POST route for the destructive action; relative or HTTP(S) only. Absent or unsafe values disable the action.
+    ## string|null Same-origin POST route for the destructive action (relative path only, e.g. `path(...)`). Absent or unsafe values omit the form and token and disable the action.
     action = null,
     ## string|null CSRF token submitted with the destructive POST form; omitting it disables the action.
     token = null,
@@ -33,7 +33,7 @@
     disabledReason = 'This action is currently unavailable.'
 -%}
 {%- set attributes = attributes|uxor_safe_attributes -%}
-{%- set _action = action is not null ? action|uxor_safe_url('http', null) : null -%}
+{%- set _action = action is not null ? action|uxor_safe_url('same_origin', null) : null -%}
 {%- set _token = token is not null ? token ~ '' : '' -%}
 {%- set _disabled = disabled or _action is null or _token is empty -%}
 {%- set _reason_id = id ~ '-reason' -%}

@@ -13,7 +13,7 @@
     open = false,
     ## 'bottom'|'top'|'left'|'right'|'bottom-start'|'bottom-end'|'top-start'|'top-end'|'left-start'|'left-end'|'right-start'|'right-end' Placement of the popover relative to the trigger.
     placement = 'bottom-end',
-    ## string|null Same-origin POST route to mark all notifications read (relative or HTTP(S) only); requires `markAllReadToken`.
+    ## string|null Same-origin POST route to mark all notifications read (relative path only, e.g. `path(...)`); requires `markAllReadToken`.
     markAllReadAction = null,
     ## string|null CSRF token for the mark-all-read POST form.
     markAllReadToken = null,
@@ -34,7 +34,7 @@
 {%- set _computed_unread = items|filter((item) => item.unread|default(false))|length -%}
 {%- set _unread = unreadCount is not null and (unreadCount ~ '') matches '/^-?[0-9]+$/' ? max(0, unreadCount + 0) : _computed_unread -%}
 {%- set _trigger_label = _unread > 0 ? (triggerLabel ~ ' (' ~ _unread ~ ' unread)') : (triggerLabel ~ '') -%}
-{%- set _mark_action = markAllReadAction is not null ? markAllReadAction|uxor_safe_url('http', null) : null -%}
+{%- set _mark_action = markAllReadAction is not null ? markAllReadAction|uxor_safe_url('same_origin', null) : null -%}
 {%- set _mark_token = markAllReadToken is not null ? markAllReadToken ~ '' : '' -%}
 {%- set _view_all_href = viewAllHref is not null ? viewAllHref|uxor_safe_url : null -%}
 {%- set _footer -%}

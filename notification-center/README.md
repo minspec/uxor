@@ -39,7 +39,7 @@ Place `NotificationCenter` in your `Navbar` actions slot alongside `UserMenu`. W
 />
 ```
 
-`viewAllHref` and `items[].href` keep relative, `http(s)`, `mailto`, or `tel` URLs; any other scheme renders `#`. `markAllReadAction` accepts relative or `http(s)` URLs only; omitting `markAllReadAction` or `markAllReadToken` hides the mark-all-read button.
+`viewAllHref` and `items[].href` keep relative, `http(s)`, `mailto`, or `tel` URLs; any other scheme renders `#`. `markAllReadAction` accepts relative same-origin paths only (such as `path(...)`); rejecting or omitting `markAllReadAction` or `markAllReadToken` omits both the form and hidden token.
 
 ## Examples
 

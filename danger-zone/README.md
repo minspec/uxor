@@ -43,7 +43,7 @@ Supply a server-generated `action` route and a CSRF `token`. Clicking the danger
 />
 ```
 
-`action` accepts relative or `http(s)` URLs only. When `action` is missing or rejected, when `token` is empty, or when `disabled` is `true`, no form or token renders; the button stays disabled and references `disabledReason` through `aria-describedby`.
+`action` accepts relative same-origin paths only (such as `path(...)`; external, scheme-relative, and backslash URLs are rejected). When `action` is missing or rejected, when `token` is empty, or when `disabled` is `true`, no form or token renders; the button stays disabled and references `disabledReason` through `aria-describedby`.
 
 ## Examples
 
