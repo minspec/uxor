@@ -275,10 +275,13 @@ Where two recipes are close:
   blocks (`|uxor_safe_url('same_origin', null)` rejects external, scheme-relative, and backslash URLs and omits both
   `<form>` and token). Never use `logout_path()` or `logout_url()` (they leak the CSRF token in the query string);
   always submit sign-out with a CSRF-protected POST form to `path('app_logout')`.
-- **Keep secrets out of `CopyButton` `value`**: `CopyButton`'s `value` prop is rendered into a `data-*` attribute and
-  kept in DOM and Turbo snapshots, so use it only for non-secret text. For credentials or one-time secrets, render the
-  secret inside `data-controller="uxor-ephemeral"` on a `<meta name="turbo-cache-control" content="no-cache">` /
-  `Cache-Control: no-store` response and point `CopyButton` at it with `target="#..."`.
+- **Keep secrets out of `CopyButton` `value` and ARIA live regions**: `CopyButton`'s `value` prop is rendered into a
+  `data-*` attribute and kept in DOM and Turbo snapshots, so use it only for non-secret text (**public URLs only**, CLI
+  commands, public IDs). Treat credentials, API tokens, and capability-bearing URLs (invite, reset, and signed URLs) as
+  secrets: render them inside a non-live `data-controller="uxor-ephemeral"` container (never inside `role="status"`,
+  `role="alert"`, or `aria-live`) on a `<meta name="turbo-cache-control" content="no-cache">` /
+  `Cache-Control: no-store` response and point `CopyButton` at them with a unique `target="#..."` selector (`CopyButton`
+  fails closed unless exactly one element matches).
 - **Watch outer-prop shadowing in nested `<twig:Child>` blocks**: Symfony TwigComponent binds a child component's own
   `{% props %}` inside its block scope, silently shadowing an outer prop of the same name unless you pass `:prop`
   through or alias it (`{% set _prop = prop %}`) before opening the child tag.

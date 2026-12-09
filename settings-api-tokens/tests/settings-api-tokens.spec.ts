@@ -9,6 +9,12 @@ describeRecipe('uxor/settings-api-tokens', () => {
         await expect(page.getByText(secret)).toBeVisible();
         // CopyButton reads the <code> element via target instead of duplicating the secret in a data attribute.
         await expect(page.locator(`[data-uxor-copy-button-value-value="${secret}"]`)).toHaveCount(0);
+        // Plaintext secret must sit in a labelled non-live region so AT announces only the generic title, never the token.
+        const liveAncestorCount = await page.locator('code[id$="-created-token"]').evaluate((el) =>
+            el.closest('[role="status"], [role="alert"], [aria-live]') ? 1 : 0,
+        );
+        expect(liveAncestorCount, 'plaintext token must not be inside an ARIA live region').toBe(0);
+        await expect(page.locator('[data-controller="uxor-ephemeral"] [role="status"]').first()).not.toContainText(secret);
 
         await page.evaluate(() => {
             const events: { type: string; url: string }[] = ((window as any).__apiTokenTurboEvents = []);
@@ -145,7 +151,7 @@ describeRecipe('uxor/settings-api-tokens', () => {
             let body = await response.text();
             if (loads > 1) {
                 // Simulate a real single-use session reveal that is only rendered on the initial GET.
-                body = body.replace(/<div role="status" data-controller="uxor-ephemeral"[\s\S]*?<\/div>\s*<\/div>/, '');
+                body = body.replace(/<div\b[^>]*data-controller="uxor-ephemeral"[\s\S]*?<\/div>\s*<\/div>/, '');
             }
             const headers = { ...response.headers(), 'cache-control': 'no-store' };
             delete headers['content-encoding'];

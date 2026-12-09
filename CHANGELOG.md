@@ -57,6 +57,8 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
   before reopening them in modal mode so Live morph demotions recover cleanly.
 - `DangerZone`: aliased `confirmLabel` before entering `<twig:ConfirmDialog>` so `ConfirmDialog`'s own `confirmLabel`
   prop does not shadow the outer label inside its `confirm` block.
+- `Accordion` (`Accordion:Item`): encoded item values injectively into trigger and panel IDs so distinct values
+  differing only in punctuation or spaces (for example `shipping cost` and `shipping-cost`) no longer collide.
 
 ### Security
 
@@ -67,10 +69,15 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 - Added native browser bfcache (`pagehide` and persisted `pageshow`) and `isCachedCopy()` / full-Drive
   `turbo:before-cache` cleanup in `uxor-ephemeral` and `password-input` (`uxor-password-input`) so one-time secrets and
   revealed passwords do not return on Turbo or full-document Back/Forward navigation.
-- Enforced the `CopyButton` non-secret `value` rule (secrets must use `target="#..."` inside a `uxor-ephemeral`
-  container rather than a literal `value` retained in DOM/Turbo snapshots) and added `tools/recipe-contracts.mjs` to
-  statically verify manifest dependencies, component prop/CVA enums, same-origin POST actions, `logout_path()` /
-  `logout_url()` avoidance, `uxor-ephemeral` usage, `app.flashes` under `layouts/*`, and outer-prop shadowing.
+- Enforced the `CopyButton` non-secret `value` rule (secrets and capability URLs such as invite, reset, and signed
+  download links must use `target="#..."` inside a non-live `uxor-ephemeral` container rather than a literal `value`
+  retained in DOM/Turbo snapshots), restricted `CopyButton` `target` lookups to exact-single-match
+  `querySelectorAll()` (failing closed on ambiguous selectors to prevent DOM-clobbering clipboard poisoning), moved the
+  `ApiTokens` one-time secret reveal into a labelled non-live `role="region"` with `role="status"` limited to the
+  generic heading so assistive technology never automatically announces the plaintext credential, and added
+  `tools/recipe-contracts.mjs` to statically verify manifest dependencies, component prop/CVA enums, same-origin POST
+  actions, `logout_path()` / `logout_url()` avoidance, `uxor-ephemeral` usage, live-region secret isolation, unique
+  selector lookups, `app.flashes` under `layouts/*`, and outer-prop shadowing.
 
 ## [0.3.8]
 

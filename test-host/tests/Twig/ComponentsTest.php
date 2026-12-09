@@ -306,10 +306,21 @@ final class ComponentsTest extends KernelTestCase
         )->render(['secret' => $secret]);
         $crawler = (new RenderedComponent($html))->crawler();
 
-        $reveal = $crawler->filter('[role="status"][data-controller="uxor-ephemeral"]');
-        self::assertCount(1, $reveal, 'one-time token reveal container must wire uxor-ephemeral');
+        $reveal = $crawler->filter('[role="region"][aria-labelledby="tok-test-created-token-title"][data-controller="uxor-ephemeral"]');
+        self::assertCount(1, $reveal, 'one-time token reveal container must be a labelled non-live region wiring uxor-ephemeral');
+        self::assertNull($reveal->attr('aria-live'), 'ephemeral reveal container must not be an ARIA live region');
         self::assertCount(0, $crawler->filter('[data-turbo-temporary]'), 'must not use banned data-turbo-temporary');
-        self::assertSame($secret, trim($reveal->filter('code#tok-test-created-token')->text()));
+
+        $statusTitle = $reveal->filter('#tok-test-created-token-title[role="status"]');
+        self::assertCount(1, $statusTitle, 'generic token-created heading must carry role="status" separately from the secret');
+        self::assertStringNotContainsString($secret, $statusTitle->text(), 'status live region must never include the plaintext secret');
+
+        $tokenCode = $reveal->filter('code#tok-test-created-token');
+        self::assertSame($secret, trim($tokenCode->text()));
+        self::assertNull(
+            $tokenCode->closest('[role="status"], [role="alert"], [aria-live]'),
+            'plaintext secret must never descend from a live region'
+        );
         self::assertSame('#tok-test-created-token', $reveal->filter('[data-uxor-copy-button-target-value]')->attr('data-uxor-copy-button-target-value'));
         self::assertCount(0, $reveal->filter('[data-uxor-copy-button-value-value]'), 'must not duplicate the plaintext secret in a CopyButton data attribute');
     }

@@ -129,11 +129,13 @@ unchecked. On top of escaping, the components check what shapes their markup:
   through a CSRF-protected POST form to `path('app_logout')` rather than `logout_path()` or `logout_url()`, which leak
   the logout CSRF token in the URL query string.
 - **One-time secrets, `CopyButton` and `PasswordInput`.** `CopyButton`'s `value` prop is rendered in a `data-*`
-  attribute and retained in DOM and Turbo snapshots, so use it only for non-secret text (URLs, CLI commands, public
-  IDs). For credentials or one-time secrets (such as API tokens), render the secret inside
-  `data-controller="uxor-ephemeral"` on a response with `<meta name="turbo-cache-control" content="no-cache">` and
-  `Cache-Control: no-store`, and point `CopyButton` at it with `target="#..."`. Both `uxor-ephemeral` and
-  `PasswordInput` clear or re-mask revealed values across Turbo snapshots (`turbo:before-cache`, cached-copy
+  attribute and retained in DOM and Turbo snapshots, so use it only for non-secret text (**public URLs only**, CLI
+  commands, public IDs). Treat credentials, API tokens, and capability-bearing URLs (invite, password-reset, and
+  signed download URLs) as secrets: render them inside a non-live `data-controller="uxor-ephemeral"` container (never
+  inside `role="status"`, `role="alert"`, or `aria-live`) on a response with
+  `<meta name="turbo-cache-control" content="no-cache">` and `Cache-Control: no-store`, and point `CopyButton` at them
+  with a unique `target="#..."` selector (which fails closed unless exactly one element matches). Both `uxor-ephemeral`
+  and `PasswordInput` clear or re-mask revealed values across Turbo snapshots (`turbo:before-cache`, cached-copy
   `connect()`) and native browser bfcache (`pagehide`, persisted `pageshow`).
 - **Image props.** `Avatar:Image` keeps a relative or `http(s)` `src`; another scheme renders no `src`, so the
   fallback stays shown.
