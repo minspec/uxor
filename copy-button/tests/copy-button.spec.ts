@@ -1,28 +1,15 @@
-import { describeRecipe, expect, test } from '../../tests/e2e/examples/fixtures';
+import { describeRecipe, expect, installMockClipboard, test } from '../../tests/e2e/examples/fixtures';
 
 describeRecipe('uxor/copy-button', () => {
     test('copies text from target element, updates visible and screen-reader feedback, and resets on turbo:before-cache', async ({ page, gotoExample }) => {
         await gotoExample('uxor/copy-button/default');
-
-        await page.evaluate(() => {
-            let copied = '';
-            Object.defineProperty(navigator, 'clipboard', {
-                configurable: true,
-                value: {
-                    writeText: async (text: string) => {
-                        copied = text;
-                        (window as unknown as { __copied?: string }).__copied = text;
-                    },
-                    readText: async () => copied,
-                },
-            });
-        });
+        const readCopied = await installMockClipboard(page);
 
         const wrapper = page.locator('[data-controller="uxor-copy-button"]').first();
         const button = wrapper.getByRole('button', { name: 'Copy' });
         await button.click();
 
-        await expect.poll(() => page.evaluate(() => (window as unknown as { __copied?: string }).__copied)).toBe('php bin/console ux:install copy-button');
+        await expect.poll(readCopied).toBe('php bin/console ux:install copy-button');
         await expect(wrapper).toHaveAttribute('data-copied', '');
         await expect(wrapper.locator('[data-uxor-copy-button-target="labelCopied"]')).toBeVisible();
         await expect(wrapper.locator('[data-uxor-copy-button-target="labelDefault"]')).toBeHidden();
@@ -37,17 +24,9 @@ describeRecipe('uxor/copy-button', () => {
 
     test('preserves leading and trailing whitespace when copying an input or textarea value and ignores invalid selectors', async ({ page, gotoExample }) => {
         await gotoExample('uxor/copy-button/default');
+        const readCopied = await installMockClipboard(page);
 
         await page.evaluate(() => {
-            Object.defineProperty(navigator, 'clipboard', {
-                configurable: true,
-                value: {
-                    writeText: async (text: string) => {
-                        (window as unknown as { __copied?: string }).__copied = text;
-                    },
-                },
-            });
-
             const input = document.createElement('input');
             input.id = 'whitespace-secret-input';
             input.value = '  secret  ';
@@ -60,7 +39,7 @@ describeRecipe('uxor/copy-button', () => {
 
         const wrapper = page.locator('[data-controller="uxor-copy-button"]').first();
         await wrapper.getByRole('button', { name: 'Copy' }).click();
-        await expect.poll(() => page.evaluate(() => (window as unknown as { __copied?: string }).__copied)).toBe('  secret  ');
+        await expect.poll(readCopied).toBe('  secret  ');
 
         // An invalid CSS selector must fail closed without throwing an uncaught SyntaxError.
         await page.evaluate(() => {
