@@ -12,6 +12,10 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 
 ### Added
 
+- Six Tier 2 authentication and account settings block recipes: `reset-password` (`<twig:ResetPasswordForm>`),
+  `verify-email` (`<twig:VerifyEmail>`), `settings-password` (`<twig:SettingsPassword>`), `settings-notifications`
+  (`<twig:SettingsNotifications>`), `team-members` (`<twig:TeamMembers>`), and `settings-api-tokens`
+  (`<twig:ApiTokens>`).
 - Six Tier 1 CRUD and application shell block recipes: `resource-index` (`<twig:ResourceIndex>`), `resource-detail`
   (`<twig:ResourceDetail>`), `form-page` (`<twig:FormPage>`), `danger-zone` (`<twig:DangerZone>`), `user-menu`
   (`<twig:UserMenu>`), and `notification-center` (`<twig:NotificationCenter>`).

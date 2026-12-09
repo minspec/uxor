@@ -117,7 +117,7 @@ its own URL over the one the Live table wrote, two owners of one URL that no rec
 | segmented-control | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | css | · |
 | stepper | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | css | · |
 
-Recipe behavior specs for the new interactive primitives: `recipe:accordion`, `recipe:command-palette`, `recipe:confirm-dialog`, `recipe:copy-button`, `recipe:password-input`, `recipe:segmented-control`, and `recipe:stepper`.
+Recipe behavior specs for the new interactive primitives and blocks: `recipe:accordion`, `recipe:command-palette`, `recipe:confirm-dialog`, `recipe:copy-button`, `recipe:password-input`, `recipe:segmented-control`, `recipe:stepper`, and `recipe:settings-api-tokens`.
 
 "Back, slow" is `·` for the recipes whose cached copy does not depend on the disconnect order: they save their state
 on `turbo:before-cache` (popover, date-picker, editor, markdown-editor; popover and date-picker also close a copy the

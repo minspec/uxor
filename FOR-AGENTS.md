@@ -199,7 +199,13 @@ Every recipe, as [`docs/RECIPES.md`](docs/RECIPES.md) lists it:
 | [`social-login`](social-login/README.md) | Provider login or registration choices, safe feedback and an optional password-form slot in one authentication card. |
 | [`signup`](signup/README.md) | A registration card rendering a Symfony form through the form theme. |
 | [`forgot-password`](forgot-password/README.md) | A card asking for an email address to send a password reset link, then confirming it was sent. |
+| [`reset-password`](reset-password/README.md) | A password reset card rendering a Symfony form through the form theme, with an expired-token state. |
+| [`verify-email`](verify-email/README.md) | An email verification prompt card with CSRF-protected resend POST form, cooldown feedback and sign-out option. |
 | [`settings-profile`](settings-profile/README.md) | A profile settings card: avatar, name and a Symfony form rendered through the form theme. |
+| [`settings-password`](settings-password/README.md) | A password-change settings card rendering a Symfony form through the form theme. |
+| [`settings-notifications`](settings-notifications/README.md) | A grouped notification preferences card with `Toggle` switches, CSRF POST saving and read-only explanations. |
+| [`team-members`](team-members/README.md) | A workspace team card with invite form, member roles, last-owner protection, `ConfirmDialog` removal and pending invitations. |
+| [`settings-api-tokens`](settings-api-tokens/README.md) | An API token settings card with generation form, one-time secret `CopyButton` reveal, active token table and `ConfirmDialog` revocation. |
 | [`connected-accounts`](connected-accounts/README.md) | Connected provider identities with distinct CSRF-protected POST connection and disconnection forms, and explanations for unavailable actions. |
 | [`not-found`](not-found/README.md) | The content of a 404 (or any error) page: status, title, explanation and a way back. |
 

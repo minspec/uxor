@@ -1,0 +1,176 @@
+{%- props
+    ## string Unique id prefix for form inputs, confirmation dialogs, and disabled-reason descriptions.
+    idPrefix = 'api-tokens-' ~ random(),
+    ## string The card title rendered as an `h2`.
+    title = 'API tokens',
+    ## string Supporting explanation under the title.
+    description = 'Generate personal tokens to authenticate CLI tools and automated integrations.',
+    ## string|null Optional newly-created plaintext token shown once with a `CopyButton` immediately after generation.
+    createdToken = null,
+    ## string Heading shown above `createdToken` when present.
+    createdTokenTitle = 'Copy your new token now',
+    ## string Warning shown alongside `createdToken` explaining it is shown once.
+    createdTokenDescription = 'Store this secret in your password manager or CI vault. It will not be shown again.',
+    ## array Active tokens: `[{name, prefix?, scopes?, lastUsed?, expiresAt?, revokeAction?, revokeToken?}]`.
+    tokens = [],
+    ## array Expiration choices for the create form: `[{value, label}]`.
+    expirations = [{value: '30d', label: '30 days'}, {value: '90d', label: '90 days'}, {value: '365d', label: '1 year'}, {value: 'never', label: 'No expiration'}],
+    ## string|null Same-origin POST route creating a new token (relative path only, e.g. `path(...)`); requires `createToken`.
+    createAction = null,
+    ## string|null CSRF token submitted with the create POST form.
+    createToken = null,
+    ## string Hidden CSRF input name submitted in create and revoke POST forms.
+    tokenName = '_token',
+    ## string Label of the create submit button.
+    createLabel = 'Generate token',
+    ## boolean Disables token creation and revocation across the card.
+    readOnly = false,
+    ## string Explanation referenced via `aria-describedby` when mutations are unavailable.
+    readOnlyReason = 'API tokens cannot be changed here.',
+    ## string|null Optional safe feedback message shown in an `Alert` at the top of the card.
+    feedback = null,
+    ## 'brand'|'success'|'danger'|'warning' Visual style of the feedback alert.
+    feedbackVariant = 'success',
+    ## string Headline shown when `tokens` is empty.
+    emptyTitle = 'No active API tokens',
+    ## string Supporting line shown when `tokens` is empty.
+    emptyDescription = 'Generate a token above to authenticate requests against the API.'
+-%}
+{%- set attributes = attributes|uxor_safe_attributes -%}
+{%- set _feedback_variant = feedbackVariant in ['brand', 'success', 'danger', 'warning'] ? feedbackVariant : 'success' -%}
+{%- set _create_action = createAction is not null ? createAction|uxor_safe_url('same_origin', null) : null -%}
+{%- set _create_token = createToken is not null ? createToken ~ '' : '' -%}
+{%- set _readonly_id = idPrefix ~ '-readonly-reason' -%}
+<div {{ attributes.defaults({class: 'w-full'|tailwind_classes}) }}>
+    <twig:Card>
+        <twig:Card:Header>
+            <twig:Card:Title as="h2" class="text-lg">{{ title ~ '' }}</twig:Card:Title>
+            <p class="mt-1 text-sm text-body">{{ description ~ '' }}</p>
+        </twig:Card:Header>
+        <twig:Card:Content class="space-y-6">
+            {%- if feedback %}
+                <twig:Alert :variant="_feedback_variant">
+                    <twig:Alert:Description>{{ feedback ~ '' }}</twig:Alert:Description>
+                </twig:Alert>
+            {%- endif %}
+
+            {%- if createdToken %}
+                <div role="status" data-controller="uxor-ephemeral" class="rounded-base border border-success-subtle bg-success-soft p-4">
+                    <p class="text-sm font-semibold text-fg-success-strong">{{ createdTokenTitle ~ '' }}</p>
+                    <p class="mt-1 text-xs text-fg-success-strong">{{ createdTokenDescription ~ '' }}</p>
+                    <div class="mt-3 flex flex-wrap items-center gap-2">
+                        <code id="{{ idPrefix }}-created-token" class="min-w-0 flex-1 break-all rounded border border-default bg-neutral-primary px-2.5 py-1.5 font-mono text-xs text-heading">{{ createdToken ~ '' }}</code>
+                        <twig:CopyButton :target="'#' ~ idPrefix ~ '-created-token'" label="Copy token" copiedLabel="Copied" size="sm" />
+                    </div>
+                </div>
+            {%- endif %}
+
+            {%- if readOnly %}
+                <p id="{{ _readonly_id }}" class="text-sm text-body">{{ readOnlyReason ~ '' }}</p>
+            {%- elseif _create_action is not null and _create_token is not empty %}
+                <form action="{{ _create_action }}" method="post" class="{{ ('grid grid-cols-1 gap-3 rounded-base border border-default bg-neutral-secondary-soft p-4 sm:items-end ' ~ (expirations|length ? 'sm:grid-cols-[1fr_auto_auto]' : 'sm:grid-cols-[1fr_auto]'))|tailwind_classes }}">
+                    <input type="hidden" name="{{ tokenName ~ '' }}" value="{{ _create_token }}">
+                    <div class="min-w-0">
+                        <twig:Label for="{{ idPrefix }}-name">Token name</twig:Label>
+                        <twig:Input id="{{ idPrefix }}-name" name="name" type="text" required placeholder="CI deploy runner" class="mt-1.5" />
+                    </div>
+                    {%- if expirations|length %}
+                        <div>
+                            <twig:Label for="{{ idPrefix }}-expires">Expiration</twig:Label>
+                            <twig:Select id="{{ idPrefix }}-expires" name="expires_in" class="mt-1.5">
+                                {%- for option in expirations %}
+                                    <option value="{{ option.value|default('') ~ '' }}">{{ option.label|default('') ~ '' }}</option>
+                                {%- endfor %}
+                            </twig:Select>
+                        </div>
+                    {%- endif %}
+                    <twig:Button type="submit" class="gap-1.5">
+                        <twig:ux:icon name="lucide:key-round" class="size-4" aria-hidden="true" />
+                        {{ createLabel ~ '' }}
+                    </twig:Button>
+                </form>
+            {%- endif %}
+
+            {%- if tokens|length %}
+                <div role="region" aria-label="{{ title ~ '' }}" tabindex="0" class="overflow-x-auto">
+                <twig:Table>
+                    <twig:Table:Header>
+                        <twig:Table:Row>
+                            <twig:Table:Head>Token</twig:Table:Head>
+                            <twig:Table:Head>Scopes</twig:Table:Head>
+                            <twig:Table:Head>Usage</twig:Table:Head>
+                            <twig:Table:Head class="text-end">Action</twig:Table:Head>
+                        </twig:Table:Row>
+                    </twig:Table:Header>
+                    <twig:Table:Body>
+                        {%- for token in tokens %}
+                            {%- set _row_index = loop.index -%}
+                            {%- set _t_name = token.name|default('Token') ~ '' -%}
+                            {%- set _rev_action = token.revokeAction is defined and token.revokeAction is not null ? token.revokeAction|uxor_safe_url('same_origin', null) : null -%}
+                            {%- set _rev_token = token.revokeToken is defined and token.revokeToken is not null ? token.revokeToken ~ '' : '' -%}
+                            {%- set _rev_disabled = readOnly or _rev_action is null or _rev_token is empty -%}
+                            <twig:Table:Row>
+                                <twig:Table:Cell>
+                                    <p class="font-medium text-heading">{{ _t_name }}</p>
+                                    {%- if token.prefix is defined and token.prefix %}
+                                        <p class="mt-0.5 font-mono text-xs text-body">{{ token.prefix ~ '' }}</p>
+                                    {%- endif %}
+                                </twig:Table:Cell>
+                                <twig:Table:Cell>
+                                    <div class="flex flex-wrap gap-1">
+                                        {%- for scope in token.scopes|default([]) %}
+                                            <twig:Badge variant="gray">{{ scope ~ '' }}</twig:Badge>
+                                        {%- endfor %}
+                                    </div>
+                                </twig:Table:Cell>
+                                <twig:Table:Cell class="text-xs text-body">
+                                    {%- if token.lastUsed is defined and token.lastUsed %}
+                                        <p>Last used {{ token.lastUsed ~ '' }}</p>
+                                    {%- else %}
+                                        <p>Never used</p>
+                                    {%- endif %}
+                                    {%- if token.expiresAt is defined and token.expiresAt %}
+                                        <p class="mt-0.5">Expires {{ token.expiresAt ~ '' }}</p>
+                                    {%- endif %}
+                                </twig:Table:Cell>
+                                <twig:Table:Cell class="text-end">
+                                    {%- if _rev_disabled %}
+                                        <twig:Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            disabled
+                                            aria-label="Revoke {{ _t_name }}"
+                                            {{ ...(readOnly ? {'aria-describedby': _readonly_id} : {}) }}
+                                            class="cursor-not-allowed opacity-60"
+                                        >Revoke</twig:Button>
+                                    {%- else %}
+                                        <twig:ConfirmDialog
+                                            :id="idPrefix ~ '-revoke-' ~ _row_index"
+                                            :title="'Revoke ' ~ _t_name ~ '?'"
+                                            description="Any integration using this token will immediately receive 401 Unauthorized responses."
+                                            variant="danger"
+                                        >
+                                            <twig:block name="trigger">
+                                                <twig:Button type="button" variant="outline" size="sm" aria-label="Revoke {{ _t_name }}" {{ ...confirm_trigger_attrs }}>Revoke</twig:Button>
+                                            </twig:block>
+                                            <twig:block name="confirm">
+                                                <form action="{{ _rev_action }}" method="post">
+                                                    <input type="hidden" name="{{ tokenName ~ '' }}" value="{{ _rev_token }}">
+                                                    <twig:Button type="submit" variant="danger" size="sm">Revoke token</twig:Button>
+                                                </form>
+                                            </twig:block>
+                                        </twig:ConfirmDialog>
+                                    {%- endif %}
+                                </twig:Table:Cell>
+                            </twig:Table:Row>
+                        {%- endfor %}
+                    </twig:Table:Body>
+                </twig:Table>
+                </div>
+            {%- else %}
+                <twig:EmptyState :title="emptyTitle ~ ''" :description="emptyDescription ~ ''" />
+            {%- endif %}
+        </twig:Card:Content>
+    </twig:Card>
+</div>

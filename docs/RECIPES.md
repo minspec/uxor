@@ -120,7 +120,10 @@ its own name: `dashboard-home` renders as `<twig:DashboardHome>`, `resource-inde
 `resource-detail` as `<twig:ResourceDetail>`, `form-page` as `<twig:FormPage>`, `danger-zone` as `<twig:DangerZone>`,
 `user-menu` as `<twig:UserMenu>`, `notification-center` as `<twig:NotificationCenter>`, `login` as `<twig:LoginForm>`,
 `social-login` as `<twig:SocialLogin>`, `signup` as `<twig:SignupForm>`, `forgot-password` as `<twig:ForgotPasswordForm>`,
-`settings-profile` as `<twig:SettingsProfile>`, `connected-accounts` as `<twig:ConnectedAccounts>` and
+`reset-password` as `<twig:ResetPasswordForm>`, `verify-email` as `<twig:VerifyEmail>`,
+`settings-profile` as `<twig:SettingsProfile>`, `settings-password` as `<twig:SettingsPassword>`,
+`settings-notifications` as `<twig:SettingsNotifications>`, `team-members` as `<twig:TeamMembers>`,
+`settings-api-tokens` as `<twig:ApiTokens>`, `connected-accounts` as `<twig:ConnectedAccounts>` and
 `not-found` as `<twig:NotFound>`.
 
 | Recipe | |
@@ -136,6 +139,12 @@ its own name: `dashboard-home` renders as `<twig:DashboardHome>`, `resource-inde
 | [`social-login`](../social-login/README.md) | Provider login or registration choices, safe feedback and an optional password-form slot in one authentication card. |
 | [`signup`](../signup/README.md) | A registration card rendering a Symfony form through the form theme. |
 | [`forgot-password`](../forgot-password/README.md) | A card asking for an email address to send a password reset link, then confirming it was sent. |
+| [`reset-password`](../reset-password/README.md) | A password reset card rendering a Symfony form through the form theme, with an expired-token state. |
+| [`verify-email`](../verify-email/README.md) | An email verification prompt card with CSRF-protected resend POST form, cooldown feedback and sign-out option. |
 | [`settings-profile`](../settings-profile/README.md) | A profile settings card: avatar, name and a Symfony form rendered through the form theme. |
+| [`settings-password`](../settings-password/README.md) | A password-change settings card rendering a Symfony form through the form theme. |
+| [`settings-notifications`](../settings-notifications/README.md) | A grouped notification preferences card with `Toggle` switches, CSRF POST saving and read-only explanations. |
+| [`team-members`](../team-members/README.md) | A workspace team card with invite form, member roles, last-owner protection, `ConfirmDialog` removal and pending invitations. |
+| [`settings-api-tokens`](../settings-api-tokens/README.md) | An API token settings card with generation form, one-time secret `CopyButton` reveal, active token table and `ConfirmDialog` revocation. |
 | [`connected-accounts`](../connected-accounts/README.md) | Connected provider identities with distinct CSRF-protected POST connection and disconnection forms, and explanations for unavailable actions. |
 | [`not-found`](../not-found/README.md) | The content of a 404 (or any error) page: status, title, explanation and a way back. |
