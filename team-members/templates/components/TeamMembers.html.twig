@@ -11,7 +11,7 @@
     invitations = [],
     ## array Role options offered in the invite form: `[{value, label}]`.
     roles = [{value: 'member', label: 'Member'}, {value: 'admin', label: 'Admin'}, {value: 'viewer', label: 'Viewer'}],
-    ## string|null Same-origin POST route for inviting a member (relative or HTTP(S) only); requires `inviteToken`.
+    ## string|null Same-origin POST route for inviting a member (relative path only, e.g. `path(...)`); requires `inviteToken`.
     inviteAction = null,
     ## string|null CSRF token submitted with the invite POST form.
     inviteToken = null,
@@ -30,7 +30,7 @@
 -%}
 {%- set attributes = attributes|uxor_safe_attributes -%}
 {%- set _feedback_variant = feedbackVariant in ['brand', 'success', 'danger', 'warning'] ? feedbackVariant : 'success' -%}
-{%- set _invite_action = inviteAction is not null ? inviteAction|uxor_safe_url('http', null) : null -%}
+{%- set _invite_action = inviteAction is not null ? inviteAction|uxor_safe_url('same_origin', null) : null -%}
 {%- set _invite_token = inviteToken is not null ? inviteToken ~ '' : '' -%}
 {%- set _readonly_id = idPrefix ~ '-readonly-reason' -%}
 <div {{ attributes.defaults({class: 'w-full'|tailwind_classes}) }}>
@@ -80,7 +80,7 @@
                             {%- set _m_name = member.name|default('Member') ~ '' -%}
                             {%- set _m_initials = _m_name|split(' ')|filter((p) => p is not empty)|map((p) => p|first)|slice(0, 2)|join|upper -%}
                             {%- set _m_role_variant = member.roleVariant|default('gray') in ['brand', 'gray', 'danger', 'success', 'warning'] ? member.roleVariant|default('gray') : 'gray' -%}
-                            {%- set _rm_action = member.removeAction is defined and member.removeAction is not null ? member.removeAction|uxor_safe_url('http', null) : null -%}
+                            {%- set _rm_action = member.removeAction is defined and member.removeAction is not null ? member.removeAction|uxor_safe_url('same_origin', null) : null -%}
                             {%- set _rm_token = member.removeToken is defined and member.removeToken is not null ? member.removeToken ~ '' : '' -%}
                             {%- set _cannot_remove = member.cannotRemove|default(false) -%}
                             {%- set _rm_disabled = readOnly or _cannot_remove or _rm_action is null or _rm_token is empty -%}
@@ -146,7 +146,7 @@
                     <ul class="mt-3 divide-y divide-default">
                         {%- for invite in invitations %}
                             {%- set _invite_email = invite.email|default('') ~ '' -%}
-                            {%- set _cancel_action = invite.cancelAction is defined and invite.cancelAction is not null ? invite.cancelAction|uxor_safe_url('http', null) : null -%}
+                            {%- set _cancel_action = invite.cancelAction is defined and invite.cancelAction is not null ? invite.cancelAction|uxor_safe_url('same_origin', null) : null -%}
                             {%- set _cancel_token = invite.cancelToken is defined and invite.cancelToken is not null ? invite.cancelToken ~ '' : '' -%}
                             <li class="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                                 <div class="min-w-0 flex-1">

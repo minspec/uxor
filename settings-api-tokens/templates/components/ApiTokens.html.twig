@@ -15,7 +15,7 @@
     tokens = [],
     ## array Expiration choices for the create form: `[{value, label}]`.
     expirations = [{value: '30d', label: '30 days'}, {value: '90d', label: '90 days'}, {value: '365d', label: '1 year'}, {value: 'never', label: 'No expiration'}],
-    ## string|null Same-origin POST route creating a new token (relative or HTTP(S) only); requires `createToken`.
+    ## string|null Same-origin POST route creating a new token (relative path only, e.g. `path(...)`); requires `createToken`.
     createAction = null,
     ## string|null CSRF token submitted with the create POST form.
     createToken = null,
@@ -38,7 +38,7 @@
 -%}
 {%- set attributes = attributes|uxor_safe_attributes -%}
 {%- set _feedback_variant = feedbackVariant in ['brand', 'success', 'danger', 'warning'] ? feedbackVariant : 'success' -%}
-{%- set _create_action = createAction is not null ? createAction|uxor_safe_url('http', null) : null -%}
+{%- set _create_action = createAction is not null ? createAction|uxor_safe_url('same_origin', null) : null -%}
 {%- set _create_token = createToken is not null ? createToken ~ '' : '' -%}
 {%- set _readonly_id = idPrefix ~ '-readonly-reason' -%}
 <div {{ attributes.defaults({class: 'w-full'|tailwind_classes}) }}>
@@ -106,7 +106,7 @@
                         {%- for token in tokens %}
                             {%- set _row_index = loop.index -%}
                             {%- set _t_name = token.name|default('Token') ~ '' -%}
-                            {%- set _rev_action = token.revokeAction is defined and token.revokeAction is not null ? token.revokeAction|uxor_safe_url('http', null) : null -%}
+                            {%- set _rev_action = token.revokeAction is defined and token.revokeAction is not null ? token.revokeAction|uxor_safe_url('same_origin', null) : null -%}
                             {%- set _rev_token = token.revokeToken is defined and token.revokeToken is not null ? token.revokeToken ~ '' : '' -%}
                             {%- set _rev_disabled = readOnly or _rev_action is null or _rev_token is empty -%}
                             <twig:Table:Row>

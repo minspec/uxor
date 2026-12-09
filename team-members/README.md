@@ -27,7 +27,7 @@ A workspace membership settings card with an invite form, active member director
 
 ## Usage
 
-Drops into `layouts/settings.html.twig`. Every mutation (invite, member removal, invitation cancellation) uses a native CSRF-protected POST form whose action must be relative or `http(s)`. Missing actions or tokens, `cannotRemove`, or `:readOnly="true"` disable the action without rendering a form or token.
+Drops into `layouts/settings.html.twig`. Every mutation (invite, member removal, invitation cancellation) uses a native CSRF-protected POST form whose action must be a relative same-origin path (such as `path(...)`). Rejected or missing actions or tokens, `cannotRemove`, or `:readOnly="true"` disable the action without rendering a form or hidden token.
 
 ```twig
 <twig:TeamMembers

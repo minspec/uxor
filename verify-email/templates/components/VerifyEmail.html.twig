@@ -11,7 +11,7 @@
     feedback = null,
     ## 'brand'|'success'|'warning'|'danger' Visual style of the feedback alert.
     feedbackVariant = 'success',
-    ## string|null Same-origin POST route to resend the verification email (relative or HTTP(S) only); requires `resendToken`.
+    ## string|null Same-origin POST route to resend the verification email (relative path only, e.g. `path(...)`); requires `resendToken`.
     resendAction = null,
     ## string|null CSRF token for the resend POST form.
     resendToken = null,
@@ -27,7 +27,7 @@
     changeEmailHref = null,
     ## string Label of the `changeEmailHref` link.
     changeEmailLabel = 'Use a different email',
-    ## string|null Optional same-origin POST logout route (relative or HTTP(S) only); requires `logoutToken`.
+    ## string|null Optional same-origin POST logout route (relative path only, e.g. `path('app_logout')`); requires `logoutToken`.
     logoutAction = null,
     ## string|null CSRF token for the logout POST form.
     logoutToken = null,
@@ -38,12 +38,12 @@
 -%}
 {%- set attributes = attributes|uxor_safe_attributes -%}
 {%- set _feedback_variant = feedbackVariant in ['brand', 'success', 'warning', 'danger'] ? feedbackVariant : 'success' -%}
-{%- set _resend_action = resendAction is not null ? resendAction|uxor_safe_url('http', null) : null -%}
+{%- set _resend_action = resendAction is not null ? resendAction|uxor_safe_url('same_origin', null) : null -%}
 {%- set _resend_token = resendToken is not null ? resendToken ~ '' : '' -%}
 {%- set _resend_disabled = resendDisabled or _resend_action is null or _resend_token is empty -%}
 {%- set _reason_id = idPrefix ~ '-resend-reason' -%}
 {%- set _change_href = changeEmailHref is not null ? changeEmailHref|uxor_safe_url : null -%}
-{%- set _logout_action = logoutAction is not null ? logoutAction|uxor_safe_url('http', null) : null -%}
+{%- set _logout_action = logoutAction is not null ? logoutAction|uxor_safe_url('same_origin', null) : null -%}
 {%- set _logout_token = logoutToken is not null ? logoutToken ~ '' : '' -%}
 <div {{ attributes.defaults({class: 'w-full'|tailwind_classes}) }}>
     <twig:Card>

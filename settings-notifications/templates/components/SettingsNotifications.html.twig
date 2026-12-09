@@ -7,7 +7,7 @@
     description = 'Choose which activity updates you want to receive.',
     ## array Grouped preference rows: `[{title, description?, items: [{name, label, description?, checked?, disabled?, value?}]}]`.
     groups = [],
-    ## string|null Same-origin POST route saving the preferences (relative or HTTP(S) only); requires `token`.
+    ## string|null Same-origin POST route saving the preferences (relative path only, e.g. `path(...)`); requires `token`.
     action = null,
     ## string|null CSRF token submitted with the POST form.
     token = null,
@@ -26,7 +26,7 @@
 -%}
 {%- set attributes = attributes|uxor_safe_attributes -%}
 {%- set _feedback_variant = feedbackVariant in ['brand', 'success', 'danger', 'warning'] ? feedbackVariant : 'success' -%}
-{%- set _action = action is not null ? action|uxor_safe_url('http', null) : null -%}
+{%- set _action = action is not null ? action|uxor_safe_url('same_origin', null) : null -%}
 {%- set _token = token is not null ? token ~ '' : '' -%}
 {%- set _disabled = readOnly or _action is null or _token is empty -%}
 {%- set _reason_id = idPrefix ~ '-reason' -%}

@@ -53,7 +53,7 @@ Drops into `layouts/settings.html.twig` alongside [`settings-profile`](../settin
 {% endblock %}
 ```
 
-`action` accepts relative or `http(s)` URLs only. Omitting `action` or `token`, or passing `:readOnly="true"`, disables all toggles and the save button with `readOnlyReason` linked via `aria-describedby`. When `groups` is empty, no form or submit button renders.
+`action` accepts relative same-origin paths only (such as `path(...)`; external, scheme-relative, and backslash URLs are rejected). Rejecting or omitting `action` or `token`, or passing `:readOnly="true"`, omits the form and hidden token and disables all toggles and the save button with `readOnlyReason` linked via `aria-describedby`. When `groups` is empty, no form or submit button renders.
 
 ## API Reference
 

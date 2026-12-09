@@ -24,7 +24,7 @@ An email verification prompt card with target address, feedback alert, CSRF-prot
 
 ## Usage
 
-Render inside `layouts/auth.html.twig` after registration or when an unverified user visits a protected route. Both resending and signing out submit native POST forms with CSRF tokens, and the logout hidden input carries `data-controller="csrf-protection"` so Symfony 7.4/8.x stateless `logout` tokens work out of the box. Pass `path('app_logout')` rather than `logout_path()` (which appends `?_csrf_token=...` to the URL), and pass `feedback` as a controller variable rather than reading `app.flashes` (since `layouts/base.html.twig` already drains `app.flashes` into toasts).
+Render inside `layouts/auth.html.twig` after registration or when an unverified user visits a protected route. Both resending and signing out submit native POST forms with CSRF tokens, and the logout hidden input carries `data-controller="csrf-protection"` so Symfony 7.4/8.x stateless `logout` tokens work out of the box. Pass `path('app_logout')` rather than `logout_path()` or `logout_url()` (which append `?_csrf_token=...` to the URL), and pass `feedback` as a controller variable rather than reading `app.flashes` (since `layouts/base.html.twig` already drains `app.flashes` into toasts).
 
 ```twig
 {% extends 'layouts/auth.html.twig' %}
@@ -44,7 +44,7 @@ Render inside `layouts/auth.html.twig` after registration or when an unverified 
 {% endblock %}
 ```
 
-`changeEmailHref` keeps relative, `http(s)`, `mailto`, or `tel` URLs; any other scheme renders `#`. `resendAction` and `logoutAction` accept relative or `http(s)` URLs only; omitting a valid action or token omits the form.
+`changeEmailHref` keeps relative, `http(s)`, `mailto`, or `tel` URLs; any other scheme renders `#`. `resendAction` and `logoutAction` accept relative same-origin paths only (such as `path(...)`); rejecting or omitting a valid action or token omits both the form and its hidden token.
 
 ## API Reference
 
