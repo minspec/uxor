@@ -23,6 +23,30 @@ function stripTwigComments(source) {
     return source.replace(/\{#[\s\S]*?#\}/g, '');
 }
 
+/** Replace single- and double-quoted Twig string literals with spaces in a single O(n) pass. */
+function stripQuotedStrings(source) {
+    let out = '';
+    let quote = null;
+    for (let i = 0; i < source.length; i++) {
+        const ch = source[i];
+        if (quote) {
+            if (ch === '\\') {
+                i++;
+            } else if (ch === quote) {
+                quote = null;
+                out += ' ';
+            }
+            continue;
+        }
+        if (ch === "'" || ch === '"') {
+            quote = ch;
+            continue;
+        }
+        out += ch;
+    }
+    return out;
+}
+
 /** Extract `{%- props ... -%}` and `html_cva(variants: { ... })` schemas from a component template. */
 export function parseComponentSchema(source) {
     const props = new Map();
@@ -578,7 +602,7 @@ export function checkRecipeContracts(kit) {
                             }
                         }
                     }
-                    const strippedExprs = exprChunks.join(' ').replace(/'(?:\\.|[^'])*'|"(?:\\.|[^"])*"/g, ' ');
+                    const strippedExprs = stripQuotedStrings(exprChunks.join(' '));
                     for (const propName of childSchema.props.keys()) {
                         if (!outerSchema.props.has(propName) || passedAttrs.has(propName)) {
                             continue;
