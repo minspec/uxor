@@ -90,9 +90,10 @@ unchecked. On top of escaping, the components check what shapes their markup:
 - **Link props.** The links of this kit's own recipes (`Button`, `Badge`, `Breadcrumb:Item`, `CommandPalette:Item`,
   `Dropdown:Item`, `Pagination:Link`, `Sidebar:Item`, `SideNav:Item`, `SectionNav:Item`, `Stepper:Step` and
   `NavMenu:Link` `href`, `ResourceIndex` `createHref` and `emptyActionHref`, `ResourceDetail` `editHref`,
-  `FormPage` `cancelHref`, `NotificationCenter` `viewAllHref`, `LoginForm` `forgotPasswordHref` and `signupHref`,
-  `ForgotPasswordForm`, `ResetPasswordForm` and `SignupForm` `loginHref`, `ResetPasswordForm` `requestAgainHref`,
-  `VerifyEmail` `changeEmailHref`, and `NotFound` `homeHref`)
+  `FormPage` `cancelHref`, `NotificationCenter` `viewAllHref`, `FaqSection` `contactHref`, `BillingOverview`
+  `manageHref` and `upgradeHref`, `LoginForm` `forgotPasswordHref` and `signupHref`, `ForgotPasswordForm`,
+  `ResetPasswordForm` and `SignupForm` `loginHref`, `ResetPasswordForm` `requestAgainHref`, `VerifyEmail`
+  `changeEmailHref`, and `NotFound` `homeHref`)
   keep a relative, `http(s)`, `mailto` or `tel` URL, read as browsers read it (in any case, after leading spaces and
   control characters, with tabs and newlines inside); `OAuthProviderButton` `href` and `SocialLogin` `alternativeHref`
   keep only a relative or `http(s)` URL. Any other scheme, `javascript:` and `data:` but also `sms:` or

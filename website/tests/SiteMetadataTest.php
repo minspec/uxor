@@ -219,6 +219,16 @@ final class SiteMetadataTest extends WebsiteTestCase
         self::assertSame(self::SITE.'/r/button.md', $byName['button']['markdownUrl']);
         self::assertSame('php bin/console ux:install button --kit=https://github.com/xormania/uxor:0.4.0', $byName['button']['installCommand']);
         self::assertGreaterThan(0, $byName['button']['examples']);
+        self::assertSame('Button', $byName['button']['twigComponents'][0]['name']);
+        self::assertNotEmpty($byName['button']['twigComponents'][0]['props']);
+        self::assertContains('templates/components/Button.html.twig', $byName['button']['files']);
+        self::assertContains('attributes', $byName['button']['transitiveDependencies']);
+        self::assertContains('danger-zone', $byName['confirm-dialog']['usedInBlocks']);
+        self::assertSame(['uxor-confirm-dialog'], $byName['confirm-dialog']['controllers']);
+        self::assertContains('interactive', $byName['confirm-dialog']['capabilities']);
+        self::assertSame('block', $byName['resource-index']['type']);
+        self::assertSame('ResourceIndex', $byName['resource-index']['twigComponents'][0]['name']);
+        self::assertContains('form', $byName['form-page']['capabilities']);
 
         $companionsByPackage = array_column($catalog['companions'], null, 'package');
         self::assertArrayHasKey('xormania/uxor', $companionsByPackage);

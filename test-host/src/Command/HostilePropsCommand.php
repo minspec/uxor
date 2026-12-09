@@ -93,6 +93,12 @@ final class HostilePropsCommand
         ['ResetPasswordForm', 'loginHref', '<twig:ResetPasswordForm :form="form" :loginHref="value" />', 'Back to sign in', 'reset-password'],
         ['ResetPasswordForm', 'requestAgainHref', '<twig:ResetPasswordForm :form="form" :invalidToken="true" :requestAgainHref="value" />', 'Request a new link', 'reset-password'],
         ['VerifyEmail', 'changeEmailHref', '<twig:VerifyEmail :changeEmailHref="value" />', 'Use a different email', null],
+        ['FaqSection', 'contactHref', '<twig:FaqSection :contactHref="value" />', 'Contact support', null],
+        ['BillingOverview', 'manageHref', '<twig:BillingOverview :manageHref="value" />', 'Manage billing', null],
+        ['BillingOverview', 'upgradeHref', '<twig:BillingOverview :upgradeHref="value" />', 'Change plan', null],
+        ['BillingOverview', 'invoices[].downloadHref', '<twig:BillingOverview :invoices="[{number: \'INV-1\', date: \'Jan 1\', amount: \'$10\', status: \'Paid\', downloadHref: value}]" />', 'PDF', null],
+        ['OnboardingChecklist', 'steps[].href', '<twig:OnboardingChecklist :steps="[{title: \'Step 1\', href: value, actionLabel: \'Start\'}]" />', 'Start', null],
+        ['PricingTable', 'plans[].ctaHref', '<twig:PricingTable :plans="[{name: \'Pro\', price: \'$29\', features: [], ctaLabel: \'Choose Pro\', ctaHref: value}]" />', 'Choose Pro', null],
     ];
 
     /**
@@ -114,6 +120,7 @@ final class HostilePropsCommand
         ['TeamMembers', 'inviteAction', '<twig:TeamMembers idPrefix="tm-i" :inviteAction="value" inviteToken="tok" />'],
         ['TeamMembers', 'members[].removeAction', '<twig:TeamMembers idPrefix="tm-r" :members="[{name: \'Ada\', email: \'a@b.c\', role: \'Admin\', removeAction: value, removeToken: \'tok\'}]" />'],
         ['TeamMembers', 'invitations[].cancelAction', '<twig:TeamMembers idPrefix="tm-c" :invitations="[{email: \'a@b.c\', role: \'Member\', cancelAction: value, cancelToken: \'tok\'}]" />'],
+        ['OnboardingChecklist', 'dismissAction', '<twig:OnboardingChecklist :dismissAction="value" dismissToken="tok" />'],
     ];
 
     /** Inline event handlers, which every component drops, next to ordinary attributes, which it renders as given. */
@@ -170,6 +177,7 @@ final class HostilePropsCommand
         'Accordion:Item' => ['<twig:Accordion idPrefix="a"><twig:Accordion:Item value="x" %2$s><twig:Accordion:Trigger>T</twig:Accordion:Trigger><twig:Accordion:Content>Text</twig:Accordion:Content></twig:Accordion:Item></twig:Accordion>', null],
         'Accordion:Trigger' => ['<twig:Accordion idPrefix="a"><twig:Accordion:Item value="x"><twig:Accordion:Trigger %2$s>T</twig:Accordion:Trigger><twig:Accordion:Content>Text</twig:Accordion:Content></twig:Accordion:Item></twig:Accordion>', null],
         'ApiTokens' => ['<twig:ApiTokens idPrefix="at" %2$s />', null],
+        'BillingOverview' => ['<twig:BillingOverview %2$s />', null],
         'Chart' => ['<twig:Chart title="Visits" :labels="[\'Mon\']" :datasets="[{label: \'Visits\', data: [1]}]" %2$s />', null],
         'CommandPalette' => ['<twig:CommandPalette id="cp" %2$s><twig:CommandPalette:Group heading="G"><twig:CommandPalette:Item href="/x">Text</twig:CommandPalette:Item></twig:CommandPalette:Group></twig:CommandPalette>', null],
         'CommandPalette:Group' => ['<twig:CommandPalette id="cp"><twig:CommandPalette:Group heading="G" %2$s><twig:CommandPalette:Item href="/x">Text</twig:CommandPalette:Item></twig:CommandPalette:Group></twig:CommandPalette>', null],
@@ -187,6 +195,7 @@ final class HostilePropsCommand
         'Dropdown:SubTrigger' => ['<twig:Dropdown id="d"><twig:Dropdown:Content><twig:Dropdown:Sub id="s"><twig:Dropdown:SubTrigger %2$s>More</twig:Dropdown:SubTrigger><twig:Dropdown:Content>Text</twig:Dropdown:Content></twig:Dropdown:Sub></twig:Dropdown:Content></twig:Dropdown>', null],
         'Editor' => ['<twig:Editor id="e" name="body" %2$s />', null],
         'EmptyState' => ['<twig:EmptyState title="Title" %2$s />', null],
+        'FaqSection' => ['<twig:FaqSection idPrefix="faq" %2$s />', null],
         'FormField' => ['<twig:FormField for="f" label="Label" help="Help" %2$s><input id="f"></twig:FormField>', null],
         'FormPage' => ['<twig:FormPage :form="form" title="Edit project" %2$s />', 'form-page'],
         'ForgotPasswordForm' => ['<twig:ForgotPasswordForm :form="form" %2$s />', 'forgot-password'],
@@ -199,7 +208,9 @@ final class HostilePropsCommand
         'NavMenu:Submenu' => ['<twig:NavMenu><twig:NavMenu:Submenu label="More" %2$s><twig:NavMenu:Link href="/x">Text</twig:NavMenu:Link></twig:NavMenu:Submenu></twig:NavMenu>', null],
         'NotificationCenter' => ['<twig:NotificationCenter id="nc" %2$s />', null],
         'OAuthProviderButton' => ['<twig:OAuthProviderButton provider="github" href="/oauth/github/start" %2$s />', null],
+        'OnboardingChecklist' => ['<twig:OnboardingChecklist %2$s />', null],
         'PageHeader' => ['<twig:PageHeader title="Title" %2$s />', null],
+        'PricingTable' => ['<twig:PricingTable %2$s />', null],
         'ResetPasswordForm' => ['<twig:ResetPasswordForm :form="form" %2$s />', 'reset-password'],
         'ResourceDetail' => ['<twig:ResourceDetail title="Order #1" %2$s />', null],
         'ResourceIndex' => ['<twig:ResourceIndex title="Projects" %2$s />', null],

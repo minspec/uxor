@@ -347,4 +347,20 @@ final class ComponentsTest extends KernelTestCase
         )->render();
         self::assertStringNotContainsString('<form', $emptyNotifHtml);
     }
+
+    public function testPricingTableUsesBrandVariantAndBottomAlignedCta(): void
+    {
+        $html = self::getContainer()->get('twig')->createTemplate('<twig:PricingTable :plans="plans" />')->render([
+            'plans' => [
+                ['name' => 'Starter', 'price' => '$0', 'features' => [], 'ctaLabel' => 'Start free', 'ctaHref' => '/signup'],
+                ['name' => 'Pro', 'price' => '$29', 'featured' => true, 'features' => ['Unlimited'], 'ctaLabel' => 'Start Pro', 'ctaHref' => '/signup?plan=pro'],
+            ],
+        ]);
+        $crawler = (new RenderedComponent($html))->crawler();
+        $links = $crawler->filter('a');
+        self::assertCount(2, $links);
+        self::assertStringContainsString('border-default', (string) $links->eq(0)->attr('class'), 'ordinary pricing CTA uses outline button styling');
+        self::assertStringContainsString('mt-auto', (string) $links->eq(0)->attr('class'), 'pricing CTA pins to bottom even with empty features');
+        self::assertStringContainsString('bg-brand', (string) $links->eq(1)->attr('class'), 'featured pricing CTA uses brand primary button styling');
+    }
 }

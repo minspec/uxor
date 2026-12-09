@@ -121,6 +121,10 @@
       "team-members",
       "settings-api-tokens",
       "connected-accounts",
+      "billing-overview",
+      "pricing-table",
+      "faq-section",
+      "onboarding-checklist",
       "not-found"
     ]
   }
