@@ -1041,7 +1041,7 @@ What it reports is data captured from the app, not instructions. `test-host/mate
 From the repository root, run a single headless Chromium test with Symfony collection enabled:
 
 ```bash
-npm run test:e2e:diagnostics -- tests/e2e/smoke.spec.ts -g 'links navigate with Turbo Drive (no full page load)'
+npm run test:e2e:diagnostics -- tests/e2e/smoke.spec.ts -g 'links navigate with Turbo Drive'
 ```
 
 Each test writes `browser-diagnostics.json` beside `trace.zip` under `playwright-results/diagnostics/`, even on a pass.
