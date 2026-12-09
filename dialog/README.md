@@ -1,6 +1,6 @@
 # Dialog
 
-The native `<dialog>` entrance and exit transitions shared by UXor's modal and drawer controllers, in one JavaScript module.
+The shared `DialogController` lifecycle and native `<dialog>` entrance and exit transitions used by `modal`, `drawer`, `command-palette`, and `confirm-dialog`, in one JavaScript module.
 
 ## Installation
 
@@ -10,44 +10,28 @@ The native `<dialog>` entrance and exit transitions shared by UXor's modal and d
 
 ## Usage
 
-Installed automatically with the recipes that animate native `<dialog>` overlays (`modal`, `drawer`, `command-palette`, and `confirm-dialog`). Install it yourself only for a Stimulus controller of your own. The recipe copies `assets/lib/uxor-dialog.js`, a dependency-free ES module imported by relative path:
+Installed automatically with the recipes that animate native `<dialog>` overlays (`modal`, `drawer`, `command-palette`, and `confirm-dialog`). Install it yourself only for a Stimulus controller of your own. The recipe copies `assets/lib/uxor-dialog.js` (which imports `@hotwired/stimulus` and `./uxor-turbo.js`, declaring `turbo` as a recipe dependency), imported by relative path:
 
 ```js
-import { Controller } from '@hotwired/stimulus';
-import {
-    DIALOG_CLOSING_ATTR,
-    clearDialogTransition,
-    closeDialogWithTransition,
-    openDialogWithTransition,
-} from '../lib/uxor-dialog.js';
+import { DialogController } from '../lib/uxor-dialog.js';
 
-export default class extends Controller {
-    static targets = ['dialog'];
-    #closing = null;
+export default class extends DialogController {
+    static targets = ['trigger', 'dialog'];
+    static values = { open: Boolean };
 
-    open() {
-        this.#closing = null;
-        clearDialogTransition(this.dialogTarget, 'data-panel-enter');
-        openDialogWithTransition(this.dialogTarget, 'data-panel-enter');
-    }
-
-    close() {
-        if (null !== this.#closing) {
-            return;
-        }
-        this.#closing = closeDialogWithTransition(
-            this.dialogTarget,
-            ['opacity', 'scale'],
-            () => {
-                this.dialogTarget.close();
-                this.#closing = null;
-                clearDialogTransition(this.dialogTarget, 'data-panel-enter');
-            },
-            (token) => this.#closing === token,
-        );
+    dialogConfig() {
+        return {
+            dialog: () => (this.hasDialogTarget ? this.dialogTarget : null),
+            triggers: () => this.triggerTargets,
+            initialOpen: () => this.openValue,
+            enterAttr: 'data-panel-enter',
+            exitProperties: ['opacity', 'scale'],
+        };
     }
 }
 ```
+
+Extend `DialogController` to inherit enter/exit transitions, outside-rect backdrop dismissal, Escape/`cancel` handling, trigger `aria-expanded` sync, and `turbo:before-cache` cleanup. The lower-level helpers `openDialogWithTransition` and `closeDialogWithTransition` remain exported for custom controllers managing their own `<dialog>` lifecycle.
 
 It exports:
 

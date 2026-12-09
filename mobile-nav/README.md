@@ -78,8 +78,8 @@ For this example, install the [navbar](../navbar/README.md) and [side-nav](../si
 
 ### In the app layout
 
-The `layouts` recipe's `app.html.twig` does this already: its navbar holds a `MobileNav` with the `brand` and
-`sidebar` blocks, the same ones the `Sidebar` shows on wide screens.
+The `layouts` recipe's `app.html.twig` does this already: its navbar holds a `MobileNav` with the `brand`,
+`sidebar`, and `navbar_nav` blocks, matching what the `Sidebar` and `Navbar` show on wide screens.
 
 Telling a link this tab follows and closing the drawer when the screen grows are the `navigation` recipe's module
 (`assets/lib/uxor-navigation.js`), which `ux:install mobile-nav` installs with it.

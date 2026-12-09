@@ -1,6 +1,6 @@
 # Turbo
 
-What the kit's controllers ask about Turbo's copies of a page, answered in one JavaScript module: whether a `turbo:before-cache` leaves the page on screen, whether an element is permanent, and whether a controller connects in a cached copy.
+Turbo cache helpers, scoped pending status, opt-in change cues, and promoted-frame-safe ephemeral elements, provided as two JavaScript modules (`uxor-turbo.js`, `uxor-pending.js`) and two Stimulus controllers (`uxor-change-cue`, `uxor-ephemeral`).
 
 ## Installation
 
@@ -10,9 +10,11 @@ What the kit's controllers ask about Turbo's copies of a page, answered in one J
 
 ## Usage
 
-The recipes that reset their state before Turbo caches a page, or clean up a cached copy as it connects, install it
-with them: `popover` (so `date-picker`), `dropdown`, `modal`, `drawer`, `toast`, `data-table`, `data-table-live`,
-`markdown-editor`, `dropzone` and `layouts` (`uxor-form-reset`). Install it yourself only for a controller of your own.
+The recipes that reset their state before Turbo caches a page, clean up a cached copy as it connects, or use the
+recipe's pending/ephemeral helpers install it with them: `popover` (so `date-picker`), `dropdown`, `dialog`, `modal`,
+`drawer`, `command-palette`, `confirm-dialog`, `toast`, `data-table`, `data-table-live`, `markdown-editor`, `dropzone`,
+`copy-button`, `password-input`, `settings-api-tokens` and `layouts` (`uxor-form-reset`). Install it yourself only for
+a controller of your own.
 The recipe copies `assets/lib/uxor-turbo.js`, a module with no dependency that a Stimulus controller imports by its
 relative path:
 

@@ -86,7 +86,7 @@ For this example, install the [navbar](../navbar/README.md) recipe. Replace the 
 - **Small screens:** the `Navbar` shows its `nav` block from Tailwind's `md` breakpoint up. Below, render the same
   items in a [`MobileNav`](../mobile-nav/README.md), in a vertical `NavMenu` with another `id` (below); the `layouts`
   app layout does both from its `navbar_nav` block.
-- **Motion:** a submenu's chevron turns with a transform transition, which stops under `prefers-reduced-motion`.
+- **Motion:** a submenu's chevron turns with a transform transition (`--uxor-motion-duration-normal`) and its submenu panel enters with an `opacity` and `translate` transition (`opacity` only in vertical orientation, `--uxor-motion-duration-fast`); both stop under `prefers-reduced-motion`.
 
 ### In a mobile nav
 
