@@ -32,7 +32,7 @@
     {%- block headerActions %}{% endblock -%}
 {%- endset -%}
 {%- set _fields -%}
-    {##- Optional custom field layout inside the `<form>`; defaults to rendering all fields with `form_widget(form)`. -#}
+    {##- Optional custom field layout inside the `<form>`; defaults to `form_widget(form)`. `FormPage` renders `form_errors(form)` automatically above custom `fields`, so do not call `form_errors(form)` inside this block. -#}
     {%- block fields %}{% endblock -%}
 {%- endset -%}
 {%- set _actions -%}

@@ -19,7 +19,7 @@ A password-change settings card rendering a Symfony form through the form theme,
 
 ## Usage
 
-Matches [`settings-profile`](../settings-profile/README.md) and [`connected-accounts`](../connected-accounts/README.md) inside `layouts/settings.html.twig`. `SettingsPassword` applies `form/uxor_layout.html.twig` directly to `form`. Pass `feedback` as a controller variable rather than reading `app.flashes` (since `layouts/base.html.twig` already drains `app.flashes` into toasts).
+Matches [`settings-profile`](../settings-profile/README.md) and [`connected-accounts`](../connected-accounts/README.md) inside `layouts/settings.html.twig`. `SettingsPassword` applies `form/uxor_layout.html.twig` directly to `form`. Return HTTP `422 Unprocessable Entity` from your controller when a submitted form is invalid so Turbo Drive renders validation errors inline, and pass `feedback` as a controller variable rather than reading `app.flashes` (since `layouts/base.html.twig` already drains `app.flashes` into toasts).
 
 ```twig
 {% extends 'layouts/settings.html.twig' %}

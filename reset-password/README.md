@@ -16,7 +16,7 @@ A password reset card rendering a Symfony form through the form theme, with an e
 
 ## Usage
 
-Pairs with [`forgot-password`](../forgot-password/README.md) inside `layouts/auth.html.twig`. `ResetPasswordForm` applies `form/uxor_layout.html.twig` directly to `form`.
+Pairs with [`forgot-password`](../forgot-password/README.md) inside `layouts/auth.html.twig`. `ResetPasswordForm` applies `form/uxor_layout.html.twig` directly to `form`. Pass `feedback` as a controller variable rather than reading `app.flashes` (since `layouts/base.html.twig` already drains `app.flashes` into toasts).
 
 ```twig
 {% extends 'layouts/auth.html.twig' %}
@@ -32,13 +32,13 @@ Pairs with [`forgot-password`](../forgot-password/README.md) inside `layouts/aut
 {% endblock %}
 ```
 
-`requestAgainHref` and `loginHref` keep relative, `http(s)`, `mailto`, or `tel` URLs; any other scheme renders `#`.
+Return HTTP `422 Unprocessable Entity` from your controller when a submitted form is invalid so Turbo Drive renders validation errors inline. `requestAgainHref` and `loginHref` keep relative, `http(s)`, `mailto`, or `tel` URLs; any other scheme renders `#`.
 
 ## Examples
 
 ### Expired reset link
 
-Set `:invalidToken="true"` with `requestAgainHref` when the token cannot be validated or has expired (`form` may be omitted).
+Set `:invalidToken="true"` with `requestAgainHref` when the token cannot be validated or has expired (omitting `form` also triggers the invalid-token state).
 
 ```twig {"preview":true}
 <div class="w-full max-w-md">
