@@ -9,7 +9,8 @@
 // - No duplicate `form_errors(form)` alongside `form_widget(form)` on the same rendering path;
 // - No `app.flashes` inside templates or README examples extending `layouts/*` (base.html.twig drains flashes into toasts);
 // - No `data-turbo-temporary` in recipe templates (use `uxor-ephemeral`; see docs/NOTES.md);
-// - No `logout_path(` in recipe templates or README examples (leaks CSRF token in query string).
+// - No `logout_path(` in recipe templates or README examples (leaks CSRF token in query string);
+// - No shadowed outer component props referenced inside nested `<twig:Child>` blocks without passing them through.
 //
 //   node tools/recipe-contracts.mjs
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -230,14 +231,50 @@ export function extractTwigComponentTags(source) {
                 continue;
             }
             if (ch === '>' && twigDepth === 0) {
-                const rawAttrs = clean.slice(match.index + match[0].length, i).replace(/\/\s*$/, '');
-                tags.push({ name, rawAttrs, index: match.index });
+                const rawBetween = clean.slice(match.index + match[0].length, i);
+                const selfClosing = /\/\s*$/.test(rawBetween);
+                const rawAttrs = rawBetween.replace(/\/\s*$/, '');
+                tags.push({ name, rawAttrs, index: match.index, endIndex: i + 1, selfClosing });
                 break;
             }
             i++;
         }
     }
     return tags;
+}
+
+/** Extract paired `<twig:ComponentName ...>body</twig:ComponentName>` elements, preserving arbitrary nesting. */
+function extractTwigComponentElements(source) {
+    const clean = stripTwigComments(source);
+    const tokens = [];
+    for (const tag of extractTwigComponentTags(clean)) {
+        if (!tag.selfClosing) {
+            tokens.push({ type: 'open', name: tag.name, rawAttrs: tag.rawAttrs, index: tag.index, bodyStart: tag.endIndex });
+        }
+    }
+    const closeRe = /<\/twig:([A-Z][A-Za-z0-9:_-]*)\s*>/g;
+    let m;
+    while ((m = closeRe.exec(clean)) !== null) {
+        tokens.push({ type: 'close', name: m[1], index: m.index });
+    }
+    tokens.sort((a, b) => a.index - b.index);
+
+    const elements = [];
+    const stack = [];
+    for (const tok of tokens) {
+        if (tok.type === 'open') {
+            stack.push(tok);
+            continue;
+        }
+        for (let i = stack.length - 1; i >= 0; i--) {
+            if (stack[i].name === tok.name) {
+                const open = stack.splice(i, 1)[0];
+                elements.push({ name: open.name, rawAttrs: open.rawAttrs, body: clean.slice(open.bodyStart, tok.index) });
+                break;
+            }
+        }
+    }
+    return elements;
 }
 
 /** Parse attributes from a `<twig:Comp ...>` opening tag string. */
@@ -515,6 +552,43 @@ export function checkRecipeContracts(kit) {
                     problems.push(
                         `${where}: <twig:CopyButton> passes secret-like expression ${JSON.stringify(valAttr.value)} to value (kept in DOM/Turbo snapshots); use target="#..." inside a uxor-ephemeral element instead`,
                     );
+                }
+            }
+
+            // Shadowed outer props inside nested <twig:Child> bodies/blocks: Symfony TwigComponent binds Child's own
+            // `{% props %}` inside its block scope, silently overriding an outer prop of the same name unless passed
+            // through or aliased beforehand.
+            const selfCompName = componentNameFromTemplatePath(appPath);
+            const outerSchema = selfCompName ? components.get(selfCompName)?.schema ?? null : null;
+            if (outerSchema && outerSchema.props.size > 0) {
+                for (const elem of extractTwigComponentElements(clean)) {
+                    const childSchema = components.get(elem.name)?.schema ?? null;
+                    if (!childSchema || childSchema.props.size === 0) {
+                        continue;
+                    }
+                    const passedAttrs = new Set(parseTagAttrs(elem.rawAttrs).map((a) => a.name));
+                    const exprChunks = [];
+                    for (const em of elem.body.matchAll(/\{\{([\s\S]*?)\}\}|\{%([\s\S]*?)%\}/g)) {
+                        exprChunks.push(em[1] ?? em[2]);
+                    }
+                    for (const nestedTag of extractTwigComponentTags(elem.body)) {
+                        for (const attr of parseTagAttrs(nestedTag.rawAttrs)) {
+                            if (attr.bound && attr.value) {
+                                exprChunks.push(attr.value);
+                            }
+                        }
+                    }
+                    const strippedExprs = exprChunks.join(' ').replace(/'(?:\\.|[^'])*'|"(?:\\.|[^"])*"/g, ' ');
+                    for (const propName of childSchema.props.keys()) {
+                        if (!outerSchema.props.has(propName) || passedAttrs.has(propName)) {
+                            continue;
+                        }
+                        if (new RegExp(`(?<![.\\w:])${propName}(?![\\w]|\\s*:)`).test(strippedExprs)) {
+                            problems.push(
+                                `${where}: references outer prop "${propName}" inside <twig:${elem.name}>, which declares its own "${propName}" prop (shadowing the outer value); pass :${propName} through or alias it before <twig:${elem.name}>`,
+                            );
+                        }
+                    }
                 }
             }
 

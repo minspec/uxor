@@ -212,6 +212,52 @@ test('enforces same_origin policy on POST <form> actions and blocks secret value
     assert.deepEqual(checkRecipeContracts(passingKit), []);
 });
 
+test('catches outer component props shadowed inside nested <twig:Child> blocks unless passed or aliased', () => {
+    const childRecipe = {
+        manifest: { dependencies: { recipe: ['attributes'], composer: ['symfony/ux-twig-component:^3.5'] } },
+        files: {
+            'templates/components/ConfirmBox.html.twig':
+                '{%- props confirmLabel = \'Confirm\' -%}<div>{% block confirm %}{{ confirmLabel }}{% endblock %}</div>',
+        },
+        readme: null,
+    };
+    const failingKit = {
+        attributes: baseAttributes,
+        'confirm-box': childRecipe,
+        wrapper: {
+            manifest: { dependencies: { recipe: ['attributes', 'confirm-box'], composer: ['symfony/ux-twig-component:^3.5'] } },
+            files: {
+                'templates/components/Wrapper.html.twig': `
+{%- props confirmLabel = 'Delete permanently' -%}
+<twig:ConfirmBox>
+    <twig:block name="confirm"><button type="submit">{{ confirmLabel ~ '' }}</button></twig:block>
+</twig:ConfirmBox>`,
+            },
+            readme: null,
+        },
+    };
+    const problems = checkRecipeContracts(failingKit);
+    assert.ok(problems.some((p) => p.includes('outer prop "confirmLabel"') && p.includes('<twig:ConfirmBox>')));
+
+    const passingKit = {
+        attributes: baseAttributes,
+        'confirm-box': childRecipe,
+        wrapper: {
+            manifest: { dependencies: { recipe: ['attributes', 'confirm-box'], composer: ['symfony/ux-twig-component:^3.5'] } },
+            files: {
+                'templates/components/Wrapper.html.twig': `
+{%- props confirmLabel = 'Delete permanently' -%}
+{%- set _confirm_label = confirmLabel ~ '' -%}
+<twig:ConfirmBox :confirmLabel="_confirm_label">
+    <twig:block name="confirm"><button type="submit">{{ _confirm_label }}</button></twig:block>
+</twig:ConfirmBox>`,
+            },
+            readme: null,
+        },
+    };
+    assert.deepEqual(checkRecipeContracts(passingKit), []);
+});
+
 test('the real kit passes all recipe contract checks', () => {
     const kit = loadKitContracts(fileURLToPath(new URL('../..', import.meta.url)));
     assert.deepEqual(checkRecipeContracts(kit), []);

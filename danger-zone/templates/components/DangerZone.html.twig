@@ -37,6 +37,7 @@
 {%- set _token = token is not null ? token ~ '' : '' -%}
 {%- set _disabled = disabled or _action is null or _token is empty -%}
 {%- set _reason_id = id ~ '-reason' -%}
+{%- set _confirm_label = confirmLabel ~ '' -%}
 {%- set _content -%}
     {##- Optional extra destructive-action rows or notes rendered inside the card below the primary action. -#}
     {%- block content %}{% endblock -%}
@@ -69,6 +70,7 @@
                             :id="id ~ '-confirm'"
                             :title="confirmTitle ~ ''"
                             :description="confirmDescription ~ ''"
+                            :confirmLabel="_confirm_label"
                             :cancelLabel="cancelLabel ~ ''"
                             variant="danger"
                         >
@@ -84,7 +86,7 @@
                                     {%- if method %}
                                         <input type="hidden" name="_method" value="{{ method ~ '' }}">
                                     {%- endif %}
-                                    <twig:Button type="submit" variant="danger" size="sm">{{ confirmLabel ~ '' }}</twig:Button>
+                                    <twig:Button type="submit" variant="danger" size="sm">{{ _confirm_label }}</twig:Button>
                                 </form>
                             </twig:block>
                         </twig:ConfirmDialog>
