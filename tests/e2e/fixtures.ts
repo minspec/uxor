@@ -724,3 +724,28 @@ export async function expectA11y(page: Page, policy: A11yPolicy, label?: string)
     const scope = [policy.include && `in ${policy.include}`, policy.exclude && `without ${policy.exclude}`].filter(Boolean).join(' ');
     expect(counted, [label, `${'all' === policy.impact ? 'any' : 'serious/critical'} axe violations`, scope].filter(Boolean).join(': ')).toEqual([]);
 }
+
+/**
+ * Installs an in-memory `navigator.clipboard` mock for both current and subsequent documents on `page`, returning a
+ * reader for the last written string. Works whether called before `page.goto()` or after `gotoExample()`.
+ */
+export async function installMockClipboard(page: Page): Promise<() => Promise<string>> {
+    const patch = () => {
+        let copied = '';
+        Object.defineProperty(navigator, 'clipboard', {
+            configurable: true,
+            value: {
+                writeText: async (text: string) => {
+                    copied = text;
+                    (window as unknown as { __uxorCopied?: string }).__uxorCopied = text;
+                },
+                readText: async () => copied,
+            },
+        });
+    };
+    await page.addInitScript(patch);
+    if ('about:blank' !== page.url()) {
+        await page.evaluate(patch);
+    }
+    return () => page.evaluate(() => (window as unknown as { __uxorCopied?: string }).__uxorCopied ?? '');
+}

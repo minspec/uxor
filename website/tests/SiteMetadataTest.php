@@ -229,6 +229,29 @@ final class SiteMetadataTest extends WebsiteTestCase
         self::assertSame('block', $byName['resource-index']['type']);
         self::assertSame('ResourceIndex', $byName['resource-index']['twigComponents'][0]['name']);
         self::assertContains('form', $byName['form-page']['capabilities']);
+        self::assertContains('php-classes', $byName['attributes']['capabilities']);
+        self::assertContains('stylesheets', $byName['theme']['capabilities']);
+        self::assertContains('icons', $byName['copy-button']['capabilities']);
+        self::assertContains('turbo', $byName['connected-accounts']['capabilities']);
+        self::assertContains('danger-zone', $byName['dialog']['usedInBlocks'], 'transitive block consumers are recorded in usedInBlocks');
+        self::assertContains('team-members', $byName['dialog']['usedInBlocks']);
+
+        foreach ($catalog['recipes'] as $entry) {
+            self::assertIsArray($entry['files']);
+            if ('duplicate-snippets' !== $entry['name']) {
+                self::assertNotEmpty($entry['files'], \sprintf('recipe "%s" must list its copied files', $entry['name']));
+            }
+            self::assertIsArray($entry['twigComponents']);
+            self::assertIsArray($entry['capabilities']);
+            self::assertIsArray($entry['transitiveDependencies']);
+            self::assertIsArray($entry['usedInBlocks']);
+            foreach ($entry['twigComponents'] as $component) {
+                self::assertNotSame('', $component['name']);
+                self::assertStringEndsWith('.html.twig', $component['template']);
+                self::assertIsArray($component['props']);
+                self::assertIsArray($component['blocks']);
+            }
+        }
 
         $companionsByPackage = array_column($catalog['companions'], null, 'package');
         self::assertArrayHasKey('xormania/uxor', $companionsByPackage);

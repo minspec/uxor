@@ -1,8 +1,9 @@
-import { describeRecipe, expect, test } from '../../tests/e2e/examples/fixtures';
+import { describeRecipe, expect, installMockClipboard, test } from '../../tests/e2e/examples/fixtures';
 
 describeRecipe('uxor/settings-api-tokens', () => {
     test('copies via target without duplicating the secret and removes the reveal on normal Turbo Drive Back', async ({ page, gotoExample }) => {
         await gotoExample('uxor/settings-api-tokens/default');
+        const readCopied = await installMockClipboard(page);
 
         const secret = 'ux_live_example_9f8a7b6c5d4e3f2a1b0c';
         await expect(page.getByText(secret)).toBeVisible();
@@ -10,14 +11,6 @@ describeRecipe('uxor/settings-api-tokens', () => {
         await expect(page.locator(`[data-uxor-copy-button-value-value="${secret}"]`)).toHaveCount(0);
 
         await page.evaluate(() => {
-            Object.defineProperty(navigator, 'clipboard', {
-                configurable: true,
-                value: {
-                    writeText: async (text: string) => {
-                        (window as any).__copiedToken = text;
-                    },
-                },
-            });
             const events: { type: string; url: string }[] = ((window as any).__apiTokenTurboEvents = []);
             document.addEventListener('turbo:load', () => events.push({ type: 'turbo:load', url: location.href }));
             const link = document.createElement('a');
@@ -27,7 +20,7 @@ describeRecipe('uxor/settings-api-tokens', () => {
         });
 
         await page.getByRole('button', { name: 'Copy token' }).click();
-        await expect.poll(() => page.evaluate(() => (window as any).__copiedToken)).toBe(secret);
+        await expect.poll(readCopied).toBe(secret);
 
         await page.getByRole('link', { name: 'Leave tokens' }).click();
         await expect

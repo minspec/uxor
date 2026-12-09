@@ -363,4 +363,97 @@ final class ComponentsTest extends KernelTestCase
         self::assertStringContainsString('mt-auto', (string) $links->eq(0)->attr('class'), 'pricing CTA pins to bottom even with empty features');
         self::assertStringContainsString('bg-brand', (string) $links->eq(1)->attr('class'), 'featured pricing CTA uses brand primary button styling');
     }
+
+    public function testTier1AndTier3BlockBranchesAndStateContracts(): void
+    {
+        $twig = self::getContainer()->get('twig');
+
+        // DangerZone: method override renders hidden _method input; confirmLabel propagates past ConfirmDialog; disabled omits form and token and links reason.
+        $dzActive = (new RenderedComponent($twig->createTemplate(
+            '<twig:DangerZone id="dz-del" action="/workspaces/1" token="csrf-dz" method="DELETE" confirmLabel="Purge workspace" />'
+        )->render()))->crawler();
+        self::assertSame('/workspaces/1', $dzActive->filter('form[method="post"]')->attr('action'));
+        self::assertSame('csrf-dz', $dzActive->filter('input[type="hidden"][name="_token"]')->attr('value'));
+        self::assertSame('DELETE', $dzActive->filter('input[type="hidden"][name="_method"]')->attr('value'));
+        self::assertSame('Purge workspace', trim($dzActive->filter('form[method="post"] button[type="submit"]')->text()));
+
+        $dzDisabled = (new RenderedComponent($twig->createTemplate(
+            '<twig:DangerZone id="dz-off" action="/workspaces/1" token="csrf-dz" :disabled="true" disabledReason="Cancel plan first." />'
+        )->render()))->crawler();
+        self::assertCount(0, $dzDisabled->filter('form, input[type="hidden"]'));
+        self::assertSame('dz-off-reason', $dzDisabled->filter('button[disabled]')->attr('aria-describedby'));
+        self::assertSame('Cancel plan first.', trim($dzDisabled->filter('#dz-off-reason')->text()));
+
+        // ResourceIndex: empty state falls back to createHref/createLabel and renders breadcrumbs.
+        $riEmpty = (new RenderedComponent($twig->createTemplate(
+            '<twig:ResourceIndex title="Projects" createLabel="New project" createHref="/projects/new" :empty="true" :breadcrumbs="[{label: \'Home\', href: \'/\'}, {label: \'Projects\'}]" />'
+        )->render()))->crawler();
+        self::assertSame('/', $riEmpty->filter('nav[aria-label="Breadcrumb"] a')->attr('href'));
+        self::assertCount(2, $riEmpty->filter('a[href="/projects/new"]'), 'header create CTA and empty-state fallback CTA both target createHref');
+
+        // ResourceDetail: read-only omits Edit link; editHref renders it alongside details list.
+        $rdReadOnly = (new RenderedComponent($twig->createTemplate(
+            '<twig:ResourceDetail title="Order #42" :details="[{label: \'Total\', value: \'$99\'}]" />'
+        )->render()))->crawler();
+        self::assertCount(0, $rdReadOnly->filter('a'));
+        self::assertStringContainsString('$99', $rdReadOnly->text());
+
+        $rdEdit = (new RenderedComponent($twig->createTemplate(
+            '<twig:ResourceDetail title="Order #42" editHref="/orders/42/edit" editLabel="Edit order" />'
+        )->render()))->crawler();
+        self::assertSame('/orders/42/edit', $rdEdit->filter('a')->attr('href'));
+        self::assertSame('Edit order', trim($rdEdit->filter('a')->text()));
+
+        // TeamMembers: readOnly omits all forms and shares one reason; empty roles hides select; cannotRemove wires per-row reason and contextual aria-label.
+        $tmReadOnly = (new RenderedComponent($twig->createTemplate(
+            '<twig:TeamMembers idPrefix="tm-ro" :readOnly="true" readOnlyReason="Managed by SSO." inviteAction="/invite" inviteToken="tok" :members="[{name: \'Ada\', email: \'ada@example.com\', role: \'Owner\', removeAction: \'/rm\', removeToken: \'tok\'}]" :invitations="[{email: \'bob@example.com\', role: \'Member\', cancelAction: \'/cancel\', cancelToken: \'tok\'}]" />'
+        )->render()))->crawler();
+        self::assertCount(0, $tmReadOnly->filter('form, input[type="hidden"]'));
+        self::assertCount(1, $tmReadOnly->filter('#tm-ro-readonly-reason'));
+        self::assertSame('tm-ro-readonly-reason', $tmReadOnly->filter('button[disabled]')->attr('aria-describedby'));
+
+        $tmEditable = (new RenderedComponent($twig->createTemplate(
+            '<twig:TeamMembers idPrefix="tm-ed" inviteAction="/invite" inviteToken="tok" :roles="[]" :members="[{name: \'Ada\', email: \'ada@example.com\', role: \'Owner\', cannotRemove: true, cannotRemoveReason: \'Last owner.\'}]" />'
+        )->render()))->crawler();
+        self::assertCount(0, $tmEditable->filter('select'), 'empty roles list hides role select');
+        self::assertSame('Remove Ada', $tmEditable->filter('button[disabled]')->attr('aria-label'));
+        self::assertSame('Last owner.', trim($tmEditable->filter('#tm-ed-member-reason-1')->text()));
+
+        // BillingOverview: empty invoices renders EmptyState; populated invoices wrap table in scroll region with contextual PDF labels.
+        $boEmpty = (new RenderedComponent($twig->createTemplate(
+            '<twig:BillingOverview :invoices="[]" emptyInvoicesTitle="No bills yet" />'
+        )->render()))->crawler();
+        self::assertStringContainsString('No bills yet', $boEmpty->text());
+        self::assertCount(0, $boEmpty->filter('table'));
+
+        $boPopulated = (new RenderedComponent($twig->createTemplate(
+            '<twig:BillingOverview :invoices="[{number: \'INV-99\', date: \'Jan 1\', amount: \'$49\', status: \'Paid\', downloadHref: \'/inv/99.pdf\'}]" />'
+        )->render()))->crawler();
+        self::assertCount(1, $boPopulated->filter('[role="region"][tabindex="0"] table'));
+        self::assertSame('Download PDF for INV-99', $boPopulated->filter('a[href="/inv/99.pdf"]')->attr('aria-label'));
+
+        // OnboardingChecklist: progress math for empty (0%), partial (50%), complete (100%), and omitted dismiss form.
+        $ocEmpty = (new RenderedComponent($twig->createTemplate('<twig:OnboardingChecklist :steps="[]" />')->render()))->crawler();
+        self::assertCount(0, $ocEmpty->filter('form, [role="progressbar"]'));
+
+        $ocHalf = (new RenderedComponent($twig->createTemplate(
+            '<twig:OnboardingChecklist :steps="[{title: \'One\', completed: true}, {title: \'Two\', completed: false}]" />'
+        )->render()))->crawler();
+        self::assertSame('50', $ocHalf->filter('[role="progressbar"]')->attr('aria-valuenow'));
+        self::assertCount(0, $ocHalf->filter('form'));
+
+        $ocDone = (new RenderedComponent($twig->createTemplate(
+            '<twig:OnboardingChecklist :steps="[{title: \'One\', completed: true}, {title: \'Two\', completed: true}]" dismissAction="/dismiss" dismissToken="tok" />'
+        )->render()))->crawler();
+        self::assertSame('100', $ocDone->filter('[role="progressbar"]')->attr('aria-valuenow'));
+        self::assertCount(1, $ocDone->filter('form[action="/dismiss"] input[type="hidden"][value="tok"]'));
+
+        // FaqSection: two default instances on one page generate distinct trigger/panel IDs.
+        $faqPair = (new RenderedComponent($twig->createTemplate(
+            '<twig:FaqSection :items="[{question: \'Q1?\', answer: \'A1\'}]" /><twig:FaqSection :items="[{question: \'Q2?\', answer: \'A2\'}]" />'
+        )->render()))->crawler();
+        $ids = array_values(array_filter($faqPair->filter('[id]')->extract(['id'])));
+        self::assertCount(\count(array_unique($ids)), $ids, 'two FaqSection instances must not collide on generated IDs');
+        self::assertGreaterThanOrEqual(4, \count($ids));
+    }
 }

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, controllersConnected, listenerChanges, markDocument, stimulusControllers, trackGlobalListeners } from './fixtures';
+import { test, expect, controllersConnected, installMockClipboard, listenerChanges, markDocument, stimulusControllers, trackGlobalListeners } from './fixtures';
 import { back, forward, holdUntilCopied, reloadFrames, shown, stepFromCode, turboOperation, visit } from './transitions';
 
 const PRIMITIVE_CONTROLLERS = [
@@ -12,22 +12,6 @@ const PRIMITIVE_CONTROLLERS = [
     'uxor-stepper',
     'uxor-ephemeral',
 ];
-
-async function installMockClipboard(page: Page) {
-    await page.addInitScript(() => {
-        let copied = '';
-        Object.defineProperty(navigator, 'clipboard', {
-            configurable: true,
-            value: {
-                writeText: async (text: string) => {
-                    copied = text;
-                    (window as any).__labCopied = text;
-                },
-                readText: async () => copied,
-            },
-        });
-    });
-}
 
 async function expectSingleControllerPerElement(page: Page) {
     for (const identifier of PRIMITIVE_CONTROLLERS) {
