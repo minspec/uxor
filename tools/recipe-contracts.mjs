@@ -464,10 +464,58 @@ export function checkRecipeContracts(kit) {
                     `${where}: do not use data-turbo-temporary in recipe templates (Turbo 8 removes it from the live page on promoted frames while caching the earlier copy; use data-controller="uxor-ephemeral" from turbo)`,
                 );
             }
-            if (/\blogout_path\s*\(/.test(clean)) {
+            if (/\blogout_(?:path|url)\s*\(/.test(clean)) {
                 problems.push(
-                    `${where}: do not use logout_path() (appends CSRF token in URL query string); use path('app_logout') with a POST form`,
+                    `${where}: do not use logout_path() or logout_url() (appends CSRF token in URL query string); use path('app_logout') with a POST form`,
                 );
+            }
+
+            // Every POST <form> in a recipe template must bind action to a value validated with uxor_safe_url('same_origin', null)
+            const sameOriginPattern = /\|\s*uxor_safe_url\s*\(\s*['"]same_origin['"]\s*,\s*null\s*\)/;
+            for (const formTag of extractHtmlOpeningTags(clean, 'form')) {
+                if (!/\bmethod\s*=\s*["']post["']/i.test(formTag.tag)) {
+                    continue;
+                }
+                const actionMatch = formTag.tag.match(/\baction\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+                const actionRaw = actionMatch ? (actionMatch[1] ?? actionMatch[2] ?? '').trim() : '';
+                const exprMatch = actionRaw.match(/^\{\{-?\s*([\s\S]*?)\s*-?\}\}$/);
+                if (!exprMatch) {
+                    problems.push(
+                        `${where}: POST <form> must bind action to an expression validated with uxor_safe_url('same_origin', null) (got ${JSON.stringify(actionRaw)})`,
+                    );
+                    continue;
+                }
+                const expr = exprMatch[1].trim();
+                let safe = sameOriginPattern.test(expr);
+                if (!safe && /^[A-Za-z_]\w*$/.test(expr)) {
+                    const before = clean.slice(0, formTag.start);
+                    const assignRe = new RegExp(`\\{%-?\\s*set\\s+${expr}\\s*=([\\s\\S]*?)-?%\\}`, 'g');
+                    let lastRhs = null;
+                    for (const assign of before.matchAll(assignRe)) {
+                        lastRhs = assign[1];
+                    }
+                    if (null !== lastRhs && sameOriginPattern.test(lastRhs)) {
+                        safe = true;
+                    }
+                }
+                if (!safe) {
+                    problems.push(
+                        `${where}: POST <form action="{{ ${expr} }}"> must sanitize its action with uxor_safe_url('same_origin', null) so cross-origin, scheme-relative, and backslash actions omit both form and token`,
+                    );
+                }
+            }
+
+            // CopyButton literal `value` stays in DOM/Turbo snapshots; secrets must use `target` inside an ephemeral container
+            for (const tag of tags) {
+                if ('CopyButton' !== tag.name) {
+                    continue;
+                }
+                const valAttr = parseTagAttrs(tag.rawAttrs).find((a) => 'value' === a.name);
+                if (valAttr && (valAttr.bound || (valAttr.value ?? '').includes('{{')) && /(?:token|secret|password|api_?key)/i.test(valAttr.value ?? '')) {
+                    problems.push(
+                        `${where}: <twig:CopyButton> passes secret-like expression ${JSON.stringify(valAttr.value)} to value (kept in DOM/Turbo snapshots); use target="#..." inside a uxor-ephemeral element instead`,
+                    );
+                }
             }
 
             // Duplicate form_errors(form) alongside form_widget(form) on the same branch
@@ -510,9 +558,9 @@ export function checkRecipeContracts(kit) {
                         `${where}: uses app.flashes inside a template extending layouts/*; layouts/base.html.twig drains app.flashes into toasts before the page body renders`,
                     );
                 }
-                if (/\blogout_path\s*\(/.test(clean)) {
+                if (/\blogout_(?:path|url)\s*\(/.test(clean)) {
                     problems.push(
-                        `${where}: uses logout_path() (leaks CSRF token in query string); use path('app_logout') with a POST form`,
+                        `${where}: uses logout_path() or logout_url() (leaks CSRF token in query string); use path('app_logout') with a POST form`,
                     );
                 }
             });
@@ -520,6 +568,53 @@ export function checkRecipeContracts(kit) {
     }
 
     return problems;
+}
+
+/**
+ * Extract every `<tagName ...>` opening tag from a Twig template, skipping quoted strings and Twig `{{ ... }}` / `{% ... %}`
+ * blocks so `>` inside expressions or attributes never truncates the opening tag.
+ *
+ * @param {string} source
+ * @param {string} tagName
+ * @returns {Array<{ tag: string, start: number }>}
+ */
+function extractHtmlOpeningTags(source, tagName) {
+    const out = [];
+    const re = new RegExp(`<${tagName}(?=[\\s/>])`, 'gi');
+    let match;
+    while (null !== (match = re.exec(source))) {
+        let i = match.index + match[0].length;
+        let quote = null;
+        while (i < source.length) {
+            if (source.startsWith('{{', i)) {
+                const close = source.indexOf('}}', i + 2);
+                i = -1 === close ? source.length : close + 2;
+                continue;
+            }
+            if (source.startsWith('{%', i)) {
+                const close = source.indexOf('%}', i + 2);
+                i = -1 === close ? source.length : close + 2;
+                continue;
+            }
+            const ch = source[i];
+            if (quote) {
+                if ('\\' === ch) {
+                    i += 2;
+                    continue;
+                }
+                if (ch === quote) {
+                    quote = null;
+                }
+            } else if ('"' === ch || "'" === ch) {
+                quote = ch;
+            } else if ('>' === ch) {
+                out.push({ tag: source.slice(match.index, i + 1), start: match.index });
+                break;
+            }
+            i++;
+        }
+    }
+    return out;
 }
 
 /** Load every recipe's manifest, copy-files, and README from `root`. */

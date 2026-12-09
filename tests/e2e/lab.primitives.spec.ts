@@ -175,7 +175,7 @@ test.describe('lab primitives', () => {
         await expect(confirmDialog).toBeHidden();
     });
 
-    test('data-turbo-permanent keeps permanent primitive state intact across visits', async ({ page }) => {
+    test('data-turbo-permanent keeps non-secret permanent primitive state intact while re-masking PasswordInput across Drive navigation', async ({ page }) => {
         await installMockClipboard(page);
         await page.goto('/lab/primitives');
         await controllersConnected(page);
@@ -191,6 +191,7 @@ test.describe('lab primitives', () => {
 
         await pwInput.fill('PermanentKeep99!');
         await pwToggle.click();
+        await expect(pwInput).toHaveAttribute('type', 'text');
         await seg90.click();
         await copyRoot.getByRole('button').click();
         await acc2.click();
@@ -199,13 +200,122 @@ test.describe('lab primitives', () => {
         await visit(page, 'Go to page two', 'Page two');
         await sameDocument.expectKept();
 
-        // All permanent widgets survive intact across the visit.
-        await expect(pwInput).toHaveAttribute('type', 'text');
-        await expect(pwInput).toHaveValue('PermanentKeep99!');
+        // Matched-id permanent non-secret widgets survive intact across the visit.
         await expect(seg90).toHaveAttribute('aria-checked', 'true');
         await expect(copyRoot).toHaveAttribute('data-copied', '');
         await expect(acc2).toHaveAttribute('aria-expanded', 'true');
         await expect(step3).toHaveAttribute('aria-current', 'step');
+
+        // PasswordInput never stays revealed as plaintext across Drive navigation, while the preserved node keeps working.
+        await expect(pwInput).toHaveAttribute('type', 'password');
+        await expect(pwInput).toHaveValue('PermanentKeep99!');
+        await pwToggle.click();
+        await expect(pwInput).toHaveAttribute('type', 'text');
+    });
+
+    test('data-turbo-permanent without an id or absent from the destination still clears revealed passwords and ephemeral secrets on Back', async ({ page }) => {
+        // 1. Full Drive navigation with slow.css -> Back: both id-less and destination-missing regions must clean up.
+        const held = await holdUntilCopied(page, '**/lab/slow.css');
+        await page.goto('/lab/primitives');
+        await controllersConnected(page);
+        const sameDocument = await markDocument(page);
+
+        const noId = page.getByTestId('permanent-no-id');
+        const noIdPw = noId.locator('#permanent-no-id-password');
+        const noIdToggle = noId.locator('[data-uxor-password-input-target="toggle"]');
+        const unmatched = page.getByTestId('permanent-unmatched');
+        const unmatchedPw = unmatched.locator('#permanent-unmatched-password');
+        const unmatchedToggle = unmatched.locator('[data-uxor-password-input-target="toggle"]');
+
+        await noIdPw.fill('NoIdDriveSecret99!');
+        await noIdToggle.click();
+        await expect(noIdPw).toHaveAttribute('type', 'text');
+        await expect(page.getByTestId('ephemeral-no-id')).toBeVisible();
+
+        await unmatchedPw.fill('UnmatchedDriveSecret99!');
+        await unmatchedToggle.click();
+        await expect(unmatchedPw).toHaveAttribute('type', 'text');
+        await expect(page.getByTestId('ephemeral-unmatched')).toBeVisible();
+
+        await visit(page, 'Go to page two', 'Page two');
+        expect(held(), 'slow.css forced snapshot before disconnect').toBeGreaterThan(0);
+        await sameDocument.expectKept();
+
+        await back(page, 'Page one');
+        await sameDocument.expectKept();
+        await controllersConnected(page);
+
+        await expect(noIdPw).toHaveAttribute('type', 'password');
+        await expect(noIdPw).toHaveValue('');
+        await expect(page.getByTestId('ephemeral-no-id')).toHaveCount(0);
+
+        await expect(unmatchedPw).toHaveAttribute('type', 'password');
+        await expect(unmatchedPw).toHaveValue('');
+        await expect(page.getByTestId('ephemeral-unmatched')).toHaveCount(0);
+
+        // 2. Promoted Turbo Frame advance -> Back (same page): id-less marker is never preserved by Turbo,
+        //    so its revealed password and ephemeral notice clear unconditionally on Back.
+        await page.goto('/lab/primitives');
+        await controllersConnected(page);
+        const sameDocFrame = await markDocument(page);
+
+        await noIdPw.fill('NoIdFrameSecret99!');
+        await noIdToggle.click();
+        await expect(noIdPw).toHaveAttribute('type', 'text');
+        await expect(page.getByTestId('ephemeral-no-id')).toBeVisible();
+
+        await unmatchedPw.fill('UnmatchedFrameSecret99!');
+        await unmatchedToggle.click();
+        await expect(unmatchedPw).toHaveAttribute('type', 'text');
+        await expect(page.getByTestId('ephemeral-unmatched')).toBeVisible();
+
+        await stepFromCode(page, 1);
+        await sameDocFrame.expectKept();
+        await expect(noIdPw).toHaveAttribute('type', 'text');
+        await expect(unmatchedPw).toHaveAttribute('type', 'text');
+        await expect(page.getByTestId('ephemeral-no-id')).toBeVisible();
+        await expect(page.getByTestId('ephemeral-unmatched')).toBeVisible();
+
+        await back(page, { step: 0 });
+        await sameDocFrame.expectKept();
+        await controllersConnected(page);
+
+        await expect(noIdPw).toHaveAttribute('type', 'password');
+        await expect(noIdPw).toHaveValue('');
+        await expect(page.getByTestId('ephemeral-no-id')).toHaveCount(0);
+
+        // 3. Promoted Turbo Frame advance -> Drive to page two (missing permanent id) -> Back -> Back:
+        //    even the earlier promoted-frame snapshot of the permanent-id region clears revealed password and ephemeral notice.
+        await page.goto('/lab/primitives');
+        await controllersConnected(page);
+        const sameDocLeave = await markDocument(page);
+
+        await unmatchedPw.fill('UnmatchedPromotedSecret99!');
+        await unmatchedToggle.click();
+        await expect(unmatchedPw).toHaveAttribute('type', 'text');
+        await expect(page.getByTestId('ephemeral-unmatched')).toBeVisible();
+
+        await stepFromCode(page, 1);
+        await sameDocLeave.expectKept();
+        await expect(unmatchedPw).toHaveAttribute('type', 'text');
+        await expect(page.getByTestId('ephemeral-unmatched')).toBeVisible();
+
+        await visit(page, 'Go to page two', 'Page two');
+        await sameDocLeave.expectKept();
+
+        await back(page, { step: 1 });
+        await sameDocLeave.expectKept();
+        await controllersConnected(page);
+        await expect(unmatchedPw).toHaveAttribute('type', 'password');
+        await expect(unmatchedPw).toHaveValue('');
+        await expect(page.getByTestId('ephemeral-unmatched')).toHaveCount(0);
+
+        await back(page, { step: 0 });
+        await sameDocLeave.expectKept();
+        await controllersConnected(page);
+        await expect(unmatchedPw).toHaveAttribute('type', 'password');
+        await expect(unmatchedPw).toHaveValue('');
+        await expect(page.getByTestId('ephemeral-unmatched')).toHaveCount(0);
     });
 
     test('Turbo Frame reload, Turbo Stream replace/update, and repeated N visits keep one controller per element and zero listener leaks', async ({ page }) => {

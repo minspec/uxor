@@ -84,6 +84,16 @@ final class HostilePropsCommand
         ['Stepper:Step', 'href', '<twig:Stepper :current="2"><twig:block name="steps"><twig:Stepper:Step :step="1" title="Account" :href="value" /></twig:block></twig:Stepper>', '1 Account (Completed)', null],
     ];
 
+    /**
+     * Every token-bearing POST form action prop in the kit => its markup (`value`: the action URL).
+     * Accepts only relative same-origin paths; any scheme, scheme-relative `//…`, backslash network path,
+     * port/scheme change, or empty/whitespace value must omit both `<form>` and hidden token inputs.
+     */
+    private const ACTION_PROPS = [
+        ['ConnectedAccounts', 'accounts[].connectAction', '<twig:ConnectedAccounts idPrefix="ca-c" :accounts="[{provider: \'github\', connected: false, connectAction: value, connectToken: \'tok\'}]" />'],
+        ['ConnectedAccounts', 'accounts[].disconnectAction', '<twig:ConnectedAccounts idPrefix="ca-d" :accounts="[{provider: \'github\', connected: true, subject: \'sub-1\', disconnectAction: value, disconnectToken: \'tok\'}]" />'],
+    ];
+
     /** Inline event handlers, which every component drops, next to ordinary attributes, which it renders as given. */
     private const HANDLERS = [
         'onclick' => 'window.__xss=1',
@@ -228,6 +238,8 @@ final class HostilePropsCommand
             'tags' => $this->tags(),
             'attributes' => $this->attributes(),
             'urls' => $this->urls(),
+            'actions' => $this->actions(),
+            'missingActionComponents' => $this->missingActionComponents(),
             'images' => $this->images(),
             'handlers' => $this->handlers(),
             'calendar' => $this->calendar(),
@@ -365,6 +377,122 @@ final class HostilePropsCommand
         }
 
         return $cases;
+    }
+
+    /**
+     * @return list<array{component: string, prop: string, input: string, text: string, allowed: bool, html: string}>
+     */
+    private function actions(): array
+    {
+        $rejected = [
+            ...self::hostileActionSchemes(),
+            '',
+            '   ',
+            "\t\n ",
+            'mailto:team@example.com',
+            'tel:+15550100',
+            'blob:https://app.example/1',
+            'https://evil.example/actions/delete',
+            'http://evil.example/do',
+            'http://app.example/actions/delete',
+            'https://app.example:8443/actions/delete',
+            'https://app.example/actions/delete',
+            'HTTP://APP.EXAMPLE/actions/delete',
+            '//evil.example/actions/delete',
+            '//app.example/actions/delete',
+            '///evil.example/actions/delete',
+            '  //evil.example/actions/delete',
+            "\x01//evil.example/actions/delete",
+            "/\t/evil.example/actions/delete",
+            "/\n/evil.example/actions/delete",
+            '\\\\evil.example/actions/delete',
+            '/\\evil.example/actions/delete',
+            '\\/evil.example/actions/delete',
+            '\\evil.example/actions/delete',
+            "/\r\\evil.example/actions/delete",
+        ];
+        $allowed = [
+            '/',
+            '/actions/delete',
+            '/actions/delete?next=https://evil.example#top',
+            '#',
+            '?step=2',
+            './delete',
+            '../delete',
+            // Escaped relative strings: must remain same-origin without breaking out of the action attribute.
+            '" onmouseover="window.__xss=1',
+            new Markup('/actions/delete?q="><script>window.__xss=1</script>', 'UTF-8'),
+        ];
+        $cases = [];
+        foreach (self::ACTION_PROPS as [$component, $prop, $markup]) {
+            foreach ($rejected as $value) {
+                $cases[] = [
+                    'component' => $component,
+                    'prop' => $prop,
+                    'input' => self::describe($value),
+                    'text' => (string) $value,
+                    'allowed' => false,
+                    'html' => $this->render($markup, ['value' => $value]),
+                ];
+            }
+            foreach ($allowed as $value) {
+                $cases[] = [
+                    'component' => $component,
+                    'prop' => $prop,
+                    'input' => self::describe($value),
+                    'text' => (string) $value,
+                    'allowed' => true,
+                    'html' => $this->render($markup, ['value' => $value]),
+                ];
+            }
+        }
+
+        return $cases;
+    }
+
+    /**
+     * Component templates containing a POST `<form>` that are not inventoried in `ACTION_PROPS`.
+     *
+     * @return list<string>
+     */
+    private function missingActionComponents(): array
+    {
+        $covered = array_flip(array_column(self::ACTION_PROPS, 0));
+        $missing = [];
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($this->components, \FilesystemIterator::SKIP_DOTS)) as $file) {
+            $path = $file->getPathname();
+            if (!str_ends_with($path, '.html.twig')) {
+                continue;
+            }
+            $source = (string) file_get_contents($path);
+            if (1 === preg_match('/<form\b[^>]*\bmethod\s*=\s*["\']post["\']/i', $source)) {
+                $component = str_replace(\DIRECTORY_SEPARATOR, ':', substr($path, \strlen($this->components) + 1, -\strlen('.html.twig')));
+                if (!isset($covered[$component])) {
+                    $missing[] = $component;
+                }
+            }
+        }
+        sort($missing);
+
+        return $missing;
+    }
+
+    /**
+     * Hostile scheme payloads for POST action checks (excluding HTML-escaped relative strings).
+     *
+     * @return list<mixed>
+     */
+    private static function hostileActionSchemes(): array
+    {
+        return array_values(array_filter(
+            self::hostileUrls(),
+            static function (mixed $value): bool {
+                $raw = (string) $value;
+                $normalized = trim(str_replace(["\t", "\n", "\r"], '', $raw), "\x00..\x20");
+
+                return 1 === preg_match('/^[a-z][a-z0-9+.-]*:/i', $normalized);
+            },
+        ));
     }
 
     /**

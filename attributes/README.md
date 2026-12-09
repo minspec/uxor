@@ -36,10 +36,12 @@ Validates a URL prop the way browsers parse schemes (stripping ASCII tabs and ne
 ```twig
 {%- set _href = href|uxor_safe_url -%}
 {%- set _src = src|uxor_safe_url('http', null) -%}
+{%- set _action = action|uxor_safe_url('same_origin', null) -%}
 ```
 
 - `'link'` (default): allows relative URLs plus `http:`, `https:`, `mailto:`, and `tel:`; falls back to `'#'`.
 - `'http'`: allows relative URLs plus `http:` and `https:`; pass a second argument (such as `null` or `'#'`) to choose the fallback.
+- `'same_origin'`: allows relative same-origin URLs only (such as Symfony's `path('...')` routes); rejects any scheme (including external `http:`/`https:`, HTTP downgrades, and port changes), scheme-relative `//…` references, and backslash network paths (`\\…`, `/\…`, `\/…`, `\…`). Use this policy with a `null` fallback for CSRF-bearing POST form actions and omit the `<form>` and hidden token inputs when it returns `null`.
 - A `null` input returns `null`; an empty or whitespace-only string returns the fallback (`'#'` by default, or `null` when passed `null`).
 
 Props and attribute names remain trusted input from application code; these filters provide defense-in-depth for forwarded attributes and link/image props.

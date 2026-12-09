@@ -13,13 +13,16 @@ use Twig\TwigFilter;
  *   (inline event handlers), equals `srcset` or `ping`, or matches `exclude` (exact name or `prefix*`), and runs
  *   string `href`/`formaction` values through the `link` URL policy and `src` values through the `http` URL policy.
  * - `value|uxor_safe_url(policy = 'link', fallback = '#')`: keeps relative URLs and allowed schemes (`http`, `https`,
- *   `mailto`, `tel` for `link`; `http`, `https` for `http`), normalizing ASCII tabs/newlines and leading C0 controls
- *   the way browsers parse schemes; returns `fallback` when rejected, or `null` for a `null` input.
+ *   `mailto`, `tel` for `link`; `http`, `https` for `http`), or same-origin relative URLs only (`same_origin`,
+ *   rejecting schemes, scheme-relative `//…`, and leading/second-character backslashes), normalizing ASCII
+ *   tabs/newlines and leading C0 controls the way browsers parse URLs; returns `fallback` when rejected, or `null`
+ *   for a `null` input.
  */
 final class SafeAttributesExtension extends AbstractExtension
 {
     private const LINK_PATTERN = '/^(?:(?:https?|mailto|tel):|(?![a-z][a-z0-9+.-]*:))/i';
     private const HTTP_PATTERN = '/^(?:https?:|(?![a-z][a-z0-9+.-]*:))/i';
+    private const SAME_ORIGIN_PATTERN = '/^(?![a-z][a-z0-9+.-]*:)(?!\\\\)(?!\/[\/\\\\])/i';
 
     public function getFilters(): array
     {
@@ -95,7 +98,8 @@ final class SafeAttributesExtension extends AbstractExtension
         $pattern = match ($policy) {
             'link' => self::LINK_PATTERN,
             'http' => self::HTTP_PATTERN,
-            default => throw new \InvalidArgumentException(\sprintf('Unknown UXor URL policy "%s". Expected "link" or "http".', $policy)),
+            'same_origin' => self::SAME_ORIGIN_PATTERN,
+            default => throw new \InvalidArgumentException(\sprintf('Unknown UXor URL policy "%s". Expected "link", "http", or "same_origin".', $policy)),
         };
 
         $raw = \is_scalar($value) || $value instanceof \Stringable ? (string) $value : '';

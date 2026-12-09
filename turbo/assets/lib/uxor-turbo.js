@@ -17,11 +17,15 @@ export function isPromotedFrameCache() {
 }
 
 /**
- * Whether `element` is inside a `data-turbo-permanent` element (or is one): Turbo moves it into the next page as it is.
+ * Whether `element` is inside an identified `[id][data-turbo-permanent]` element (or is one): Turbo preserves only
+ * permanent elements carrying a non-empty `id` that also exists on the destination page. Controllers handling secrets
+ * should not exempt permanent elements on `turbo:before-cache` or skip `isCachedCopy()` cleanup, because an id absent
+ * from the destination page is still cached and restored as a clone.
  * Through the prototype: a form's field named `closest` shadows the form's own method.
  */
 export function isPermanent(element) {
-    return null !== Element.prototype.closest.call(element, '[data-turbo-permanent]');
+    const permanent = Element.prototype.closest.call(element, '[id][data-turbo-permanent]');
+    return null !== permanent && '' !== permanent.id;
 }
 
 /**

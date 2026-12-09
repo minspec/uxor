@@ -1,5 +1,5 @@
 import { Controller } from '@hotwired/stimulus';
-import { isCachedCopy, isKeptOnCache, isPermanent } from '../lib/uxor-turbo.js';
+import { isCachedCopy, isPromotedFrameCache } from '../lib/uxor-turbo.js';
 
 /**
  * Adds a show/hide visibility toggle and an optional 4-level strength indicator to a `PasswordInput`.
@@ -30,12 +30,10 @@ export default class extends Controller {
 
     connect() {
         const cached = isCachedCopy(this, 'data-uxor-password-revealed');
-        if (cached && !isPermanent(this.element) && this.hasInputTarget) {
+        if (cached && this.hasInputTarget) {
             this.inputTarget.value = '';
         }
-        if (!isPermanent(this.element) || !this.element.hasAttribute('data-uxor-password-revealed')) {
-            this.#setVisible(false);
-        }
+        this.#setVisible(false);
         this.evaluate();
         window.addEventListener('submit', this.#onFormSubmit, true);
         window.addEventListener('reset', this.#onFormReset);
@@ -44,9 +42,7 @@ export default class extends Controller {
     disconnect() {
         window.removeEventListener('submit', this.#onFormSubmit, true);
         window.removeEventListener('reset', this.#onFormReset);
-        if (!isPermanent(this.element)) {
-            this.#setVisible(false);
-        }
+        this.#setVisible(false);
     }
 
     toggle() {
@@ -57,7 +53,7 @@ export default class extends Controller {
     }
 
     hide(event) {
-        if ('turbo:before-cache' === event?.type && isKeptOnCache(this.element)) {
+        if ('turbo:before-cache' === event?.type && isPromotedFrameCache()) {
             return;
         }
         this.#setVisible(false);

@@ -137,19 +137,22 @@ test('catches missing direct recipe and composer dependencies (including symfony
     assert.ok(problems.some((p) => p.includes('missing direct composer dependency "tales-from-a-dev/twig-tailwind-extra"')));
 });
 
-test('catches duplicate form_errors(form) alongside form_widget(form), app.flashes in layouts/*, data-turbo-temporary, and logout_path()', () => {
+test('catches duplicate form_errors(form) alongside form_widget(form), app.flashes in layouts/*, data-turbo-temporary, and logout_path()/logout_url()', () => {
     const kit = {
         attributes: baseAttributes,
         bad: {
             manifest: { dependencies: { recipe: [], composer: [] } },
             files: {
                 'templates/components/Bad.html.twig': `
-<div data-turbo-temporary>{{ form_errors(form) }}{{ form_widget(form) }}</div>`,
+<div data-turbo-temporary>{{ form_errors(form) }}{{ form_widget(form) }}<a href="{{ logout_url() }}">Out</a></div>`,
             },
             readme: [
                 '```twig',
                 "{% extends 'layouts/settings.html.twig' %}",
                 '<twig:Bad :feedback="app.flashes(\'success\')|first" :logoutAction="logout_path()" />',
+                '```',
+                '```twig',
+                '<a href="{{ logout_url() }}">Sign out</a>',
                 '```',
             ].join('\n'),
         },
@@ -158,7 +161,55 @@ test('catches duplicate form_errors(form) alongside form_widget(form), app.flash
     assert.ok(problems.some((p) => p.includes('data-turbo-temporary')));
     assert.ok(problems.some((p) => p.includes('form_errors(form) alongside form_widget(form)')));
     assert.ok(problems.some((p) => p.includes('app.flashes inside a template extending layouts/*')));
-    assert.ok(problems.some((p) => p.includes('logout_path()')));
+    assert.ok(problems.some((p) => p.includes('Bad.html.twig') && p.includes('logout_url()')));
+    assert.ok(problems.some((p) => p.includes('README.md#fence-1') && p.includes('logout_path()')));
+    assert.ok(problems.some((p) => p.includes('README.md#fence-2') && p.includes('logout_url()')));
+});
+
+test('enforces same_origin policy on POST <form> actions and blocks secret values in CopyButton value prop', () => {
+    const baseCopy = {
+        manifest: { dependencies: { recipe: ['attributes'], composer: ['symfony/ux-twig-component:^3.5'] } },
+        files: {
+            'templates/components/CopyButton.html.twig': '{%- props value = null, target = null -%}<span></span>',
+        },
+        readme: null,
+    };
+    const failingKit = {
+        attributes: baseAttributes,
+        'copy-button': baseCopy,
+        badform: {
+            manifest: { dependencies: { recipe: ['attributes', 'copy-button'], composer: ['symfony/ux-twig-component:^3.5'] } },
+            files: {
+                'templates/components/BadForm.html.twig': `
+{%- set _http_action = action|uxor_safe_url('http', null) -%}
+<form action="{{ _http_action }}" method="post"><input type="hidden" name="_token" value="{{ token }}"></form>
+<form method="post" action="{{ rawAction }}"><input type="hidden" name="_token" value="{{ token }}"></form>
+<twig:CopyButton :value="createdToken" />`,
+            },
+            readme: null,
+        },
+    };
+    const problems = checkRecipeContracts(failingKit);
+    assert.ok(problems.some((p) => p.includes('_http_action') && p.includes("uxor_safe_url('same_origin', null)")));
+    assert.ok(problems.some((p) => p.includes('rawAction') && p.includes("uxor_safe_url('same_origin', null)")));
+    assert.ok(problems.some((p) => p.includes('CopyButton') && p.includes('createdToken')));
+
+    const passingKit = {
+        attributes: baseAttributes,
+        'copy-button': baseCopy,
+        goodform: {
+            manifest: { dependencies: { recipe: ['attributes', 'copy-button'], composer: ['symfony/ux-twig-component:^3.5'] } },
+            files: {
+                'templates/components/GoodForm.html.twig': `
+{%- set _action = action is not null ? action|uxor_safe_url('same_origin', null) : null -%}
+<form action="{{ _action }}" method="post"><input type="hidden" name="_token" value="{{ token }}"></form>
+<form method="get" action="{{ view.path }}"></form>
+<twig:CopyButton target="#secret-code" />`,
+            },
+            readme: null,
+        },
+    };
+    assert.deepEqual(checkRecipeContracts(passingKit), []);
 });
 
 test('the real kit passes all recipe contract checks', () => {

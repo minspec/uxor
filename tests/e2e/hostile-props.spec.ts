@@ -15,6 +15,7 @@ import { test, expect } from './fixtures';
  */
 type TagCase = { component: string; input: string; expected: string; html: string };
 type UrlCase = { component: string; prop: string; link: string; input: string; text: string; hostile: boolean; html: string };
+type ActionCase = { component: string; prop: string; input: string; text: string; allowed: boolean; html: string };
 type ImageCase = { component: string; prop: string; input: string; text: string; html: string };
 type HandlerCase = { component: string; set: number; bag: boolean; html: string };
 type LegitCase = { component: string; expected: Record<string, string>; html: string };
@@ -22,6 +23,8 @@ type Cases = {
     tags: TagCase[];
     attributes: { expected: Record<string, string>; absent: string[]; html: string };
     urls: UrlCase[];
+    actions: ActionCase[];
+    missingActionComponents: string[];
     images: ImageCase[];
     handlers: { cases: HandlerCase[]; legit: LegitCase[] };
     calendar: { html: string };
@@ -54,6 +57,8 @@ type Parsed = {
     root: { tag: string; type: string | null } | null;
     legends: number;
     links: { href: string | null; protocol: string }[];
+    forms: { action: string | null; protocol: string; origin: string }[];
+    hiddenInputs: { name: string | null; value: string | null }[];
     image: { src: string | null; protocol: string } | null;
     textProtocol: string;
     /** The attributes of the element marked `data-testid="root"`, or null. */
@@ -82,6 +87,13 @@ function inspect(doc: Document, link: string, text: string): Parsed {
             return 'invalid';
         }
     };
+    const originOf = (url: string) => {
+        try {
+            return new URL(url, doc.baseURI).origin;
+        } catch {
+            return 'invalid';
+        }
+    };
     const image = root && 'img' === root.localName ? (root as HTMLImageElement) : null;
 
     return {
@@ -102,6 +114,14 @@ function inspect(doc: Document, link: string, text: string): Parsed {
         links: [...doc.querySelectorAll('a')]
             .filter((a) => a.textContent?.replace(/\s+/g, ' ').trim() === link)
             .map((a) => ({ href: a.getAttribute('href'), protocol: a.protocol })),
+        forms: [...doc.querySelectorAll('form')].map((form) => {
+            const action = form.getAttribute('action');
+            return { action, protocol: action ? protocolOf(action) : '', origin: action ? originOf(action) : '' };
+        }),
+        hiddenInputs: [...doc.querySelectorAll('input[type="hidden"]')].map((input) => ({
+            name: input.getAttribute('name'),
+            value: input.getAttribute('value'),
+        })),
         image: image ? { src: image.getAttribute('src'), protocol: image.src ? new URL(image.src).protocol : '' } : null,
         textProtocol: protocolOf(text),
         rootAttributes: root ? Object.fromEntries(root.getAttributeNames().map((name) => [name, root.getAttribute(name)!])) : null,
@@ -309,6 +329,53 @@ test('link props keep only the schemes each component allows', async ({ page }) 
                 }
                 if (href !== expectedHref) {
                     problems.push(`href ${JSON.stringify(href)}, expected ${JSON.stringify(expectedHref)}`);
+                }
+            }
+            if (found.handlers.length) {
+                problems.push(`adds handlers ${found.handlers.join(', ')}`);
+            }
+            if (null !== found.ran) {
+                problems.push(`ran a payload (${found.ran})`);
+            }
+            return problems;
+        },
+        ({ component, prop, input }) => `${component} ${prop}=${input}`,
+    );
+
+    expect(failures).toEqual([]);
+    expect(dialogs).toEqual([]);
+});
+
+test('POST action props accept only same-origin relative URLs and omit form and hidden tokens otherwise', async ({ page }) => {
+    test.setTimeout(CHECK_TIMEOUT);
+    expect(cases.missingActionComponents, 'every component with a POST <form> must be inventoried in HostilePropsCommand::ACTION_PROPS').toEqual([]);
+    const baseOrigin = new URL(BASE).origin;
+    const dialogs = recordDialogs(page);
+    const failures = await check(
+        page,
+        cases.actions,
+        ({ html, text }) => ({ html: `<base href="${BASE}">${html}`, text }),
+        ({ allowed, text }, found) => {
+            const problems: string[] = [];
+            if (!allowed) {
+                if (0 !== found.forms.length) {
+                    problems.push(`rendered ${found.forms.length} form(s) with action ${JSON.stringify(found.forms[0].action)}`);
+                }
+                if (0 !== found.hiddenInputs.length) {
+                    problems.push(`rendered ${found.hiddenInputs.length} hidden input(s): ${JSON.stringify(found.hiddenInputs)}`);
+                }
+            } else if (1 !== found.forms.length) {
+                problems.push(`rendered ${found.forms.length} form(s), expected 1`);
+            } else {
+                const [{ action, protocol, origin }] = found.forms;
+                if (action !== text) {
+                    problems.push(`action ${JSON.stringify(action)}, expected ${JSON.stringify(text)}`);
+                }
+                if (!['http:', 'https:'].includes(protocol)) {
+                    problems.push(`posts to ${protocol}`);
+                }
+                if (origin !== baseOrigin) {
+                    problems.push(`posts cross-origin to ${origin} (expected ${baseOrigin})`);
                 }
             }
             if (found.handlers.length) {

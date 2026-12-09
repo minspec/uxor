@@ -28,6 +28,30 @@
         {{ include('lab/_primitives_widget_set.html.twig', {prefix: 'permanent'}) }}
     </section>
 
+    <section data-turbo-permanent data-testid="permanent-no-id" class="mb-8 space-y-3 rounded-base border border-default p-4">
+        <h2 class="text-base font-semibold text-heading">Permanent marker without id</h2>
+        <div class="max-w-sm space-y-1.5">
+            <twig:Label for="permanent-no-id-password">Password (no-id permanent)</twig:Label>
+            <twig:PasswordInput id="permanent-no-id-password" name="permanent_no_id_password" />
+        </div>
+        <div data-controller="uxor-ephemeral" data-testid="ephemeral-no-id" class="rounded-base border border-brand-subtle bg-brand-softer px-3 py-2 text-xs text-fg-brand-strong">
+            One-time secret (no-id permanent)
+        </div>
+    </section>
+
+    {%- if page == 'one' %}
+        <section id="lab-permanent-page-one-only" data-turbo-permanent data-testid="permanent-unmatched" class="mb-8 space-y-3 rounded-base border border-default p-4">
+            <h2 class="text-base font-semibold text-heading">Permanent id absent from page two</h2>
+            <div class="max-w-sm space-y-1.5">
+                <twig:Label for="permanent-unmatched-password">Password (unmatched permanent id)</twig:Label>
+                <twig:PasswordInput id="permanent-unmatched-password" name="permanent_unmatched_password" />
+            </div>
+            <div data-controller="uxor-ephemeral" data-testid="ephemeral-unmatched" class="rounded-base border border-brand-subtle bg-brand-softer px-3 py-2 text-xs text-fg-brand-strong">
+                One-time secret (unmatched permanent id)
+            </div>
+        </section>
+    {%- endif %}
+
     <section class="mb-8 space-y-4">
         <h2 class="text-base font-semibold text-heading">Framed primitives</h2>
         <turbo-frame id="primitives-frame" class="block space-y-3 rounded-base border border-default p-4">

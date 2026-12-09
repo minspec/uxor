@@ -1,5 +1,5 @@
 {%- props
-    ## string|null Literal text to copy to the clipboard.
+    ## string|null Non-secret literal text to copy to the clipboard (stored in a DOM data attribute; for secrets or one-time tokens, use `target` pointing into an ephemeral, `no-cache` element instead).
     value = null,
     ## string|null CSS selector of an element whose `.value` or text content should be copied when `value` is omitted.
     target = null,
