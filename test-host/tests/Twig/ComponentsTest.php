@@ -456,4 +456,45 @@ final class ComponentsTest extends KernelTestCase
         self::assertCount(\count(array_unique($ids)), $ids, 'two FaqSection instances must not collide on generated IDs');
         self::assertGreaterThanOrEqual(4, \count($ids));
     }
+
+    public function testAccordionItemIdsStayUniqueForDistinctValues(): void
+    {
+        $twig = self::getContainer()->get('twig');
+        $values = [
+            'shipping-cost',
+            'shipping cost',
+            'shipping_cost',
+            'shipping_20cost',
+            'shipping.cost',
+            'shipping~cost',
+            'shipping%20cost',
+        ];
+        $items = implode('', array_map(
+            static fn (string $v): string => \sprintf(
+                '<twig:Accordion:Item value="%s"><twig:Accordion:Trigger>%s</twig:Accordion:Trigger><twig:Accordion:Content>Body</twig:Accordion:Content></twig:Accordion:Item>',
+                htmlspecialchars($v, \ENT_QUOTES),
+                htmlspecialchars($v, \ENT_QUOTES),
+            ),
+            $values,
+        ));
+        $crawler = (new RenderedComponent($twig->createTemplate('<twig:Accordion idPrefix="acc">'.$items.'</twig:Accordion>')->render()))->crawler();
+
+        $triggers = $crawler->filter('button[data-uxor-accordion-target="trigger"]');
+        $panels = $crawler->filter('[data-uxor-accordion-target="panel"]');
+        self::assertCount(\count($values), $triggers);
+        self::assertCount(\count($values), $panels);
+
+        $triggerIds = $triggers->extract(['id']);
+        $panelIds = $panels->extract(['id']);
+        self::assertCount(\count($values), array_unique($triggerIds), 'distinct Accordion item values must produce unique trigger IDs');
+        self::assertCount(\count($values), array_unique($panelIds), 'distinct Accordion item values must produce unique panel IDs');
+        self::assertSame('acc-shipping-cost-trigger', $triggerIds[0], 'ordinary slug values keep readable IDs');
+        self::assertSame('acc-shipping-cost-panel', $panelIds[0]);
+        foreach ($triggerIds as $i => $triggerId) {
+            self::assertMatchesRegularExpression('/^[A-Za-z0-9_-]+$/', (string) $triggerId);
+            self::assertMatchesRegularExpression('/^[A-Za-z0-9_-]+$/', (string) $panelIds[$i]);
+            self::assertSame($panelIds[$i], $triggers->eq($i)->attr('aria-controls'));
+            self::assertSame($triggerId, $panels->eq($i)->attr('aria-labelledby'));
+        }
+    }
 }
