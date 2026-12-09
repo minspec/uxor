@@ -5,7 +5,7 @@
     description = 'Complete these steps to finish configuring your workspace.',
     ## array Checklist steps: `[{title, description?, completed?, href?, actionLabel?}]`.
     steps = [],
-    ## string|null Optional same-origin POST route to dismiss the checklist (relative or HTTP(S) only); requires `dismissToken`.
+    ## string|null Optional same-origin POST route to dismiss the checklist (relative path only, e.g. `path(...)`); requires `dismissToken`.
     dismissAction = null,
     ## string|null CSRF token submitted with the dismiss POST form.
     dismissToken = null,
@@ -18,7 +18,7 @@
 {%- set _total = steps|length -%}
 {%- set _done = steps|filter((s) => s.completed|default(false))|length -%}
 {%- set _percent = _total > 0 ? ((_done / _total) * 100)|round : 0 -%}
-{%- set _dismiss_action = dismissAction is not null ? dismissAction|uxor_safe_url('http', null) : null -%}
+{%- set _dismiss_action = dismissAction is not null ? dismissAction|uxor_safe_url('same_origin', null) : null -%}
 {%- set _dismiss_token = dismissToken is not null ? dismissToken ~ '' : '' -%}
 <div {{ attributes.defaults({class: 'w-full'|tailwind_classes}) }}>
     <twig:Card>

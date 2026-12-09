@@ -35,7 +35,7 @@ Render at the top of a dashboard home page until the user completes or dismisses
 />
 ```
 
-Each step's `href` keeps relative, `http(s)`, `mailto`, or `tel` URLs; any other scheme renders `#`. `dismissAction` accepts relative or `http(s)` URLs only and requires `dismissToken`.
+Each step's `href` keeps relative, `http(s)`, `mailto`, or `tel` URLs; any other scheme renders `#`. `dismissAction` accepts relative same-origin paths only (such as `path(...)`) and requires `dismissToken`; rejecting or omitting either omits both the dismiss form and hidden token.
 
 ## API Reference
 
