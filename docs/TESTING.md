@@ -207,7 +207,9 @@ Here: [`tests/e2e/transitions.ts`](../tests/e2e/transitions.ts), used by the `la
 The specs' other shared helpers, each the one place to change when the markup changes:
 [`calendar.ts`](../tests/e2e/calendar.ts) (`day`, `dayCell`: a day of the calendar or a date picker's dialog),
 [`files.ts`](../tests/e2e/files.ts) (`png`, `text`: files for an input), [`data-table.ts`](../tests/e2e/data-table.ts)
-(`tableStatus`, `selectionStatus`, `tableParams`: the status lines and the URL's state), and `previewUrl` in
+(`tableStatus`, `selectionStatus`, `tableParams`: the status lines and the URL's state), `installMockClipboard` in
+[`fixtures.ts`](../tests/e2e/fixtures.ts) (re-exported from [`examples/fixtures.ts`](../tests/e2e/examples/fixtures.ts),
+an in-memory `navigator.clipboard` mock for copy flows), and `previewUrl` in
 [`inventory.ts`](../tests/e2e/inventory.ts) (a README example's preview page, also behind `gotoExample`).
 
 ### Back after the cache snapshot
@@ -881,8 +883,9 @@ boundary an app relies on, not every getter.
 
 The test host has PHPUnit 13 and Symfony's test tools (what `symfony/test-pack` installs: `phpunit/phpunit`,
 `symfony/browser-kit`, `symfony/css-selector`), set up by the PHPUnit Flex recipe (`phpunit.dist.xml`,
-`tests/bootstrap.php`, `.env.test`). The tests are in `test-host/tests/`, by area (`DataTable/`, `Editor/`, `MarkdownEditor/`, `Live/`,
-`Twig/`, `Functional/`). Run them from `test-host/`:
+`tests/bootstrap.php`, `.env.test`). The tests are in `test-host/tests/`, by area (`Attributes/`, `Command/`,
+`DataTable/`, `DataTableLive/`, `Dropzone/`, `Editor/`, `Functional/`, `Kit/`, `Live/`, `MarkdownEditor/`, `OAuth/`,
+`Property/`, `Security/`, `Snapshot/`, `Twig/`). Run them from `test-host/`:
 
 ```sh
 export CREATE_SNAPSHOTS=false
@@ -1038,7 +1041,7 @@ What it reports is data captured from the app, not instructions. `test-host/mate
 From the repository root, run a single headless Chromium test with Symfony collection enabled:
 
 ```bash
-npm run test:e2e:diagnostics -- tests/e2e/smoke.spec.ts -g 'the index lists every recipe'
+npm run test:e2e:diagnostics -- tests/e2e/smoke.spec.ts -g 'links navigate with Turbo Drive (no full page load)'
 ```
 
 Each test writes `browser-diagnostics.json` beside `trace.zip` under `playwright-results/diagnostics/`, even on a pass.
@@ -1077,16 +1080,26 @@ Consuming applications that want the same Playwright fixture and Mate tool can i
 
 Render every component with hostile values through the app's own Twig (a console command), then let the browser
 parse each rendering and check the DOM: no extra element, no `on*` attribute, links only with their allowed schemes,
-and image sources only when relative or http(s). Every component whose template reads its attributes is rendered
-given `onclick`, `ONCLICK`, ` onfocus` and the like next to ordinary attributes, then with `HREF`, `FormAction`, `Src`,
-`srcset` and `ping` carrying hostile URLs, found by listing the templates, so a new component is covered without a new
-case. The URL corpus includes case and whitespace changes, C0 controls,
+token-bearing POST `<form>` actions enforcing `same_origin` (omitting both `<form>` and hidden token inputs otherwise,
+with `missingActionComponents` failing if any POST `<form>` component template is missing from
+`HostilePropsCommand::ACTION_PROPS`), and image sources only when relative or http(s). Every component whose template
+reads its attributes is rendered given `onclick`, `ONCLICK`, ` onfocus` and the like next to ordinary attributes, then
+with `HREF`, `FormAction`, `Src`, `srcset` and `ping` carrying hostile URLs, found by listing the templates, so a new
+component is covered without a new case. The URL corpus includes case and whitespace changes, C0 controls,
 character references, attribute breakouts, `Markup` values and stringable objects.
 
-The four corpora of hundreds of cases (the `as` tags, the link props, the image props, the attributes) are parsed in
+The five corpora of hundreds of cases (the `as` tags, the link props, the POST `<form>` `actions` enforcing
+`same_origin`, the image props, and the attributes) are parsed in
 batches: each case is a document of its own, a frame's (`srcdoc`), fifty frames to a page, all read in one call once
 they have loaded (`parseAll()`), so a case's markup, `<base>`, scripts and handlers reach no other case. A case that
 fails is parsed again alone, as the whole page (`parse()`), and reported with what that finds (`check()`).
+
+To avoid booting Symfony repeatedly across `--list` calls and parallel workers, Playwright caches rendered discovery
+outputs under `tests/.prepare/` (gitignored): `hostile-props-<UXOR_PW_RUN_ID>.json` shares one lazy
+`bin/console app:hostile-props` execution per run across workers, and `examples-<hash>.json` (in
+[`tests/e2e/inventory.ts`](../tests/e2e/inventory.ts)) caches `bin/console app:examples` by a content hash of every
+manifest, README, and discovery source file. `playwright.config.ts` prunes stale `hostile-props-*.json` and
+`examples-*.json` files older than 15 minutes at run startup without disturbing concurrent sessions.
 
 Some handlers only one element of a page can trigger: `autofocus` focuses the first candidate of a top-level page, so
 in a page of frames only one case's `onfocus` would run, and `accesskey` belongs to the page too. A case whose markup
@@ -1277,8 +1290,7 @@ The dependency-advisory workflow (`.github/workflows/audit.yml`) checks each npm
 It runs weekly on `dev` (started by the scheduled workflow on `main`), by hand on the selected branch, and on pull
 requests that change an audited manifest, lockfile or the workflow. On a pull request only the affected project's
 audit runs; a workflow change runs them all. The lockfile audits read the lockfiles without installing
-dependencies or executing project scripts; the importmap audits install dependencies but run no scripts. Each project reports its own result; captured failures have separate advisory-diagnostic
-artifacts, and one failed audit does not cancel the others. Dependabot proposes a consolidated monthly update for every
+dependencies or executing project scripts; the importmap audits install dependencies but run no scripts. Each project reports its own result with advisory diagnostics in its step logs, and one failed audit does not cancel the others. Dependabot proposes a consolidated monthly update for every
 audited lockfile against `dev` (with auto-rebase disabled and a 7-day cooldown; security updates remain immediate). The repository's Playwright version follows its pinned Docker browser image and is updated manually.
 `tools/tests/dependency-audit.test.mjs` checks the tracked-lockfile coverage and exercises the actual change-selection
 and audit shell steps with local fixtures.
@@ -1311,13 +1323,13 @@ ours in it may reflect a dependency release: read the versions it resolved befor
 | Job | Fixed | Resolved at each run | Where the versions are |
 |---|---|---|---|
 | *Importmap packages* | `importmap.php`; the test host's `composer.lock` for the command | the CDN's answer (three attempts); the files are shared with the jobs below | the download step's log |
-| *Kit PHP*, *Runtime export* | the test host's `composer.lock`; PHP 8.4 (`PHP_VERSION`); PHPStan and its extensions by version | the PHP patch release; PHPStan's own dependencies | the composer and PHPStan steps' logs |
-| *Static site* | `website/composer.lock`, the root `package-lock.json` and the matching Chromium build | the PHP patch release | the website install and browser check logs |
+| *Kit PHP*, *Runtime export* | the test host's `composer.lock`; PHP 8.4 (`PHP_VERSION`); PHPStan and its extensions from `tools/ci/phpstan/composer.lock` (in *Kit PHP*) | the PHP patch release | the composer and PHPStan steps' logs |
+| *Static site* | `website/composer.lock`, the root `package-lock.json`, and Chromium inside the pinned `mcr.microsoft.com/playwright` Docker image (`tools/playwright-image.json` by digest) | the PHP and Node 26 patch releases | the website install and browser check logs |
 | *Toolkit browser verification* | `composer.lock`, `importmap.php`, `package-lock.json`; Playwright's image by digest (`tools/playwright-image.json`, its tag the locked `@playwright/test`); the test host's base images by digest (`test-host/Dockerfile`: `dunglas/frankenphp:1-php8.5`, `debian:13-slim`, moved by Dependabot pull requests) | the Debian packages and PHP extensions the test host's image installs as it builds (`apt-get`, `install-php-extensions`), when the build cache misses | the job summary: PHP, Symfony, Turbo, Node, Playwright |
 | *Lint kit* | two lanes, each installing `symfony/ux-toolkit` in a scratch project: *locked*, the version `test-host/composer.lock` holds, read at each run; *minimum*, the minimum supported version (`UX_TOOLKIT_MINIMUM_VERSION`, `ci.yml`) | the Toolkit's dependencies | each lane's install step's log (the locked lane's earlier step prints the version it read) |
 | *Fresh install* | `symfony/ux-toolkit` at the minimum supported version (`UX_TOOLKIT_MINIMUM_VERSION`) | `symfony/skeleton` 7.4.\* and every other package, as for a new user | the composer steps' logs |
 | *Fresh install (Symfony Docker)* | the Symfony Docker template's commit, `symfony/ux-toolkit` at the minimum supported version (`UX_TOOLKIT_MINIMUM_VERSION`) | Symfony 8.1.\*, the template's FrankenPHP image (its own `Dockerfile`, by tag, pulled at build: not the test host's pinned one), every other package | the last line (`ok: Symfony …`) and the logs |
-| *Workflows*, *Contrast* | actionlint and ShellCheck by version and SHA-256; `package-lock.json` | Node 26's patch release | the job's log |
+| *Quick checks* (*Tool tests*, *Contrast*, *Workflows*) | PHP 8.4 (`PHP_VERSION`); actionlint and ShellCheck by version and SHA-256; `package-lock.json` | Node 26 and PHP patch releases | the job's log |
 
 The moving parts are on purpose: the install jobs are the kit as a user installs it. The Toolkit is the exception: the
 fresh installs use the minimum supported version (`UX_TOOLKIT_MINIMUM_VERSION` in `ci.yml`), so the kit keeps installing
@@ -1325,8 +1337,9 @@ with it, and *Lint kit* checks the kit against both that minimum and the version
 
 ## One place for shared code
 
-**Catches:** a recipe that copies logic another recipe already has (the Turbo checks, the current link, the positioning)
-instead of importing the shared module, so a fix lands in one copy and not the others.
+**Catches:** a recipe that copies logic another recipe already has (the Turbo checks, the current link, the positioning,
+native `<dialog>` transitions, or attribute/URL sanitization) instead of importing the shared recipe (`dialog`,
+`floating`, `navigation`, `turbo`, or `attributes`), so a fix lands in one copy and not the others.
 
 `tools/js-duplication.mjs` reads every recipe's JavaScript, comments and spacing left out, and counts the lines of each
 run of 40 tokens or more found in two places, in two recipes or twice in one. The total must stay within its `BUDGET`,
@@ -1336,8 +1349,17 @@ kit with a copy of `markCurrentLinks()` pasted into a controller (red), are in `
 *Tool tests* runs on every push. No behavior change comes with a move onto a shared module: the recipes' specs, the lab
 specs and the counts pass unchanged.
 
+On the template and manifest side, [`tools/recipe-contracts.mjs`](../tools/recipe-contracts.mjs) (tested by
+[`tools/tests/recipe-contracts.test.mjs`](../tools/tests/recipe-contracts.test.mjs) in *Tool tests*) verifies direct
+`dependencies.recipe` and `dependencies.composer` completeness (including `attributes` when templates call
+`uxor_safe_attributes` or `uxor_safe_url`), valid prop/CVA/boolean bindings, `same_origin` POST `<form>` actions, and
+template invariants.
+
 Here: [`js-duplication.mjs`](../tools/js-duplication.mjs), [`js-duplication.test.mjs`](../tools/tests/js-duplication.test.mjs),
-with [`recipe-imports.mjs`](../tools/recipe-imports.mjs) checking that each recipe installs the module it imports.
+[`recipe-imports.mjs`](../tools/recipe-imports.mjs) (checking that each recipe installs the shared JS module it
+imports, including `dialog`), and [`recipe-contracts.mjs`](../tools/recipe-contracts.mjs) /
+[`recipe-contracts.test.mjs`](../tools/tests/recipe-contracts.test.mjs) (checking direct template, `attributes`, and
+manifest contracts).
 
 ## Fault catalog
 
@@ -1398,22 +1420,23 @@ the container cannot reach the host's loopback, as under Docker Desktop.
 **A temporary Firefox override.** A content-process crash in Playwright 1.65.1's Firefox build (r1572), fixed
 upstream in r1575, has the browser server run r1575 in r1572's place. `tools/ci/firefox-override.json` pins its
 archive, SHA-256 and BuildID; `tools/ci/firefox-override.sh` installs it in the pinned image before the server starts
-and logs one `firefox-override:` line. *Start the browser server* applies it on Firefox lanes, and `playwright.config.ts`
-applies it to a managed server when a Firefox project can run (no `--project`, or one naming Firefox). The test client,
-the server and the other browsers stay those of Playwright 1.65.1. Delete both files and their two uses once the pinned
-image's own Firefox no longer crashes.
+and logs one `firefox-override:` line. *Start the browser server* applies it on Firefox lanes in both `ci.yml` and
+`release-checks.yml`, and `playwright.config.ts` applies it to a managed server when a Firefox project can run
+(no `--project`, or one naming Firefox). The test client, the server and the other browsers stay those of Playwright
+1.65.1. Delete both files and their three uses (`ci.yml`, `release-checks.yml`, and `playwright.config.ts`) once the
+pinned image's own Firefox no longer crashes.
 
 **When Firefox and WebKit run (`ENGINES_ON: daily` in `ci.yml`).** Chromium runs on every push that selects the
 browser tests. Firefox and WebKit run fresh:
 
-- on `dev`'s daily run; a failure opens the `engines` issue, or comments on it, with the short SHAs, count and compare
-  link of the commits since the last engines pass in `dev`'s history (never their subjects), a run that did not
-  complete says so in its own words, and a fresh pass closes it;
-- on every push to `main` and every `release/*` branch push;
+- on `dev`'s daily run; a failure opens the `engines` issue, or comments on it, with the run's pass/failure status and
+  run URL (without commit lists or compare links), and a fresh pass closes it;
+- on every push to `main` (and on fork pull requests targeting `main`); `ci.yml` keeps `release/*` branch pushes
+  Chromium-only;
 - in a manual run of CI with *engines* checked (with everything else), or *engines_only* (Firefox and WebKit alone), on
   any branch;
-- on every pull request targeting `main`: *Release checks* runs Firefox and WebKit directly on the pull request's head
-  in its own `engines` job, unconditionally fresh (zero artifact-marker reuse or pass borrowing).
+- on every pull request targeting `main`: *Release checks* (`release-checks.yml`) runs Firefox and WebKit directly on
+  the pull request's head in its own `engines` job, unconditionally fresh (zero artifact-marker reuse or pass borrowing).
 
 An engines-only run (named *CI: Firefox and WebKit only*) has a concurrency group of its own, so it never cancels a
 push's run or is cancelled by one. Its verdict covers the browser jobs and their setup. The accompanying push or full
@@ -1422,11 +1445,11 @@ result (daily)*. A branch push, a full manual run or a fork pull request publish
 rulesets require. The fork checks its proposed merge with the target branch. A same-repository pull request
 uses its branch's push result.
 
-On any other feature-branch push or `dev` push, Firefox and WebKit wait: *CI result* reports the lane as *NOT RUN AT
-THIS STAGE*, which fails nothing and is never read as a pass. This changes when an engine-specific defect (an event
-order, a focus rule, a load's failure wording) is first caught: on `dev`'s next daily run, on `release/*`, on the
-release pull request, or in a manual run. Setting `ENGINES_ON: every-push` (one line in `ci.yml`) runs them on every
-push again.
+On any other feature-branch push, `release/*` push, or `dev` push, Firefox and WebKit are planned as `skip` (and
+unselected jobs report as `skipped` in *CI result*), which fails nothing and is never read as a pass. This changes when
+an engine-specific defect (an event order, a focus rule, a load's failure wording) is first caught: on `dev`'s next daily
+run, on the release pull request (`release-checks.yml`), on `main`, or in a manual run. Setting `ENGINES_ON: every-push`
+(one line in `ci.yml`) runs them on every push again.
 
 `PW_SCREENSHOTS=all` turns the Firefox and WebKit projects around: they run the
 tagged tests only, compared with the Chromium baselines, to report how far the other engines render from them. Any
@@ -1518,7 +1541,7 @@ each shard runs [`tools/ci/playwright-summary.mjs`](../tools/ci/playwright-summa
 `playwright-results/results.json`. It does not decide pass or fail: Playwright's exit status does.
 
 - **The job summary** (the run's *Summary* page, one section per shard under its job name, such as
-  `Browser checks (Cross-browser verification, firefox 2/3)`) gives the counts, then each failed and each
+  `Browser checks (Cross-browser verification (firefox 2/3))`) gives the counts, then each failed and each
   flaky test as `[project] file:line › title` with the first lines of each failed attempt's error, the tested commit,
   the shard, the projects and the runtime versions (Node, Playwright, and PHP, Symfony and Turbo from the test host's
   container). The same text is the last step of the job log (*Playwright summary*), after the test host's logs.
@@ -1545,7 +1568,7 @@ each shard runs [`tools/ci/playwright-summary.mjs`](../tools/ci/playwright-summa
 
 The script's exit status says what it found: 0 a report it read (whatever its tests did), 2 no report, 3 an invalid
 report, 4 tests not reached. Run it on a local report with `node tools/ci/playwright-summary.mjs` after
-`CI=1 npx playwright test` (CI writes the JSON report); its cases: `node --test tools/tests/*.test.mjs`.
+`CI=1 npx playwright test` (CI writes the JSON report); its cases: `node --test 'tools/tests/*.test.mjs' 'tools/monthly/*.test.mjs'`.
 
 ### Fresh release verification
 
@@ -1583,7 +1606,8 @@ checks* whose outputs all say success (a failed setup, a lost summary) leaves it
 
 The checks share one workspace, so their order guards what they check. The *Workflows* checks run first, before any
 step runs repository code, and the release dry run comes before the release plan's own cases; then *Tool tests*' file
-checks (security policy, inventory, archive, names) before the tools' own cases; then *Contrast*. Each group
+checks (security policy, inventory, names, ontology via `node tools/ontology.mjs --check`, and archive) before the
+tools' own cases (`node --test 'tools/tests/*.test.mjs' 'tools/monthly/*.test.mjs'`); then *Contrast*. Each group
 starts with the same guard, `git status --porcelain --untracked-files=no` and `git diff --quiet HEAD`: a tracked file
 that differs from the commit on disk, rewritten by an earlier step's repository code, fails that check, so no check
 validates a restored file while Git keeps another blob for a release to run. The guards take well under a second each;

@@ -35,7 +35,7 @@ pushing, replying on GitHub, or resolving threads):
    recipe READMEs), regenerate the outputs in the same commit (`node tools/llms-txt.mjs`) and add or tighten a
    regression test covering the defect.
 7. Run the checks the change selects (`contributing-run-tests`), re-running committed-tree checks
-   (`node --test 'tools/tests/*.test.mjs'`, including `verification-docs.test.mjs`) **after** committing so
+   (`node --test 'tools/tests/*.test.mjs' 'tools/monthly/*.test.mjs'`, including `verification-docs.test.mjs`) **after** committing so
    `git archive` and tracked-file checks see the new commit.
 8. Validate every outbound text with its concrete input and destination surface before committing or posting, and keep
    all public text free of AI/model/provider attribution
