@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { readdirSync, statSync, unlinkSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -58,6 +60,22 @@ const browserServer =
  */
 if (!process.env.TEST_WORKER_INDEX) {
     syncRecipeSpecs();
+    process.env.UXOR_PW_RUN_ID ??= randomUUID();
+    // Prune stale per-run cache files left by earlier runs without interfering with concurrent sessions.
+    const prepareDir = join(root, 'tests', '.prepare');
+    try {
+        const cutoff = Date.now() - 15 * 60_000;
+        for (const name of readdirSync(prepareDir)) {
+            if (/^(?:hostile-props|examples)-[a-z0-9-]+\.json$/i.test(name)) {
+                const file = join(prepareDir, name);
+                if (statSync(file).mtimeMs < cutoff) {
+                    unlinkSync(file);
+                }
+            }
+        }
+    } catch {
+        // tests/.prepare may not exist yet or another process may have removed a stale file
+    }
     if (process.env.RELEASE_CHECKS && !process.env.SEED) {
         process.env.SEED = String(Math.floor(Math.random() * (2 ** 31 - 1)) + 1);
     }
