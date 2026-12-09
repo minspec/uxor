@@ -10,6 +10,9 @@
 // - No `app.flashes` inside templates or README examples extending `layouts/*` (base.html.twig drains flashes into toasts);
 // - No `data-turbo-temporary` in recipe templates (use `uxor-ephemeral`; see docs/NOTES.md);
 // - No `logout_path(` in recipe templates or README examples (leaks CSRF token in query string);
+// - No `uxor-ephemeral` or secret-like expressions inside ARIA live regions (`role="status"`, `role="alert"`, `aria-live`);
+// - No secret-like expressions or capability URLs in `<twig:CopyButton value="...">` (templates and READMEs);
+// - No dynamic `querySelector(this.*Value)` in recipe Stimulus controllers (require exact-single-match `querySelectorAll`);
 // - No shadowed outer component props referenced inside nested `<twig:Child>` blocks without passing them through.
 //
 //   node tools/recipe-contracts.mjs
@@ -482,6 +485,15 @@ export function checkRecipeContracts(kit) {
                 }
                 continue;
             }
+            if (appPath.endsWith('.js')) {
+                const js = stripJsComments(content);
+                for (const match of js.matchAll(/\bquerySelector\s*\(\s*(this\.[A-Za-z_]\w*Value)\b/g)) {
+                    problems.push(
+                        `${where}: calls querySelector(${match[1]}) on a dynamic Stimulus value (vulnerable to duplicate-selector DOM clobbering); use querySelectorAll(...) and fail closed unless matches.length === 1, or use a scoped Stimulus target`,
+                    );
+                }
+                continue;
+            }
             if (!appPath.endsWith('.twig')) {
                 continue;
             }
@@ -566,16 +578,37 @@ export function checkRecipeContracts(kit) {
                 }
             }
 
-            // CopyButton literal `value` stays in DOM/Turbo snapshots; secrets must use `target` inside an ephemeral container
+            // CopyButton literal `value` stays in DOM/Turbo snapshots; secrets and capability URLs must use `target` inside an ephemeral container
             for (const tag of tags) {
-                if ('CopyButton' !== tag.name) {
-                    continue;
+                checkCopyButtonValue(where, tag, problems);
+            }
+
+            // Ephemeral containers and plaintext secrets must never sit on or inside an ARIA live region
+            // (native HTML live regions as well as live-region components Alert, Toast, and Toast:Stream)
+            const liveRegions = [
+                ...extractLiveRegionElements(clean),
+                ...extractTwigComponentElements(clean)
+                    .filter((el) => LIVE_REGION_COMPONENTS.has(el.name))
+                    .map((el) => ({ openTag: `<twig:${el.name}${el.rawAttrs}>`, body: el.body, marker: `<twig:${el.name}>` })),
+            ];
+            for (const live of liveRegions) {
+                const liveHtml = `${live.openTag}\n${live.body}`;
+                for (const ctrlMatch of liveHtml.matchAll(/\bdata-controller\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) {
+                    const controllers = ctrlMatch[1] ?? ctrlMatch[2] ?? '';
+                    if (/\buxor-ephemeral\b/i.test(controllers)) {
+                        problems.push(
+                            `${where}: ARIA live region (${live.marker}) must not wrap data-controller="uxor-ephemeral" (assistive technology can announce one-time secrets automatically); use a labelled non-live region with a separate non-secret status node`,
+                        );
+                        break;
+                    }
                 }
-                const valAttr = parseTagAttrs(tag.rawAttrs).find((a) => 'value' === a.name);
-                if (valAttr && (valAttr.bound || (valAttr.value ?? '').includes('{{')) && /(?:token|secret|password|api_?key)/i.test(valAttr.value ?? '')) {
-                    problems.push(
-                        `${where}: <twig:CopyButton> passes secret-like expression ${JSON.stringify(valAttr.value)} to value (kept in DOM/Turbo snapshots); use target="#..." inside a uxor-ephemeral element instead`,
-                    );
+                for (const expr of extractTwigOutputExpressions(live.body)) {
+                    const secretId = findSecretIdentifier(expr);
+                    if (secretId) {
+                        problems.push(
+                            `${where}: ARIA live region (${live.marker}) outputs secret-like expression "${secretId}" (assistive technology can announce credentials automatically); move the secret outside the live region`,
+                        );
+                    }
                 }
             }
 
@@ -650,6 +683,7 @@ export function checkRecipeContracts(kit) {
                 const clean = stripTwigComments(fence.body);
                 for (const tag of extractTwigComponentTags(fence.body)) {
                     validateTagAttrs(where, tag, null, { isReadme: true });
+                    checkCopyButtonValue(where, tag, problems);
                 }
                 if (/\{%-?\s*extends\s+['"]layouts\//.test(clean) && /\bapp\.flashes\b/.test(clean)) {
                     problems.push(
@@ -666,6 +700,229 @@ export function checkRecipeContracts(kit) {
     }
 
     return problems;
+}
+
+/** Check `<twig:CopyButton value="...">` for secret expressions or capability-style URLs. */
+const LIVE_REGION_COMPONENTS = new Set(['Alert', 'Toast', 'Toast:Stream']);
+const SECRET_ID_RE = /(?:token|secret|password|api_?key)/i;
+const NON_SECRET_SUFFIX_RE = /(?:Title|Description|Label|Placeholder|Hint|Help|Count|Length|Name|Strength|Status|Message|Error|Errors|Heading|Text|Prompt|Action|Href|Url|Path|Prefix|Id|Ids)$/i;
+const CAPABILITY_LITERAL_RE = /\/(?:invite|invitations?|reset(?:-?password)?|verify(?:-?email)?|magic-?link|confirm-?email|oauth|callback|one-?time)(?:\/|\?|#|$)|[?&](?:token|sig|signature|secret|key|api_?key|auth|code|password|access_token)=|\b(?:ux_live_|sk_live_|sk_test_|ghp_|gho_)/i;
+
+function findSecretIdentifier(expr) {
+    const cleaned = stripQuotedStrings(expr);
+    for (const match of cleaned.matchAll(/\b[A-Za-z_]\w*\b/g)) {
+        const id = match[0];
+        if (SECRET_ID_RE.test(id) && !NON_SECRET_SUFFIX_RE.test(id)) {
+            return id;
+        }
+    }
+    return null;
+}
+
+function checkCopyButtonValue(where, tag, problems) {
+    if ('CopyButton' !== tag.name) {
+        return;
+    }
+    const valAttr = parseTagAttrs(tag.rawAttrs).find((a) => 'value' === a.name);
+    if (!valAttr) {
+        return;
+    }
+    const raw = valAttr.value ?? '';
+    if (valAttr.bound || raw.includes('{{')) {
+        if (SECRET_ID_RE.test(raw)) {
+            problems.push(
+                `${where}: <twig:CopyButton> passes secret-like expression ${JSON.stringify(raw)} to value (kept in DOM/Turbo snapshots); use target="#..." inside a uxor-ephemeral element instead`,
+            );
+        }
+        return;
+    }
+    if (CAPABILITY_LITERAL_RE.test(raw)) {
+        problems.push(
+            `${where}: <twig:CopyButton> passes capability-style URL or secret ${JSON.stringify(raw)} to literal value (use value for public URLs and non-secret text only; render secrets or capability URLs inside uxor-ephemeral and copy via target="#...")`,
+        );
+    }
+}
+
+/** Strip JS line (`//`) and block (`/* ... *\/`) comments while preserving strings in a single O(n) pass. */
+function stripJsComments(source) {
+    let out = '';
+    let i = 0;
+    while (i < source.length) {
+        const ch = source[i];
+        const next = source[i + 1];
+        if (ch === "'" || ch === '"' || ch === '`') {
+            const quote = ch;
+            out += ch;
+            i++;
+            while (i < source.length) {
+                const c = source[i];
+                out += c;
+                if (c === '\\') {
+                    i++;
+                    if (i < source.length) {
+                        out += source[i];
+                    }
+                    i++;
+                    continue;
+                }
+                i++;
+                if (c === quote) {
+                    break;
+                }
+            }
+            continue;
+        }
+        if (ch === '/' && next === '/') {
+            i += 2;
+            while (i < source.length && source[i] !== '\n') {
+                i++;
+            }
+            continue;
+        }
+        if (ch === '/' && next === '*') {
+            i += 2;
+            while (i < source.length && !(source[i] === '*' && source[i + 1] === '/')) {
+                i++;
+            }
+            i += 2;
+            out += ' ';
+            continue;
+        }
+        out += ch;
+        i++;
+    }
+    return out;
+}
+
+/** Extract Twig `{{ ... }}` output expressions in a single linear scan (ignoring strings inside expressions). */
+function extractTwigOutputExpressions(source) {
+    const out = [];
+    let i = 0;
+    while (i < source.length) {
+        const start = source.indexOf('{{', i);
+        if (-1 === start) {
+            break;
+        }
+        let j = start + 2;
+        let quote = null;
+        while (j < source.length) {
+            const ch = source[j];
+            if (quote) {
+                if ('\\' === ch) {
+                    j += 2;
+                    continue;
+                }
+                if (ch === quote) {
+                    quote = null;
+                }
+                j++;
+                continue;
+            }
+            if ('"' === ch || "'" === ch) {
+                quote = ch;
+                j++;
+                continue;
+            }
+            if (source.startsWith('}}', j)) {
+                out.push(source.slice(start + 2, j).replace(/^-|-$/g, '').trim());
+                i = j + 2;
+                break;
+            }
+            j++;
+        }
+        if (j >= source.length) {
+            break;
+        }
+    }
+    return out;
+}
+
+/** Find HTML elements carrying `role="status"`, `role="alert"`, or active `aria-live="polite"|"assertive"` along with their body. */
+function extractLiveRegionElements(source) {
+    const out = [];
+    const liveRe = /\b(?:role\s*=\s*(?:"(?:status|alert)"|'(?:status|alert)')|aria-live\s*=\s*(?:"(?:polite|assertive)"|'(?:polite|assertive)'))/i;
+    const tagRe = /<([a-z][a-z0-9-]*)(?=[\s/>])/gi;
+    let match;
+    while (null !== (match = tagRe.exec(source))) {
+        const tagName = match[1].toLowerCase();
+        const tagEnd = findHtmlTagEnd(source, match.index + match[0].length);
+        if (-1 === tagEnd) {
+            break;
+        }
+        const openTag = source.slice(match.index, tagEnd + 1);
+        const liveMatch = openTag.match(liveRe);
+        if (!liveMatch) {
+            tagRe.lastIndex = tagEnd + 1;
+            continue;
+        }
+        if (/\/\s*>$/.test(openTag)) {
+            out.push({ openTag, body: '', marker: liveMatch[0] });
+            tagRe.lastIndex = tagEnd + 1;
+            continue;
+        }
+        const closeStart = findMatchingHtmlClose(source, tagName, tagEnd + 1);
+        const body = -1 === closeStart ? source.slice(tagEnd + 1) : source.slice(tagEnd + 1, closeStart);
+        out.push({ openTag, body, marker: liveMatch[0] });
+        tagRe.lastIndex = tagEnd + 1;
+    }
+    return out;
+}
+
+function findHtmlTagEnd(source, startIndex) {
+    let i = startIndex;
+    let quote = null;
+    while (i < source.length) {
+        if (!quote && source.startsWith('{{', i)) {
+            const close = source.indexOf('}}', i + 2);
+            i = -1 === close ? source.length : close + 2;
+            continue;
+        }
+        if (!quote && source.startsWith('{%', i)) {
+            const close = source.indexOf('%}', i + 2);
+            i = -1 === close ? source.length : close + 2;
+            continue;
+        }
+        const ch = source[i];
+        if (quote) {
+            if ('\\' === ch) {
+                i += 2;
+                continue;
+            }
+            if (ch === quote) {
+                quote = null;
+            }
+        } else if ('"' === ch || "'" === ch) {
+            quote = ch;
+        } else if ('>' === ch) {
+            return i;
+        }
+        i++;
+    }
+    return -1;
+}
+
+function findMatchingHtmlClose(source, tagName, fromIndex) {
+    const tokenRe = new RegExp(`<(\\/?)${tagName}(?=[\\s/>])`, 'gi');
+    tokenRe.lastIndex = fromIndex;
+    let depth = 1;
+    let m;
+    while (null !== (m = tokenRe.exec(source))) {
+        const end = findHtmlTagEnd(source, m.index + m[0].length);
+        if (-1 === end) {
+            return -1;
+        }
+        const raw = source.slice(m.index, end + 1);
+        if ('/' === m[1]) {
+            depth--;
+            if (0 === depth) {
+                return m.index;
+            }
+        } else if (!/\/\s*>$/.test(raw)) {
+            depth++;
+        }
+        tokenRe.lastIndex = end + 1;
+    }
+    return -1;
 }
 
 /**

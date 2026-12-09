@@ -270,7 +270,8 @@ test('blocks ephemeral or secret expressions inside ARIA live regions while allo
 </div>
 <section aria-live="polite">
     <div><code id="s">{{ webhookSecret }}</code></div>
-</section>`,
+</section>
+<twig:Alert variant="success">{{ apiKey }}</twig:Alert>`,
             },
             readme: null,
         },
@@ -278,6 +279,7 @@ test('blocks ephemeral or secret expressions inside ARIA live regions while allo
     const problems = checkRecipeContracts(failingKit);
     assert.ok(problems.some((p) => p.includes('uxor-ephemeral') && p.includes('live region')));
     assert.ok(problems.some((p) => p.includes('webhookSecret') && p.includes('live region')));
+    assert.ok(problems.some((p) => p.includes('apiKey') && p.includes('<twig:Alert>')));
 
     const passingKit = {
         attributes: baseAttributes,
