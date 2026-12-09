@@ -30,6 +30,14 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
   (`<twig:ConfirmDialog>` with optional `Turbo.config.forms.confirm` bridge), `copy-button` (`<twig:CopyButton>`),
   `password-input` (`<twig:PasswordInput>` with show/hide toggle, live strength meter, and `turbo:before-cache`
   re-masking), `segmented-control` (`<twig:SegmentedControl>`), and `stepper` (`<twig:Stepper>`).
+- `dialog`: new shared code recipe (`dialog/assets/lib/uxor-dialog.js`) exporting `DialogController` and Web Animations
+  API `<dialog>` entrance/exit helpers shared by `modal`, `drawer`, `command-palette`, and `confirm-dialog`.
+- `turbo`: added `uxor-ephemeral` (`uxor_ephemeral_controller.js`) for promoted-frame- and bfcache-safe one-time
+  elements, `uxor-change-cue` (`uxor_change_cue_controller.js`) for opt-in single-record revision emphasis, and
+  `uxor-pending.js` for scoped delayed pending status cues and polite live-region announcements; tightened
+  `isPermanent()` to require a non-empty `id` (`[id][data-turbo-permanent]`).
+- `theme`: added `--uxor-motion-duration-subtle` (`60ms`), `--uxor-loading-delay` (`200ms`), `--uxor-change-cue-hold`
+  (`400ms`), and `.uxor-pending-status` rules in `theme/assets/styles/uxor.css`.
 
 ### Changed
 
@@ -43,6 +51,24 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 ### Fixed
 
 - `editor`: stopped `.ProseMirror-gapcursor::after` blink animation under `prefers-reduced-motion: reduce`.
+- `modal` (via shared `DialogController` / `openDialogWithTransition`): closed demoted `<dialog>` elements synchronously
+  before reopening them in modal mode so Live morph demotions recover cleanly.
+- `DangerZone`: aliased `confirmLabel` before entering `<twig:ConfirmDialog>` so `ConfirmDialog`'s own `confirmLabel`
+  prop does not shadow the outer label inside its `confirm` block.
+
+### Security
+
+- `attributes`: added `'same_origin'` mode to `|uxor_safe_url` (allowing relative same-origin paths only and rejecting
+  schemes, scheme-relative `//…` references, and backslash paths) and enforced `|uxor_safe_url('same_origin', null)`
+  across all CSRF-bearing POST block recipes, omitting both `<form>` and hidden CSRF token when the action is absent or
+  rejected.
+- Added native browser bfcache (`pagehide` and persisted `pageshow`) and `isCachedCopy()` / full-Drive
+  `turbo:before-cache` cleanup in `uxor-ephemeral` and `password-input` (`uxor-password-input`) so one-time secrets and
+  revealed passwords do not return on Turbo or full-document Back/Forward navigation.
+- Enforced the `CopyButton` non-secret `value` rule (secrets must use `target="#..."` inside a `uxor-ephemeral`
+  container rather than a literal `value` retained in DOM/Turbo snapshots) and added `tools/recipe-contracts.mjs` to
+  statically verify manifest dependencies, component prop/CVA enums, same-origin POST actions, `logout_path()` /
+  `logout_url()` avoidance, `uxor-ephemeral` usage, `app.flashes` under `layouts/*`, and outer-prop shadowing.
 
 ## [0.3.8]
 

@@ -24,11 +24,11 @@ Installed with the recipes that use it; install it yourself only for code of you
 
 | Recipe | |
 |---|---|
-| [`attributes`](../attributes/README.md) | Shared Twig filters (`uxor_safe_attributes`, `uxor_safe_url`) enforcing UXor's HTML attribute and URL policy across all Twig component recipes. Copies PHP classes into `src/UXor/`. |
-| [`dialog`](../dialog/README.md) | Shared native `<dialog>` entrance and exit transitions for UXor's modal and drawer controllers, one JavaScript module using the Web Animations API and respecting `prefers-reduced-motion`. |
+| [`attributes`](../attributes/README.md) | Shared Twig filters (`uxor_safe_attributes`, `uxor_safe_url`, including `same_origin` POST form action validation) enforcing UXor's HTML attribute and URL policy across all Twig component recipes. Copies PHP classes into `src/UXor/`. |
+| [`dialog`](../dialog/README.md) | Shared `DialogController` base class and native `<dialog>` entrance and exit transitions for `modal`, `drawer`, `command-palette`, and `confirm-dialog`, one JavaScript module using the Web Animations API and respecting `prefers-reduced-motion`. |
 | [`floating`](../floating/README.md) | The positioning shared by `dropdown`, `popover` (so `date-picker`) and `tooltip`, one JavaScript module: a floating element placed next to the element it belongs to, flipped to the other side when it does not fit, kept in the viewport and following it on scroll and resize. |
 | [`navigation`](../navigation/README.md) | What the navigation recipes (`nav-menu`, `sidebar`, `side-nav`, `section-nav`, `mobile-nav`) share, one JavaScript module: the current page's link marked `aria-current="page"`, whether a click on a link navigates this tab, a navigation opened over the page closed once the screen grows. |
-| [`turbo`](../turbo/README.md) | What the recipes ask about Turbo's copies of a page, one JavaScript module: whether a `turbo:before-cache` leaves the page on screen (a frame visit promoted to history) or an element is moved into the next page (`data-turbo-permanent`), and whether a controller connects in a cached copy. |
+| [`turbo`](../turbo/README.md) ✦ | Two JavaScript modules (`uxor-turbo.js`, `uxor-pending.js`) and two Stimulus controllers (`uxor-change-cue`, `uxor-ephemeral`) for Turbo cache and promoted-frame detection, scoped pending cues, single-record change emphasis, and ephemeral secret cleanup across Turbo snapshots and native bfcache. |
 
 ## Basic components
 
@@ -69,7 +69,7 @@ Installed with the recipes that use it; install it yourself only for code of you
 | [`confirm-dialog`](../confirm-dialog/README.md) ✦ | A native `<dialog>` confirmation prompt with brand and danger variants and optional `Turbo.config.forms.confirm` integration. |
 | [`copy-button`](../copy-button/README.md) ✦ | A one-click clipboard button with check feedback, screen-reader live announcement, and Turbo cache cleanup. |
 | [`data-table`](../data-table/README.md) ✦ | A server-driven table: search, filters, sortable columns, page size and pages in a Turbo Frame, with Back and Forward through each state. Copies PHP classes into `src/UXor/`. |
-| [`data-table-live`](../data-table-live/README.md) | `data-table` as a Live Component: search while typing, filters, sorting, pages and row selection for bulk actions, its state in the URL. Copies PHP classes into `src/UXor/`. |
+| [`data-table-live`](../data-table-live/README.md) ✦ | `data-table` as a Live Component: search while typing, filters, sorting, pages and row selection for bulk actions, its state in the URL. Copies PHP classes into `src/UXor/`. |
 | [`date-picker`](../date-picker/README.md) ✦ | A date or a range picked in a calendar that opens from a button or a typed field; a `DateType` opts in through the form theme. |
 | [`drawer`](../drawer/README.md) ✦ | A panel sliding over one side of the page, for navigation, filters or details, as a native `<dialog>`. |
 | [`empty-state`](../empty-state/README.md) | What a list or page shows when it has nothing yet, with a way forward. |
@@ -96,7 +96,7 @@ Installed with the recipes that use it; install it yourself only for code of you
 | [`form-theme`](../form-theme/README.md) | A Symfony form theme that renders every row through `FormField` and every control through the kit's `Input`, `Select`, `Textarea`, `Checkbox`, `Radio`, `Label` and `Button` components. |
 | [`form-field`](../form-field/README.md) | A labelled form control with its help text and error message, wired by id (used by the form theme). |
 | [`password-input`](../password-input/README.md) ✦ | A password field with an accessible show/hide toggle, optional live strength meter, and automatic re-masking before Turbo caches the page. |
-| [`autocomplete`](../autocomplete/README.md) | Searchable selects with Symfony UX Autocomplete (Tom Select), styled with the theme: one choice, several, values typed by the user, options searched on the server. Works through the form theme (`'autocomplete' => true`) and as an `Autocomplete` component outside forms. |
+| [`autocomplete`](../autocomplete/README.md) ✦ | Searchable selects with Symfony UX Autocomplete (Tom Select), styled with the theme: one choice, several, values typed by the user, options searched on the server. Works through the form theme (`'autocomplete' => true`) and as an `Autocomplete` component outside forms. |
 | [`dropzone`](../dropzone/README.md) ✦ | File uploads with Symfony UX Dropzone, styled with the theme: drag and drop or browse, a preview of the picked image, several files that add up across picks, keyboard focus kept after a pick or a removal; a `DropzoneType` renders as one through the form theme. |
 | [`editor`](../editor/README.md) ✦ | A rich text editor (Tiptap) that stores restricted HTML: paragraphs, bold, italic, strike, code, headings, lists, quotes, links; a keyboard-friendly toolbar, a link dialog, a counter. `EditorType` sanitizes every submit (symfony/html-sanitizer), and `uxor_editor_html` prints stored HTML. |
 | [`markdown-editor`](../markdown-editor/README.md) ✦ | A Markdown field: a native textarea with a small toolbar, and a Preview tab rendered on the server (a Live Component) exactly as the stored Markdown will print; raw HTML, images and unsafe links never reach the page. `MarkdownType` limits the source, and `uxor_markdown_html` prints it. |
@@ -111,7 +111,7 @@ Installed with the recipes that use it; install it yourself only for code of you
 
 | Recipe | |
 |---|---|
-| [`layouts`](../layouts/README.md) | Page layouts to extend: an app shell with sidebar, navbar with its menu, and mobile nav, a centered column for login, signup and password reset, settings, errors and a blank page. |
+| [`layouts`](../layouts/README.md) ✦ | Page layouts to extend: an app shell with sidebar, navbar with its menu, and mobile nav, a centered column for login, signup and password reset, settings, errors and a blank page. |
 
 ## Blocks
 
@@ -161,7 +161,7 @@ from scratch. Each block is a Twig component with its own name: `dashboard-home`
 | Screen | Install block(s) | Twig component(s) | Layout |
 |---|---|---|---|
 | App dashboard | `dashboard-home`, `onboarding-checklist` | `<twig:DashboardHome>`, `<twig:OnboardingChecklist>` | `layouts/app.html.twig` |
-| App navbar account & alerts | `user-menu`, `notification-center`, `command-palette` | `<twig:UserMenu>`, `<twig:NotificationCenter>`, `<twig:CommandPalette>` | `layouts/app.html.twig` (`navbar_actions`) |
+| App navbar search, account & alerts | `command-palette`, `user-menu`, `notification-center` | `<twig:CommandPalette>`, `<twig:UserMenu>`, `<twig:NotificationCenter>` | `layouts/app.html.twig` (`navbar_search` for `command-palette`; `navbar_actions` for `user-menu` and `notification-center`) |
 | Collection / CRUD list | `resource-index` (+ `data-table` or `data-table-live`) | `<twig:ResourceIndex>` | `layouts/app.html.twig` |
 | Resource show / detail | `resource-detail` | `<twig:ResourceDetail>` | `layouts/app.html.twig` |
 | Resource create / edit | `form-page`, `danger-zone` | `<twig:FormPage>`, `<twig:DangerZone>` | `layouts/app.html.twig` |

@@ -40,13 +40,21 @@ code-owner approval. The ruleset is therefore part of this control and must rema
 
 `node tools/security-policy.mjs` runs in the always-on Tool tests checks (the *Quick checks* job). It fails when:
 
-- an external GitHub Action is not pinned to a full commit, a workflow uses `pull_request_target`, top-level workflow
-  permissions are not read-only, or a remote response is piped into a shell;
+- an external GitHub Action is not pinned to a full commit SHA (or `docker://` digest), a workflow uses
+  `pull_request_target` or `permissions: write-all`, top-level workflow permissions do not stay read-only
+  (`contents: read` with no writes), or a remote response is piped into a shell;
+- an `actions/checkout` step omits `persist-credentials: false`, a job requests a write permission outside the
+  reviewed `jobWrites` allowlist, a workflow uses `secrets: inherit` or reads a secret outside the single allowed
+  image-refresh GitHub App private-key input, an untrusted GitHub expression (`${{ github.event.* }}`,
+  `${{ github.head_ref }}`, `${{ inputs.* }}`, or whole/computed `github` context) is expanded directly inside a
+  `run:` script instead of passed through `env:`, or `.github/workflows/release-checks.yml` tries to skip release
+  verification via prior-run reuse (`steps.reuse`) or `run=false`;
 - a new Twig raw-output, browser HTML-insertion, dynamic JavaScript execution, PHP process-execution or PHP
   deserialization sink appears without a narrow entry and rationale in `tools/security-sinks.json`;
-- dependencies, test-host build output or Playwright results are tracked;
+- dependencies, test-host build output, website vendor/cache or Playwright results are tracked;
 - `SECURITY.md` does not support the latest released minor series;
-- the owner rules or the prompt-injection, credential and policy-check instructions are removed.
+- the owner rules in `.github/CODEOWNERS` or `AGENTS.md`'s required prompt-injection, credential, policy-check,
+  fresh release-verification, and ontology-carrier instructions are removed.
 
 The sink manifest is a review queue, not a sanitizer. An allowance says why a use is expected and makes additions or
 movement fail closed; the reviewer still has to follow the data to its source and verify the stated encoding or
@@ -55,9 +63,13 @@ sanitization boundary. Both the check and its manifest are code-owner paths.
 **Protected paths.** Some paths stay with the maintainer whatever component owners are added: a change to one needs the
 maintainer's review, which the ruleset for `main` requires on its pull requests. Pull requests into `dev` are not
 required to have that review, and no active ruleset covers release branches, so there the maintainer's own merging is
-what holds. Besides `.github/`, `AGENTS.md`, `SECURITY.md` and the policy's own files, they include the CI change-selection and
-lane-planning scripts (`tools/ci-changes.sh`, `tools/ci/plan-lanes.mjs`) and the contributing agent setup: the
-contributing skills in `.agents/` and their client mirror in `.claude/`. The list lives
+what holds. Besides `.github/`, `AGENTS.md`, `SECURITY.md` and the policy's own files (`tools/security-policy.mjs`,
+`tools/security-sinks.json`, `tools/tests/security-policy.test.mjs`), they include the CI change-selection and
+lane-planning scripts (`tools/ci-changes.sh`, `tools/ci/plan-lanes.mjs`), the companion package policy and metadata
+(`tools/check-companions.mjs`, `tools/companions.json`), the project ontology (`tools/ontology.json`,
+`tools/ontology.mjs`, `tools/lib/ontology.mjs`), the kit release archive verifier (`tools/check-kit-archive.mjs`,
+`tools/tests/check-kit-archive.test.mjs`), and the contributing agent setup: the contributing skills in `.agents/`
+and their client mirror in `.claude/`. The list lives
 in two places that change together, the final block of `.github/CODEOWNERS` and `requiredOwners` in
 `tools/security-policy.mjs`: the policy check fails unless `.github/CODEOWNERS` ends with exactly the paths
 `requiredOwners` lists, each owned by the maintainers. While the maintainer owns every path (the `*` rule
