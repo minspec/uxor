@@ -1,6 +1,6 @@
 # Toggle
 
-Use the toggle component to switch between a binary state of true or false using a single click available in multiple sizes, variants, and colors
+A binary switch control built on a native checkbox input, with an optional label and a sliding knob that respects reduced motion.
 
 ```twig {"preview":true}
 <twig:Toggle id="checked" value="" checked>

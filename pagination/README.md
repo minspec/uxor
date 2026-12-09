@@ -1,6 +1,6 @@
 # Pagination
 
-Use the Tailwind CSS pagination element to indicate a series of content across various pages based on multiple styles and sizes
+Page navigation for splitting a list or dataset across pages, with numbered links, an active page state (`aria-current="page"`), and text or icon previous/next controls.
 
 ```twig {"preview":true}
 <twig:Pagination>

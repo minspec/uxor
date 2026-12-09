@@ -50,6 +50,14 @@ Pass `href` on completed steps to navigate server-rendered steps with Turbo Driv
 </twig:Stepper>
 ```
 
+### Actions and events
+
+For interactive client-side steppers, `uxor-stepper` exposes three Stimulus actions and dispatches a custom event whenever the active step changes:
+
+- `uxor-stepper#goTo`: jumps to the 1-based step given in `data-uxor-stepper-step-param` (blocked for upcoming steps when `:linear="true"`). Interactive `Stepper:Step` buttons wire this automatically.
+- `uxor-stepper#next` / `uxor-stepper#previous`: advance or move back one step within the available range.
+- `uxor-stepper:change`: dispatched on the `Stepper` root element after moving to a new step, with `detail: { step }` set to the new 1-based step number. Listen with a Stimulus action such as `data-action="uxor-stepper:change->wizard#syncStep"`.
+
 ## Examples
 
 ### Vertical with error state

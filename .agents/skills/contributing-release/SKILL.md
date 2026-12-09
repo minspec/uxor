@@ -30,10 +30,13 @@ authorized task. This skill gives the order; each step's facts are in the sectio
    - `node tools/ontology.mjs --check`
    - `node tools/llms-txt.mjs --check`
    - `node tools/security-policy.mjs`
+   - `node tools/test-inventory.mjs`
    - `node tools/name-check.mjs`
+   - `node tools/recipe-contracts.mjs`
    - `node tools/check-kit-archive.mjs`
+   - `node --test 'tools/tests/*.test.mjs' 'tools/monthly/*.test.mjs'`
    - `node tools/check-companions.mjs --live`
-   - `node tools/check-github-mentions.mjs --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits --commit HEAD`
+   - `node tools/check-github-mentions.mjs --redact --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits --commit HEAD`
    - `tools/release-plan.sh --dry-run --expect X.Y.Z`
 6. **Update the Draft pull request description** with:
    - Summary of changes included in `X.Y.Z`,

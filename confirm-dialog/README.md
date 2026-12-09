@@ -48,6 +48,15 @@ An accessible native `<dialog>` confirmation prompt with smooth transitions and 
 
 Mount one `<twig:ConfirmDialog id="app-confirm" :turbo="true" />` in your base layout. Any Symfony form carrying `data-turbo-confirm="Archive these items?"` opens the styled dialog instead of the browser's native alert box, focusing the Cancel button first and restoring the configured `description` when reopened manually.
 
+### Events
+
+When using the default confirm button or invoking `uxor-confirm-dialog#confirm` / `uxor-confirm-dialog#cancel`, the `uxor-confirm-dialog` controller dispatches Stimulus custom events on its root element before closing:
+
+- `uxor-confirm-dialog:confirm`: dispatched once when the active prompt is confirmed.
+- `uxor-confirm-dialog:cancel`: dispatched once when the active prompt is cancelled via the cancel button, `Escape`, or clicking outside the dialog.
+
+Listen to them with a Stimulus action (for example `data-action="uxor-confirm-dialog:confirm->item#delete"`).
+
 ## Examples
 
 ### Brand confirmation

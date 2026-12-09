@@ -99,11 +99,11 @@ Every recipe, as [`docs/RECIPES.md`](docs/RECIPES.md) lists it:
 
 | Install | What it is |
 |---|---|
-| [`attributes`](attributes/README.md) | Shared Twig filters (`uxor_safe_attributes`, `uxor_safe_url`) enforcing UXor's HTML attribute and URL policy across all Twig component recipes. Copies PHP classes into `src/UXor/`. |
-| [`dialog`](dialog/README.md) | Shared native `<dialog>` entrance and exit transitions for UXor's modal and drawer controllers, one JavaScript module using the Web Animations API and respecting `prefers-reduced-motion`. |
+| [`attributes`](attributes/README.md) | Shared Twig filters (`uxor_safe_attributes`, `uxor_safe_url`, including `same_origin` POST form action validation) enforcing UXor's HTML attribute and URL policy across all Twig component recipes. Copies PHP classes into `src/UXor/`. |
+| [`dialog`](dialog/README.md) | Shared `DialogController` base class and native `<dialog>` entrance and exit transitions for `modal`, `drawer`, `command-palette`, and `confirm-dialog`, one JavaScript module using the Web Animations API and respecting `prefers-reduced-motion`. |
 | [`floating`](floating/README.md) | The positioning shared by `dropdown`, `popover` (so `date-picker`) and `tooltip`, one JavaScript module: a floating element placed next to the element it belongs to, flipped to the other side when it does not fit, kept in the viewport and following it on scroll and resize. |
 | [`navigation`](navigation/README.md) | What the navigation recipes (`nav-menu`, `sidebar`, `side-nav`, `section-nav`, `mobile-nav`) share, one JavaScript module: the current page's link marked `aria-current="page"`, whether a click on a link navigates this tab, a navigation opened over the page closed once the screen grows. |
-| [`turbo`](turbo/README.md) | What the recipes ask about Turbo's copies of a page, one JavaScript module: whether a `turbo:before-cache` leaves the page on screen (a frame visit promoted to history) or an element is moved into the next page (`data-turbo-permanent`), and whether a controller connects in a cached copy. |
+| [`turbo`](turbo/README.md) | Two JavaScript modules (`uxor-turbo.js`, `uxor-pending.js`) and two Stimulus controllers (`uxor-change-cue`, `uxor-ephemeral`) for Turbo cache and promoted-frame detection, scoped pending cues, single-record change emphasis, and ephemeral secret cleanup across Turbo snapshots and native bfcache. |
 
 **Basic components**
 
@@ -226,12 +226,23 @@ Where two recipes are close:
   URL (settings): [`section-nav`](section-nav/README.md). Panels switched in place on one page:
   [`tabs`](tabs/README.md). Menus in the top bar: [`nav-menu`](nav-menu/README.md), in the `Navbar`'s `nav` block
   (`layouts`: `navbar_nav`).
+- **Dialogs and overlays.** General dialog content or forms over the page: [`modal`](modal/README.md). Destructive or
+  explicit yes/no confirmation (and optional `Turbo.config.forms.confirm` integration):
+  [`confirm-dialog`](confirm-dialog/README.md). `Cmd+K` / `Ctrl+K` quick search and actions:
+  [`command-palette`](command-palette/README.md). Side-sliding panel for navigation, filters or details:
+  [`drawer`](drawer/README.md).
+- **Switching views, disclosures and steps.** Switching panels on one page: [`tabs`](tabs/README.md). Compact
+  exclusive option switcher (optionally bound to a hidden input): [`segmented-control`](segmented-control/README.md).
+  Vertically stacked expandable sections: [`accordion`](accordion/README.md). Ordered multi-step progress or wizard
+  panels: [`stepper`](stepper/README.md).
 - **Lists of records.** [`data-table`](data-table/README.md) in a Turbo Frame; [`data-table-live`](data-table-live/README.md)
   as a Live Component for row selection, bulk actions or search while typing.
 - **Next to a button.** A menu of actions: [`dropdown`](dropdown/README.md). Free content (text, links, a small
   form): [`popover`](popover/README.md). A hint on hover or focus: [`tooltip`](tooltip/README.md).
-- **Text fields.** Rich text stored as HTML: [`editor`](editor/README.md). Markdown with a preview, for technical
-  users: [`markdown-editor`](markdown-editor/README.md).
+- **Text and password fields.** Standard single-line fields: [`input`](input/README.md). Password fields needing a
+  show/hide toggle, live strength meter, and automatic Turbo/bfcache re-masking:
+  [`password-input`](password-input/README.md). Rich text stored as HTML: [`editor`](editor/README.md). Markdown with
+  a preview, for technical users: [`markdown-editor`](markdown-editor/README.md).
 
 ## Working well
 
@@ -248,10 +259,36 @@ Where two recipes are close:
   `'widget' => 'single_text', 'block_prefix' => 'uxor_date_picker'` on a `DateType`.
 - **No colors in chart data**: the theme's chart roles apply; for a color of your own, write a role as
   `'var(--color-…)'`.
-- **Stable ids in re-rendered markup**: inside a Live Component or a Turbo Frame, give `Tooltip`, `Popover`,
-  `DatePicker` and `Chart` an explicit `id`.
+- **Stable ids in re-rendered markup**: inside a Live Component or a Turbo Frame, give components and blocks that
+  generate random default IDs an explicit `id` (`Tooltip`, `Popover`, `DatePicker`, `Chart`, `Dropzone`,
+  `CommandPalette`, `ConfirmDialog`, `PasswordInput`, `DangerZone`, `NotificationCenter`, `UserMenu`) or `idPrefix`
+  (`Accordion`, `FaqSection`, `ApiTokens`, `SettingsNotifications`, `TeamMembers`, `VerifyEmail`).
 - **Toasts go through Turbo Streams**: render `<twig:Toast:Stream>` in the page or in a Stream response, never
-  inside the permanent toast region.
+  inside the permanent toast region. `layouts/base.html.twig` drains `app.flashes` into toasts before the page body
+  renders, so never read `app.flashes` in templates extending `layouts/*` or store secrets or one-time tokens in
+  flashes.
+- **Use `uxor-ephemeral` instead of `data-turbo-temporary`**: Turbo 8 removes `[data-turbo-temporary]` from the live
+  page on promoted frame visits while caching the earlier snapshot intact, and browsers can restore `no-store` pages
+  from native bfcache. Mark one-time content with `data-controller="uxor-ephemeral"` (from [`turbo`](turbo/README.md)),
+  which handles full Drive cache snapshots, promoted frames, and `pagehide` / persisted `pageshow` bfcache cleanup.
+- **Same-origin POST actions and POST sign-out**: pass relative same-origin routes (`path('...')`) to CSRF-bearing
+  blocks (`|uxor_safe_url('same_origin', null)` rejects external, scheme-relative, and backslash URLs and omits both
+  `<form>` and token). Never use `logout_path()` or `logout_url()` (they leak the CSRF token in the query string);
+  always submit sign-out with a CSRF-protected POST form to `path('app_logout')`.
+- **Keep secrets out of `CopyButton` `value`**: `CopyButton`'s `value` prop is rendered into a `data-*` attribute and
+  kept in DOM and Turbo snapshots, so use it only for non-secret text. For credentials or one-time secrets, render the
+  secret inside `data-controller="uxor-ephemeral"` on a `<meta name="turbo-cache-control" content="no-cache">` /
+  `Cache-Control: no-store` response and point `CopyButton` at it with `target="#..."`.
+- **Watch outer-prop shadowing in nested `<twig:Child>` blocks**: Symfony TwigComponent binds a child component's own
+  `{% props %}` inside its block scope, silently shadowing an outer prop of the same name unless you pass `:prop`
+  through or alias it (`{% set _prop = prop %}`) before opening the child tag.
+- **Tune motion and pending feedback through theme tokens**: customize timing in your own stylesheet with
+  `--uxor-motion-duration-subtle`, `--uxor-motion-duration-fast`, `--uxor-motion-duration-normal`,
+  `--uxor-motion-ease-out`, `--uxor-loading-delay`, and `--uxor-change-cue-hold`, and use
+  `data-controller="uxor-change-cue"` (with stable `key` and `revision`) to highlight meaningful record updates.
+- **Inspect machine-readable metadata in `recipes.json`**: the published `recipes.json` catalog exposes each recipe's
+  parsed `twigComponents` (props and blocks), copied `files`, Stimulus `controllers`, `capabilities`,
+  `transitiveDependencies`, and `usedInBlocks`.
 - **Back shows a GET form as the URL says, a POST form as the user left it**: the layouts' `<body>` carries
   `data-controller="uxor-form-reset"`; keep it in a layout of your own. Use GET for filters and searches, POST for edits.
 - **One owner per region**: a Live Component or a Turbo Frame or Stream, not both.

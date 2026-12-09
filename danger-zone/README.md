@@ -26,7 +26,7 @@ A destructive-action card pairing a danger-bordered warning, a native `<dialog>`
 
 ## Usage
 
-Supply a server-generated `action` route and a CSRF `token`. Clicking the danger button opens `ConfirmDialog`; confirming submits the native POST form.
+Supply a server-generated `action` route and a CSRF `token` (submitted in the `tokenName` hidden field, which defaults to `'_token'`). Clicking the danger button opens `ConfirmDialog`; its submit button uses `confirmLabel` and submits the native POST form. Setting `method` (such as `DELETE`) emits a hidden `_method` input, which requires Symfony's `framework.http_method_override: true` setting. Use the optional `content` block to add extra destructive-action rows or notes below the primary action.
 
 ```twig
 <twig:DangerZone

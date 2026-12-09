@@ -56,8 +56,8 @@ In light mode, surface and border aliases (`neutral-primary-soft`, `default-medi
 Native form controls live in `@layer base` with element-level specificity (`input:where(...)`, matching Tailwind Preflight) and no `!important`, so base controls work on plain HTML inputs while component classes and consumer rules override them cleanly. Customize the native icons or motion tokens on `:root` in `assets/styles/theme.css`:
 
 - `--uxor-select-chevron`, `--uxor-checkbox-check`, `--uxor-checkbox-indeterminate`: SVG `url(...)` values used by native selects and checkboxes. Checkboxes render their mark as a CSS mask colored by `--color-fg-on-brand`.
-- `--uxor-motion-duration-normal` (`150ms`): drawer and modal backdrop transitions, alert/toast dismissals, sidebar collapse, chart animations, optional page entrances and change-cue fade-out.
-- `--uxor-motion-duration-fast` (`100ms`): tab panels and short feedback.
+- `--uxor-motion-duration-normal` (`150ms`): `Modal`, `Drawer`, `CommandPalette`, and `ConfirmDialog` panels and backdrops, alert dismissals, toast entrances and exits, `Accordion`/`SideNav`/`NavMenu`/`Sidebar` chevrons, sidebar collapse, `Progress` bar width, chart animations, optional page entrances, and change-cue fade-out.
+- `--uxor-motion-duration-fast` (`100ms`): `.uxor-transition-*` helpers (colors, buttons, popovers/dropdowns, tooltips), `Tabs`/`Accordion`/`Stepper`/`SideNav`/`NavMenu` panel fades, `Toggle`, `Table` rows, `.uxor-pending-status` reveals, and short feedback.
 - `--uxor-motion-duration-subtle` (`60ms`): fast server-swapped panel entrances such as Markdown Editor Write/Preview.
 - `--uxor-motion-ease-out` (`ease-out`): CSS entrances.
 - `--uxor-loading-delay` (`200ms`): delay before `.uxor-pending-status` reveals a local pending label (used by `DataTable`, `DataTableLive` and `MarkdownEditor`).
