@@ -54,9 +54,11 @@ It exports:
   (`data-turbo-action="advance"`, a data table's pages). Turbo then keeps the page on screen and caches the copy it
   took when the frame visit started, so a reset now only changes what the user sees: skip it, and reset what Back
   must not show when the copy connects. False without Turbo.
-- `isPermanent(element)`: whether the element is inside a `data-turbo-permanent` element, or is one. Turbo moves it
-  into the next page as it is, so the copy shown on Back does not hold it. It reads through
-  `Element.prototype.closest`, so a form with a field named `closest` works too.
+- `isPermanent(element)`: whether the element is inside an identified `[id][data-turbo-permanent]` element, or is one.
+  Turbo moves a matching permanent element into the next page as it is; controllers handling secrets should still clean
+  up on full Drive `turbo:before-cache` and treat `isCachedCopy()` as authoritative, because a permanent `id` absent
+  from the destination page is cached and restored as a clone. It reads through `Element.prototype.closest`, so a form
+  with a field named `closest` works too.
 - `isKeptOnCache(element)`: either of the two, the usual reason for a controller to skip its reset on
   `turbo:before-cache`.
 - `isCachedCopy(controller, mark)`: whether the controller's element is part of a copy of the page Turbo cached: on
@@ -106,3 +108,23 @@ keeping its text and semantic color readable from the first frame. For a Turbo S
 badge, also pass `data-uxor-change-cue-highlight-value="true"` alongside `key` and `revision` so the newly inserted
 element shows the cue once and ignores duplicate stream deliveries. Without both `key` and `revision`, `highlight`
 stays quiet.
+
+### Ephemeral one-time elements (`uxor-ephemeral`)
+
+The recipe also ships `assets/controllers/uxor_ephemeral_controller.js` as a promoted-frame-safe replacement for
+`data-turbo-temporary` (which Turbo 8 removes from the live page during a promoted frame visit while caching the
+earlier clone intact):
+
+```twig
+<div data-controller="uxor-ephemeral" role="status">
+    Copy your one-time secret now.
+</div>
+```
+
+On normal Turbo Drive visits (`!isPromotedFrameCache()`), `uxor-ephemeral` removes the element on `turbo:before-cache`
+before Turbo clones the page — even inside a `data-turbo-permanent` ancestor whose `id` may be missing or absent from
+the destination. On promoted Turbo Frame visits (`data-turbo-action="advance"`), it leaves the live element on
+screen and removes any cached copy unconditionally as soon as Back restores it. On full-document navigations, it also
+removes the element on `pagehide` and persisted `pageshow` (`event.persisted`) so browsers that bfcache
+`Cache-Control: no-store` responses do not restore one-time content on Back. For responses containing secrets, pair it
+with `<meta name="turbo-cache-control" content="no-cache">` and `Cache-Control: no-store`.

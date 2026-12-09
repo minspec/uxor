@@ -115,5 +115,5 @@ export function testState(title: string, { example, state, act }: StateOptions):
     }
 }
 
-export { decodedBackgroundImage } from '../fixtures';
+export { decodedBackgroundImage, expectA11y } from '../fixtures';
 export { expect };

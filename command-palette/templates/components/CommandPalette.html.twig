@@ -1,0 +1,83 @@
+{%- props
+    ## string Unique id for the command palette dialog.
+    id = 'command-palette-' ~ random(),
+    ## string Accessible name of the command dialog.
+    label = 'Command palette',
+    ## string Placeholder shown in the search input.
+    placeholder = 'Type a command or search…',
+    ## string Empty-state text shown when no items match the query.
+    emptyText = 'No matching commands.',
+    ## boolean Whether `Cmd+K` / `Ctrl+K` toggles the palette globally.
+    shortcut = true,
+    ## boolean Whether the dialog renders open on connect.
+    open = false
+-%}
+{%- set attributes = attributes|uxor_safe_attributes -%}
+{%- set palette_trigger_attrs = {
+    'aria-controls': id,
+    'aria-expanded': open ? 'true' : 'false',
+    'aria-haspopup': 'dialog',
+    'data-uxor-command-palette-target': 'trigger',
+    'data-action': 'click->uxor-command-palette#open',
+} -%}
+<div
+    data-uxor-command-palette-open-value="{{ open ? 'true' : 'false' }}"
+    data-uxor-command-palette-shortcut-value="{{ shortcut ? 'true' : 'false' }}"
+    {{ attributes.defaults({
+        class: 'inline-block'|tailwind_classes,
+        'data-controller': 'uxor-command-palette',
+        'data-action': 'keydown@document->uxor-command-palette#handleShortcut',
+    }) }}
+>
+    {##- Trigger button opening the command palette; spread `palette_trigger_attrs`. -#}
+    {%- block trigger -%}
+        <twig:Button type="button" variant="outline" size="sm" class="gap-2 text-body" {{ ...palette_trigger_attrs }}>
+            <twig:ux:icon name="lucide:search" class="size-4 shrink-0" aria-hidden="true" />
+            <span>Search…</span>
+            {%- if shortcut %}
+                <twig:Kbd class="ms-2">⌘K</twig:Kbd>
+            {%- endif %}
+        </twig:Button>
+    {%- endblock -%}
+
+    <dialog
+        id="{{ id }}"
+        aria-label="{{ label }}"
+        data-uxor-command-palette-target="dialog"
+        data-action="keydown.esc->uxor-command-palette#handleEscape click->uxor-command-palette#closeOnClickOutside keydown->uxor-command-palette#keydown"
+        class="relative z-50 m-auto mt-[12vh] w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-base border border-default bg-neutral-primary-soft p-0 text-start text-body shadow-xl transition-[opacity,scale] duration-[var(--uxor-motion-duration-normal,150ms)] ease-[var(--uxor-motion-ease-out,ease-out)] motion-reduce:transition-none data-palette-enter:opacity-0 data-palette-enter:scale-[0.97] data-closing:opacity-0 data-closing:scale-[0.97] backdrop:transition-colors backdrop:duration-[var(--uxor-motion-duration-normal,150ms)] backdrop:ease-[var(--uxor-motion-ease-out,ease-out)] motion-reduce:backdrop:transition-none open:backdrop:bg-dark-backdrop/70 starting:open:backdrop:bg-transparent data-closing:backdrop:bg-transparent"
+    >
+        <div class="flex items-center gap-2 border-b border-default px-4 py-3">
+            <twig:ux:icon name="lucide:search" class="size-4 shrink-0 text-body" aria-hidden="true" />
+            <input
+                type="search"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded="{{ open ? 'true' : 'false' }}"
+                aria-controls="{{ id }}-listbox"
+                aria-label="{{ label }}"
+                placeholder="{{ placeholder }}"
+                autocomplete="off"
+                data-uxor-command-palette-target="input"
+                data-action="input->uxor-command-palette#filter"
+                class="w-full bg-transparent text-sm text-heading placeholder:text-body focus:outline-none"
+            >
+            <button type="button" aria-label="Close" data-action="click->uxor-command-palette#close" class="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-sm text-body uxor-transition-colors hover:bg-neutral-secondary-medium hover:text-heading focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-brand-medium">
+                <twig:ux:icon name="lucide:x" class="size-4" aria-hidden="true" />
+            </button>
+        </div>
+
+        <div class="max-h-80 overflow-y-auto p-2">
+            <div id="{{ id }}-listbox" role="listbox" aria-label="{{ label }}" data-uxor-command-palette-target="listbox" class="space-y-2">
+                {##- The `CommandPalette:Group` sections and `CommandPalette:Item` commands. -#}
+                {%- block content %}{% endblock -%}
+            </div>
+            <p data-uxor-command-palette-target="empty" role="status" aria-live="polite" hidden class="px-3 py-8 text-center text-sm text-body">{{ emptyText }}</p>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-default bg-neutral-secondary-soft px-4 py-2 text-xs text-body">
+            <span class="inline-flex items-center gap-1.5"><twig:Kbd>↑</twig:Kbd><twig:Kbd>↓</twig:Kbd> Navigate</span>
+            <span class="inline-flex items-center gap-1.5"><twig:Kbd>↵</twig:Kbd> Select · <twig:Kbd>Esc</twig:Kbd> Close</span>
+        </div>
+    </dialog>
+</div>

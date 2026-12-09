@@ -2,8 +2,21 @@ import { Controller } from '@hotwired/stimulus';
 import { isCachedCopy, isKeptOnCache } from '../lib/uxor-turbo.js';
 
 const seenRevisions = new Map();
+const MAX_SEEN_REVISIONS = 500;
 const INTEGER = /^-?\d+$/;
 const CUE_ANIMATION_NAME = 'uxor-change-cue';
+
+function rememberRevision(key, revision) {
+    if (seenRevisions.has(key)) {
+        seenRevisions.delete(key);
+    } else if (seenRevisions.size >= MAX_SEEN_REVISIONS) {
+        const oldest = seenRevisions.keys().next().value;
+        if (undefined !== oldest) {
+            seenRevisions.delete(oldest);
+        }
+    }
+    seenRevisions.set(key, revision);
+}
 
 /**
  * Briefly emphasizes one opted-in element when a meaningful newer revision arrives (for example an order status
@@ -40,7 +53,7 @@ export default class extends Controller {
             const previous = seenRevisions.get(key);
             const newer = this.#isNewer(previous, revision);
             if (newer) {
-                seenRevisions.set(key, revision);
+                rememberRevision(key, revision);
             }
             if (!cached && this.highlightValue && newer) {
                 this.#cue();
@@ -68,7 +81,7 @@ export default class extends Controller {
         if (!this.#isNewer(last, revision)) {
             return;
         }
-        seenRevisions.set(key, revision);
+        rememberRevision(key, revision);
         this.#cue();
     }
 

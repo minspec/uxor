@@ -32,6 +32,7 @@ final class HostilePropsCommand
         'Avatar:GroupCount' => ['div', ['div', 'a', 'button'], '<twig:Avatar:GroupCount %s data-testid="root">+9</twig:Avatar:GroupCount>'],
         'Card:Title' => ['span', ['span', 'div', 'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'], '<twig:Card:Title %s data-testid="root">Title</twig:Card:Title>'],
         'Dropdown:Item' => ['a', ['a', 'button'], '<ul role="menu"><twig:Dropdown:Item %s data-testid="root">Item</twig:Dropdown:Item></ul>'],
+        'CommandPalette:Item' => ['a', ['a', 'button'], '<div role="listbox"><twig:CommandPalette:Item %s data-testid="root">Item</twig:CommandPalette:Item></div>'],
         'FormField' => ['div', ['div', 'fieldset'], '<twig:FormField %s for="field" label="Label" data-testid="root"><input id="field"></twig:FormField>'],
     ];
 
@@ -79,6 +80,18 @@ final class HostilePropsCommand
         ['NotFound', 'homeHref', '<twig:NotFound :homeHref="value" />', 'Back to the homepage', null],
         ['OAuthProviderButton', 'href', '<twig:OAuthProviderButton provider="github" :href="value" />', 'Continue with GitHub', null],
         ['SocialLogin', 'alternativeHref', '<twig:SocialLogin :alternativeHref="value" />', 'Create an account', null],
+        ['CommandPalette:Item', 'href', '<div role="listbox"><twig:CommandPalette:Item :href="value">Command</twig:CommandPalette:Item></div>', 'Command', null],
+        ['Stepper:Step', 'href', '<twig:Stepper :current="2"><twig:block name="steps"><twig:Stepper:Step :step="1" title="Account" :href="value" /></twig:block></twig:Stepper>', '1 Account (Completed)', null],
+    ];
+
+    /**
+     * Every token-bearing POST form action prop in the kit => its markup (`value`: the action URL).
+     * Accepts only relative same-origin paths; any scheme, scheme-relative `//…`, backslash network path,
+     * port/scheme change, or empty/whitespace value must omit both `<form>` and hidden token inputs.
+     */
+    private const ACTION_PROPS = [
+        ['ConnectedAccounts', 'accounts[].connectAction', '<twig:ConnectedAccounts idPrefix="ca-c" :accounts="[{provider: \'github\', connected: false, connectAction: value, connectToken: \'tok\'}]" />'],
+        ['ConnectedAccounts', 'accounts[].disconnectAction', '<twig:ConnectedAccounts idPrefix="ca-d" :accounts="[{provider: \'github\', connected: true, subject: \'sub-1\', disconnectAction: value, disconnectToken: \'tok\'}]" />'],
     ];
 
     /** Inline event handlers, which every component drops, next to ordinary attributes, which it renders as given. */
@@ -119,6 +132,7 @@ final class HostilePropsCommand
     private const LEGIT_MARKUP = [
         'Button' => '<twig:Button as="a" href="/x" {{ ...handlers }}>Button</twig:Button>',
         'Badge' => '<twig:Badge as="a" href="/x" {{ ...handlers }}>Badge</twig:Badge>',
+        'CommandPalette:Item' => '<twig:CommandPalette id="cp-legit"><twig:CommandPalette:Group heading="G"><twig:CommandPalette:Item href="/x" {{ ...handlers }}>Item</twig:CommandPalette:Item></twig:CommandPalette:Group></twig:CommandPalette>',
         'Dropdown:Item' => '<ul role="menu"><twig:Dropdown:Item href="/x" {{ ...handlers }}>Item</twig:Dropdown:Item></ul>',
         'Pagination:Link' => '<twig:Pagination:Link href="/x" {{ ...handlers }}>2</twig:Pagination:Link>',
         'Avatar:GroupCount' => '<twig:Avatar:GroupCount as="a" HREF="/x" FormAction="/f" {{ ...handlers }}>+9</twig:Avatar:GroupCount>',
@@ -130,7 +144,14 @@ final class HostilePropsCommand
      * attributes), and the recipe whose preview variables it takes (`form`, `table`).
      */
     private const HANDLER_MARKUP = [
+        'Accordion:Content' => ['<twig:Accordion idPrefix="a"><twig:Accordion:Item value="x" :open="true"><twig:Accordion:Trigger>T</twig:Accordion:Trigger><twig:Accordion:Content %2$s>Text</twig:Accordion:Content></twig:Accordion:Item></twig:Accordion>', null],
+        'Accordion:Item' => ['<twig:Accordion idPrefix="a"><twig:Accordion:Item value="x" %2$s><twig:Accordion:Trigger>T</twig:Accordion:Trigger><twig:Accordion:Content>Text</twig:Accordion:Content></twig:Accordion:Item></twig:Accordion>', null],
+        'Accordion:Trigger' => ['<twig:Accordion idPrefix="a"><twig:Accordion:Item value="x"><twig:Accordion:Trigger %2$s>T</twig:Accordion:Trigger><twig:Accordion:Content>Text</twig:Accordion:Content></twig:Accordion:Item></twig:Accordion>', null],
         'Chart' => ['<twig:Chart title="Visits" :labels="[\'Mon\']" :datasets="[{label: \'Visits\', data: [1]}]" %2$s />', null],
+        'CommandPalette' => ['<twig:CommandPalette id="cp" %2$s><twig:CommandPalette:Group heading="G"><twig:CommandPalette:Item href="/x">Text</twig:CommandPalette:Item></twig:CommandPalette:Group></twig:CommandPalette>', null],
+        'CommandPalette:Group' => ['<twig:CommandPalette id="cp"><twig:CommandPalette:Group heading="G" %2$s><twig:CommandPalette:Item href="/x">Text</twig:CommandPalette:Item></twig:CommandPalette:Group></twig:CommandPalette>', null],
+        'CommandPalette:Item' => ['<twig:CommandPalette id="cp"><twig:CommandPalette:Group heading="G"><twig:CommandPalette:Item href="/x" %2$s>Text</twig:CommandPalette:Item></twig:CommandPalette:Group></twig:CommandPalette>', null],
+        'ConfirmDialog' => ['<twig:ConfirmDialog id="cd" %2$s />', null],
         'DataTable' => ['<twig:DataTable :table="table" id="orders" label="Orders" %2$s />', 'data-table'],
         'DataTableLive' => ['<twig:OrdersTable %2$s />', null],
         'Drawer' => ['<twig:Drawer id="d" %2$s><twig:Drawer:Content>Text</twig:Drawer:Content></twig:Drawer>', null],
@@ -154,12 +175,15 @@ final class HostilePropsCommand
         'OAuthProviderButton' => ['<twig:OAuthProviderButton provider="github" href="/oauth/github/start" %2$s />', null],
         'PageHeader' => ['<twig:PageHeader title="Title" %2$s />', null],
         'SectionNav:Item' => ['<ul><twig:SectionNav:Item href="/x" %2$s>Text</twig:SectionNav:Item></ul>', null],
+        'SegmentedControl:Item' => ['<twig:SegmentedControl value="a"><twig:SegmentedControl:Item value="a" %2$s>A</twig:SegmentedControl:Item></twig:SegmentedControl>', null],
         'SettingsProfile' => ['<twig:SettingsProfile :form="form" name="Bonnie Green" email="bonnie@example.com" %2$s />', 'settings-profile'],
         'SideNav:Branch' => ['<ul role="tree" aria-label="Tree"><twig:SideNav:Branch label="More" %2$s><twig:SideNav:Item href="/x">Text</twig:SideNav:Item></twig:SideNav:Branch></ul>', null],
         'SideNav:Item' => ['<ul role="tree" aria-label="Tree"><twig:SideNav:Item href="/x" %2$s>Text</twig:SideNav:Item></ul>', null],
         'Sidebar:Item' => ['<ul><twig:Sidebar:Item href="/x" %2$s>Text</twig:Sidebar:Item></ul>', null],
         'SignupForm' => ['<twig:SignupForm :form="form" %2$s />', 'signup'],
         'StatCard' => ['<twig:StatCard label="Revenue" value="1" %2$s />', null],
+        'Stepper:Panel' => ['<twig:Stepper :current="1"><twig:block name="steps"><twig:Stepper:Step :step="1" title="S1" /></twig:block><twig:Stepper:Panel :step="1" %2$s>Text</twig:Stepper:Panel></twig:Stepper>', null],
+        'Stepper:Step' => ['<twig:Stepper :current="1"><twig:block name="steps"><twig:Stepper:Step :step="1" title="S1" %2$s /></twig:block></twig:Stepper>', null],
         'Table:Body' => ['<table><twig:Table:Body %2$s><tr><td>Text</td></tr></twig:Table:Body></table>', null],
         'Table:Caption' => ['<table><twig:Table:Caption %2$s>Text</twig:Table:Caption></table>', null],
         'Table:Cell' => ['<table><tbody><tr><twig:Table:Cell %2$s>Text</twig:Table:Cell></tr></tbody></table>', null],
@@ -214,6 +238,8 @@ final class HostilePropsCommand
             'tags' => $this->tags(),
             'attributes' => $this->attributes(),
             'urls' => $this->urls(),
+            'actions' => $this->actions(),
+            'missingActionComponents' => $this->missingActionComponents(),
             'images' => $this->images(),
             'handlers' => $this->handlers(),
             'calendar' => $this->calendar(),
@@ -351,6 +377,122 @@ final class HostilePropsCommand
         }
 
         return $cases;
+    }
+
+    /**
+     * @return list<array{component: string, prop: string, input: string, text: string, allowed: bool, html: string}>
+     */
+    private function actions(): array
+    {
+        $rejected = [
+            ...self::hostileActionSchemes(),
+            '',
+            '   ',
+            "\t\n ",
+            'mailto:team@example.com',
+            'tel:+15550100',
+            'blob:https://app.example/1',
+            'https://evil.example/actions/delete',
+            'http://evil.example/do',
+            'http://app.example/actions/delete',
+            'https://app.example:8443/actions/delete',
+            'https://app.example/actions/delete',
+            'HTTP://APP.EXAMPLE/actions/delete',
+            '//evil.example/actions/delete',
+            '//app.example/actions/delete',
+            '///evil.example/actions/delete',
+            '  //evil.example/actions/delete',
+            "\x01//evil.example/actions/delete",
+            "/\t/evil.example/actions/delete",
+            "/\n/evil.example/actions/delete",
+            '\\\\evil.example/actions/delete',
+            '/\\evil.example/actions/delete',
+            '\\/evil.example/actions/delete',
+            '\\evil.example/actions/delete',
+            "/\r\\evil.example/actions/delete",
+        ];
+        $allowed = [
+            '/',
+            '/actions/delete',
+            '/actions/delete?next=https://evil.example#top',
+            '#',
+            '?step=2',
+            './delete',
+            '../delete',
+            // Escaped relative strings: must remain same-origin without breaking out of the action attribute.
+            '" onmouseover="window.__xss=1',
+            new Markup('/actions/delete?q="><script>window.__xss=1</script>', 'UTF-8'),
+        ];
+        $cases = [];
+        foreach (self::ACTION_PROPS as [$component, $prop, $markup]) {
+            foreach ($rejected as $value) {
+                $cases[] = [
+                    'component' => $component,
+                    'prop' => $prop,
+                    'input' => self::describe($value),
+                    'text' => (string) $value,
+                    'allowed' => false,
+                    'html' => $this->render($markup, ['value' => $value]),
+                ];
+            }
+            foreach ($allowed as $value) {
+                $cases[] = [
+                    'component' => $component,
+                    'prop' => $prop,
+                    'input' => self::describe($value),
+                    'text' => (string) $value,
+                    'allowed' => true,
+                    'html' => $this->render($markup, ['value' => $value]),
+                ];
+            }
+        }
+
+        return $cases;
+    }
+
+    /**
+     * Component templates containing a POST `<form>` that are not inventoried in `ACTION_PROPS`.
+     *
+     * @return list<string>
+     */
+    private function missingActionComponents(): array
+    {
+        $covered = array_flip(array_column(self::ACTION_PROPS, 0));
+        $missing = [];
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($this->components, \FilesystemIterator::SKIP_DOTS)) as $file) {
+            $path = $file->getPathname();
+            if (!str_ends_with($path, '.html.twig')) {
+                continue;
+            }
+            $source = (string) file_get_contents($path);
+            if (1 === preg_match('/<form\b[^>]*\bmethod\s*=\s*["\']post["\']/i', $source)) {
+                $component = str_replace(\DIRECTORY_SEPARATOR, ':', substr($path, \strlen($this->components) + 1, -\strlen('.html.twig')));
+                if (!isset($covered[$component])) {
+                    $missing[] = $component;
+                }
+            }
+        }
+        sort($missing);
+
+        return $missing;
+    }
+
+    /**
+     * Hostile scheme payloads for POST action checks (excluding HTML-escaped relative strings).
+     *
+     * @return list<mixed>
+     */
+    private static function hostileActionSchemes(): array
+    {
+        return array_values(array_filter(
+            self::hostileUrls(),
+            static function (mixed $value): bool {
+                $raw = (string) $value;
+                $normalized = trim(str_replace(["\t", "\n", "\r"], '', $raw), "\x00..\x20");
+
+                return 1 === preg_match('/^[a-z][a-z0-9+.-]*:/i', $normalized);
+            },
+        ));
     }
 
     /**

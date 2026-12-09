@@ -1,0 +1,83 @@
+{%- props
+    ## string Unique id for the dialog element and its ARIA title/description ids.
+    id = 'confirm-dialog-' ~ random(),
+    ## string The dialog heading.
+    title = 'Confirm action',
+    ## string Explanatory message describing the consequence of confirming.
+    description = 'Are you sure you want to continue?',
+    ## string Label of the default confirm button.
+    confirmLabel = 'Confirm',
+    ## string Label of the cancel button.
+    cancelLabel = 'Cancel',
+    ## 'danger'|'brand' Visual emphasis of the confirmation icon and default confirm button.
+    variant = 'danger',
+    ## boolean Whether the dialog renders open on connect.
+    open = false,
+    ## boolean When true, handles Turbo `data-turbo-confirm` prompts while connected instead of `window.confirm()`.
+    turbo = false
+-%}
+{%- set attributes = attributes|uxor_safe_attributes -%}
+{%- set _variant = variant in ['danger', 'brand'] ? variant : 'danger' -%}
+{%- set _icon_style = html_cva(
+    base: 'inline-flex size-10 shrink-0 items-center justify-center rounded-full',
+    variants: {
+        variant: {
+            danger: 'bg-danger-soft text-fg-danger-strong',
+            brand: 'bg-brand-softer text-fg-brand-strong',
+        },
+    },
+) -%}
+{%- set confirm_trigger_attrs = {
+    'aria-controls': id,
+    'aria-expanded': open ? 'true' : 'false',
+    'aria-haspopup': 'dialog',
+    'data-uxor-confirm-dialog-target': 'trigger',
+    'data-action': 'click->uxor-confirm-dialog#open',
+} -%}
+<div
+    data-uxor-confirm-dialog-open-value="{{ open ? 'true' : 'false' }}"
+    data-uxor-confirm-dialog-turbo-value="{{ turbo ? 'true' : 'false' }}"
+    data-uxor-confirm-dialog-default-description-value="{{ description }}"
+    {{ attributes.defaults({
+        class: 'inline-block'|tailwind_classes,
+        'data-controller': 'uxor-confirm-dialog',
+    }) }}
+>
+    {##- Optional trigger control; spread `confirm_trigger_attrs` or call `uxor-confirm-dialog#open`. -#}
+    {%- block trigger %}{% endblock -%}
+
+    <dialog
+        id="{{ id }}"
+        role="alertdialog"
+        aria-labelledby="{{ id }}-title"
+        aria-describedby="{{ id }}-description"
+        data-uxor-confirm-dialog-target="dialog"
+        data-action="keydown.esc->uxor-confirm-dialog#handleEscape click->uxor-confirm-dialog#closeOnClickOutside"
+        class="relative z-50 m-auto w-[calc(100%-2rem)] max-w-md rounded-base border border-default bg-neutral-primary-soft p-5 text-start text-body shadow-lg transition-[opacity,scale] duration-[var(--uxor-motion-duration-normal,150ms)] ease-[var(--uxor-motion-ease-out,ease-out)] motion-reduce:transition-none data-confirm-enter:opacity-0 data-confirm-enter:scale-[0.97] data-closing:opacity-0 data-closing:scale-[0.97] backdrop:transition-colors backdrop:duration-[var(--uxor-motion-duration-normal,150ms)] backdrop:ease-[var(--uxor-motion-ease-out,ease-out)] motion-reduce:backdrop:transition-none open:backdrop:bg-dark-backdrop/70 starting:open:backdrop:bg-transparent data-closing:backdrop:bg-transparent"
+    >
+        <div class="flex items-start gap-4">
+            <span class="{{ _icon_style.apply({variant: _variant}) }}">
+                <twig:ux:icon name="{{ _variant == 'danger' ? 'lucide:circle-alert' : 'lucide:info' }}" class="size-5" aria-hidden="true" />
+            </span>
+            <div class="min-w-0 flex-1 space-y-1.5">
+                <h2 id="{{ id }}-title" data-uxor-confirm-dialog-target="title" class="text-base font-semibold text-heading">{{ title }}</h2>
+                <p id="{{ id }}-description" data-uxor-confirm-dialog-target="description" class="text-sm text-body">{{ description }}</p>
+            </div>
+        </div>
+
+        {##- Optional extra body content between the description and footer actions. -#}
+        {%- block content %}{% endblock -%}
+
+        <div class="mt-5 flex flex-wrap items-center justify-end gap-2">
+            <twig:Button type="button" variant="outline" size="sm" data-uxor-confirm-dialog-target="cancel" data-action="click->uxor-confirm-dialog#cancel">
+                {{ cancelLabel }}
+            </twig:Button>
+            {##- Optional custom confirm control (such as a CSRF-protected POST form); defaults to a button calling `uxor-confirm-dialog#confirm`. -#}
+            {%- block confirm -%}
+                <twig:Button type="button" :variant="_variant" size="sm" data-uxor-confirm-dialog-target="confirm" data-action="click->uxor-confirm-dialog#confirm">
+                    {{ confirmLabel }}
+                </twig:Button>
+            {%- endblock -%}
+        </div>
+    </dialog>
+</div>

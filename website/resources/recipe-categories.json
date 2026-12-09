@@ -46,9 +46,13 @@
   {
     "title": "More components",
     "recipes": [
+      "accordion",
       "breadcrumb",
       "calendar",
       "chart",
+      "command-palette",
+      "confirm-dialog",
+      "copy-button",
       "data-table",
       "data-table-live",
       "date-picker",
@@ -62,9 +66,11 @@
       "popover",
       "progress",
       "section-nav",
+      "segmented-control",
       "side-nav",
       "sidebar",
       "stat-card",
+      "stepper",
       "toast",
       "tooltip"
     ]
@@ -74,6 +80,7 @@
     "recipes": [
       "form-theme",
       "form-field",
+      "password-input",
       "autocomplete",
       "dropzone",
       "editor",

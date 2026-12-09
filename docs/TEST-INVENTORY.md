@@ -35,9 +35,9 @@ A recipe is in the matrix when one of these holds (found with `*/assets/controll
 the recipes' templates and PHP for `data-controller`, `symfony--ux-*`, `AsLiveComponent`, `data-turbo*`,
 `turbo-frame` and `turbo-stream`):
 
-1. **It ships a Stimulus controller (`uxor_*_controller.js`):** alert, autocomplete (`uxor_autocomplete_sync`), avatar, calendar (with `uxor_calendar_display`), chart, data-table, data-table-live, date-picker, drawer,
+1. **It ships a Stimulus controller (`uxor_*_controller.js`):** accordion, alert, autocomplete (`uxor_autocomplete_sync`), avatar, calendar (with `uxor_calendar_display`), chart, command-palette, confirm-dialog, copy-button, data-table, data-table-live, date-picker, drawer,
    dropdown, dropzone (`uxor_dropzone_assist`), editor, layouts (`uxor_form_reset`), markdown-editor, mobile-nav, modal (`uxor_modal`), nav-menu,
-   navbar, popover, section-nav, side-nav, sidebar, tabs, theme-toggle, toast, tooltip, turbo (`uxor_change_cue`). `tools/test-inventory.mjs`
+   navbar, password-input, popover, section-nav, segmented-control, side-nav, sidebar, stepper, tabs, theme-toggle, toast, tooltip, turbo (`uxor_change_cue`). `tools/test-inventory.mjs`
    (CI's *Contrast*) fails when one has no row in the matrix.
 2. **It wires a Symfony UX controller:** autocomplete (and form-theme's `AutocompleteType` rows), chart (UX Chart.js),
    dropzone (UX Dropzone).
@@ -108,7 +108,16 @@ its own URL over the one the Live table wrote, two owners of one URL that no rec
 | autocomplete | lab.autocomplete, lab.form-back, lab.value-matrix | · | lab.value-matrix | lab.autocomplete | lab.value-matrix | lab.value-matrix | lab.value-matrix | lab.value-matrix | lab.autocomplete, lab.value-matrix | T3 | · |
 | data-table | lab.data-table-frame, lab.data-table-back, lab.data-table-interrupt | · | lab.data-table-frame, lab.data-table-back, lab.data-table-interrupt | lab.data-table-frame | · | lab.data-table-frame | lab.data-table-frame, lab.data-table-back, lab.data-table-interrupt | · | · | css | · |
 | data-table-live | lab.data-table-back, lab.value-matrix | · | lab.value-matrix | lab.data-table-live | lab.value-matrix | lab.value-matrix | lab.value-matrix (n/a) | lab.value-matrix | lab.data-table-live | css | · |
-| turbo | motion | · | · | · | · | · | · | motion | motion | css | · |
+| turbo | lab.primitives, motion | lab.primitives | lab.primitives | lab.primitives | lab.primitives | · | lab.primitives | motion | motion | css | · |
+| accordion | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | css | · |
+| command-palette | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | css | · |
+| confirm-dialog | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | css | · |
+| copy-button | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | css | · |
+| password-input | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | css | · |
+| segmented-control | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | css | · |
+| stepper | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | lab.primitives | css | · |
+
+Recipe behavior specs for the new interactive primitives: `recipe:accordion`, `recipe:command-palette`, `recipe:confirm-dialog`, `recipe:copy-button`, `recipe:password-input`, `recipe:segmented-control`, and `recipe:stepper`.
 
 "Back, slow" is `·` for the recipes whose cached copy does not depend on the disconnect order: they save their state
 on `turbo:before-cache` (popover, date-picker, editor, markdown-editor; popover and date-picker also close a copy the
@@ -400,7 +409,7 @@ States: empty, one or several files picked, dragging, invalid, disabled; focus a
 
 | Transition | Scope | Covered by |
 |---|---|---|
-| Keyboard, picks, previews (a text file picked first: its name and Remove, no image), several files, drag, invalid, disabled | E2E test host, screenshot | dropzone (15 tests); shot:dropzone (3 × 2 themes) |
+| Keyboard, picks, previews (a text file picked first: its name and Remove, no image), several files, drag, invalid, disabled | E2E test host, screenshot | dropzone (15 tests); recipe:dropzone; shot:dropzone (3 × 2 themes) |
 | A dropped file that the input's `accept` refuses is left out with `dropzone:reject` (`reason: accept`, the file named), the zone empty, no `dropzone:pre-add` and no `dropzone:change`; a dropped image is then taken; a drop of a refused file and an image gives the reject first, then `dropzone:pre-add` with the image alone, then `dropzone:change`; no rejection message appears and the zone has no `feedback` target. A pick is not checked against `accept` | E2E test host | dropzone "a dropped file that accept refuses is left out with dropzone:reject…" |
 | Several files dropped on a zone for one file: the first is taken (one `dropzone:change`, the input holding it alone), the others left out with one `dropzone:reject` (`reason: max_files`, naming them) before `dropzone:pre-add`, which gets the first file alone; no rejection message appears | E2E test host | dropzone "several files dropped on a zone for one file…" |
 | A file drag (its types hold `Files`, so UX Dropzone marks the zone `data-state="dragging"`) entering and leaving the empty zone, then a pick from the keyboard on the same zone: preview, focus on Remove and Remove as after a first pick, no reconnect needed | E2E test host | dropzone "after a file drag enters and leaves the empty zone…" |

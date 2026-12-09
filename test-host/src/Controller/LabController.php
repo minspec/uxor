@@ -77,6 +77,8 @@ final class LabController extends AbstractController
         'value-matrix' => 'The value matrix (tests/e2e/lab.value-matrix.spec.ts): every widget holding a value or a state the user changes (the fields of a GET and of a POST form, autocomplete, date picker, calendar, editor, Markdown editor, dropzone, tabs, the overlays, a tree, the theme toggle), four times on each page: rendered by the page, in a Turbo Frame that reloads, in a region Turbo Streams replace and update, and inside a data-turbo-permanent element.',
         'live-values' => 'The value matrix\'s widgets in a Live Component: a server action sets every property, which each widget then shows; the open overlays, the selected tab, the open branch and the focus stay.',
         'nav-menu' => 'A Navbar whose NavMenu opens submenus, nested two levels deep, as a disclosure navigation; the same menu in a MobileNav on small screens, and a second one in a data-turbo-permanent Navbar: the current page and its submenus are marked, the keyboard, a click outside and Turbo visits, Back and Forward close them.',
+        'primitives' => 'The seven interactive primitives (Accordion, CommandPalette, ConfirmDialog, CopyButton, PasswordInput, SegmentedControl, Stepper) and uxor-ephemeral across Turbo Drive visits, slow Back, Forward, promoted Turbo Frame advance, data-turbo-permanent, frame reload, Turbo Stream replace/update, and GET form reset.',
+        'live-primitives' => 'The seven interactive primitives inside a Live Component across re-renders and server-driven prop updates.',
     ];
 
     private const ITEMS = ['apple' => 'Apple', 'banana' => 'Banana', 'cherry' => 'Cherry'];
@@ -98,6 +100,7 @@ final class LabController extends AbstractController
     #[Route('/live-dropzone', name: 'app_lab_live_dropzone')]
     #[Route('/live-editor', name: 'app_lab_live_editor')]
     #[Route('/live-values', name: 'app_lab_live_values')]
+    #[Route('/live-primitives', name: 'app_lab_live_primitives')]
     public function live(string $_route): Response
     {
         $name = str_replace('_', '-', substr($_route, \strlen('app_lab_')));
@@ -598,5 +601,24 @@ final class LabController extends AbstractController
             'saved' => $request->query->getBoolean('saved') ? $request->getSession()->get('lab_markdown_body') : null,
             'description' => self::SCENARIOS['markdown-turbo'],
         ], new Response(null, $form->isSubmitted() ? 422 : 200));
+    }
+
+    #[Route('/primitives/{page}', name: 'app_lab_primitives', requirements: ['page' => 'one|two'], defaults: ['page' => 'one'], methods: ['GET', 'POST'])]
+    public function primitives(Request $request, string $page): Response
+    {
+        if ($request->isMethod('POST')) {
+            $request->setRequestFormat(TurboBundle::STREAM_FORMAT);
+
+            return $this->render('lab/primitives.stream.html.twig', [
+                'action' => 'update' === $request->request->get('action') ? 'update' : 'replace',
+            ]);
+        }
+
+        return $this->render('lab/primitives.html.twig', [
+            'page' => $page,
+            'load' => $request->query->getInt('load'),
+            'step' => $request->query->getInt('step'),
+            'description' => self::SCENARIOS['primitives'],
+        ]);
     }
 }

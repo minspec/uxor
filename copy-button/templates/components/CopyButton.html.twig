@@ -1,0 +1,57 @@
+{%- props
+    ## string|null Non-secret literal text to copy to the clipboard (stored in a DOM data attribute; for secrets or one-time tokens, use `target` pointing into an ephemeral, `no-cache` element instead).
+    value = null,
+    ## string|null CSS selector of an element whose `.value` or text content should be copied when `value` is omitted.
+    target = null,
+    ## string The default button label (also used as accessible label when `iconOnly` is true).
+    label = 'Copy',
+    ## string Feedback text shown and announced after copying.
+    copiedLabel = 'Copied',
+    ## 'brand'|'secondary'|'tertiary'|'success'|'danger'|'warning'|'dark'|'ghost'|'outline'|'outline-brand'|'outline-success'|'outline-danger'|'outline-warning' The Button visual style variant.
+    variant = 'outline',
+    ## 'default'|'xs'|'sm'|'lg'|'xl'|'icon'|'icon-xs'|'icon-sm' The Button size.
+    size = 'sm',
+    ## boolean Whether to render only the icon (keeping an accessible name).
+    iconOnly = false,
+    ## boolean Whether the copy button is disabled.
+    disabled = false,
+    ## int Milliseconds before the button resets to its default state.
+    resetDelay = 2000
+-%}
+{%- set attributes = attributes|uxor_safe_attributes -%}
+{%- set _content %}{##- Optional custom button label; defaults to the `label` prop. -#}{% block content %}{{ label }}{% endblock %}{% endset -%}
+<span
+    data-uxor-copy-button-label-value="{{ label }}"
+    data-uxor-copy-button-copied-label-value="{{ copiedLabel }}"
+    data-uxor-copy-button-reset-delay-value="{{ resetDelay }}"
+    {%- if value is not null %} data-uxor-copy-button-value-value="{{ value }}"{% endif %}
+    {%- if target is not null %} data-uxor-copy-button-target-value="{{ target }}"{% endif %}
+    {{ attributes.without('disabled', 'aria-describedby').defaults({
+        class: 'inline-flex items-center'|tailwind_classes,
+        'data-controller': 'uxor-copy-button',
+        'data-action': 'turbo:before-cache@document->uxor-copy-button#reset',
+    }) }}
+>
+    <twig:Button
+        type="button"
+        :variant="variant"
+        size="{{ iconOnly and size == 'sm' ? 'icon-sm' : size }}"
+        class="gap-1.5"
+        data-action="click->uxor-copy-button#copy"
+        {{ ...(disabled or attributes.has('disabled') ? {disabled: true} : {}) }}
+        {{ ...(attributes.has('aria-describedby') ? {'aria-describedby': attributes.render('aria-describedby')} : {}) }}
+        {{ ...(iconOnly ? {'aria-label': label} : {}) }}
+    >
+        <span data-uxor-copy-button-target="iconCopy" class="inline-flex items-center">
+            <twig:ux:icon name="lucide:copy" class="size-4 shrink-0" aria-hidden="true" />
+        </span>
+        <span data-uxor-copy-button-target="iconCopied" class="inline-flex items-center text-fg-success" hidden>
+            <twig:ux:icon name="lucide:check" class="size-4 shrink-0" aria-hidden="true" />
+        </span>
+        {%- if not iconOnly %}
+            <span data-uxor-copy-button-target="labelDefault">{{ _content }}</span>
+            <span data-uxor-copy-button-target="labelCopied" hidden>{{ copiedLabel }}</span>
+        {%- endif %}
+    </twig:Button>
+    <span class="sr-only" role="status" aria-live="polite" data-uxor-copy-button-target="status"></span>
+</span>

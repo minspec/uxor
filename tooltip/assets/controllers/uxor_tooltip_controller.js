@@ -100,6 +100,10 @@ export default class extends Controller {
             this.focused = this.element.contains(event.relatedTarget);
         } else {
             // Escape, disconnect: hide until the next hover or focus
+            if ('keydown' === event?.type && !this.tooltipTarget.hidden) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
             this.hovered = this.focused = false;
         }
         if (!this.hovered && !this.focused) {

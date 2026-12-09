@@ -84,12 +84,13 @@ template input: give them values your code chose (constants, `path()`, `url()`),
 unchecked. On top of escaping, the components check what shapes their markup:
 
 - **Tags.** An `as` prop renders only the tags its component lists: `Button` `button`, `a`; `Badge` `div`, `span`,
-  `a`; `Avatar:GroupCount` `div`, `a`, `button`; `Card:Title` `span`, `div`, `p`, `h1`–`h6`; `Dropdown:Item` `a`,
-  `button`; `FormField` `div`, `fieldset`. Any other value renders the default tag, without an error:
+  `a`; `Avatar:GroupCount` `div`, `a`, `button`; `Card:Title` `span`, `div`, `p`, `h1`–`h6`; `Dropdown:Item` and
+  `CommandPalette:Item` `a`, `button`; `FormField` `div`, `fieldset`. Any other value renders the default tag, without an error:
   `<twig:Button as="label">` is a `button`.
-- **Link props.** The links of this kit's own recipes (`Button`, `Badge`, `Breadcrumb:Item`, `Dropdown:Item`,
-  `Pagination:Link`, `Sidebar:Item`, `SideNav:Item`, `SectionNav:Item` and `NavMenu:Link` `href`, `LoginForm`
-  `forgotPasswordHref` and `signupHref`, `ForgotPasswordForm` and `SignupForm` `loginHref`, and `NotFound` `homeHref`)
+- **Link props.** The links of this kit's own recipes (`Button`, `Badge`, `Breadcrumb:Item`, `CommandPalette:Item`,
+  `Dropdown:Item`, `Pagination:Link`, `Sidebar:Item`, `SideNav:Item`, `SectionNav:Item`, `Stepper:Step` and
+  `NavMenu:Link` `href`, `LoginForm` `forgotPasswordHref` and `signupHref`, `ForgotPasswordForm` and `SignupForm`
+  `loginHref`, and `NotFound` `homeHref`)
   keep a relative, `http(s)`, `mailto` or `tel` URL, read as browsers read it (in any case, after leading spaces and
   control characters, with tabs and newlines inside); `OAuthProviderButton` `href` and `SocialLogin` `alternativeHref`
   keep only a relative or `http(s)` URL. Any other scheme, `javascript:` and `data:` but also `sms:` or

@@ -19,12 +19,83 @@
 //   node tools/test-inventory.mjs
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { REPO_ROOT as root, listRecipes, walkFiles } from './lib/kit.mjs';
 
-const read = (path) => readFileSync(join(root, path), 'utf8');
+const REQUIRED_TURBO_COLUMNS = ['Back', 'Permanent', 'Frame, advance'];
+
+/**
+ * Parse the first Markdown pipe table in `text`, returning its trimmed header row and data rows.
+ *
+ * @param {string} text
+ * @returns {{ headers: string[], rows: string[][] }}
+ */
+export function parseMarkdownTable(text) {
+    const lines = text
+        .split('\n')
+        .filter((line) => line.startsWith('|') && !/^\|[-| ]+\|$/.test(line))
+        .map((line) => line.slice(1, -1).split('|').map((cell) => cell.trim()));
+    if (0 === lines.length) {
+        return { headers: [], rows: [] };
+    }
+    return { headers: lines[0], rows: lines.slice(1) };
+}
+
+/**
+ * Verify that every recipe whose Stimulus controller uses Turbo cache or native `<dialog>` lifecycle does not mark
+ * Back, Permanent, and Frame, advance all as `·`. Column positions are derived from the matrix header row so column
+ * reordering cannot silently make the guard fail open.
+ *
+ * @param {string} matrixSectionText
+ * @param {Map<string, string>} controllerSourcesByRecipe
+ * @returns {string[]}
+ */
+export function checkTurboDialogMatrixRows(matrixSectionText, controllerSourcesByRecipe) {
+    const { headers, rows } = parseMarkdownTable(matrixSectionText);
+    const errors = [];
+    const valueHeaders = headers.slice(1);
+    const indices = {};
+    for (const column of REQUIRED_TURBO_COLUMNS) {
+        const index = valueHeaders.indexOf(column);
+        if (-1 === index) {
+            errors.push(`docs/TEST-INVENTORY.md: matrix header is missing required column "${column}"`);
+        } else {
+            indices[column] = index;
+        }
+    }
+    if (errors.length > 0) {
+        return errors;
+    }
+
+    for (const [first, ...cells] of rows) {
+        const rowRecipes = first.split(',').map((name) => name.trim()).filter(Boolean);
+        for (const recipe of rowRecipes) {
+            const sources = controllerSourcesByRecipe.get(recipe);
+            if (!sources) {
+                continue;
+            }
+            const usesTurboOrDialog = /turbo:before-cache|uxor-turbo\.js|uxor-dialog\.js|showModal\s*\(/.test(sources);
+            if (!usesTurboOrDialog) {
+                continue;
+            }
+            const backCell = cells[indices.Back] ?? '·';
+            const permanentCell = cells[indices.Permanent] ?? '·';
+            const frameAdvanceCell = cells[indices['Frame, advance']] ?? '·';
+            if (backCell === '·' && permanentCell === '·' && frameAdvanceCell === '·') {
+                errors.push(
+                    `docs/TEST-INVENTORY.md: ${recipe} uses Turbo cache or <dialog> lifecycle and cannot mark Back, Permanent, and Frame, advance all as "·"`,
+                );
+            }
+        }
+    }
+    return errors;
+}
+
+export function validateTestInventory(repoRoot = root) {
+const read = (path) => readFileSync(join(repoRoot, path), 'utf8');
 const errors = [];
 
-const recipes = listRecipes(root);
+const recipes = listRecipes(repoRoot);
 const inventory = read('docs/TEST-INVENTORY.md').replace(/~~[^~]*~~/g, '');
 
 // A section's text, by the start of its heading
@@ -36,44 +107,78 @@ const section = (markdown, file, heading) => {
     return found ?? '';
 };
 // The rows of a section's table, each an array of trimmed cells
-const table = (text) => text
-    .split('\n')
-    .filter((line) => line.startsWith('|') && !/^\|[-| ]+\|$/.test(line))
-    .slice(1) // the header
-    .map((line) => line.slice(1, -1).split('|').map((cell) => cell.trim()));
+const table = (text) => parseMarkdownTable(text).rows;
 
 // The matrix: the table of the "The matrix" section
-const matrix = table(section(inventory, 'docs/TEST-INVENTORY.md', 'The matrix'));
+const matrixSection = section(inventory, 'docs/TEST-INVENTORY.md', 'The matrix');
+const matrix = table(matrixSection);
 
 // 1. Every recipe with a controller has a row
 const rows = new Set(matrix.flatMap(([first]) => first.split(',').map((name) => name.trim())));
+const controllerSourcesByRecipe = new Map();
 for (const recipe of recipes) {
-    const controllers = join(root, recipe, 'assets', 'controllers');
-    if (existsSync(controllers) && readdirSync(controllers).some((file) => file.endsWith('_controller.js')) && !rows.has(recipe)) {
-        errors.push(`docs/TEST-INVENTORY.md: ${recipe} ships a Stimulus controller and has no row in the matrix`);
+    const controllers = join(repoRoot, recipe, 'assets', 'controllers');
+    if (existsSync(controllers)) {
+        const files = readdirSync(controllers).filter((file) => file.endsWith('_controller.js'));
+        if (files.length > 0) {
+            controllerSourcesByRecipe.set(
+                recipe,
+                files.map((file) => readFileSync(join(controllers, file), 'utf8')).join('\n'),
+            );
+            if (!rows.has(recipe)) {
+                errors.push(`docs/TEST-INVENTORY.md: ${recipe} ships a Stimulus controller and has no row in the matrix`);
+            }
+        }
     }
 }
 
-// 2. Every test it names exists
+// 2. Every test it names exists, every G<n> gap names the recipe it covers, and Turbo/dialog controllers cannot use all `·`
+const gapRows = new Map(
+    table(section(inventory, 'docs/TEST-INVENTORY.md', 'Known gaps')).map(([id, ...rest]) => [id, rest.join(' ')]),
+);
 const spec = (name, where) => {
-    if (!existsSync(join(root, 'tests/e2e', `${name}.spec.ts`))) {
+    if (!existsSync(join(repoRoot, 'tests/e2e', `${name}.spec.ts`))) {
         errors.push(`docs/TEST-INVENTORY.md: ${where} names ${name}, and tests/e2e/${name}.spec.ts does not exist`);
     }
 };
+const escapeWord = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 for (const [first, ...cells] of matrix) {
+    const rowRecipes = first.split(',').map((name) => name.trim()).filter(Boolean);
     for (const cell of cells) {
         for (const name of cell.replace(/\([^)]*\)/g, '').split(',').map((part) => part.trim())) {
-            if (!['', '·', 'css'].includes(name) && !/^(G\d+|T\d)$/.test(name)) {
+            if (/^G\d+$/.test(name)) {
+                const gapText = gapRows.get(name);
+                if (undefined === gapText) {
+                    errors.push(`docs/TEST-INVENTORY.md: the matrix row ${first} cites ${name}, which has no row in "## Known gaps"`);
+                } else {
+                    for (const recipe of rowRecipes) {
+                        if (!new RegExp(`(?<![\\w-])${escapeWord(recipe)}(?![\\w-])`).test(gapText)) {
+                            errors.push(
+                                `docs/TEST-INVENTORY.md: the matrix row ${first} cites ${name}, but "## Known gaps" (${name}) does not name ${recipe}`,
+                            );
+                        }
+                    }
+                }
+            } else if (!['', '·', 'css'].includes(name) && !/^T\d$/.test(name)) {
                 spec(name, `the matrix row ${first}`);
             }
         }
+    }
+}
+errors.push(...checkTurboDialogMatrixRows(matrixSection, controllerSourcesByRecipe));
+// Every recipe shipping `<recipe>/tests/*.spec.ts` must be cited via `recipe:<recipe>`
+const citedRecipeSpecs = new Set([...inventory.matchAll(/\brecipe:([a-z0-9-]+)/g)].map(([, name]) => name));
+for (const recipe of recipes) {
+    const testsDir = join(repoRoot, recipe, 'tests');
+    if (existsSync(testsDir) && readdirSync(testsDir).some((file) => file.endsWith('.spec.ts')) && !citedRecipeSpecs.has(recipe)) {
+        errors.push(`docs/TEST-INVENTORY.md: ${recipe}/tests/*.spec.ts exists but recipe:${recipe} is cited nowhere`);
     }
 }
 for (const [, name] of inventory.matchAll(/(?<![\w.-])(lab\.[a-z0-9]+(?:-[a-z0-9]+)*)/g)) {
     spec(name, 'the text');
 }
 for (const [, name] of inventory.matchAll(/\brecipe:([a-z0-9-]+)/g)) {
-    const tests = join(root, name, 'tests');
+    const tests = join(repoRoot, name, 'tests');
     if (!existsSync(tests) || !readdirSync(tests).some((file) => file.endsWith('.spec.ts'))) {
         errors.push(`docs/TEST-INVENTORY.md: recipe:${name} names no spec (${name}/tests/*.spec.ts)`);
     }
@@ -86,8 +191,8 @@ for (const [, name] of inventory.matchAll(/\bshot:([a-z0-9-]+)/g)) {
 const phpTests = new Map();
 const testHostPhpTests = [];
 for (const path of [
-    ...walkFiles(root, 'test-host/tests', (file) => file.endsWith('Test.php')),
-    ...walkFiles(root, 'website/tests', (file) => file.endsWith('Test.php')),
+    ...walkFiles(repoRoot, 'test-host/tests', (file) => file.endsWith('Test.php')),
+    ...walkFiles(repoRoot, 'website/tests', (file) => file.endsWith('Test.php')),
 ]) {
     const className = path.split('/').at(-1).slice(0, -4);
     phpTests.set(className, read(path));
@@ -106,7 +211,7 @@ for (const [, test, method] of inventory.matchAll(/`([A-Z]\w*Test)(?:::(test\w+)
     }
 }
 for (const [, path] of inventory.matchAll(/`([\w./-]+(?:\.spec\.ts|Test\.php)|tools\/[\w./-]+\.(?:mjs|sh))`/g)) {
-    if (!existsSync(join(root, path))) {
+    if (!existsSync(join(repoRoot, path))) {
         errors.push(`docs/TEST-INVENTORY.md: ${path} does not exist`);
     }
 }
@@ -117,7 +222,7 @@ const testsColumns = [
     ...matrix.flatMap(([, ...cells]) => cells),
     ...inventory.split('\n').filter((line) => line.startsWith('|') && !/^\|[-| ]+\|$/.test(line)).map((line) => line.slice(1, -1).split('|').at(-1)),
 ].join('\n');
-const specFiles = readdirSync(join(root, 'tests/e2e')).filter((name) => name.endsWith('.spec.ts')).sort();
+const specFiles = readdirSync(join(repoRoot, 'tests/e2e')).filter((name) => name.endsWith('.spec.ts')).sort();
 for (const file of specFiles) {
     const name = escape(file.slice(0, -'.spec.ts'.length));
     const cited = new RegExp(`tests/e2e/${name}\\.spec\\.ts|\`${name}\``).test(inventory)
@@ -155,8 +260,17 @@ for (const [rule, tests = ''] of ruleRows) {
     }
 }
 
-if (errors.length > 0) {
-    console.error([...new Set(errors)].join('\n'));
-    process.exit(1);
+return {
+    errors: [...new Set(errors)],
+    summary: `test-inventory: ${rows.size} matrix rows, ${rules.length} rules, ${phpTests.size} PHPUnit classes checked; ${specFiles.length} specs and ${testHostPhpTests.length} test-host PHPUnit classes cited`,
+};
 }
-console.log(`test-inventory: ${rows.size} matrix rows, ${rules.length} rules, ${phpTests.size} PHPUnit classes checked; ${specFiles.length} specs and ${testHostPhpTests.length} test-host PHPUnit classes cited`);
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+    const { errors, summary } = validateTestInventory(root);
+    if (errors.length > 0) {
+        console.error(errors.join('\n'));
+        process.exit(1);
+    }
+    console.log(summary);
+}

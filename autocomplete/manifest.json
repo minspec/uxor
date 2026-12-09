@@ -12,7 +12,8 @@
             "form-theme"
         ],
         "composer": [
-            "symfony/ux-autocomplete:^3.5"
+            "symfony/ux-autocomplete:^3.5",
+            "symfony/ux-twig-component:^3.5"
         ]
     }
 }

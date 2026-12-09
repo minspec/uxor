@@ -61,9 +61,13 @@ Installed with the recipes that use it; install it yourself only for code of you
 
 | Recipe | |
 |---|---|
+| [`accordion`](../accordion/README.md) ✦ | Vertically stacked disclosure sections that expand and collapse in place, with single or multiple open modes and keyboard navigation. |
 | [`breadcrumb`](../breadcrumb/README.md) | A trail of links showing where the current page sits in the site hierarchy. |
 | [`calendar`](../calendar/README.md) ✦ | Pick a date, several dates or a range inline: keyboard navigation, disabled dates and bounds, several months, locales, right to left, hidden inputs for forms and a `model` prop for Live Components. |
 | [`chart`](../chart/README.md) ✦ | Charts with Symfony UX Chart.js in the theme's colors, light and dark, each with its data as a table; from arrays or `ChartBuilderInterface`, updated in place by Live Components. |
+| [`command-palette`](../command-palette/README.md) ✦ | A `Cmd+K` / `Ctrl+K` quick-search and command modal built on native `<dialog>`, with live client filtering and keyboard navigation. |
+| [`confirm-dialog`](../confirm-dialog/README.md) ✦ | A native `<dialog>` confirmation prompt with brand and danger variants and optional `Turbo.config.forms.confirm` integration. |
+| [`copy-button`](../copy-button/README.md) ✦ | A one-click clipboard button with check feedback, screen-reader live announcement, and Turbo cache cleanup. |
 | [`data-table`](../data-table/README.md) ✦ | A server-driven table: search, filters, sortable columns, page size and pages in a Turbo Frame, with Back and Forward through each state. Copies PHP classes into `src/UXor/`. |
 | [`data-table-live`](../data-table-live/README.md) | `data-table` as a Live Component: search while typing, filters, sorting, pages and row selection for bulk actions, its state in the URL. Copies PHP classes into `src/UXor/`. |
 | [`date-picker`](../date-picker/README.md) ✦ | A date or a range picked in a calendar that opens from a button or a typed field; a `DateType` opts in through the form theme. |
@@ -77,9 +81,11 @@ Installed with the recipes that use it; install it yourself only for code of you
 | [`popover`](../popover/README.md) ✦ | Free content anchored to a button (text, links, a small form) in a non-modal dialog that closes on Escape, a click outside or when the focus leaves it. |
 | [`progress`](../progress/README.md) | A bar showing how far a task has come. |
 | [`section-nav`](../section-nav/README.md) ✦ | Vertical tabs that navigate: one link per page of a group of pages (settings), the current one marked, a column on large screens and a strip that scrolls sideways on small ones. |
+| [`segmented-control`](../segmented-control/README.md) ✦ | An exclusive pill switcher with roving-tabindex keyboard navigation, RTL support, optional hidden input binding, and change events. |
 | [`side-nav`](../side-nav/README.md) ✦ | A multi-level navigation tree: links in branches that open and close, at any depth, with the keyboard of an ARIA tree view; the open branches hold across Turbo visits, and the branch of the current page opens. |
 | [`sidebar`](../sidebar/README.md) ✦ | The app's main navigation: grouped links with icons and counts, collapsible to icons, opened over the page on small screens. |
 | [`stat-card`](../stat-card/README.md) | A key figure with its label and, optionally, how it changed over a period. |
+| [`stepper`](../stepper/README.md) ✦ | A multi-step progress indicator supporting horizontal and vertical layouts, linkable steps, and interactive client-side panels. |
 | [`toast`](../toast/README.md) ✦ | Short-lived notifications in a fixed region, added on page load or by Turbo Streams, dismissed after a timeout or by the user. |
 | [`tooltip`](../tooltip/README.md) ✦ | A short text shown while a control is hovered or focused, also announced as its description. |
 
@@ -89,6 +95,7 @@ Installed with the recipes that use it; install it yourself only for code of you
 |---|---|
 | [`form-theme`](../form-theme/README.md) | A Symfony form theme that renders every row through `FormField` and every control through the kit's `Input`, `Select`, `Textarea`, `Checkbox`, `Radio`, `Label` and `Button` components. |
 | [`form-field`](../form-field/README.md) | A labelled form control with its help text and error message, wired by id (used by the form theme). |
+| [`password-input`](../password-input/README.md) ✦ | A password field with an accessible show/hide toggle, optional live strength meter, and automatic re-masking before Turbo caches the page. |
 | [`autocomplete`](../autocomplete/README.md) | Searchable selects with Symfony UX Autocomplete (Tom Select), styled with the theme: one choice, several, values typed by the user, options searched on the server. Works through the form theme (`'autocomplete' => true`) and as an `Autocomplete` component outside forms. |
 | [`dropzone`](../dropzone/README.md) ✦ | File uploads with Symfony UX Dropzone, styled with the theme: drag and drop or browse, a preview of the picked image, several files that add up across picks, keyboard focus kept after a pick or a removal; a `DropzoneType` renders as one through the form theme. |
 | [`editor`](../editor/README.md) ✦ | A rich text editor (Tiptap) that stores restricted HTML: paragraphs, bold, italic, strike, code, headings, lists, quotes, links; a keyboard-friendly toolbar, a link dialog, a counter. `EditorType` sanitizes every submit (symfony/html-sanitizer), and `uxor_editor_html` prints stored HTML. |

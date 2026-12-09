@@ -190,6 +190,7 @@ export default class extends Controller {
             case 'Escape':
                 if (this.visible) {
                     event.preventDefault();
+                    event.stopPropagation();
                     this.hide({ restoreFocus: true });
                 }
                 break;

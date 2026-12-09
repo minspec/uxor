@@ -130,6 +130,13 @@ final class OAuthComponentsTest extends KernelTestCase
         yield 'script action' => [['disconnectAction' => 'javascript:alert(1)'], []];
         yield 'obfuscated script action' => [['disconnectAction' => " \tJaVa\tScRiPt:alert(1)"], []];
         yield 'non-HTTP action' => [['disconnectAction' => 'mailto:example@example.com'], []];
+        yield 'cross-origin absolute action' => [['disconnectAction' => 'https://evil.example/unlink'], []];
+        yield 'HTTP downgrade action' => [['disconnectAction' => 'http://app.example/unlink'], []];
+        yield 'changed port action' => [['disconnectAction' => 'https://app.example:8443/unlink'], []];
+        yield 'scheme-relative action' => [['disconnectAction' => '//evil.example/unlink'], []];
+        yield 'backslash network-path action' => [['disconnectAction' => '\\\\evil.example/unlink'], []];
+        yield 'slash-backslash action' => [['disconnectAction' => '/\\evil.example/unlink'], []];
+        yield 'tab-obfuscated scheme-relative action' => [['disconnectAction' => "/\t/evil.example/unlink"], []];
     }
 
     /**
