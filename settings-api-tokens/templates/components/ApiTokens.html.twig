@@ -55,8 +55,8 @@
             {%- endif %}
 
             {%- if createdToken %}
-                <div role="status" data-controller="uxor-ephemeral" class="rounded-base border border-success-subtle bg-success-soft p-4">
-                    <p class="text-sm font-semibold text-fg-success-strong">{{ createdTokenTitle ~ '' }}</p>
+                <div role="region" aria-labelledby="{{ idPrefix }}-created-token-title" data-controller="uxor-ephemeral" class="rounded-base border border-success-subtle bg-success-soft p-4">
+                    <p id="{{ idPrefix }}-created-token-title" role="status" class="text-sm font-semibold text-fg-success-strong">{{ createdTokenTitle ~ '' }}</p>
                     <p class="mt-1 text-xs text-fg-success-strong">{{ createdTokenDescription ~ '' }}</p>
                     <div class="mt-3 flex flex-wrap items-center gap-2">
                         <code id="{{ idPrefix }}-created-token" class="min-w-0 flex-1 break-all rounded border border-default bg-neutral-primary px-2.5 py-1.5 font-mono text-xs text-heading">{{ createdToken ~ '' }}</code>

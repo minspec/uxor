@@ -116,7 +116,7 @@ describeRecipe('uxor/copy-button', () => {
         });
 
         await button.click();
-        expect(await readCopied()).toBeNull();
+        expect(await readCopied()).toBe('');
         await expect(wrapper).not.toHaveAttribute('data-copied');
         await expect(wrapper.getByRole('status')).toHaveText('');
 

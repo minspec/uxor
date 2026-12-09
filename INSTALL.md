@@ -92,12 +92,13 @@ not a relative same-origin path), and block `on…`, `srcset`, and `ping` attrib
 
 Wire sign-out through a CSRF-protected POST form to `path('app_logout')` rather than `logout_path()` or
 `logout_url()`, which embed the logout CSRF token in the URL query string. Reserve
-[`CopyButton`](copy-button/README.md)'s `value` prop for non-secret text (it stays in the DOM and Turbo
-snapshots); for one-time secrets, render the secret inside `data-controller="uxor-ephemeral"` on a
-`<meta name="turbo-cache-control" content="no-cache">` / `Cache-Control: no-store` response and copy via
-`target="#..."`. Both `uxor-ephemeral` and [`PasswordInput`](password-input/README.md) clear or re-mask
-sensitive content before Turbo caches snapshots and on `pagehide` / persisted `pageshow` for native browser
-back/forward cache (bfcache).
+[`CopyButton`](copy-button/README.md)'s `value` prop for non-secret text (**public URLs only**, CLI commands, public
+IDs — it stays in the DOM and Turbo snapshots); for credentials, one-time secrets, or capability-bearing URLs (invite,
+reset, signed download links), render them inside a non-live `data-controller="uxor-ephemeral"` container (never inside
+`role="status"`, `role="alert"`, or `aria-live`) on a `<meta name="turbo-cache-control" content="no-cache">` /
+`Cache-Control: no-store` response and copy via a unique `target="#..."` selector. Both `uxor-ephemeral` and
+[`PasswordInput`](password-input/README.md) clear or re-mask sensitive content before Turbo caches snapshots and on
+`pagehide` / persisted `pageshow` for native browser back/forward cache (bfcache).
 
 `as`, `variant`, `size`, and attribute names passed to component templates remain trusted developer input —
 never pass unchecked request parameters into them. When rendering user-supplied rich text or Markdown, use the

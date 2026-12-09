@@ -12,7 +12,7 @@ import { isCachedCopy, isKeptOnCache, isPermanent } from '../lib/uxor-turbo.js';
  * @target labelCopied  The feedback label shown briefly after copying.
  * @target status       The visually hidden live region announcing the copy result to screen readers.
  * @value  value        Literal text to copy when no target selector is used.
- * @value  target       CSS selector of an element whose `.value` or `.textContent` is copied.
+ * @value  target       CSS selector matching exactly one element whose `.value` or `.textContent` is copied (fails closed if ambiguous).
  * @value  label        Default button label text.
  * @value  copiedLabel  Feedback label and screen-reader announcement shown after copying.
  * @value  resetDelay   Milliseconds before the button returns to its default state.
@@ -107,10 +107,15 @@ export default class extends Controller {
             return this.valueValue;
         }
         if (this.hasTargetValue && '' !== this.targetValue) {
-            const source = document.querySelector(this.targetValue);
-            if (!source) {
+            const root = this.element.getRootNode();
+            if (!(root instanceof Document || root instanceof ShadowRoot)) {
                 return '';
             }
+            const matches = root.querySelectorAll(this.targetValue);
+            if (1 !== matches.length) {
+                return '';
+            }
+            const source = matches[0];
             if (source instanceof HTMLInputElement || source instanceof HTMLTextAreaElement || source instanceof HTMLSelectElement) {
                 return source.value;
             }

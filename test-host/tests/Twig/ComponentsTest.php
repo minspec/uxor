@@ -317,9 +317,8 @@ final class ComponentsTest extends KernelTestCase
 
         $tokenCode = $reveal->filter('code#tok-test-created-token');
         self::assertSame($secret, trim($tokenCode->text()));
-        self::assertCount(
-            0,
-            $tokenCode->ancestors()->filter('[role="status"], [role="alert"], [aria-live]'),
+        self::assertNull(
+            $tokenCode->closest('[role="status"], [role="alert"], [aria-live]'),
             'plaintext secret must never descend from a live region'
         );
         self::assertSame('#tok-test-created-token', $reveal->filter('[data-uxor-copy-button-target-value]')->attr('data-uxor-copy-button-target-value'));
