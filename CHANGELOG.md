@@ -10,6 +10,8 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 
 ## [Unreleased]
 
+## [0.3.9]
+
 ### Added
 
 - Four Tier 3 SaaS, onboarding, and billing block recipes: `pricing-table` (`<twig:PricingTable>`), `faq-section`
@@ -700,7 +702,8 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 - `layouts`: base, app (sidebar, navbar, page header, toasts), auth, settings, error and blank.
 - Blocks: `dashboard-home`, `login`, `signup`, `forgot-password`, `settings-profile`, `not-found`.
 
-[Unreleased]: https://github.com/xormania/uxor/compare/0.3.8...HEAD
+[Unreleased]: https://github.com/xormania/uxor/compare/0.3.9...HEAD
+[0.3.9]: https://github.com/xormania/uxor/compare/0.3.8...0.3.9
 [0.3.8]: https://github.com/xormania/uxor/compare/0.3.7...0.3.8
 [0.3.7]: https://github.com/xormania/uxor/compare/0.3.6...0.3.7
 [0.3.6]: https://github.com/xormania/uxor/compare/0.3.5...0.3.6
