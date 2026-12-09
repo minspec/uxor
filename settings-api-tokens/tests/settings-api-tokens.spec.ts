@@ -134,14 +134,19 @@ describeRecipe('uxor/settings-api-tokens', () => {
         let loads = 0;
         await page.route('**/preview/settings-api-tokens/default*', async (route) => {
             loads++;
-            const response = await route.fetch();
+            // Request uncompressed HTML: Firefox sends Accept-Encoding: zstd, which Caddy honors and Playwright's
+            // response.text() does not decompress (compare tests/e2e/lab.layouts.spec.ts).
+            const response = await route.fetch({
+                headers: {
+                    ...route.request().headers(),
+                    'accept-encoding': 'identity',
+                },
+            });
             let body = await response.text();
             if (loads > 1) {
                 // Simulate a real single-use session reveal that is only rendered on the initial GET.
                 body = body.replace(/<div role="status" data-controller="uxor-ephemeral"[\s\S]*?<\/div>\s*<\/div>/, '');
             }
-            // `response.text()` decodes compressed responses (e.g. Caddy gzip/zstd on CI HTTPS), so strip
-            // compression and byte-length headers before fulfilling with the decoded string body.
             const headers = { ...response.headers(), 'cache-control': 'no-store' };
             delete headers['content-encoding'];
             delete headers['content-length'];
