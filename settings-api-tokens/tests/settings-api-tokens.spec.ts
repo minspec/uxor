@@ -140,12 +140,15 @@ describeRecipe('uxor/settings-api-tokens', () => {
                 // Simulate a real single-use session reveal that is only rendered on the initial GET.
                 body = body.replace(/<div role="status" data-controller="uxor-ephemeral"[\s\S]*?<\/div>\s*<\/div>/, '');
             }
+            // `response.text()` decodes compressed responses (e.g. Caddy gzip/zstd on CI HTTPS), so strip
+            // compression and byte-length headers before fulfilling with the decoded string body.
+            const headers = { ...response.headers(), 'cache-control': 'no-store' };
+            delete headers['content-encoding'];
+            delete headers['content-length'];
+            delete headers['transfer-encoding'];
             await route.fulfill({
                 status: response.status(),
-                headers: {
-                    ...response.headers(),
-                    'cache-control': 'no-store',
-                },
+                headers,
                 body,
             });
         });

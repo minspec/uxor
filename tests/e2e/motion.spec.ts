@@ -420,6 +420,10 @@ const declineMidFadeIn = (dialog: Locator) =>
         const backdropFade = () =>
             element.getAnimations({ subtree: true }).find((animation) => '::backdrop' === animation.effect?.pseudoElement
                 && 'background-color' === (animation as CSSTransition).transitionProperty);
+        const panelFade = () =>
+            element.getAnimations().find((animation) => element === animation.effect?.target
+                && !animation.effect?.pseudoElement
+                && 'opacity' === (animation as CSSTransition).transitionProperty);
         // the backdrop's alpha: oklab(… / a) or rgba(…, a), and 1 when the color has none
         const backdropAlpha = () => {
             const color = getComputedStyle(element, '::backdrop').backgroundColor;
@@ -427,9 +431,11 @@ const declineMidFadeIn = (dialog: Locator) =>
             return parseFloat(alpha);
         };
         let fadeIn = backdropFade();
-        while (fadeIn && 'running' === fadeIn.playState && (fadeIn.effect?.getComputedTiming().progress ?? 1) < 0.5) {
+        let waitFade = fadeIn ?? panelFade();
+        while (waitFade && 'running' === waitFade.playState && (waitFade.effect?.getComputedTiming().progress ?? 1) < 0.5) {
             await new Promise((resolve) => requestAnimationFrame(resolve));
             fadeIn = backdropFade() ?? fadeIn;
+            waitFade = fadeIn ?? panelFade() ?? waitFade;
         }
         const alphaAtClick = backdropAlpha();
         [...element.querySelectorAll('button')].find((button) => 'Decline' === button.textContent?.trim())!.click();
