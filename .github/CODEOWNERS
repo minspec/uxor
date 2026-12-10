@@ -10,6 +10,7 @@
 /.github/ @xormania
 /AGENTS.md @xormania
 /SECURITY.md @xormania
+/tools/check @xormania
 /tools/check-companions.mjs @xormania
 /tools/companions.json @xormania
 /tools/lib/ontology.mjs @xormania
@@ -18,7 +19,9 @@
 /tools/check-kit-archive.mjs @xormania
 /tools/ci-changes.sh @xormania
 /tools/ci/plan-lanes.mjs @xormania
+/tools/php-surface.php @xormania
 /tools/security-policy.mjs @xormania
 /tools/security-sinks.json @xormania
 /tools/tests/check-kit-archive.test.mjs @xormania
+/tools/tests/check.test.mjs @xormania
 /tools/tests/security-policy.test.mjs @xormania

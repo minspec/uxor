@@ -1,0 +1,639 @@
+#!/usr/bin/env bash
+#
+# Single local entry point for UXor repository checks and changed-file lane selection.
+# Standalone bash script; does not modify package.json or invoke npm.
+#
+#   tools/check                           # all fast static checks + tool unit tests
+#   tools/check --fast                    # fast static checks only (skip node --test)
+#   tools/check --changed                 # classify current diff and print matching local commands
+#   tools/check --changed --run           # print matching commands and run selected static checks (+ tool tests)
+#   tools/check --changed --run --fast    # print matching commands and run selected static checks only
+#   tools/check --base <ref>              # override comparison base (for --changed and readme-pairing)
+#   tools/check --changed --committed     # compare <base>..HEAD only (ignore unstaged/untracked changes)
+#   tools/check --allow-missing-npm       # skip Tailwind-dependent checks if tailwindcss/theme.css is unavailable
+
+set -euo pipefail
+
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+if [ -n "${UXOR_CHECK_ROOT:-}" ]; then
+    REPO_ROOT=$(cd -- "$UXOR_CHECK_ROOT" && pwd -P)
+else
+    REPO_ROOT=$(cd -- "$SCRIPT_DIR/.." && pwd -P)
+fi
+
+CI_CHANGES_SCRIPT="$SCRIPT_DIR/ci-changes.sh"
+
+TMP_DIR=''
+cleanup() {
+    if [ -n "$TMP_DIR" ] && [ -d "$TMP_DIR" ]; then
+        rm -rf -- "$TMP_DIR"
+    fi
+}
+trap cleanup EXIT
+
+print_usage() {
+    cat <<'EOF'
+Usage: tools/check [options]
+
+Options:
+  --fast               Run fast static checks only (skip node --test)
+  --changed            Classify changed files via tools/ci-changes.sh and print matching local commands
+  --run                With --changed, execute the selected local static checks (and tool tests unless --fast)
+  --base <ref>         Comparison base ref (defaults to merge-base with origin/dev)
+  --committed          With --changed, inspect <base>..HEAD only (exclude working-tree edits)
+  --allow-missing-npm  Skip checks requiring tailwindcss/theme.css when unavailable (default: fail closed)
+  -h, --help           Show this help message
+EOF
+}
+
+usage_error() {
+    printf 'tools/check: %s\n\n' "$1" >&2
+    print_usage >&2
+    exit 64
+}
+
+now_ms() {
+    if [ -n "${EPOCHREALTIME:-}" ]; then
+        local sec usec
+        IFS='.,' read -r sec usec <<< "$EPOCHREALTIME"
+        usec="${usec}000"
+        printf '%d\n' $(( 10#$sec * 1000 + 10#${usec:0:3} ))
+    else
+        printf '%d\n' $(( SECONDS * 1000 ))
+    fi
+}
+
+format_ms() {
+    local ms=$1
+    local cs=$(( (ms + 5) / 10 ))
+    printf '%d.%02ds' $(( cs / 100 )) $(( cs % 100 ))
+}
+
+fast=false
+changed=false
+run_selected=false
+committed=false
+allow_missing_npm=false
+base_set=false
+base=''
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --fast) fast=true ;;
+        --changed) changed=true ;;
+        --run) run_selected=true ;;
+        --committed) committed=true ;;
+        --allow-missing-npm) allow_missing_npm=true ;;
+        -h | --help)
+            print_usage
+            exit 0
+            ;;
+        --base)
+            if [ $# -lt 2 ]; then
+                usage_error 'Missing value for --base <ref>.'
+            fi
+            base_set=true
+            base=$2
+            shift
+            ;;
+        --base=*)
+            base_set=true
+            base=${1#--base=}
+            ;;
+        *)
+            usage_error "Unknown option: $1"
+            ;;
+    esac
+    shift
+done
+
+if [ "$run_selected" = true ] && [ "$changed" = false ]; then
+    usage_error '--run can only be used together with --changed.'
+fi
+if [ "$committed" = true ] && [ "$changed" = false ]; then
+    usage_error '--committed can only be used together with --changed.'
+fi
+
+resolve_base() {
+    local resolved=''
+    if [ "$base_set" = true ]; then
+        if [ -n "$base" ] && resolved=$(git -C "$REPO_ROOT" rev-parse --verify --quiet "${base}^{commit}" 2>/dev/null); then
+            printf '%s\n' "$resolved"
+            return 0
+        fi
+        printf 'tools/check: Invalid comparison base "%s" (not a commit in this repository).\n' "$base" >&2
+        exit 1
+    fi
+
+    local candidate
+    for candidate in origin/dev dev; do
+        if resolved=$(git -C "$REPO_ROOT" merge-base HEAD "$candidate" 2>/dev/null) && [ -n "$resolved" ]; then
+            printf '%s\n' "$resolved"
+            return 0
+        fi
+    done
+
+    if resolved=$(git -C "$REPO_ROOT" rev-parse --verify --quiet 'HEAD^{commit}' 2>/dev/null) && [ -n "$resolved" ]; then
+        printf '%s\n' "$resolved"
+        return 0
+    fi
+
+    printf 'tools/check: Could not resolve a comparison base commit in %s.\n' "$REPO_ROOT" >&2
+    exit 1
+}
+
+changed_files=()
+collect_changed_files() {
+    local resolved_base=$1
+    local raw_list=''
+    if [ "$committed" = true ]; then
+        raw_list=$(git -C "$REPO_ROOT" diff --name-only --no-renames "$resolved_base" HEAD)
+    else
+        raw_list=$({
+            git -C "$REPO_ROOT" diff --name-only --no-renames "$resolved_base"
+            git -C "$REPO_ROOT" ls-files --others --exclude-standard
+        })
+    fi
+
+    changed_files=()
+    if [ -n "$raw_list" ]; then
+        local line
+        while IFS= read -r line; do
+            [ -n "$line" ] && changed_files+=("$line")
+        done < <(printf '%s\n' "$raw_list" | LC_ALL=C sort -u)
+    fi
+}
+
+verify_ci_changes_script() {
+    if [ -L "$CI_CHANGES_SCRIPT" ] || [ ! -f "$CI_CHANGES_SCRIPT" ]; then
+        printf 'tools/check: Refusing to run %s (must be a regular non-symlink file).\n' "$CI_CHANGES_SCRIPT" >&2
+        exit 1
+    fi
+    local resolved_script
+    if ! resolved_script=$(realpath -- "$CI_CHANGES_SCRIPT" 2>/dev/null); then
+        printf 'tools/check: Could not resolve path for %s.\n' "$CI_CHANGES_SCRIPT" >&2
+        exit 1
+    fi
+    if [ "$resolved_script" != "$SCRIPT_DIR/ci-changes.sh" ]; then
+        printf 'tools/check: Refusing to run %s outside %s.\n' "$CI_CHANGES_SCRIPT" "$SCRIPT_DIR" >&2
+        exit 1
+    fi
+}
+
+declare -A selected_map=()
+selected_lanes=()
+classify_changed_files() {
+    verify_ci_changes_script
+    local output line lane value
+    if [ "${#changed_files[@]}" -gt 0 ]; then
+        output=$(printf '%s\n' "${changed_files[@]}" | (cd -- "$REPO_ROOT" && bash "$CI_CHANGES_SCRIPT"))
+    else
+        output=$(printf '' | (cd -- "$REPO_ROOT" && bash "$CI_CHANGES_SCRIPT"))
+    fi
+
+    selected_map=()
+    selected_lanes=()
+    while IFS= read -r line; do
+        [ -n "$line" ] || continue
+        lane=${line%%=*}
+        value=${line#*=}
+        if [ "$value" = true ]; then
+            selected_map[$lane]=true
+            selected_lanes+=("$lane")
+        else
+            selected_map[$lane]=false
+        fi
+    done <<< "$output"
+}
+
+print_changed_report() {
+    local resolved_base=$1
+    local short_base=${resolved_base:0:7}
+    local scope
+    if [ "$committed" = true ]; then
+        scope="${short_base}..HEAD"
+    else
+        scope="${short_base}..working-tree"
+    fi
+
+    local file_count=${#changed_files[@]}
+    printf 'Changed files (%s): %d\n' "$scope" "$file_count"
+    if [ "$file_count" -eq 0 ]; then
+        printf '  (none)\n'
+    else
+        local i limit=$file_count
+        if [ "$limit" -gt 20 ]; then
+            limit=20
+        fi
+        for (( i = 0; i < limit; i++ )); do
+            printf '  %s\n' "${changed_files[$i]}"
+        done
+        if [ "$file_count" -gt 20 ]; then
+            printf '  ... and %d more\n' $(( file_count - 20 ))
+        fi
+    fi
+
+    local lane_summary='(none; Tool tests always runs)'
+    if [ "${#selected_lanes[@]}" -gt 0 ]; then
+        local joined='' lane
+        for lane in "${selected_lanes[@]}"; do
+            if [ -n "$joined" ]; then
+                joined="${joined}, ${lane}"
+            else
+                joined=$lane
+            fi
+        done
+        lane_summary=$joined
+    fi
+
+    printf '\nSelected CI lanes: %s\n\nMatching local commands:\n' "$lane_summary"
+
+    local base_flag=''
+    if [ "$base_set" = true ] && [ -n "$base" ]; then
+        base_flag=" --base ${resolved_base}"
+    fi
+
+    printf '\n[tools] Tool tests (always runs in CI)\n'
+    printf '  tools/check%s\n' "$base_flag"
+
+    if [ "${selected_map[contrast]:-false}" = true ]; then
+        printf '\n[contrast] Contrast (theme contrast, docs lint, icons, fences, llms.txt, README pairing)\n'
+        printf '  tools/check --fast%s\n' "$base_flag"
+    fi
+
+    if [ "${selected_map[workflows]:-false}" = true ]; then
+        cat <<'EOF'
+
+[workflows] Workflows (actionlint + release plan)
+  actionlint
+  bash tools/tests/release-plan.sh
+  tools/release-plan.sh --dry-run --ref origin/main
+EOF
+    fi
+
+    if [ "${selected_map[lint-kit]:-false}" = true ]; then
+        cat <<'EOF'
+
+[lint-kit] Lint kit (exported git archive)
+  node tools/check-kit-archive.mjs
+  tmp=$(mktemp -d) && git archive HEAD | tar -x -C "$tmp" && test-host/vendor/bin/ux-toolkit-kit-lint "$tmp" && rm -rf "$tmp"
+  test-host/vendor/bin/ux-toolkit-kit-debug .
+  # git archive reads committed files only; commit first before linting the archive.
+EOF
+    fi
+
+    if [ "${selected_map[php]:-false}" = true ]; then
+        cat <<'EOF'
+
+[php] Kit PHP (PHP syntax, Twig lint, PHPUnit, PHPStan)
+  php tools/sync-test-host && (cd test-host && php bin/console tailwind:build)
+  { git ls-files -z '*.php' ':(exclude)website/**'; git ls-files -z test-host/bin/console test-host/bin/phpunit tools/sync-test-host; } | xargs -0 -n1 php -l -f
+  (cd test-host && dirs=(templates); for m in ../*/manifest.json; do d="${m%/manifest.json}/templates"; [ -d "$d" ] && dirs+=("$d"); done; php bin/console lint:twig "${dirs[@]}")
+  (cd test-host && CREATE_SNAPSHOTS=false bin/phpunit)
+  dirs=(); for m in */manifest.json; do [ -d "${m%/manifest.json}/src" ] && dirs+=("${m%/manifest.json}/src"); done; phpstan analyse -c tools/phpstan.neon --autoload-file=test-host/vendor/autoload.php -- "${dirs[@]}" test-host/src/DataTable test-host/tests
+EOF
+    fi
+
+    if [ "${selected_map[static-site]:-false}" = true ]; then
+        cat <<'EOF'
+
+[static-site] Static site (website PHP syntax, PHPUnit, build, browser checks)
+  git ls-files -z 'website/*.php' website/bin/build | xargs -0 -r -n1 php -l -f
+  (cd website && composer install && vendor/bin/phpunit)
+  tools/build-static.sh _site/uxor --website-only --base-path=/uxor
+  WEBSITE_OUTPUT="$PWD/_site/uxor" npx playwright test --config=website/playwright.config.ts
+EOF
+    fi
+
+    if [ "${selected_map[runtime-export]:-false}" = true ]; then
+        cat <<'EOF'
+
+[runtime-export] Runtime export (static recipe previews)
+  tools/build-static.sh _site --runtime-only --base-path=/uxor
+  # Delete test-host/public/assets/ afterwards before resuming dev asset testing.
+EOF
+    fi
+
+    if [ "${selected_map[test-host]:-false}" = true ]; then
+        cat <<'EOF'
+
+[test-host] Toolkit browser verification (Playwright Chromium)
+  php tools/sync-test-host
+  tools/tests/sync-test-host.sh
+  npx playwright test --project=smoke --project=examples --workers=2
+  # Against Docker test host, prefix with TEST_HOST_URL=https://localhost (with XDEBUG_MODE=off).
+EOF
+    fi
+
+    if [ "${selected_map[fresh-install]:-false}" = true ]; then
+        cat <<'EOF'
+
+[fresh-install] Fresh install (Symfony skeleton + Symfony Docker)
+  tools/tests/fresh-install.sh
+  KIT_REF=<pushed-sha> tools/tests/docker-install.sh --smoke
+EOF
+    fi
+
+    if [ "${selected_map[prod-image]:-false}" = true ]; then
+        cat <<'EOF'
+
+[prod-image] Production image (frankenphp_prod)
+  docker buildx build --platform linux/amd64 --target frankenphp_prod --load -t uxor-test-host-prod -f test-host/Dockerfile .
+  tools/tests/prod-image.sh uxor-test-host-prod
+EOF
+    fi
+}
+
+filter_by_lanes=false
+result_ids=()
+result_statuses=()
+result_times=()
+result_codes=()
+result_logs=()
+passed_count=0
+failed_count=0
+skipped_count=0
+
+is_missing_tailwind_error() {
+    local log_file=$1
+    if grep -qF "Cannot find module 'tailwindcss/theme.css'" "$log_file"; then
+        return 0
+    fi
+    if grep -qF 'ERR_MODULE_NOT_FOUND' "$log_file" && grep -qF 'tailwindcss/theme.css' "$log_file"; then
+        return 0
+    fi
+    return 1
+}
+
+run_check() {
+    local id=$1 lane=$2 optional_npm=$3
+    shift 3
+
+    if [ "$filter_by_lanes" = true ] && [ "$lane" != tools ] && [ "${selected_map[$lane]:-false}" != true ]; then
+        return 0
+    fi
+
+    local log_file="$TMP_DIR/${id}.log"
+    local start_ms end_ms elapsed_ms exit_code status
+    start_ms=$(now_ms)
+    exit_code=0
+    (cd -- "$REPO_ROOT" && "$@") >"$log_file" 2>&1 || exit_code=$?
+    end_ms=$(now_ms)
+    elapsed_ms=$(( end_ms - start_ms ))
+    if [ "$elapsed_ms" -lt 0 ]; then
+        elapsed_ms=0
+    fi
+
+    if [ "$exit_code" -eq 0 ]; then
+        status='pass'
+        passed_count=$(( passed_count + 1 ))
+    elif [ "$optional_npm" = true ] && is_missing_tailwind_error "$log_file"; then
+        if [ "$allow_missing_npm" = true ]; then
+            status='skip'
+            exit_code=0
+            printf 'skipped: tailwindcss/theme.css not found (--allow-missing-npm)\n' >"$log_file"
+            skipped_count=$(( skipped_count + 1 ))
+        else
+            status='fail'
+            printf '\ntailwindcss/theme.css not found: run npm ci or set NODE_PATH=<checkout>/node_modules (or pass --allow-missing-npm to skip Tailwind-dependent checks).\n' >>"$log_file"
+            failed_count=$(( failed_count + 1 ))
+        fi
+    else
+        status='fail'
+        failed_count=$(( failed_count + 1 ))
+    fi
+
+    result_ids+=("$id")
+    result_statuses+=("$status")
+    result_times+=("$elapsed_ms")
+    result_codes+=("$exit_code")
+    result_logs+=("$log_file")
+}
+
+record_check_failure() {
+    local id=$1 elapsed_ms=$2 exit_code=$3 log_file=$4
+    failed_count=$(( failed_count + 1 ))
+    result_ids+=("$id")
+    result_statuses+=('fail')
+    result_times+=("$elapsed_ms")
+    result_codes+=("$exit_code")
+    result_logs+=("$log_file")
+}
+
+run_tool_tests() {
+    local log_file="$TMP_DIR/tool-tests.log"
+    local start_ms end_ms elapsed_ms
+    start_ms=$(now_ms)
+    : >"$log_file"
+
+    local problems=()
+    local tracked=()
+    local -A tracked_map=()
+    local dir sub f full resolved git_rc
+    local repo_prefix="${REPO_ROOT%/}/"
+
+    for dir in tools tools/tests tools/monthly; do
+        if [ -L "$REPO_ROOT/$dir" ]; then
+            problems+=("symlinked directory is not allowed: $dir")
+        fi
+    done
+
+    local tmp_tracked="$TMP_DIR/tracked-tests.z"
+    git_rc=0
+    git -C "$REPO_ROOT" ls-files -z -- 'tools/tests/*.test.mjs' 'tools/monthly/*.test.mjs' >"$tmp_tracked" 2>>"$log_file" || git_rc=$?
+    if [ "$git_rc" -ne 0 ]; then
+        problems+=("git ls-files failed while discovering tool tests (exit $git_rc)")
+    else
+        while IFS= read -r -d '' f; do
+            [ -n "$f" ] || continue
+            tracked+=("$f")
+            tracked_map[$f]=1
+        done < "$tmp_tracked"
+    fi
+
+    local tmp_untracked="$TMP_DIR/untracked-tests.z"
+    git_rc=0
+    git -C "$REPO_ROOT" ls-files -z --others -- 'tools/tests/*.test.mjs' 'tools/monthly/*.test.mjs' >"$tmp_untracked" 2>>"$log_file" || git_rc=$?
+    if [ "$git_rc" -ne 0 ]; then
+        problems+=("git ls-files --others failed while scanning for untracked tool tests (exit $git_rc)")
+    else
+        while IFS= read -r -d '' f; do
+            [ -n "$f" ] || continue
+            problems+=("untracked tool test file is not allowed: $f")
+        done < "$tmp_untracked"
+    fi
+
+    for sub in tools/tests tools/monthly; do
+        if [ -d "$REPO_ROOT/$sub" ] && [ ! -L "$REPO_ROOT/$sub" ]; then
+            while IFS= read -r -d '' full; do
+                f=${full#"$repo_prefix"}
+                if [ -L "$full" ]; then
+                    problems+=("symlinked tool test file is not allowed: $f")
+                elif [ -z "${tracked_map[$f]:-}" ]; then
+                    problems+=("untracked tool test file is not allowed: $f")
+                fi
+            done < <(find "$REPO_ROOT/$sub" -name '*.test.mjs' -print0)
+        fi
+    done
+
+    for f in "${tracked[@]}"; do
+        full="$REPO_ROOT/$f"
+        if [ -L "$full" ]; then
+            problems+=("symlinked tool test file is not allowed: $f")
+            continue
+        fi
+        if [ ! -f "$full" ]; then
+            problems+=("tracked tool test is not a regular file: $f")
+            continue
+        fi
+        if ! resolved=$(realpath -- "$full" 2>/dev/null); then
+            problems+=("could not resolve realpath for tool test: $f")
+            continue
+        fi
+        case "$resolved" in
+            "${repo_prefix}"*) ;;
+            *)
+                problems+=("tool test escapes repository root: $f -> $resolved")
+                ;;
+        esac
+    done
+
+    if [ "${#problems[@]}" -gt 0 ]; then
+        printf 'tools/check: refusing to run tool tests (fail-closed):\n' >>"$log_file"
+        printf '  - %s\n' "${problems[@]}" | LC_ALL=C sort -u >>"$log_file"
+        end_ms=$(now_ms)
+        elapsed_ms=$(( end_ms - start_ms ))
+        if [ "$elapsed_ms" -lt 0 ]; then
+            elapsed_ms=0
+        fi
+        record_check_failure tool-tests "$elapsed_ms" 1 "$log_file"
+        return 0
+    fi
+
+    if [ "${#tracked[@]}" -eq 0 ]; then
+        printf 'tools/check: no tracked tool test files found under tools/tests or tools/monthly.\n' >>"$log_file"
+        end_ms=$(now_ms)
+        elapsed_ms=$(( end_ms - start_ms ))
+        if [ "$elapsed_ms" -lt 0 ]; then
+            elapsed_ms=0
+        fi
+        record_check_failure tool-tests "$elapsed_ms" 1 "$log_file"
+        return 0
+    fi
+
+    run_check tool-tests tools false node --test "${tracked[@]}"
+}
+
+run_selected_checks() {
+    TMP_DIR=$(mktemp -d)
+    local total_start_ms total_end_ms total_ms
+    total_start_ms=$(now_ms)
+
+    run_check security-policy    tools     false node tools/security-policy.mjs
+    run_check ontology           tools     false node tools/ontology.mjs --check
+    run_check llms-txt           contrast  false node tools/llms-txt.mjs --check
+    run_check test-inventory     tools     false node tools/test-inventory.mjs
+    run_check name-check         tools     false node tools/name-check.mjs
+    run_check recipe-contracts   tools     false node tools/recipe-contracts.mjs
+    run_check check-kit-archive  tools     false node tools/check-kit-archive.mjs
+    run_check check-companions   tools     false node tools/check-companions.mjs
+    run_check icon-lint          contrast  false node tools/icon-lint.mjs
+    run_check fence-coverage     contrast  false node tools/fence-coverage.mjs
+    run_check readme-versions    contrast  false node tools/readme-versions.mjs
+    if [ "$base_set" = true ]; then
+        run_check readme-pairing contrast  false node tools/readme-pairing.mjs --base "$base"
+    else
+        run_check readme-pairing contrast  false node tools/readme-pairing.mjs
+    fi
+    run_check contrast           contrast  true  node tools/contrast/check.mjs
+    run_check recipe-imports     tools     false node tools/recipe-imports.mjs
+    run_check js-duplication     tools     false node tools/js-duplication.mjs
+    run_check docs-lint          contrast  true  node tools/docs-lint.mjs
+    run_check release-plan-tests workflows false bash tools/tests/release-plan.sh
+    run_check ci-changes-tests   tools     false bash tools/tests/ci-changes.sh
+
+    if [ "$fast" = false ]; then
+        run_tool_tests
+    fi
+
+    total_end_ms=$(now_ms)
+    total_ms=$(( total_end_ms - total_start_ms ))
+    if [ "$total_ms" -lt 0 ]; then
+        total_ms=0
+    fi
+
+    print_summary_table "$total_ms"
+
+    if [ "$failed_count" -gt 0 ]; then
+        exit 1
+    fi
+}
+
+print_summary_table() {
+    local total_ms=$1
+    local count=${#result_ids[@]}
+    local i
+
+    for (( i = 0; i < count; i++ )); do
+        if [ "${result_statuses[$i]}" = fail ]; then
+            printf '%s\n' "--- FAIL: ${result_ids[$i]} (exit ${result_codes[$i]}) ---"
+            if [ -s "${result_logs[$i]}" ]; then
+                cat "${result_logs[$i]}"
+            fi
+            printf '\n'
+        fi
+    done
+
+    local id_width=5
+    for (( i = 0; i < count; i++ )); do
+        if [ "${#result_ids[$i]}" -gt "$id_width" ]; then
+            id_width=${#result_ids[$i]}
+        fi
+    done
+
+    local dashes
+    dashes=$(printf '%*s' "$id_width" '' | tr ' ' '-')
+    printf '%-*s  Status  Time\n' "$id_width" 'Check'
+    printf '%s  ------  ------\n' "$dashes"
+
+    local badge time_str
+    for (( i = 0; i < count; i++ )); do
+        badge=${result_statuses[$i]^^}
+        time_str=$(format_ms "${result_times[$i]}")
+        printf '%-*s  %-6s  %6s\n' "$id_width" "${result_ids[$i]}" "$badge" "$time_str"
+    done
+
+    if [ "$skipped_count" -gt 0 ]; then
+        printf '\n'
+        local msg
+        for (( i = 0; i < count; i++ )); do
+            if [ "${result_statuses[$i]}" = skip ]; then
+                msg=$(tr '\n' ' ' < "${result_logs[$i]}" | sed 's/[[:space:]]*$//')
+                printf 'SKIP %s: %s\n' "${result_ids[$i]}" "$msg"
+            fi
+        done
+    fi
+
+    local total_str
+    total_str=$(format_ms "$total_ms")
+    printf '\nSummary: %d passed, %d failed, %d skipped (%s)\n' \
+        "$passed_count" "$failed_count" "$skipped_count" "$total_str"
+}
+
+if [ "$changed" = true ]; then
+    resolved_base=$(resolve_base)
+    collect_changed_files "$resolved_base"
+    classify_changed_files
+    print_changed_report "$resolved_base"
+
+    if [ "$run_selected" = false ]; then
+        exit 0
+    fi
+
+    printf '\nRunning selected local static checks...\n\n'
+    filter_by_lanes=true
+    run_selected_checks
+    exit 0
+fi
+
+run_selected_checks

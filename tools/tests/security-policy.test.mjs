@@ -387,6 +387,7 @@ test('component ownership may differ while the final trust-control block retains
         '/.github/',
         '/AGENTS.md',
         '/SECURITY.md',
+        '/tools/check',
         '/tools/check-companions.mjs',
         '/tools/companions.json',
         '/tools/lib/ontology.mjs',
@@ -395,9 +396,11 @@ test('component ownership may differ while the final trust-control block retains
         '/tools/check-kit-archive.mjs',
         '/tools/ci-changes.sh',
         '/tools/ci/plan-lanes.mjs',
+        '/tools/php-surface.php',
         '/tools/security-policy.mjs',
         '/tools/security-sinks.json',
         '/tools/tests/check-kit-archive.test.mjs',
+        '/tools/tests/check.test.mjs',
         '/tools/tests/security-policy.test.mjs',
     ];
     const policy = (maintainers, components = []) => [
@@ -442,7 +445,16 @@ test('component ownership may differ while the final trust-control block retains
 test('the agent setup and CI lane controls are trust controls like AGENTS.md: requiredOwners and CODEOWNERS protect them', () => {
     const source = readFileSync(new URL('../../.github/CODEOWNERS', import.meta.url), 'utf8');
     const rule = (line, path) => line.replace(/\s+#.*$/, '').trim().split(/\s+/)[0] === path;
-    const agentSetup = ['/AGENTS.md', '/.agents/', '/.claude/', '/tools/ci-changes.sh', '/tools/ci/plan-lanes.mjs'];
+    const agentSetup = [
+        '/AGENTS.md',
+        '/.agents/',
+        '/.claude/',
+        '/tools/check',
+        '/tools/ci-changes.sh',
+        '/tools/ci/plan-lanes.mjs',
+        '/tools/php-surface.php',
+        '/tools/tests/check.test.mjs',
+    ];
     // CODEOWNERS has the rule, and requiredOwners lists the path: without the rule, the policy reports it missing.
     const unprotected = agentSetup.filter((path) => !source.split('\n').some((line) => rule(line, path)));
     const unrequired = agentSetup.filter((path) => {

@@ -35,6 +35,7 @@ const requiredOwners = [
     '/.github/',
     '/AGENTS.md',
     '/SECURITY.md',
+    '/tools/check',
     '/tools/check-companions.mjs',
     '/tools/companions.json',
     '/tools/lib/ontology.mjs',
@@ -43,9 +44,11 @@ const requiredOwners = [
     '/tools/check-kit-archive.mjs',
     '/tools/ci-changes.sh',
     '/tools/ci/plan-lanes.mjs',
+    '/tools/php-surface.php',
     '/tools/security-policy.mjs',
     '/tools/security-sinks.json',
     '/tools/tests/check-kit-archive.test.mjs',
+    '/tools/tests/check.test.mjs',
     '/tools/tests/security-policy.test.mjs',
 ];
 
