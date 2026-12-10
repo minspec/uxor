@@ -284,6 +284,7 @@ check "$kit_contrast"             alert/docs/README.md
 check "$kit_contrast prod-image"             alert/assets/manifest.json
 check_git "$kit_contrast prod-image"         'mkdir -p alert/templates && echo a > alert/templates/x.html.twig && git add alert'
 check 'contrast'                  tools/readme-pairing.mjs tools/readme-versions.mjs
+check 'contrast'                  tools/php-surface.php
 check ''                          tools/tests/readme-pairing.test.mjs
 check ''                          tools/tests/plan-lanes.test.mjs
 check 'lint-kit php runtime-export fresh-install contrast test-host prod-image' docs/NOTES.md kit.css

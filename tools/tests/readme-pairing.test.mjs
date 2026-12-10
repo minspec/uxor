@@ -21,6 +21,7 @@ import {
 } from '../readme-pairing.mjs';
 
 const script = fileURLToPath(new URL('../readme-pairing.mjs', import.meta.url));
+const phpSurfaceScript = fileURLToPath(new URL('../php-surface.php', import.meta.url));
 const recipes = new Set(['alert', 'modal']);
 const commit = (message, sha = 'a'.repeat(40)) => ({ sha, message });
 
@@ -341,7 +342,7 @@ test('PHP surface detects public signatures, component attributes, and Twig regi
             before: basePhp,
             after: basePhp.replace('#[LiveProp(writable: true)]', '#[LiveProp(writable: true, url: true)]'),
         }),
-        ['component attributes'],
+        ['PHP attributes'],
     );
     assert.deepEqual(
         publicSurfaceReasons({
@@ -350,7 +351,7 @@ test('PHP surface detects public signatures, component attributes, and Twig regi
             before: basePhp,
             after: basePhp.replace('#[AsLiveComponent("OrdersTable")]', '#[AsTwigComponent("OrdersTable")]'),
         }),
-        ['component attributes'],
+        ['PHP attributes'],
     );
 
     // Twig filter registration name change
@@ -365,6 +366,152 @@ test('PHP surface detects public signatures, component attributes, and Twig regi
     );
 
     assert.deepEqual(extractPhpSurface(basePhp).twigRegistrations, ['TwigFilter:uxor_fmt']);
+});
+
+test('tools/php-surface.php ignores comments, docblocks, string literals, heredocs, and method-body/private edits', () => {
+    const cleanPhp = [
+        '<?php',
+        'namespace App\\UXor\\Sample;',
+        'class Sample {',
+        '    public function greet(string $name): string {',
+        "        return 'hello ' . $name;",
+        '    }',
+        '    private function helper(): int {',
+        '        return 1;',
+        '    }',
+        '}',
+    ].join('\n');
+
+    const withDecoys = [
+        '<?php',
+        'namespace App\\UXor\\Sample;',
+        '// public function fake(): void {}',
+        '/* #[LiveProp] public string $fake = "x"; */',
+        '/**',
+        ' * #[AsLiveComponent("Fake")]',
+        ' * new TwigFilter("docblock_fake", self::x(...))',
+        ' */',
+        'class Sample {',
+        '    // public const FAKE_CONST = 1;',
+        '    /* #[LiveProp] public string $fake; */',
+        '    public function greet(string $name): string {',
+        "        $a = 'public function notReal()';",
+        '        $b = "new TwigFilter(\'string_fake\')";',
+        "        $c = <<<'PHP'",
+        '            #[LiveProp(writable: true)]',
+        '            public string $heredocFake = "nope";',
+        "            new TwigFunction('heredoc_fn', fn () => null);",
+        '        PHP;',
+        '        // Internal implementation fix with interpolated brace {$name}',
+        '        $d = "hi {$name}";',
+        '        return $a . $b . $c . $d;',
+        '    }',
+        '    private function helper(int $extra = 0): int {',
+        '        return 42 + $extra;',
+        '    }',
+        '}',
+    ].join('\n');
+
+    const surfaceClean = extractPhpSurface(cleanPhp);
+    const surfaceDecoys = extractPhpSurface(withDecoys);
+    assert.deepEqual(surfaceDecoys, surfaceClean);
+    assert.deepEqual(surfaceDecoys, {
+        declarations: ['class Sample'],
+        attributes: [],
+        publicSignatures: ['Sample::public function greet(string $name): string'],
+        twigRegistrations: [],
+    });
+    assert.deepEqual(
+        publicSurfaceReasons({ path: 'sample/src/UXor/Sample/Sample.php', status: 'M', before: cleanPhp, after: withDecoys }),
+        [],
+    );
+});
+
+test('tools/php-surface.php catches multiline #[LiveProp], multiline TwigFilter/Function/Test, declarations, and promoted public properties', (t) => {
+    const beforePhp = [
+        '<?php',
+        'namespace App\\UXor\\Sample;',
+        'use Twig\\TwigFilter;',
+        'use Twig\\TwigFunction;',
+        'use Twig\\TwigTest;',
+        'final class SampleExtension {',
+        '    private function __construct(',
+        '        public readonly string $key,',
+        '    ) {}',
+        '    #[LiveProp(',
+        '        writable: true,',
+        '    )]',
+        "    public string $value = '';",
+        '    public function getFilters(): array {',
+        '        return [',
+        '            new TwigFilter(',
+        "                'uxor_foo',",
+        '                self::foo(...),',
+        '            ),',
+        '            new \\Twig\\TwigFunction(',
+        "                name: 'uxor_fn',",
+        '                callable: self::foo(...),',
+        '            ),',
+        '            new TwigTest(',
+        "                'uxor_is_valid',",
+        '                self::isValid(...),',
+        '            ),',
+        '        ];',
+        '    }',
+        '}',
+    ].join('\n');
+
+    // Formatting-only single-line rewrap of multiline #[LiveProp] and TwigFilter produces identical surface
+    const singleLineRewrap = beforePhp
+        .replace('#[LiveProp(\n        writable: true,\n    )]', '#[LiveProp(writable: true)]')
+        .replace("new TwigFilter(\n                'uxor_foo',\n                self::foo(...),\n            )", "new TwigFilter('uxor_foo', self::foo(...))");
+    assert.deepEqual(
+        publicSurfaceReasons({ path: 'sample/src/UXor/Sample/SampleExtension.php', status: 'M', before: beforePhp, after: singleLineRewrap }),
+        [],
+    );
+
+    // Changing multiline #[LiveProp] argument is caught
+    const changedLiveProp = beforePhp.replace('writable: true,', 'writable: false,');
+    assert.deepEqual(
+        publicSurfaceReasons({ path: 'sample/src/UXor/Sample/SampleExtension.php', status: 'M', before: beforePhp, after: changedLiveProp }),
+        ['PHP attributes'],
+    );
+
+    // Changing multiline new TwigFilter name is caught
+    const changedFilter = beforePhp.replace("'uxor_foo',", "'uxor_bar',");
+    assert.deepEqual(
+        publicSurfaceReasons({ path: 'sample/src/UXor/Sample/SampleExtension.php', status: 'M', before: beforePhp, after: changedFilter }),
+        ['Twig registration'],
+    );
+
+    // Changing promoted public property on private constructor is caught
+    const changedPromoted = beforePhp.replace('public readonly string $key,', 'public readonly string $id,');
+    assert.deepEqual(
+        publicSurfaceReasons({ path: 'sample/src/UXor/Sample/SampleExtension.php', status: 'M', before: beforePhp, after: changedPromoted }),
+        ['public PHP signature'],
+    );
+
+    // Changing class declaration header (e.g. removing final or adding implements) is caught
+    const changedDecl = beforePhp.replace('final class SampleExtension', 'final class SampleExtension implements \\Stringable');
+    assert.deepEqual(
+        publicSurfaceReasons({ path: 'sample/src/UXor/Sample/SampleExtension.php', status: 'M', before: beforePhp, after: changedDecl }),
+        ['public PHP signature'],
+    );
+
+    // Verify CLI file-path invocation of tools/php-surface.php matches STDIN invocation
+    const dir = mkdtempSync(join(tmpdir(), 'php-surface-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const filePath = join(dir, 'SampleExtension.php');
+    writeFileSync(filePath, beforePhp);
+    const fromFile = JSON.parse(execFileSync('php', [phpSurfaceScript, filePath], { encoding: 'utf8' }));
+    assert.deepEqual(fromFile, extractPhpSurface(beforePhp));
+    assert.deepEqual(fromFile.twigRegistrations, [
+        'TwigFilter:uxor_foo',
+        'TwigFunction:uxor_fn',
+        'TwigTest:uxor_is_valid',
+    ]);
+    assert.ok(fromFile.attributes.includes('#[LiveProp(writable: true)] @ SampleExtension::$value'));
+    assert.ok(fromFile.publicSignatures.includes('SampleExtension::public readonly string $key'));
 });
 
 test('CSS tweaks pass without a waiver while manifest edits and file adds/deletes/renames require pairing', () => {

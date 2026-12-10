@@ -15,8 +15,9 @@
 // - in Stimulus controllers (assets/controllers/*.js): changes to static values, targets, outlets, classes, or
 //   dispatched custom event names (this.dispatch / new CustomEvent);
 // - in shared JS modules (assets/lib/*.js): changes to exported declarations;
-// - in PHP (src/**/*.php): changes to public signatures (methods, properties, constants), #[AsTwigComponent],
-//   #[AsLiveComponent], #[LiveProp], #[LiveAction], or Twig filter/function/test registration names.
+// - in PHP (src/**/*.php): changes to class/interface/trait/enum declarations, public signatures (methods, properties,
+//   constants), PHP attributes (#[AsTwigComponent], #[AsLiveComponent], #[LiveProp], #[LiveAction], #[Route], ...), or
+//   Twig filter/function/test registrations (extracted via PHP's real tokenizer in tools/php-surface.php).
 //
 // Pure internal styling tweaks, private JS helpers, internal Twig rendering bugfixes, PHP method body fixes, and CSS
 // tweaks that leave the public surface intact pass without a waiver.
@@ -30,10 +31,11 @@
 //   node tools/readme-pairing.mjs --base <ref>   # since <ref>
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const KEY = /^docs-waiver[ \t]*:(.*)$/i;
 const HOW = 'Update the README, or add "Docs-waiver: <recipe> <reason>" to the last paragraph of a commit message in the range.';
+const PHP_SURFACE_SCRIPT = fileURLToPath(new URL('./php-surface.php', import.meta.url));
 
 const normalizeSpace = (text) => text.replace(/\s+/g, ' ').trim();
 
@@ -166,57 +168,6 @@ function stripJsComments(source) {
         }
         if (ch === '/' && next === '/') {
             i += 2;
-            while (i < source.length && source[i] !== '\n') i++;
-            continue;
-        }
-        if (ch === '/' && next === '*') {
-            i += 2;
-            while (i < source.length && !(source[i] === '*' && source[i + 1] === '/')) {
-                if (source[i] === '\n') out += '\n';
-                i++;
-            }
-            i += 2;
-            out += ' ';
-            continue;
-        }
-        out += ch;
-        i++;
-    }
-    return out;
-}
-
-/** Strip PHP comments (`//`, block comments, and `#` comments) while preserving `#[` attributes and quoted strings. */
-function stripPhpComments(source) {
-    let out = '';
-    let i = 0;
-    while (i < source.length) {
-        const ch = source[i];
-        const next = source[i + 1];
-        if (ch === "'" || ch === '"') {
-            const quote = ch;
-            out += ch;
-            i++;
-            while (i < source.length) {
-                const c = source[i];
-                out += c;
-                if (c === '\\') {
-                    i++;
-                    if (i < source.length) out += source[i];
-                    i++;
-                    continue;
-                }
-                i++;
-                if (c === quote) break;
-            }
-            continue;
-        }
-        if (ch === '/' && next === '/') {
-            i += 2;
-            while (i < source.length && source[i] !== '\n') i++;
-            continue;
-        }
-        if (ch === '#' && next !== '[') {
-            i++;
             while (i < source.length && source[i] !== '\n') i++;
             continue;
         }
@@ -378,86 +329,21 @@ export function extractModuleExportsSurface(source) {
 }
 
 /**
- * Extract the public documented surface of a PHP recipe source file (under `src/`):
- * `public` method/property/constant signatures, `#[AsTwigComponent]`, `#[AsLiveComponent]`,
- * `#[LiveProp]`, `#[LiveAction]`, and Twig filter/function/test registration names.
+ * Extract the public documented surface of a PHP recipe source file (under `src/`) using PHP's real
+ * lexical tokenizer (`tools/php-surface.php`, `PhpToken::tokenize(..., TOKEN_PARSE)`).
  */
 export function extractPhpSurface(source) {
-    const clean = stripPhpComments(source);
-
-    const componentAttrs = [];
-    for (const match of clean.matchAll(/#\[\s*(?:\\?[A-Za-z_\\]*\\)?(?:AsTwigComponent|AsLiveComponent|LiveProp|LiveAction)\b/g)) {
-        const attr = readBalancedDelim(clean, match.index + 1, '[', ']');
-        let rest = clean.slice(attr.end);
-        // Skip any sibling PHP attributes stacked before the target class/method/property.
-        while (/^\s*#\[/.test(rest)) {
-            const nextBracket = rest.indexOf('[');
-            const skipped = readBalancedDelim(rest, nextBracket, '[', ']');
-            rest = rest.slice(skipped.end);
-        }
-        const targetMatch = rest.match(
-            /^\s*(?:(?:final|abstract|readonly|static|public|protected|private)\s+)*(?:(?:class|interface|trait|enum)\s+([A-Za-z_]\w*)|function\s+([A-Za-z_]\w*)|const\s+([A-Za-z_]\w*)|(?:\??[\\A-Za-z_(][\w\\|&()?]*\s+)?(\$[A-Za-z_]\w*))/,
-        );
-        const target = targetMatch ? (targetMatch[1] ?? targetMatch[2] ?? targetMatch[3] ?? targetMatch[4] ?? '') : '';
-        componentAttrs.push(normalizeSpace(target ? `#${attr.text} @ ${target}` : `#${attr.text}`));
+    if (!source.trim()) {
+        return { declarations: [], attributes: [], publicSignatures: [], twigRegistrations: [] };
     }
-    componentAttrs.sort();
-
-    const twigRegistrations = new Set();
-    for (const match of clean.matchAll(/\bnew\s+(?:\\?Twig\\)?Twig(Filter|Function|Test)\s*\(\s*(['"])([^'"]+)\2/g)) {
-        twigRegistrations.add(`Twig${match[1]}:${match[3]}`);
-    }
-    for (const match of clean.matchAll(/#\[\s*(?:\\?[A-Za-z_\\]*\\)?AsTwig(Filter|Function|Test)\s*\(\s*(['"])([^'"]+)\2/g)) {
-        twigRegistrations.add(`AsTwig${match[1]}:${match[3]}`);
-    }
-
-    const publicSignatures = [];
-    const memberRe = /\b((?:(?:final|abstract|static|readonly|public|protected|private)\s+)+)(function\s+[A-Za-z_]\w*\s*\(|const\b|(?:\??[\\A-Za-z_(][\w\\|&()?]*\s+)?\$[A-Za-z_]\w*)/g;
-    let cursor = 0;
-    while (cursor < clean.length) {
-        memberRe.lastIndex = cursor;
-        const match = memberRe.exec(clean);
-        if (!match) {
-            break;
-        }
-        const modifiers = match[1];
-        const kind = match[2];
-        const isPublic = /\bpublic\b/.test(modifiers);
-        const start = match.index;
-
-        if (/^function\b/.test(kind)) {
-            const parenIdx = match.index + match[0].length - 1;
-            const params = readBalancedDelim(clean, parenIdx, '(', ')');
-            const tail = readUntilTopLevel(clean, params.end, ['{', ';']);
-            if (isPublic) {
-                const sig = clean.slice(start, tail.end);
-                publicSignatures.push(normalizeSpace(sig));
-            }
-            if (clean[tail.end] === '{') {
-                cursor = readBalancedDelim(clean, tail.end, '{', '}').end;
-            } else {
-                cursor = tail.end + 1;
-            }
-            continue;
-        }
-
-        const stmt = readUntilTopLevel(clean, start, [';', '{']);
-        if (isPublic) {
-            publicSignatures.push(normalizeSpace(stmt.text));
-        }
-        if (clean[stmt.end] === '{') {
-            cursor = readBalancedDelim(clean, stmt.end, '{', '}').end;
-        } else {
-            cursor = stmt.end + 1;
-        }
-    }
-    publicSignatures.sort();
-
-    return {
-        publicSignatures,
-        componentAttrs,
-        twigRegistrations: [...twigRegistrations].sort(),
-    };
+    const php = process.env.PHP_BINARY || 'php';
+    const raw = execFileSync(php, [PHP_SURFACE_SCRIPT], {
+        input: source,
+        encoding: 'utf8',
+        stdio: ['pipe', 'pipe', 'pipe'],
+        maxBuffer: 16 * 1024 * 1024,
+    });
+    return JSON.parse(raw);
 }
 
 /**
@@ -528,8 +414,10 @@ export function publicSurfaceReasons(entry) {
     if (inside.startsWith('src/') && inside.endsWith('.php')) {
         const a = extractPhpSurface(prev);
         const b = extractPhpSurface(next);
-        if (!arraysEqual(a.publicSignatures, b.publicSignatures)) reasons.push('public PHP signature');
-        if (!arraysEqual(a.componentAttrs, b.componentAttrs)) reasons.push('component attributes');
+        if (!arraysEqual(a.declarations, b.declarations) || !arraysEqual(a.publicSignatures, b.publicSignatures)) {
+            reasons.push('public PHP signature');
+        }
+        if (!arraysEqual(a.attributes, b.attributes)) reasons.push('PHP attributes');
         if (!arraysEqual(a.twigRegistrations, b.twigRegistrations)) reasons.push('Twig registration');
         return reasons;
     }

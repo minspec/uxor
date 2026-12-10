@@ -97,7 +97,7 @@ while IFS= read -r path; do
         tools/icon-lint.mjs) on contrast ;;
         tools/fence-coverage.mjs) on contrast static-site runtime-export ;;
         # The README checks: Contrast runs them and their cases
-        tools/readme-versions.mjs | tools/readme-pairing.mjs) on contrast ;;
+        tools/readme-versions.mjs | tools/readme-pairing.mjs | tools/php-surface.php) on contrast ;;
         tools/build-static.sh) on static-site runtime-export ;;
         tools/tests/fresh-install.sh | tools/tests/check-fresh-app.sh | tools/tests/docker-install.sh) on fresh-install ;;
         tools/tests/install-scenario.sh) on fresh-install ;;
