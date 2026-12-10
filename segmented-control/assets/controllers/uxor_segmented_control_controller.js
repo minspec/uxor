@@ -131,9 +131,7 @@ export default class extends Controller {
     #recoverSelection() {
         const items = this.#enabledItems();
         if (0 === items.length) {
-            for (const item of this.itemTargets) {
-                item.setAttribute('tabindex', '-1');
-            }
+            this.#apply('', false);
             return;
         }
         if (!items.some((item) => item.dataset.value === this.#value)) {

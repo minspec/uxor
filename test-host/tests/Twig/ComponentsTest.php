@@ -508,4 +508,16 @@ final class ComponentsTest extends KernelTestCase
             self::assertSame($triggerId, $panels->eq($i)->attr('aria-labelledby'));
         }
     }
+
+    public function testResourceIndexSkipsContentSlotEvaluationWhenEmpty(): void
+    {
+        $twig = self::getContainer()->get('twig');
+        $html = $twig->createTemplate(
+            '<twig:ResourceIndex title="Projects" :empty="true" emptyTitle="No projects">'
+            .'<twig:block name="content">{{ items[0].name }}</twig:block>'
+            .'</twig:ResourceIndex>'
+        )->render(['items' => []]);
+
+        self::assertStringContainsString('No projects', $html);
+    }
 }

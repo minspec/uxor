@@ -95,6 +95,7 @@ export default class extends DialogController {
         const item = event.currentTarget;
         if (item.disabled || 'true' === item.getAttribute('aria-disabled')) {
             event.preventDefault();
+            event.stopImmediatePropagation();
             return;
         }
         this.closeDialogNow();

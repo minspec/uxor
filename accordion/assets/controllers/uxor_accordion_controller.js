@@ -37,7 +37,7 @@ export default class extends Controller {
         const open = 'true' !== currentTarget.getAttribute('aria-expanded');
         if (open && !this.multipleValue) {
             for (const other of this.triggerTargets) {
-                if (other !== currentTarget) {
+                if (other !== currentTarget && 'true' === other.getAttribute('aria-expanded')) {
                     this.#setExpanded(other, false, false);
                 }
             }

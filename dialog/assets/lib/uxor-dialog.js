@@ -156,6 +156,18 @@ export class DialogController extends Controller {
         }
     }
 
+    dialogTargetConnected(dialog) {
+        if (dialog === this.#dialog()) {
+            this.#bindDialog(dialog);
+        }
+    }
+
+    dialogTargetDisconnected(dialog) {
+        if (dialog === this.#boundDialog) {
+            this.#unbindDialog();
+        }
+    }
+
     open() {
         this.openDialog(true);
     }
@@ -179,6 +191,7 @@ export class DialogController extends Controller {
         if (!dialog) {
             return;
         }
+        this.#bindDialog(dialog);
         const config = this.dialogConfig();
         this.#cancelClose(dialog, config.enterAttr);
         this.beforeDialogOpen?.(animate);

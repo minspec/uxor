@@ -187,4 +187,34 @@ describeRecipe('uxor/modal', () => {
         await expect(page.getByRole('dialog')).toBeHidden();
         await expect(page.getByRole('button', { name: 'Open Modal' })).toHaveAttribute('aria-expanded', 'false');
     });
+
+    test('rebinds backdrop dismissal and native close sync when the dialog element is replaced inside a connected wrapper', async ({ page, gotoExample }) => {
+        await gotoExample('uxor/modal/default');
+        const trigger = page.getByRole('button', { name: 'Open Modal' });
+
+        // Simulate a Turbo Stream replacing <dialog> while the enclosing [data-controller="uxor-modal"] stays connected.
+        await page.evaluate(() => {
+            const oldDialog = document.querySelector('[data-controller="uxor-modal"] dialog')!;
+            const replacement = oldDialog.cloneNode(true) as HTMLDialogElement;
+            replacement.setAttribute('data-replaced', 'true');
+            oldDialog.replaceWith(replacement);
+        });
+
+        await trigger.click();
+        const dialog = page.locator('dialog[data-replaced="true"]');
+        await expect(dialog).toBeVisible();
+        await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+        // Backdrop click must still dismiss the replacement dialog and reset aria-expanded.
+        await page.mouse.click(5, 5);
+        await expect(dialog).toBeHidden();
+        await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+        // Reopen and verify native dialog.close() still syncs trigger aria-expanded.
+        await trigger.click();
+        await expect(dialog).toBeVisible();
+        await dialog.evaluate((el: HTMLDialogElement) => el.close());
+        await expect(dialog).toBeHidden();
+        await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    });
 });

@@ -65,6 +65,9 @@ export default class extends Controller {
         } catch {
             copied = false;
         }
+        if (run !== this.#run || !this.element.isConnected) {
+            return;
+        }
         if (!copied) {
             copied = this.#fallbackCopy(text);
         }

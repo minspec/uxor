@@ -128,4 +128,58 @@ describeRecipe('uxor/copy-button', () => {
         await expect.poll(readCopied).toBe('php bin/console ux:install copy-button');
         await expect(wrapper).toHaveAttribute('data-copied', '');
     });
+
+    test('does not run fallback copy for a superseded clipboard write that rejects after a newer copy succeeds', async ({ page, gotoExample }) => {
+        await gotoExample('uxor/copy-button/default');
+
+        const wrapper = page.locator('[data-controller="uxor-copy-button"]').first();
+        const button = wrapper.getByRole('button', { name: 'Copy' });
+
+        await page.evaluate(() => {
+            (window as any).__writes = [] as string[];
+            (window as any).__fallbackCalls = 0;
+            let rejectFirst!: (err: Error) => void;
+            let call = 0;
+            Object.defineProperty(navigator, 'clipboard', {
+                configurable: true,
+                value: {
+                    writeText: (text: string) => {
+                        call++;
+                        if (1 === call) {
+                            return new Promise<void>((_, reject) => {
+                                rejectFirst = reject;
+                            });
+                        }
+                        (window as any).__writes.push(text);
+                        return Promise.resolve();
+                    },
+                },
+            });
+            (window as any).__rejectFirst = () => rejectFirst(new Error('denied'));
+            document.execCommand = (cmd: string) => {
+                if ('copy' === cmd) {
+                    (window as any).__fallbackCalls++;
+                    const active = document.activeElement as HTMLTextAreaElement | null;
+                    (window as any).__writes.push(`fallback:${active?.value ?? ''}`);
+                    return true;
+                }
+                return false;
+            };
+        });
+
+        // Start copy #1 (hangs pending), change text, run copy #2 (succeeds), then reject copy #1.
+        await button.click();
+        await page.evaluate(() => {
+            document.getElementById('install-snippet')!.textContent = 'second-snippet';
+        });
+        await button.click();
+        await expect.poll(() => page.evaluate(() => (window as any).__writes)).toEqual(['second-snippet']);
+
+        await page.evaluate(() => (window as any).__rejectFirst());
+        // Flush microtasks so the rejected promise handler runs before checking.
+        await page.evaluate(() => new Promise((r) => setTimeout(r, 20)));
+
+        expect(await page.evaluate(() => (window as any).__fallbackCalls)).toBe(0);
+        expect(await page.evaluate(() => (window as any).__writes)).toEqual(['second-snippet']);
+    });
 });
