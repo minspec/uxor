@@ -86,10 +86,17 @@ const jobWrites = {
     'release-checks.yml': { issue: ['issues'], start: ['actions'] },
 };
 
-// Only the image refresh proposal's pinned GitHub App token action may read a secret.
+// Only these reviewed workflow jobs may pass their dedicated GitHub App private key to the pinned token action.
+const appTokenSecrets = [
+    { file: '.github/workflows/refresh-images.yml', job: 'propose', secret: 'UXOR_IMAGE_REFRESH_APP_PRIVATE_KEY' },
+    { file: '.github/workflows/release.yml', job: 'sync-dev', secret: 'UXOR_RELEASE_SYNC_APP_PRIVATE_KEY' },
+];
 
-function imageRefreshKeyInput(lines, index) {
-    if (!/^\s+private-key:\s*\$\{\{\s*secrets\.UXOR_IMAGE_REFRESH_APP_PRIVATE_KEY\s*\}\}\s*$/.test(lines[index])) return false;
+function allowedAppTokenKeyInput(file, job, lines, index) {
+    const allowed = appTokenSecrets.find((entry) => entry.file === file && entry.job === job);
+    if (!allowed) return false;
+    const keyPattern = new RegExp(`^\\s+private-key:\\s*\\$\\{\\{\\s*secrets\\.${allowed.secret}\\s*\\}\\}\\s*$`);
+    if (!keyPattern.test(lines[index])) return false;
     const before = lines.slice(0, index);
     const parent = before.findLastIndex((line) => line.trim() && !line.trimStart().startsWith('#') && indentOf(line) < indentOf(lines[index]));
     if (parent < 1 || !/^\s+with:\s*$/.test(lines[parent])) return false;
@@ -339,9 +346,9 @@ function credentialProblems(file, lines) {
         if (/\bsecrets:\s*inherit\b/.test(content)) {
             problems.push(`${file}:${index + 1}: secrets: inherit hands every secret on; name the one the workflow needs`);
         }
-        const imageRefreshKey = file === '.github/workflows/refresh-images.yml' && job === 'propose' && imageRefreshKeyInput(lines, index);
-        if (secretLines.has(index) && !imageRefreshKey) {
-            problems.push(`${file}:${index + 1}: a secret is read outside the image refresh App token input`);
+        const allowedAppKey = allowedAppTokenKeyInput(file, job, lines, index);
+        if (secretLines.has(index) && !allowedAppKey) {
+            problems.push(`${file}:${index + 1}: a secret is read outside the reviewed GitHub App token inputs`);
         }
 
         const run = /^(\s*)(?:-\s*)?run:\s*(.*)$/.exec(line);

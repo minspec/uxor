@@ -357,10 +357,14 @@ test('the release job runs no install check and keeps no git credentials; the ch
     };
     assert.match(jobText('check'), /permissions:\s*\n\s+contents: read/);
     assert.doesNotMatch(jobText('check'), /: write/);
-    for (const job of ['check', 'release']) {
+    for (const job of ['check', 'release', 'sync-dev']) {
         assert.match(jobText(job), /persist-credentials: false/, `${job}: the checkout keeps no credentials`);
         assert.match(jobText(job), /^\s+ref: main\s*$/m, `${job}: checks out main by name; the commit CI passed on is read as history`);
     }
+    assert.match(jobText('sync-dev'), /environment: release-sync/, 'sync-dev runs only in the release-sync environment');
+    assert.match(jobText('sync-dev'), /permissions:\s*\n\s+contents: read/, 'sync-dev holds no GITHUB_TOKEN write scope');
+    assert.match(jobText('sync-dev'), /vars\.UXOR_RELEASE_SYNC_APP_CLIENT_ID != ''/, 'sync-dev skips cleanly when the App is not configured');
+    assert.match(jobText('sync-dev'), /uses: actions\/create-github-app-token@[a-f0-9]{40}/, 'sync-dev uses a pinned GitHub App token action');
 });
 
 test('a release published by an overlapping run while this one waited: no second create, the job and the website go on', () => {
@@ -377,6 +381,123 @@ test('a release published by an overlapping run while this one waited: no second
         assert.match(job.log, /0\.2\.0: already released/);
         assert.equal(job.failed, false, job.log);
         assert.equal(job.pages, true);
+    } finally {
+        rmSync(fx.dir, { recursive: true, force: true });
+    }
+});
+
+/** Runs the actual sync-dev bash step against a real bare origin repository and stubbed gh CLI. */
+function runSyncDev(fx, { origin, ghState = {} }) {
+    const syncStep = steps(workflow, 'sync-dev').find((step) => step.id === 'sync');
+    assert.ok(syncStep?.run, 'sync-dev has a sync step');
+    const temp = mkdtempSync(join(fx.dir, 'sync-temp-'));
+    const calls = join(temp, 'gh-calls');
+    const summary = join(temp, 'summary.md');
+    writeFileSync(calls, '');
+    writeFileSync(summary, '');
+    const bin = join(temp, 'bin');
+    mkdirSync(bin);
+    writeFileSync(join(bin, 'gh'), `#!/usr/bin/env bash
+set -euo pipefail
+echo "gh $*" >> "$GH_CALLS"
+case "$1 $2" in
+    'pr list')
+        if [ -n "\${GH_OPEN_PR:-}" ]; then echo "$GH_OPEN_PR"; fi
+        exit 0 ;;
+    'pr create')
+        echo "https://github.com/xormania/uxor/pull/999"
+        exit 0 ;;
+    'api users/'*)
+        echo "123456"
+        exit 0 ;;
+esac
+echo "gh: unexpected $*" >&2; exit 2
+`);
+    chmodSync(join(bin, 'gh'), 0o755);
+    const script = join(temp, 'sync.sh');
+    writeFileSync(script, syncStep.run);
+    const run = spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', script], {
+        cwd: fx.repo,
+        encoding: 'utf8',
+        env: {
+            PATH: `${bin}:${process.env.PATH}`,
+            HOME: fx.dir,
+            RUNNER_TEMP: temp,
+            GITHUB_STEP_SUMMARY: summary,
+            GH_CALLS: calls,
+            GH_TOKEN: 'app-token',
+            APP_SLUG: 'uxor-release-sync',
+            COMMIT: fx.rel2,
+            VERSION: '0.2.0',
+            REPO: 'xormania/uxor',
+            ...ghState,
+        },
+    });
+    return {
+        status: run.status,
+        log: run.stdout + run.stderr,
+        summary: readFileSync(summary, 'utf8'),
+        ghCalls: readFileSync(calls, 'utf8').split('\n').filter(Boolean),
+        originRef: (ref) => g(origin, 'rev-parse', '--verify', ref),
+    };
+}
+
+function withBareOrigin(fx) {
+    const origin = join(fx.dir, 'origin.git');
+    g(fx.dir, 'init', '-q', '--bare', origin);
+    g(fx.repo, 'remote', 'add', 'origin', origin);
+    g(fx.repo, 'push', '-q', 'origin', 'main', 'dev');
+    return origin;
+}
+
+test('sync-dev fast-forwards dev to the tagged main merge commit without creating a pull request', () => {
+    const fx = fixture();
+    try {
+        const origin = withBareOrigin(fx);
+        const beforeDev = g(origin, 'rev-parse', 'refs/heads/dev');
+        assert.notEqual(beforeDev, fx.rel2);
+        const res = runSyncDev(fx, { origin });
+        assert.equal(res.status, 0, res.log);
+        assert.equal(res.originRef('refs/heads/dev'), fx.rel2, 'origin/dev fast-forwarded to main merge commit');
+        assert.deepEqual(res.ghCalls, [], 'no pull request created on clean fast-forward');
+        assert.match(res.summary, /Fast-forwarded dev/);
+
+        // Re-running after dev is already synced is a clean no-op
+        const rerun = runSyncDev(fx, { origin });
+        assert.equal(rerun.status, 0, rerun.log);
+        assert.deepEqual(rerun.ghCalls, []);
+        assert.match(rerun.summary, /already contains 0\.2\.0/);
+    } finally {
+        rmSync(fx.dir, { recursive: true, force: true });
+    }
+});
+
+test('sync-dev falls back to a sync pull request when dev diverged, and reuses an existing open sync pull request', () => {
+    const fx = fixture();
+    try {
+        // Advance dev independently so main cannot fast-forward it
+        g(fx.repo, 'checkout', '-q', 'dev');
+        writeFileSync(join(fx.repo, 'next-work.txt'), 'concurrent work on dev\n');
+        g(fx.repo, 'add', 'next-work.txt');
+        g(fx.repo, 'commit', '-qm', 'feat: concurrent work on dev');
+        const divergedDev = g(fx.repo, 'rev-parse', 'HEAD');
+        g(fx.repo, 'checkout', '-q', 'main');
+        const origin = withBareOrigin(fx);
+
+        const res = runSyncDev(fx, { origin });
+        assert.equal(res.status, 0, res.log);
+        assert.equal(res.originRef('refs/heads/dev'), divergedDev, 'diverged dev is never force-pushed');
+        const syncHead = res.originRef('refs/heads/sync/0.2.0');
+        assert.equal(g(origin, 'merge-base', '--is-ancestor', fx.rel2, syncHead), '');
+        assert.equal(g(origin, 'merge-base', '--is-ancestor', divergedDev, syncHead), '');
+        assert.ok(res.ghCalls.some((c) => c.startsWith('gh pr create ') && c.includes('--base dev') && c.includes('--head sync/0.2.0')), res.ghCalls.join('\n'));
+        assert.match(res.summary, /Opened sync pull request for 0\.2\.0/);
+
+        // If the sync PR is already open, do not push again or open a duplicate PR
+        const rerun = runSyncDev(fx, { origin, ghState: { GH_OPEN_PR: 'https://github.com/xormania/uxor/pull/999' } });
+        assert.equal(rerun.status, 0, rerun.log);
+        assert.equal(rerun.ghCalls.some((c) => c.startsWith('gh pr create ')), false, 'no duplicate sync PR');
+        assert.match(rerun.summary, /Sync pull request already open/);
     } finally {
         rmSync(fx.dir, { recursive: true, force: true });
     }

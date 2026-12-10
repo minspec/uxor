@@ -91,4 +91,40 @@ test('ci.yml comparison-base resolution walks recent verified green runs on the 
     assert.match(ci, /git merge-base --is-ancestor "\$sha" "\$common"/);
     assert.match(ci, /git merge-base --is-ancestor "\$base" "\$sha"/);
     assert.match(ci, /select\(\.name == "CI result"\)/);
+
+    const filterMatch = ci.match(/target=\$\(jq -rs --arg repo "\$REPO" --arg head "\$\{REF#refs\/heads\/\}" '\n([\s\S]*?)' <<< "\$pulls"\)/);
+    assert.ok(filterMatch, 'extracts the jq target-branch filter from ci.yml');
+    const filter = filterMatch[1];
+    const repo = 'xormania/uxor';
+    const pr = (head, base, association = 'OWNER', headRepo = repo) => ({
+        head: { ref: head, repo: { full_name: headRepo } },
+        base: { ref: base, repo: { full_name: repo } },
+        author_association: association,
+    });
+    const resolve = (head, prs) => execFileSync('jq', ['-rs', '--arg', 'repo', repo, '--arg', 'head', head, filter], {
+        input: JSON.stringify(prs),
+        encoding: 'utf8',
+    }).trim();
+
+    const activeWork = [
+        pr('work/ux-css', 'dev', 'OWNER'),
+        pr('work/ux-css--tokens', 'work/ux-css', 'OWNER'),
+        pr('feat/normal', 'dev', 'CONTRIBUTOR'),
+    ];
+    assert.equal(resolve('work/ux-css--tokens', activeWork), 'work/ux-css', 'slice PR diffs against its work/* parent');
+    assert.equal(resolve('work/ux-css--blocks', activeWork), 'work/ux-css', 'unopened slice branch resolves its active work/* parent');
+    assert.equal(resolve('work/ux-css', activeWork), 'dev', 'work/* integration branch diffs against dev');
+    assert.equal(resolve('feat/normal', activeWork), 'dev', 'ordinary feature branch diffs against dev');
+
+    const untrustedWork = [
+        pr('work/untrusted', 'dev', 'NONE'),
+        pr('work/untrusted--slice', 'work/untrusted', 'NONE'),
+    ];
+    assert.equal(resolve('work/untrusted--slice', untrustedWork), '', 'non-maintainer work/* branch is not trusted as a comparison base');
+
+    const hotfix = [
+        pr('release/0.4.1', 'main', 'OWNER'),
+        pr('fix/urgent', 'release/0.4.1', 'OWNER'),
+    ];
+    assert.equal(resolve('fix/urgent', hotfix), 'release/0.4.1', 'hotfix PR diffs against its active release/X.Y.Z branch');
 });

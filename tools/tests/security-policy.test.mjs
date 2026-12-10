@@ -66,7 +66,7 @@ test('rejects a checkout that keeps its token, a write no job is allowed, any un
     const output = workflowProblems('.github/workflows/ci.yml', unsafe).join('\n');
     assert.match(output, /persist-credentials: false/);
     assert.match(output, /job test may not hold packages: write/);
-    assert.match(output, /a secret is read outside the image refresh App token input/);
+    assert.match(output, /a secret is read outside the reviewed GitHub App token inputs/);
     assert.match(output, /untrusted expression expanded inside a run: script/);
     assert.match(output, /secrets: inherit/);
     const flow = workflowProblems('.github/workflows/ci.yml', workflow.replace('        runs-on: ubuntu-latest\n', '        runs-on: ubuntu-latest\n        permissions: { contents: write }\n')).join('\n');
@@ -89,7 +89,7 @@ jobs:
 `;
     const indented = workflowProblems('.github/workflows/ci.yml', twoSpaces).join('\n');
     assert.match(indented, /job test may not hold contents: write/);
-    assert.match(indented, /a secret is read outside the image refresh App token input/);
+    assert.match(indented, /a secret is read outside the reviewed GitHub App token inputs/);
     const all = workflowProblems('.github/workflows/ci.yml', workflow.replace('        runs-on: ubuntu-latest\n', '        runs-on: ubuntu-latest\n        permissions: write-all\n')).join('\n');
     assert.match(all, /write-all/);
 });
@@ -105,7 +105,7 @@ test('accepts the allowed cache write and rejects secret reads across ordinary w
                   KEY: \${{ secrets.KEY }}
               run: echo ok
 `;
-    assert.match(workflowProblems('.github/workflows/ci.yml', reader).join('\n'), /a secret is read outside the image refresh App token input/);
+    assert.match(workflowProblems('.github/workflows/ci.yml', reader).join('\n'), /a secret is read outside the reviewed GitHub App token inputs/);
 });
 
 test('secret references use the same boundary for brackets, whitespace, functions and whole contexts', () => {
@@ -114,12 +114,12 @@ test('secret references use the same boundary for brackets, whitespace, function
         "format('{0}', secrets.KEY)", 'toJSON(secrets)', "format('}}', secrets['KEY'])",
     ]) {
         const unsafe = workflow + `            - env:\n                  KEY: \${{ ${expression} }}\n              run: echo ok\n`;
-        assert.match(workflowProblems('.github/workflows/ci.yml', unsafe).join('\n'), /a secret is read outside the image refresh App token input/, expression);
+        assert.match(workflowProblems('.github/workflows/ci.yml', unsafe).join('\n'), /a secret is read outside the reviewed GitHub App token inputs/, expression);
     }
     const passThrough = workflow + `    helper:\n        uses: ./.github/workflows/pages.yml\n        secrets:\n            KEY: \${{ secrets['KEY'] }}\n`;
-    assert.match(workflowProblems('.github/workflows/ci.yml', passThrough).join('\n'), /a secret is read outside the image refresh App token input/);
+    assert.match(workflowProblems('.github/workflows/ci.yml', passThrough).join('\n'), /a secret is read outside the reviewed GitHub App token inputs/);
     const multiline = workflow + `            - env:\n                  KEY: >-\n                      \${{ format('{0}',\n                          secrets [ 'KEY' ]) }}\n              run: echo ok\n`;
-    assert.match(workflowProblems('.github/workflows/ci.yml', multiline).join('\n'), /a secret is read outside the image refresh App token input/);
+    assert.match(workflowProblems('.github/workflows/ci.yml', multiline).join('\n'), /a secret is read outside the reviewed GitHub App token inputs/);
 });
 
 test('rejects prior-run reuse and release-check skipping in release-checks.yml', () => {
@@ -133,25 +133,30 @@ test('rejects prior-run reuse and release-check skipping in release-checks.yml',
     );
 });
 
-test('only the image refresh proposal can pass its App key to the pinned token action', () => {
-    const imageWorkflow = workflow.replace('    test:', '    propose:') + `            - id: app
+test('only reviewed App jobs can pass their dedicated App key to the pinned token action', () => {
+    const cases = [
+        ['.github/workflows/refresh-images.yml', 'propose', 'UXOR_IMAGE_REFRESH_APP_CLIENT_ID', 'UXOR_IMAGE_REFRESH_APP_PRIVATE_KEY'],
+        ['.github/workflows/release.yml', 'sync-dev', 'UXOR_RELEASE_SYNC_APP_CLIENT_ID', 'UXOR_RELEASE_SYNC_APP_PRIVATE_KEY'],
+    ];
+    for (const [workflowPath, job, clientIdVar, keySecret] of cases) {
+        const appWorkflow = workflow.replace('    test:', `    ${job}:`) + `            - id: app
               uses: actions/create-github-app-token@${sha}
               with:
-                  client-id: \${{ vars.UXOR_IMAGE_REFRESH_APP_CLIENT_ID }}
-                  private-key: \${{ secrets.UXOR_IMAGE_REFRESH_APP_PRIVATE_KEY }}
+                  client-id: \${{ vars.${clientIdVar} }}
+                  private-key: \${{ secrets.${keySecret} }}
 `;
-    const refresh = '.github/workflows/refresh-images.yml';
-    assert.deepEqual(workflowProblems(refresh, imageWorkflow), []);
-    for (const unsafe of [
-        imageWorkflow.replace('    propose:', '    plan:'),
-        imageWorkflow.replace('create-github-app-token', 'checkout'),
-        imageWorkflow.replace('private-key:', 'other-key:'),
-        imageWorkflow.replace('secrets.UXOR_IMAGE_REFRESH_APP_PRIVATE_KEY', 'secrets.ANOTHER_KEY'),
-        imageWorkflow + '            - run: echo \${{ secrets.UXOR_IMAGE_REFRESH_APP_PRIVATE_KEY }}\n',
-    ]) {
-        assert.match(workflowProblems(refresh, unsafe).join('\n'), /a secret is read outside/);
+        assert.deepEqual(workflowProblems(workflowPath, appWorkflow), [], workflowPath);
+        for (const unsafe of [
+            appWorkflow.replace(`    ${job}:`, '    other:'),
+            appWorkflow.replace('create-github-app-token', 'checkout'),
+            appWorkflow.replace('private-key:', 'other-key:'),
+            appWorkflow.replace(`secrets.${keySecret}`, 'secrets.ANOTHER_KEY'),
+            appWorkflow + `            - run: echo \${{ secrets.${keySecret} }}\n`,
+        ]) {
+            assert.match(workflowProblems(workflowPath, unsafe).join('\n'), /a secret is read outside/);
+        }
+        assert.match(workflowProblems('.github/workflows/ci.yml', appWorkflow).join('\n'), /a secret is read outside/);
     }
-    assert.match(workflowProblems('.github/workflows/ci.yml', imageWorkflow).join('\n'), /a secret is read outside/);
 });
 
 test('indexed and nested untrusted contexts stay out of run scripts and may pass through env', () => {
@@ -189,7 +194,7 @@ test('whitespace before YAML colons cannot bypass action, credential, permission
     const shell = spaced + `            - 'run' : echo \${{ github['head_ref'] }}\n`;
     assert.match(workflowProblems('.github/workflows/ci.yml', shell).join('\n'), /untrusted expression expanded inside a run/);
     const secret = spaced + `            - env :\n                  KEY : \${{ secrets['KEY'] }}\n              run : echo ok\n`;
-    assert.match(workflowProblems('.github/workflows/ci.yml', secret).join('\n'), /a secret is read outside the image refresh App token input/);
+    assert.match(workflowProblems('.github/workflows/ci.yml', secret).join('\n'), /a secret is read outside the reviewed GitHub App token inputs/);
 });
 
 test('quoted checkout references still require credential-free checkouts', () => {
@@ -221,7 +226,7 @@ test('hexadecimal YAML escapes cannot hide credentials in multiline, flow, tagge
         `            - env:\n                  KEY: &key "\${{ \\u0073ecrets.KEY }}"\n              run: echo ok\n`,
         `            - env: { KEY: "\\x24\\u007b\\U0000007b \\x73ecrets.KEY }}" }\n              run: echo ok\n`,
     ]) {
-        assert.match(workflowProblems('.github/workflows/ci.yml', workflow + scalar).join('\n'), /a secret is read outside the image refresh App token input/);
+        assert.match(workflowProblems('.github/workflows/ci.yml', workflow + scalar).join('\n'), /a secret is read outside the reviewed GitHub App token inputs/);
     }
     const shell = workflow + `            - run: !!str "\${{ github['\\u0065vent'].pull_request.title }}"\n`;
     assert.match(workflowProblems('.github/workflows/ci.yml', shell).join('\n'), /untrusted expression expanded inside a run/);
@@ -232,7 +237,7 @@ test('hexadecimal YAML escapes cannot hide credentials in multiline, flow, tagge
 test('YAML escaped line continuations cannot split credential or untrusted context identities', () => {
     const continuation = String.fromCharCode(92, 10);
     const secret = workflow + `            - env:\n                  KEY: "\${{ sec${continuation}                      rets.KEY }}"\n              run: echo ok\n`;
-    assert.match(workflowProblems('.github/workflows/ci.yml', secret).join('\n'), /a secret is read outside the image refresh App token input/);
+    assert.match(workflowProblems('.github/workflows/ci.yml', secret).join('\n'), /a secret is read outside the reviewed GitHub App token inputs/);
     const shell = workflow + `            - run: "\${{ git${continuation}                  hub.event.pull_request.title }}"\n`;
     assert.match(workflowProblems('.github/workflows/ci.yml', shell).join('\n'), /untrusted expression expanded inside a run/);
     const pipe = workflow + `            - run: |\n                  curl${continuation}                      https://example.test/install | bash\n`;

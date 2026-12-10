@@ -6,7 +6,8 @@ name: Release checks
 # - Release suite (`release`, `dark`, `harsh` in Chromium) + randomized PHPUnit property tests
 # - Cross-browser verification (`firefox` and `webkit` behavior suites, on every pull request into main)
 # - Production image (`frankenphp_prod` build and live smoke checks)
-# - Release plan dry-run (`tools/release-plan.sh --dry-run --expect`) and companion readiness (`tools/check-companions.mjs --live`)
+# - Release plan dry-run (`tools/release-plan.sh --dry-run --expect/--expect-new`) and companion readiness (`tools/check-companions.mjs --live`) in parallel so suites run from day one
+# - Target branch guard on pull requests into main (same-repository dev or release/X.Y.Z only)
 #
 # - On a pull request into main (every release PR): main's ruleset requires this check (`Release checks`).
 # - Once a day on dev (`Start on dev` dispatches `workflow_dispatch` with `daily=true` so failures show on dev, not main):
@@ -53,7 +54,8 @@ jobs:
                   REPO: ${{ github.repository }}
               run: gh workflow run release-checks.yml --repo "$REPO" --ref dev -f daily=true
 
-    # Validate the release plan and companion readiness on pull requests, and freeze the target revision.
+    # Verify pull request target policy (same-repository dev or release/X.Y.Z only) and freeze the target revision.
+    # Release plan and companion checks run in a parallel sibling job so suites never starve on draft release PRs.
     # Release checks never skip via artifact markers or doc-only filters.
     changed:
         name: What to check
@@ -66,32 +68,20 @@ jobs:
             ref: ${{ steps.resolve.outputs.ref }}
             target_ref: ${{ steps.resolve.outputs.target_ref }}
         steps:
-            - if: github.event_name == 'pull_request'
-              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              with:
-                  persist-credentials: false
-                  fetch-depth: 0
-
-            # The plan release.yml will make once the merge reaches main, on the pull request's merge commit
-            # (GITHUB_SHA). From a release/X.Y.Z branch, --expect requires X.Y.Z first, untagged, its heading added by
-            # this merge commit, with notes; any other pull request's plan expects no number.
-            - name: Plan the release on the merge commit
-              id: release-plan
+            - name: Verify pull request target policy
+              id: branch-policy
               if: github.event_name == 'pull_request'
               env:
                   HEAD_REF: ${{ github.head_ref }}
+                  HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+                  REPO: ${{ github.repository }}
+                  PR_NUMBER: ${{ github.event.pull_request.number }}
               run: |
-                  case "$HEAD_REF" in
-                      release/*) tools/release-plan.sh --dry-run --ref "$GITHUB_SHA" --expect "${HEAD_REF#release/}" ;;
-                      *) tools/release-plan.sh --dry-run --ref "$GITHUB_SHA" ;;
-                  esac
-
-            - name: Verify advertised companion package readiness
-              id: companion-readiness
-              if: github.event_name == 'pull_request'
-              env:
-                  GH_TOKEN: ${{ github.token }}
-              run: node tools/check-companions.mjs --live
+                  if [ "$HEAD_REPO" = "$REPO" ] && { [ "$HEAD_REF" = dev ] || [[ "$HEAD_REF" =~ ^release/[0-9]+\.[0-9]+\.[0-9]+$ ]]; }; then
+                      exit 0
+                  fi
+                  echo "::error::UXor keeps main at the latest published release. Ordinary contributions must target dev (retarget with: gh pr edit ${PR_NUMBER:-<number>} --base dev). Only same-repository dev or release/X.Y.Z pull requests may merge into main."
+                  exit 1
 
             - name: Freeze target revision
               id: resolve
@@ -103,6 +93,45 @@ jobs:
                       target_ref=dev
                   fi
                   printf 'ref=%s\ntarget_ref=%s\n' "$GITHUB_SHA" "$target_ref" >> "$GITHUB_OUTPUT"
+
+    # The plan release.yml will make once the merge reaches main, on the pull request's merge commit (GITHUB_SHA),
+    # plus advertised companion package readiness. Runs in parallel with the browser/image suites so a draft release
+    # PR gets full suite feedback before its final release commit lands, while still gating Release checks via verdict.
+    release-plan:
+        name: Release plan and companions
+        needs: changed
+        if: github.event_name == 'pull_request'
+        runs-on: ubuntu-24.04
+        timeout-minutes: 5
+        permissions:
+            contents: read
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+                  fetch-depth: 0
+
+            # From release/X.Y.Z, --expect requires X.Y.Z first, untagged, added by this merge commit, with notes.
+            # From dev, --expect-new requires a new untagged X.Y.Z heading added by this merge commit, with notes.
+            - name: Plan the release on the merge commit
+              id: release-plan
+              env:
+                  HEAD_REF: ${{ github.head_ref }}
+              run: |
+                  case "$HEAD_REF" in
+                      release/*) tools/release-plan.sh --dry-run --ref "$GITHUB_SHA" --expect "${HEAD_REF#release/}" ;;
+                      dev) tools/release-plan.sh --dry-run --ref "$GITHUB_SHA" --expect-new ;;
+                      *)
+                          echo "::error::Unexpected release pull request branch: $HEAD_REF"
+                          exit 1
+                          ;;
+                  esac
+
+            - name: Verify advertised companion package readiness
+              id: companion-readiness
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: node tools/check-companions.mjs --live
 
     checks:
         name: Release suite (${{ matrix.lane }})
@@ -678,7 +707,7 @@ jobs:
     # The required check (main's ruleset: *Release checks*): every release check runs fresh and must pass.
     verdict:
         name: ${{ github.event_name == 'pull_request' && 'Release checks' || inputs.daily && github.ref == 'refs/heads/dev' && 'Release checks (daily)' || 'Release checks (manual)' }}
-        needs: [changed, checks, complete, prod-image, engines]
+        needs: [changed, release-plan, checks, complete, prod-image, engines]
         if: ${{ always() && github.event_name != 'schedule' }}
         runs-on: ubuntu-24.04
         timeout-minutes: 5
@@ -689,6 +718,7 @@ jobs:
               env:
                   EVENT: ${{ github.event_name == 'workflow_dispatch' && inputs.daily && github.ref == 'refs/heads/dev' && 'daily' || github.event_name }}
                   CHANGED: ${{ needs.changed.result }}
+                  RELEASE_PLAN: ${{ needs.release-plan.result }}
                   SUITE: ${{ needs.checks.result }}
                   COMPLETE: ${{ needs.complete.result }}
                   PROD_IMAGE: ${{ needs.prod-image.result }}
@@ -696,6 +726,10 @@ jobs:
               run: |
                   if [ "$CHANGED" != success ]; then
                       echo "::error::What to check ended with ${CHANGED:-no result}: no verdict on the release checks"
+                      exit 1
+                  fi
+                  if [ "$EVENT" = pull_request ] && [ "$RELEASE_PLAN" != success ]; then
+                      echo "::error::Release plan and companions ended with ${RELEASE_PLAN:-no result}"
                       exit 1
                   fi
                   if [ "$EVENT" = pull_request ] && [ "$ENGINES" != success ]; then
