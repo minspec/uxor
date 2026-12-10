@@ -13,6 +13,7 @@
 /tools/check-companions.mjs @xormania
 /tools/companions.json @xormania
 /tools/lib/ontology.mjs @xormania
+/tools/lib/php-sinks.php @xormania
 /tools/ontology.json @xormania
 /tools/ontology.mjs @xormania
 /tools/check-kit-archive.mjs @xormania

@@ -318,6 +318,115 @@ test('finds Symfony Process as PHP process execution', () => {
     assert.doesNotMatch(output, /Runner\.php:5:/);
 });
 
+test('PHP token scanner ignores comments, string literals, heredocs, attributes, and non-sink method declarations or calls', () => {
+    const files = [{
+        path: 'editor/src/SafeDoc.php',
+        source: `<?php
+namespace App\\Editor;
+
+use App\\Workflow\\Process;
+
+// shell_exec($cmd);
+# exec($cmd);
+/* unserialize($x); new Process($argv); */
+/**
+ * Example: Process::fromShellCommandline($line) and \`whoami\`
+ */
+#[System('not a function call')]
+final class SafeDoc
+{
+    public function describe(object $pdo): string
+    {
+        $a = 'shell_exec($cmd)';
+        $b = "new Process($argv) and \`ls\`";
+        $c = <<<'TXT'
+            unserialize($payload);
+            passthru($cmd);
+            TXT;
+        $pdo->exec('SELECT 1');
+        $pdo?->eval('safe');
+        $workflow = new Process();
+        return $a . $b . $c . get_class($workflow);
+    }
+
+    public function unserialize(string $data): void
+    {
+    }
+
+    public function &exec(string $query): array
+    {
+        return [$query];
+    }
+
+    public function eval(): void
+    {
+    }
+}
+`,
+    }];
+    assert.deepEqual(sinkProblems(files, []), []);
+});
+
+test('PHP token scanner flags multi-line Process, FQN, use aliases, backticks, eval, and unserialize', () => {
+    const files = [{
+        path: 'widget/src/SinkCases.php',
+        source: `<?php
+namespace App\\Widget;
+
+use Symfony\\Component\\Process\\Process as Runner;
+use Symfony\\Component\\Process as Proc;
+use Symfony\\Component\\Process\\{PhpProcess as PhpRunner};
+use function shell_exec as run_shell;
+use function \\unserialize as decode_blob;
+
+$p1 = new
+    \\Symfony\\Component\\Process\\Process($argv);
+$p2 = new Runner($argv);
+$p3 = new Proc\\Process($argv);
+$p4 = new PhpRunner($code);
+$p5 = Runner
+    ::fromShellCommandline($cmd);
+$p6 = \\Symfony\\Component\\Process\\Process::fromShellCommandline($cmd);
+$out1 = \\shell_exec($cmd);
+$out2 = run_shell($cmd);
+$out3 = \`$cmd\`;
+$out4 = eval($code);
+$data1 = unserialize($blob);
+$data2 = \\unserialize($blob);
+$data3 = decode_blob($blob);
+`,
+    }, {
+        path: 'widget/src/MultilineProcess.php',
+        source: `<?php
+$p = new
+    Process($argv);
+`,
+    }];
+    const output = sinkProblems(files, []).join('\n');
+    assert.match(output, /SinkCases\.php:10: unreviewed php-process-execution/);
+    assert.match(output, /SinkCases\.php:12: unreviewed php-process-execution/);
+    assert.match(output, /SinkCases\.php:13: unreviewed php-process-execution/);
+    assert.match(output, /SinkCases\.php:14: unreviewed php-process-execution/);
+    assert.match(output, /SinkCases\.php:15: unreviewed php-process-execution/);
+    assert.match(output, /SinkCases\.php:17: unreviewed php-process-execution/);
+    assert.match(output, /SinkCases\.php:18: unreviewed php-process-execution/);
+    assert.match(output, /SinkCases\.php:19: unreviewed php-process-execution/);
+    assert.match(output, /SinkCases\.php:20: unreviewed php-process-execution/);
+    assert.match(output, /SinkCases\.php:21: unreviewed php-process-execution/);
+    assert.match(output, /SinkCases\.php:22: unreviewed php-unserialize/);
+    assert.match(output, /SinkCases\.php:23: unreviewed php-unserialize/);
+    assert.match(output, /SinkCases\.php:24: unreviewed php-unserialize/);
+    assert.match(output, /MultilineProcess\.php:2: unreviewed php-process-execution/);
+    assert.equal(sinkProblems(files, []).length, 14);
+});
+
+test('PHP token scanner fails closed on PHP syntax errors instead of skipping sinks', () => {
+    assert.throws(
+        () => sinkProblems([{ path: 'widget/src/Broken.php', source: '<?php function ( { shell_exec($x);' }], []),
+        /parse error/i,
+    );
+});
+
 test('rejects tracked dependency, cache and browser-result paths', () => {
     assert.deepEqual(generatedPathProblems(['button/README.md', 'test-host/src/Kernel.php']), []);
     const output = generatedPathProblems(['widget/node_modules/pkg/index.js', 'test-host/public/assets/app.js', 'playwright-results/results.json']).join('\n');
@@ -353,6 +462,7 @@ test('component ownership may differ while the final trust-control block retains
         '/tools/check-companions.mjs',
         '/tools/companions.json',
         '/tools/lib/ontology.mjs',
+        '/tools/lib/php-sinks.php',
         '/tools/ontology.json',
         '/tools/ontology.mjs',
         '/tools/check-kit-archive.mjs',

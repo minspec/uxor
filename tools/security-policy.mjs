@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const script = fileURLToPath(import.meta.url);
 const repositoryRoot = dirname(dirname(script));
+const phpSinksScript = join(dirname(script), 'lib/php-sinks.php');
 
 const generatedPrefixes = [
     'test-host/vendor',
@@ -38,6 +39,7 @@ const requiredOwners = [
     '/tools/check-companions.mjs',
     '/tools/companions.json',
     '/tools/lib/ontology.mjs',
+    '/tools/lib/php-sinks.php',
     '/tools/ontology.json',
     '/tools/ontology.mjs',
     '/tools/check-kit-archive.mjs',
@@ -49,6 +51,7 @@ const requiredOwners = [
     '/tools/tests/security-policy.test.mjs',
 ];
 
+// Regex rules for Twig and JS/TS sinks; PHP files are token-scanned via tools/lib/php-sinks.php (PhpToken::tokenize).
 const sinkRules = [
     { id: 'twig-raw', extensions: ['.twig'], pattern: /\|\s*raw\b/g },
     { id: 'twig-autoescape-off', extensions: ['.twig'], pattern: /\{%-?\s*autoescape\s+false\b/g },
@@ -62,14 +65,9 @@ const sinkRules = [
         extensions: ['.js', '.mjs', '.ts'],
         pattern: /(?:\beval\s*\(|\bnew\s+Function\s*\(|\bset(?:Timeout|Interval)\s*\(\s*['"`])/g,
     },
-    {
-        id: 'php-process-execution',
-        extensions: ['.php'],
-        // the procedural functions, and Symfony Process (a Process or PhpProcess object, a shell command line)
-        pattern: /\b(?:eval|exec|shell_exec|system|passthru|popen|proc_open)\s*\(|\bnew\s+(?:Php)?Process\s*\(|\bProcess::fromShellCommandline\s*\(/g,
-    },
-    { id: 'php-unserialize', extensions: ['.php'], pattern: /\bunserialize\s*\(/g },
 ];
+
+const scannedExtensions = new Set([...sinkRules.flatMap((rule) => rule.extensions), '.php']);
 
 const normalize = (path) => path.split(sep).join('/');
 
@@ -361,11 +359,39 @@ function credentialProblems(file, lines) {
     return problems;
 }
 
+function findPhpSinks(phpFiles) {
+    if (phpFiles.length === 0) {
+        return [];
+    }
+    const payload = phpFiles.map(({ path, source }) => ({ path, source }));
+    const result = spawnSync('php', [phpSinksScript], {
+        input: JSON.stringify(payload),
+        encoding: 'utf8',
+        maxBuffer: 64 * 1024 * 1024,
+    });
+    if (result.error) {
+        throw new Error(`tools/lib/php-sinks.php failed to start: ${result.error.message}`);
+    }
+    if (result.status !== 0) {
+        throw new Error(`tools/lib/php-sinks.php exited with status ${result.status}: ${(result.stderr || result.stdout).trim()}`);
+    }
+    const parsed = JSON.parse(result.stdout);
+    if (!Array.isArray(parsed)) {
+        throw new Error('tools/lib/php-sinks.php returned a non-array payload');
+    }
+    return parsed;
+}
+
 export function findSinks(files) {
     const findings = [];
+    const phpFiles = [];
     for (const file of files) {
         // a file may name its language when its path has no extension (an executable script)
         const extension = file.extension ?? extname(file.path);
+        if (extension === '.php') {
+            phpFiles.push(file);
+            continue;
+        }
         for (const rule of sinkRules.filter((candidate) => candidate.extensions.includes(extension))) {
             const pattern = new RegExp(rule.pattern.source, rule.pattern.flags);
             for (const match of file.source.matchAll(pattern)) {
@@ -374,6 +400,9 @@ export function findSinks(files) {
                 findings.push({ path: file.path, rule: rule.id, line, text });
             }
         }
+    }
+    if (phpFiles.length > 0) {
+        findings.push(...findPhpSinks(phpFiles));
     }
     return findings;
 }
@@ -533,7 +562,7 @@ export function securityFiles(root) {
     const files = paths
         // Toolkit's Markdown templates emit document source. Its HTML templates emit markup for the website.
         .filter((path) => !(path.startsWith(join(root, 'website/templates/toolkit/doc') + sep) && path.endsWith('.md.twig')))
-        .filter((path) => sinkRules.some((rule) => rule.extensions.includes(extname(path))))
+        .filter((path) => scannedExtensions.has(extname(path)))
         .map((path) => ({ path: normalize(relative(root, path)), source: readFileSync(path, 'utf8') }));
     for (const path of ['website/bin/build']) {
         if (existsSync(join(root, path))) {
