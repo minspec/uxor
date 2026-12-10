@@ -46,6 +46,9 @@ require_kit_packages
 kit="vendor/symfony/ux-toolkit/kits/kit-local"
 mkdir -p "$kit"
 git -C "$root" archive HEAD | tar -x -C "$kit"
+if declare -F verify_standalone_recipes >/dev/null; then
+    cp -a "$app" "$work/baseline"
+fi
 install_kit_recipes kit-local "$work"
 add_fresh_app "$root"
 
@@ -89,3 +92,7 @@ fi
     exit 1
 }
 kill -0 "$server_pid" 2>/dev/null || server_failed 'owned PHP fixture server exited during HTTP checks'
+
+if declare -F verify_standalone_recipes >/dev/null; then
+    verify_standalone_recipes "$root" "$work/baseline" "$work"
+fi

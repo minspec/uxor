@@ -385,3 +385,42 @@ test('fallback prefetch debounces rapid hovers and caps outstanding hints', asyn
     });
     expect(await countHints()).toBe(12);
 });
+
+test('hovering catalog buttons, recipe cards, block cards, category pills, and sidebar links causes zero box or text movement', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('./');
+
+    const assertNoHoverShift = async (boxLocator: ReturnType<typeof page.locator>, hoverTarget: ReturnType<typeof page.locator>, label: string) => {
+        await boxLocator.scrollIntoViewIfNeeded();
+        await page.mouse.move(0, 0);
+        await page.waitForTimeout(180);
+        const before = await boxLocator.boundingBox();
+        expect(before, `${label} boundingBox before hover`).not.toBeNull();
+        await hoverTarget.hover();
+        await page.waitForTimeout(180);
+        const after = await boxLocator.boundingBox();
+        const transform = await boxLocator.evaluate((el) => getComputedStyle(el).transform);
+        expect(transform, `${label} must not transform on hover`).toBe('none');
+        expect(after!.x, `${label} x must not move on hover`).toBe(before!.x);
+        expect(after!.y, `${label} y must not move on hover`).toBe(before!.y);
+    };
+
+    const getStartedButton = page.locator('.xor-hero a.action', { hasText: 'Get started' });
+    await assertNoHoverShift(getStartedButton, getStartedButton, 'Get started button');
+
+    const browseButton = page.locator('.xor-hero a.action', { hasText: 'Browse the recipes' });
+    await assertNoHoverShift(browseButton, browseButton, 'Browse the recipes button');
+
+    const categoryPill = page.locator('.category-links a').first();
+    await assertNoHoverShift(categoryPill, categoryPill, 'category pill');
+
+    const recipeCard = page.locator('#recipes .card').first();
+    await assertNoHoverShift(recipeCard, recipeCard.locator('a.recipe-link'), 'recipe card');
+
+    const blockCard = page.locator('section[aria-labelledby="category-blocks"] .card').first();
+    await assertNoHoverShift(blockCard, blockCard.locator('a.recipe-link'), 'block card');
+
+    await page.goto('./r/button/');
+    const navLink = page.locator('.recipe-nav a:not([aria-current])').first();
+    await assertNoHoverShift(navLink, navLink, 'sidebar recipe link');
+});

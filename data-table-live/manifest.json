@@ -10,7 +10,11 @@
     "dependencies": {
         "recipe": [
             "attributes",
+            "button",
             "data-table",
+            "empty-state",
+            "pagination",
+            "table",
             "turbo"
         ],
         "composer": [

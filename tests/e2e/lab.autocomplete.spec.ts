@@ -673,3 +673,80 @@ test('in a Live form, a reset shows the values rendered in Tom Select and sends 
     expect(await selectEvents(page)).toEqual({ input: 0, change: 0 });
     expect(requests).toEqual([]);
 });
+
+test('a remote autocomplete search shows a Searching label and static spinner under reduced motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/lab/autocomplete');
+    await expect(wrappers(page)).toHaveCount(fields);
+
+    let release: (() => void) | null = null;
+    let holdNext = false;
+    await page.route('**/autocomplete/customer_autocomplete_field*', async (route) => {
+        if (holdNext) {
+            holdNext = false;
+            await new Promise<void>((resolve) => {
+                release = resolve;
+            });
+        }
+        await route.continue();
+    });
+
+    const customer = control(page, 'Customer');
+    const list = await listbox(page, customer);
+    holdNext = true;
+    await customer.locator('xpath=ancestor::div[contains(@class, "ts-control")]').click();
+    await page.keyboard.type('bon');
+
+    const status = list.getByRole('status');
+    await expect(status).toBeVisible();
+    await expect(status).toHaveText('Searching…');
+    await expect.poll(() => list.locator('.spinner').evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
+
+    release?.();
+    await expect(list.getByRole('option', { name: 'Bonnie Green', exact: true })).toBeVisible();
+});
+
+test('a custom autocomplete loading renderer is never called before a search or replaced', async ({ page }) => {
+    await page.goto('/lab/autocomplete');
+    await expect(wrappers(page)).toHaveCount(fields);
+
+    // Mount a remote select whose consumer listener supplies a custom loading renderer returning stock spinner markup.
+    await page.evaluate(() => {
+        const select = document.createElement('select');
+        select.id = 'custom-remote-autocomplete';
+        select.setAttribute('data-controller', 'uxor-autocomplete-sync symfony--ux-autocomplete--autocomplete');
+        select.setAttribute('data-symfony--ux-autocomplete--autocomplete-url-value', '/autocomplete/customer_autocomplete_field');
+        (window as unknown as { customLoadingCalls: number }).customLoadingCalls = 0;
+        select.addEventListener('autocomplete:pre-connect', (event: Event) => {
+            const options = (event as CustomEvent).detail.options;
+            options.render = options.render ?? {};
+            options.render.loading = () => {
+                (window as unknown as { customLoadingCalls: number }).customLoadingCalls++;
+                return '<div class="spinner"></div>';
+            };
+        });
+        document.body.append(select);
+    });
+
+    await expect.poll(() => page.evaluate(() => Boolean((document.getElementById('custom-remote-autocomplete') as any)?.tomselect))).toBe(true);
+    expect(await page.evaluate(() => (window as unknown as { customLoadingCalls: number }).customLoadingCalls), 'custom renderer must not run on connect').toBe(0);
+
+    let release: (() => void) | null = null;
+    await page.route('**/autocomplete/customer_autocomplete_field*', async (route) => {
+        await new Promise<void>((resolve) => {
+            release = resolve;
+        });
+        await route.continue();
+    });
+
+    const wrapper = page.locator('#custom-remote-autocomplete + .ts-wrapper');
+    await wrapper.locator('.ts-control').click();
+    await page.keyboard.type('bon');
+
+    await expect.poll(() => page.evaluate(() => (window as unknown as { customLoadingCalls: number }).customLoadingCalls)).toBeGreaterThanOrEqual(1);
+    const dropdown = page.locator('#custom-remote-autocomplete-ts-dropdown');
+    await expect(dropdown.locator('.spinner')).toBeVisible();
+    await expect(dropdown).not.toContainText('Searching…');
+
+    release?.();
+});

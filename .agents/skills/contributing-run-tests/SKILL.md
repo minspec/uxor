@@ -15,7 +15,8 @@ Follow `AGENTS.md` and the authorized task. This skill gives the order; each ste
    [CONTRIBUTING.md, *Setup*](../../../CONTRIBUTING.md#setup). Keep worktrees free of untracked dependency symlinks
    or build artifacts.
 3. Choose the checks from what the change touches. [*Checks*](../../../CONTRIBUTING.md#checks) lists each check with
-   what it proves, and the classifier described there shows which CI jobs a path selects. Run at least those.
+   what it proves (including `node tools/recipe-contracts.mjs` for recipe manifests, templates, and README Twig
+   fences), and the classifier described there shows which CI jobs a path selects. Run at least those.
 4. Before a browser or PHP run, bring the test host's recipes and styles up to date and make sure the test host serves current
    assets, not an earlier compile: [*Checks*](../../../CONTRIBUTING.md#checks), the paragraph on
    `tools/prepare-tests.mjs`.
@@ -27,7 +28,7 @@ Follow `AGENTS.md` and the authorized task. This skill gives the order; each ste
 7. Run the website's tests as the opening of [docs/TESTING.md](../../../docs/TESTING.md#testing-patterns) describes.
 8. Run the PHP tests as [*PHP tests (PHPUnit)*](../../../docs/TESTING.md#php-tests-phpunit) describes.
 9. Checks that read the committed tree (`tools/tests/verification-docs.test.mjs`, `git archive HEAD` entry-page link
-   checks) need a commit first; re-run `node --test 'tools/tests/*.test.mjs'`
+   checks) need a commit first; re-run `node --test 'tools/tests/*.test.mjs' 'tools/monthly/*.test.mjs'`
    after committing any new file or README/INSTALL link change.
 10. Read a failure with [*Every test*](../../../docs/TESTING.md#every-test-fail-on-what-the-user-would-not-see) and
     [*Browser request profiles*](../../../docs/TESTING.md#browser-request-profiles). A test that passes only on its

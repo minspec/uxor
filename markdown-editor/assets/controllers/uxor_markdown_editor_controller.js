@@ -1,5 +1,7 @@
 import { Controller } from '@hotwired/stimulus';
 import { getComponent } from '@symfony/ux-live-component';
+import { bindLivePending, clearPendingTarget, setPendingStatus } from '../lib/uxor-pending.js';
+import { isKeptOnCache } from '../lib/uxor-turbo.js';
 
 /** What each toolbar button writes: around the selection, or at the start of each selected line. */
 const SYNTAX = {
@@ -24,10 +26,13 @@ const SYNTAX = {
  * @target source  The textarea holding the Markdown, named like the field.
  * @target button  A toolbar button writing `data-uxor-markdown-editor-syntax-param`.
  * @target tab     The Write and Preview tabs.
+ * @target panel   The Write and Preview panels.
+ * @target pending The editor's own `.uxor-pending-status` label.
  * @target counter The text counting the characters.
  * @value  maxChars The most characters the server accepts.
  * @value  draft    The Markdown as typed, kept in the markup for Turbo's copies of the page.
  * @action format   Writes the button's syntax around the selection or before its lines.
+ * @action shortcut Applies bold (`Mod+B`), italic (`Mod+I`) or link (`Mod+K`) formatting from the textarea.
  * @action navigate Moves the focus between the toolbar's buttons (arrow keys, Home, End).
  * @action switchTab Moves to the other tab with the arrow keys, Home and End, and opens it.
  * @action sync     Hands the textarea's value to Live before a tab's action.
@@ -35,27 +40,37 @@ const SYNTAX = {
  * @action cache    Saves the typed Markdown before Turbo caches the page.
  */
 export default class extends Controller {
-    static targets = ['source', 'button', 'tab', 'counter'];
+    static targets = ['source', 'button', 'tab', 'panel', 'pending', 'counter'];
     static values = { maxChars: { type: Number, default: 20000 }, draft: String };
 
     #connection = 0;
+    #component = null;
+    #unbindPending = null;
+    #visiblePanelId = null;
 
     connect() {
         const connection = ++this.#connection;
+        clearPendingTarget(this);
         const root = this.element.closest('[data-controller~="live"]');
-        if (!this.hasDraftValue || !this.hasSourceTarget || !root) {
+        if (!root) {
             return;
         }
-        // a copy of the page from Turbo's cache: Live's new component has set the textarea from its props
         getComponent(root).then(
             (component) => {
-                if (connection !== this.#connection || !this.hasDraftValue) {
+                if (connection !== this.#connection || !this.element.isConnected) {
                     return;
                 }
-                this.sourceTarget.value = this.draftValue;
-                // the model only: nothing is sent until a tab is opened
-                component.set('value', this.draftValue, false);
-                this.count();
+                this.#component = component;
+                component.on('render:started', this.#onRenderStarted);
+                component.on('render:finished', this.#onRenderFinished);
+                this.#unbindPending = bindLivePending(component, this, ({ actions = [] }) => actions.some((action) => 'preview' === action.name));
+                // a copy of the page from Turbo's cache: Live's new component has set the textarea from its props
+                if (this.hasDraftValue && this.hasSourceTarget) {
+                    this.sourceTarget.value = this.draftValue;
+                    // the model only: nothing is sent until a tab is opened
+                    component.set('value', this.draftValue, false);
+                    this.count();
+                }
             },
             () => {},
         );
@@ -64,6 +79,20 @@ export default class extends Controller {
     disconnect() {
         // a pending restoration belongs to this connection only
         this.#connection++;
+        if (this.#component) {
+            this.#component.off('render:started', this.#onRenderStarted);
+            this.#component.off('render:finished', this.#onRenderFinished);
+            this.#component = null;
+        }
+        this.#unbindPending?.();
+        this.#unbindPending = null;
+        clearPendingTarget(this);
+        this.#visiblePanelId = null;
+        this.panelTargets.forEach((panel) => panel.removeAttribute('data-uxor-panel-enter'));
+    }
+
+    pendingTargetDisconnected(element) {
+        setPendingStatus(element, false);
     }
 
     format({ params: { syntax } }) {
@@ -96,6 +125,18 @@ export default class extends Controller {
             this.#replace(from, to, text);
             source.setSelectionRange(from, from + text.length);
         }
+    }
+
+    shortcut(event) {
+        if ((!event.metaKey && !event.ctrlKey) || event.altKey || event.shiftKey || !this.hasSourceTarget || this.sourceTarget.readOnly || this.sourceTarget.disabled) {
+            return;
+        }
+        const syntax = { b: 'bold', i: 'italic', k: 'link' }[event.key.toLowerCase()];
+        if (!syntax) {
+            return;
+        }
+        event.preventDefault();
+        this.format({ params: { syntax } });
     }
 
     navigate(event) {
@@ -142,15 +183,40 @@ export default class extends Controller {
     }
 
     record() {
-        this.cache();
+        this.#saveDraft();
         this.count();
     }
 
     cache() {
+        this.#saveDraft();
+        if (isKeptOnCache(this.element)) {
+            return;
+        }
+        clearPendingTarget(this);
+        this.panelTargets.forEach((panel) => panel.removeAttribute('data-uxor-panel-enter'));
+    }
+
+    #saveDraft() {
         if (this.hasSourceTarget) {
             this.draftValue = this.sourceTarget.value;
         }
     }
+
+    #onRenderStarted = () => {
+        this.#visiblePanelId = this.panelTargets.find((panel) => !panel.hidden)?.id ?? null;
+    };
+
+    #onRenderFinished = () => {
+        const previousId = this.#visiblePanelId;
+        this.#visiblePanelId = null;
+        const panel = this.panelTargets.find((candidate) => !candidate.hidden);
+        if (!panel || !previousId || panel.id === previousId) {
+            return;
+        }
+        panel.setAttribute('data-uxor-panel-enter', '');
+        getComputedStyle(panel).opacity;
+        panel.removeAttribute('data-uxor-panel-enter');
+    };
 
     /** Replaces a range of the textarea, as typing would: the browser's undo keeps it, and `input` follows. */
     #replace(start, end, text) {

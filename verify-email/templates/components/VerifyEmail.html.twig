@@ -1,0 +1,98 @@
+{%- props
+    ## string Unique id prefix for disabled-reason descriptions when multiple instances exist.
+    idPrefix = 'verify-email-' ~ random(),
+    ## string The card title rendered as the page's `h1`.
+    title = 'Check your inbox',
+    ## string|null The email address the verification link was sent to.
+    email = null,
+    ## string Instructions shown below the title.
+    description = 'Click the verification link we sent to finish activating your account.',
+    ## string|null Optional safe feedback message (for example after resending or rate-limiting).
+    feedback = null,
+    ## 'brand'|'success'|'warning'|'danger' Visual style of the feedback alert.
+    feedbackVariant = 'success',
+    ## string|null Same-origin POST route to resend the verification email (relative path only, e.g. `path(...)`); requires `resendToken`.
+    resendAction = null,
+    ## string|null CSRF token for the resend POST form.
+    resendToken = null,
+    ## string Hidden CSRF input name submitted in the resend POST form.
+    resendTokenName = '_token',
+    ## string Label of the resend submit button.
+    resendLabel = 'Resend verification email',
+    ## boolean Disables the resend action (for example during a cooldown window) and omits the form.
+    resendDisabled = false,
+    ## string Explanation referenced via `aria-describedby` when resending is unavailable.
+    resendDisabledReason = 'Resending is temporarily unavailable. Wait a moment and try again.',
+    ## string|null Optional link to update the account email address; a URL other than relative, http(s), mailto or tel renders `#`.
+    changeEmailHref = null,
+    ## string Label of the `changeEmailHref` link.
+    changeEmailLabel = 'Use a different email',
+    ## string|null Optional same-origin POST logout route (relative path only, e.g. `path('app_logout')`); requires `logoutToken`.
+    logoutAction = null,
+    ## string|null CSRF token for the logout POST form.
+    logoutToken = null,
+    ## string Hidden CSRF input name submitted in the logout POST form.
+    logoutTokenName = '_csrf_token',
+    ## string Label of the sign-out submit button.
+    logoutLabel = 'Sign out'
+-%}
+{%- set attributes = attributes|uxor_safe_attributes -%}
+{%- set _feedback_variant = feedbackVariant in ['brand', 'success', 'warning', 'danger'] ? feedbackVariant : 'success' -%}
+{%- set _resend_action = resendAction is not null ? resendAction|uxor_safe_url('same_origin', null) : null -%}
+{%- set _resend_token = resendToken is not null ? resendToken ~ '' : '' -%}
+{%- set _resend_disabled = resendDisabled or _resend_action is null or _resend_token is empty -%}
+{%- set _reason_id = idPrefix ~ '-resend-reason' -%}
+{%- set _change_href = changeEmailHref is not null ? changeEmailHref|uxor_safe_url : null -%}
+{%- set _logout_action = logoutAction is not null ? logoutAction|uxor_safe_url('same_origin', null) : null -%}
+{%- set _logout_token = logoutToken is not null ? logoutToken ~ '' : '' -%}
+<div {{ attributes.defaults({class: 'w-full'|tailwind_classes}) }}>
+    <twig:Card>
+        <twig:Card:Header class="text-center">
+            <div class="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-brand-softer text-fg-brand-strong">
+                <twig:ux:icon name="lucide:mail" class="size-6" aria-hidden="true" />
+            </div>
+            <twig:Card:Title as="h1" class="text-xl">{{ title ~ '' }}</twig:Card:Title>
+            <p class="mt-2 text-sm text-body">
+                {{ description ~ '' }}
+                {%- if email %}
+                    <span class="mt-1 block break-words font-medium text-heading">{{ email ~ '' }}</span>
+                {%- endif %}
+            </p>
+        </twig:Card:Header>
+        <twig:Card:Content class="space-y-4">
+            {%- if feedback %}
+                <twig:Alert :variant="_feedback_variant">
+                    <twig:Alert:Description>{{ feedback ~ '' }}</twig:Alert:Description>
+                </twig:Alert>
+            {%- endif %}
+
+            {%- if _resend_disabled %}
+                <twig:Button type="button" variant="outline" disabled aria-describedby="{{ _reason_id }}" class="w-full cursor-not-allowed opacity-60">
+                    {{ resendLabel ~ '' }}
+                </twig:Button>
+                <p id="{{ _reason_id }}" class="text-center text-xs text-body">{{ resendDisabledReason ~ '' }}</p>
+            {%- else %}
+                <form action="{{ _resend_action }}" method="post">
+                    <input type="hidden" name="{{ resendTokenName ~ '' }}" value="{{ _resend_token }}">
+                    <twig:Button type="submit" class="w-full">{{ resendLabel ~ '' }}</twig:Button>
+                </form>
+            {%- endif %}
+
+            {%- if _change_href is not null or (_logout_action is not null and _logout_token is not empty) %}
+                <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 pt-2 text-sm text-body">
+                    {%- if _change_href is not null %}
+                        <a href="{{ _change_href }}" class="font-medium text-fg-brand underline hover:no-underline">{{ changeEmailLabel ~ '' }}</a>
+                    {%- endif %}
+                    {%- if _logout_action is not null and _logout_token is not empty %}
+                        <form action="{{ _logout_action }}" method="post" data-turbo="false" data-turbo-prefetch="false">
+                            <input type="hidden" name="{{ logoutTokenName ~ '' }}" value="{{ _logout_token }}" data-controller="csrf-protection">
+                            <button type="submit" class="font-medium text-body underline hover:text-heading hover:no-underline focus-visible:outline-2 focus-visible:outline-brand rounded-xs">
+                                {{ logoutLabel ~ '' }}
+                            </button>
+                        </form>
+                    {%- endif %}
+                </div>
+            {%- endif %}
+        </twig:Card:Content>
+    </twig:Card>
+</div>

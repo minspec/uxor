@@ -1,0 +1,26 @@
+{%- set attributes = attributes|uxor_safe_attributes -%}
+{%- set _id = inject('accordion.itemId', 'accordion-item') -%}
+{%- set _value = inject('accordion.itemValue', '') -%}
+{%- set _open = inject('accordion.itemOpen', false) -%}
+{%- set _flush = inject('accordion.variant', 'default') == 'flush' -%}
+{%- set _heading = inject('accordion.headingLevel', 'h3') -%}
+<{{ _heading }} class="m-0">
+    <button
+        type="button"
+        id="{{ _id }}-trigger"
+        aria-expanded="{{ _open ? 'true' : 'false' }}"
+        aria-controls="{{ _id }}-panel"
+        data-value="{{ _value }}"
+        data-uxor-accordion-target="trigger"
+        {{ attributes.defaults({
+            class: ('flex w-full cursor-pointer items-center justify-between gap-3 py-4 text-start text-sm font-medium text-heading uxor-transition-colors hover:bg-neutral-secondary-soft focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-solid focus-visible:outline-brand-medium disabled:cursor-not-allowed disabled:text-fg-disabled' ~ (_flush ? ' px-1' : ' px-5'))|tailwind_classes,
+            'data-action': 'click->uxor-accordion#toggle keydown->uxor-accordion#keydown',
+        }) }}
+    >
+        <span class="min-w-0 flex-1">
+            {##- The section heading label. -#}
+            {%- block content %}{% endblock -%}
+        </span>
+        <twig:ux:icon name="lucide:chevron-down" class="size-4 shrink-0 text-body transition-transform duration-[var(--uxor-motion-duration-normal,150ms)] ease-[var(--uxor-motion-ease-out,ease-out)] motion-reduce:transition-none [[aria-expanded=true]>&]:rotate-180" aria-hidden="true" />
+    </button>
+</{{ _heading }}>

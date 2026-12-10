@@ -13,15 +13,15 @@
 <li role="treeitem" aria-expanded="{{ _open ? 'true' : 'false' }}" tabindex="-1"
     data-uxor-side-nav-target="branch" data-side-nav-name="{{ name ?? label }}"
     {{ attributes.defaults({class: 'pointer-events-none focus:outline-none *:pointer-events-auto'|tailwind_classes}) }}>
-    <span data-side-nav-toggle class="flex min-h-11 cursor-pointer select-none items-center gap-3 rounded-base px-2 font-medium text-body hover:bg-neutral-secondary-medium hover:text-heading [:focus-visible>&]:ring-2 [:focus-visible>&]:ring-brand-medium">
+    <span data-side-nav-toggle class="flex min-h-11 cursor-pointer select-none items-center gap-3 rounded-base px-2 font-medium text-body uxor-transition-colors hover:bg-neutral-secondary-medium hover:text-heading [:focus-visible>&]:ring-2 [:focus-visible>&]:ring-brand-medium">
         {%- if _icon|trim is not empty %}
             <span class="inline-flex size-5 shrink-0 items-center justify-center" aria-hidden="true">{{ _icon }}</span>
         {%- endif %}
         <span data-side-nav-label class="min-w-0 flex-1 truncate group-data-collapsed/sidebar:sr-only">{{ label }}</span>
-        <twig:ux:icon name="lucide:chevron-right" aria-hidden="true" class="size-4 shrink-0 transition-transform motion-reduce:transition-none group-data-collapsed/sidebar:hidden [[aria-expanded=true]>*>&]:rotate-90" />
+        <twig:ux:icon name="lucide:chevron-right" aria-hidden="true" class="size-4 shrink-0 transition-transform duration-[var(--uxor-motion-duration-normal,150ms)] ease-[var(--uxor-motion-ease-out,ease-out)] motion-reduce:transition-none group-data-collapsed/sidebar:hidden [[aria-expanded=true]>*>&]:rotate-90" />
     </span>
     {#- the branch is named by its row: browsers leave a role="group" out of its name, an unnamed one (a name would join it) -#}
-    <ul role="group" class="ms-4.5 mt-1 space-y-1 border-s border-default ps-2 group-data-collapsed/sidebar:hidden [[aria-expanded=false]>&]:hidden">
+    <ul role="group" class="ms-4.5 mt-1 space-y-1 border-s border-default ps-2 transition-opacity duration-[var(--uxor-motion-duration-fast,100ms)] ease-[var(--uxor-motion-ease-out,ease-out)] motion-reduce:transition-none data-side-nav-enter:opacity-0 group-data-collapsed/sidebar:hidden [[aria-expanded=false]>&]:hidden">
         {{- _content -}}
     </ul>
 </li>

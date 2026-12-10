@@ -66,3 +66,37 @@ test('a Turbo Frame reloaded three times gives a fresh markdown editor each time
         },
     });
 });
+
+test('a busy parent Turbo Frame does not reveal an idle nested Markdown editor’s pending label', async ({ page }) => {
+    await page.goto('/lab/markdown-turbo');
+    const frame = page.locator('turbo-frame#markdown-frame');
+    const nestedPending = frame.locator('[data-uxor-pending-status]');
+    await expect(nestedPending).toBeHidden();
+
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+        release = resolve;
+    });
+    let held = false;
+    await page.route('**/lab/markdown-turbo?*', async (route) => {
+        if (!held) {
+            held = true;
+            await gate;
+        }
+        await route.continue();
+    });
+
+    await frame.getByRole('link', { name: 'Reload the frame' }).click();
+    await expect(frame).toHaveAttribute('busy', '');
+    await page.waitForTimeout(300);
+
+    // Even past the loading delay on the busy parent frame, the nested editor was never asked for Preview.
+    await expect(nestedPending).toBeHidden();
+    const announcer = page.locator('[data-uxor-pending-announcer]');
+    if (await announcer.count()) {
+        await expect(announcer).toHaveText('');
+    }
+
+    release();
+    await expect(page.getByTestId('frame-load')).toHaveText('1');
+});

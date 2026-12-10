@@ -14,7 +14,7 @@
        data-uxor-section-nav-target="item"
        {%- if _active %} aria-current="page"{% endif %}
        {%- if active is null and route is null %} data-section-nav-match-url{% endif %}
-       {{ attributes.defaults({class: 'block rounded-base px-3 py-2 text-sm font-medium whitespace-nowrap text-body hover:bg-neutral-secondary-medium hover:text-heading focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-medium focus-visible:ring-inset aria-[current=page]:bg-brand-softer aria-[current=page]:text-fg-brand-strong'|tailwind_classes}) }}>
+       {{ attributes.defaults({class: 'block rounded-base px-3 py-2 text-sm font-medium whitespace-nowrap text-body uxor-transition-colors hover:bg-neutral-secondary-medium hover:text-heading focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-medium focus-visible:ring-inset aria-[current=page]:bg-brand-softer aria-[current=page]:text-fg-brand-strong'|tailwind_classes}) }}>
         {##- The section's name. -#}
         {%- block content %}{% endblock -%}
     </a>

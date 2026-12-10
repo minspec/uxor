@@ -20,7 +20,7 @@
     variants: {size: {sm: 'h-1.5', default: 'h-2.5', lg: 'h-4'}},
 ) -%}
 {%- set bar = html_cva(
-    base: 'block h-full rounded-full',
+    base: 'block h-full rounded-full transition-[width] duration-[var(--uxor-motion-duration-normal,150ms)] ease-[var(--uxor-motion-ease-out,ease-out)] motion-reduce:transition-none',
     variants: {variant: {brand: 'bg-brand', success: 'bg-success', danger: 'bg-danger', warning: 'bg-warning'}},
 ) -%}
 {%- set _label_id = label ? 'progress-' ~ random() : null -%}

@@ -53,7 +53,7 @@ it.
 
 - `label` names the textarea when no label points at it; a `FormField`'s label points at it through `id`.
 - `value` is the initial Markdown.
-- `placeholder`, `rows` (8), `maxChars` (the counter), `counterText` (`%count%`, `%max%`), `toolbarLabel`,
+- `placeholder`, `rows` (8), `maxChars` (the counter), `counterText` (`%count%`, `%max%`), `toolbarLabel`, `pendingText`,
   `readonly`, `disabled`.
 - `aria-describedby`, `aria-invalid` and `aria-required` go to the textarea, as on a form control.
 
@@ -61,10 +61,17 @@ it.
 
 The toolbar writes Markdown around the selection (bold, italic, a link with its address selected) or before the
 selected lines (a heading, a bulleted or numbered list; again to remove it). Its edits join the browser's undo history.
-One tab stop: the arrow keys, Home and End move between its buttons.
+Inside an editable textarea, `Cmd/Ctrl+B` (bold), `Cmd/Ctrl+I` (italic) and `Cmd/Ctrl+K` (link) apply the same
+formatting shortcuts. One tab stop: the arrow keys, Home and End move between its buttons.
 
 Write and Preview are tabs: the arrow keys switch between them. Typing sends nothing to the server; opening Preview
-renders the current Markdown on the server.
+renders the current Markdown on the server and reveals the panel via `.uxor-transition-panel` (`--uxor-motion-duration-subtle`,
+instant under `prefers-reduced-motion`) while keeping the header bar height still across phone and desktop widths. When
+a Preview request takes longer than `--uxor-loading-delay`, `uxor-markdown-editor` reveals `pendingText`
+(`Preparing preview…` by default) on its own `.uxor-pending-status` label and announces it politely outside `aria-busy`
+while the draft stays readable; aborted requests and HTTP 5xx errors clear the status and preserve the draft. Before
+Turbo caches the page, the controller saves the current draft and clears pending and panel-entrance state via the
+`turbo` recipe (`assets/lib/uxor-turbo.js` and `assets/lib/uxor-pending.js`, installed with `ux:install markdown-editor`).
 
 ### What is rendered
 

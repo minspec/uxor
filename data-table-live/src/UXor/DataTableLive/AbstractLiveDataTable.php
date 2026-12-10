@@ -76,6 +76,10 @@ abstract class AbstractLiveDataTable extends AbstractDataTable
     #[LiveProp]
     public ?string $label = null;
 
+    /** Local status text revealed while a query request exceeds `--uxor-loading-delay`. */
+    #[LiveProp]
+    public string $pendingText = 'Updating results…';
+
     private ?DataTableView $view = null;
 
     /**

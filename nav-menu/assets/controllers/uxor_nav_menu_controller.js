@@ -113,14 +113,21 @@ export default class extends Controller {
         this.openButtons()
             .filter((other) => !this.panelOf(other)?.contains(button))
             .forEach((other) => this.setExpanded(other, false));
+        const panel = this.panelOf(button);
+        panel?.setAttribute('data-nav-menu-enter', '');
         this.setExpanded(button, true);
         this.place(button);
+        if (panel) {
+            getComputedStyle(panel).opacity;
+            panel.removeAttribute('data-nav-menu-enter');
+        }
     }
 
     setExpanded(button, open) {
         button.setAttribute('aria-expanded', String(open));
         if (!open) {
             const panel = this.panelOf(button);
+            panel?.removeAttribute('data-nav-menu-enter');
             delete panel?.dataset.flip;
             delete panel?.dataset.flipY;
         }

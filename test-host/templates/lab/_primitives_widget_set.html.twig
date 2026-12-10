@@ -1,0 +1,65 @@
+{%- set _period = period|default('30d') -%}
+{%- set _step = step|default(2) -%}
+{%- set _shortcut = shortcut|default(false) -%}
+<div class="space-y-4" data-testid="{{ prefix }}-set">
+    <form method="get" class="space-y-3" data-testid="{{ prefix }}-form">
+        <div class="max-w-sm space-y-1.5">
+            <twig:Label for="{{ prefix }}-password">Password ({{ prefix }})</twig:Label>
+            <twig:PasswordInput id="{{ prefix }}-password" name="{{ prefix }}_password" :showStrength="true" />
+        </div>
+        <twig:SegmentedControl name="{{ prefix }}_period" value="{{ _period }}" label="{{ prefix }} period" data-testid="{{ prefix }}-segmented">
+            <twig:SegmentedControl:Item value="7d">7 days</twig:SegmentedControl:Item>
+            <twig:SegmentedControl:Item value="30d">30 days</twig:SegmentedControl:Item>
+            <twig:SegmentedControl:Item value="90d">90 days</twig:SegmentedControl:Item>
+        </twig:SegmentedControl>
+    </form>
+
+    <div class="flex flex-wrap items-center gap-3">
+        <code id="{{ prefix }}-copy-source" class="rounded-base border border-default bg-neutral-secondary-soft px-2.5 py-1 font-mono text-xs text-heading">uxor-{{ prefix }}-token</code>
+        <twig:CopyButton target="#{{ prefix }}-copy-source" label="Copy {{ prefix }}" data-testid="{{ prefix }}-copy" />
+
+        <twig:CommandPalette id="{{ prefix }}-palette" :shortcut="_shortcut" data-testid="{{ prefix }}-palette">
+            <twig:block name="trigger">
+                <twig:Button type="button" variant="outline" size="sm" {{ ...palette_trigger_attrs }}>Open {{ prefix }} palette</twig:Button>
+            </twig:block>
+            <twig:CommandPalette:Group heading="Actions">
+                <twig:CommandPalette:Item href="#{{ prefix }}-copy-source" keywords="copy">Copy target</twig:CommandPalette:Item>
+                <twig:CommandPalette:Item href="#{{ prefix }}-password" keywords="secret">Password field</twig:CommandPalette:Item>
+            </twig:CommandPalette:Group>
+        </twig:CommandPalette>
+
+        <twig:ConfirmDialog
+            id="{{ prefix }}-confirm"
+            title="Confirm {{ prefix }} action?"
+            description="Configured description for {{ prefix }}."
+            confirmLabel="Confirm {{ prefix }}"
+            data-testid="{{ prefix }}-confirm"
+        >
+            <twig:block name="trigger">
+                <twig:Button type="button" variant="outline" size="sm" {{ ...confirm_trigger_attrs }}>Confirm {{ prefix }}</twig:Button>
+            </twig:block>
+        </twig:ConfirmDialog>
+    </div>
+
+    <twig:Accordion idPrefix="{{ prefix }}-accordion" headingLevel="h3" class="max-w-lg" data-testid="{{ prefix }}-accordion">
+        <twig:Accordion:Item value="first" :open="true">
+            <twig:Accordion:Trigger>{{ prefix }} first section</twig:Accordion:Trigger>
+            <twig:Accordion:Content>First body for {{ prefix }}.</twig:Accordion:Content>
+        </twig:Accordion:Item>
+        <twig:Accordion:Item value="second">
+            <twig:Accordion:Trigger>{{ prefix }} second section</twig:Accordion:Trigger>
+            <twig:Accordion:Content>Second body for {{ prefix }}.</twig:Accordion:Content>
+        </twig:Accordion:Item>
+    </twig:Accordion>
+
+    <twig:Stepper :current="_step" label="{{ prefix }} progress" class="max-w-xl" data-testid="{{ prefix }}-stepper">
+        <twig:block name="steps">
+            <twig:Stepper:Step :step="1" title="Account" />
+            <twig:Stepper:Step :step="2" title="Workspace" />
+            <twig:Stepper:Step :step="3" title="Launch" />
+        </twig:block>
+        <twig:Stepper:Panel :step="1">Panel 1 ({{ prefix }})</twig:Stepper:Panel>
+        <twig:Stepper:Panel :step="2">Panel 2 ({{ prefix }})</twig:Stepper:Panel>
+        <twig:Stepper:Panel :step="3">Panel 3 ({{ prefix }})</twig:Stepper:Panel>
+    </twig:Stepper>
+</div>

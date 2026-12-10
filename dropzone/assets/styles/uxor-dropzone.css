@@ -60,6 +60,14 @@
     outline-offset: 0;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+    .dropzone-preview-list-remove {
+        transition-property: color, background-color;
+        transition-duration: var(--uxor-motion-duration-fast, 100ms);
+        transition-timing-function: var(--uxor-motion-ease-out, ease-out);
+    }
+}
+
 /* close icon, in the button's color */
 .dropzone-preview-list-remove::before {
     content: '';

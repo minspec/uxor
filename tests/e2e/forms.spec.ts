@@ -297,7 +297,7 @@ test('a checked Checkbox follows --color-fg-on-brand and yields to utility overr
         sheet.insertRule(':root { --color-fg-on-brand: rgb(17, 24, 39); }', sheet.cssRules.length);
         const updatedMark = getComputedStyle(input, '::after').backgroundColor;
 
-        sheet.insertRule('@layer utilities { .uxor-test-override:checked { background-color: rgb(4, 120, 87); } }', sheet.cssRules.length);
+        sheet.insertRule('@layer utilities { .uxor-test-override:checked { background-color: rgb(4, 120, 87); transition: none; } }', sheet.cssRules.length);
         input.classList.add('uxor-test-override');
         const overriddenBg = getComputedStyle(input).backgroundColor;
 

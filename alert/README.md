@@ -49,7 +49,7 @@ For this example, install the [button](../button/README.md) recipe.
 ```twig
 <twig:Alert
     variant="brand | danger | success | warning | dark"
-    border=" none | bordered | accent"
+    border="none | bordered | accent"
 >
     <twig:block name="icon">
         <twig:ux:icon name="lucide:info" class="shrink-0" aria-hidden="true" />
@@ -64,7 +64,7 @@ For this example, install the [button](../button/README.md) recipe.
 </twig:Alert>
 ```
 
-Under `prefers-reduced-motion`, a dismissed alert hides at once, without its 300 ms fade.
+Under `prefers-reduced-motion`, a dismissed alert hides at once, without its 150 ms fade (`--uxor-motion-duration-normal`, `0.15` s fallback).
 
 ## Examples
 
@@ -235,7 +235,7 @@ Use this example to show a list and a description inside an alert component.
 
 ### Dismissing
 
-Set `dismissible` to add a close button. The recipe's `alert` Stimulus controller fades the alert out and hides it;
+Set `dismissible` to add a close button. The recipe's `uxor-alert` Stimulus controller fades the alert out and hides it;
 with reduced motion enabled, it hides it immediately.
 
 ```twig {"preview":true}

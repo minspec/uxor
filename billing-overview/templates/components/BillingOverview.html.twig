@@ -1,0 +1,144 @@
+{%- props
+    ## string Heading of the current-plan card rendered as an `h2`.
+    title = 'Current plan',
+    ## string Name of the active subscription plan.
+    planName = 'Team',
+    ## string|null Optional status badge text (for example `Active` or `Trialing`).
+    planStatus = 'Active',
+    ## 'brand'|'gray'|'danger'|'success'|'warning' Color variant of the plan status badge.
+    planStatusVariant = 'success',
+    ## string|null Formatted recurring price string (for example `$49 / month`).
+    planPrice = null,
+    ## string|null Billing cycle or next-renewal summary line.
+    renewalNote = null,
+    ## string|null Optional destination link for the billing portal (Stripe/Paddle customer portal); a URL other than relative, http(s), mailto or tel renders `#`.
+    manageHref = null,
+    ## string Label of the `manageHref` button.
+    manageLabel = 'Manage billing',
+    ## string|null Optional destination link to upgrade or switch plans; a URL other than relative, http(s), mailto or tel renders `#`.
+    upgradeHref = null,
+    ## string Label of the `upgradeHref` button.
+    upgradeLabel = 'Change plan',
+    ## array Usage quota meters: `[{label, used, limit, percent, variant?}]`.
+    usage = [],
+    ## string Heading of the invoice history card rendered as an `h2`.
+    invoicesTitle = 'Invoice history',
+    ## array Past invoices: `[{number, date, amount, status, statusVariant?, downloadHref?}]`.
+    invoices = [],
+    ## string Headline shown when `invoices` is empty.
+    emptyInvoicesTitle = 'No invoices yet',
+    ## string Supporting line shown when `invoices` is empty.
+    emptyInvoicesDescription = 'Invoices will appear here after your first billing cycle.'
+-%}
+{%- set attributes = attributes|uxor_safe_attributes -%}
+{%- set _plan_status_variant = planStatusVariant in ['brand', 'gray', 'danger', 'success', 'warning'] ? planStatusVariant : 'success' -%}
+{%- set _manage_href = manageHref is not null ? manageHref|uxor_safe_url : null -%}
+{%- set _upgrade_href = upgradeHref is not null ? upgradeHref|uxor_safe_url : null -%}
+<div {{ attributes.defaults({class: '@container w-full space-y-6'|tailwind_classes}) }}>
+    <twig:Card>
+        <twig:Card:Header>
+            <div class="flex flex-wrap items-start justify-between gap-4">
+                <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <twig:Card:Title as="h2" class="text-lg">{{ title ~ '' }}</twig:Card:Title>
+                        {%- if planStatus %}
+                            <twig:Badge :variant="_plan_status_variant">{{ planStatus ~ '' }}</twig:Badge>
+                        {%- endif %}
+                    </div>
+                    <div class="mt-2 flex flex-wrap items-baseline gap-2">
+                        <span class="inline-flex items-center gap-1.5 text-base font-semibold text-heading">
+                            <twig:ux:icon name="lucide:credit-card" class="size-4 text-body" aria-hidden="true" />
+                            {{ planName ~ '' }}
+                        </span>
+                        {%- if planPrice %}
+                            <span class="text-sm text-body">{{ planPrice ~ '' }}</span>
+                        {%- endif %}
+                    </div>
+                    {%- if renewalNote %}
+                        <p class="mt-1 text-xs text-body">{{ renewalNote ~ '' }}</p>
+                    {%- endif %}
+                </div>
+                {%- if _manage_href is not null or _upgrade_href is not null %}
+                    <div class="flex shrink-0 flex-wrap items-center gap-2">
+                        {%- if _manage_href is not null %}
+                            <twig:Button as="a" variant="outline" size="sm" :href="_manage_href" class="gap-1.5">
+                                {{ manageLabel ~ '' }}
+                                <twig:ux:icon name="lucide:external-link" class="size-3.5" aria-hidden="true" />
+                            </twig:Button>
+                        {%- endif %}
+                        {%- if _upgrade_href is not null %}
+                            <twig:Button as="a" size="sm" :href="_upgrade_href">{{ upgradeLabel ~ '' }}</twig:Button>
+                        {%- endif %}
+                    </div>
+                {%- endif %}
+            </div>
+        </twig:Card:Header>
+
+        {%- if usage|length %}
+            <twig:Card:Content>
+                <div class="grid grid-cols-1 gap-4 @xl:grid-cols-2">
+                    {%- for meter in usage %}
+                        {%- set _m_variant = meter.variant|default('brand') in ['brand', 'success', 'danger', 'warning'] ? meter.variant|default('brand') : 'brand' -%}
+                        {%- set _m_label = meter.label|default('Usage') ~ '' -%}
+                        <div class="space-y-1.5 rounded-base border border-default bg-neutral-secondary-soft p-3.5">
+                            <div class="flex items-baseline justify-between gap-2 text-sm">
+                                <span class="font-medium text-heading">{{ _m_label }}</span>
+                                <span class="text-xs text-body">{{ meter.used|default(0) ~ '' }} / {{ meter.limit|default('') ~ '' }}</span>
+                            </div>
+                            <twig:Progress :value="meter.percent|default(0)" :variant="_m_variant" size="sm" :meter="true" aria-label="{{ _m_label }}" />
+                        </div>
+                    {%- endfor %}
+                </div>
+            </twig:Card:Content>
+        {%- endif %}
+    </twig:Card>
+
+    <twig:Card>
+        <twig:Card:Header>
+            <twig:Card:Title as="h2" class="text-lg">{{ invoicesTitle ~ '' }}</twig:Card:Title>
+        </twig:Card:Header>
+        <twig:Card:Content>
+            {%- if invoices|length %}
+                <div role="region" aria-label="{{ invoicesTitle ~ '' }}" tabindex="0" class="overflow-x-auto">
+                    <twig:Table>
+                        <twig:Table:Header>
+                            <twig:Table:Row>
+                                <twig:Table:Head>Invoice</twig:Table:Head>
+                                <twig:Table:Head>Date</twig:Table:Head>
+                                <twig:Table:Head>Amount</twig:Table:Head>
+                                <twig:Table:Head>Status</twig:Table:Head>
+                                <twig:Table:Head class="text-end">Receipt</twig:Table:Head>
+                            </twig:Table:Row>
+                        </twig:Table:Header>
+                        <twig:Table:Body>
+                            {%- for invoice in invoices %}
+                                {%- set _inv_status_variant = invoice.statusVariant|default('success') in ['brand', 'gray', 'danger', 'success', 'warning'] ? invoice.statusVariant|default('success') : 'success' -%}
+                                {%- set _inv_download = invoice.downloadHref is defined and invoice.downloadHref is not null ? invoice.downloadHref|uxor_safe_url : null -%}
+                                <twig:Table:Row>
+                                    <twig:Table:Cell class="font-medium text-heading">{{ invoice.number|default('') ~ '' }}</twig:Table:Cell>
+                                    <twig:Table:Cell>{{ invoice.date|default('') ~ '' }}</twig:Table:Cell>
+                                    <twig:Table:Cell>{{ invoice.amount|default('') ~ '' }}</twig:Table:Cell>
+                                    <twig:Table:Cell>
+                                        {%- if invoice.status is defined and invoice.status %}
+                                            <twig:Badge :variant="_inv_status_variant">{{ invoice.status ~ '' }}</twig:Badge>
+                                        {%- endif %}
+                                    </twig:Table:Cell>
+                                    <twig:Table:Cell class="text-end">
+                                        {%- if _inv_download is not null %}
+                                            <twig:Button as="a" variant="ghost" size="sm" :href="_inv_download" aria-label="Download PDF for {{ invoice.number|default('') ~ '' }}" class="gap-1.5">
+                                                <twig:ux:icon name="lucide:download" class="size-4" aria-hidden="true" />
+                                                PDF
+                                            </twig:Button>
+                                        {%- endif %}
+                                    </twig:Table:Cell>
+                                </twig:Table:Row>
+                            {%- endfor %}
+                        </twig:Table:Body>
+                    </twig:Table>
+                </div>
+            {%- else %}
+                <twig:EmptyState :title="emptyInvoicesTitle ~ ''" :description="emptyInvoicesDescription ~ ''" />
+            {%- endif %}
+        </twig:Card:Content>
+    </twig:Card>
+</div>

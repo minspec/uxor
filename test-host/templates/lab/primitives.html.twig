@@ -1,0 +1,83 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}primitives ({{ page }}) — Lab{% endblock %}
+
+{% block stylesheets %}
+    {#- a stylesheet page one does not have: Turbo waits for it before rendering, and copies page one before its controllers disconnect -#}
+    {%- if page == 'two' %}<link rel="stylesheet" href="/lab/slow.css">{% endif -%}
+{% endblock %}
+
+{% block body %}
+    {{ include('lab/_header.html.twig', {name: 'primitives'}) }}
+    {%- set other = page == 'one' ? 'two' : 'one' %}
+    <h2 class="mb-4 text-lg font-semibold text-heading" data-testid="page">Page {{ page }}</h2>
+    <p class="mb-4"><a href="{{ path('app_lab_primitives', {page: other}) }}" class="text-fg-brand hover:underline">Go to page {{ other }}</a></p>
+    {{ include('lab/_history_steps.html.twig', {route: 'app_lab_primitives', params: {page: page}, step: step}) }}
+
+    <div data-controller="uxor-ephemeral" data-testid="ephemeral-notice" class="mb-6 rounded-base border border-brand-subtle bg-brand-softer px-4 py-3 text-sm text-fg-brand-strong">
+        One-time notice for page {{ page }}
+    </div>
+
+    <section class="mb-8 space-y-4">
+        <h2 class="text-base font-semibold text-heading">Main primitives</h2>
+        {{ include('lab/_primitives_widget_set.html.twig', {prefix: 'main', shortcut: true}) }}
+    </section>
+
+    <section id="lab-permanent-primitives" data-turbo-permanent class="mb-8 space-y-4 rounded-base border border-default p-4">
+        <h2 class="text-base font-semibold text-heading">Permanent primitives</h2>
+        {{ include('lab/_primitives_widget_set.html.twig', {prefix: 'permanent'}) }}
+    </section>
+
+    <section data-turbo-permanent data-testid="permanent-no-id" class="mb-8 space-y-3 rounded-base border border-default p-4">
+        <h2 class="text-base font-semibold text-heading">Permanent marker without id</h2>
+        <div class="max-w-sm space-y-1.5">
+            <twig:Label for="permanent-no-id-password">Password (no-id permanent)</twig:Label>
+            <twig:PasswordInput id="permanent-no-id-password" name="permanent_no_id_password" />
+        </div>
+        <div data-controller="uxor-ephemeral" data-testid="ephemeral-no-id" class="rounded-base border border-brand-subtle bg-brand-softer px-3 py-2 text-xs text-fg-brand-strong">
+            One-time secret (no-id permanent)
+        </div>
+    </section>
+
+    {%- if page == 'one' %}
+        <section id="lab-permanent-page-one-only" data-turbo-permanent data-testid="permanent-unmatched" class="mb-8 space-y-3 rounded-base border border-default p-4">
+            <h2 class="text-base font-semibold text-heading">Permanent id absent from page two</h2>
+            <div class="max-w-sm space-y-1.5">
+                <twig:Label for="permanent-unmatched-password">Password (unmatched permanent id)</twig:Label>
+                <twig:PasswordInput id="permanent-unmatched-password" name="permanent_unmatched_password" />
+            </div>
+            <div data-controller="uxor-ephemeral" data-testid="ephemeral-unmatched" class="rounded-base border border-brand-subtle bg-brand-softer px-3 py-2 text-xs text-fg-brand-strong">
+                One-time secret (unmatched permanent id)
+            </div>
+        </section>
+    {%- endif %}
+
+    <section class="mb-8 space-y-4">
+        <h2 class="text-base font-semibold text-heading">Framed primitives</h2>
+        <turbo-frame id="primitives-frame" class="block space-y-3 rounded-base border border-default p-4">
+            <p class="text-sm text-body">
+                Frame load <span data-testid="frame-load">{{ load }}</span> ·
+                <a href="{{ path('app_lab_primitives', {page: page, load: load + 1}) }}" class="text-fg-brand hover:underline">Reload primitives frame</a>
+            </p>
+            {{ include('lab/_primitives_widget_set.html.twig', {prefix: 'framed'}) }}
+        </turbo-frame>
+    </section>
+
+    <section class="space-y-4">
+        <h2 class="text-base font-semibold text-heading">Streamed primitives</h2>
+        <div class="flex flex-wrap gap-2">
+            <form method="post" action="{{ path('app_lab_primitives', {page: page}) }}">
+                <input type="hidden" name="action" value="replace">
+                <twig:Button type="submit" variant="outline" size="sm">Stream replace</twig:Button>
+            </form>
+            <form method="post" action="{{ path('app_lab_primitives', {page: page}) }}">
+                <input type="hidden" name="action" value="update">
+                <twig:Button type="submit" variant="outline" size="sm">Stream update</twig:Button>
+            </form>
+        </div>
+        <div id="primitives-stream-region" class="rounded-base border border-default p-4">
+            <p class="mb-3 text-xs text-body">Stream state: <span data-testid="stream-action">initial</span></p>
+            {{ include('lab/_primitives_widget_set.html.twig', {prefix: 'streamed'}) }}
+        </div>
+    </section>
+{% endblock %}

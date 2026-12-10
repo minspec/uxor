@@ -193,6 +193,19 @@ select[aria-invalid='true'] + .ts-wrapper.focus,
     color: var(--color-body);
 }
 
+.ts-dropdown .uxor-autocomplete-loading {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem;
+    color: var(--color-body);
+}
+
+.ts-dropdown .uxor-autocomplete-loading .spinner {
+    margin: 0;
+    flex-shrink: 0;
+}
+
 .ts-dropdown .spinner {
     display: inline-block;
     width: 1.25rem;
@@ -245,8 +258,29 @@ select[aria-invalid='true'] + .ts-wrapper.focus,
     border: 0 !important;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+    .ts-wrapper {
+        transition-property: border-color, box-shadow;
+        transition-duration: var(--uxor-motion-duration-fast, 100ms);
+        transition-timing-function: var(--uxor-motion-ease-out, ease-out);
+    }
+
+    .ts-dropdown .option,
+    .ts-dropdown .create {
+        transition-property: color, background-color;
+        transition-duration: var(--uxor-motion-duration-fast, 100ms);
+        transition-timing-function: var(--uxor-motion-ease-out, ease-out);
+    }
+
+    .plugin-clear_button .clear-button {
+        transition-property: opacity;
+        transition-duration: var(--uxor-motion-duration-fast, 100ms);
+        transition-timing-function: var(--uxor-motion-ease-out, ease-out);
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .ts-dropdown .spinner {
-        animation-duration: 2.4s;
+        animation: none;
     }
 }

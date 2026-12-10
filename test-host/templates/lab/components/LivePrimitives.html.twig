@@ -1,0 +1,17 @@
+<div {{ attributes }} class="space-y-6">
+    <div class="flex flex-wrap items-center gap-3">
+        <p class="text-sm text-body">Renders: <span data-testid="renders">{{ renders }}</span></p>
+        <twig:Button type="button" variant="outline" size="sm" data-action="live#action" data-live-action-param="rerender">Re-render</twig:Button>
+        <twig:Button type="button" size="sm" data-action="live#action" data-live-action-param="setServerState">Update server state</twig:Button>
+    </div>
+
+    <section class="space-y-6" data-testid="live-primitives-set">
+        <h2 class="text-lg font-semibold text-heading">Live primitives</h2>
+        {{ include('lab/_primitives_widget_set.html.twig', {
+            prefix: 'live',
+            period: period,
+            step: step,
+            shortcut: true,
+        }) }}
+    </section>
+</div>

@@ -1,0 +1,126 @@
+{%- props
+    ## string The page heading rendered as an `h1` through `PageHeader`.
+    title,
+    ## string|null A short description under the heading.
+    description = null,
+    ## int|string|null Optional total count or summary badge shown beside the toolbar.
+    count = null,
+    ## array Optional breadcrumb trail items: `[{label, href?}]`.
+    breadcrumbs = [],
+    ## string|null Label for the primary create button in the header; rendered when `createHref` is set.
+    createLabel = null,
+    ## string|null Destination URL for the primary create button; a URL other than relative, http(s), mailto or tel renders `#`.
+    createHref = null,
+    ## boolean When true, renders the `EmptyState` card instead of the `content` slot.
+    empty = false,
+    ## string Headline shown when `empty` is true.
+    emptyTitle = 'Nothing here yet',
+    ## string|null Supporting line shown when `empty` is true.
+    emptyDescription = null,
+    ## string|null Label for the empty-state CTA button; defaults to `createLabel`.
+    emptyActionLabel = null,
+    ## string|null Destination URL for the empty-state CTA button; defaults to `createHref`. A URL other than relative, http(s), mailto or tel renders `#`.
+    emptyActionHref = null
+-%}
+{%- set attributes = attributes|uxor_safe_attributes -%}
+{%- set _create_href = createHref is not null ? createHref|uxor_safe_url : null -%}
+{%- set _empty_href = emptyActionHref is not null ? emptyActionHref|uxor_safe_url : _create_href -%}
+{%- set _empty_label = emptyActionLabel ?? createLabel -%}
+{%- set _actions -%}
+    {##- Extra actions in the page header alongside the optional create button. -#}
+    {%- block actions %}{% endblock -%}
+{%- endset -%}
+{%- set _stats -%}
+    {##- Optional summary metrics (for example a `StatCard` grid) rendered above the toolbar. -#}
+    {%- block stats %}{% endblock -%}
+{%- endset -%}
+{%- set _toolbar -%}
+    {##- Optional filter controls, search input, or `SegmentedControl` view switcher. -#}
+    {%- block toolbar %}{% endblock -%}
+{%- endset -%}
+{%- set _footer -%}
+    {##- Optional footer below the collection, such as `Pagination`. -#}
+    {%- block footer %}{% endblock -%}
+{%- endset -%}
+<section {{ attributes.defaults({class: '@container w-full space-y-6'|tailwind_classes}) }}>
+    <twig:PageHeader :title="title ~ ''" :description="description is not null ? description ~ '' : null">
+        <twig:block name="before">
+            {%- if breadcrumbs|length %}
+                <twig:Breadcrumb class="mb-2">
+                    {%- for crumb in breadcrumbs %}
+                        {%- if crumb.href is defined and crumb.href is not null %}
+                            <twig:Breadcrumb:Item :href="crumb.href">{{ crumb.label ~ '' }}</twig:Breadcrumb:Item>
+                        {%- else %}
+                            <twig:Breadcrumb:Item>{{ crumb.label ~ '' }}</twig:Breadcrumb:Item>
+                        {%- endif %}
+                    {%- endfor %}
+                </twig:Breadcrumb>
+            {%- endif %}
+        </twig:block>
+        <twig:block name="actions">
+            {{ _actions }}
+            {%- if _create_href is not null and createLabel %}
+                <twig:Button as="a" :href="_create_href" class="gap-1.5">
+                    <twig:ux:icon name="lucide:plus" class="size-4" aria-hidden="true" />
+                    {{ createLabel ~ '' }}
+                </twig:Button>
+            {%- endif %}
+        </twig:block>
+    </twig:PageHeader>
+
+    {%- if _stats|trim %}
+        <div>{{ _stats }}</div>
+    {%- endif %}
+
+    {%- if _toolbar|trim or count is not null %}
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="min-w-0 flex-1">{{ _toolbar }}</div>
+            {%- if count is not null %}
+                <twig:Badge variant="gray" class="shrink-0">{{ count ~ '' }}</twig:Badge>
+            {%- endif %}
+        </div>
+    {%- endif %}
+
+    {%- if empty %}
+        {%- set _empty_icon -%}
+            {##- Optional icon overriding the default `EmptyState` icon when `empty` is true. -#}
+            {%- block emptyIcon %}{% endblock -%}
+        {%- endset -%}
+        {%- set _empty_actions -%}
+            {##- Optional custom actions inside the `EmptyState` when `empty` is true. -#}
+            {%- block emptyActions %}{% endblock -%}
+        {%- endset -%}
+        <twig:Card>
+            <twig:Card:Content>
+                <twig:EmptyState :title="emptyTitle ~ ''" :description="emptyDescription is not null ? emptyDescription ~ '' : null">
+                    <twig:block name="icon">
+                        {%- if _empty_icon|trim %}
+                            {{ _empty_icon }}
+                        {%- else %}
+                            <twig:ux:icon name="lucide:inbox" class="size-6" aria-hidden="true" />
+                        {%- endif %}
+                    </twig:block>
+                    <twig:block name="actions">
+                        {%- if _empty_actions|trim %}
+                            {{ _empty_actions }}
+                        {%- elseif _empty_href is not null and _empty_label %}
+                            <twig:Button as="a" :href="_empty_href" class="gap-1.5">
+                                <twig:ux:icon name="lucide:plus" class="size-4" aria-hidden="true" />
+                                {{ _empty_label ~ '' }}
+                            </twig:Button>
+                        {%- endif %}
+                    </twig:block>
+                </twig:EmptyState>
+            </twig:Card:Content>
+        </twig:Card>
+    {%- else %}
+        <div class="min-w-0">
+            {##- The main collection content (a `Table`, `DataTable`, or card list), shown when `empty` is false. -#}
+            {%- block content %}{% endblock -%}
+        </div>
+    {%- endif %}
+
+    {%- if _footer|trim %}
+        <div>{{ _footer }}</div>
+    {%- endif %}
+</section>

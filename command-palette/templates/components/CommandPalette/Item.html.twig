@@ -1,0 +1,34 @@
+{%- props
+    ## 'a'|'button' The HTML tag to render; any other value renders an `a`.
+    as = 'a',
+    ## string|null Destination link when `as="a"`; unsafe URLs render `#`.
+    href = null,
+    ## string Extra space-separated keywords matched during filtering.
+    keywords = '',
+    ## string|null Optional keyboard shortcut hint shown on the trailing edge.
+    shortcut = null
+-%}
+{%- set attributes = attributes|uxor_safe_attributes -%}
+{%- set _as = as|lower in ['a', 'button'] ? as|lower : 'a' -%}
+{%- set _href = href|uxor_safe_url -%}
+<{{ _as }}
+    {%- if _as == 'a' and _href is not null %} href="{{ _href }}"{% endif %}
+    {%- if _as == 'button' %} type="button"{% endif %}
+    role="option"
+    tabindex="-1"
+    aria-selected="false"
+    data-uxor-command-palette-target="item"
+    {%- if keywords is not empty %} data-keywords="{{ keywords }}"{% endif %}
+    {{ attributes.defaults({
+        'data-action': 'click->uxor-command-palette#selectItem',
+        class: 'flex w-full cursor-pointer items-center justify-between gap-3 rounded-base px-2.5 py-2 text-start text-sm font-medium text-heading uxor-transition-colors hover:bg-neutral-secondary-medium focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-solid focus-visible:outline-brand-medium disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 data-active:bg-brand-softer data-active:text-fg-brand-strong'|tailwind_classes,
+    }) }}
+>
+    <span class="inline-flex min-w-0 items-center gap-2.5 truncate">
+        {##- The command label and optional leading icon. -#}
+        {%- block content %}{% endblock -%}
+    </span>
+    {%- if shortcut is not null %}
+        <twig:Kbd class="shrink-0">{{ shortcut }}</twig:Kbd>
+    {%- endif %}
+</{{ _as }}>

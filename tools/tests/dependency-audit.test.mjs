@@ -46,7 +46,14 @@ const ecosystems = [
 }));
 const projectFiles = ({ manifest, lock }, directory) => [manifest, lock].map((name) => posix.join(directory, name));
 const allProjectFiles = ecosystems.flatMap((ecosystem) => ecosystem.projects.flatMap(({ directory }) => projectFiles(ecosystem, directory)));
+const multiEcosystemGroups = /^multi-ecosystem-groups:\n([\s\S]*?)(?=^[a-z-]+:|$(?![\s\S]))/m.exec(dependabot)?.[1] ?? '';
 const updates = dependabot.split(/^ {4}- package-ecosystem: /m).slice(1);
+
+function multiEcosystemGroupText(name) {
+    const match = new RegExp(`^ {4}${name}:\\n([\\s\\S]*?)(?=^ {4}[a-z0-9-]+:|$(?![\\s\\S]))`, 'm').exec(multiEcosystemGroups);
+    assert.ok(match, `multi-ecosystem group ${name} exists`);
+    return match[1];
+}
 
 function git(cwd, ...args) {
     const run = spawnSync('git', [
@@ -85,7 +92,7 @@ function holds(condition, { event, files = '', failed = false }) {
 for (const ecosystem of ecosystems) {
     const { name, tool, job, projects, lock } = ecosystem;
 
-test(`every tracked ${name} lock has an audit lane and weekly Dependabot updates targeting dev`, () => {
+test(`every tracked ${name} lock has an audit lane and consolidated monthly Dependabot updates targeting dev`, () => {
     const trackedLocks = git(root, 'ls-files', `*${lock}`).split('\n').filter(Boolean);
     const directories = trackedLocks.map((path) => posix.dirname(path)).sort();
     assert.ok(directories.length > 0);
@@ -95,8 +102,18 @@ test(`every tracked ${name} lock has an audit lane and weekly Dependabot updates
     const entries = updates.filter((entry) => entry.startsWith(`${tool}\n`));
     assert.deepEqual(entries.map((entry) => property(entry, 'directory', 6)?.replace(/^\/$/, '.').replace(/^\//, '')).sort(), directories);
     for (const entry of entries) {
-        assert.equal(property(entry, 'target-branch', 6), 'dev');
-        assert.match(entry, /^ {6}schedule:\n {10}interval: weekly$/m);
+        const groupName = property(entry, 'multi-ecosystem-group', 6);
+        assert.ok(groupName, 'ecosystem entry joins a multi-ecosystem group');
+        const group = multiEcosystemGroupText(groupName);
+        assert.equal(property(group, 'target-branch', 8), 'dev');
+        assert.match(group, /^ {8}schedule:\n {12}interval: monthly$/m);
+        assert.equal(property(group, 'open-pull-requests-limit', 8), '1');
+        assert.equal(property(entry, 'patterns', 6), "['*']");
+        assert.equal(property(entry, 'rebase-strategy', 6), 'disabled');
+        assert.match(entry, /^ {6}cooldown:\n {10}default-days: 7$/m);
+        for (const groupOnly of ['target-branch', 'schedule', 'commit-message']) {
+            assert.equal(property(entry, groupOnly, 6), undefined, `${groupOnly} belongs on the multi-ecosystem group`);
+        }
     }
 
     const paths = workflow.slice(workflow.indexOf('    pull_request:'), workflow.indexOf('    workflow_dispatch:'));

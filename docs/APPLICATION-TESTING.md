@@ -38,6 +38,13 @@ them. A Frame's new content, a Stream's updated row or a Live Component's render
 operation has finished. Check for failed requests, browser errors and Content Security Policy violations.
 An expected validation response belongs to its invalid-input case.
 
+When verifying `uxor-ephemeral` one-time secrets or `PasswordInput` masking, exercise both Turbo Drive Back/Forward
+and a native full-document navigation (for example via a `data-turbo="false"` link) so browser `bfcache` restoration
+does not bring back secrets or unmasked passwords. When testing CSRF-bearing POST blocks (such as `DangerZone`,
+`UserMenu`, `VerifyEmail`, `ApiTokens`, or `TeamMembers`), account for Symfony's CSRF mode: stateless token IDs need
+`csrf_protection_controller.js` to connect before submitting right after a full page load, whereas session-bound token
+IDs work on the first click without waiting for JavaScript.
+
 For a first installation or a change to runtime dependencies, verify that a separate installation of the app
 with development dependencies omitted can boot and render the selected component. Keep the project's working
 environment intact. The [installation guide](../INSTALL.md) covers missing dependencies and the

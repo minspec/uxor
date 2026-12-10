@@ -48,7 +48,7 @@ Fill `settings_nav` with one `SectionNav:Item` per settings page (the `section-n
 {% endblock %}
 ```
 
-Flash messages added with `$this->addFlash('success', '…')` (also `warning`, `danger`, anything else as `info`) appear as toasts on the next page, whatever its layout, Turbo visit or not.
+Flash messages added with `$this->addFlash('success', '…')` (also `warning`, `danger`, anything else as `info`) appear as toasts on the next page, whatever its layout, Turbo visit or not. Because `base.html.twig` drains **every** key in `app.flashes` inside `block toasts` before `block body` renders, custom flash keys or one-time secrets should be stored in a dedicated session attribute popped in the controller (or handled by overriding `block toasts`) rather than placed in the flash bag.
 
 ## Page transitions
 

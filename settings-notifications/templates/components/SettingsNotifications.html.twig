@@ -1,0 +1,112 @@
+{%- props
+    ## string Unique id prefix for inputs and disabled-reason descriptions.
+    idPrefix = 'settings-notifications-' ~ random(),
+    ## string The card title rendered as an `h2`.
+    title = 'Notifications',
+    ## string Supporting explanation under the title.
+    description = 'Choose which activity updates you want to receive.',
+    ## array Grouped preference rows: `[{title, description?, items: [{name, label, description?, checked?, disabled?, value?}]}]`.
+    groups = [],
+    ## string|null Same-origin POST route saving the preferences (relative path only, e.g. `path(...)`); requires `token`.
+    action = null,
+    ## string|null CSRF token submitted with the POST form.
+    token = null,
+    ## string Hidden CSRF input name submitted in the POST form.
+    tokenName = '_token',
+    ## string Label of the save button.
+    submitLabel = 'Save preferences',
+    ## boolean Disables all toggles and omits the submit form.
+    readOnly = false,
+    ## string Explanation referenced via `aria-describedby` when saving is unavailable.
+    readOnlyReason = 'Notification preferences cannot be changed here.',
+    ## string|null Optional safe feedback message shown in an `Alert` above the groups.
+    feedback = null,
+    ## 'brand'|'success'|'danger'|'warning' Visual style of the feedback alert.
+    feedbackVariant = 'success'
+-%}
+{%- set attributes = attributes|uxor_safe_attributes -%}
+{%- set _feedback_variant = feedbackVariant in ['brand', 'success', 'danger', 'warning'] ? feedbackVariant : 'success' -%}
+{%- set _action = action is not null ? action|uxor_safe_url('same_origin', null) : null -%}
+{%- set _token = token is not null ? token ~ '' : '' -%}
+{%- set _disabled = readOnly or _action is null or _token is empty -%}
+{%- set _reason_id = idPrefix ~ '-reason' -%}
+{%- set _rows -%}
+    {%- if groups|length %}
+        <div class="space-y-6">
+            {%- for group in groups %}
+                {%- set _group_index = loop.index -%}
+                <fieldset class="space-y-3 border-0 p-0">
+                    <legend class="text-sm font-semibold text-heading">{{ group.title|default('') ~ '' }}</legend>
+                    {%- if group.description is defined and group.description %}
+                        <p class="text-xs text-body">{{ group.description ~ '' }}</p>
+                    {%- endif %}
+                    <ul class="divide-y divide-default rounded-base border border-default">
+                        {%- for item in group.items|default([]) %}
+                            {%- set _item_disabled = _disabled or item.disabled|default(false) -%}
+                            {%- set _item_id = idPrefix ~ '-' ~ _group_index ~ '-' ~ loop.index -%}
+                            {%- set _item_name = item.name|default('pref_' ~ _group_index ~ '_' ~ loop.index) ~ '' -%}
+                            {%- set _has_desc = item.description is defined and item.description -%}
+                            {%- set _desc_id = _item_id ~ '-desc' -%}
+                            {%- set _toggle_attrs = {
+                                id: _item_id,
+                                name: _item_name,
+                                value: item.value|default('1') ~ '',
+                                checked: item.checked|default(false) ? true : false,
+                                disabled: _item_disabled ? true : false,
+                            }|merge(_has_desc ? {'aria-describedby': _desc_id} : {}) -%}
+                            <li class="flex items-start justify-between gap-4 p-4">
+                                <div class="min-w-0 flex-1">
+                                    <label for="{{ _item_id }}" class="{{ ('block text-sm font-medium text-heading ' ~ (_item_disabled ? 'cursor-not-allowed opacity-75' : 'cursor-pointer'))|tailwind_classes }}">{{ item.label|default('') ~ '' }}</label>
+                                    {%- if _has_desc %}
+                                        <p id="{{ _desc_id }}" class="mt-0.5 text-xs text-body">{{ item.description ~ '' }}</p>
+                                    {%- endif %}
+                                </div>
+                                <div class="shrink-0 pt-0.5">
+                                    {%- if not _item_disabled %}
+                                        <input type="hidden" name="{{ _item_name }}" value="0">
+                                    {%- endif %}
+                                    <twig:Toggle {{ ..._toggle_attrs }} />
+                                </div>
+                            </li>
+                        {%- endfor %}
+                    </ul>
+                </fieldset>
+            {%- endfor %}
+        </div>
+    {%- else %}
+        <p class="text-sm text-body">No notification preferences are configured.</p>
+    {%- endif %}
+{%- endset -%}
+<div {{ attributes.defaults({class: 'w-full'|tailwind_classes}) }}>
+    <twig:Card>
+        <twig:Card:Header>
+            <twig:Card:Title as="h2" class="text-lg">{{ title ~ '' }}</twig:Card:Title>
+            <p class="mt-1 text-sm text-body">{{ description ~ '' }}</p>
+        </twig:Card:Header>
+        <twig:Card:Content>
+            {%- if feedback %}
+                <twig:Alert :variant="_feedback_variant" class="mb-6">
+                    <twig:Alert:Description>{{ feedback ~ '' }}</twig:Alert:Description>
+                </twig:Alert>
+            {%- endif %}
+
+            {%- if not groups|length %}
+                {{ _rows }}
+            {%- elseif _disabled %}
+                {{ _rows }}
+                <div class="mt-6 flex flex-wrap items-center gap-3">
+                    <twig:Button type="button" disabled aria-describedby="{{ _reason_id }}" class="cursor-not-allowed opacity-60">{{ submitLabel ~ '' }}</twig:Button>
+                    <p id="{{ _reason_id }}" class="text-sm text-body">{{ readOnlyReason ~ '' }}</p>
+                </div>
+            {%- else %}
+                <form action="{{ _action }}" method="post">
+                    <input type="hidden" name="{{ tokenName ~ '' }}" value="{{ _token }}">
+                    {{ _rows }}
+                    <div class="mt-6">
+                        <twig:Button type="submit">{{ submitLabel ~ '' }}</twig:Button>
+                    </div>
+                </form>
+            {%- endif %}
+        </twig:Card:Content>
+    </twig:Card>
+</div>

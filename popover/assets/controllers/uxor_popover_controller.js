@@ -52,7 +52,7 @@ export default class extends Controller {
         if (isCachedCopy(this, 'data-popover-opened')) {
             this.openValue = false;
         }
-        this.#render();
+        this.#render(false);
     }
 
     disconnect() {
@@ -64,7 +64,7 @@ export default class extends Controller {
         if (!this.#connected) {
             return;
         }
-        this.#render();
+        this.#render(open && undefined !== previous);
         // the first call (on connect) only renders: a popover open on render takes no focus and closes no other
         if (!open || undefined === previous) {
             return;
@@ -130,7 +130,7 @@ export default class extends Controller {
         this.openValue = false;
     }
 
-    #render() {
+    #render(animate = false) {
         const open = this.openValue;
         const state = open ? 'open' : 'closed';
         this.element.dataset.state = state;
@@ -142,12 +142,17 @@ export default class extends Controller {
         }
         const content = this.contentTarget;
         content.dataset.state = state;
+        content.toggleAttribute('data-popover-enter', open && animate);
         content.hidden = !open;
         // open on screen, whether rendered open or opened since: a copy of the page taken now connects closed
         this.element.toggleAttribute('data-popover-opened', open);
         if (open) {
             this.#listen();
             this.position();
+            if (animate) {
+                getComputedStyle(content).opacity;
+                content.removeAttribute('data-popover-enter');
+            }
         } else {
             this.#unlisten();
         }

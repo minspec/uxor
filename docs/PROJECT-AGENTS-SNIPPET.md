@@ -13,21 +13,26 @@ integration rather than duplicating this block. Component details belong in the 
 
 This application uses UXor recipes from https://github.com/xormania/uxor.
 Installed recipe revision: unknown (replace with a tag or full commit SHA only when the application's records establish it).
-The helper package's version does not prove the origin of copied or customized recipe files.
+The companion package's version does not prove the origin of copied or customized recipe files.
 
 - The application owns its copied templates, PHP classes, controllers and styles. Preserve local adaptations;
   review and reconcile the diff when reinstalling a recipe. Follow this application's workflow and permissions.
 - Use the application's chosen tagged release for recipe installs. An explicitly requested unreleased test uses a
   full commit SHA; record that revision and the test results. Keep an unknown existing recipe revision explicit.
-- Read the relevant recipe README and UXor's guide at the chosen revision when the task needs them.
+- Start with blocks first via UXor's `docs/RECIPES.md` (and its screen-to-block map) before hand-assembling primitives.
+  Read the relevant recipe README and UXor's guide at the chosen revision when the task needs them.
   Prefer the installed components and their documented extension points before adding a parallel implementation.
 - Keep UXor interactive behavior in its `uxor-*` Stimulus controllers.
-  Preserve Turbo and Live Component lifecycle behavior and use stable ids in re-rendered markup.
+  Preserve Turbo and Live Component lifecycle behavior, use `data-controller="uxor-ephemeral"` instead of
+  `data-turbo-temporary` for one-time elements, and pass explicit stable ids/idPrefixes in re-rendered markup.
 - Use UXor's semantic color roles, including on-fill text roles, from `assets/styles/uxor.css`, and place project
-  brand or token overrides (such as `--uxor-brand`) in a separate stylesheet imported after `uxor.css`.
-  Check light and dark themes when changing presentation.
-- Preserve the recipes' accessibility, URL, escaping and rich-text sanitization contracts. Validate input and
-  enforce authorization on the server; browser controls are not a security boundary.
+  brand or motion token overrides (such as `--uxor-brand` and `--uxor-motion-*`) in a separate stylesheet imported
+  after `uxor.css`. Check light and dark themes when changing presentation.
+- Preserve the recipes' accessibility, URL, escaping and rich-text sanitization contracts. Pass relative same-origin
+  routes (`path(...)`) to CSRF-bearing POST blocks, use a POST form to `path('app_logout')` instead of `logout_path()`
+  or `logout_url()`, and keep secrets out of `CopyButton`'s `value` prop (use `target="#..."` inside `uxor-ephemeral`
+  on a `no-cache`/`no-store` response). Validate input and enforce authorization on the server; browser controls are
+  not a security boundary.
 - Avoid inline scripts, styles and event handlers so the components work with the application's CSP.
   Read each component's form, Turbo and Live Component requirements before integrating it.
 - Verify the changed application behavior with its own tests and relevant browser checks. UXor's
