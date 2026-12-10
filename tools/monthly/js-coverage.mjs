@@ -2,49 +2,87 @@
 /*
  * The monthly job's JS coverage report (docs/TESTING.md, *Monthly job*): merges the V8 coverage the browser tests
  * record with JS_COVERAGE (tests/e2e/coverage.ts), one file per test and retry, possibly from several shards, and maps
- * it to the kit's controllers, <recipe>/assets/controllers/*.js. Scripts that are not a recipe's controller (the test host's
- * own controllers) are left out; vendor and importmap packages were never recorded.
+ * it to the kit's controllers (<recipe>/assets/controllers/*.js) and shared libraries (<recipe>/assets/lib/*.js).
+ * Scripts that are not a recipe's controller or library (the test host's own controllers) are left out; vendor and
+ * importmap packages were never recorded. Non-passing test attempts are excluded, served-file SHA-256 mismatches fail
+ * closed, and --shards <n> requires every shard 1..n to be present and non-empty.
  *
- * Per controller: lines run (a line counts when its first non-blank character, outside comments, ran), functions run,
- * and its named methods that never ran in any test, the "every controller method runs once" line. A controller no test
- * loaded is reported with every method it declares as never run.
+ * Per module: lines run (a line counts when its first non-blank character, outside comments, ran), functions run,
+ * and its named methods/functions that never ran in any test, the "every controller method runs once" line. A module
+ * no test loaded is reported with every method or function it declares as never run.
  *
- * Usage: node tools/monthly/js-coverage.mjs --out <dir> <raw dir>...
+ * Usage: node tools/monthly/js-coverage.mjs --out <dir> [--shards <n>] <raw dir>...
  * Writes <dir>/js-coverage.json and <dir>/js-coverage.md (also appended to $GITHUB_STEP_SUMMARY). Exit status: 0 a
- * report, 2 nothing to read (no recorded file, or no recipe controller in any of them: JS_COVERAGE was not set, or the
- * browser recorded nothing), 64 bad usage.
+ * report, 2 nothing to read or missing/empty shard (no recorded file, missing shard, or no recipe module loaded:
+ * JS_COVERAGE was not set, a shard was lost, or the browser recorded nothing), 3 served-file SHA-256 mismatch, 64 bad
+ * usage.
  */
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const INTERNAL = new Set(['', '<static_initializer>', '<instance_members_initializer>']);
+const ASSET_KINDS = ['controllers', 'lib'];
 
-/** Every recipe controller of the kit at `root`: { name: 'uxor_tooltip_controller', file: 'tooltip/assets/controllers/uxor_tooltip_controller.js' } */
+/**
+ * Every recipe controller and shared library of the kit at `root`:
+ * { key: 'controllers/uxor_tooltip_controller', name: 'uxor_tooltip_controller', kind: 'controllers', file: 'tooltip/assets/controllers/uxor_tooltip_controller.js' }
+ * { key: 'lib/uxor-dialog', name: 'uxor-dialog', kind: 'lib', file: 'dialog/assets/lib/uxor-dialog.js' }
+ */
 export function recipeControllers(root) {
-    const controllers = [];
+    const scripts = [];
     for (const recipe of readdirSync(root, { withFileTypes: true })) {
         if (!recipe.isDirectory() || !existsSync(join(root, recipe.name, 'manifest.json'))) {
             continue;
         }
-        const dir = join(root, recipe.name, 'assets/controllers');
-        if (!existsSync(dir)) {
-            continue;
-        }
-        for (const file of readdirSync(dir).filter((name) => name.endsWith('.js')).sort()) {
-            controllers.push({ name: file.slice(0, -3), file: `${recipe.name}/assets/controllers/${file}` });
+        for (const kind of ASSET_KINDS) {
+            const dir = join(root, recipe.name, 'assets', kind);
+            if (!existsSync(dir)) {
+                continue;
+            }
+            for (const file of readdirSync(dir).filter((name) => name.endsWith('.js')).sort()) {
+                const name = file.slice(0, -3);
+                scripts.push({ key: `${kind}/${name}`, name, kind, file: `${recipe.name}/assets/${kind}/${file}` });
+            }
         }
     }
 
-    return controllers.sort((a, b) => a.file.localeCompare(b.file));
+    return scripts.sort((a, b) => a.file.localeCompare(b.file));
 }
 
 /** '/assets/controllers/uxor_tooltip_controller-a_bKK47.js' (AssetMapper's 7-character digest) => 'uxor_tooltip_controller' */
 export function controllerName(url) {
-    const match = new URL(url).pathname.match(/\/assets\/controllers\/(.+)-[\w-]{7}\.js$/) ?? new URL(url).pathname.match(/\/assets\/controllers\/(.+)\.js$/);
+    const pathname = new URL(url).pathname;
+    const match = pathname.match(/\/assets\/controllers\/([^/]+)-[\w-]{7}\.js$/) ?? pathname.match(/\/assets\/controllers\/([^/]+)\.js$/);
 
     return match ? match[1] : null;
+}
+
+/**
+ * '/assets/lib/uxor-dialog-a_bKK47.js' => 'lib/uxor-dialog', '/assets/controllers/uxor_tooltip_controller-a_bKK47.js' => 'controllers/uxor_tooltip_controller'.
+ * When `knownKeys` is provided, an undigested exact filename (such as `uxor-pending.js`, whose suffix after `-` is 7 chars)
+ * is matched before stripping AssetMapper's 7-character digest.
+ */
+export function scriptAssetPath(url, knownKeys = null) {
+    const pathname = new URL(url).pathname;
+    const exact = pathname.match(/\/assets\/(controllers|lib)\/([^/]+)\.js$/);
+    if (!exact) {
+        return null;
+    }
+    const rawKey = `${exact[1]}/${exact[2]}`;
+    if (knownKeys?.has(rawKey)) {
+        return rawKey;
+    }
+    const digested = pathname.match(/\/assets\/(controllers|lib)\/([^/]+)-[\w-]{7}\.js$/);
+    if (digested) {
+        const strippedKey = `${digested[1]}/${digested[2]}`;
+        if (!knownKeys || knownKeys.has(strippedKey)) {
+            return strippedKey;
+        }
+    }
+
+    return knownKeys ? null : rawKey;
 }
 
 /**
@@ -104,53 +142,170 @@ export function codeLines(source) {
     return lines;
 }
 
-/** Methods a class body declares at the controllers' indentation (4 spaces), for a controller no test loaded. */
+/** Methods a class body declares (4 spaces) and top-level functions a module declares, for a file no test loaded. */
 export function declaredMethods(source) {
-    const names = [];
+    const found = [];
     for (const match of source.matchAll(/^ {4}(?:static\s+)?(?:async\s+)?(?:(get|set)\s+)?(#?[A-Za-z_$][\w$]*)\s*\([^)]*\)\s*\{/gm)) {
         if (!['if', 'for', 'while', 'switch', 'catch', 'function'].includes(match[2])) {
-            names.push(match[1] ? `${match[1]} ${match[2]}` : match[2]);
+            found.push({ index: match.index, name: match[1] ? `${match[1]} ${match[2]}` : match[2] });
         }
     }
+    for (const match of source.matchAll(/^(?:export\s+(?:default\s+)?)?(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/gm)) {
+        found.push({ index: match.index, name: match[1] });
+    }
+    found.sort((a, b) => a.index - b.index);
 
-    return [...new Set(names)];
+    return [...new Set(found.map((entry) => entry.name))];
 }
 
 const pct = (covered, total) => (0 === total ? null : Math.round((covered / total) * 1000) / 10);
 
-/** Reads every recorded file below the raw dirs: [{ test, project, scripts }] */
-export function readRecordings(dirs) {
-    const recordings = [];
+function jsonFilesIn(dir) {
+    if (!existsSync(dir)) {
+        return [];
+    }
+    const files = [];
+    for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
+        if (entry.isFile() && entry.name.endsWith('.json')) {
+            files.push(join(entry.parentPath ?? entry.path, entry.name));
+        }
+    }
+    return files;
+}
+
+const isPlainObject = (value) => null !== value && 'object' === typeof value && !Array.isArray(value);
+
+/** Validates a single JS coverage recording's schema (explicit status and scripts array); throws naming its source. */
+export function validateRecording(recording, label = 'recording') {
+    if (!isPlainObject(recording)) {
+        throw new Error(`invalid JS coverage recording (${label}): expected JSON object`);
+    }
+    if ('string' !== typeof recording.status || '' === recording.status.trim()) {
+        throw new Error(`invalid JS coverage recording (${label}): missing status`);
+    }
+    if (!Array.isArray(recording.scripts)) {
+        throw new Error(`invalid JS coverage recording (${label}): missing scripts array`);
+    }
+    for (const [index, script] of recording.scripts.entries()) {
+        if (!isPlainObject(script) || 'string' !== typeof script.url || 'string' !== typeof script.sha256 || !Array.isArray(script.functions)) {
+            throw new Error(`invalid JS coverage recording (${label}): malformed scripts[${index}]`);
+        }
+    }
+
+    return recording;
+}
+
+function parseRecordingFile(file) {
+    let parsed;
+    try {
+        parsed = JSON.parse(readFileSync(file, 'utf8'));
+    } catch (error) {
+        throw new Error(`unreadable JS coverage recording (${file}): ${error.message}`);
+    }
+
+    return validateRecording(parsed, file);
+}
+
+/**
+ * Verifies that every expected shard `1..expectedShards` is present in `dirs` (either passed directly as shard
+ * directories or as immediate subdirectories under a parent directory) and contains at least one valid recording file.
+ * Throws naming every missing, empty, duplicate, malformed or out-of-range shard.
+ */
+export function checkShards(dirs, expectedShards) {
+    const shards = new Map(); // shard number => dir path
+    const problems = [];
+    const register = (dir) => {
+        const match = /(?:^|-)(\d+)$/.exec(basename(dir));
+        if (!match) {
+            return false;
+        }
+        const n = Number(match[1]);
+        if (n < 1 || n > expectedShards) {
+            problems.push(`unexpected shard ${n}/${expectedShards} (${dir})`);
+        } else if (shards.has(n)) {
+            problems.push(`duplicate shard ${n}/${expectedShards} (${shards.get(n)} and ${dir})`);
+        } else {
+            shards.set(n, dir);
+        }
+        return true;
+    };
+
     for (const dir of dirs) {
         if (!existsSync(dir)) {
             continue;
         }
-        for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
-            if (entry.isFile() && entry.name.endsWith('.json')) {
-                recordings.push(JSON.parse(readFileSync(join(entry.parentPath ?? entry.path, entry.name), 'utf8')));
+        if (register(dir)) {
+            continue;
+        }
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+            if (entry.isDirectory()) {
+                register(join(dir, entry.name));
             }
+        }
+    }
+
+    for (let n = 1; n <= expectedShards; n++) {
+        const dir = shards.get(n);
+        if (!dir) {
+            problems.push(`shard ${n}/${expectedShards} missing`);
+            continue;
+        }
+        const files = jsonFilesIn(dir);
+        if (0 === files.length) {
+            problems.push(`shard ${n}/${expectedShards} recorded no tests (${dir})`);
+            continue;
+        }
+        for (const file of files) {
+            try {
+                parseRecordingFile(file);
+            } catch (error) {
+                problems.push(`shard ${n}/${expectedShards}: ${error.message}`);
+            }
+        }
+    }
+
+    if (problems.length) {
+        throw new Error(`incomplete JS coverage shards: ${problems.join('; ')}`);
+    }
+
+    return [...shards.entries()].sort(([a], [b]) => a - b).map(([, dir]) => dir);
+}
+
+/** Reads and validates every recorded file below the raw dirs: [{ test, project, status, scripts }] */
+export function readRecordings(dirs) {
+    const recordings = [];
+    for (const dir of dirs) {
+        for (const file of jsonFilesIn(dir)) {
+            recordings.push(parseRecordingFile(file));
         }
     }
 
     return recordings;
 }
 
-/** The report: per recipe controller, its lines, functions and methods run, over every recording. */
+/** The report: per recipe controller and shared library, its lines, functions and methods run, over every passing recording. */
 export function report(root, recordings) {
-    const controllers = recipeControllers(root);
-    const byName = new Map(controllers.map((controller) => [controller.name, controller]));
-    const scripts = new Map(); // controller file => recordings of it
-    for (const recording of recordings) {
-        for (const script of recording.scripts ?? []) {
-            const controller = byName.get(controllerName(script.url));
-            if (controller) {
-                scripts.set(controller.file, [...(scripts.get(controller.file) ?? []), script]);
+    const modules = recipeControllers(root);
+    const byKey = new Map(modules.map((mod) => [mod.key, mod]));
+    const validated = recordings.map((recording, index) => validateRecording(recording, `recordings[${index}]`));
+    const passed = validated.filter((recording) => 'passed' === recording.status);
+    const excluded = validated.length - passed.length;
+    const scripts = new Map(); // module file => recordings of it
+    for (const recording of passed) {
+        for (const script of recording.scripts) {
+            const mod = byKey.get(scriptAssetPath(script.url, byKey));
+            if (mod) {
+                scripts.set(mod.file, [...(scripts.get(mod.file) ?? []), script]);
             }
         }
     }
 
-    const result = { controllers: {}, totals: {}, recordings: recordings.length, notes: [] };
-    for (const { file } of controllers) {
+    const result = { controllers: {}, totals: {}, recordings: passed.length, excluded, notes: [] };
+    if (excluded > 0) {
+        result.notes.push(`excluded ${excluded} non-passing test recording${1 === excluded ? '' : 's'} from coverage`);
+    }
+    const mismatches = [];
+    for (const { file } of modules) {
         const source = readFileSync(join(root, file), 'utf8');
         const sha256 = createHash('sha256').update(source).digest('hex');
         const lines = codeLines(source);
@@ -166,10 +321,11 @@ export function report(root, recordings) {
             };
             continue;
         }
-        // the copy the test host served must be the recipe's file, or the offsets do not map to its lines
+        // the copy the test host served must be the recipe's file, or the offsets do not map to its lines: fail closed
         const matching = recorded.filter((script) => script.sha256 === sha256);
         if (matching.length !== recorded.length) {
-            result.notes.push(`${file}: ${recorded.length - matching.length} of ${recorded.length} recordings served another copy (run tools/sync-test-host); only the recipe's own copy is counted`);
+            mismatches.push(`${file}: ${recorded.length - matching.length} of ${recorded.length} recordings served another copy (run tools/sync-test-host)`);
+            continue;
         }
         const ran = new Uint8Array(source.length);
         const functions = new Map(); // "start:end" => { name, ran }
@@ -179,8 +335,8 @@ export function report(root, recordings) {
             });
             for (const fn of script.functions) {
                 const [range] = fn.ranges;
-                if (0 === range.startOffset && range.endOffset >= source.length) {
-                    continue; // the module's top level
+                if (!range || (0 === range.startOffset && range.endOffset >= source.length)) {
+                    continue; // empty or the module's top level
                 }
                 const key = `${range.startOffset}:${range.endOffset}`;
                 const known = functions.get(key) ?? { name: fn.functionName, ran: false, line: source.slice(0, range.startOffset).split('\n').length };
@@ -199,12 +355,16 @@ export function report(root, recordings) {
             .sort((a, b) => a.line - b.line)
             .map((fn) => (shared.has(fn.name) ? `${fn.name} (line ${fn.line})` : fn.name));
         result.controllers[file] = {
-            loaded: matching.length > 0,
-            lines: { covered: matching.length ? covered : 0, total: lines.size, pct: pct(matching.length ? covered : 0, lines.size) },
+            loaded: true,
+            lines: { covered, total: lines.size, pct: pct(covered, lines.size) },
             functions: { run: all.filter((fn) => fn.ran).length, total: all.length },
             methods: { run: methods.length - neverRun.length, total: methods.length },
-            neverRun: matching.length ? neverRun : declaredMethods(source),
+            neverRun,
         };
+    }
+
+    if (mismatches.length > 0) {
+        throw new Error(`served script SHA-256 mismatch (refusing to degrade to 0%):\n${mismatches.map((line) => `- ${line}`).join('\n')}`);
     }
 
     const values = Object.values(result.controllers);
@@ -228,17 +388,17 @@ const show = (value) => (null === value ? '—' : `${value}%`);
 export function markdown(result) {
     const { totals } = result;
     const out = [
-        '## JS coverage of the kit\'s controllers (Chromium, V8)',
+        '## JS coverage of the kit\'s controllers and libraries (Chromium, V8)',
         '',
-        `${totals.controllers} controllers, ${totals.loaded} loaded by the tests, from ${result.recordings} recorded tests. ` +
+        `${totals.controllers} modules, ${totals.loaded} loaded by the tests, from ${result.recordings} passing recorded tests. ` +
             `Lines: **${show(totals.lines.pct)}** (${totals.lines.covered}/${totals.lines.total}). ` +
             `Methods run at least once: **${totals.methods.run}/${totals.methods.total}**.`,
         '',
         0 === totals.neverRun
-            ? '**Every controller method runs once:** yes, every named method ran in at least one test.'
+            ? '**Every controller method runs once:** yes, every named method or library function ran in at least one test.'
             : `**Every controller method runs once:** no, ${totals.neverRun} never ran (listed below).`,
         '',
-        '| Controller | Lines | Functions run | Methods never run |',
+        '| Module | Lines | Functions run | Methods never run |',
         '|---|---:|---:|---|',
     ];
     for (const [file, value] of Object.entries(result.controllers)) {
@@ -253,29 +413,83 @@ export function markdown(result) {
     return `${out.join('\n')}\n`;
 }
 
+function parseArgs(argv) {
+    const options = { dirs: [] };
+    for (let i = 0; i < argv.length; i++) {
+        const arg = argv[i];
+        if ('--out' === arg || '--shards' === arg) {
+            if (undefined === argv[i + 1]) {
+                return null;
+            }
+            options[arg.slice(2)] = argv[++i];
+        } else if (arg.startsWith('--')) {
+            return null;
+        } else {
+            options.dirs.push(arg);
+        }
+    }
+    if (!options.out) {
+        return null;
+    }
+    if (undefined !== options.shards) {
+        if (!/^[1-9]\d*$/.test(options.shards)) {
+            return null;
+        }
+        options.shards = Number(options.shards);
+    }
+
+    return options;
+}
+
+function fail(code, message) {
+    console.error(`js-coverage: ${message}`);
+    if (process.env.GITHUB_STEP_SUMMARY) {
+        appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## JS coverage\n\n**No coverage collected:** ${message}\n`);
+    }
+
+    return code;
+}
+
 function main(argv) {
-    const outIndex = argv.indexOf('--out');
-    if (-1 === outIndex || !argv[outIndex + 1]) {
-        console.error('Usage: node tools/monthly/js-coverage.mjs --out <dir> <raw dir>...');
+    const options = parseArgs(argv);
+    if (!options) {
+        console.error('Usage: node tools/monthly/js-coverage.mjs --out <dir> [--shards <n>] <raw dir>...');
         return 64;
     }
-    const out = argv[outIndex + 1];
-    const dirs = argv.filter((_, index) => index !== outIndex && index !== outIndex + 1);
-    const root = fileURLToPath(new URL('../..', import.meta.url));
-    const recordings = readRecordings(dirs);
-    const result = report(root, recordings);
-    if (0 === recordings.length || 0 === result.totals.loaded) {
-        const why = 0 === recordings.length ? `no recorded test in ${dirs.join(', ') || '(no directory given)'}` : `${recordings.length} recorded tests, none loaded a recipe controller`;
-        console.error(`js-coverage: no JS coverage to report: ${why}. Were the tests run with JS_COVERAGE=<dir>, in Chromium?`);
-        if (process.env.GITHUB_STEP_SUMMARY) {
-            appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## JS coverage\n\n**No coverage collected:** ${why}.\n`);
+    let readDirs = options.dirs;
+    if (undefined !== options.shards) {
+        try {
+            readDirs = checkShards(options.dirs, options.shards);
+        } catch (error) {
+            return fail(2, error.message);
         }
-        return 2;
     }
-    mkdirSync(out, { recursive: true });
-    writeFileSync(join(out, 'js-coverage.json'), `${JSON.stringify(result, null, 2)}\n`);
+    const root = fileURLToPath(new URL('../..', import.meta.url));
+    let recordings;
+    try {
+        recordings = readRecordings(readDirs);
+    } catch (error) {
+        return fail(2, error.message);
+    }
+    let result;
+    try {
+        result = report(root, recordings);
+    } catch (error) {
+        return fail(3, error.message);
+    }
+    if (0 === result.recordings || 0 === result.totals.loaded) {
+        const why =
+            0 === recordings.length
+                ? `no recorded test in ${readDirs.join(', ') || '(no directory given)'}`
+                : 0 === result.recordings
+                  ? `0 passing of ${recordings.length} recorded tests`
+                  : `${result.recordings} passing recorded tests, none loaded a recipe controller or library`;
+        return fail(2, `no JS coverage to report: ${why}. Were the tests run with JS_COVERAGE=<dir>, in Chromium?`);
+    }
+    mkdirSync(options.out, { recursive: true });
+    writeFileSync(join(options.out, 'js-coverage.json'), `${JSON.stringify(result, null, 2)}\n`);
     const text = markdown(result);
-    writeFileSync(join(out, 'js-coverage.md'), text);
+    writeFileSync(join(options.out, 'js-coverage.md'), text);
     if (process.env.GITHUB_STEP_SUMMARY) {
         appendFileSync(process.env.GITHUB_STEP_SUMMARY, text);
     }
@@ -287,4 +501,3 @@ function main(argv) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
     process.exitCode = main(process.argv.slice(2));
 }
-

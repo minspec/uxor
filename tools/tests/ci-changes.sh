@@ -242,6 +242,7 @@ check ''                          tools/tests/shard-plan.test.mjs
 check ''                          tools/tests/playwright-summary.test.mjs tools/tests/workflow-step.mjs tools/tests/fixtures/playwright-results/timed.json
 check 'php runtime-export test-host prod-image' tools/sync-test-host
 # tools Tool tests runs against the real kit or its own config, on every run
+check ''                          tools/check tools/tests/check.test.mjs
 check ''                          tools/security-policy.mjs tools/security-sinks.json tools/check-github-mentions.mjs tools/check-companions.mjs
 check ''                          tools/js-duplication.mjs tools/recipe-contracts.mjs tools/recipe-imports.mjs
 check ''                          tools/plant-fault.py tools/test-host-router.php tools/planted-faults.json
@@ -283,6 +284,7 @@ check "$kit_contrast"             alert/docs/README.md
 check "$kit_contrast prod-image"             alert/assets/manifest.json
 check_git "$kit_contrast prod-image"         'mkdir -p alert/templates && echo a > alert/templates/x.html.twig && git add alert'
 check 'contrast'                  tools/readme-pairing.mjs tools/readme-versions.mjs
+check 'contrast'                  tools/php-surface.php
 check ''                          tools/tests/readme-pairing.test.mjs
 check ''                          tools/tests/plan-lanes.test.mjs
 check 'lint-kit php runtime-export fresh-install contrast test-host prod-image' docs/NOTES.md kit.css

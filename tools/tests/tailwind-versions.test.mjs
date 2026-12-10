@@ -1,6 +1,7 @@
-// The Tailwind CSS versions of the repository: the npm package the palette checks read (package-lock.json), and the
-// standalone CLI that compiles the test host's and an application's stylesheets (symfonycasts_tailwind's binary_version).
-// They are one version, and the static build names the compiler it used.
+// The Tailwind CSS versions of the repository: the committed palette snapshot that contrast and docs-lint checks read
+// (tools/contrast/tailwind-palette.json, with zero npm dependency), and the standalone CLI that compiles the test
+// host's and an application's stylesheets (symfonycasts_tailwind's binary_version). They are one version, and the
+// static build names the compiler it used.
 // Run: node --test tools/tests/tailwind-versions.test.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -14,10 +15,12 @@ const root = fileURLToPath(new URL('../..', import.meta.url));
 const read = (path) => readFileSync(join(root, path), 'utf8');
 const COMPILERS = ['test-host/config/packages/symfonycasts_tailwind.yaml'];
 
-const npmVersion = (() => {
-    const tailwind = JSON.parse(read('package-lock.json')).packages?.['node_modules/tailwindcss'];
-    assert.ok(tailwind?.version, 'package-lock.json resolves tailwindcss');
-    return tailwind.version;
+const paletteData = JSON.parse(read('tools/contrast/tailwind-palette.json'));
+const paletteVersion = (() => {
+    assert.match(paletteData.version ?? '', /^\d+\.\d+\.\d+$/, 'tools/contrast/tailwind-palette.json records a Tailwind version');
+    assert.ok(Object.keys(paletteData.colors ?? {}).length > 200, 'tools/contrast/tailwind-palette.json contains the Tailwind color palette');
+    assert.ok(paletteData.colors['color-white'] && paletteData.colors['color-blue-700'], 'tools/contrast/tailwind-palette.json includes standard Tailwind colors');
+    return paletteData.version;
 })();
 
 function binaryVersion(path) {
@@ -29,10 +32,18 @@ function binaryVersion(path) {
 }
 
 for (const path of COMPILERS) {
-    test(`${path}'s standalone CLI is the tailwindcss version package-lock.json resolves`, () => {
-        assert.equal(binaryVersion(path), npmVersion, `${path} binary_version against package-lock.json's tailwindcss ${npmVersion}`);
+    test(`${path}'s standalone CLI matches tools/contrast/tailwind-palette.json`, () => {
+        assert.equal(binaryVersion(path), paletteVersion, `${path} binary_version against tools/contrast/tailwind-palette.json ${paletteVersion}`);
     });
 }
+
+test('package.json keeps npm strictly scoped to Playwright E2E (no tailwindcss package)', () => {
+    const pkg = JSON.parse(read('package.json'));
+    const lock = JSON.parse(read('package-lock.json'));
+    assert.equal(pkg.devDependencies?.tailwindcss, undefined, 'package.json does not depend on tailwindcss');
+    assert.equal(pkg.dependencies?.tailwindcss, undefined, 'package.json has no tailwindcss dependency');
+    assert.equal(lock.packages?.['node_modules/tailwindcss'], undefined, 'package-lock.json does not install tailwindcss');
+});
 
 test('tools/build-static.sh names the Tailwind compiler version it builds with, before tailwind:build', () => {
     const lines = read('tools/build-static.sh').split('\n');

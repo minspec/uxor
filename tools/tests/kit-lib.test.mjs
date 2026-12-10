@@ -90,13 +90,13 @@ test('markdown helpers scan CommonMark fences, compute GitHub heading slugs, and
     assert.match(broken[1], /missing anchor #nope in docs\/A\.md/);
 });
 
-test('companions loader derives canonical URLs and compiles provenance regexes', (t) => {
+test('companions loader derives canonical URLs and compiles boundary regexes', (t) => {
     const dir = makeTree(t, {
         'tools/companions.json': JSON.stringify([
             {
                 packageName: 'example/tool',
                 repo: 'example/tool-repo',
-                provenancePatterns: ['foo\\s+bar'],
+                boundaryPatterns: ['foo\\s+bar'],
             },
         ]),
     });
@@ -104,7 +104,7 @@ test('companions loader derives canonical URLs and compiles provenance regexes',
     assert.equal(entry.sourceUrl, 'https://github.com/example/tool-repo');
     assert.equal(entry.packagistUrl, 'https://packagist.org/packages/example/tool');
     assert.equal(entry.securityUrl, 'https://github.com/example/tool-repo/security/advisories/new');
-    assert.equal(entry.provenanceFields[0].test('foo   bar'), true);
+    assert.equal(entry.boundaryFields[0].test('foo   bar'), true);
 
     assert.equal(
         replaceMarkedBlock('a\n<!-- x:start note -->\nold\n<!-- x:end -->\nb', 'x', '<!-- x:start -->\nnew\n<!-- x:end -->', 'f.md'),

@@ -1,25 +1,23 @@
 #!/usr/bin/env node
 /*
  * Token contrast gate: resolves the color roles of theme/assets/styles/uxor.css (root seed, light: @theme, dark: .dark) through
- * Tailwind's palette (tailwindcss/theme.css, OKLCH) and CSS color-mix(in oklch, ...), converts them to sRGB and
+ * Tailwind's palette (tools/contrast/tailwind-palette.json, OKLCH) and CSS color-mix(in oklch, ...), converts them to sRGB and
  * checks every pair of pairs.json against its WCAG 2 contrast minimum, in both themes. Exits 1 on any failure.
  *
  * Usage: node tools/contrast/check.mjs [theme/assets/styles/uxor.css]
  */
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const require = createRequire(import.meta.url);
 const defaultPairs = JSON.parse(readFileSync(new URL('./pairs.json', import.meta.url), 'utf8'));
 
 let cachedPalette = null;
 function defaultPalette() {
     if (cachedPalette === null) {
-        const themeCss = readFileSync(require.resolve('tailwindcss/theme.css'), 'utf8');
-        cachedPalette = declarations(themeCss);
+        const data = JSON.parse(readFileSync(new URL('./tailwind-palette.json', import.meta.url), 'utf8'));
+        cachedPalette = data.colors;
     }
     return cachedPalette;
 }

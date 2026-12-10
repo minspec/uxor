@@ -244,6 +244,43 @@ run 1 --ref "$(git rev-parse HEAD)" --expect 0.2.0
 names 'the missing file' CHANGELOG.md
 teardown
 
+setup 'expect-new: accepts a new untagged release heading added by --ref with notes'
+run 0 --ref "$rel2" --expect-new
+expect_out "0.2.0 $rel2 untagged
+0.1.0 $rel1 untagged"
+teardown
+
+setup 'expect-new: refuses a --ref whose newest heading is already tagged'
+g tag -a 0.2.0 "$rel2" -m 'UXor 0.2.0'
+run 1 --ref "$rel2" --expect-new
+names 'the tagged version and release cut hint' 0.2.0 tagged '## [X.Y.Z]'
+teardown
+
+setup 'expect-new: refuses a --ref later than the commit that added the newest heading'
+g commit -q --allow-empty -m 'feat: unreleased dev change'
+run 1 --ref "$(git rev-parse HEAD)" --expect-new
+names 'the version and commit that added its heading' 0.2.0 "${rel2:0:7}"
+teardown
+
+setup 'expect-new: refuses a new heading whose notes are empty'
+g checkout -q dev && g merge -q main
+heading 0.3.0 && g commit -qam 'chore: release 0.3.0 with no entries'
+g checkout -q main && g merge -q --no-ff dev -m 'Merge pull request #3: release 0.3.0'
+run 1 --ref "$(git rev-parse HEAD)" --expect-new
+names 'the version and its empty notes' 0.3.0 notes
+teardown
+
+setup 'expect-new: refuses missing CHANGELOG.md'
+g rm -q CHANGELOG.md && g commit -qm 'chore: no changelog'
+run 1 --ref "$(git rev-parse HEAD)" --expect-new
+names 'the missing file' CHANGELOG.md
+teardown
+
+setup 'expect-new: cannot be combined with --expect'
+run 2 --ref "$rel2" --expect 0.2.0 --expect-new
+names 'the conflicting options' '--expect' '--expect-new'
+teardown
+
 if [ "$failures" -gt 0 ]; then
     exit 1
 fi

@@ -97,7 +97,7 @@ while IFS= read -r path; do
         tools/icon-lint.mjs) on contrast ;;
         tools/fence-coverage.mjs) on contrast static-site runtime-export ;;
         # The README checks: Contrast runs them and their cases
-        tools/readme-versions.mjs | tools/readme-pairing.mjs) on contrast ;;
+        tools/readme-versions.mjs | tools/readme-pairing.mjs | tools/php-surface.php) on contrast ;;
         tools/build-static.sh) on static-site runtime-export ;;
         tools/tests/fresh-install.sh | tools/tests/check-fresh-app.sh | tools/tests/docker-install.sh) on fresh-install ;;
         tools/tests/install-scenario.sh) on fresh-install ;;
@@ -117,7 +117,7 @@ while IFS= read -r path; do
         # release.yml's plan: Workflows runs its cases and its dry run
         tools/release-plan.sh | tools/tests/release-plan.sh) on workflows ;;
         # Tool tests runs each of these against the real kit or its own config, on every run, and nothing else does
-        tools/check-companions.mjs | tools/check-github-mentions.mjs | tools/js-duplication.mjs) ;;
+        tools/check | tools/check-companions.mjs | tools/check-github-mentions.mjs | tools/js-duplication.mjs) ;;
         tools/recipe-contracts.mjs | tools/recipe-imports.mjs | tools/security-policy.mjs | tools/security-sinks.json) ;;
         tools/plant-fault.py | tools/test-host-router.php | tools/planted-faults.json) ;;
         # The kit archive allowlist runs in Quick checks on every run and in Lint kit

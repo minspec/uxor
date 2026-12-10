@@ -137,7 +137,9 @@ test('the deploy stops when a newer release appears or the tag moves after the b
 
 test('release.yml hands Pages the version it released, never the commit its CI passed on', () => {
     const release = readFileSync(join(root, '.github/workflows/release.yml'), 'utf8');
-    const call = release.slice(release.indexOf('uses: ./.github/workflows/pages.yml'));
+    const start = release.indexOf('uses: ./.github/workflows/pages.yml');
+    const nextJob = release.slice(start + 1).search(/\n {4}[a-z-]+:\n/);
+    const call = release.slice(start, nextJob < 0 ? undefined : start + 1 + nextJob);
     assert.match(call, /^\s+release: \$\{\{ needs\.check\.outputs\.newest \}\}$/m);
     assert.doesNotMatch(call, /^\s+ref:/m);
     // a manual run deploys only from main, and builds a release, never the branch it was started on

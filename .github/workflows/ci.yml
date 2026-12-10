@@ -135,10 +135,16 @@ jobs:
                               add | map(select(.head.repo.full_name == $repo and .base.repo.full_name == $repo)) as $prs |
                               [$prs[] | select(.base.ref == "main" and (.author_association == "OWNER" or .author_association == "COLLABORATOR") and
                                   (.head.ref | test("^release/[0-9]+[.][0-9]+[.][0-9]+$"))) | .head.ref] | unique as $releases |
+                              [$prs[] | select(.base.ref == "dev" and (.author_association == "OWNER" or .author_association == "COLLABORATOR") and
+                                  (.head.ref | test("^work/[a-z0-9-]+$") and (contains("--") | not))) | .head.ref] | unique as $works |
+                              (if ($head | test("^work/[a-z0-9-]+--")) then ($head | split("--")[0]) else "" end) as $work_parent |
                               [$prs[] | select(.head.ref == $head) | .base.ref] | unique |
-                              if length == 0 then $releases else . end |
+                              if length == 0 then
+                                  if ($work_parent != "" and ($works | index($work_parent))) then [$work_parent]
+                                  else $releases end
+                              else . end |
                               if length == 1 then .[0] as $target |
-                                  select($target == "main" or $target == "dev" or ($releases | index($target))) | $target
+                                  select($target == "main" or $target == "dev" or ($releases | index($target)) or ($works | index($target))) | $target
                               else empty end' <<< "$pulls") || target=
                       fi
                       if [ -n "$target" ] && git check-ref-format "refs/heads/$target"; then
@@ -390,12 +396,6 @@ jobs:
                       echo "::error::tracked files differ from the commit before these checks: $(echo "$changed" | awk '{print $NF}' | tr '\n' ' ')"
                       exit 1
                   fi
-
-
-            - name: Install the Contrast tools' packages
-              id: contrast-npm
-              if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
-              run: npm ci
 
 
             - name: Token contrast (tools/contrast/pairs.json, both themes)

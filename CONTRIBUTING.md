@@ -654,22 +654,30 @@ trailing period.
 
 Examples include `feat(stat-card): show the trend as text` and `fix(layouts): show flash messages in every layout`.
 
-**Branches** use `type/short-topic` for ordinary contributions. Choose a commit type and a lower-kebab-case topic
-that describe the work, such as `fix/modal-focus` or `docs/install-guide`. Keep agent, provider and harness names
-out of branch prefixes and topics. Start work branches from `dev` and target ordinary pull requests at `dev`.
-Maintainers use `release/X.Y.Z` for release branches that target `main` (*Releases* below). Maintainers review and
-merge contributions; contributors can use a fork and need only the permissions to open a pull request.
+**Branches** follow a deterministic layout so contributors and automation never guess where to target work:
+
+- **`main`** (default branch): the latest published release (what unversioned `ux:install` pulls). Never target
+  ordinary pull requests at `main` — *Release checks* rejects any pull request into `main` whose head is not
+  same-repository `dev` or `release/X.Y.Z`.
+- **`dev`**: the next release and the default target for all ordinary pull requests, Dependabot updates, and daily
+  scheduled checks. Start ordinary contribution branches from `dev` and name them `type/short-topic` in
+  lower kebab case (`feat/*`, `fix/*`, `docs/*`, `test/*`, `ci/*`, `chore/*`, `refactor/*`), such as
+  `fix/modal-focus` or `docs/install-guide`. Keep agent, provider and harness names out of branch prefixes and topics.
+- **`work/<initiative>`** (optional, slices: `work/<initiative>--<slice>`): long-running, multi-release initiatives
+  kept isolated while `dev` continues shipping patch and minor releases (for example, a multi-week CSS migration).
+  Covered by the `work` ruleset (excluding `work/*--*`); track scope and progress in its draft pull request to `dev`,
+  merge slice pull requests into `work/<initiative>`, and periodically merge `dev` into it.
+- **`release/X.Y.Z`** (optional, short-lived): urgent hotfixes cut from `main` when `dev` already carries later work,
+  or an explicit release freeze cut from `dev`. Deleted after merge into `main` (*Releases* below).
+
+Maintainers review and merge contributions; contributors can use a fork and need only the permissions to open a pull
+request against `dev`.
 
 **Trying unreleased work in an app.** The consumer documentation (README, `INSTALL.md`, the guide, `FOR-AGENTS.md`,
 `llms.txt`, the website) names a release.
 Installing from a branch is for contributors: `--kit=https://github.com/xormania/uxor:dev` takes the work merged
 since the last release, and a full 40-character commit SHA takes one commit (a branch name holding `/`, such as
 `feat/x`, does not work: use its SHA). Without a version, `ux:install` takes `main`.
-
-**Work orders (optional):** for a larger change, agree with a maintainer whether linked pull requests or an
-integration branch (`work/<name>`, with job branches `work/<name>--<job>` in lower kebab case) will make review
-easier. When using an integration branch, confirm `work/*` is covered by the `work-orders` ruleset (excluding
-`work/*--*`), track scope and remaining work in its draft pull request to `dev`, and merge jobs via pull request.
 
 **Pull request titles** follow the commit title format and describe the overall outcome, such as
 `ci: give skipped jobs readable names`. Keep each pull request to one topic. Use GitHub's Draft status while
@@ -741,14 +749,22 @@ The current release tools publish plain `X.Y.Z` versions. Prereleases such as `0
 version parsing and release publication before this workflow can publish them correctly.
 The public website currently follows the latest non-prerelease.
 
-When the maintainer decides to release, create `release/X.Y.Z` from `dev` and open its pull request
-to `main` as a draft. Its release commit moves the entries under `## [Unreleased]` to the chosen version's
-section, leaves an empty `## [Unreleased]` section, and updates the compare links at the bottom. Compare with the
-previous actual release: a release of `0.3.5` after `0.3.2` links `0.3.2...0.3.5`; skipped numbers need no headings
-or tags. The heading carries no date: `release.yml` tags and publishes the version after CI passes on `main`, and
-the tag and the GitHub Release record when. On the release pull request, *Release checks* plans the version on the
-pull request's merge commit (`tools/release-plan.sh --expect X.Y.Z`) and fails unless X.Y.Z is the first version
-planned, untagged, its heading added by that merge commit, with notes.
+Ordinary releases ship directly from **`dev` → `main`** — keep a draft `Release X.Y.Z` (or `Next release`) pull
+request open from `dev` to `main` during the cycle so every merge into `dev` triggers fresh cross-browser,
+production-image, and release-suite verification without splitting work onto a parallel branch. On pull requests into
+`main`, *Release plan and companions* runs in parallel with the browser and image suites (never blocking them while a
+release PR is still in draft), and still gates the required *Release checks* verdict:
+
+- On **`dev` → `main`**, `tools/release-plan.sh --dry-run --ref "$GITHUB_SHA" --expect-new` requires `CHANGELOG.md`
+  to add a new untagged `## [X.Y.Z]` heading with notes on the pull request's merge commit.
+- On **`release/X.Y.Z` → `main`** (urgent hotfix or optional freeze branch), `tools/release-plan.sh --dry-run --ref "$GITHUB_SHA" --expect X.Y.Z`
+  requires that exact version first, untagged, added by the merge commit, with notes.
+
+When ready to cut the release, land one release-cut pull request into `dev` (or commit on `release/X.Y.Z`) that moves
+the entries under `## [Unreleased]` to `## [X.Y.Z]`, leaves an empty `## [Unreleased]` section, updates the compare
+links at the bottom, and runs `node tools/llms-txt.mjs`. Compare with the previous actual release: a release of `0.3.5`
+after `0.3.2` links `0.3.2...0.3.5`; skipped numbers need no headings or tags. The heading carries no date:
+`release.yml` tags and publishes the version after CI passes on `main`, and the tag and the GitHub Release record when.
 
 Run `node tools/llms-txt.mjs` in that commit. It takes the version from the new changelog heading, so the commit
 that `release.yml` tags already contains `llms.txt` linking the chosen tag. During ordinary development,
@@ -761,15 +777,9 @@ fail. The release pull request must satisfy all checks required by
 [`main`'s ruleset](https://github.com/xormania/uxor/rules), including *CI result* and *Release checks*.
 Merging it starts publication after CI passes on `main`.
 
-A fix that cannot wait for the next development release starts from `main` on `release/X.Y.Z` and goes to
-`main` in its own pull request. The maintainer chooses its version too; prepare its changelog heading, references
-and checks as above. This keeps unrelated work on `dev` out of the urgent release.
-
-After each release, including an urgent fix, merge `main` back into `dev` in a pull request of its own
-(`git checkout -b sync/X.Y.Z origin/dev && git merge --no-ff origin/main`, with nothing else in it).
-The tag `X.Y.Z` is on the release pull request's merge commit, which only `main` holds: until `dev` contains it,
-`git describe` on `dev` (`tools/build-static.sh` reads it) still names the previous release, and the next release
-pull request may need `main` merged into it before it can merge.
+A fix that cannot wait for the next development release starts from `main` on a short-lived `release/X.Y.Z` branch and
+goes to `main` in its own pull request (deleted after merge). The maintainer chooses its version too; prepare its
+changelog heading, references and checks as above. This keeps unrelated work on `dev` out of the urgent release.
 
 Once the release pull request is merged and CI passes on `main`, `.github/workflows/release.yml` finishes publication:
 
@@ -782,7 +792,14 @@ Once the release pull request is merged and CI passes on `main`, `.github/workfl
 3. **Tag and release:** tags that verified commit `X.Y.Z` and publishes the GitHub Release marked *Latest* (if GitHub
    refuses a workflow-modifying tag push, push `git tag -a X.Y.Z <merge commit> -m "UXor X.Y.Z" && git push origin X.Y.Z`
    by hand and re-run `release.yml`).
-4. **Publish GitHub Pages (`.github/workflows/pages.yml`):** builds the latest published non-prerelease tag with
+4. **Sync `main` back into `dev` (`sync-dev`):** using a dedicated GitHub App (`UXOR_RELEASE_SYNC_APP_CLIENT_ID` repo
+   variable and `UXOR_RELEASE_SYNC_APP_PRIVATE_KEY` in the `main`-only `release-sync` environment, listed in `dev`'s
+   ruleset bypass), strictly fast-forwards `dev` to the newly tagged commit on `main` so `dev` immediately carries tag
+   `X.Y.Z` (never force-pushing). If `dev` has already diverged (for example after an urgent hotfix release or a
+   concurrent merge to `dev`), `sync-dev` automatically opens a `sync/X.Y.Z` pull request into `dev` instead. If the
+   App is not configured (for example on a fork), sync manually with
+   `git checkout -b sync/X.Y.Z origin/dev && git merge --no-ff origin/main`.
+5. **Publish GitHub Pages (`.github/workflows/pages.yml`):** builds the latest published non-prerelease tag with
    `tools/build-static.sh <dir> --base-path=/<repository> --release-from-tags --branch=main` (combining the static
    website from `website/` and exported recipe previews from `test-host/`), checks that no newer release superseded it,
    deploys to Pages, and verifies `release.json`, `recipes.json`, canonical URLs, `preview/button/default/light/`,
