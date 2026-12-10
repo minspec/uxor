@@ -25,6 +25,10 @@
         "confirm": {
             "asset": "/assets/controllers/uxor_calendar_controller.js",
             "contains": "composed: false"
+        },
+        "expect": {
+            "test": "a pick dispatches one input and one change event on the hidden input",
+            "assertion": "\"change\": 2"
         }
     },
     "calendar-silent-removal": {
@@ -257,6 +261,47 @@
         "confirm": {
             "page": "/lab/layouts/app",
             "contains": "type=\"importmap\" data-turbo-track=\"dynamic\""
+        }
+    },
+    "copy-button-stale-fallback": {
+        "description": "A rejected earlier clipboard write runs the execCommand fallback even after a newer copy has already superseded it.",
+        "edits": [
+            {
+                "path": "copy-button/assets/controllers/uxor_copy_button_controller.js",
+                "search": "if (run !== this.#run || !this.element.isConnected) {",
+                "replace": "if (false && (run !== this.#run || !this.element.isConnected)) { /* planted-stale-fallback */"
+            }
+        ],
+        "confirm": {
+            "asset": "/assets/controllers/uxor_copy_button_controller.js",
+            "contains": "planted-stale-fallback"
+        },
+        "expect": {
+            "test": "does not run fallback copy for a superseded clipboard write",
+            "assertion": "Expected: 0"
+        }
+    },
+    "dialog-stream-rebind": {
+        "description": "Replacing the <dialog> element inside a connected DialogController wrapper leaves pointer and native close listeners bound to the removed element.",
+        "edits": [
+            {
+                "path": "dialog/assets/lib/uxor-dialog.js",
+                "search": "dialogTargetConnected(dialog) {\n        if (dialog === this.#dialog()) {\n            this.#bindDialog(dialog);\n        }\n    }",
+                "replace": "dialogTargetConnected(dialog) {\n        if (false && dialog === this.#dialog()) { /* planted-dialog-stream-rebind */\n            this.#bindDialog(dialog);\n        }\n    }"
+            },
+            {
+                "path": "dialog/assets/lib/uxor-dialog.js",
+                "search": "openDialog(animate = true) {\n        const dialog = this.#dialog();\n        if (!dialog) {\n            return;\n        }\n        this.#bindDialog(dialog);",
+                "replace": "openDialog(animate = true) {\n        const dialog = this.#dialog();\n        if (!dialog) {\n            return;\n        }\n        /* planted-dialog-stream-rebind-open */"
+            }
+        ],
+        "confirm": {
+            "asset": "/assets/lib/uxor-dialog.js",
+            "contains": "planted-dialog-stream-rebind"
+        },
+        "expect": {
+            "test": "rebinds backdrop dismissal and native close sync when the dialog element is replaced inside a connected wrapper",
+            "assertion": "toBeHidden"
         }
     }
 }

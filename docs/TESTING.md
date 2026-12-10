@@ -1372,20 +1372,25 @@ in a rendered page or its imported controller. Add `--baseline` to run the same 
 
 From a UXor checkout, select a committed revision with `--ref` (default `HEAD`). The runner prepares a temporary
 clone with the test host's Composer dependencies, syncs the recipes and starts a PHP server on its own loopback port.
-It checks the served marker before starting the selected Playwright tests. The test command returns Playwright's
-exit status and prints the failing titles. The original checkout and its running test host stay available throughout.
+It checks the served marker before starting the selected Playwright tests. Without `--judge`, the test command returns
+Playwright's exit status and prints the failing titles. Pass `--judge` to run Playwright with JSON reporting and
+classify the outcome against the catalog entry's `expect` clause (`detected`, `survived`, `empty_selection`,
+`unrelated_failure`, `baseline_passed`, or `baseline_failed`), exiting `0` only on `detected` (or `baseline_passed`
+with `--baseline`). The original checkout and its running test host stay available throughout.
 The temporary clone is removed after success, failure or Ctrl-C.
 
 ```sh
 python3 tools/plant-fault.py --list
 python3 tools/plant-fault.py calendar-silent-removal --confirm-only
 python3 tools/plant-fault.py calendar-silent-removal --ref HEAD -- tests/e2e/calendar.spec.ts --project=smoke --retries=0
+python3 tools/plant-fault.py copy-button-stale-fallback --judge --ref HEAD -- tests/e2e/examples/recipes/copy-button.copy-button.spec.ts --project=examples --workers=1 --retries=0
 ```
 
 [The fault catalog](../tools/planted-faults.json) covers calendar picking and change events, dropzone remove labels,
 popover Escape focus, Turbo Frame and Live data-table status/selection/pagination, dropdown listener teardown, modal and
-drawer top-layer state, first-paint theme setup, and layout permanence/tracking. Each entry's schema and marker are
-validated by `tools/tests/planted-faults.test.mjs`.
+drawer top-layer state, first-paint theme setup, layout permanence/tracking, `CopyButton` stale fallback suppression,
+and `DialogController` stream replacement rebinding. Each entry's schema and marker are validated by
+`tools/tests/planted-faults.test.mjs`.
 
 ## Browsers
 
