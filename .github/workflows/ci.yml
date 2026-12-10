@@ -392,12 +392,6 @@ jobs:
                   fi
 
 
-            - name: Install the Contrast tools' packages
-              id: contrast-npm
-              if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
-              run: npm ci
-
-
             - name: Token contrast (tools/contrast/pairs.json, both themes)
               id: contrast-tokens
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
