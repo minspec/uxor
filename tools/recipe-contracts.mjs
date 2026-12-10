@@ -3,9 +3,11 @@
 // Catches cross-recipe defects that the test host (which installs every recipe and package globally)
 // and Twig syntax linting cannot detect on their own:
 //
-// - Direct manifest.json dependencies.recipe & dependencies.composer completeness (no accidental transitive reliance);
+// - Direct manifest.json dependencies.recipe & dependencies.composer completeness (including twig/extra-bundle
+//   for html_cva() and constraint compatibility with test-host/composer.lock);
 // - Valid <twig:Component prop="value"> enum / CVA variant literals, boolean `:prop="true"` bindings,
 //   and `in [...]` allowlists feeding child component variants;
+// - POST <form> actions sanitized with uxor_safe_url('same_origin', null) AND enclosed in an action guard;
 // - No duplicate `form_errors(form)` alongside `form_widget(form)` on the same rendering path;
 // - No `app.flashes` inside templates or README examples extending `layouts/*` (base.html.twig drains flashes into toasts);
 // - No `data-turbo-temporary` in recipe templates (use `uxor-ephemeral`; see docs/NOTES.md);
@@ -416,9 +418,12 @@ function allowedValuesFor(schema, propName) {
 /**
  * Validate contracts across a kit.
  * `kit` maps each recipe name to `{ manifest, files: { '<appPath>': '<content>' }, readme: '<content|null>' }`.
+ * Optional `options.lockedComposer` (`Map<string, string>`) checks that manifest Composer constraints accept
+ * the locked package versions verified by `test-host/composer.lock`.
  */
-export function checkRecipeContracts(kit) {
+export function checkRecipeContracts(kit, options = {}) {
     const problems = [];
+    const lockedComposer = options.lockedComposer ?? null;
 
     // 1. Index every component -> owning recipe + parsed prop/CVA schema
     const components = new Map();
@@ -523,6 +528,7 @@ export function checkRecipeContracts(kit) {
             }
             if (/\b(?:html_)?cva\s*\(/.test(clean)) {
                 neededComposer.add('twig/html-extra');
+                neededComposer.add('twig/extra-bundle');
             }
             if (/\|tailwind_(?:classes|merge)\b/.test(clean)) {
                 neededComposer.add('tales-from-a-dev/twig-tailwind-extra');
@@ -574,6 +580,10 @@ export function checkRecipeContracts(kit) {
                 if (!safe) {
                     problems.push(
                         `${where}: POST <form action="{{ ${expr} }}"> must sanitize its action with uxor_safe_url('same_origin', null) so cross-origin, scheme-relative, and backslash actions omit both form and token`,
+                    );
+                } else if (!hasEnclosingActionGuard(clean, formTag.start, expr)) {
+                    problems.push(
+                        `${where}: POST <form action="{{ ${expr} }}"> must sit inside an enclosing Twig {% if %} guard checking "${expr}" so rejected or null actions omit both <form> and hidden CSRF token`,
                     );
                 }
             }
@@ -669,6 +679,22 @@ export function checkRecipeContracts(kit) {
         for (const pkg of [...neededComposer].sort()) {
             if (!hasComposerPkg(composerDeps, pkg)) {
                 problems.push(`${recipeName}/manifest.json: missing direct composer dependency "${pkg}"`);
+            }
+        }
+        if (lockedComposer) {
+            for (const entry of composerDeps) {
+                const colon = entry.indexOf(':');
+                if (-1 === colon) {
+                    continue;
+                }
+                const pkg = entry.slice(0, colon);
+                const constraint = entry.slice(colon + 1).trim();
+                const locked = lockedComposer.get(pkg);
+                if (locked && !satisfiesComposerConstraint(locked, constraint)) {
+                    problems.push(
+                        `${recipeName}/manifest.json: composer constraint "${entry}" excludes test-host locked version ${locked}`,
+                    );
+                }
             }
         }
 
@@ -972,6 +998,124 @@ function extractHtmlOpeningTags(source, tagName) {
     return out;
 }
 
+/** Check whether `position` in a Twig template sits inside an `{% if %}` / `{% elseif %}` / `{% else %}` block guarding `expr`. */
+function hasEnclosingActionGuard(source, position, expr) {
+    const before = source.slice(0, position);
+    const idRe = /^[A-Za-z_]\w*$/.test(expr) ? new RegExp(`(?<![.\\w])${expr}(?!\\w)`) : null;
+    // Collect local boolean/helper variables whose `{% set name = ... %}` definition mentions `expr`.
+    const derivedGuards = new Set();
+    if (idRe) {
+        for (const assign of before.matchAll(/\{%-?\s*set\s+([A-Za-z_]\w*)\s*=([\s\S]*?)-?%\}/g)) {
+            if (idRe.test(assign[2])) {
+                derivedGuards.add(assign[1]);
+            }
+        }
+    }
+
+    const stack = [];
+    for (const tag of before.matchAll(/\{%-?\s*(if|elseif|else|endif)\b([\s\S]*?)-?%\}/g)) {
+        const kw = tag[1];
+        const cond = tag[2].trim();
+        if ('if' === kw) {
+            stack.push([cond]);
+        } else if ('elseif' === kw && stack.length > 0) {
+            stack[stack.length - 1].push(cond);
+        } else if ('else' === kw && stack.length > 0) {
+            // Keep prior branch conditions on the frame so `{% if _disabled %}...{% else %}<form>` sees `_disabled`.
+        } else if ('endif' === kw && stack.length > 0) {
+            stack.pop();
+        }
+    }
+
+    for (const frame of stack) {
+        for (const cond of frame) {
+            if (idRe ? idRe.test(cond) : cond.includes(expr)) {
+                return true;
+            }
+            for (const helper of derivedGuards) {
+                if (new RegExp(`(?<![.\\w])${helper}(?!\\w)`).test(cond)) {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+/** Parse a `v?X.Y(.Z)?` version string into `[major, minor, patch]`, or `null` if non-semver (e.g., `dev-main`). */
+function parseSemver(raw) {
+    const m = String(raw).trim().replace(/^v/i, '').match(/^(\d+)(?:\.(\d+))?(?:\.(\d+))?/);
+    return m ? [Number(m[1]), Number(m[2] ?? 0), Number(m[3] ?? 0)] : null;
+}
+
+function compareSemver(a, b) {
+    for (let i = 0; i < 3; i++) {
+        if (a[i] !== b[i]) {
+            return a[i] - b[i];
+        }
+    }
+    return 0;
+}
+
+/** Evaluate whether a locked Composer version satisfies a standard Composer version constraint (`^`, `~`, `>=`, `|`, etc.). */
+export function satisfiesComposerConstraint(version, constraint) {
+    const v = parseSemver(version);
+    if (!v) {
+        return true;
+    }
+    const branches = constraint.split(/\|\|?/).map((s) => s.trim()).filter(Boolean);
+    if (0 === branches.length) {
+        return true;
+    }
+    return branches.some((branch) => {
+        const parts = branch.split(/[,\s]+/).map((s) => s.trim()).filter(Boolean);
+        return parts.every((part) => {
+            if ('*' === part) {
+                return true;
+            }
+            if (part.startsWith('^')) {
+                const base = parseSemver(part.slice(1));
+                if (!base) return true;
+                const upper = base[0] > 0 ? [base[0] + 1, 0, 0] : base[1] > 0 ? [0, base[1] + 1, 0] : [0, 0, base[2] + 1];
+                return compareSemver(v, base) >= 0 && compareSemver(v, upper) < 0;
+            }
+            if (part.startsWith('~')) {
+                const raw = part.slice(1);
+                const base = parseSemver(raw);
+                if (!base) return true;
+                const dots = (raw.match(/\./g) ?? []).length;
+                const upper = dots >= 2 ? [base[0], base[1] + 1, 0] : [base[0] + 1, 0, 0];
+                return compareSemver(v, base) >= 0 && compareSemver(v, upper) < 0;
+            }
+            const opMatch = part.match(/^(>=|<=|>|<|==|=)(.+)$/);
+            if (opMatch) {
+                const target = parseSemver(opMatch[2]);
+                if (!target) return true;
+                const cmp = compareSemver(v, target);
+                return '>=' === opMatch[1] ? cmp >= 0 : '<=' === opMatch[1] ? cmp <= 0 : '>' === opMatch[1] ? cmp > 0 : '<' === opMatch[1] ? cmp < 0 : 0 === cmp;
+            }
+            const exact = parseSemver(part);
+            return exact ? 0 === compareSemver(v, exact) : true;
+        });
+    });
+}
+
+/** Load locked Composer package versions from `test-host/composer.lock` (if present). */
+export function loadLockedComposerVersions(root) {
+    const lockPath = join(root, 'test-host', 'composer.lock');
+    if (!existsSync(lockPath)) {
+        return new Map();
+    }
+    const lock = JSON.parse(readFileSync(lockPath, 'utf8'));
+    const map = new Map();
+    for (const pkg of [...(lock.packages ?? []), ...(lock['packages-dev'] ?? [])]) {
+        if (pkg?.name && pkg?.version) {
+            map.set(pkg.name, String(pkg.version));
+        }
+    }
+    return map;
+}
+
 /** Load every recipe's manifest, copy-files, and README from `root`. */
 export function loadKitContracts(root) {
     const kit = {};
@@ -994,7 +1138,9 @@ export function loadKitContracts(root) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-    const problems = checkRecipeContracts(loadKitContracts(REPO_ROOT));
+    const problems = checkRecipeContracts(loadKitContracts(REPO_ROOT), {
+        lockedComposer: loadLockedComposerVersions(REPO_ROOT),
+    });
     problems.forEach((problem) => console.error(problem));
     if (problems.length > 0) {
         process.exit(1);
