@@ -21,6 +21,7 @@ or no recipe module loaded: JS_COVERAGE was not set, a shard was lost, or the br
 nothing), 3 served-file SHA-256 mismatch, 64 bad usage.
 """
 
+from bisect import bisect_right
 from collections import Counter
 from collections.abc import Collection
 import hashlib
@@ -129,8 +130,13 @@ def ran_characters(length: int, functions: list[dict]) -> bytearray:
     return counts
 
 
+def utf16_len(text: str) -> int:
+    """Length of text in UTF-16 code units (matching JavaScript String.length and V8 coverage offsets)."""
+    return len(text.encode("utf-16-le")) // 2
+
+
 def code_lines(source: str) -> dict[int, int]:
-    """Map 0-based code line index to the offset of its first non-blank character outside comments."""
+    """Map 0-based code line index to the UTF-16 code-unit offset of its first non-blank character outside comments."""
     lines: dict[int, int] = {}
     in_block = False
     offset = 0
@@ -144,20 +150,20 @@ def code_lines(source: str) -> dict[int, int]:
                     rest = ""
                     break
                 in_block = False
-                skipped += end + 2
+                skipped += utf16_len(rest[: end + 2])
                 rest = rest[end + 2 :]
                 continue
             lead = len(rest) - len(rest.lstrip())
             if rest.startswith("/*", lead):
                 in_block = True
-                skipped += lead + 2
+                skipped += utf16_len(rest[: lead + 2])
                 rest = rest[lead + 2 :]
                 continue
             break
         trimmed = rest.lstrip()
         if trimmed != "" and not trimmed.startswith("//"):
-            lines[index] = offset + skipped + (len(rest) - len(trimmed))
-        offset += len(line) + 1
+            lines[index] = offset + skipped + utf16_len(rest[: len(rest) - len(trimmed)])
+        offset += utf16_len(line) + 1
 
     return lines
 
@@ -329,10 +335,17 @@ def report(root: str | Path, recordings: list[dict]) -> dict:
             )
             continue
 
-        ran = bytearray(len(source))
+        source_utf16_len = utf16_len(source)
+        line_starts_utf16 = [0]
+        pos = 0
+        for raw_line in source.split("\n")[:-1]:
+            pos += utf16_len(raw_line) + 1
+            line_starts_utf16.append(pos)
+
+        ran = bytearray(source_utf16_len)
         functions: dict[str, dict] = {}
         for script in matching:
-            script_ran = ran_characters(len(source), script["functions"])
+            script_ran = ran_characters(source_utf16_len, script["functions"])
             for index, value in enumerate(script_ran):
                 if value:
                     ran[index] = 1
@@ -341,7 +354,7 @@ def report(root: str | Path, recordings: list[dict]) -> dict:
                 if not ranges:
                     continue
                 first_range = ranges[0]
-                if first_range["startOffset"] == 0 and first_range["endOffset"] >= len(source):
+                if first_range["startOffset"] == 0 and first_range["endOffset"] >= source_utf16_len:
                     continue  # empty or the module's top level
                 key = f"{first_range['startOffset']}:{first_range['endOffset']}"
                 known = functions.get(key)
@@ -349,7 +362,7 @@ def report(root: str | Path, recordings: list[dict]) -> dict:
                     known = {
                         "name": fn["functionName"],
                         "ran": False,
-                        "line": source[: first_range["startOffset"]].count("\n") + 1,
+                        "line": max(1, bisect_right(line_starts_utf16, first_range["startOffset"])),
                     }
                     functions[key] = known
                 if first_range["count"] > 0:

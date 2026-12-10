@@ -28,6 +28,7 @@ from tools.monthly.js_coverage import (  # noqa: E402
     ran_characters,
     report,
     script_asset_path,
+    utf16_len,
 )
 from tools.monthly.php_coverage import parse_clover  # noqa: E402
 from tools.monthly.screenshots import merge as merge_screenshots, screenshot_results  # noqa: E402
@@ -229,6 +230,56 @@ class MonthlyToolsTest(unittest.TestCase):
         lines = code_lines(source)
         self.assertEqual(list(lines.keys()), [4, 6, 7, 8])
         self.assertEqual(source[lines[6] : lines[6] + 4], "b();")
+
+    def test_report_preserves_utf16_offsets_around_non_bmp_characters(self) -> None:
+        root = self.scratch()
+        (root / "emoji" / "assets" / "controllers").mkdir(parents=True)
+        (root / "emoji" / "manifest.json").write_text("{}", encoding="utf-8")
+        source = (
+            "/* 🎉🚀 */ export default class {\n"
+            "    run() {\n"
+            "        return '🎉🚀✨';\n"
+            "    }\n"
+            "    missed() {\n"
+            "        return 1;\n"
+            "    }\n"
+            "    other() {\n"
+            "        return { run: () => 2 };\n"
+            "    }\n"
+            "}\n"
+        )
+        (root / "emoji" / "assets" / "controllers" / "emoji_controller.js").write_text(source, encoding="utf-8")
+        digest = hashlib.sha256(source.encode("utf-8")).hexdigest()
+        u16_of = lambda needle: utf16_len(source[: source.index(needle)])
+        total_u16 = utf16_len(source)
+        run_start = u16_of("run() {")
+        missed_start = u16_of("missed() {")
+        other_start = u16_of("other() {")
+        arrow_start = u16_of("() => 2")
+        recording = {
+            "test": "emoji",
+            "status": "passed",
+            "scripts": [
+                {
+                    "url": "https://localhost/assets/controllers/emoji_controller-abcdefg.js",
+                    "sha256": digest,
+                    "functions": [
+                        {"functionName": "", "ranges": [{"startOffset": 0, "endOffset": total_u16, "count": 1}]},
+                        {"functionName": "run", "ranges": [{"startOffset": run_start, "endOffset": missed_start - 5, "count": 1}]},
+                        {"functionName": "missed", "ranges": [{"startOffset": missed_start, "endOffset": other_start - 5, "count": 0}]},
+                        {"functionName": "other", "ranges": [{"startOffset": other_start, "endOffset": total_u16 - 2, "count": 1}]},
+                        {"functionName": "run", "ranges": [{"startOffset": arrow_start, "endOffset": arrow_start + 7, "count": 0}]},
+                    ],
+                }
+            ],
+        }
+        result = report(root, [recording])
+        mod = result["controllers"]["emoji/assets/controllers/emoji_controller.js"]
+        self.assertTrue(mod["loaded"])
+        # Lines 5, 6, 7 (missed) are uncovered; arrow on line 9 starts after `return { run: `, so line 9's first char ran (8/11 covered).
+        self.assertEqual(mod["lines"], {"covered": 8, "total": 11, "pct": 72.7})
+        self.assertEqual(mod["methods"], {"run": 2, "total": 4})
+        self.assertEqual(mod["neverRun"], ["missed", "run (line 9)"])
 
     def test_declared_methods_reads_class_and_library_functions_not_control_flow(self) -> None:
         source = "\n".join(
