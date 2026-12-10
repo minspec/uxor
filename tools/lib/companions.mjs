@@ -5,7 +5,7 @@ import { REPO_ROOT } from './kit.mjs';
 
 /**
  * Load declarative companion metadata from `tools/companions.json`, deriving canonical URLs and compiling
- * provenance regex patterns once.
+ * stable trust-boundary regex patterns once.
  */
 export function loadCompanions(root = REPO_ROOT) {
     const raw = JSON.parse(readFileSync(join(root, 'tools/companions.json'), 'utf8'));
@@ -26,7 +26,7 @@ export function loadCompanions(root = REPO_ROOT) {
             sourceUrl: `https://github.com/${entry.repo}`,
             packagistUrl: `https://packagist.org/packages/${entry.packageName}`,
             securityUrl: `https://github.com/${entry.repo}/security/advisories/new`,
-            provenanceFields: (entry.provenancePatterns ?? []).map((pattern) => new RegExp(pattern)),
+            boundaryFields: (entry.boundaryPatterns ?? []).map((pattern) => new RegExp(pattern)),
         };
     });
 }
@@ -43,21 +43,11 @@ export function replaceMarkedBlock(markdown, markerName, content, filePath) {
     return markdown.slice(0, from) + content + markdown.slice(to + endToken.length);
 }
 
-function interpolateSummary(entry) {
-    let summary = entry.installSummary ?? '';
-    if (entry.bundledReference) {
-        summary = summary
-            .replaceAll('{{kitRef}}', entry.bundledReference.kitRef)
-            .replaceAll('{{inputsSha256}}', entry.bundledReference.inputsSha256);
-    }
-    return summary;
-}
-
 /** Render the Markdown table and documentation links block for `INSTALL.md` (`## Optional companion packages`). */
 export function renderInstallCompanionsBlock(companions) {
     const lines = [
         '<!-- companions:start: written by tools/llms-txt.mjs from tools/companions.json; edit that file, then run it -->',
-        '| Package | Canonical docs, source &amp; registry | Private security disclosure | Type, compatibility &amp; provenance |',
+        '| Package | Canonical docs, source &amp; registry | Private security disclosure | Type, compatibility &amp; boundaries |',
         '| --- | --- | --- | --- |',
     ];
     for (const entry of companions) {
@@ -66,7 +56,8 @@ export function renderInstallCompanionsBlock(companions) {
             `[${entry.repo}](${entry.sourceUrl})`,
             `[Packagist](${entry.packagistUrl})`,
         ].join(' · ');
-        const details = `Composer \`${entry.composerType}\` (${entry.installQualifier}). Tested on ${entry.testedCompatibility}. ${interpolateSummary(entry)}`;
+        const summary = entry.installSummary ? ` ${entry.installSummary}` : '';
+        const details = `Composer \`${entry.composerType}\` (${entry.installQualifier}). Tested on ${entry.testedCompatibility}.${summary}`;
         lines.push(
             `| \`${entry.packageName}\` | ${sourceLinks} | [Report privately](${entry.securityUrl}) | ${details} |`,
         );

@@ -8,13 +8,12 @@ import { fileURLToPath } from 'node:url';
 import { parseTarEntries } from '../check-kit-archive.mjs';
 import { brokenRelativeMarkdownLinks } from '../lib/markdown.mjs';
 import {
+    ALLOWED_LIVE_HOSTS,
     COMPANION_POLICY,
     companionDocsPolicyProblems,
     expandPackagistP2Versions,
-    extractMateToolsFromPhp,
     loadTrackedMarkdown,
-    parseComposerRequireConstraint,
-    satisfiesComposerConstraint,
+    parseStableSemver,
     validateCompanionLiveState,
 } from '../check-companions.mjs';
 
@@ -155,7 +154,24 @@ test('shipped kit archive markdown contains no moving-ref links to main, dev or 
     }
 });
 
-test('companion-tooling docs structurally bind per-companion identity, security disclosure and provenance across all tracked Markdown', () => {
+test('companion-tooling docs structurally bind per-companion identity, security disclosure and trust boundaries without volatile cross-repo pins', () => {
+    const volatileKeys = [
+        'pinnedSha',
+        'bundledReference',
+        'expectedMateTools',
+        'expectedBins',
+        'expectedPluginClass',
+        'capabilitiesPath',
+        'bundledIndexPath',
+        'provenancePatterns',
+    ];
+    for (const entry of COMPANION_POLICY) {
+        for (const key of volatileKeys) {
+            assert.equal(Object.hasOwn(entry, key), false, `tools/companions.json entry ${entry.packageName} must not carry volatile pin "${key}"`);
+        }
+    }
+    assert.equal(ALLOWED_LIVE_HOSTS.has('raw.githubusercontent.com'), false, 'live companion checks must not scrape raw companion repository files');
+
     const docsByPath = loadTrackedMarkdown(root);
     assert.ok(docsByPath.has('AGENTS.md'), 'tracked Markdown scan includes AGENTS.md');
     assert.ok(docsByPath.has('INSTALL.md'), 'tracked Markdown scan includes INSTALL.md');
@@ -180,28 +196,28 @@ test('companion-tooling docs structurally bind per-companion identity, security 
     );
     assert.match(mutate('SECURITY.md', (s) => s.replaceAll('https://github.com/xormania/uxor-companion/security/advisories/new', 'https://example.invalid')), /entry for xormania\/uxor missing private security disclosure/);
     assert.match(mutate('SECURITY.md', (s) => s.replaceAll('https://github.com/xormania/uxor-companion/security/advisories/new', 'https://evil.example/?next=https://github.com/xormania/uxor-companion/security/advisories/new')), /entry for xormania\/uxor missing private security disclosure/);
-    assert.match(mutate('INSTALL.md', (s) => s.replaceAll('inputs_sha256', 'omitted')), /provenance/);
-    assert.match(mutate('INSTALL.md', (s) => s.replace('requires `symfony/ai-mate-composer-plugin` to register Mate extensions', 'no install-time Composer plugin')), /falsely claims no install-time Composer plugin/);
-    assert.match(mutate('FOR-AGENTS.md', (s) => s.replace('`uxor_project`', '`uxor_inspect`')), /unregistered xormania\/uxor Mate tool `uxor_inspect`/);
+    assert.match(mutate('INSTALL.md', (s) => s.replaceAll('--no-dev', 'removed')), /boundary\/trust field/);
+    assert.match(mutate('INSTALL.md', (s) => s.replaceAll('--trust-project-code', 'removed')), /boundary\/trust field/);
+    assert.match(mutate('INSTALL.md', (s) => s.replace('all-in-one `require-dev` starter', 'no install-time Composer plugin')), /falsely claims no install-time Composer plugin/);
+    assert.equal(
+        mutate('FOR-AGENTS.md', (s) => `${s}\nMate tools (\`uxor_plan\`).\n`),
+        '',
+        'companion Mate tool inventories belong to the companion repository and must not fail kit checks',
+    );
     assert.match(mutate('README.md', (s) => `${s}\nUse the version-matched bundled references.\n`), /version-matched/);
     assert.match(mutate('docs/TESTING.md', () => 'Install `xormania/php-xor` to run browser diagnostics.\n'), /without linking its trust\/security handoff/);
     assert.match(mutate('AGENTS.md', () => 'Install `xormania/php-xor` for Mago.\n'), /AGENTS\.md advertises executable companion tooling without linking/);
 });
 
-test('static companion live-readiness validator catches missing stable Packagist releases, stale sources, digest typos, tool drift, and disabled private reporting', () => {
+test('static companion live-readiness validator verifies Packagist metadata, stable semver releases, and private vulnerability reporting', () => {
     const phpXor = COMPANION_POLICY.find((entry) => entry.packageName === 'xormania/php-xor');
     const uxor = COMPANION_POLICY.find((entry) => entry.packageName === 'xormania/uxor');
     assert.ok(phpXor && uxor);
 
-    assert.equal(parseComposerRequireConstraint("Run `composer require --dev 'xormania/uxor:^0.3.7'`", 'xormania/uxor'), '^0.3.7');
-    assert.equal(parseComposerRequireConstraint("composer require --dev 'xormania/php-xor:^0.1'", 'xormania/php-xor'), '^0.1');
-    assert.equal(satisfiesComposerConstraint('0.3.8', '^0.3.7'), true);
-    assert.equal(satisfiesComposerConstraint('0.3.6', '^0.3.7'), false);
-    assert.equal(satisfiesComposerConstraint('0.4.0', '^0.3.7'), false);
-    assert.equal(satisfiesComposerConstraint('0.1.0', '^0.1'), true);
-    assert.equal(satisfiesComposerConstraint('0.2.0', '^0.1'), false);
-    assert.equal(satisfiesComposerConstraint('dev-main', '^0.1'), false);
-    assert.equal(satisfiesComposerConstraint('0.1.0-beta1', '^0.1'), false);
+    assert.deepEqual(parseStableSemver('0.1.0'), [0, 1, 0, 0]);
+    assert.deepEqual(parseStableSemver('v1.2.3'), [1, 2, 3, 0]);
+    assert.equal(parseStableSemver('dev-main'), null);
+    assert.equal(parseStableSemver('0.1.0-beta1'), null);
     assert.deepEqual(
         expandPackagistP2Versions([
             { version: '0.1.1', source: { url: 'https://github.com/xormania/php-xor.git' } },
@@ -212,22 +228,8 @@ test('static companion live-readiness validator catches missing stable Packagist
             ['0.1.0', 'https://github.com/xormania/php-xor.git'],
         ],
     );
-    assert.deepEqual(
-        extractMateToolsFromPhp("#[MateTool('uxor_project')]\n#[MateTool('uxor_catalog')]"),
-        ['uxor_catalog', 'uxor_project'],
-    );
 
     const validPhpXor = {
-        composerJson: {
-            name: 'xormania/php-xor',
-            type: 'composer-plugin',
-            bin: ['bin/php-xor', 'bin/php-xor-mago', 'bin/php-xor-browser'],
-            extra: { class: 'Xormania\\PhpXor\\Composer\\Plugin' },
-            support: { source: 'https://github.com/xormania/php-xor' },
-            require: { 'symfony/ai-mate-composer-plugin': '^1.0.0-BETA1' },
-        },
-        readmeText: "composer require --dev 'xormania/php-xor:^0.1'\n",
-        defaultBranchCompare: { status: 'ahead' },
         packagistJson: {
             package: {
                 name: 'xormania/php-xor',
@@ -249,9 +251,44 @@ test('static companion live-readiness validator catches missing stable Packagist
     assert.match(
         validateCompanionLiveState(phpXor, {
             ...validPhpXor,
+            packagistJson: { package: { ...validPhpXor.packagistJson.package, name: 'xormania/other-package' } },
+        }).join('\n'),
+        /Packagist package name is "xormania\/other-package"/,
+    );
+    assert.match(
+        validateCompanionLiveState(phpXor, {
+            ...validPhpXor,
+            packagistJson: { package: { ...validPhpXor.packagistJson.package, repository: 'https://github.com/xormania/other.git' } },
+        }).join('\n'),
+        /Packagist repository is/,
+    );
+    assert.match(
+        validateCompanionLiveState(phpXor, {
+            ...validPhpXor,
+            packagistJson: { package: { ...validPhpXor.packagistJson.package, abandoned: true } },
+        }).join('\n'),
+        /marked abandoned/,
+    );
+    assert.match(
+        validateCompanionLiveState(phpXor, {
+            ...validPhpXor,
             packagistP2Json: { packages: { 'xormania/php-xor': [] } },
         }).join('\n'),
-        /publishes no stable releases for advertised constraint "\^0\.1"/,
+        /publishes no releases/,
+    );
+    assert.match(
+        validateCompanionLiveState(phpXor, {
+            ...validPhpXor,
+            packagistP2Json: {
+                packages: {
+                    'xormania/php-xor': [
+                        { version: 'dev-main', source: { url: 'https://github.com/xormania/php-xor.git' } },
+                        { version: '0.2.0-beta1', source: { url: 'https://github.com/xormania/php-xor.git' } },
+                    ],
+                },
+            },
+        }).join('\n'),
+        /no published stable Packagist release from https:\/\/github\.com\/xormania\/php-xor/,
     );
     assert.match(
         validateCompanionLiveState(phpXor, {
@@ -264,18 +301,7 @@ test('static companion live-readiness validator catches missing stable Packagist
                 },
             },
         }).join('\n'),
-        /no published stable Packagist release from https:\/\/github\.com\/xormania\/php-xor satisfies advertised constraint "\^0\.1"/,
-    );
-    assert.match(
-        validateCompanionLiveState(phpXor, {
-            ...validPhpXor,
-            composerJson: { ...validPhpXor.composerJson, name: 'xormania/other-package', bin: ['bin/other'] },
-        }).join('\n'),
-        /pinned composer\.json name is "xormania\/other-package"/,
-    );
-    assert.match(
-        validateCompanionLiveState(phpXor, { ...validPhpXor, defaultBranchCompare: { status: 'diverged' } }).join('\n'),
-        /is not on main/,
+        /no published stable Packagist release from https:\/\/github\.com\/xormania\/php-xor/,
     );
     assert.match(
         validateCompanionLiveState(phpXor, { ...validPhpXor, packagistJson: null }).join('\n'),
@@ -286,55 +312,18 @@ test('static companion live-readiness validator catches missing stable Packagist
         /private vulnerability reporting is not enabled/,
     );
 
-    const docsByPath = loadTrackedMarkdown(root);
     const validUxor = {
-        composerJson: {
-            name: 'xormania/uxor',
-            type: 'library',
-            bin: ['bin/uxor'],
-            require: { 'symfony/ai-mate-composer-plugin': '^1.0.0-BETA1' },
-            support: { source: 'https://github.com/xormania/uxor-companion' },
-        },
-        readmeText: "composer require --dev 'xormania/uxor:^0.3.7'\n",
-        defaultBranchCompare: { status: 'identical' },
         packagistJson: { package: { name: 'xormania/uxor', repository: 'https://github.com/xormania/uxor-companion' } },
         packagistP2Json: {
             packages: {
                 'xormania/uxor': [
-                    { version: '0.3.7', source: { url: 'https://github.com/xormania/uxor-companion.git' } },
+                    { version: '0.1.0', source: { url: 'https://github.com/xormania/uxor-companion.git' } },
                 ],
             },
         },
-        bundledIndexJson: {
-            source: {
-                ref: '0.3.7',
-                inputs_sha256: '8b97b4840de16afc623d01156f801ff0740479b9ea5b9bd8e8c96c91405b7906',
-            },
-        },
-        capabilitiesPhp: uxor.expectedMateTools.map((name) => `#[MateTool('${name}')]`).join('\n'),
         privateReportingJson: { enabled: true },
     };
-    assert.deepEqual(validateCompanionLiveState(uxor, validUxor, docsByPath), []);
-
-    assert.match(
-        validateCompanionLiveState(uxor, {
-            ...validUxor,
-            bundledIndexJson: {
-                source: {
-                    ref: '0.3.7',
-                    inputs_sha256: '8b97b4840de16afc623d01156f801ff0740479b9ea5b9bd8e8c96c91405b9706',
-                },
-            },
-        }, docsByPath).join('\n'),
-        /does not match pinned resources\/uxor\/index\.json source\.inputs_sha256/,
-    );
-    assert.match(
-        validateCompanionLiveState(uxor, {
-            ...validUxor,
-            capabilitiesPhp: "#[MateTool('uxor_catalog')]",
-        }, docsByPath).join('\n'),
-        /registers Mate tools \["uxor_catalog"\]/,
-    );
+    assert.deepEqual(validateCompanionLiveState(uxor, validUxor), []);
 });
 
 test('tracked markdown relative links and heading anchors resolve across the repository', () => {

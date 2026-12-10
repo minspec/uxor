@@ -182,22 +182,16 @@ test('tools/companions.json generates INSTALL.md and SECURITY.md companion secti
             repo: 'example/helper-repo',
             docsUrl: 'https://example.github.io/helper-repo/',
             defaultBranch: 'main',
-            pinnedSha: 'a'.repeat(40),
             composerType: 'library',
-            expectedBins: ['bin/helper'],
-            expectedPluginClass: null,
             requiredComposerPlugins: [],
-            expectedMateTools: null,
-            bundledIndexPath: 'resources/index.json',
-            capabilitiesPath: null,
-            bundledReference: { kitRef: '1.2.0', inputsSha256: 'b'.repeat(64) },
             role: 'Dev-only helper library for offline docs.',
+            boundaries: ['Stays in `require-dev` and disappears with `--no-dev`.'],
             docsLinks: [{ label: 'Install & overview', path: 'install/' }],
             installQualifier: 'installs no recipes',
             testedCompatibility: 'PHP 8.4+ and Symfony 7.4 LTS',
-            installSummary: 'Ships references (currently kit ref `{{kitRef}}`, `inputs_sha256` `{{inputsSha256}}`).',
+            installSummary: 'Ships offline references and wiring checks. Disappears with `--no-dev`.',
             securitySummary: 'providing helper references',
-            provenancePatterns: [],
+            boundaryPatterns: ['--no-dev'],
         },
     ], null, 4) + '\n');
     k.write('INSTALL.md', '# Install\n\n## Optional companion packages\n\n<!-- companions:start -->\nstale\n<!-- companions:end -->\n');
@@ -214,7 +208,7 @@ test('tools/companions.json generates INSTALL.md and SECURITY.md companion secti
     const llms = k.llms();
     assert.match(install, /\| `example\/helper` \| \[Docs\]\(https:\/\/example\.github\.io\/helper-repo\/\) · \[example\/helper-repo\]\(https:\/\/github\.com\/example\/helper-repo\)/);
     assert.match(install, /\[Install & overview\]\(https:\/\/example\.github\.io\/helper-repo\/install\/\)/);
-    assert.match(install, /currently kit ref `1\.2\.0`, `inputs_sha256` `b{64}`/);
+    assert.match(install, /Ships offline references and wiring checks\. Disappears with `--no-dev`\./);
     assert.match(security, /- \*\*`example\/helper`\*\* \(\[`example\/helper-repo`\]\(https:\/\/github\.com\/example\/helper-repo\)/);
     assert.match(llms, /## Optional companion packages/);
     assert.match(llms, /\[llms\.txt\]\(https:\/\/example\.github\.io\/helper-repo\/llms\.txt\)/);

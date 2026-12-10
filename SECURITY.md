@@ -28,8 +28,8 @@ The optional Composer companion packages live in independent repositories with t
 vulnerability reporting channels:
 
 <!-- companions:start: written by tools/llms-txt.mjs from tools/companions.json; edit that file, then run it -->
-- **`xormania/uxor`** ([`xormania/uxor-companion`](https://github.com/xormania/uxor-companion), [Packagist](https://packagist.org/packages/xormania/uxor)) — Composer `library` providing offline kit references, wiring checks, and Mate tools. Report vulnerabilities privately at <https://github.com/xormania/uxor-companion/security/advisories/new>.
+- **`xormania/uxor`** ([`xormania/uxor-companion`](https://github.com/xormania/uxor-companion), [Packagist](https://packagist.org/packages/xormania/uxor)) — Composer `library` all-in-one dev starter providing offline kit references, wiring checks, Mate tools & skills, and pulling in `symfony/ux-toolkit`, `symfony/http-client`, and `xormania/php-xor`. Report vulnerabilities privately at <https://github.com/xormania/uxor-companion/security/advisories/new>.
 - **`xormania/php-xor`** ([`xormania/php-xor`](https://github.com/xormania/php-xor), [Packagist](https://packagist.org/packages/xormania/php-xor)) — Composer `composer-plugin` providing optional Mago/Serena static analysis and headless browser diagnostics. Report vulnerabilities privately at <https://github.com/xormania/php-xor/security/advisories/new>.
 <!-- companions:end -->
 
-See [`INSTALL.md`](INSTALL.md#optional-companion-packages) for tested compatibility and bundled reference provenance.
+See [`INSTALL.md`](INSTALL.md#optional-companion-packages) for tested compatibility and trust boundaries.
