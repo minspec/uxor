@@ -1,8 +1,47 @@
 # Set up the toolkit
 
-Use this guide to set up Symfony UX Toolkit, assets and the theme in your application. For offline
-recipe search, Mate skills and component wiring checks alongside the kit, see
-[Optional companion packages](#optional-companion-packages).
+Start with the lane that fits your workflow — both copy the exact same UXor recipes directly into your Symfony
+application with zero runtime lock-in.
+
+## Quick start
+
+### Option 1 — Fast start with a coding agent (Recommended, dev-only)
+
+Run these commands from your Symfony application root:
+
+```bash
+composer config minimum-stability beta
+composer config prefer-stable true
+composer config allow-plugins.symfony/ai-mate-composer-plugin true
+composer config allow-plugins.carthage-software/mago true
+composer config allow-plugins.xormania/php-xor true
+composer require --dev xormania/uxor
+```
+
+One `require-dev` install brings in UXor Companion (`vendor/bin/uxor` plus Symfony AI Mate tools and skills),
+`symfony/ux-toolkit`, `symfony/http-client`, and `xormania/php-xor` (Mago static analysis, Serena PHP LSP/MCP,
+and headless browser diagnostics with Symfony Profiler correlation; `auto-setup: false` by default). It disappears
+completely with `--no-dev`.
+
+Then tell your coding agent: *"Set up UXor in this Symfony app and build [your screen]."* The bundled skills
+(`uxor-setup`, `uxor-build`, `uxor-verify`) handle prerequisites, recipe planning and installation, wiring checks,
+and live verification.
+
+See [Optional companion packages](#optional-companion-packages) for repository links, compatibility, plugin controls
+(including how to disable or replace `xormania/php-xor`), and private vulnerability reporting.
+
+### Option 2 — Recipes only (Zero dev companion packages)
+
+Prefer zero dev companion packages? Follow [Requirements](#requirements) and [Installation](#installation) below
+to install recipes directly with Symfony UX Toolkit:
+
+```bash
+php bin/console ux:install theme --kit=https://github.com/xormania/uxor:<version>
+php bin/console ux:install button --kit=https://github.com/xormania/uxor:<version>
+```
+
+Agents working without Composer companions can read [`llms.txt`](https://xormania.github.io/uxor/llms.txt) and
+[`recipes.json`](https://xormania.github.io/uxor/recipes.json) directly.
 
 ## Requirements
 
@@ -112,13 +151,13 @@ release schedules, and are outside this kit archive's trust boundary. Install th
 source and execution model:
 
 <!-- companions:start: written by tools/llms-txt.mjs from tools/companions.json; edit that file, then run it -->
-| Package | Canonical docs, source &amp; registry | Private security disclosure | Type, compatibility &amp; provenance |
+| Package | Canonical docs, source &amp; registry | Private security disclosure | Type, compatibility &amp; boundaries |
 | --- | --- | --- | --- |
-| `xormania/uxor` | [Docs](https://xormania.github.io/uxor-companion/) · [xormania/uxor-companion](https://github.com/xormania/uxor-companion) · [Packagist](https://packagist.org/packages/xormania/uxor) | [Report privately](https://github.com/xormania/uxor-companion/security/advisories/new) | Composer `library` (installs no recipes; requires `symfony/ai-mate-composer-plugin` to register Mate extensions). Tested on PHP 8.4+ and Symfony 7.4 LTS / 8.x (`symfony/ux-toolkit` `^3.8`). Bundles offline kit references whose `resources/uxor/index.json` records `source.ref` and `source.inputs_sha256` (currently kit ref `0.3.7`, `inputs_sha256` `8b97b4840de16afc623d01156f801ff0740479b9ea5b9bd8e8c96c91405b7906`). |
-| `xormania/php-xor` | [Docs](https://xormania.github.io/php-xor/) · [xormania/php-xor](https://github.com/xormania/php-xor) · [Packagist](https://packagist.org/packages/xormania/php-xor) | [Report privately](https://github.com/xormania/php-xor/security/advisories/new) | Composer `composer-plugin` (`extra.php-xor.auto-setup: false` by default; also requires `symfony/ai-mate-composer-plugin`). Tested on PHP 8.4+ and Symfony 7.4 LTS / 8.x. Provides optional Mago/Serena static analysis and headless browser diagnostics; commands that execute project code require explicit `--trust-project-code`. |
+| `xormania/uxor` | [Docs](https://xormania.github.io/uxor-companion/) · [xormania/uxor-companion](https://github.com/xormania/uxor-companion) · [Packagist](https://packagist.org/packages/xormania/uxor) | [Report privately](https://github.com/xormania/uxor-companion/security/advisories/new) | Composer `library` (all-in-one `require-dev` starter; installs no recipes; requires `symfony/ai-mate-composer-plugin`; pulls in `xormania/php-xor` with `auto-setup: false` by default). Tested on PHP 8.4+ and Symfony 7.4 LTS / 8.x (`symfony/ux-toolkit` `^3.8`). Pulls in `symfony/ux-toolkit`, `symfony/http-client`, `xormania/php-xor`, and offline UXor references, wiring checks, and Mate tools & skills; disable or replace `xormania/php-xor` if you do not want it. Disappears with `--no-dev`. |
+| `xormania/php-xor` | [Docs](https://xormania.github.io/php-xor/) · [xormania/php-xor](https://github.com/xormania/php-xor) · [Packagist](https://packagist.org/packages/xormania/php-xor) | [Report privately](https://github.com/xormania/php-xor/security/advisories/new) | Composer `composer-plugin` (standalone for any Symfony app; `extra.php-xor.auto-setup: false` by default; requires `symfony/ai-mate-composer-plugin` and `carthage-software/mago`). Tested on PHP 8.4+ and Symfony 7.4 LTS / 8.x. Provides optional Mago/Serena static analysis and headless browser diagnostics with Symfony Profiler correlation; commands that execute project code require explicit `--trust-project-code`. |
 
-- **UXor Companion** (`xormania/uxor`): Dev-only Composer library bundling offline UXor recipe search, release-pinned documentation references, static component wiring checks, and Symfony AI Mate tools and skills — with zero runtime lock-in. Guides: [Install & overview](https://xormania.github.io/uxor-companion/install/) · [CLI & operations](https://xormania.github.io/uxor-companion/docs/) · [Coding agent guide](https://xormania.github.io/uxor-companion/instructions/) · [llms.txt](https://xormania.github.io/uxor-companion/llms.txt).
-- **php-xor** (`xormania/php-xor`): Independent dev-only Symfony Composer plugin providing Mago static analysis, Serena PHP LSP/MCP navigation, headless browser diagnostics with Symfony profiler correlation, and Mate workflows. Guides: [Install & overview](https://xormania.github.io/php-xor/install/) · [Agent onboarding](https://xormania.github.io/php-xor/onboarding/) · [CLI & operations](https://xormania.github.io/php-xor/docs/) · [Configuration](https://xormania.github.io/php-xor/configuration/) · [Coding agent guide](https://xormania.github.io/php-xor/instructions/) · [llms.txt](https://xormania.github.io/php-xor/llms.txt).
+- **UXor Companion** (`xormania/uxor`): Recommended all-in-one dev starter (require-dev, stripped by --no-dev) bundling UXor recipe search, offline documentation references, static wiring checks, and Symfony AI Mate tools and skills — pulling in symfony/ux-toolkit, symfony/http-client, and xormania/php-xor. Guides: [Install & overview](https://xormania.github.io/uxor-companion/install/) · [CLI & operations](https://xormania.github.io/uxor-companion/docs/) · [Coding agent guide](https://xormania.github.io/uxor-companion/instructions/) · [llms.txt](https://xormania.github.io/uxor-companion/llms.txt).
+- **php-xor** (`xormania/php-xor`): Independent dev-only Symfony Composer plugin providing Mago static analysis, Serena PHP LSP/MCP navigation, headless browser diagnostics with Symfony profiler correlation, and Mate workflows for any Symfony application. Guides: [Install & overview](https://xormania.github.io/php-xor/install/) · [Agent onboarding](https://xormania.github.io/php-xor/onboarding/) · [CLI & operations](https://xormania.github.io/php-xor/docs/) · [Configuration](https://xormania.github.io/php-xor/configuration/) · [Coding agent guide](https://xormania.github.io/php-xor/instructions/) · [llms.txt](https://xormania.github.io/php-xor/llms.txt).
 <!-- companions:end -->
 
 ## Application-owned files and guidance
@@ -128,8 +167,9 @@ points and security contracts. Before reinstalling with `--force`, preserve loca
 normal workflow; review the resulting diff and reconcile customizations.
 
 When integrating the optional `xormania/uxor` companion package ([Optional companion packages](#optional-companion-packages)),
-preserve the application's own instructions and check `resources/uxor/index.json` to confirm which kit release its
-bundled references represent. For kit-only use, adapt the [optional project snippet](https://github.com/xormania/uxor/blob/0.3.9/docs/PROJECT-AGENTS-SNIPPET.md)
+preserve the application's own instructions and check `resources/uxor/index.json` in the installed package if you
+need to confirm which kit release its bundled references represent. For kit-only use, adapt the
+[optional project snippet](https://github.com/xormania/uxor/blob/0.3.9/docs/PROJECT-AGENTS-SNIPPET.md)
 if you want to keep UXor guidance alongside your application's existing instructions.
 
 Verify the installed components in their application context using

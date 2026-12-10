@@ -128,4 +128,30 @@ final class GuidePageTest extends WebsiteTestCase
         }
         self::assertStringContainsString('](https://github.com/xormania/uxor/releases)', $install);
     }
+
+    public function testTheHomeAndInstallPagesOfferBothQuickStartLanes(): void
+    {
+        $home = self::page('index.html');
+        $homeDom = \Dom\HTMLDocument::createFromString($home, LIBXML_NOERROR);
+        $agentLane = $homeDom->querySelector('#quickstart-agent');
+        $recipesLane = $homeDom->querySelector('#install');
+        self::assertNotNull($agentLane, 'homepage exposes Option 1 coding-agent quick start');
+        self::assertNotNull($recipesLane, 'homepage exposes Option 2 recipes-only quick start');
+        self::assertStringContainsString('composer require --dev xormania/uxor', $agentLane->textContent);
+        self::assertStringContainsString('allow-plugins.xormania/php-xor true', $agentLane->textContent);
+        self::assertNotNull($agentLane->querySelector('a[href="/uxor/install/#optional-companion-packages"]'));
+        self::assertCount(1, $recipesLane->querySelectorAll('pre'), '#install keeps one code block for copy-button checks');
+        self::assertStringContainsString('php bin/console ux:install theme --kit=https://github.com/xormania/uxor:'.self::RELEASE, $recipesLane->textContent);
+        self::assertNotNull($recipesLane->querySelector('a[href="/uxor/install/"]'));
+        self::assertNotNull($recipesLane->querySelector('a[href="/uxor/llms.txt"]'));
+        self::assertNotNull($recipesLane->querySelector('a[href="/uxor/recipes.json"]'));
+
+        preg_match_all('/(?<![\w-])id="([^"]+)"/', $home, $ids);
+        self::assertSame(array_unique($ids[1]), $ids[1], 'homepage keeps unique ids');
+
+        $install = self::page('install/index.html');
+        self::assertStringContainsString('composer require --dev xormania/uxor', $install);
+        self::assertStringContainsString('uxor-setup', $install);
+        self::assertStringContainsString('Option 2 — Recipes only', $install);
+    }
 }

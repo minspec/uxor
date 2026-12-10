@@ -1,14 +1,45 @@
 # For agents
 
-For a new or existing Symfony application, start with [Set up the toolkit](INSTALL.md).
-If the application also installs the optional [`xormania/uxor`](https://github.com/xormania/uxor-companion) Composer
-companion package ([Optional companion packages](INSTALL.md#optional-companion-packages)), use its Mate tools
-(`uxor_catalog`, `uxor_component`, `uxor_project`, `uxor_reference`, `uxor_workflow`, `uxor_doctor`) and skills (`uxor-setup`, `uxor-build`,
-`uxor-verify`) to inspect the project and read bundled recipe references. Check `resources/uxor/index.json` in the
-installed package for the exact kit tag and digest its bundled references represent.
+## Quick start
 
-Use [the documentation index](llms.txt) to find guides and recipe READMEs for this version. With `xormania/uxor`
-installed, `uxor://reference/FOR-AGENTS.md` exposes this guide to a connected agent.
+Choose the lane that fits the application — both install the exact same UXor recipes with zero runtime lock-in:
+
+### Option 1 — Fast start with a coding agent (Recommended, dev-only)
+
+Run these commands from the Symfony application root:
+
+```bash
+composer config minimum-stability beta
+composer config prefer-stable true
+composer config allow-plugins.symfony/ai-mate-composer-plugin true
+composer config allow-plugins.carthage-software/mago true
+composer config allow-plugins.xormania/php-xor true
+composer require --dev xormania/uxor
+```
+
+One `require-dev` install brings in UXor Companion (`vendor/bin/uxor` plus Symfony AI Mate tools and skills),
+`symfony/ux-toolkit`, `symfony/http-client`, and `xormania/php-xor` (Mago static analysis, Serena PHP LSP/MCP,
+and headless browser diagnostics with Symfony Profiler correlation; `auto-setup: false` by default). It disappears
+completely with `--no-dev`.
+
+Use the bundled skills (`uxor-setup`, `uxor-build`, `uxor-verify`) and Mate tools to handle prerequisites, recipe
+planning and installation, wiring checks, and live verification. With `xormania/uxor` installed,
+`uxor://reference/FOR-AGENTS.md` also exposes this guide directly. See
+[Optional companion packages](INSTALL.md#optional-companion-packages) for compatibility, plugin controls (including
+how to disable or replace `xormania/php-xor`), and private vulnerability reporting.
+
+### Option 2 — Recipes only (Zero dev companion packages)
+
+For an application with zero dev companion packages, follow [Set up the toolkit](INSTALL.md#requirements) and install
+recipes directly with Symfony UX Toolkit:
+
+```bash
+php bin/console ux:install theme --kit=https://github.com/xormania/uxor:<version>
+php bin/console ux:install button --kit=https://github.com/xormania/uxor:<version>
+```
+
+Use [the documentation index](llms.txt) (or published [`llms.txt`](https://xormania.github.io/uxor/llms.txt) and
+[`recipes.json`](https://xormania.github.io/uxor/recipes.json)) to find guides, recipes, props, and dependencies.
 
 ## What you get
 
@@ -17,7 +48,8 @@ UXor is an independently maintained Symfony UI library, distributed as a
 components, Stimulus controllers, a form theme, page layouts and blocks (ready-made parts of a page), styled with
 Tailwind CSS v4 and UXor's semantic theme stylesheet (`uxor.css`). Each one is a recipe: `php bin/console ux:install <recipe>` copies its files into
 the application, which owns and may customize them. The standalone Composer package `xormania/uxor` is an optional
-companion that bundles these references, Mate tools and static wiring diagnostics; it installs no recipes.
+all-in-one dev starter that bundles these references, Mate tools and skills, static wiring diagnostics, Symfony UX
+Toolkit, and `xormania/php-xor`; it installs no recipes.
 
 Use UXor's documentation and the project's installed code as the source of truth for UXor behavior. Toolkit
 installation support and the icon set (`lucide`) describe current integrations that can evolve with UXor's
@@ -67,15 +99,16 @@ explicitly requested evaluation of unreleased work.
 
 The independently released [`xormania/uxor`](https://github.com/xormania/uxor-companion) Composer `library`
 ([Packagist](https://packagist.org/packages/xormania/uxor),
-[security advisories](https://github.com/xormania/uxor-companion/security/advisories/new)) gives you UXor Mate
-skills (`uxor-setup`, `uxor-build`, `uxor-verify`), Mate tools (`uxor_catalog`, `uxor_component`, `uxor_project`,
-`uxor_reference`, `uxor_workflow`, `uxor_doctor`) and `vendor/bin/uxor` to search recipes, read their bundled READMEs and check
-project wiring. For generic Symfony development tooling (Mago/Serena static analysis and headless browser
-diagnostics), see the independently released [`xormania/php-xor`](https://github.com/xormania/php-xor)
-Composer plugin ([Packagist](https://packagist.org/packages/xormania/php-xor),
-[security advisories](https://github.com/xormania/php-xor/security/advisories/new)). Review compatibility,
-execution boundaries, and bundled reference provenance in
-[Optional companion packages](INSTALL.md#optional-companion-packages).
+[security advisories](https://github.com/xormania/uxor-companion/security/advisories/new)) is the recommended
+all-in-one `require-dev` starter: it provides UXor Mate skills (`uxor-setup`, `uxor-build`, `uxor-verify`), Mate
+tools, and `vendor/bin/uxor` to search recipes, read bundled references, and check project wiring — and pulls in
+`symfony/ux-toolkit`, `symfony/http-client`, and [`xormania/php-xor`](https://github.com/xormania/php-xor)
+(`extra.php-xor.auto-setup: false` by default). Developers who want UXor Companion without `xormania/php-xor` can
+disable or replace the `xormania/php-xor` plugin; [`xormania/php-xor`](https://github.com/xormania/php-xor)
+([Packagist](https://packagist.org/packages/xormania/php-xor),
+[security advisories](https://github.com/xormania/php-xor/security/advisories/new)) also works standalone in any
+Symfony application for Mago/Serena static analysis and headless browser diagnostics. Review compatibility and
+execution boundaries in [Optional companion packages](INSTALL.md#optional-companion-packages).
 Recipe installation always uses Symfony UX Toolkit's `ux:install`.
 
 For a kit-only application, the short [`PROJECT-AGENTS-SNIPPET.md`](docs/PROJECT-AGENTS-SNIPPET.md) is an optional

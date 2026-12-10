@@ -248,7 +248,7 @@ pre { max-width: 100%; overflow: auto; padding: 1rem; border-radius: var(--radiu
 .filter-clear:hover { border-color: var(--link); background: var(--accent-soft); }
 
 .guide-directory, .examples-overview { display: grid; gap: 1.5rem clamp(2rem, 5vw, 4rem); grid-template-columns: repeat(auto-fit, minmax(min(26rem, 100%), 1fr)); }
-.guide-directory { margin-top: 1.25rem; }
+.guide-directory, .section > .examples-overview { margin-top: 1.25rem; }
 .guide-directory > section { border-top: 2px solid var(--link); padding-top: 1rem; }
 .guide-directory ul, .category-links, .guide-toc ul, .footer-nav ul { padding: 0; margin: 0; list-style: none; }
 .guide-directory li {

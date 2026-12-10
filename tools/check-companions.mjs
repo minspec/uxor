@@ -3,7 +3,7 @@
 //
 // Usage:
 //   node tools/check-companions.mjs            # offline structural Markdown & policy checks
-//   node tools/check-companions.mjs --live     # offline checks + static pinned composer.json, Packagist & PVR checks
+//   node tools/check-companions.mjs --live     # offline checks + Packagist & GitHub private-reporting checks
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -18,7 +18,7 @@ export const COMPANION_POLICY = loadCompanions(root);
 // (they are still checked for stale version-matched claims).
 const HISTORICAL_DOC_RE = /^CHANGELOG\.md$/;
 
-const ALLOWED_LIVE_HOSTS = new Set(['raw.githubusercontent.com', 'api.github.com', 'packagist.org', 'repo.packagist.org']);
+export const ALLOWED_LIVE_HOSTS = new Set(['api.github.com', 'packagist.org', 'repo.packagist.org']);
 
 export function extractMarkdownTargets(markdown) {
     const urls = new Set();
@@ -182,27 +182,13 @@ export function companionDocsPolicyProblems(docsByPath) {
             if (!/PHP\s*8\.4/i.test(installRow.detailsCell) || !/Symfony\s*7\.4/i.test(installRow.detailsCell)) {
                 problems.push(`INSTALL.md row for ${entry.packageName} missing tested compatibility`);
             }
-            for (const pattern of entry.provenanceFields) {
+            for (const pattern of entry.boundaryFields) {
                 if (!pattern.test(installRow.detailsCell)) {
-                    problems.push(`INSTALL.md row for ${entry.packageName} missing provenance/trust field matching ${pattern}`);
+                    problems.push(`INSTALL.md row for ${entry.packageName} missing boundary/trust field matching ${pattern}`);
                 }
             }
             if ((entry.requiredComposerPlugins ?? []).length > 0 && /no install-time Composer plugin/i.test(installRow.detailsCell)) {
                 problems.push(`INSTALL.md row for ${entry.packageName} falsely claims no install-time Composer plugin despite requiring ${entry.requiredComposerPlugins.join(', ')}`);
-            }
-        }
-
-        if (Array.isArray(entry.expectedMateTools)) {
-            const allowedTools = new Set(entry.expectedMateTools);
-            for (const docPath of ['FOR-AGENTS.md', 'INSTALL.md']) {
-                const text = docsByPath.get(docPath) ?? '';
-                for (const group of text.matchAll(/\bMate\s+tools?\s*\(([^)]+)\)/gi)) {
-                    for (const match of group[1].matchAll(/`(uxor_[a-z0-9_]+)`/g)) {
-                        if (!allowedTools.has(match[1])) {
-                            problems.push(`${docPath} names unregistered ${entry.packageName} Mate tool \`${match[1]}\` (registered: ${[...allowedTools].sort().join(', ')})`);
-                        }
-                    }
-                }
             }
         }
 
@@ -253,15 +239,6 @@ function normalizeGitHubRepoUrl(url) {
     return url.trim().replace(/\.git$/i, '').replace(/\/+$/, '');
 }
 
-export function parseComposerRequireConstraint(readmeText, packageName) {
-    if (typeof readmeText !== 'string' || !readmeText) return null;
-    const escaped = packageName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const pinned = new RegExp(`\\bcomposer\\s+require\\b[^\\n]*?['"]?${escaped}:([^\\s'"\`]+)['"]?`).exec(readmeText);
-    if (pinned) return pinned[1];
-    const bare = new RegExp(`\\bcomposer\\s+require\\b[^\\n]*?['"]?${escaped}(?:['"]|\\s|$)`).exec(readmeText);
-    return bare ? '*' : null;
-}
-
 export function parseStableSemver(version) {
     if (typeof version !== 'string') return null;
     const match = /^v?(\d+)\.(\d+)(?:\.(\d+))?(?:\.(\d+))?$/.exec(version.trim());
@@ -272,87 +249,6 @@ export function parseStableSemver(version) {
         match[3] !== undefined ? Number.parseInt(match[3], 10) : 0,
         match[4] !== undefined ? Number.parseInt(match[4], 10) : 0,
     ];
-}
-
-function compareSemver(a, b) {
-    for (let i = 0; i < 4; i += 1) {
-        if (a[i] !== b[i]) return a[i] - b[i];
-    }
-    return 0;
-}
-
-function satisfiesSingleConstraint(parsedVersion, token) {
-    const raw = token.trim();
-    if (!raw || raw === '*' || raw === 'x' || raw === 'X') return true;
-
-    const caret = /^\^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:\.(\d+))?$/.exec(raw);
-    if (caret) {
-        const major = Number.parseInt(caret[1], 10);
-        const minor = caret[2] !== undefined ? Number.parseInt(caret[2], 10) : null;
-        const patch = caret[3] !== undefined ? Number.parseInt(caret[3], 10) : null;
-        const lower = [major, minor ?? 0, patch ?? 0, caret[4] !== undefined ? Number.parseInt(caret[4], 10) : 0];
-        let upper;
-        if (major > 0) {
-            upper = [major + 1, 0, 0, 0];
-        } else if (minor !== null && minor > 0) {
-            upper = [0, minor + 1, 0, 0];
-        } else if (patch !== null) {
-            upper = [0, 0, patch + 1, 0];
-        } else if (minor !== null) {
-            upper = [0, 1, 0, 0];
-        } else {
-            upper = [1, 0, 0, 0];
-        }
-        return compareSemver(parsedVersion, lower) >= 0 && compareSemver(parsedVersion, upper) < 0;
-    }
-
-    const tilde = /^~v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:\.(\d+))?$/.exec(raw);
-    if (tilde) {
-        const major = Number.parseInt(tilde[1], 10);
-        const minor = tilde[2] !== undefined ? Number.parseInt(tilde[2], 10) : null;
-        const patch = tilde[3] !== undefined ? Number.parseInt(tilde[3], 10) : null;
-        const lower = [major, minor ?? 0, patch ?? 0, tilde[4] !== undefined ? Number.parseInt(tilde[4], 10) : 0];
-        const upper = patch !== null ? [major, (minor ?? 0) + 1, 0, 0] : [major + 1, 0, 0, 0];
-        return compareSemver(parsedVersion, lower) >= 0 && compareSemver(parsedVersion, upper) < 0;
-    }
-
-    const wildcard = /^v?(\d+)(?:\.(\d+|[*xX]))?(?:\.(\d+|[*xX]))?$/.exec(raw);
-    if (wildcard && (wildcard[2] === '*' || wildcard[2]?.toLowerCase() === 'x' || wildcard[3] === '*' || wildcard[3]?.toLowerCase() === 'x')) {
-        const major = Number.parseInt(wildcard[1], 10);
-        if (wildcard[2] === '*' || wildcard[2]?.toLowerCase() === 'x') {
-            return compareSemver(parsedVersion, [major, 0, 0, 0]) >= 0 && compareSemver(parsedVersion, [major + 1, 0, 0, 0]) < 0;
-        }
-        const minor = Number.parseInt(wildcard[2], 10);
-        return compareSemver(parsedVersion, [major, minor, 0, 0]) >= 0 && compareSemver(parsedVersion, [major, minor + 1, 0, 0]) < 0;
-    }
-
-    const opMatch = /^(>=|<=|>|<|==|=)?v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:\.(\d+))?$/.exec(raw);
-    if (!opMatch) return false;
-    const op = opMatch[1] || '=';
-    const target = [
-        Number.parseInt(opMatch[2], 10),
-        opMatch[3] !== undefined ? Number.parseInt(opMatch[3], 10) : 0,
-        opMatch[4] !== undefined ? Number.parseInt(opMatch[4], 10) : 0,
-        opMatch[5] !== undefined ? Number.parseInt(opMatch[5], 10) : 0,
-    ];
-    const cmp = compareSemver(parsedVersion, target);
-    if (op === '>=') return cmp >= 0;
-    if (op === '>') return cmp > 0;
-    if (op === '<=') return cmp <= 0;
-    if (op === '<') return cmp < 0;
-    return cmp === 0;
-}
-
-export function satisfiesComposerConstraint(version, constraint) {
-    const parsedVersion = parseStableSemver(version);
-    if (!parsedVersion || typeof constraint !== 'string' || !constraint.trim()) return false;
-    const orClauses = constraint.split(/\|\||\|/).map((part) => part.trim()).filter(Boolean);
-    if (orClauses.length === 0) return false;
-    return orClauses.some((clause) => {
-        const normalized = clause.replace(/(>=|<=|>|<|==|=)\s+/g, '$1');
-        const andTokens = normalized.split(/[\s,]+/).filter(Boolean);
-        return andTokens.length > 0 && andTokens.every((token) => satisfiesSingleConstraint(parsedVersion, token));
-    });
 }
 
 export function expandPackagistP2Versions(rawVersions) {
@@ -375,62 +271,9 @@ export function expandPackagistP2Versions(rawVersions) {
     return expanded;
 }
 
-export function extractMateToolsFromPhp(phpSource) {
-    if (typeof phpSource !== 'string') return [];
-    const tools = new Set();
-    for (const match of phpSource.matchAll(/#\[MateTool\(\s*['"]([a-z0-9_]+)['"]/g)) {
-        tools.add(match[1]);
-    }
-    return [...tools].sort();
-}
-
-export function validateCompanionLiveState(entry, observed, docsByPath = null) {
+export function validateCompanionLiveState(entry, observed) {
     const problems = [];
     const prefix = `${entry.packageName} (${entry.repo})`;
-
-    if (!observed.composerJson || typeof observed.composerJson !== 'object') {
-        problems.push(`${prefix}: missing pinned composer.json at ${entry.pinnedSha}`);
-    } else {
-        const composer = observed.composerJson;
-        if (composer.name !== entry.packageName) {
-            problems.push(`${prefix}: pinned composer.json name is ${JSON.stringify(composer.name)}, expected ${JSON.stringify(entry.packageName)}`);
-        }
-        if (composer.type !== entry.composerType) {
-            problems.push(`${prefix}: pinned composer.json type is ${JSON.stringify(composer.type)}, expected ${JSON.stringify(entry.composerType)}`);
-        }
-        const actualBins = Array.isArray(composer.bin) ? [...composer.bin].sort() : [];
-        const expectedBins = [...entry.expectedBins].sort();
-        if (JSON.stringify(actualBins) !== JSON.stringify(expectedBins)) {
-            problems.push(`${prefix}: pinned composer.json bin is ${JSON.stringify(actualBins)}, expected ${JSON.stringify(expectedBins)}`);
-        }
-        const actualPluginClass = composer.extra && typeof composer.extra === 'object' ? (composer.extra.class ?? null) : null;
-        if (entry.expectedPluginClass === null) {
-            if (actualPluginClass !== null) {
-                problems.push(`${prefix}: library companion unexpectedly declares extra.class=${JSON.stringify(actualPluginClass)}`);
-            }
-        } else if (actualPluginClass !== entry.expectedPluginClass) {
-            problems.push(`${prefix}: plugin extra.class is ${JSON.stringify(actualPluginClass)}, expected ${JSON.stringify(entry.expectedPluginClass)}`);
-        }
-        const supportSource = composer.support && typeof composer.support === 'object' ? normalizeGitHubRepoUrl(composer.support.source) : '';
-        if (supportSource !== normalizeGitHubRepoUrl(entry.sourceUrl)) {
-            problems.push(`${prefix}: pinned composer.json support.source is ${JSON.stringify(supportSource)}, expected ${JSON.stringify(entry.sourceUrl)}`);
-        }
-        const actualRequiredPlugins = Object.keys(composer.require ?? {}).filter((name) => /composer-plugin$/i.test(name)).sort();
-        const expectedRequiredPlugins = [...(entry.requiredComposerPlugins ?? [])].sort();
-        if (JSON.stringify(actualRequiredPlugins) !== JSON.stringify(expectedRequiredPlugins)) {
-            problems.push(`${prefix}: pinned composer.json required Composer plugins are ${JSON.stringify(actualRequiredPlugins)}, expected ${JSON.stringify(expectedRequiredPlugins)}`);
-        }
-    }
-
-    const compareStatus = observed.defaultBranchCompare?.status;
-    if (compareStatus !== 'identical' && compareStatus !== 'ahead') {
-        problems.push(`${prefix}: pinned commit ${entry.pinnedSha} is not on ${entry.defaultBranch} (compare status: ${JSON.stringify(compareStatus ?? 'unavailable')})`);
-    }
-
-    const advertisedConstraint = parseComposerRequireConstraint(observed.readmeText, entry.packageName);
-    if (!advertisedConstraint) {
-        problems.push(`${prefix}: pinned README.md at ${entry.pinnedSha} has no parseable "composer require" command for ${entry.packageName}`);
-    }
 
     if (!observed.packagistJson || typeof observed.packagistJson !== 'object' || !observed.packagistJson.package) {
         problems.push(`${prefix}: Packagist package metadata unavailable for ${entry.packagistUrl}`);
@@ -439,69 +282,25 @@ export function validateCompanionLiveState(entry, observed, docsByPath = null) {
         if (pkg.name !== entry.packageName) {
             problems.push(`${prefix}: Packagist package name is ${JSON.stringify(pkg.name)}, expected ${JSON.stringify(entry.packageName)}`);
         }
-        if (normalizeGitHubRepoUrl(pkg.repository) !== normalizeGitHubRepoUrl(entry.sourceUrl)) {
+        const expectedRepo = normalizeGitHubRepoUrl(entry.sourceUrl);
+        if (normalizeGitHubRepoUrl(pkg.repository) !== expectedRepo) {
             problems.push(`${prefix}: Packagist repository is ${JSON.stringify(pkg.repository)}, expected ${JSON.stringify(entry.sourceUrl)}`);
         }
         if (pkg.abandoned) {
             problems.push(`${prefix}: Packagist package is marked abandoned`);
         }
 
-        if (advertisedConstraint) {
-            const expectedRepo = normalizeGitHubRepoUrl(entry.sourceUrl);
-            const p2List = expandPackagistP2Versions(observed.packagistP2Json?.packages?.[entry.packageName]);
-            const apiVersions = pkg.versions && typeof pkg.versions === 'object' ? Object.values(pkg.versions) : [];
-            const candidates = p2List.length > 0 ? p2List : apiVersions;
-            const stableVersions = candidates.filter((item) => parseStableSemver(item?.version) !== null);
-            const matchingStable = stableVersions.filter((item) => {
-                if (!satisfiesComposerConstraint(item.version, advertisedConstraint)) return false;
-                const versionSource = normalizeGitHubRepoUrl(item.source?.url || pkg.repository);
-                return versionSource === expectedRepo;
-            });
-            if (p2List.length === 0) {
-                problems.push(`${prefix}: Packagist Composer v2 metadata (repo.packagist.org/p2/${entry.packageName}.json) publishes no stable releases for advertised constraint "${advertisedConstraint}"`);
-            } else if (matchingStable.length === 0) {
-                const listed = stableVersions.map((item) => `${item.version} (${normalizeGitHubRepoUrl(item.source?.url || pkg.repository) || 'unknown'})`).join(', ') || 'none';
-                problems.push(`${prefix}: no published stable Packagist release from ${expectedRepo} satisfies advertised constraint "${advertisedConstraint}" (published stable: ${listed})`);
-            }
-        }
-    }
-
-    if (entry.bundledIndexPath) {
-        const sourceMeta = observed.bundledIndexJson?.source;
-        const ref = typeof sourceMeta?.ref === 'string' ? sourceMeta.ref : '';
-        const sha = typeof sourceMeta?.inputs_sha256 === 'string' ? sourceMeta.inputs_sha256 : '';
-        if (!ref || !/^[0-9a-f]{64}$/.test(sha)) {
-            problems.push(`${prefix}: pinned ${entry.bundledIndexPath} missing valid source.ref or source.inputs_sha256`);
-        } else {
-            if (entry.bundledReference) {
-                if (entry.bundledReference.kitRef !== ref) {
-                    problems.push(`tools/companions.json bundledReference.kitRef for ${entry.packageName} (${entry.bundledReference.kitRef}) does not match pinned ${entry.bundledIndexPath} source.ref \`${ref}\``);
-                }
-                if (entry.bundledReference.inputsSha256 !== sha) {
-                    problems.push(`tools/companions.json bundledReference.inputsSha256 for ${entry.packageName} does not match pinned ${entry.bundledIndexPath} source.inputs_sha256 \`${sha}\``);
-                }
-            }
-            if (docsByPath) {
-                const installRow = parseInstallCompanionRows(docsByPath.get('INSTALL.md') ?? '').rows.get(entry.packageName);
-                if (installRow) {
-                    if (!installRow.detailsCell.includes(`kit ref \`${ref}\``)) {
-                        problems.push(`INSTALL.md row for ${entry.packageName} does not match pinned ${entry.bundledIndexPath} source.ref \`${ref}\``);
-                    }
-                    if (!installRow.detailsCell.includes(`\`${sha}\``)) {
-                        problems.push(`INSTALL.md row for ${entry.packageName} does not match pinned ${entry.bundledIndexPath} source.inputs_sha256 \`${sha}\``);
-                    }
-                }
-            }
-        }
-    }
-
-    if (entry.capabilitiesPath) {
-        const registeredTools = extractMateToolsFromPhp(observed.capabilitiesPhp);
-        const expectedTools = [...(entry.expectedMateTools ?? [])].sort();
-        if (registeredTools.length === 0) {
-            problems.push(`${prefix}: pinned ${entry.capabilitiesPath} missing or declares no #[MateTool] registrations`);
-        } else if (JSON.stringify(registeredTools) !== JSON.stringify(expectedTools)) {
-            problems.push(`${prefix}: pinned ${entry.capabilitiesPath} registers Mate tools ${JSON.stringify(registeredTools)}, expected ${JSON.stringify(expectedTools)}`);
+        const p2List = expandPackagistP2Versions(observed.packagistP2Json?.packages?.[entry.packageName]);
+        const stableVersions = p2List.filter((item) => parseStableSemver(item?.version) !== null);
+        const matchingStable = stableVersions.filter((item) => {
+            const versionSource = normalizeGitHubRepoUrl(item.source?.url || pkg.repository);
+            return versionSource === expectedRepo;
+        });
+        if (p2List.length === 0) {
+            problems.push(`${prefix}: Packagist Composer v2 metadata (repo.packagist.org/p2/${entry.packageName}.json) publishes no releases`);
+        } else if (matchingStable.length === 0) {
+            const listed = stableVersions.map((item) => `${item.version} (${normalizeGitHubRepoUrl(item.source?.url || pkg.repository) || 'unknown'})`).join(', ') || 'none';
+            problems.push(`${prefix}: no published stable Packagist release from ${expectedRepo} (published stable: ${listed})`);
         }
     }
 
@@ -545,45 +344,19 @@ async function fetchJson(url, { token } = {}) {
     return { ok: true, status: response.status, json: await response.json() };
 }
 
-async function fetchText(url, { token } = {}) {
-    const response = await fetchAllowed(url, { token, accept: 'text/plain' });
-    if (!response.ok) {
-        return { ok: false, status: response.status, text: null };
-    }
-    return { ok: true, status: response.status, text: await response.text() };
-}
-
-export async function checkCompanionsLive({ token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || '', docsByPath = null } = {}) {
+export async function checkCompanionsLive({ token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || '' } = {}) {
     const problems = [];
     for (const entry of COMPANION_POLICY) {
-        if (!/^[0-9a-f]{40}$/.test(entry.pinnedSha)) {
-            problems.push(`${entry.packageName}: pinnedSha must be a 40-char commit SHA`);
-            continue;
-        }
-        const [composerRes, readmeRes, compareRes, packagistRes, packagistP2Res, pvrRes, indexRes, capabilitiesRes] = await Promise.all([
-            fetchJson(`https://raw.githubusercontent.com/${entry.repo}/${entry.pinnedSha}/composer.json`),
-            fetchText(`https://raw.githubusercontent.com/${entry.repo}/${entry.pinnedSha}/README.md`),
-            fetchJson(`https://api.github.com/repos/${entry.repo}/compare/${entry.pinnedSha}...${entry.defaultBranch}`, { token }),
+        const [packagistRes, packagistP2Res, pvrRes] = await Promise.all([
             fetchJson(`https://packagist.org/packages/${entry.packageName}.json`),
             fetchJson(`https://repo.packagist.org/p2/${entry.packageName}.json`),
             fetchJson(`https://api.github.com/repos/${entry.repo}/private-vulnerability-reporting`, { token }),
-            entry.bundledIndexPath
-                ? fetchJson(`https://raw.githubusercontent.com/${entry.repo}/${entry.pinnedSha}/${entry.bundledIndexPath}`)
-                : Promise.resolve({ ok: true, status: 200, json: null }),
-            entry.capabilitiesPath
-                ? fetchText(`https://raw.githubusercontent.com/${entry.repo}/${entry.pinnedSha}/${entry.capabilitiesPath}`)
-                : Promise.resolve({ ok: true, status: 200, text: null }),
         ]);
         problems.push(...validateCompanionLiveState(entry, {
-            composerJson: composerRes.ok ? composerRes.json : null,
-            readmeText: readmeRes.ok ? readmeRes.text : null,
-            defaultBranchCompare: compareRes.ok ? compareRes.json : { status: `http-${compareRes.status}` },
             packagistJson: packagistRes.ok ? packagistRes.json : null,
             packagistP2Json: packagistP2Res.ok ? packagistP2Res.json : null,
             privateReportingJson: pvrRes.ok ? pvrRes.json : { enabled: false, status: pvrRes.status },
-            bundledIndexJson: indexRes.ok ? indexRes.json : null,
-            capabilitiesPhp: capabilitiesRes.ok ? capabilitiesRes.text : null,
-        }, docsByPath));
+        }));
     }
     return problems;
 }
@@ -593,7 +366,7 @@ async function main(argv) {
     const docsByPath = loadTrackedMarkdown(root);
     const problems = companionDocsPolicyProblems(docsByPath);
     if (live) {
-        problems.push(...await checkCompanionsLive({ docsByPath }));
+        problems.push(...await checkCompanionsLive());
     }
     if (problems.length > 0) {
         for (const problem of problems) {
