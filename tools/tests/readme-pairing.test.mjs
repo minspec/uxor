@@ -416,9 +416,9 @@ test('tools/php-surface.php ignores comments, docblocks, string literals, heredo
     const surfaceDecoys = extractPhpSurface(withDecoys);
     assert.deepEqual(surfaceDecoys, surfaceClean);
     assert.deepEqual(surfaceDecoys, {
-        declarations: ['class Sample'],
+        declarations: ['class App\\UXor\\Sample\\Sample'],
         attributes: [],
-        publicSignatures: ['Sample::public function greet(string $name): string'],
+        publicSignatures: ['App\\UXor\\Sample\\Sample::public function greet(string $name): string'],
         twigRegistrations: [],
     });
     assert.deepEqual(
@@ -510,8 +510,455 @@ test('tools/php-surface.php catches multiline #[LiveProp], multiline TwigFilter/
         'TwigFunction:uxor_fn',
         'TwigTest:uxor_is_valid',
     ]);
-    assert.ok(fromFile.attributes.includes('#[LiveProp(writable: true)] @ SampleExtension::$value'));
-    assert.ok(fromFile.publicSignatures.includes('SampleExtension::public readonly string $key'));
+    assert.ok(fromFile.attributes.includes('#[LiveProp(writable: true)] @ App\\UXor\\Sample\\SampleExtension::$value'));
+    assert.ok(fromFile.publicSignatures.includes('App\\UXor\\Sample\\SampleExtension::public readonly string $key'));
+});
+
+test('tools/php-surface.php qualifies namespaces (simple and braced) and handles implicit-public methods and constants', () => {
+    const simpleNs = [
+        '<?php',
+        'namespace App\\UXor\\V1;',
+        'interface Contract {',
+        '    const VERSION = 1;',
+        '    function handle(string $id): void;',
+        '}',
+        'function helper(int $x): int { return $x; }',
+        'const FLAG = true;',
+    ].join('\n');
+
+    // Namespace change without short-name change is caught
+    const renamedNs = simpleNs.replace('namespace App\\UXor\\V1;', 'namespace App\\UXor\\V2;');
+    assert.deepEqual(
+        publicSurfaceReasons({ path: 'sample/src/UXor/Sample/Contract.php', status: 'M', before: simpleNs, after: renamedNs }),
+        ['public PHP signature'],
+    );
+
+    // Implicit-public method and constant are extracted as public, and adding explicit `public` is equivalent
+    const explicitPublic = simpleNs
+        .replace('const VERSION = 1;', 'public const VERSION = 1;')
+        .replace('function handle(string $id): void;', 'public function handle(string $id): void;');
+    assert.deepEqual(extractPhpSurface(simpleNs), extractPhpSurface(explicitPublic));
+
+    // Changing an implicit-public method signature or implicit-public constant is caught
+    assert.deepEqual(
+        publicSurfaceReasons({
+            path: 'sample/src/UXor/Sample/Contract.php',
+            status: 'M',
+            before: simpleNs,
+            after: simpleNs.replace('function handle(string $id): void;', 'function handle(string $id, bool $strict = false): void;'),
+        }),
+        ['public PHP signature'],
+    );
+    assert.deepEqual(
+        publicSurfaceReasons({
+            path: 'sample/src/UXor/Sample/Contract.php',
+            status: 'M',
+            before: simpleNs,
+            after: simpleNs.replace('const VERSION = 1;', 'const VERSION = 2;'),
+        }),
+        ['public PHP signature'],
+    );
+
+    // Braced namespaces (named + global) qualify declarations accurately
+    const braced = [
+        '<?php',
+        'namespace App\\Alpha {',
+        '    class Item { function run(): void {} }',
+        '    function fnA(): void {}',
+        '    const C = 1;',
+        '}',
+        'namespace {',
+        '    function globalHelper(): void {}',
+        '}',
+    ].join('\n');
+    const bracedSurface = extractPhpSurface(braced);
+    assert.deepEqual(bracedSurface.declarations, ['class App\\Alpha\\Item']);
+    assert.deepEqual(bracedSurface.publicSignatures, [
+        'App\\Alpha\\Item::public function run(): void',
+        'const App\\Alpha\\C = 1',
+        'function App\\Alpha\\fnA(): void',
+        'function globalHelper(): void',
+    ]);
+    assert.deepEqual(
+        publicSurfaceReasons({
+            path: 'sample/src/UXor/Sample/Braced.php',
+            status: 'M',
+            before: braced,
+            after: braced.replace('namespace App\\Alpha {', 'namespace App\\Beta {'),
+        }),
+        ['public PHP signature'],
+    );
+});
+
+test('tools/php-surface.php ignores literal braces inside interpolated strings and heredocs when balancing method bodies', () => {
+    const beforePhp = [
+        '<?php',
+        'namespace App\\UXor\\Sample;',
+        'class Formatter {',
+        '    private function debug(array $a): string {',
+        '        $x = "{$this->name}{";',
+        '        $y = "{$a[\'b\']}}";',
+        '        $z = <<<EOT',
+        '{$this->name}{',
+        'EOT;',
+        '        return $x . $y . $z;',
+        '    }',
+        '    public function format(string $value): string {',
+        '        return trim($value);',
+        '    }',
+        '}',
+    ].join('\n');
+
+    // Editing only the private method body with trailing literal `{` / `}` passes as internal-only
+    const privateBodyEdit = beforePhp.replace('return $x . $y . $z;', 'return $x . $z;');
+    assert.deepEqual(
+        publicSurfaceReasons({ path: 'sample/src/UXor/Sample/Formatter.php', status: 'M', before: beforePhp, after: privateBodyEdit }),
+        [],
+    );
+
+    // Changing the public method right after `return "{$this->name}{";` MUST still be detected
+    const publicSigEdit = beforePhp.replace('public function format(string $value): string', 'public function format(string $value, bool $escape = true): string');
+    assert.deepEqual(
+        publicSurfaceReasons({ path: 'sample/src/UXor/Sample/Formatter.php', status: 'M', before: beforePhp, after: publicSigEdit }),
+        ['public PHP signature'],
+    );
+});
+
+test('exported JS class public members trigger pairing while body-only and #private/_internal edits pass', () => {
+    const baseLib = [
+        'export class DialogController {',
+        '    #closing = null;',
+        '    static DEFAULT_DELAY = 150;',
+        '    get isDialogOpen() { return true; }',
+        '    openDialog(animate = true) {',
+        '        this.#sync(animate);',
+        '    }',
+        '    async closeDialog() {',
+        '        return null;',
+        '    }',
+        '    #sync(flag) { return flag; }',
+        '    _helper() { return 1; }',
+        '}',
+    ].join('\n');
+
+    // Body-only + #private + _internal edits -> internal-only
+    const internalEdit = baseLib
+        .replace('this.#sync(animate);', 'if (animate) this.#sync(true);')
+        .replace('#sync(flag) { return flag; }', '#sync(flag) { return !flag; }')
+        .replace('_helper() { return 1; }', '_helper(x) { return x; }');
+    assert.deepEqual(
+        publicSurfaceReasons({ path: 'dialog/assets/lib/uxor-dialog.js', status: 'M', before: baseLib, after: internalEdit }),
+        [],
+    );
+
+    // Changing DialogController.openDialog() parameters triggers module exports
+    assert.deepEqual(
+        publicSurfaceReasons({
+            path: 'dialog/assets/lib/uxor-dialog.js',
+            status: 'M',
+            before: baseLib,
+            after: baseLib.replace('openDialog(animate = true)', 'openDialog(animate = true, { restoreFocus = true } = {})'),
+        }),
+        ['module exports'],
+    );
+
+    // Adding a public method, changing getter, or changing static field triggers module exports
+    assert.deepEqual(
+        publicSurfaceReasons({
+            path: 'dialog/assets/lib/uxor-dialog.js',
+            status: 'M',
+            before: baseLib,
+            after: baseLib.replace('async closeDialog()', 'async closeDialogNow()'),
+        }),
+        ['module exports'],
+    );
+    assert.deepEqual(
+        publicSurfaceReasons({
+            path: 'dialog/assets/lib/uxor-dialog.js',
+            status: 'M',
+            before: baseLib,
+            after: baseLib.replace('get isDialogOpen()', 'get isOpen()'),
+        }),
+        ['module exports'],
+    );
+    assert.deepEqual(
+        publicSurfaceReasons({
+            path: 'dialog/assets/lib/uxor-dialog.js',
+            status: 'M',
+            before: baseLib,
+            after: baseLib.replace('static DEFAULT_DELAY = 150;', 'static DEFAULT_DELAY = 300;'),
+        }),
+        ['module exports'],
+    );
+
+    // Exported default class and indirect `export { Foo }` also extract public members
+    const defaultCls = 'export default class {\n    open(fast = false) { return fast; }\n}\n';
+    assert.deepEqual(
+        publicSurfaceReasons({
+            path: 'dialog/assets/lib/uxor-default.js',
+            status: 'M',
+            before: defaultCls,
+            after: defaultCls.replace('open(fast = false)', 'open(fast = true)'),
+        }),
+        ['module exports'],
+    );
+});
+
+test('Stimulus controller surface catches public action method changes while ignoring body and private edits', () => {
+    const baseCtrl = [
+        "import { Controller } from '@hotwired/stimulus';",
+        'export default class extends Controller {',
+        "    static targets = ['panel'];",
+        '    toggle() { this.#render(); }',
+        '    #render() { return true; }',
+        '    _internal() { return 1; }',
+        '}',
+    ].join('\n');
+
+    // Body-only and private/_internal edits -> []
+    assert.deepEqual(
+        publicSurfaceReasons({
+            path: 'alert/assets/controllers/uxor_alert_controller.js',
+            status: 'M',
+            before: baseCtrl,
+            after: baseCtrl.replace('this.#render();', 'this.#render(); this._internal();').replace('_internal() { return 1; }', '_internal(v) { return v; }'),
+        }),
+        [],
+    );
+
+    // Changing public action method parameters or adding/renaming an action -> ['controller actions']
+    assert.deepEqual(
+        publicSurfaceReasons({
+            path: 'alert/assets/controllers/uxor_alert_controller.js',
+            status: 'M',
+            before: baseCtrl,
+            after: baseCtrl.replace('toggle()', 'toggle(event)'),
+        }),
+        ['controller actions'],
+    );
+    assert.deepEqual(
+        publicSurfaceReasons({
+            path: 'alert/assets/controllers/uxor_alert_controller.js',
+            status: 'M',
+            before: baseCtrl,
+            after: baseCtrl.replace('toggle() { this.#render(); }', 'toggle() { this.#render(); }\n    dismiss() {}'),
+        }),
+        ['controller actions'],
+    );
+});
+
+test('Twig surface catches data-action, hostile form-action rewrites, and CSRF guard changes while allowing pure form class tweaks', () => {
+    const baseFormTwig = [
+        '{%- props',
+        '    ## string|null Action URL.',
+        '    action = null,',
+        '    ## string|null CSRF token.',
+        '    token = null,',
+        "    ## string Token field name.",
+        "    tokenName = '_csrf_token'",
+        '-%}',
+        '{%- set attributes = attributes|uxor_safe_attributes -%}',
+        "{%- set _action = action is not null ? action|uxor_safe_url('same_origin', null) : null -%}",
+        "{%- set _token = token is not null ? token ~ '' : '' -%}",
+        '{%- if _action is not null and _token is not empty %}',
+        '    <form action="{{ _action }}" method="post" class="flex gap-2" data-turbo="false">',
+        '        <input type="hidden" name="{{ tokenName }}" value="{{ _token }}">',
+        '        <button type="submit" data-action="click->uxor-confirm#submit">Delete</button>',
+        '    </form>',
+        '{%- endif %}',
+    ].join('\n');
+
+    // Pure class styling edit on <form> and <button> still passes as internal-only
+    assert.deepEqual(
+        publicSurfaceReasons({
+            path: 'danger-zone/templates/components/DangerZone.html.twig',
+            status: 'M',
+            before: baseFormTwig,
+            after: baseFormTwig.replace('class="flex gap-2"', 'class="flex gap-4"').replace('>Delete<', '>Confirm delete<'),
+        }),
+        [],
+    );
+
+    // Hostile form-action rewrite leaving `uxor_safe_url` untouched on an unused variable
+    const bypassViaDirectAction = baseFormTwig.replace('action="{{ _action }}"', 'action="{{ action }}"');
+    assert.ok(
+        publicSurfaceReasons({
+            path: 'danger-zone/templates/components/DangerZone.html.twig',
+            status: 'M',
+            before: baseFormTwig,
+            after: bypassViaDirectAction,
+        }).includes('form contract'),
+    );
+
+    // Hostile rewrite leaving unused `uxor_safe_url` in another variable + overriding `_action`
+    const bypassViaUnusedVar = baseFormTwig.replace(
+        "{%- set _action = action is not null ? action|uxor_safe_url('same_origin', null) : null -%}",
+        "{%- set _unused = action is not null ? action|uxor_safe_url('same_origin', null) : null -%}\n{%- set _action = action -%}",
+    );
+    const unusedVarReasons = publicSurfaceReasons({
+        path: 'danger-zone/templates/components/DangerZone.html.twig',
+        status: 'M',
+        before: baseFormTwig,
+        after: bypassViaUnusedVar,
+    });
+    assert.ok(unusedVarReasons.includes('uxor_safe_* contract'), unusedVarReasons.join(', '));
+    assert.ok(unusedVarReasons.includes('form contract'), unusedVarReasons.join(', '));
+
+    // Hostile override adding a second `{% set _action = action %}` after the sanitized one
+    const bypassViaSecondSet = baseFormTwig.replace(
+        "{%- set _token = token is not null ? token ~ '' : '' -%}",
+        "{%- set _action = action -%}\n{%- set _token = token is not null ? token ~ '' : '' -%}",
+    );
+    assert.ok(
+        publicSurfaceReasons({
+            path: 'danger-zone/templates/components/DangerZone.html.twig',
+            status: 'M',
+            before: baseFormTwig,
+            after: bypassViaSecondSet,
+        }).includes('form contract'),
+    );
+
+    // Weakening the CSRF guard around the POST form
+    const droppedCsrfGuard = baseFormTwig.replace(
+        '{%- if _action is not null and _token is not empty %}',
+        '{%- if _action is not null %}',
+    );
+    assert.ok(
+        publicSurfaceReasons({
+            path: 'danger-zone/templates/components/DangerZone.html.twig',
+            status: 'M',
+            before: baseFormTwig,
+            after: droppedCsrfGuard,
+        }).includes('CSRF guard'),
+    );
+
+    // Removing the hidden CSRF token input or changing csrf_token() call
+    const droppedHiddenInput = baseFormTwig.replace('        <input type="hidden" name="{{ tokenName }}" value="{{ _token }}">\n', '');
+    assert.ok(
+        publicSurfaceReasons({
+            path: 'danger-zone/templates/components/DangerZone.html.twig',
+            status: 'M',
+            before: baseFormTwig,
+            after: droppedHiddenInput,
+        }).includes('CSRF guard'),
+    );
+
+    const csrfCallBefore = '<form action="/logout" method="post"><input type="hidden" name="_csrf_token" value="{{ csrf_token(\'logout\') }}"></form>';
+    const csrfCallAfter = '<form action="/logout" method="post"><input type="hidden" name="_csrf_token" value="{{ csrf_token(\'other\') }}"></form>';
+    assert.ok(
+        publicSurfaceReasons({
+            path: 'user-menu/templates/components/UserMenu.html.twig',
+            status: 'M',
+            before: csrfCallBefore,
+            after: csrfCallAfter,
+        }).includes('CSRF guard'),
+    );
+
+    // Changing data-action (HTML attribute and Twig hash)
+    assert.deepEqual(
+        publicSurfaceReasons({
+            path: 'danger-zone/templates/components/DangerZone.html.twig',
+            status: 'M',
+            before: baseFormTwig,
+            after: baseFormTwig.replace('data-action="click->uxor-confirm#submit"', 'data-action="click->uxor-confirm#open"'),
+        }),
+        ['data-action'],
+    );
+    assert.deepEqual(
+        publicSurfaceReasons({
+            path: 'alert/templates/components/Alert.html.twig',
+            status: 'M',
+            before: "<div {{ attributes.defaults({ 'data-action': 'click->uxor-alert#close' }) }}></div>",
+            after: "<div {{ attributes.defaults({ 'data-action': 'click->uxor-alert#dismiss' }) }}></div>",
+        }),
+        ['data-action'],
+    );
+});
+
+test('publicSurfaceReasons fails closed on unclassified recipe files and parser/extractor failures', (t) => {
+    // Unclassified recipe files (e.g. config YAML, scripts outside known paths) fail closed
+    assert.deepEqual(
+        publicSurfaceReasons({
+            path: 'oauth/config/uxor_oauth.example.yaml',
+            status: 'M',
+            before: 'security: true\n',
+            after: 'security: false\n',
+        }),
+        ['unclassified recipe file'],
+    );
+    assert.deepEqual(
+        publicSurfaceReasons({
+            path: 'alert/assets/custom.js',
+            status: 'M',
+            before: 'const a = 1;\n',
+            after: 'const a = 2;\n',
+        }),
+        ['unclassified recipe file'],
+    );
+
+    // Malformed Twig fails closed
+    assert.deepEqual(
+        publicSurfaceReasons({
+            path: 'alert/templates/components/Alert.html.twig',
+            status: 'M',
+            before: '<div>ok</div>',
+            after: '{% if broken %}<div>no endif</div>',
+        }),
+        ['unparseable Twig template'],
+    );
+
+    // Malformed JS controller and JS module fail closed
+    assert.deepEqual(
+        publicSurfaceReasons({
+            path: 'alert/assets/controllers/uxor_alert_controller.js',
+            status: 'M',
+            before: 'export default class {}',
+            after: 'export default class { open() { ',
+        }),
+        ['unparseable JS controller'],
+    );
+    assert.deepEqual(
+        publicSurfaceReasons({
+            path: 'dialog/assets/lib/uxor-dialog.js',
+            status: 'M',
+            before: 'export function ok() {}',
+            after: 'export function broken( {',
+        }),
+        ['unparseable JS module'],
+    );
+
+    // Malformed PHP (php-surface.php non-zero exit) fails closed
+    assert.deepEqual(
+        publicSurfaceReasons({
+            path: 'sample/src/UXor/Sample/Broken.php',
+            status: 'M',
+            before: '<?php class Broken {}',
+            after: '<?php class Broken { public function (',
+        }),
+        ['PHP surface extraction failed'],
+    );
+
+    // Invalid JSON output from PHP_BINARY fails closed
+    const dir = mkdtempSync(join(tmpdir(), 'uxor-bad-php-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const fakePhp = join(dir, 'fake-php.sh');
+    writeFileSync(fakePhp, '#!/usr/bin/env bash\necho "not-json"\n', { mode: 0o755 });
+    const prevPhp = process.env.PHP_BINARY;
+    process.env.PHP_BINARY = fakePhp;
+    try {
+        assert.deepEqual(
+            publicSurfaceReasons({
+                path: 'sample/src/UXor/Sample/Ok.php',
+                status: 'M',
+                before: '<?php class Ok {}',
+                after: '<?php class Ok {}',
+            }),
+            ['PHP surface extraction failed'],
+        );
+    } finally {
+        if (prevPhp === undefined) delete process.env.PHP_BINARY;
+        else process.env.PHP_BINARY = prevPhp;
+    }
 });
 
 test('CSS tweaks pass without a waiver while manifest edits and file adds/deletes/renames require pairing', () => {

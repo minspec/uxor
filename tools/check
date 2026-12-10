@@ -21,11 +21,7 @@ else
     REPO_ROOT=$(cd -- "$SCRIPT_DIR/.." && pwd -P)
 fi
 
-if [ -f "$REPO_ROOT/tools/ci-changes.sh" ]; then
-    CI_CHANGES_SCRIPT="$REPO_ROOT/tools/ci-changes.sh"
-else
-    CI_CHANGES_SCRIPT="$SCRIPT_DIR/ci-changes.sh"
-fi
+CI_CHANGES_SCRIPT="$SCRIPT_DIR/ci-changes.sh"
 
 TMP_DIR=''
 cleanup() {
@@ -168,9 +164,26 @@ collect_changed_files() {
     fi
 }
 
+verify_ci_changes_script() {
+    if [ -L "$CI_CHANGES_SCRIPT" ] || [ ! -f "$CI_CHANGES_SCRIPT" ]; then
+        printf 'tools/check: Refusing to run %s (must be a regular non-symlink file).\n' "$CI_CHANGES_SCRIPT" >&2
+        exit 1
+    fi
+    local resolved_script
+    if ! resolved_script=$(realpath -- "$CI_CHANGES_SCRIPT" 2>/dev/null); then
+        printf 'tools/check: Could not resolve path for %s.\n' "$CI_CHANGES_SCRIPT" >&2
+        exit 1
+    fi
+    if [ "$resolved_script" != "$SCRIPT_DIR/ci-changes.sh" ]; then
+        printf 'tools/check: Refusing to run %s outside %s.\n' "$CI_CHANGES_SCRIPT" "$SCRIPT_DIR" >&2
+        exit 1
+    fi
+}
+
 declare -A selected_map=()
 selected_lanes=()
 classify_changed_files() {
+    verify_ci_changes_script
     local output line lane value
     if [ "${#changed_files[@]}" -gt 0 ]; then
         output=$(printf '%s\n' "${changed_files[@]}" | (cd -- "$REPO_ROOT" && bash "$CI_CHANGES_SCRIPT"))
@@ -237,7 +250,7 @@ print_changed_report() {
 
     local base_flag=''
     if [ "$base_set" = true ] && [ -n "$base" ]; then
-        base_flag=" --base ${base}"
+        base_flag=" --base ${resolved_base}"
     fi
 
     printf '\n[tools] Tool tests (always runs in CI)\n'
@@ -397,30 +410,118 @@ run_check() {
     result_logs+=("$log_file")
 }
 
+record_check_failure() {
+    local id=$1 elapsed_ms=$2 exit_code=$3 log_file=$4
+    failed_count=$(( failed_count + 1 ))
+    result_ids+=("$id")
+    result_statuses+=('fail')
+    result_times+=("$elapsed_ms")
+    result_codes+=("$exit_code")
+    result_logs+=("$log_file")
+}
+
 run_tool_tests() {
-    local files=() f prev_nullglob=false
-    if shopt -q nullglob; then
-        prev_nullglob=true
-    fi
-    shopt -s nullglob
-    for f in "$REPO_ROOT"/tools/tests/*.test.mjs "$REPO_ROOT"/tools/monthly/*.test.mjs; do
-        files+=("${f#"$REPO_ROOT"/}")
+    local log_file="$TMP_DIR/tool-tests.log"
+    local start_ms end_ms elapsed_ms
+    start_ms=$(now_ms)
+    : >"$log_file"
+
+    local problems=()
+    local tracked=()
+    local -A tracked_map=()
+    local dir sub f full resolved git_rc
+    local repo_prefix="${REPO_ROOT%/}/"
+
+    for dir in tools tools/tests tools/monthly; do
+        if [ -L "$REPO_ROOT/$dir" ]; then
+            problems+=("symlinked directory is not allowed: $dir")
+        fi
     done
-    if [ "$prev_nullglob" = false ]; then
-        shopt -u nullglob
+
+    local tmp_tracked="$TMP_DIR/tracked-tests.z"
+    git_rc=0
+    git -C "$REPO_ROOT" ls-files -z -- 'tools/tests/*.test.mjs' 'tools/monthly/*.test.mjs' >"$tmp_tracked" 2>>"$log_file" || git_rc=$?
+    if [ "$git_rc" -ne 0 ]; then
+        problems+=("git ls-files failed while discovering tool tests (exit $git_rc)")
+    else
+        while IFS= read -r -d '' f; do
+            [ -n "$f" ] || continue
+            tracked+=("$f")
+            tracked_map[$f]=1
+        done < "$tmp_tracked"
     fi
 
-    if [ "${#files[@]}" -eq 0 ]; then
-        run_check tool-tests tools false node --test
+    local tmp_untracked="$TMP_DIR/untracked-tests.z"
+    git_rc=0
+    git -C "$REPO_ROOT" ls-files -z --others -- 'tools/tests/*.test.mjs' 'tools/monthly/*.test.mjs' >"$tmp_untracked" 2>>"$log_file" || git_rc=$?
+    if [ "$git_rc" -ne 0 ]; then
+        problems+=("git ls-files --others failed while scanning for untracked tool tests (exit $git_rc)")
+    else
+        while IFS= read -r -d '' f; do
+            [ -n "$f" ] || continue
+            problems+=("untracked tool test file is not allowed: $f")
+        done < "$tmp_untracked"
+    fi
+
+    for sub in tools/tests tools/monthly; do
+        if [ -d "$REPO_ROOT/$sub" ] && [ ! -L "$REPO_ROOT/$sub" ]; then
+            while IFS= read -r -d '' full; do
+                f=${full#"$repo_prefix"}
+                if [ -L "$full" ]; then
+                    problems+=("symlinked tool test file is not allowed: $f")
+                elif [ -z "${tracked_map[$f]:-}" ]; then
+                    problems+=("untracked tool test file is not allowed: $f")
+                fi
+            done < <(find "$REPO_ROOT/$sub" -name '*.test.mjs' -print0)
+        fi
+    done
+
+    for f in "${tracked[@]}"; do
+        full="$REPO_ROOT/$f"
+        if [ -L "$full" ]; then
+            problems+=("symlinked tool test file is not allowed: $f")
+            continue
+        fi
+        if [ ! -f "$full" ]; then
+            problems+=("tracked tool test is not a regular file: $f")
+            continue
+        fi
+        if ! resolved=$(realpath -- "$full" 2>/dev/null); then
+            problems+=("could not resolve realpath for tool test: $f")
+            continue
+        fi
+        case "$resolved" in
+            "${repo_prefix}"*) ;;
+            *)
+                problems+=("tool test escapes repository root: $f -> $resolved")
+                ;;
+        esac
+    done
+
+    if [ "${#problems[@]}" -gt 0 ]; then
+        printf 'tools/check: refusing to run tool tests (fail-closed):\n' >>"$log_file"
+        printf '  - %s\n' "${problems[@]}" | LC_ALL=C sort -u >>"$log_file"
+        end_ms=$(now_ms)
+        elapsed_ms=$(( end_ms - start_ms ))
+        if [ "$elapsed_ms" -lt 0 ]; then
+            elapsed_ms=0
+        fi
+        record_check_failure tool-tests "$elapsed_ms" 1 "$log_file"
         return 0
     fi
 
-    local sorted=()
-    while IFS= read -r f; do
-        [ -n "$f" ] && sorted+=("$f")
-    done < <(printf '%s\n' "${files[@]}" | LC_ALL=C sort)
+    if [ "${#tracked[@]}" -eq 0 ]; then
+        printf 'tools/check: no tracked tool test files found under tools/tests or tools/monthly.\n' >>"$log_file"
+        end_ms=$(now_ms)
+        elapsed_ms=$(( end_ms - start_ms ))
+        if [ "$elapsed_ms" -lt 0 ]; then
+            elapsed_ms=0
+        fi
+        record_check_failure tool-tests "$elapsed_ms" 1 "$log_file"
+        return 0
+    fi
 
-    run_check tool-tests tools false node --test "${sorted[@]}"
+    run_check tool-tests tools false node --test "${tracked[@]}"
 }
 
 run_selected_checks() {

@@ -4,7 +4,7 @@
 // Run: node --test tools/tests/check.test.mjs
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -150,13 +150,16 @@ test('tools/check --changed maps every CI lane to concrete local commands and di
     const { dir, git, write } = createStubRepo();
     t.after(() => rmSync(dir, { recursive: true, force: true }));
 
+    const headSha = git('rev-parse', 'HEAD').trim();
+    const originDevSha = git('rev-parse', 'origin/dev').trim();
+
     // Empty diff: only unconditional Tool tests lane
     const empty = runCheck(['--changed', '--base', 'HEAD', '--committed'], { root: dir });
     assert.equal(empty.status, 0, empty.stderr);
     assert.match(empty.stdout, /Changed files \([0-9a-f]{7}\.\.HEAD\): 0/);
     assert.match(empty.stdout, /Selected CI lanes: \(none; Tool tests always runs\)/);
     assert.match(empty.stdout, /\[tools\] Tool tests/);
-    assert.match(empty.stdout, /tools\/check --base HEAD/);
+    assert.ok(empty.stdout.includes(`tools/check --base ${headSha}`), empty.stdout);
     assert.doesNotMatch(empty.stdout, /npm run check/);
 
     // Committed change + unstaged edit + untracked file
@@ -177,9 +180,9 @@ test('tools/check --changed maps every CI lane to concrete local commands and di
     // Every CI lane is represented and mapped to concrete local commands (never npm run check)
     for (const expected of [
         /\[tools\] Tool tests/,
-        /tools\/check --base origin\/dev/,
+        new RegExp(`tools/check --base ${originDevSha}`),
         /\[contrast\] Contrast/,
-        /tools\/check --fast --base origin\/dev/,
+        new RegExp(`tools/check --fast --base ${originDevSha}`),
         /\[workflows\] Workflows/,
         /actionlint/,
         /bash tools\/tests\/release-plan\.sh/,
@@ -321,4 +324,103 @@ test('tools/check fails closed on missing tailwindcss/theme.css by default, skip
     assert.match(realFail.stdout, /--- FAIL: contrast \(exit 1\) ---/);
     assert.match(realFail.stdout, /contrast ratio 2\.10 < 4\.50/);
     assert.match(realFail.stdout, /Summary: 16 passed, 1 failed, 1 skipped/);
+});
+
+test('tools/check --changed never executes a candidate UXOR_CHECK_ROOT tools/ci-changes.sh', (t) => {
+    const { dir, git, write } = createStubRepo();
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+
+    write('tools/ci-changes.sh', [
+        '#!/usr/bin/env bash',
+        'echo HOSTILE > pwned-ci-changes.log',
+        'echo contrast=false',
+        '',
+    ].join('\n'));
+    write('alert/templates/components/Alert.html.twig', '<div>changed</div>\n');
+    git('add', '-A');
+    git('commit', '-qm', 'test: hostile candidate ci-changes');
+
+    const res = runCheck(['--changed', '--base', 'origin/dev'], { root: dir });
+    assert.equal(res.status, 0, res.stdout + res.stderr);
+    assert.equal(existsSync(join(dir, 'pwned-ci-changes.log')), false, 'candidate tools/ci-changes.sh must never execute');
+    assert.match(res.stdout, /\[contrast\] Contrast/);
+    assert.match(res.stdout, /\[php\] Kit PHP/);
+});
+
+test('tools/check --changed emits the resolved 40-char commit SHA instead of raw --base ref metacharacters', (t) => {
+    const { dir, git, write } = createStubRepo();
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+
+    const devSha = git('rev-parse', 'dev').trim();
+    assert.match(devSha, /^[0-9a-f]{40}$/);
+
+    const hostileRefs = ['v;echo_pwned', 'v$(id)'];
+    for (const ref of hostileRefs) {
+        git('tag', ref, 'dev');
+    }
+    write('docs/NOTES.md', '# Changed notes\n');
+
+    for (const ref of hostileRefs) {
+        const res = runCheck(['--changed', '--base', ref], { root: dir });
+        assert.equal(res.status, 0, res.stdout + res.stderr);
+        assert.ok(res.stdout.includes(`tools/check --base ${devSha}`), res.stdout);
+        assert.ok(res.stdout.includes(`tools/check --fast --base ${devSha}`), res.stdout);
+        assert.equal(res.stdout.includes(ref), false, `raw metacharacter ref "${ref}" must not appear in output`);
+        assert.equal(res.stdout.includes(';echo_pwned'), false);
+        assert.equal(res.stdout.includes('$(id)'), false);
+    }
+});
+
+test('tools/check fails closed without running any tool tests when untracked or outside-symlinked .test.mjs files exist', (t) => {
+    const { dir, git, write } = createStubRepo();
+    const outsideDir = mkdtempSync(join(tmpdir(), 'uxor-outside-'));
+    t.after(() => {
+        rmSync(dir, { recursive: true, force: true });
+        rmSync(outsideDir, { recursive: true, force: true });
+    });
+
+    // 1. Untracked .test.mjs fails closed and executes zero tests
+    write('tools/tests/untracked.test.mjs', [
+        "import { writeFileSync } from 'node:fs';",
+        "import { test } from 'node:test';",
+        "writeFileSync('pwned-untracked.log', 'executed');",
+        "test('evil', () => {});",
+        '',
+    ].join('\n'));
+    const untrackedRes = runCheck([], { root: dir });
+    assert.equal(untrackedRes.status, 1, untrackedRes.stdout + untrackedRes.stderr);
+    assert.match(untrackedRes.stdout, /--- FAIL: tool-tests \(exit 1\) ---/);
+    assert.match(untrackedRes.stdout, /untracked tool test file is not allowed: tools\/tests\/untracked\.test\.mjs/);
+    assert.equal(existsSync(join(dir, 'pwned-untracked.log')), false, 'untracked test must not execute');
+    const untrackedLog = readFileSync(join(dir, 'invocations.log'), 'utf8');
+    assert.doesNotMatch(untrackedLog, /tool-test:/, 'zero tool tests may execute when failing closed');
+
+    rmSync(join(dir, 'tools/tests/untracked.test.mjs'));
+
+    // 2. Outside-pointing symlink .test.mjs (both untracked and tracked) fails closed and executes zero tests
+    const outsideTest = join(outsideDir, 'escape.test.mjs');
+    writeFileSync(outsideTest, [
+        "import { writeFileSync } from 'node:fs';",
+        "import { test } from 'node:test';",
+        `writeFileSync(${JSON.stringify(join(dir, 'pwned-symlink.log'))}, 'executed');`,
+        "test('evil symlink', () => {});",
+        '',
+    ].join('\n'));
+    symlinkSync(outsideTest, join(dir, 'tools/tests/escape.test.mjs'));
+
+    writeFileSync(join(dir, 'invocations.log'), '');
+    const untrackedSymlinkRes = runCheck([], { root: dir });
+    assert.equal(untrackedSymlinkRes.status, 1, untrackedSymlinkRes.stdout + untrackedSymlinkRes.stderr);
+    assert.match(untrackedSymlinkRes.stdout, /symlinked tool test file is not allowed: tools\/tests\/escape\.test\.mjs/);
+    assert.equal(existsSync(join(dir, 'pwned-symlink.log')), false, 'untracked symlinked test must not execute');
+    assert.doesNotMatch(readFileSync(join(dir, 'invocations.log'), 'utf8'), /tool-test:/);
+
+    git('add', 'tools/tests/escape.test.mjs');
+    git('commit', '-qm', 'test: tracked outside symlink');
+    writeFileSync(join(dir, 'invocations.log'), '');
+    const trackedSymlinkRes = runCheck([], { root: dir });
+    assert.equal(trackedSymlinkRes.status, 1, trackedSymlinkRes.stdout + trackedSymlinkRes.stderr);
+    assert.match(trackedSymlinkRes.stdout, /symlinked tool test file is not allowed: tools\/tests\/escape\.test\.mjs/);
+    assert.equal(existsSync(join(dir, 'pwned-symlink.log')), false, 'tracked symlinked test must not execute');
+    assert.doesNotMatch(readFileSync(join(dir, 'invocations.log'), 'utf8'), /tool-test:/);
 });

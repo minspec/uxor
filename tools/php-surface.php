@@ -96,11 +96,38 @@ function extractPhpSurface(string $source): array
     $publicSignatures = [];
     $twigRegistrations = extractTwigRegistrations($tokens);
 
-    $count = count($tokens);
+    parseNamespaceScope($tokens, 0, count($tokens), '', $declarations, $attributes, $publicSignatures);
+
+    return [
+        'declarations' => uniqueSorted($declarations),
+        'attributes' => uniqueSorted($attributes),
+        'publicSignatures' => uniqueSorted($publicSignatures),
+        'twigRegistrations' => uniqueSorted($twigRegistrations),
+    ];
+}
+
+/**
+ * Parse top-level or braced-namespace declarations within `[$start, $end)` under `$namespace`.
+ *
+ * @param list<\PhpToken> $tokens
+ * @param list<string>    $declarations
+ * @param list<string>    $attributes
+ * @param list<string>    $publicSignatures
+ */
+function parseNamespaceScope(
+    array $tokens,
+    int $start,
+    int $end,
+    string $namespace,
+    array &$declarations,
+    array &$attributes,
+    array &$publicSignatures,
+): void {
+    $currentNamespace = $namespace;
     $pendingAttrs = [];
     $pendingModifiers = [];
 
-    for ($i = 0; $i < $count; ++$i) {
+    for ($i = $start; $i < $end; ++$i) {
         $token = $tokens[$i];
 
         if (T_ATTRIBUTE === $token->id) {
@@ -117,42 +144,69 @@ function extractPhpSurface(string $source): array
             continue;
         }
 
+        if (T_CLASS === $token->id && $i > $start && T_NEW === $tokens[$i - 1]->id) {
+            // Top-level anonymous class (`new class { ... }`): skip its body so inner methods are ignored.
+            $brace = findTopLevelToken($tokens, $i + 1, $end, ['{', ';']);
+            if (null === $brace) {
+                break;
+            }
+            $pendingAttrs = [];
+            $pendingModifiers = [];
+            $i = isPunct($tokens[$brace], '{') ? skipBalanced($tokens, $brace, '{', '}') : $brace;
+            continue;
+        }
+
         if (
             in_array($token->id, [T_CLASS, T_INTERFACE, T_TRAIT, T_ENUM], true)
-            && ($i === 0 || T_DOUBLE_COLON !== $tokens[$i - 1]->id)
-            && ($i + 1 < $count && T_STRING === $tokens[$i + 1]->id)
+            && ($i === $start || T_DOUBLE_COLON !== $tokens[$i - 1]->id)
+            && ($i + 1 < $end && T_STRING === $tokens[$i + 1]->id)
         ) {
-            $typeName = $tokens[$i + 1]->text;
-            $brace = findTopLevelToken($tokens, $i, $count, ['{']);
+            $qualifiedName = qualifyName($currentNamespace, $tokens[$i + 1]->text);
+            $brace = findTopLevelToken($tokens, $i, $end, ['{']);
             if (null === $brace) {
                 break;
             }
 
-            $headerTokens = array_merge($pendingModifiers, array_slice($tokens, $i, $brace - $i));
+            $nameToken = '' !== $currentNamespace
+                ? new \PhpToken(T_NAME_QUALIFIED, $qualifiedName)
+                : $tokens[$i + 1];
+            $headerTokens = array_merge(
+                $pendingModifiers,
+                [$token, $nameToken],
+                array_slice($tokens, $i + 2, $brace - ($i + 2)),
+            );
             $declarations[] = formatTokens($headerTokens);
-            recordAttributes($pendingAttrs, $typeName, $attributes);
+            recordAttributes($pendingAttrs, $qualifiedName, $attributes);
             $pendingAttrs = [];
             $pendingModifiers = [];
 
             $bodyEnd = skipBalanced($tokens, $brace, '{', '}');
-            parseTypeBody($tokens, $brace + 1, $bodyEnd, $typeName, $attributes, $publicSignatures);
+            parseTypeBody($tokens, $brace + 1, $bodyEnd, $qualifiedName, $attributes, $publicSignatures);
             $i = $bodyEnd;
             continue;
         }
 
         if (T_NAMESPACE === $token->id) {
-            $term = findTopLevelToken($tokens, $i + 1, $count, [';', '{']);
+            $term = findTopLevelToken($tokens, $i + 1, $end, [';', '{']);
             if (null === $term) {
                 break;
             }
+            $nsName = extractNamespaceName($tokens, $i + 1, $term);
             $pendingAttrs = [];
             $pendingModifiers = [];
-            $i = $term;
+            if (isPunct($tokens[$term], '{')) {
+                $nsEnd = skipBalanced($tokens, $term, '{', '}');
+                parseNamespaceScope($tokens, $term + 1, $nsEnd, $nsName, $declarations, $attributes, $publicSignatures);
+                $i = $nsEnd;
+            } else {
+                $currentNamespace = $nsName;
+                $i = $term;
+            }
             continue;
         }
 
         if (T_USE === $token->id) {
-            $term = findTopLevelToken($tokens, $i + 1, $count, [';']);
+            $term = findTopLevelToken($tokens, $i + 1, $end, [';']);
             if (null === $term) {
                 break;
             }
@@ -164,26 +218,30 @@ function extractPhpSurface(string $source): array
 
         if (T_FUNCTION === $token->id) {
             $nameIdx = $i + 1;
-            if ($nameIdx < $count && '&' === $tokens[$nameIdx]->text) {
+            if ($nameIdx < $end && isPunct($tokens[$nameIdx], '&')) {
                 ++$nameIdx;
             }
-            if ($nameIdx < $count && T_STRING === $tokens[$nameIdx]->id && $nameIdx + 1 < $count && '(' === $tokens[$nameIdx + 1]->text) {
-                $fnName = $tokens[$nameIdx]->text;
+            if ($nameIdx < $end && T_STRING === $tokens[$nameIdx]->id && $nameIdx + 1 < $end && isPunct($tokens[$nameIdx + 1], '(')) {
+                $qualifiedFnName = qualifyName($currentNamespace, $tokens[$nameIdx]->text);
                 $parenOpen = $nameIdx + 1;
                 $parenClose = skipBalanced($tokens, $parenOpen, '(', ')');
-                $term = findTopLevelToken($tokens, $parenClose + 1, $count, ['{', ';']);
+                $term = findTopLevelToken($tokens, $parenClose + 1, $end, ['{', ';']);
                 if (null === $term) {
                     break;
                 }
 
                 $paramParts = extractParameters($tokens, $parenOpen + 1, $parenClose);
                 foreach ($paramParts['attributes'] as $paramAttr) {
-                    recordAttributes([$paramAttr], sprintf('%s(%s)', $fnName, $paramAttr['var']), $attributes);
+                    recordAttributes([$paramAttr], sprintf('%s(%s)', $qualifiedFnName, $paramAttr['var']), $attributes);
                 }
-                recordAttributes($pendingAttrs, $fnName, $attributes);
+                recordAttributes($pendingAttrs, $qualifiedFnName, $attributes);
 
+                $fnNameToken = '' !== $currentNamespace
+                    ? new \PhpToken(T_NAME_QUALIFIED, $qualifiedFnName)
+                    : $tokens[$nameIdx];
                 $sigTokens = array_merge(
-                    array_slice($tokens, $i, $parenOpen - $i + 1),
+                    array_slice($tokens, $i, $nameIdx - $i),
+                    [$fnNameToken, $tokens[$parenOpen]],
                     $paramParts['cleanTokens'],
                     array_slice($tokens, $parenClose, $term - $parenClose),
                 );
@@ -191,12 +249,12 @@ function extractPhpSurface(string $source): array
 
                 $pendingAttrs = [];
                 $pendingModifiers = [];
-                $i = '{' === $tokens[$term]->text ? skipBalanced($tokens, $term, '{', '}') : $term;
+                $i = isPunct($tokens[$term], '{') ? skipBalanced($tokens, $term, '{', '}') : $term;
                 continue;
             }
             // Anonymous closure at top level: skip its body so inner declarations are ignored.
-            $term = findTopLevelToken($tokens, $i + 1, $count, ['{', ';']);
-            if (null !== $term && '{' === $tokens[$term]->text) {
+            $term = findTopLevelToken($tokens, $i + 1, $end, ['{', ';']);
+            if (null !== $term && isPunct($tokens[$term], '{')) {
                 $pendingAttrs = [];
                 $pendingModifiers = [];
                 $i = skipBalanced($tokens, $term, '{', '}');
@@ -205,29 +263,41 @@ function extractPhpSurface(string $source): array
         }
 
         if (T_CONST === $token->id) {
-            $term = findTopLevelToken($tokens, $i + 1, $count, [';']);
+            $term = findTopLevelToken($tokens, $i + 1, $end, [';']);
             if (null === $term) {
                 break;
             }
-            $publicSignatures[] = formatTokens(array_slice($tokens, $i, $term - $i));
+            $constItems = splitTopLevel($tokens, $i + 1, $term, ',');
+            foreach ($constItems as $item) {
+                if ([] === $item) {
+                    continue;
+                }
+                $qualifiedItem = [];
+                $named = false;
+                foreach ($item as $tok) {
+                    if (!$named && T_STRING === $tok->id) {
+                        $qualifiedConst = qualifyName($currentNamespace, $tok->text);
+                        $qualifiedItem[] = '' !== $currentNamespace
+                            ? new \PhpToken(T_NAME_QUALIFIED, $qualifiedConst)
+                            : $tok;
+                        $named = true;
+                        continue;
+                    }
+                    $qualifiedItem[] = $tok;
+                }
+                $publicSignatures[] = formatTokens(array_merge([$token], $qualifiedItem));
+            }
             $pendingAttrs = [];
             $pendingModifiers = [];
             $i = $term;
             continue;
         }
 
-        if (';' === $token->text || '}' === $token->text) {
+        if (isPunct($token, ';') || isPunct($token, '}')) {
             $pendingAttrs = [];
             $pendingModifiers = [];
         }
     }
-
-    return [
-        'declarations' => uniqueSorted($declarations),
-        'attributes' => uniqueSorted($attributes),
-        'publicSignatures' => uniqueSorted($publicSignatures),
-        'twigRegistrations' => uniqueSorted($twigRegistrations),
-    ];
 }
 
 /**
@@ -271,7 +341,7 @@ function parseTypeBody(array $tokens, int $start, int $end, string $typeName, ar
             if (null === $term) {
                 break;
             }
-            $i = '{' === $tokens[$term]->text ? skipBalanced($tokens, $term, '{', '}') : $term;
+            $i = isPunct($tokens[$term], '{') ? skipBalanced($tokens, $term, '{', '}') : $term;
             $pendingAttrs = [];
             $modifiers = [];
             continue;
@@ -304,7 +374,8 @@ function parseTypeBody(array $tokens, int $start, int $end, string $typeName, ar
             if (isPublicVisibility($modifiers, true)) {
                 $constSlice = array_slice($tokens, $i, $term - $i);
                 $constName = extractConstName($constSlice);
-                $publicSignatures[] = $typeName.'::'.formatTokens(array_merge($modifiers, $constSlice));
+                $normalizedMods = normalizePublicModifiers($modifiers);
+                $publicSignatures[] = $typeName.'::'.formatTokens(array_merge($normalizedMods, $constSlice));
                 recordAttributes($pendingAttrs, $typeName.'::'.$constName, $attributes);
             }
             $pendingAttrs = [];
@@ -315,7 +386,7 @@ function parseTypeBody(array $tokens, int $start, int $end, string $typeName, ar
 
         if (T_FUNCTION === $token->id) {
             $nameIdx = $i + 1;
-            if ($nameIdx < $end && '&' === $tokens[$nameIdx]->text) {
+            if ($nameIdx < $end && isPunct($tokens[$nameIdx], '&')) {
                 ++$nameIdx;
             }
             if ($nameIdx >= $end) {
@@ -346,8 +417,9 @@ function parseTypeBody(array $tokens, int $start, int $end, string $typeName, ar
             }
 
             if ($isPublic) {
+                $normalizedMods = normalizePublicModifiers($modifiers);
                 $sigTokens = array_merge(
-                    $modifiers,
+                    $normalizedMods,
                     array_slice($tokens, $i, $parenOpen - $i + 1),
                     $paramParts['cleanTokens'],
                     array_slice($tokens, $parenClose, $term - $parenClose),
@@ -370,7 +442,7 @@ function parseTypeBody(array $tokens, int $start, int $end, string $typeName, ar
 
             $pendingAttrs = [];
             $modifiers = [];
-            $i = '{' === $tokens[$term]->text ? skipBalanced($tokens, $term, '{', '}') : $term;
+            $i = isPunct($tokens[$term], '{') ? skipBalanced($tokens, $term, '{', '}') : $term;
             continue;
         }
 
@@ -380,11 +452,11 @@ function parseTypeBody(array $tokens, int $start, int $end, string $typeName, ar
             if (null === $term) {
                 break;
             }
-            $propTokens = array_merge($modifiers, array_slice($tokens, $i, $term - $i));
-            $propVar = extractFirstVariable($propTokens);
+            $propSlice = array_slice($tokens, $i, $term - $i);
+            $propVar = extractFirstVariable($propSlice);
             $hookSummary = '';
             $nextIndex = $term;
-            if ('{' === $tokens[$term]->text) {
+            if (isPunct($tokens[$term], '{')) {
                 $hookEnd = skipBalanced($tokens, $term, '{', '}');
                 $hooks = extractPropertyHookNames($tokens, $term + 1, $hookEnd);
                 $hookSummary = [] !== $hooks ? ' { '.implode('; ', $hooks).'; }' : ' {}';
@@ -392,7 +464,8 @@ function parseTypeBody(array $tokens, int $start, int $end, string $typeName, ar
             }
 
             if (isPublicVisibility($modifiers, false) && '' !== $propVar) {
-                $publicSignatures[] = $typeName.'::'.formatTokens($propTokens).$hookSummary;
+                $normalizedMods = normalizePublicModifiers($modifiers);
+                $publicSignatures[] = $typeName.'::'.formatTokens(array_merge($normalizedMods, $propSlice)).$hookSummary;
                 recordAttributes($pendingAttrs, $typeName.'::'.$propVar, $attributes);
             }
 
@@ -402,14 +475,14 @@ function parseTypeBody(array $tokens, int $start, int $end, string $typeName, ar
             continue;
         }
 
-        if ('{' === $token->text) {
+        if (isPunct($token, '{')) {
             $pendingAttrs = [];
             $modifiers = [];
             $i = skipBalanced($tokens, $i, '{', '}');
             continue;
         }
 
-        if (';' === $token->text) {
+        if (isPunct($token, ';')) {
             $pendingAttrs = [];
             $modifiers = [];
         }
@@ -444,7 +517,7 @@ function extractTwigRegistrations(array $tokens): array
     for ($i = 0; $i < $count; ++$i) {
         $token = $tokens[$i];
 
-        if (T_NEW === $token->id && $i + 2 < $count && isNameToken($tokens[$i + 1]) && '(' === $tokens[$i + 2]->text) {
+        if (T_NEW === $token->id && $i + 2 < $count && isNameToken($tokens[$i + 1]) && isPunct($tokens[$i + 2], '(')) {
             $short = strtolower(shortName($tokens[$i + 1]->text));
             if (isset($ctorKinds[$short])) {
                 $parenClose = skipBalanced($tokens, $i + 2, '(', ')');
@@ -492,7 +565,7 @@ function parseAttributeGroup(array $tokens, int $attrOpen): array
         }
         $short = shortName($slice[0]->text);
         $firstStringArg = null;
-        if (count($slice) >= 3 && '(' === $slice[1]->text) {
+        if (count($slice) >= 3 && isPunct($slice[1], '(')) {
             $innerClose = skipBalanced($slice, 1, '(', ')');
             $firstStringArg = extractNameArgument($slice, 2, $innerClose);
         }
@@ -606,10 +679,10 @@ function extractPropertyHookNames(array $tokens, int $start, int $end): array
             if (null === $term) {
                 break;
             }
-            $i = '{' === $tokens[$term]->text ? skipBalanced($tokens, $term, '{', '}') : $term;
+            $i = isPunct($tokens[$term], '{') ? skipBalanced($tokens, $term, '{', '}') : $term;
             continue;
         }
-        if ('{' === $tok->text) {
+        if (isPunct($tok, '{')) {
             $i = skipBalanced($tokens, $i, '{', '}');
         }
     }
@@ -631,7 +704,7 @@ function extractNameArgument(array $tokens, int $start, int $end): ?string
         if ([] === $arg) {
             continue;
         }
-        if (3 === count($arg) && T_STRING === $arg[0]->id && 'name' === $arg[0]->text && ':' === $arg[1]->text && T_CONSTANT_ENCAPSED_STRING === $arg[2]->id) {
+        if (3 === count($arg) && T_STRING === $arg[0]->id && 'name' === $arg[0]->text && isPunct($arg[1], ':') && T_CONSTANT_ENCAPSED_STRING === $arg[2]->id) {
             return unquotePhpString($arg[2]->text);
         }
         if (0 === $idx && 1 === count($arg) && T_CONSTANT_ENCAPSED_STRING === $arg[0]->id) {
@@ -712,6 +785,70 @@ function shortName(string $name): string
     return false === $pos ? $name : substr($name, $pos + 1);
 }
 
+function isPunct(\PhpToken $tok, string $char): bool
+{
+    return $tok->id === ord($char);
+}
+
+function qualifyName(string $namespace, string $name): string
+{
+    return '' === $namespace ? $name : $namespace.'\\'.$name;
+}
+
+/**
+ * Extract the namespace identifier between `namespace` and `;`/`{` (empty string for global `namespace { ... }`).
+ *
+ * @param list<\PhpToken> $tokens
+ */
+function extractNamespaceName(array $tokens, int $start, int $end): string
+{
+    $parts = [];
+    for ($i = $start; $i < $end; ++$i) {
+        if (isNameToken($tokens[$i])) {
+            $parts[] = ltrim($tokens[$i]->text, '\\');
+        }
+    }
+
+    return implode('\\', $parts);
+}
+
+/**
+ * Normalize implicit-public modifiers so `function foo()` / `const X = 1` / `static function foo()`
+ * carry explicit `public` visibility in canonical signatures.
+ *
+ * @param list<\PhpToken> $modifiers
+ *
+ * @return list<\PhpToken>
+ */
+function normalizePublicModifiers(array $modifiers): array
+{
+    foreach ($modifiers as $mod) {
+        if (T_PUBLIC === $mod->id) {
+            return $modifiers;
+        }
+    }
+
+    $result = [];
+    $inserted = false;
+    foreach ($modifiers as $mod) {
+        if (T_VAR === $mod->id) {
+            $result[] = new \PhpToken(T_PUBLIC, 'public');
+            $inserted = true;
+            continue;
+        }
+        if (!$inserted && !in_array($mod->id, [T_FINAL, T_ABSTRACT], true)) {
+            $result[] = new \PhpToken(T_PUBLIC, 'public');
+            $inserted = true;
+        }
+        $result[] = $mod;
+    }
+    if (!$inserted) {
+        $result[] = new \PhpToken(T_PUBLIC, 'public');
+    }
+
+    return $result;
+}
+
 /**
  * @param list<\PhpToken> $tokens
  */
@@ -719,7 +856,7 @@ function extractConstName(array $tokens): string
 {
     $last = '';
     foreach ($tokens as $tok) {
-        if ('=' === $tok->text) {
+        if (isPunct($tok, '=')) {
             break;
         }
         if (T_STRING === $tok->id) {
@@ -736,7 +873,7 @@ function extractConstName(array $tokens): string
 function extractFirstVariable(array $tokens): string
 {
     foreach ($tokens as $tok) {
-        if ('=' === $tok->text) {
+        if (isPunct($tok, '=')) {
             break;
         }
         if (T_VARIABLE === $tok->id) {
@@ -749,6 +886,8 @@ function extractFirstVariable(array $tokens): string
 
 /**
  * Advance from an opening delimiter (`(`, `[`, `#[`, `{`, `{$`) to its matching closing delimiter.
+ * Checks token IDs so `T_ENCAPSED_AND_WHITESPACE` string content like `return "{$this->name}{";`
+ * is never counted as structural punctuation.
  *
  * @param list<\PhpToken> $tokens
  */
@@ -756,15 +895,17 @@ function skipBalanced(array $tokens, int $openIndex, string $openChar, string $c
 {
     $count = count($tokens);
     $depth = 0;
+    $openId = ord($openChar);
+    $closeId = ord($closeChar);
 
     for ($i = $openIndex; $i < $count; ++$i) {
         $tok = $tokens[$i];
-        $isOpen = $tok->text === $openChar
+        $isOpen = $tok->id === $openId
             || ('[' === $openChar && T_ATTRIBUTE === $tok->id)
             || ('{' === $openChar && (T_CURLY_OPEN === $tok->id || T_DOLLAR_OPEN_CURLY_BRACES === $tok->id));
         if ($isOpen) {
             ++$depth;
-        } elseif ($tok->text === $closeChar) {
+        } elseif ($tok->id === $closeId) {
             --$depth;
             if (0 === $depth) {
                 return $i;
@@ -777,17 +918,17 @@ function skipBalanced(array $tokens, int $openIndex, string $openChar, string $c
 
 function updateDepth(\PhpToken $tok, int &$paren, int &$bracket, int &$brace): void
 {
-    if ('(' === $tok->text) {
+    if (ord('(') === $tok->id) {
         ++$paren;
-    } elseif (')' === $tok->text && $paren > 0) {
+    } elseif (ord(')') === $tok->id && $paren > 0) {
         --$paren;
-    } elseif ('[' === $tok->text || T_ATTRIBUTE === $tok->id) {
+    } elseif (ord('[') === $tok->id || T_ATTRIBUTE === $tok->id) {
         ++$bracket;
-    } elseif (']' === $tok->text && $bracket > 0) {
+    } elseif (ord(']') === $tok->id && $bracket > 0) {
         --$bracket;
-    } elseif ('{' === $tok->text || T_CURLY_OPEN === $tok->id || T_DOLLAR_OPEN_CURLY_BRACES === $tok->id) {
+    } elseif (ord('{') === $tok->id || T_CURLY_OPEN === $tok->id || T_DOLLAR_OPEN_CURLY_BRACES === $tok->id) {
         ++$brace;
-    } elseif ('}' === $tok->text && $brace > 0) {
+    } elseif (ord('}') === $tok->id && $brace > 0) {
         --$brace;
     }
 }
@@ -800,13 +941,14 @@ function updateDepth(\PhpToken $tok, int &$paren, int &$bracket, int &$brace): v
  */
 function findTopLevelToken(array $tokens, int $start, int $end, array $stopTexts): ?int
 {
+    $stopIds = array_map(ord(...), $stopTexts);
     $paren = 0;
     $bracket = 0;
     $brace = 0;
 
     for ($i = $start; $i < $end; ++$i) {
         $tok = $tokens[$i];
-        if (0 === $paren && 0 === $bracket && 0 === $brace && in_array($tok->text, $stopTexts, true)) {
+        if (0 === $paren && 0 === $bracket && 0 === $brace && in_array($tok->id, $stopIds, true)) {
             return $i;
         }
         updateDepth($tok, $paren, $bracket, $brace);
@@ -824,6 +966,7 @@ function findTopLevelToken(array $tokens, int $start, int $end, array $stopTexts
  */
 function splitTopLevel(array $tokens, int $start, int $end, string $delimiter): array
 {
+    $delimId = ord($delimiter);
     $parts = [];
     $current = [];
     $paren = 0;
@@ -832,7 +975,7 @@ function splitTopLevel(array $tokens, int $start, int $end, string $delimiter): 
 
     for ($i = $start; $i < $end; ++$i) {
         $tok = $tokens[$i];
-        if (0 === $paren && 0 === $bracket && 0 === $brace && $tok->text === $delimiter) {
+        if (0 === $paren && 0 === $bracket && 0 === $brace && $tok->id === $delimId) {
             $parts[] = $current;
             $current = [];
             continue;
@@ -859,7 +1002,7 @@ function formatTokens(array $tokens): string
     $filtered = [];
     $count = count($tokens);
     for ($i = 0; $i < $count; ++$i) {
-        if (',' === $tokens[$i]->text && $i + 1 < $count && in_array($tokens[$i + 1]->text, [')', ']'], true)) {
+        if (isPunct($tokens[$i], ',') && $i + 1 < $count && (isPunct($tokens[$i + 1], ')') || isPunct($tokens[$i + 1], ']'))) {
             continue;
         }
         $filtered[] = $tokens[$i];

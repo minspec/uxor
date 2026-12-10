@@ -10,17 +10,21 @@
 // Public surface changes are:
 // - manifest.json added, modified, or deleted;
 // - any non-test file under the recipe added, deleted, or renamed;
-// - in Twig templates (templates/**/*.twig): changes to {% props %}, {% block %} names, data-controller attributes,
-//   data-uxor-*-value / data-uxor-*-target / data-uxor-*-outlet attributes, or uxor_safe_url / uxor_safe_attributes;
-// - in Stimulus controllers (assets/controllers/*.js): changes to static values, targets, outlets, classes, or
-//   dispatched custom event names (this.dispatch / new CustomEvent);
-// - in shared JS modules (assets/lib/*.js): changes to exported declarations;
-// - in PHP (src/**/*.php): changes to class/interface/trait/enum declarations, public signatures (methods, properties,
-//   constants), PHP attributes (#[AsTwigComponent], #[AsLiveComponent], #[LiveProp], #[LiveAction], #[Route], ...), or
-//   Twig filter/function/test registrations (extracted via PHP's real tokenizer in tools/php-surface.php).
+// - in Twig templates (templates/**/*.twig): changes to {% props %}, {% block %} names, data-controller or
+//   data-action attributes, data-uxor-*-(value|target|outlet|param|class) attributes, <form> attributes/guards,
+//   CSRF tokens/hidden inputs/guards, or uxor_safe_url / uxor_safe_attributes contracts;
+// - in Stimulus controllers (assets/controllers/*.js): changes to static values, targets, outlets, classes,
+//   dispatched custom event names (this.dispatch / new CustomEvent), or public controller method/member signatures;
+// - in shared JS modules (assets/lib/*.js): changes to exported declarations and exported class public members;
+// - in PHP (src/**/*.php): changes to namespace-qualified class/interface/trait/enum declarations, public signatures
+//   (including implicit-public methods/constants, properties, enum cases, top-level functions/constants), PHP attributes
+//   (#[AsTwigComponent], #[AsLiveComponent], #[LiveProp], #[LiveAction], #[Route], ...), or Twig filter/function/test
+//   registrations (extracted via PHP's real tokenizer in tools/php-surface.php);
+// - any unclassified recipe file (outside the explicitly recognized internal-exempt paths such as assets/styles/*.css)
+//   or any parser/extractor failure fails closed and requires README pairing or a Docs-waiver.
 //
 // Pure internal styling tweaks, private JS helpers, internal Twig rendering bugfixes, PHP method body fixes, and CSS
-// tweaks that leave the public surface intact pass without a waiver.
+// tweaks under assets/styles/*.css that leave the public surface intact pass without a waiver.
 //
 // The reason must not be empty and the recipe must exist. Every accepted waiver is printed, and listed in
 // $GITHUB_STEP_SUMMARY when it is set. The changes are `git diff <base> HEAD`, as the Changes job reads them, so a
@@ -79,34 +83,6 @@ export function recipeCode(path, recipes) {
     return inside === 'README.md' || inside.startsWith('tests/') ? null : top;
 }
 
-/** Read a balanced delimited section starting at `openIndex` (`(...)`, `[...]`, `{...}`), skipping quotes. */
-function readBalancedDelim(source, openIndex, openChar, closeChar) {
-    let depth = 0;
-    let quote = null;
-    for (let i = openIndex; i < source.length; i++) {
-        const ch = source[i];
-        if (quote) {
-            if (ch === '\\') {
-                i++;
-            } else if (ch === quote) {
-                quote = null;
-            }
-            continue;
-        }
-        if (ch === "'" || ch === '"' || ch === '`') {
-            quote = ch;
-        } else if (ch === openChar) {
-            depth++;
-        } else if (ch === closeChar) {
-            depth--;
-            if (depth === 0) {
-                return { text: source.slice(openIndex, i + 1), end: i + 1 };
-            }
-        }
-    }
-    return { text: source.slice(openIndex), end: source.length };
-}
-
 /** Read from `start` until one of `stopChars` at brace/bracket/paren depth 0, respecting quotes. */
 function readUntilTopLevel(source, start, stopChars) {
     const stops = new Set(stopChars);
@@ -141,29 +117,767 @@ function readUntilTopLevel(source, start, stopChars) {
     return { text: source.slice(start), end: source.length };
 }
 
-/** Strip JS line and block comments while preserving string/template literals. */
-function stripJsComments(source) {
-    let out = '';
+/** Read a balanced delimited section starting at `openIndex` (`(...)`, `[...]`, `{...}`), skipping quotes. */
+function readBalancedDelim(source, openIndex, openChar, closeChar) {
+    let depth = 0;
+    let quote = null;
+    for (let i = openIndex; i < source.length; i++) {
+        const ch = source[i];
+        if (quote) {
+            if (ch === '\\') {
+                i++;
+            } else if (ch === quote) {
+                quote = null;
+            }
+            continue;
+        }
+        if (ch === "'" || ch === '"' || ch === '`') {
+            quote = ch;
+        } else if (ch === openChar) {
+            depth++;
+        } else if (ch === closeChar) {
+            depth--;
+            if (depth === 0) {
+                return { text: source.slice(openIndex, i + 1), end: i + 1 };
+            }
+        }
+    }
+    throw new SyntaxError(`Unclosed delimiter '${openChar}'`);
+}
+
+// --- Twig validation and public-surface extraction ---
+
+const TWIG_KEYWORDS = new Set([
+    'and', 'or', 'not', 'is', 'in', 'true', 'false', 'null', 'none', 'empty', 'defined', 'same', 'as',
+    'if', 'else', 'elseif', 'for', 'set', 'with', 'only', 'by', 'matches', 'starts', 'ends',
+    'b-and', 'b-or', 'b-xor', 'divisible', 'even', 'odd', 'iterable', 'constant', 'loop',
+]);
+
+const FORM_SECURITY_ATTRS = new Set([
+    'action', 'method', 'enctype', 'target', 'novalidate', 'accept-charset', 'rel',
+    'data-controller', 'data-action',
+]);
+
+/** Scan a Twig delimiter block (`{% ... %}` or `{{ ... }}`) starting at `start`, returning the index after the closer. */
+function scanTwigDelimiterEnd(source, start, closeSeq, isPropsTag = false) {
+    let i = start + 2;
+    let quote = null;
+    let lineStart = false;
+    let braceDepth = 0;
+    while (i < source.length) {
+        const ch = source[i];
+        if (!quote) {
+            if (isPropsTag && lineStart && ch === '#' && source[i + 1] === '#') {
+                while (i < source.length && source[i] !== '\n') i++;
+                lineStart = true;
+                continue;
+            }
+            if (braceDepth === 0 && source.startsWith(closeSeq, i)) {
+                return i + 2;
+            }
+            if (ch === '{') {
+                braceDepth++;
+                lineStart = false;
+                i++;
+                continue;
+            }
+            if (ch === '}' && braceDepth > 0) {
+                braceDepth--;
+                lineStart = false;
+                i++;
+                continue;
+            }
+            if (ch === "'" || ch === '"') {
+                quote = ch;
+                lineStart = false;
+                i++;
+                continue;
+            }
+            if (ch === '\n') {
+                lineStart = true;
+            } else if (ch !== ' ' && ch !== '\t' && ch !== '\r') {
+                lineStart = false;
+            }
+            i++;
+        } else {
+            if (ch === '\\') {
+                i += 2;
+                continue;
+            }
+            if (quote === '"' && ch === '#' && source[i + 1] === '{') {
+                i += 2;
+                let depth = 1;
+                let innerQuote = null;
+                while (i < source.length && depth > 0) {
+                    const ic = source[i];
+                    if (innerQuote) {
+                        if (ic === '\\') { i += 2; continue; }
+                        if (ic === innerQuote) innerQuote = null;
+                        i++;
+                        continue;
+                    }
+                    if (ic === "'" || ic === '"') innerQuote = ic;
+                    else if (ic === '{') depth++;
+                    else if (ic === '}') depth--;
+                    i++;
+                }
+                if (depth !== 0) {
+                    throw new SyntaxError('Unclosed string interpolation in Twig expression');
+                }
+                continue;
+            }
+            if (ch === quote) {
+                quote = null;
+            }
+            i++;
+        }
+    }
+    throw new SyntaxError(`Unclosed Twig delimiter (expected ${closeSeq})`);
+}
+
+/** Validate quotes and balanced `()`, `[]`, `{}` inside a Twig tag or print expression. */
+function validateTwigExpr(expr, isProps = false) {
+    const text = isProps ? expr.replace(/^[ \t]*##.*$/gm, '') : expr;
+    const stack = [];
+    const closeFor = { '(': ')', '[': ']', '{': '}' };
+    let quote = null;
+
+    for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (quote) {
+            if (ch === '\\') {
+                i++;
+                continue;
+            }
+            if (quote === '"' && ch === '#' && text[i + 1] === '{') {
+                stack.push({ close: '}', resumeQuote: '"' });
+                quote = null;
+                i++;
+                continue;
+            }
+            if (ch === quote) {
+                quote = null;
+            }
+            continue;
+        }
+        if (ch === "'" || ch === '"') {
+            quote = ch;
+        } else if (ch === '(' || ch === '[' || ch === '{') {
+            stack.push({ close: closeFor[ch], resumeQuote: null });
+        } else if (ch === ')' || ch === ']' || ch === '}') {
+            if (stack.length === 0 || stack.at(-1).close !== ch) {
+                throw new SyntaxError(`Unbalanced '${ch}' in Twig expression`);
+            }
+            const frame = stack.pop();
+            if (frame.resumeQuote) {
+                quote = frame.resumeQuote;
+            }
+        }
+    }
+    if (quote !== null) {
+        throw new SyntaxError('Unterminated string literal in Twig expression');
+    }
+    if (stack.length > 0) {
+        throw new SyntaxError(`Unclosed delimiter in Twig expression (expected '${stack.at(-1).close}')`);
+    }
+}
+
+/** Extract Twig variable identifiers referenced in a Twig expression (ignoring string literals and keywords). */
+function extractTwigVars(expr) {
+    const noStrings = expr.replace(/'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"/g, ' ');
+    const vars = new Set();
+    for (const match of noStrings.matchAll(/(?<![.\w])([A-Za-z_]\w*)\b/g)) {
+        const name = match[1];
+        if (!TWIG_KEYWORDS.has(name.toLowerCase())) {
+            vars.add(name);
+        }
+    }
+    return vars;
+}
+
+/** Scan an HTML/Twig-component opening tag body starting right after `<tagName`, returning `{ body, end }`. */
+function scanHtmlTagBody(source, bodyStart) {
+    let i = bodyStart;
+    let quote = null;
+    while (i < source.length) {
+        if (source.startsWith('{#', i)) {
+            const close = source.indexOf('#}', i + 2);
+            if (close === -1) throw new SyntaxError('Unclosed Twig comment inside HTML tag');
+            i = close + 2;
+            continue;
+        }
+        if (source.startsWith('{%', i)) {
+            i = scanTwigDelimiterEnd(source, i, '%}', false);
+            continue;
+        }
+        if (source.startsWith('{{', i)) {
+            i = scanTwigDelimiterEnd(source, i, '}}', false);
+            continue;
+        }
+        const ch = source[i];
+        if (quote) {
+            if (ch === quote) {
+                quote = null;
+            }
+            i++;
+            continue;
+        }
+        if (ch === '"' || ch === "'") {
+            quote = ch;
+            i++;
+            continue;
+        }
+        if (ch === '>') {
+            return { body: source.slice(bodyStart, i), end: i + 1 };
+        }
+        i++;
+    }
+    throw new SyntaxError(quote ? 'Unterminated quoted attribute in HTML tag' : 'Unclosed HTML opening tag');
+}
+
+/** Parse attributes and embedded Twig directives inside an HTML opening tag body. */
+function parseHtmlTagAttributes(body) {
+    const attrs = [];
+    const twigParts = [];
     let i = 0;
+
+    while (i < body.length) {
+        while (i < body.length && /\s/.test(body[i])) i++;
+        if (i >= body.length) break;
+        if (body[i] === '/' && (i + 1 >= body.length || /\s/.test(body[i + 1]))) {
+            i++;
+            continue;
+        }
+        if (body.startsWith('{#', i)) {
+            const close = body.indexOf('#}', i + 2);
+            if (close === -1) throw new SyntaxError('Unclosed Twig comment inside HTML tag');
+            i = close + 2;
+            continue;
+        }
+        if (body.startsWith('{%', i)) {
+            const end = scanTwigDelimiterEnd(body, i, '%}', false);
+            const inner = body.slice(i + 2, end - 2).replace(/^-|-$/g, '').trim();
+            validateTwigExpr(inner, false);
+            twigParts.push(normalizeSpace(inner));
+            i = end;
+            continue;
+        }
+        if (body.startsWith('{{', i)) {
+            const end = scanTwigDelimiterEnd(body, i, '}}', false);
+            const inner = body.slice(i + 2, end - 2).replace(/^-|-$/g, '').trim();
+            validateTwigExpr(inner, false);
+            twigParts.push(`{{ ${normalizeSpace(inner)} }}`);
+            i = end;
+            continue;
+        }
+
+        const nameMatch = /^[:@A-Za-z_][A-Za-z0-9_.:-]*/.exec(body.slice(i));
+        if (!nameMatch) {
+            i++;
+            continue;
+        }
+        const name = nameMatch[0].toLowerCase();
+        i += nameMatch[0].length;
+        while (i < body.length && /\s/.test(body[i])) i++;
+        let value = null;
+        if (body[i] === '=') {
+            i++;
+            while (i < body.length && /\s/.test(body[i])) i++;
+            if (body[i] === '"' || body[i] === "'") {
+                const q = body[i++];
+                const valStart = i;
+                while (i < body.length) {
+                    if (body.startsWith('{{', i)) {
+                        i = scanTwigDelimiterEnd(body, i, '}}', false);
+                        continue;
+                    }
+                    if (body.startsWith('{%', i)) {
+                        i = scanTwigDelimiterEnd(body, i, '%}', false);
+                        continue;
+                    }
+                    if (body[i] === q) break;
+                    i++;
+                }
+                if (i >= body.length) {
+                    throw new SyntaxError('Unterminated quoted attribute value');
+                }
+                value = body.slice(valStart, i);
+                i++;
+            } else {
+                const valStart = i;
+                while (i < body.length && !/[\s>]/.test(body[i])) {
+                    if (body.startsWith('{{', i)) {
+                        i = scanTwigDelimiterEnd(body, i, '}}', false);
+                        continue;
+                    }
+                    if (body.startsWith('{%', i)) {
+                        i = scanTwigDelimiterEnd(body, i, '%}', false);
+                        continue;
+                    }
+                    i++;
+                }
+                value = body.slice(valStart, i);
+            }
+        }
+        attrs.push({ name, value });
+    }
+
+    return { attrs, twigParts };
+}
+
+/** Format the enclosing Twig `if`/`elseif`/`else` guard stack into a canonical string. */
+function formatGuardStack(controlStack) {
+    const parts = [];
+    for (const frame of controlStack) {
+        if (frame.kind !== 'if') continue;
+        if (frame.inElse) {
+            parts.push(`else(${frame.prevConds.join(' || ')})`);
+        } else if (frame.prevConds.length > 0) {
+            parts.push(`elseif(${frame.cond};!${frame.prevConds.join('||')})`);
+        } else {
+            parts.push(`if(${frame.cond})`);
+        }
+    }
+    return parts.join(' && ');
+}
+
+/** Iterate over Twig `{{ ... }}` and `{% ... %}` blocks embedded inside an HTML attribute value. */
+function forEachTwigInAttr(value, { onPrint, onTag }) {
+    let i = 0;
+    while (i < value.length) {
+        if (value.startsWith('{#', i)) {
+            const close = value.indexOf('#}', i + 2);
+            if (close === -1) throw new SyntaxError('Unclosed Twig comment inside attribute');
+            i = close + 2;
+            continue;
+        }
+        if (value.startsWith('{{', i)) {
+            const end = scanTwigDelimiterEnd(value, i, '}}', false);
+            const inner = value.slice(i + 2, end - 2).replace(/^-|-$/g, '').trim();
+            onPrint?.(inner);
+            i = end;
+            continue;
+        }
+        if (value.startsWith('{%', i)) {
+            const end = scanTwigDelimiterEnd(value, i, '%}', false);
+            const inner = value.slice(i + 2, end - 2).replace(/^-|-$/g, '').trim();
+            onTag?.(inner);
+            i = end;
+            continue;
+        }
+        i++;
+    }
+}
+
+/** Extract `uxor_safe_url`/`uxor_safe_attributes`, `csrf_token(...)`, and Stimulus hash keys from a Twig expr. */
+function collectTwigExprContracts(expr, { controllers, actions, uxorAttrs, safeFilters, csrfCalls }) {
+    for (const match of expr.matchAll(/(['"])data-controller\1\s*:\s*/gi)) {
+        const start = match.index + match[0].length;
+        const val = readUntilTopLevel(expr, start, [',', '}']).text;
+        controllers.push(`hash:${normalizeSpace(val)}`);
+    }
+    for (const match of expr.matchAll(/(['"])data-action\1\s*:\s*/gi)) {
+        const start = match.index + match[0].length;
+        const val = readUntilTopLevel(expr, start, [',', '}']).text;
+        actions.push(`hash:${normalizeSpace(val)}`);
+    }
+    for (const match of expr.matchAll(/(['"])(data-uxor-[a-z0-9-]+-(?:value|target|outlet|param|class))\1\s*:\s*/gi)) {
+        const name = match[2].toLowerCase();
+        const start = match.index + match[0].length;
+        const val = readUntilTopLevel(expr, start, [',', '}']).text;
+        uxorAttrs.push(`hash:${name}=${normalizeSpace(val)}`);
+    }
+    for (const match of expr.matchAll(/\|\s*(uxor_safe_(?:url|attributes))\b/g)) {
+        const name = match[1];
+        let cursor = match.index + match[0].length;
+        while (cursor < expr.length && /\s/.test(expr[cursor])) cursor++;
+        if (expr[cursor] === '(') {
+            const args = readBalancedDelim(expr, cursor, '(', ')').text;
+            safeFilters.push(`${name}${normalizeSpace(args)}`);
+        } else {
+            safeFilters.push(name);
+        }
+    }
+    for (const match of expr.matchAll(/\bcsrf_token\s*\(/g)) {
+        const parenStart = match.index + match[0].length - 1;
+        const args = readBalancedDelim(expr, parenStart, '(', ')').text;
+        csrfCalls.push(`csrf_token${normalizeSpace(args)}`);
+    }
+}
+
+/**
+ * Extract the public documented surface of a Twig recipe template:
+ * `{% props ... %}`, `{% block ... %}` names, `data-controller` and `data-action` attributes/entries,
+ * `data-uxor-*-(value|target|outlet|param|class)` attributes/entries, `<form>` attributes and guards,
+ * CSRF token/hidden-input/guard structure, and `uxor_safe_url`/`uxor_safe_attributes` contracts.
+ * Throws a `SyntaxError` on malformed/unclosed Twig or HTML structures so callers fail closed.
+ */
+export function extractTwigSurface(source) {
+    const props = [];
+    const blocks = new Set();
+    const controllers = [];
+    const actions = [];
+    const uxorAttrs = [];
+    const safeFilters = [];
+    const forms = [];
+    const csrf = [];
+    const csrfCalls = [];
+    const setAssignments = [];
+    const formGuardVars = new Set();
+    const csrfGuardVars = new Set();
+    const controlStack = [];
+
+    const addVars = (targetSet, text) => {
+        for (const v of extractTwigVars(text)) {
+            targetSet.add(v);
+        }
+    };
+
+    const handleTwigTag = (inner) => {
+        const normalized = normalizeSpace(inner);
+        const propsMatch = /^props\b([\s\S]*)$/.exec(inner);
+        if (propsMatch) {
+            validateTwigExpr(inner, true);
+            const lines = propsMatch[1]
+                .split('\n')
+                .map((line) => normalizeSpace(line))
+                .filter(Boolean);
+            props.push(lines.join('\n'));
+            return;
+        }
+
+        validateTwigExpr(inner, false);
+
+        const blockMatch = /^block\s+([A-Za-z_]\w*)\b/.exec(inner);
+        if (blockMatch) {
+            blocks.add(blockMatch[1]);
+        }
+
+        if (/^if\b/.test(inner)) {
+            const cond = normalizeSpace(inner.replace(/^if\b/, ''));
+            controlStack.push({ kind: 'if', cond, prevConds: [], inElse: false });
+        } else if (/^elseif\b/.test(inner)) {
+            const top = controlStack.at(-1);
+            if (!top || top.kind !== 'if' || top.inElse) {
+                throw new SyntaxError('Unexpected Twig {% elseif %}');
+            }
+            top.prevConds.push(top.cond);
+            top.cond = normalizeSpace(inner.replace(/^elseif\b/, ''));
+        } else if (/^else\b/.test(inner)) {
+            const top = controlStack.at(-1);
+            if (!top || (top.kind !== 'if' && top.kind !== 'for') || top.inElse) {
+                throw new SyntaxError('Unexpected Twig {% else %}');
+            }
+            if (top.kind === 'if') {
+                top.prevConds.push(top.cond);
+            }
+            top.inElse = true;
+        } else if (/^endif\b/.test(inner)) {
+            const top = controlStack.at(-1);
+            if (!top || top.kind !== 'if') {
+                throw new SyntaxError('Unexpected Twig {% endif %}');
+            }
+            controlStack.pop();
+        } else if (/^for\b/.test(inner)) {
+            controlStack.push({ kind: 'for', inElse: false });
+        } else if (/^endfor\b/.test(inner)) {
+            const top = controlStack.at(-1);
+            if (!top || top.kind !== 'for') {
+                throw new SyntaxError('Unexpected Twig {% endfor %}');
+            }
+            controlStack.pop();
+        }
+
+        const setMatch = /^set\s+([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)\s*=\s*([\s\S]+)$/.exec(inner);
+        if (setMatch) {
+            const lhsList = setMatch[1].split(',').map((name) => name.trim()).filter(Boolean);
+            const rhs = normalizeSpace(setMatch[2]);
+            setAssignments.push({ lhsList, rhs });
+            if (/\buxor_safe_(?:url|attributes)\b/.test(rhs)) {
+                safeFilters.push(`set:${lhsList.join(',')}=${rhs}`);
+            }
+        }
+
+        collectTwigExprContracts(normalized, { controllers, actions, uxorAttrs, safeFilters, csrfCalls });
+    };
+
+    const handleTwigPrint = (inner) => {
+        validateTwigExpr(inner, false);
+        collectTwigExprContracts(inner, { controllers, actions, uxorAttrs, safeFilters, csrfCalls });
+    };
+
+    let i = 0;
+    while (i < source.length) {
+        if (source.startsWith('{#', i)) {
+            const close = source.indexOf('#}', i + 2);
+            if (close === -1) throw new SyntaxError('Unclosed Twig comment');
+            i = close + 2;
+            continue;
+        }
+        if (source.startsWith('{%', i)) {
+            const peek = source.slice(i + 2, i + 16).replace(/^-/, '').trimStart();
+            const isProps = /^props\b/.test(peek);
+            const end = scanTwigDelimiterEnd(source, i, '%}', isProps);
+            const inner = source.slice(i + 2, end - 2).replace(/^-|-$/g, '').trim();
+            handleTwigTag(inner);
+            i = end;
+            continue;
+        }
+        if (source.startsWith('{{', i)) {
+            const end = scanTwigDelimiterEnd(source, i, '}}', false);
+            const inner = source.slice(i + 2, end - 2).replace(/^-|-$/g, '').trim();
+            handleTwigPrint(inner);
+            i = end;
+            continue;
+        }
+        if (source[i] === '<' && /[A-Za-z]/.test(source[i + 1] ?? '')) {
+            const tagNameMatch = /^<([A-Za-z][A-Za-z0-9_:-]*)(?=[\s/>{]|$)/.exec(source.slice(i));
+            if (tagNameMatch) {
+                const tagName = tagNameMatch[1].toLowerCase();
+                const { body, end } = scanHtmlTagBody(source, i + tagNameMatch[0].length);
+                const { attrs, twigParts } = parseHtmlTagAttributes(body);
+
+                // Extract Twig expressions inside attribute values and top-level tag directives.
+                for (const attr of attrs) {
+                    if (attr.value !== null) {
+                        forEachTwigInAttr(attr.value, {
+                            onPrint: (inner) => handleTwigPrint(inner),
+                            onTag: (inner) => {
+                                validateTwigExpr(inner, false);
+                                collectTwigExprContracts(inner, { controllers, actions, uxorAttrs, safeFilters, csrfCalls });
+                            },
+                        });
+                    }
+                    if (attr.name === 'data-controller' && attr.value !== null) {
+                        controllers.push(`attr:${normalizeSpace(attr.value)}`);
+                    } else if (attr.name === 'data-action' && attr.value !== null) {
+                        actions.push(`attr:${normalizeSpace(attr.value)}`);
+                    } else if (/^data-uxor-[a-z0-9-]+-(?:value|target|outlet|param|class)$/.test(attr.name)) {
+                        uxorAttrs.push(
+                            attr.value === null ? `attr:${attr.name}` : `attr:${attr.name}=${normalizeSpace(attr.value)}`,
+                        );
+                    }
+                }
+                for (const part of twigParts) {
+                    collectTwigExprContracts(part, { controllers, actions, uxorAttrs, safeFilters, csrfCalls });
+                }
+
+                const guard = formatGuardStack(controlStack);
+                if (tagName === 'form') {
+                    const kept = [];
+                    for (const attr of attrs) {
+                        if (
+                            FORM_SECURITY_ATTRS.has(attr.name)
+                            || attr.name.startsWith('data-turbo')
+                            || attr.name.startsWith('data-uxor-')
+                        ) {
+                            const formatted = attr.value === null ? attr.name : `${attr.name}=${normalizeSpace(attr.value)}`;
+                            kept.push(formatted);
+                            if (attr.value !== null) {
+                                forEachTwigInAttr(attr.value, {
+                                    onPrint: (inner) => addVars(formGuardVars, inner),
+                                    onTag: (inner) => addVars(formGuardVars, inner),
+                                });
+                            }
+                        }
+                    }
+                    for (const part of twigParts) {
+                        kept.push(`twig:${part}`);
+                        addVars(formGuardVars, part);
+                    }
+                    kept.sort();
+                    if (guard) {
+                        addVars(formGuardVars, guard);
+                    }
+                    forms.push(`form[${guard}]<${kept.join(' ')}>`);
+                } else if (tagName === 'input') {
+                    const typeAttr = attrs.find((a) => a.name === 'type');
+                    const nameAttr = attrs.find((a) => a.name === 'name');
+                    const valueAttr = attrs.find((a) => a.name === 'value');
+                    const ctrlAttr = attrs.find((a) => a.name === 'data-controller');
+                    const isHidden = typeAttr?.value !== null && typeAttr?.value?.trim().toLowerCase() === 'hidden';
+                    const isCsrf = /csrf|token/i.test(
+                        `${nameAttr?.value ?? ''} ${valueAttr?.value ?? ''} ${ctrlAttr?.value ?? ''}`,
+                    );
+                    if (isHidden || isCsrf) {
+                        const kept = [];
+                        for (const attr of attrs) {
+                            if (
+                                attr.name === 'type'
+                                || attr.name === 'name'
+                                || attr.name === 'value'
+                                || attr.name === 'data-controller'
+                                || attr.name === 'data-action'
+                                || attr.name.startsWith('data-uxor-')
+                            ) {
+                                kept.push(attr.value === null ? attr.name : `${attr.name}=${normalizeSpace(attr.value)}`);
+                            }
+                        }
+                        for (const part of twigParts) {
+                            kept.push(`twig:${part}`);
+                        }
+                        kept.sort();
+                        const summary = `input[${guard}]<${kept.join(' ')}>`;
+                        if (isHidden) {
+                            forms.push(summary);
+                            for (const item of kept) addVars(formGuardVars, item);
+                            if (guard) addVars(formGuardVars, guard);
+                        }
+                        if (isCsrf) {
+                            csrf.push(summary);
+                            for (const item of kept) addVars(csrfGuardVars, item);
+                            if (guard) addVars(csrfGuardVars, guard);
+                        }
+                    }
+                }
+
+                i = end;
+                continue;
+            }
+        }
+        i++;
+    }
+
+    if (controlStack.length > 0) {
+        throw new SyntaxError(`Unclosed Twig control block ({% ${controlStack.at(-1).kind} %})`);
+    }
+
+    // Transitive closure of `{% set %}` assignments feeding `<form>` / hidden inputs or CSRF guards.
+    const resolveTrackedSets = (varSet) => {
+        const tracked = [];
+        const seen = new Set();
+        let grew = true;
+        while (grew) {
+            grew = false;
+            for (let idx = 0; idx < setAssignments.length; idx++) {
+                if (seen.has(idx)) continue;
+                const { lhsList, rhs } = setAssignments[idx];
+                if (lhsList.some((name) => varSet.has(name))) {
+                    seen.add(idx);
+                    tracked.push(`set:${lhsList.join(',')}=${rhs}`);
+                    const beforeSize = varSet.size;
+                    addVars(varSet, rhs);
+                    if (varSet.size > beforeSize) grew = true;
+                }
+            }
+        }
+        return tracked;
+    };
+
+    forms.push(...resolveTrackedSets(formGuardVars));
+    for (const call of csrfCalls) {
+        csrf.push(call);
+        addVars(csrfGuardVars, call);
+    }
+    csrf.push(...resolveTrackedSets(csrfGuardVars));
+
+    controllers.sort();
+    actions.sort();
+    uxorAttrs.sort();
+    safeFilters.sort();
+    forms.sort();
+    csrf.sort();
+
+    return {
+        props,
+        blocks: [...blocks].sort(),
+        controllers,
+        actions,
+        uxorAttrs,
+        safeFilters,
+        forms,
+        csrf,
+    };
+}
+
+// --- JavaScript tokenizer and class/export surface extraction ---
+
+const REGEX_PREFIX_KEYWORDS = new Set([
+    'return', 'case', 'throw', 'in', 'instanceof', 'typeof', 'void', 'delete',
+    'new', 'yield', 'await', 'of', 'else', 'do',
+]);
+
+const MULTI_CHAR_PUNCTS = [
+    '>>>=', '===', '!==', '>>>', '<<=', '>>=', '**=', '&&=', '||=', '??=',
+    '...', '=>', '?.', '??', '&&', '||', '<=', '>=', '==', '!=', '++', '--',
+    '**', '<<', '>>', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=',
+];
+
+const JS_CONTINUATION_PREV = new Set([
+    '=', '+', '-', '*', '/', '%', '**', '&&', '||', '??', '?', ':', ',', '.', '?.', '=>',
+    '!', '~', '&', '|', '^', '<<', '>>', '>>>', '==', '!=', '===', '!==', '<', '>', '<=', '>=',
+    '+=', '-=', '*=', '/=', '%=', '**=', '&&=', '||=', '??=', '&=', '|=', '^=', '<<=', '>>=', '>>>=',
+    'typeof', 'void', 'delete', 'new', 'await', 'in', 'instanceof',
+]);
+
+const JS_CONTINUATION_NEXT = new Set([
+    '.', '?.', '?', ':', ',', '&&', '||', '??', '=>', '===', '!==', '==', '!=',
+    '<=', '>=', '<', '>', 'in', 'instanceof',
+]);
+
+/**
+ * Lexical tokenizer for modern ES modules (handles comments, strings, nested template literals `${...}`,
+ * regex literals, private `#identifiers`, and validates full delimiter balance).
+ * Throws `SyntaxError` on unterminated literals/comments or unbalanced delimiters so callers fail closed.
+ */
+function tokenizeJs(source) {
+    const tokens = [];
+    const pairs = new Map();
+    const delimStack = [];
+    const templateBraceDepths = [];
+    let braceDepth = 0;
+    let i = 0;
+    let line = 1;
+
+    if (source.startsWith('#!')) {
+        while (i < source.length && source[i] !== '\n') i++;
+    }
+
+    const scanTemplatePart = (startQuoteIndex, isHead) => {
+        const startLine = line;
+        let idx = startQuoteIndex + 1;
+        while (idx < source.length) {
+            const ch = source[idx];
+            if (ch === '\\') {
+                if (source[idx + 1] === '\n') line++;
+                idx += 2;
+                continue;
+            }
+            if (ch === '`') {
+                const value = source.slice(startQuoteIndex, idx + 1);
+                tokens.push({ type: isHead ? 'template' : 'template_tail', value, line: startLine });
+                return idx + 1;
+            }
+            if (ch === '$' && source[idx + 1] === '{') {
+                const value = source.slice(startQuoteIndex, idx + 2);
+                tokens.push({ type: isHead ? 'template_head' : 'template_middle', value, line: startLine });
+                templateBraceDepths.push(braceDepth);
+                braceDepth++;
+                return idx + 2;
+            }
+            if (ch === '\n') line++;
+            idx++;
+        }
+        throw new SyntaxError('Unterminated template literal');
+    };
+
+    const canStartRegex = (prev) => {
+        if (!prev) return true;
+        if (prev.type === 'template_head' || prev.type === 'template_middle') return true;
+        if (prev.type === 'ident') return REGEX_PREFIX_KEYWORDS.has(prev.value);
+        if (prev.type === 'punct') {
+            return prev.value !== ')' && prev.value !== ']' && prev.value !== '++' && prev.value !== '--';
+        }
+        return false;
+    };
+
     while (i < source.length) {
         const ch = source[i];
         const next = source[i + 1];
-        if (ch === "'" || ch === '"' || ch === '`') {
-            const quote = ch;
-            out += ch;
+
+        if (/\s/.test(ch)) {
+            if (ch === '\n') line++;
             i++;
-            while (i < source.length) {
-                const c = source[i];
-                out += c;
-                if (c === '\\') {
-                    i++;
-                    if (i < source.length) out += source[i];
-                    i++;
-                    continue;
-                }
-                i++;
-                if (c === quote) break;
-            }
             continue;
         }
         if (ch === '/' && next === '/') {
@@ -173,117 +887,575 @@ function stripJsComments(source) {
         }
         if (ch === '/' && next === '*') {
             i += 2;
-            while (i < source.length && !(source[i] === '*' && source[i + 1] === '/')) {
-                if (source[i] === '\n') out += '\n';
+            let closed = false;
+            while (i < source.length) {
+                if (source[i] === '*' && source[i + 1] === '/') {
+                    i += 2;
+                    closed = true;
+                    break;
+                }
+                if (source[i] === '\n') line++;
                 i++;
             }
-            i += 2;
-            out += ' ';
+            if (!closed) throw new SyntaxError('Unterminated block comment');
             continue;
         }
-        out += ch;
-        i++;
+        if (ch === "'" || ch === '"') {
+            const start = i;
+            const startLine = line;
+            const quote = ch;
+            i++;
+            let closed = false;
+            while (i < source.length) {
+                const c = source[i];
+                if (c === '\\') {
+                    if (source[i + 1] === '\n') line++;
+                    i += 2;
+                    continue;
+                }
+                if (c === '\n') {
+                    throw new SyntaxError('Unterminated string literal');
+                }
+                i++;
+                if (c === quote) {
+                    closed = true;
+                    break;
+                }
+            }
+            if (!closed) throw new SyntaxError('Unterminated string literal');
+            tokens.push({ type: 'string', value: source.slice(start, i), line: startLine });
+            continue;
+        }
+        if (ch === '`') {
+            i = scanTemplatePart(i, true);
+            continue;
+        }
+        if (ch === '/' && canStartRegex(tokens.at(-1))) {
+            const start = i;
+            const startLine = line;
+            i++;
+            let inClass = false;
+            let closed = false;
+            while (i < source.length) {
+                const c = source[i];
+                if (c === '\\') {
+                    if (i + 1 >= source.length || source[i + 1] === '\n') {
+                        throw new SyntaxError('Unterminated regex literal');
+                    }
+                    i += 2;
+                    continue;
+                }
+                if (c === '\n') throw new SyntaxError('Unterminated regex literal');
+                if (c === '[') inClass = true;
+                else if (c === ']') inClass = false;
+                else if (c === '/' && !inClass) {
+                    i++;
+                    closed = true;
+                    break;
+                }
+                i++;
+            }
+            if (!closed) throw new SyntaxError('Unterminated regex literal');
+            while (i < source.length && /[A-Za-z]/.test(source[i])) i++;
+            tokens.push({ type: 'regex', value: source.slice(start, i), line: startLine });
+            continue;
+        }
+        if (ch === '}' && templateBraceDepths.length > 0 && braceDepth - 1 === templateBraceDepths.at(-1)) {
+            templateBraceDepths.pop();
+            braceDepth--;
+            i = scanTemplatePart(i, false);
+            continue;
+        }
+        if (ch === '#' && /[A-Za-z_$]/.test(next ?? '')) {
+            const m = /^#[A-Za-z_$][\w$]*/.exec(source.slice(i));
+            tokens.push({ type: 'private', value: m[0], line });
+            i += m[0].length;
+            continue;
+        }
+        if (/[A-Za-z_$]/.test(ch)) {
+            const m = /^[A-Za-z_$][\w$]*/.exec(source.slice(i));
+            tokens.push({ type: 'ident', value: m[0], line });
+            i += m[0].length;
+            continue;
+        }
+        if (/\d/.test(ch) || (ch === '.' && /\d/.test(next ?? ''))) {
+            const m = /^(?:0[xX][\da-fA-F_]+n?|0[bB][01_]+n?|0[oO][0-7_]+n?|(?:\d[\d_]*(?:\.[\d_]*)?|\.\d[\d_]*)(?:[eE][+-]?[\d_]+)?n?)/.exec(source.slice(i));
+            tokens.push({ type: 'number', value: m[0], line });
+            i += m[0].length;
+            continue;
+        }
+
+        let matched = null;
+        for (const op of MULTI_CHAR_PUNCTS) {
+            if (source.startsWith(op, i)) {
+                matched = op;
+                break;
+            }
+        }
+        const value = matched ?? ch;
+        const tokIdx = tokens.length;
+        tokens.push({ type: 'punct', value, line });
+        i += value.length;
+
+        if (value === '(' || value === '[' || value === '{') {
+            if (value === '{') braceDepth++;
+            delimStack.push({ open: value, index: tokIdx });
+        } else if (value === ')' || value === ']' || value === '}') {
+            const expected = value === ')' ? '(' : value === ']' ? '[' : '{';
+            const top = delimStack.pop();
+            if (!top || top.open !== expected) {
+                throw new SyntaxError(`Unbalanced delimiter '${value}'`);
+            }
+            if (value === '}') braceDepth--;
+            pairs.set(top.index, tokIdx);
+        }
+    }
+
+    if (templateBraceDepths.length > 0) {
+        throw new SyntaxError('Unclosed template interpolation');
+    }
+    if (delimStack.length > 0) {
+        throw new SyntaxError(`Unclosed delimiter '${delimStack.at(-1).open}'`);
+    }
+
+    return { tokens, pairs };
+}
+
+/** Format a slice of JS tokens canonically (ignoring layout whitespace and trailing commas before `)`/`]`/`}`). */
+function formatJsTokens(slice) {
+    const filtered = [];
+    for (let i = 0; i < slice.length; i++) {
+        const tok = slice[i];
+        const next = slice[i + 1];
+        if (tok.type === 'punct' && tok.value === ',' && next && next.type === 'punct' && (next.value === ')' || next.value === ']' || next.value === '}')) {
+            continue;
+        }
+        filtered.push(tok);
+    }
+
+    let out = '';
+    let prev = null;
+    for (const curr of filtered) {
+        if (prev && jsNeedsSpace(prev, curr)) {
+            out += ' ';
+        }
+        out += curr.value;
+        prev = curr;
     }
     return out;
 }
 
-/**
- * Extract the public documented surface of a Twig recipe template:
- * `{% props ... %}`, `{% block ... %}` names, `data-controller` attributes/entries,
- * `data-uxor-*-(value|target|outlet)` attributes/entries, and `uxor_safe_url`/`uxor_safe_attributes` calls.
- */
-export function extractTwigSurface(source) {
-    const clean = source.replace(/\{#[\s\S]*?#\}/g, '');
-
-    const props = [];
-    for (const match of clean.matchAll(/\{%-?\s*props\b([\s\S]*?)-?%\}/g)) {
-        const lines = match[1]
-            .split('\n')
-            .map((line) => normalizeSpace(line))
-            .filter(Boolean);
-        props.push(lines.join('\n'));
+function jsNeedsSpace(prev, curr) {
+    const p = prev.value;
+    const c = curr.value;
+    if (prev.type === 'template_head' || prev.type === 'template_middle' || curr.type === 'template_middle' || curr.type === 'template_tail') {
+        return false;
     }
-
-    const blocks = [...new Set(
-        [...clean.matchAll(/\{%-?\s*block\s+([A-Za-z_]\w*)\b/g)].map((m) => m[1]),
-    )].sort();
-
-    const controllers = [];
-    for (const match of clean.matchAll(/\bdata-controller\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) {
-        controllers.push(`attr:${normalizeSpace(match[1] ?? match[2] ?? '')}`);
+    if (curr.type === 'punct' && [')', ']', ',', ';', ':', '.', '?.', '++', '--'].includes(c)) {
+        return false;
     }
-    for (const match of clean.matchAll(/(['"])data-controller\1\s*:\s*/gi)) {
-        const start = match.index + match[0].length;
-        const expr = readUntilTopLevel(clean, start, [',', '}', '%']).text;
-        controllers.push(`hash:${normalizeSpace(expr)}`);
+    if (prev.type === 'punct' && ['(', '[', '.', '?.', '...', '!', '~'].includes(p)) {
+        return false;
     }
-    controllers.sort();
-
-    const uxorAttrs = [];
-    for (const match of clean.matchAll(/\b(data-uxor-[a-z0-9-]+-(?:value|target|outlet))(?:\s*=\s*(?:"([^"]*)"|'([^']*)'))?/gi)) {
-        const name = match[1].toLowerCase();
-        const val = match[2] ?? match[3];
-        uxorAttrs.push(val === undefined ? `attr:${name}` : `attr:${name}=${normalizeSpace(val)}`);
-    }
-    for (const match of clean.matchAll(/(['"])(data-uxor-[a-z0-9-]+-(?:value|target|outlet))\1\s*:\s*/gi)) {
-        const name = match[2].toLowerCase();
-        const start = match.index + match[0].length;
-        const expr = readUntilTopLevel(clean, start, [',', '}', '%']).text;
-        uxorAttrs.push(`hash:${name}=${normalizeSpace(expr)}`);
-    }
-    uxorAttrs.sort();
-
-    const safeFilters = [];
-    for (const match of clean.matchAll(/\|\s*(uxor_safe_(?:url|attributes))\b/g)) {
-        const name = match[1];
-        let cursor = match.index + match[0].length;
-        while (cursor < clean.length && /\s/.test(clean[cursor])) cursor++;
-        if (clean[cursor] === '(') {
-            const args = readBalancedDelim(clean, cursor, '(', ')').text;
-            safeFilters.push(`${name}${normalizeSpace(args)}`);
-        } else {
-            safeFilters.push(name);
+    if (curr.type === 'punct' && c === '(') {
+        if (prev.type === 'ident' && !['if', 'for', 'while', 'switch', 'catch', 'return', 'typeof', 'void', 'delete', 'new', 'await', 'yield', 'in', 'of', 'case'].includes(p)) {
+            return false;
+        }
+        if (prev.type === 'private' || (prev.type === 'punct' && (p === ')' || p === ']' || p === '*'))) {
+            return false;
         }
     }
-    safeFilters.sort();
+    if (curr.type === 'punct' && c === '[' && (prev.type === 'ident' || prev.type === 'private' || (prev.type === 'punct' && (p === ')' || p === ']')))) {
+        return false;
+    }
+    if (prev.type === 'punct' && p === '*' && (curr.type === 'ident' || curr.type === 'private' || (curr.type === 'punct' && curr.value === '['))) {
+        return false;
+    }
+    return true;
+}
 
-    return { props, blocks, controllers, uxorAttrs, safeFilters };
+/** Summarize an initializer token slice for an exported constant or class field, omitting complex bodies. */
+function summarizeJsInitializer(initTokens, pairsOffset, pairs, includeLiteralsAndCollections = false) {
+    if (initTokens.length === 0) return '';
+    if (initTokens.length === 1) {
+        const t = initTokens[0];
+        if (
+            t.type === 'string'
+            || t.type === 'number'
+            || t.type === 'template'
+            || (t.type === 'ident' && ['true', 'false', 'null', 'undefined'].includes(t.value))
+        ) {
+            return ` = ${t.value}`;
+        }
+    }
+    // Arrow function: `[async] (params) => ...` or `[async] param => ...`
+    let idx = 0;
+    const isAsync = initTokens[idx]?.type === 'ident' && initTokens[idx].value === 'async';
+    if (isAsync) idx++;
+    if (initTokens[idx]?.type === 'punct' && initTokens[idx].value === '(') {
+        const closeParenGlobal = pairs.get(pairsOffset + idx);
+        if (closeParenGlobal !== undefined) {
+            const closeParenLocal = closeParenGlobal - pairsOffset;
+            if (initTokens[closeParenLocal + 1]?.type === 'punct' && initTokens[closeParenLocal + 1].value === '=>') {
+                const params = formatJsTokens(initTokens.slice(idx, closeParenLocal + 1));
+                return ` = ${isAsync ? 'async ' : ''}${params} =>`;
+            }
+        }
+    } else if (initTokens[idx]?.type === 'ident' && initTokens[idx + 1]?.type === 'punct' && initTokens[idx + 1].value === '=>') {
+        return ` = ${isAsync ? 'async ' : ''}(${initTokens[idx].value}) =>`;
+    }
+    // Function expression: `[async] function [*][name](params) { ... }`
+    if (initTokens[idx]?.type === 'ident' && initTokens[idx].value === 'function') {
+        let cur = idx + 1;
+        let gen = false;
+        if (initTokens[cur]?.type === 'punct' && initTokens[cur].value === '*') { gen = true; cur++; }
+        if (initTokens[cur]?.type === 'ident') cur++;
+        if (initTokens[cur]?.type === 'punct' && initTokens[cur].value === '(') {
+            const closeParenGlobal = pairs.get(pairsOffset + cur);
+            if (closeParenGlobal !== undefined) {
+                const closeParenLocal = closeParenGlobal - pairsOffset;
+                const params = formatJsTokens(initTokens.slice(cur, closeParenLocal + 1));
+                return ` = ${isAsync ? 'async ' : ''}function${gen ? '*' : ''}${params}`;
+            }
+        }
+    }
+    if (includeLiteralsAndCollections) {
+        const first = initTokens[0];
+        if (first.type === 'punct' && (first.value === '{' || first.value === '[')) {
+            const closeGlobal = pairs.get(pairsOffset);
+            if (closeGlobal === pairsOffset + initTokens.length - 1) {
+                return ` = ${formatJsTokens(initTokens)}`;
+            }
+        }
+    }
+    return '';
+}
+
+/** Consume an expression until statement end (`;` or ASI newline at depth 0), stopping before `limit`. */
+function consumeJsStatementExpr(tokens, pairs, start, limit) {
+    let i = start;
+    while (i < limit) {
+        const tok = tokens[i];
+        if (tok.type === 'punct' && tok.value === ';') {
+            break;
+        }
+        if (i > start && tok.line > tokens[i - 1].line) {
+            const prev = tokens[i - 1];
+            const prevContinues = (prev.type === 'punct' || prev.type === 'ident') && JS_CONTINUATION_PREV.has(prev.value);
+            const currContinues = (tok.type === 'punct' || tok.type === 'ident') && JS_CONTINUATION_NEXT.has(tok.value);
+            if (!prevContinues && !currContinues) {
+                break;
+            }
+        }
+        if (tok.type === 'punct' && (tok.value === '(' || tok.value === '[' || tok.value === '{')) {
+            const close = pairs.get(i);
+            if (close === undefined || close >= limit) {
+                throw new SyntaxError(`Unbalanced '${tok.value}' in JS statement`);
+            }
+            i = close + 1;
+            continue;
+        }
+        i++;
+    }
+    return i;
+}
+
+/**
+ * Extract public members from a JS class body `{ ... }` (excluding `#private` and `_`-prefixed helpers
+ * and method bodies). Returns `{ stimulusStatics, members }`.
+ */
+function extractClassMembers(tokens, pairs, openBraceIdx) {
+    const closeBraceIdx = pairs.get(openBraceIdx);
+    if (closeBraceIdx === undefined) {
+        throw new SyntaxError('Unclosed JS class body');
+    }
+
+    const stimulusStatics = { values: [], targets: [], outlets: [], classes: [] };
+    const members = [];
+    let i = openBraceIdx + 1;
+
+    while (i < closeBraceIdx) {
+        if (tokens[i].type === 'punct' && tokens[i].value === ';') {
+            i++;
+            continue;
+        }
+
+        // Static initialization block: `static { ... }`
+        if (
+            tokens[i].type === 'ident' && tokens[i].value === 'static'
+            && tokens[i + 1]?.type === 'punct' && tokens[i + 1].value === '{'
+        ) {
+            const endBlock = pairs.get(i + 1);
+            if (endBlock === undefined || endBlock >= closeBraceIdx) {
+                throw new SyntaxError('Unclosed static initialization block');
+            }
+            i = endBlock + 1;
+            continue;
+        }
+
+        const isModifierFollowedByName = (idx, allowNewline = true) => {
+            const next = tokens[idx + 1];
+            if (!next || idx + 1 >= closeBraceIdx) return false;
+            if (!allowNewline && next.line !== tokens[idx].line) return false;
+            if (next.type === 'punct' && ['(', '=', ';', '}'].includes(next.value)) return false;
+            return true;
+        };
+
+        let isStatic = false;
+        let isAsync = false;
+        let isGenerator = false;
+        let accessor = '';
+
+        if (tokens[i].type === 'ident' && tokens[i].value === 'static' && isModifierFollowedByName(i, true)) {
+            isStatic = true;
+            i++;
+        }
+        if (tokens[i]?.type === 'ident' && tokens[i].value === 'async' && isModifierFollowedByName(i, false)) {
+            isAsync = true;
+            i++;
+        }
+        if (tokens[i]?.type === 'punct' && tokens[i].value === '*') {
+            isGenerator = true;
+            i++;
+        }
+        if (
+            !isAsync && !isGenerator
+            && tokens[i]?.type === 'ident' && (tokens[i].value === 'get' || tokens[i].value === 'set')
+            && isModifierFollowedByName(i, true)
+        ) {
+            accessor = tokens[i].value;
+            i++;
+        }
+
+        const nameTok = tokens[i];
+        if (!nameTok || i >= closeBraceIdx) {
+            throw new SyntaxError('Unexpected end of JS class member');
+        }
+        let name;
+        let isPrivate = false;
+        if (nameTok.type === 'private') {
+            name = nameTok.value;
+            isPrivate = true;
+            i++;
+        } else if (nameTok.type === 'ident') {
+            name = nameTok.value;
+            isPrivate = name.startsWith('_');
+            i++;
+        } else if (nameTok.type === 'string' || nameTok.type === 'number') {
+            name = nameTok.value;
+            i++;
+        } else if (nameTok.type === 'punct' && nameTok.value === '[') {
+            const closeBracket = pairs.get(i);
+            if (closeBracket === undefined || closeBracket >= closeBraceIdx) {
+                throw new SyntaxError('Unclosed computed class member name');
+            }
+            name = formatJsTokens(tokens.slice(i, closeBracket + 1));
+            i = closeBracket + 1;
+        } else {
+            throw new SyntaxError(`Unexpected token '${nameTok.value}' in JS class body`);
+        }
+
+        // Method / getter / setter
+        if (tokens[i]?.type === 'punct' && tokens[i].value === '(') {
+            const closeParen = pairs.get(i);
+            if (closeParen === undefined || closeParen >= closeBraceIdx) {
+                throw new SyntaxError('Unclosed method parameter list');
+            }
+            const bodyOpen = closeParen + 1;
+            if (tokens[bodyOpen]?.type !== 'punct' || tokens[bodyOpen].value !== '{') {
+                throw new SyntaxError(`Expected '{' after method signature '${name}'`);
+            }
+            const bodyClose = pairs.get(bodyOpen);
+            if (bodyClose === undefined || bodyClose >= closeBraceIdx) {
+                throw new SyntaxError(`Unclosed method body for '${name}'`);
+            }
+            if (!isPrivate) {
+                const params = formatJsTokens(tokens.slice(i, closeParen + 1));
+                const prefix = [
+                    isStatic ? 'static' : '',
+                    isAsync ? 'async' : '',
+                    accessor,
+                    `${isGenerator ? '*' : ''}${name}`,
+                ].filter(Boolean).join(' ');
+                members.push(`${prefix}${params}`);
+            }
+            i = bodyClose + 1;
+            continue;
+        }
+
+        // Class field (`field = init;` or `field;`)
+        if (isAsync || isGenerator || accessor) {
+            throw new SyntaxError(`Invalid modifiers on class field '${name}'`);
+        }
+
+        let initStart = i;
+        let initEnd = i;
+        if (tokens[i]?.type === 'punct' && tokens[i].value === '=') {
+            i++;
+            initStart = i;
+            initEnd = consumeJsStatementExpr(tokens, pairs, initStart, closeBraceIdx);
+            i = initEnd;
+        } else if (tokens[i] && !(tokens[i].type === 'punct' && tokens[i].value === ';') && tokens[i].line === nameTok.line && i < closeBraceIdx) {
+            throw new SyntaxError(`Unexpected token '${tokens[i].value}' after class field '${name}'`);
+        }
+        if (tokens[i]?.type === 'punct' && tokens[i].value === ';') {
+            i++;
+        }
+
+        if (!isPrivate) {
+            const initSlice = tokens.slice(initStart, initEnd);
+            if (isStatic && Object.hasOwn(stimulusStatics, name)) {
+                stimulusStatics[name].push(formatJsTokens(initSlice));
+            } else {
+                const summary = summarizeJsInitializer(initSlice, initStart, pairs, isStatic);
+                members.push(`${isStatic ? 'static ' : ''}${name}${summary}`);
+            }
+        }
+    }
+
+    return { stimulusStatics, members };
+}
+
+/** Find a class header starting at `classIdx` (`class [Name] [extends Expr] { ... }`). */
+function readClassDeclaration(tokens, pairs, classIdx) {
+    let cur = classIdx + 1;
+    let name = null;
+    if (tokens[cur]?.type === 'ident' && tokens[cur].value !== 'extends') {
+        name = tokens[cur].value;
+        cur++;
+    }
+    let braceIdx = cur;
+    while (braceIdx < tokens.length) {
+        if (tokens[braceIdx].type === 'punct' && tokens[braceIdx].value === '{') {
+            break;
+        }
+        if (tokens[braceIdx].type === 'punct' && (tokens[braceIdx].value === '(' || tokens[braceIdx].value === '[')) {
+            const close = pairs.get(braceIdx);
+            if (close === undefined) throw new SyntaxError('Unbalanced class extends expression');
+            braceIdx = close + 1;
+            continue;
+        }
+        braceIdx++;
+    }
+    if (braceIdx >= tokens.length || tokens[braceIdx].value !== '{') {
+        throw new SyntaxError('Missing class body');
+    }
+    const closeBraceIdx = pairs.get(braceIdx);
+    if (closeBraceIdx === undefined) {
+        throw new SyntaxError('Unclosed class body');
+    }
+    const header = formatJsTokens(tokens.slice(classIdx, braceIdx));
+    return { name, header, openBraceIdx: braceIdx, closeBraceIdx };
 }
 
 /**
  * Extract the public documented surface of a Stimulus controller (`assets/controllers/*.js`):
- * `static values`, `static targets`, `static outlets`, `static classes`, and dispatched custom event names.
+ * `static values`, `static targets`, `static outlets`, `static classes`, dispatched custom event names,
+ * and public method/member signatures on exported controller classes.
  */
 export function extractControllerSurface(source) {
-    const clean = stripJsComments(source);
-    const statics = { values: [], targets: [], outlets: [], classes: [] };
-
-    for (const match of clean.matchAll(/\bstatic\s+(values|targets|outlets|classes)\s*=\s*/g)) {
-        const field = match[1];
-        const start = match.index + match[0].length;
-        const first = clean[start];
-        let value;
-        if (first === '{') {
-            value = readBalancedDelim(clean, start, '{', '}').text;
-        } else if (first === '[') {
-            value = readBalancedDelim(clean, start, '[', ']').text;
-        } else {
-            value = readUntilTopLevel(clean, start, [';', '\n']).text;
-        }
-        statics[field].push(normalizeSpace(value));
+    if (!source.trim()) {
+        return { values: [], targets: [], outlets: [], classes: [], events: [], actions: [] };
     }
+    const { tokens, pairs } = tokenizeJs(source);
+    const statics = { values: [], targets: [], outlets: [], classes: [] };
+    const actions = [];
+    const topLevelClasses = new Map();
+    const exportedClasses = [];
+    const exportedNames = new Set();
+
+    // Walk top-level statements to collect classes and exports.
+    let i = 0;
+    while (i < tokens.length) {
+        const tok = tokens[i];
+        if (tok.type === 'ident' && tok.value === 'export') {
+            let cur = i + 1;
+            let isDefault = false;
+            if (tokens[cur]?.type === 'ident' && tokens[cur].value === 'default') {
+                isDefault = true;
+                cur++;
+            }
+            if (tokens[cur]?.type === 'ident' && tokens[cur].value === 'class') {
+                const cls = readClassDeclaration(tokens, pairs, cur);
+                exportedClasses.push(cls);
+                i = cls.closeBraceIdx + 1;
+                continue;
+            }
+            if (isDefault && tokens[cur]?.type === 'ident' && tokens[cur].value !== 'function' && tokens[cur].value !== 'async') {
+                const end = consumeJsStatementExpr(tokens, pairs, cur, tokens.length);
+                if (end === cur + 1) {
+                    exportedNames.add(tokens[cur].value);
+                }
+                i = tokens[end]?.value === ';' ? end + 1 : end;
+                continue;
+            }
+            if (!isDefault && tokens[cur]?.type === 'punct' && tokens[cur].value === '{') {
+                const close = pairs.get(cur);
+                const nextAfter = tokens[close + 1];
+                if (!(nextAfter?.type === 'ident' && nextAfter.value === 'from')) {
+                    for (let j = cur + 1; j < close; j++) {
+                        if (tokens[j].type === 'ident') {
+                            if (tokens[j].value === 'as') { j++; continue; }
+                            exportedNames.add(tokens[j].value);
+                        }
+                    }
+                }
+                i = close + 1;
+                continue;
+            }
+        }
+        if (tok.type === 'ident' && tok.value === 'class') {
+            const cls = readClassDeclaration(tokens, pairs, i);
+            if (cls.name) topLevelClasses.set(cls.name, cls);
+            i = cls.closeBraceIdx + 1;
+            continue;
+        }
+        if (tok.type === 'punct' && (tok.value === '{' || tok.value === '(' || tok.value === '[')) {
+            i = (pairs.get(i) ?? i) + 1;
+            continue;
+        }
+        i++;
+    }
+
+    for (const name of exportedNames) {
+        if (topLevelClasses.has(name)) {
+            exportedClasses.push(topLevelClasses.get(name));
+        }
+    }
+    const classesToInspect = exportedClasses.length > 0 ? exportedClasses : [...topLevelClasses.values()];
+    for (const cls of classesToInspect) {
+        const { stimulusStatics, members } = extractClassMembers(tokens, pairs, cls.openBraceIdx);
+        for (const key of Object.keys(statics)) {
+            statics[key].push(...stimulusStatics[key]);
+        }
+        actions.push(...members);
+    }
+
     for (const key of Object.keys(statics)) {
         statics[key].sort();
     }
 
     const events = new Set();
-    for (const match of clean.matchAll(/\bthis\s*\.\s*dispatch\s*\(/g)) {
-        const arg = readUntilTopLevel(clean, match.index + match[0].length, [',', ')']).text;
-        events.add(`dispatch:${normalizeSpace(arg)}`);
-    }
-    for (const match of clean.matchAll(/\bnew\s+CustomEvent\s*\(/g)) {
-        const arg = readUntilTopLevel(clean, match.index + match[0].length, [',', ')']).text;
-        events.add(`custom:${normalizeSpace(arg)}`);
+    for (let idx = 0; idx < tokens.length; idx++) {
+        if (
+            tokens[idx].type === 'ident' && tokens[idx].value === 'this'
+            && tokens[idx + 1]?.type === 'punct' && tokens[idx + 1].value === '.'
+            && tokens[idx + 2]?.type === 'ident' && tokens[idx + 2].value === 'dispatch'
+            && tokens[idx + 3]?.type === 'punct' && tokens[idx + 3].value === '('
+        ) {
+            const closeParen = pairs.get(idx + 3);
+            const argEnd = findFirstTopLevelComma(tokens, pairs, idx + 4, closeParen);
+            events.add(`dispatch:${formatJsTokens(tokens.slice(idx + 4, argEnd))}`);
+        }
+        if (
+            tokens[idx].type === 'ident' && tokens[idx].value === 'new'
+            && tokens[idx + 1]?.type === 'ident' && tokens[idx + 1].value === 'CustomEvent'
+            && tokens[idx + 2]?.type === 'punct' && tokens[idx + 2].value === '('
+        ) {
+            const closeParen = pairs.get(idx + 2);
+            const argEnd = findFirstTopLevelComma(tokens, pairs, idx + 3, closeParen);
+            events.add(`custom:${formatJsTokens(tokens.slice(idx + 3, argEnd))}`);
+        }
     }
 
     return {
@@ -292,40 +1464,259 @@ export function extractControllerSurface(source) {
         outlets: statics.outlets,
         classes: statics.classes,
         events: [...events].sort(),
+        actions: [...new Set(actions)].sort(),
     };
 }
 
+function findFirstTopLevelComma(tokens, pairs, start, end) {
+    let i = start;
+    while (i < end) {
+        const tok = tokens[i];
+        if (tok.type === 'punct' && tok.value === ',') {
+            return i;
+        }
+        if (tok.type === 'punct' && (tok.value === '(' || tok.value === '[' || tok.value === '{')) {
+            i = (pairs.get(i) ?? i) + 1;
+            continue;
+        }
+        i++;
+    }
+    return end;
+}
+
 /**
- * Extract the public exported declarations of a shared JS module (`assets/lib/*.js`).
+ * Extract the public exported declarations and exported class public members of a shared JS module (`assets/lib/*.js`).
  */
 export function extractModuleExportsSurface(source) {
-    const clean = stripJsComments(source);
-    const exports = [];
+    if (!source.trim()) {
+        return { exports: [] };
+    }
+    const { tokens, pairs } = tokenizeJs(source);
+    const exportsSet = new Set();
+    const localClasses = new Map();
+    const localFunctions = new Map();
 
-    for (const match of clean.matchAll(/(?:^|[;\n])\s*export\s+(?:default\s+)?(?:(async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(|(class)\s+([A-Za-z_$][\w$]*)(?:\s+extends\s+[A-Za-z_$][\w$.]*)?|(const|let|var)\s+([A-Za-z_$][\w$]*)\s*=|(\*|\{))/g)) {
-        const idx = match.index;
-        const head = match[0].replace(/^[;\s]+/, '');
-        if (match[2]) {
-            const parenIdx = idx + match[0].length - 1;
-            const params = readBalancedDelim(clean, parenIdx, '(', ')').text;
-            const prefix = head.slice(0, -1);
-            exports.push(normalizeSpace(`${prefix}${params}`));
-        } else if (match[4]) {
-            exports.push(normalizeSpace(head));
-        } else if (match[6]) {
-            const valueStart = idx + match[0].length;
-            const rawVal = readUntilTopLevel(clean, valueStart, [';', '\n']).text.trim();
-            // Include primitive literal values (e.g. exported attribute name constants); omit complex bodies.
-            const literal = /^(?:'[^']*'|"[^"]*"|`[^`]*`|\d+(?:\.\d+)?|true|false|null)$/.test(rawVal) ? ` = ${rawVal}` : '';
-            exports.push(normalizeSpace(`export ${match[5]} ${match[6]}${literal}`));
-        } else if (match[7]) {
-            const clause = readUntilTopLevel(clean, idx + match[0].length - 1, [';', '\n']).text;
-            exports.push(normalizeSpace(`export ${clause}`));
+    const recordClassExport = (prefix, cls) => {
+        exportsSet.add(`${prefix}${cls.header}`);
+        const classLabel = cls.name ?? 'default';
+        const { stimulusStatics, members } = extractClassMembers(tokens, pairs, cls.openBraceIdx);
+        for (const [key, vals] of Object.entries(stimulusStatics)) {
+            for (const val of vals) {
+                exportsSet.add(`${classLabel}::static ${key} = ${val}`);
+            }
         }
+        for (const sig of members) {
+            exportsSet.add(`${classLabel}::${sig}`);
+        }
+    };
+
+    const readFunctionDecl = (startIdx) => {
+        let cur = startIdx;
+        let isAsync = false;
+        if (tokens[cur]?.type === 'ident' && tokens[cur].value === 'async') {
+            isAsync = true;
+            cur++;
+        }
+        if (tokens[cur]?.type !== 'ident' || tokens[cur].value !== 'function') {
+            return null;
+        }
+        cur++;
+        let isGen = false;
+        if (tokens[cur]?.type === 'punct' && tokens[cur].value === '*') {
+            isGen = true;
+            cur++;
+        }
+        let name = null;
+        if (tokens[cur]?.type === 'ident') {
+            name = tokens[cur].value;
+            cur++;
+        }
+        if (tokens[cur]?.type !== 'punct' || tokens[cur].value !== '(') {
+            throw new SyntaxError('Expected parameter list in function declaration');
+        }
+        const closeParen = pairs.get(cur);
+        const bodyOpen = closeParen + 1;
+        if (tokens[bodyOpen]?.type !== 'punct' || tokens[bodyOpen].value !== '{') {
+            throw new SyntaxError('Expected function body');
+        }
+        const bodyClose = pairs.get(bodyOpen);
+        const params = formatJsTokens(tokens.slice(cur, closeParen + 1));
+        const sig = `${isAsync ? 'async ' : ''}function${isGen ? '*' : ''}${name ? ` ${name}` : ''}${params}`;
+        return { name, sig, end: bodyClose + 1 };
+    };
+
+    // First pass: record non-exported top-level classes/functions for indirect `export { Foo }` / `export default Foo`.
+    for (let i = 0; i < tokens.length; ) {
+        const tok = tokens[i];
+        if (tok.type === 'ident' && tok.value === 'export') {
+            i++;
+            if (tokens[i]?.type === 'ident' && tokens[i].value === 'default') i++;
+            if (tokens[i]?.type === 'ident' && tokens[i].value === 'class') {
+                const cls = readClassDeclaration(tokens, pairs, i);
+                i = cls.closeBraceIdx + 1;
+                continue;
+            }
+            const fn = readFunctionDecl(i);
+            if (fn) { i = fn.end; continue; }
+            continue;
+        }
+        if (tok.type === 'ident' && tok.value === 'class') {
+            const cls = readClassDeclaration(tokens, pairs, i);
+            if (cls.name) localClasses.set(cls.name, cls);
+            i = cls.closeBraceIdx + 1;
+            continue;
+        }
+        if (
+            (tok.type === 'ident' && tok.value === 'function')
+            || (tok.type === 'ident' && tok.value === 'async' && tokens[i + 1]?.type === 'ident' && tokens[i + 1].value === 'function')
+        ) {
+            const fn = readFunctionDecl(i);
+            if (fn) {
+                if (fn.name) localFunctions.set(fn.name, fn.sig);
+                i = fn.end;
+                continue;
+            }
+        }
+        if (tok.type === 'punct' && (tok.value === '{' || tok.value === '(' || tok.value === '[')) {
+            i = (pairs.get(i) ?? i) + 1;
+            continue;
+        }
+        i++;
     }
 
-    exports.sort();
-    return { exports };
+    // Second pass: extract all top-level exports.
+    for (let i = 0; i < tokens.length; ) {
+        const tok = tokens[i];
+        if (tok.type === 'ident' && tok.value === 'export') {
+            let cur = i + 1;
+            let isDefault = false;
+            if (tokens[cur]?.type === 'ident' && tokens[cur].value === 'default') {
+                isDefault = true;
+                cur++;
+            }
+
+            // `export [default] class ...`
+            if (tokens[cur]?.type === 'ident' && tokens[cur].value === 'class') {
+                const cls = readClassDeclaration(tokens, pairs, cur);
+                recordClassExport(isDefault ? 'export default ' : 'export ', cls);
+                i = cls.closeBraceIdx + 1;
+                continue;
+            }
+
+            // `export [default] [async] function [*] [name](...) { ... }`
+            if (
+                (tokens[cur]?.type === 'ident' && tokens[cur].value === 'function')
+                || (tokens[cur]?.type === 'ident' && tokens[cur].value === 'async' && tokens[cur + 1]?.type === 'ident' && tokens[cur + 1].value === 'function')
+            ) {
+                const fn = readFunctionDecl(cur);
+                exportsSet.add(`${isDefault ? 'export default ' : 'export '}${fn.sig}`);
+                i = fn.end;
+                continue;
+            }
+
+            // `export const|let|var ...`
+            if (!isDefault && tokens[cur]?.type === 'ident' && ['const', 'let', 'var'].includes(tokens[cur].value)) {
+                const declKind = tokens[cur].value;
+                cur++;
+                while (cur < tokens.length) {
+                    const nameStart = cur;
+                    if (tokens[cur]?.type === 'punct' && (tokens[cur].value === '{' || tokens[cur].value === '[')) {
+                        cur = (pairs.get(cur) ?? cur) + 1;
+                    } else if (tokens[cur]?.type === 'ident') {
+                        cur++;
+                    } else {
+                        throw new SyntaxError(`Unexpected token '${tokens[cur]?.value ?? 'EOF'}' in export ${declKind}`);
+                    }
+                    const binding = formatJsTokens(tokens.slice(nameStart, cur));
+                    let summary = '';
+                    if (tokens[cur]?.type === 'punct' && tokens[cur].value === '=') {
+                        cur++;
+                        const initStart = cur;
+                        // Stop at top-level `,`, `;`, or ASI newline.
+                        let initEnd = initStart;
+                        while (initEnd < tokens.length) {
+                            const t = tokens[initEnd];
+                            if (t.type === 'punct' && (t.value === ',' || t.value === ';')) break;
+                            if (initEnd > initStart && t.line > tokens[initEnd - 1].line) {
+                                const prev = tokens[initEnd - 1];
+                                const prevCont = (prev.type === 'punct' || prev.type === 'ident') && JS_CONTINUATION_PREV.has(prev.value);
+                                const currCont = (t.type === 'punct' || t.type === 'ident') && JS_CONTINUATION_NEXT.has(t.value);
+                                if (!prevCont && !currCont) break;
+                            }
+                            if (t.type === 'punct' && (t.value === '(' || t.value === '[' || t.value === '{')) {
+                                initEnd = (pairs.get(initEnd) ?? initEnd) + 1;
+                                continue;
+                            }
+                            initEnd++;
+                        }
+                        summary = summarizeJsInitializer(tokens.slice(initStart, initEnd), initStart, pairs, false);
+                        cur = initEnd;
+                    }
+                    exportsSet.add(`export ${declKind} ${binding}${summary}`);
+                    if (tokens[cur]?.type === 'punct' && tokens[cur].value === ',') {
+                        cur++;
+                        continue;
+                    }
+                    if (tokens[cur]?.type === 'punct' && tokens[cur].value === ';') cur++;
+                    break;
+                }
+                i = cur;
+                continue;
+            }
+
+            // `export { ... } [from '...']` or `export * [as ns] from '...'`
+            if (!isDefault && tokens[cur]?.type === 'punct' && (tokens[cur].value === '{' || tokens[cur].value === '*')) {
+                const clauseStart = cur;
+                const isBraceExport = tokens[cur].value === '{';
+                const closeBrace = isBraceExport ? pairs.get(cur) : null;
+                const end = consumeJsStatementExpr(tokens, pairs, cur, tokens.length);
+                exportsSet.add(`export ${formatJsTokens(tokens.slice(clauseStart, end))}`);
+                if (isBraceExport && !(tokens[closeBrace + 1]?.type === 'ident' && tokens[closeBrace + 1].value === 'from')) {
+                    for (let j = clauseStart + 1; j < closeBrace; j++) {
+                        if (tokens[j].type === 'ident') {
+                            if (tokens[j].value === 'as') { j++; continue; }
+                            const localName = tokens[j].value;
+                            if (localClasses.has(localName)) {
+                                recordClassExport('export ', localClasses.get(localName));
+                            } else if (localFunctions.has(localName)) {
+                                exportsSet.add(`export ${localFunctions.get(localName)}`);
+                            }
+                        }
+                    }
+                }
+                i = tokens[end]?.value === ';' ? end + 1 : end;
+                continue;
+            }
+
+            // `export default <expr>`
+            if (isDefault) {
+                const exprEnd = consumeJsStatementExpr(tokens, pairs, cur, tokens.length);
+                const exprSlice = tokens.slice(cur, exprEnd);
+                if (exprSlice.length === 1 && exprSlice[0].type === 'ident') {
+                    const localName = exprSlice[0].value;
+                    if (localClasses.has(localName)) {
+                        recordClassExport('export default ', localClasses.get(localName));
+                    } else if (localFunctions.has(localName)) {
+                        exportsSet.add(`export default ${localFunctions.get(localName)}`);
+                    } else {
+                        exportsSet.add(`export default ${localName}`);
+                    }
+                } else {
+                    const summary = summarizeJsInitializer(exprSlice, cur, pairs, false);
+                    exportsSet.add(`export default${summary || ' <expr>'}`);
+                }
+                i = tokens[exprEnd]?.value === ';' ? exprEnd + 1 : exprEnd;
+                continue;
+            }
+        }
+        if (tok.type === 'punct' && (tok.value === '{' || tok.value === '(' || tok.value === '[')) {
+            i = (pairs.get(i) ?? i) + 1;
+            continue;
+        }
+        i++;
+    }
+
+    return { exports: [...exportsSet].sort() };
 }
 
 /**
@@ -343,12 +1734,21 @@ export function extractPhpSurface(source) {
         stdio: ['pipe', 'pipe', 'pipe'],
         maxBuffer: 16 * 1024 * 1024,
     });
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    const requiredKeys = ['declarations', 'attributes', 'publicSignatures', 'twigRegistrations'];
+    if (
+        !parsed || typeof parsed !== 'object' || Array.isArray(parsed)
+        || !requiredKeys.every((key) => Array.isArray(parsed[key]) && parsed[key].every((v) => typeof v === 'string'))
+    ) {
+        throw new Error('tools/php-surface.php returned unexpected JSON shape');
+    }
+    return parsed;
 }
 
 /**
  * Determine which public-surface reasons require README pairing for a single recipe code change.
- * Returns an empty array when the change is internal-only and needs no README update or Docs-waiver.
+ * Returns an empty array only when the change is demonstrably internal-only; unclassified recipe
+ * file types and parser/extractor failures fail closed with an explicit surface reason.
  *
  * @param {{ path: string, status?: string, before?: string|null, after?: string|null }} entry
  * @returns {string[]}
@@ -383,37 +1783,65 @@ export function publicSurfaceReasons(entry) {
     const reasons = [];
 
     if (inside.startsWith('templates/') && inside.endsWith('.twig')) {
-        const a = extractTwigSurface(prev);
-        const b = extractTwigSurface(next);
+        let a;
+        let b;
+        try {
+            a = extractTwigSurface(prev);
+            b = extractTwigSurface(next);
+        } catch {
+            return ['unparseable Twig template'];
+        }
         if (!arraysEqual(a.props, b.props)) reasons.push('props');
         if (!arraysEqual(a.blocks, b.blocks)) reasons.push('blocks');
         if (!arraysEqual(a.controllers, b.controllers)) reasons.push('data-controller');
+        if (!arraysEqual(a.actions, b.actions)) reasons.push('data-action');
         if (!arraysEqual(a.uxorAttrs, b.uxorAttrs)) reasons.push('data-uxor-* attributes');
         if (!arraysEqual(a.safeFilters, b.safeFilters)) reasons.push('uxor_safe_* contract');
+        if (!arraysEqual(a.forms, b.forms)) reasons.push('form contract');
+        if (!arraysEqual(a.csrf, b.csrf)) reasons.push('CSRF guard');
         return reasons;
     }
 
     if (inside.startsWith('assets/controllers/') && inside.endsWith('.js')) {
-        const a = extractControllerSurface(prev);
-        const b = extractControllerSurface(next);
+        let a;
+        let b;
+        try {
+            a = extractControllerSurface(prev);
+            b = extractControllerSurface(next);
+        } catch {
+            return ['unparseable JS controller'];
+        }
         if (!arraysEqual(a.values, b.values)) reasons.push('static values');
         if (!arraysEqual(a.targets, b.targets)) reasons.push('static targets');
         if (!arraysEqual(a.outlets, b.outlets)) reasons.push('static outlets');
         if (!arraysEqual(a.classes, b.classes)) reasons.push('static classes');
         if (!arraysEqual(a.events, b.events)) reasons.push('custom events');
+        if (!arraysEqual(a.actions, b.actions)) reasons.push('controller actions');
         return reasons;
     }
 
     if (inside.startsWith('assets/lib/') && inside.endsWith('.js')) {
-        const a = extractModuleExportsSurface(prev);
-        const b = extractModuleExportsSurface(next);
+        let a;
+        let b;
+        try {
+            a = extractModuleExportsSurface(prev);
+            b = extractModuleExportsSurface(next);
+        } catch {
+            return ['unparseable JS module'];
+        }
         if (!arraysEqual(a.exports, b.exports)) reasons.push('module exports');
         return reasons;
     }
 
     if (inside.startsWith('src/') && inside.endsWith('.php')) {
-        const a = extractPhpSurface(prev);
-        const b = extractPhpSurface(next);
+        let a;
+        let b;
+        try {
+            a = extractPhpSurface(prev);
+            b = extractPhpSurface(next);
+        } catch {
+            return ['PHP surface extraction failed'];
+        }
         if (!arraysEqual(a.declarations, b.declarations) || !arraysEqual(a.publicSignatures, b.publicSignatures)) {
             reasons.push('public PHP signature');
         }
@@ -422,7 +1850,12 @@ export function publicSurfaceReasons(entry) {
         return reasons;
     }
 
-    return [];
+    if (inside.startsWith('assets/styles/') && inside.endsWith('.css')) {
+        return [];
+    }
+
+    // Fail closed on any other recipe file type (e.g. config/*.yaml, images, scripts outside known paths).
+    return ['unclassified recipe file'];
 }
 
 /**
