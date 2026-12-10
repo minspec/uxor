@@ -9,7 +9,7 @@ Follow `AGENTS.md` and the authorized task. Use the concrete commands below dire
 
 ## 1. Choose checks and run static verification
 
-Start with `tools/check` (standalone Node built-ins executable; no `npm` script wrapper):
+Start with `tools/check` (standalone shell executable; no `npm` script wrapper):
 
 ```bash
 tools/check --changed                 # classify the diff via tools/ci-changes.sh and print matching local commands

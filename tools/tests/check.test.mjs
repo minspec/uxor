@@ -1,289 +1,324 @@
-// Unit and CLI tests for tools/check: CLI parsing, --fast selection, --changed lane-to-command mapping,
-// fail-closed missing-Tailwind handling, exit code propagation, and working-tree vs committed diff detection.
+// CLI and integration tests for the standalone bash tools/check runner:
+// shebang, CLI parsing, --fast vs full selection, --changed lane-to-command mapping, --changed --run filtering,
+// working-tree vs --committed diff detection, non-short-circuiting failure propagation, and missing-Tailwind policy.
 // Run: node --test tools/tests/check.test.mjs
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import {
-    UsageError,
-    buildCheckPlan,
-    commandsForLanes,
-    formatChangedReport,
-    formatSummaryTable,
-    parseCiChangesOutput,
-    parseCliArgs,
-    resolveChangedFiles,
-    runChecks,
-    staticCheckDefinitions,
-} from '../check';
 import { REPO_ROOT } from '../lib/kit.mjs';
 
 const checkScript = fileURLToPath(new URL('../check', import.meta.url));
 
-test('parseCliArgs parses supported flags and rejects invalid combinations', () => {
-    assert.deepEqual(parseCliArgs([]), {
-        fast: false,
-        changed: false,
-        run: false,
-        committed: false,
-        allowMissingNpm: false,
-        base: undefined,
-        help: false,
-    });
+const EXPECTED_STATIC_IDS = [
+    'security-policy',
+    'ontology',
+    'llms-txt',
+    'test-inventory',
+    'name-check',
+    'recipe-contracts',
+    'check-kit-archive',
+    'check-companions',
+    'icon-lint',
+    'fence-coverage',
+    'readme-versions',
+    'readme-pairing',
+    'contrast',
+    'recipe-imports',
+    'js-duplication',
+    'docs-lint',
+    'release-plan-tests',
+    'ci-changes-tests',
+];
 
-    assert.deepEqual(parseCliArgs(['--fast', '--allow-missing-npm', '--base', 'origin/dev']), {
-        fast: true,
-        changed: false,
-        run: false,
-        committed: false,
-        allowMissingNpm: true,
-        base: 'origin/dev',
-        help: false,
-    });
-
-    assert.deepEqual(parseCliArgs(['--changed', '--run', '--committed', '--base=HEAD~2', '--fast']), {
-        fast: true,
-        changed: true,
-        run: true,
-        committed: true,
-        allowMissingNpm: false,
-        base: 'HEAD~2',
-        help: false,
-    });
-
-    assert.equal(parseCliArgs(['-h']).help, true);
-    assert.equal(parseCliArgs(['--help']).help, true);
-
-    assert.throws(() => parseCliArgs(['--base']), UsageError);
-    assert.throws(() => parseCliArgs(['--bogus']), UsageError);
-    assert.throws(() => parseCliArgs(['--run']), UsageError);
-    assert.throws(() => parseCliArgs(['--committed']), UsageError);
-});
-
-test('buildCheckPlan toggles tool-tests with --fast, filters lanes, and forwards --base to readme-pairing', () => {
-    const full = buildCheckPlan({ root: REPO_ROOT, fast: false });
-    const fast = buildCheckPlan({ root: REPO_ROOT, fast: true });
-
-    assert.equal(full.at(-1).id, 'tool-tests');
-    assert.ok(full.at(-1).args.includes('tools/tests/check.test.mjs'));
-    assert.equal(fast.some((c) => c.id === 'tool-tests'), false);
-    assert.equal(full.length, fast.length + 1);
-
-    const expectedStaticIds = [
-        'security-policy',
-        'ontology',
-        'llms-txt',
-        'test-inventory',
-        'name-check',
-        'recipe-contracts',
-        'check-kit-archive',
-        'check-companions',
-        'icon-lint',
-        'fence-coverage',
-        'readme-versions',
-        'readme-pairing',
-        'contrast',
-        'recipe-imports',
-        'js-duplication',
-        'docs-lint',
-        'release-plan-tests',
-        'ci-changes-tests',
-    ];
-    assert.deepEqual(fast.map((c) => c.id), expectedStaticIds);
-
-    const toolsOnly = buildCheckPlan({ root: REPO_ROOT, fast: true, selectedLanes: [] });
-    assert.equal(toolsOnly.some((c) => c.id === 'security-policy'), true);
-    assert.equal(toolsOnly.some((c) => c.id === 'docs-lint'), false);
-    assert.equal(toolsOnly.some((c) => c.id === 'release-plan-tests'), false);
-
-    const withContrast = buildCheckPlan({ root: REPO_ROOT, fast: true, selectedLanes: ['contrast'], base: 'HEAD~1' });
-    const pairing = withContrast.find((c) => c.id === 'readme-pairing');
-    assert.deepEqual(pairing.args, ['tools/readme-pairing.mjs', '--base', 'HEAD~1']);
-    assert.equal(withContrast.some((c) => c.id === 'docs-lint'), true);
-    assert.equal(withContrast.some((c) => c.id === 'release-plan-tests'), false);
-
-    const withWorkflows = buildCheckPlan({ root: REPO_ROOT, fast: true, selectedLanes: ['workflows'] });
-    assert.equal(withWorkflows.some((c) => c.id === 'release-plan-tests'), true);
-    assert.equal(withWorkflows.some((c) => c.id === 'docs-lint'), false);
-});
-
-test('parseCiChangesOutput and commandsForLanes map every CI lane to concrete local commands', () => {
-    const parsed = parseCiChangesOutput([
-        'lint-kit=true',
-        'php=true',
-        'static-site=false',
-        'runtime-export=false',
-        'fresh-install=false',
-        'contrast=true',
-        'test-host=true',
-        'workflows=false',
-        'prod-image=false',
-    ].join('\n'));
-    assert.deepEqual(parsed.selected, ['lint-kit', 'php', 'contrast', 'test-host']);
-    assert.equal(parsed.lanes.php, true);
-    assert.equal(parsed.lanes.workflows, false);
-
-    const emptyGroups = commandsForLanes([]);
-    assert.deepEqual(emptyGroups.map((g) => g.lane), ['tools']);
-    assert.deepEqual(emptyGroups[0].commands, ['tools/check']);
-
-    const allLanes = [
-        'lint-kit',
-        'php',
-        'static-site',
-        'runtime-export',
-        'fresh-install',
-        'contrast',
-        'test-host',
-        'workflows',
-        'prod-image',
-    ];
-    const allGroups = commandsForLanes(allLanes, { base: 'origin/dev' });
-    assert.deepEqual(allGroups.map((g) => g.lane), [
-        'tools',
-        'contrast',
-        'workflows',
-        'lint-kit',
-        'php',
-        'static-site',
-        'runtime-export',
-        'test-host',
-        'fresh-install',
-        'prod-image',
-    ]);
-
-    const joined = allGroups.flatMap((g) => g.commands).join('\n');
-    assert.match(joined, /tools\/check --base origin\/dev/);
-    assert.match(joined, /tools\/check --fast --base origin\/dev/);
-    assert.match(joined, /CREATE_SNAPSHOTS=false bin\/phpunit/);
-    assert.match(joined, /phpstan analyse -c tools\/phpstan\.neon/);
-    assert.match(joined, /npx playwright test --project=smoke --project=examples --workers=2/);
-    assert.match(joined, /website\/playwright\.config\.ts/);
-    assert.match(joined, /ux-toolkit-kit-lint/);
-    assert.match(joined, /tools\/tests\/fresh-install\.sh/);
-    assert.match(joined, /tools\/tests\/prod-image\.sh/);
-    assert.match(joined, /actionlint/);
-    assert.doesNotMatch(joined, /npm run check/);
-
-    const report = formatChangedReport({
-        base: '1234567890abcdef',
-        committed: false,
-        files: ['alert/templates/components/Alert.html.twig'],
-        selected: parsed.selected,
-        laneGroups: commandsForLanes(parsed.selected),
-    });
-    assert.match(report, /Changed files \(1234567\.\.working-tree\): 1/);
-    assert.match(report, /Selected CI lanes: lint-kit, php, contrast, test-host/);
-});
-
-test('runChecks runs all checks without short-circuiting and propagates failures and missing-Tailwind policy', () => {
-    const sample = [
-        { id: 'zero-ok', lane: 'tools', command: 'node', args: ['ok.mjs'] },
-        { id: 'zero-fail', lane: 'tools', command: 'node', args: ['fail.mjs'] },
-        { id: 'needs-tw', lane: 'contrast', command: 'node', args: ['tw.mjs'], requiresTailwind: true },
-        { id: 'after-fail', lane: 'tools', command: 'node', args: ['after.mjs'] },
-    ];
-
-    const executed = [];
-    const runner = (check) => {
-        executed.push(check.id);
-        if (check.id === 'zero-fail') {
-            return { exitCode: 2, durationMs: 15, output: 'boom from zero-fail' };
-        }
-        return { exitCode: 0, durationMs: 10, output: 'ok' };
-    };
-
-    // Fail-closed when tailwindcss/theme.css is missing: runs every non-Tailwind check, fails Tailwind check clearly
-    const missingFail = runChecks(sample, { hasTailwind: false, allowMissingNpm: false, runner });
-    assert.deepEqual(executed, ['zero-ok', 'zero-fail', 'after-fail']);
-    assert.equal(missingFail.ok, false);
-    assert.equal(missingFail.passed, 2);
-    assert.equal(missingFail.failed, 2);
-    assert.equal(missingFail.skipped, 0);
-    const table = formatSummaryTable(missingFail);
-    assert.match(table, /--- FAIL: zero-fail \(exit 2\) ---/);
-    assert.match(table, /boom from zero-fail/);
-    assert.match(table, /tailwindcss\/theme\.css not found/);
-    assert.match(table, /Summary: 2 passed, 2 failed, 0 skipped/);
-
-    // With --allow-missing-npm, Tailwind checks skip cleanly instead of failing
-    executed.length = 0;
-    const onlyZeroAndTw = [sample[0], sample[2]];
-    const missingSkip = runChecks(onlyZeroAndTw, { hasTailwind: false, allowMissingNpm: true, runner });
-    assert.deepEqual(executed, ['zero-ok']);
-    assert.equal(missingSkip.ok, true);
-    assert.equal(missingSkip.passed, 1);
-    assert.equal(missingSkip.failed, 0);
-    assert.equal(missingSkip.skipped, 1);
-    assert.match(formatSummaryTable(missingSkip), /SKIP needs-tw:/);
-
-    // When Tailwind is available, every check runs
-    executed.length = 0;
-    const allPass = runChecks(onlyZeroAndTw, { hasTailwind: true, runner });
-    assert.deepEqual(executed, ['zero-ok', 'needs-tw']);
-    assert.equal(allPass.ok, true);
-    assert.equal(allPass.passed, 2);
-});
-
-test('staticCheckDefinitions marks only contrast and docs-lint as requiring Tailwind', () => {
-    const twChecks = staticCheckDefinitions().filter((c) => c.requiresTailwind).map((c) => c.id);
-    assert.deepEqual(twChecks, ['contrast', 'docs-lint']);
-});
-
-test('resolveChangedFiles includes committed, unstaged, and untracked changes by default, and respects --committed', (t) => {
+function createStubRepo(overrides = {}) {
     const dir = mkdtempSync(join(tmpdir(), 'uxor-check-'));
-    t.after(() => rmSync(dir, { recursive: true, force: true }));
-    const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
-        cwd: dir,
-        encoding: 'utf8',
-    });
     const write = (rel, body) => {
         mkdirSync(dirname(join(dir, rel)), { recursive: true });
         writeFileSync(join(dir, rel), body);
     };
+    const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
+        cwd: dir,
+        encoding: 'utf8',
+    });
+
+    write('website/resources/guides.json', '{"sample":{"file":"docs/GUIDE.md"}}\n');
+    write('alert/manifest.json', '{}\n');
+    write('alert/templates/components/Alert.html.twig', '<div>alert</div>\n');
+    write('.github/workflows/audit.yml', 'name: Audit\n');
+    write('docs/NOTES.md', '# Notes\n');
+
+    const logStubJs = (name) => [
+        "import { appendFileSync } from 'node:fs';",
+        `appendFileSync('invocations.log', ${JSON.stringify(name)} + ' ' + process.argv.slice(2).join(' ') + '\\n');`,
+        '',
+    ].join('\n');
+
+    const logStubSh = (name) => [
+        '#!/usr/bin/env bash',
+        `printf '%s %s\\n' ${JSON.stringify(name)} "$*" >> invocations.log`,
+        '',
+    ].join('\n');
+
+    const jsStubs = [
+        ['security-policy', 'tools/security-policy.mjs'],
+        ['ontology', 'tools/ontology.mjs'],
+        ['llms-txt', 'tools/llms-txt.mjs'],
+        ['test-inventory', 'tools/test-inventory.mjs'],
+        ['name-check', 'tools/name-check.mjs'],
+        ['recipe-contracts', 'tools/recipe-contracts.mjs'],
+        ['check-kit-archive', 'tools/check-kit-archive.mjs'],
+        ['check-companions', 'tools/check-companions.mjs'],
+        ['icon-lint', 'tools/icon-lint.mjs'],
+        ['fence-coverage', 'tools/fence-coverage.mjs'],
+        ['readme-versions', 'tools/readme-versions.mjs'],
+        ['readme-pairing', 'tools/readme-pairing.mjs'],
+        ['contrast', 'tools/contrast/check.mjs'],
+        ['recipe-imports', 'tools/recipe-imports.mjs'],
+        ['js-duplication', 'tools/js-duplication.mjs'],
+        ['docs-lint', 'tools/docs-lint.mjs'],
+    ];
+
+    for (const [id, rel] of jsStubs) {
+        write(rel, overrides[id] ?? logStubJs(id));
+    }
+
+    write('tools/tests/release-plan.sh', overrides['release-plan-tests'] ?? logStubSh('release-plan-tests'));
+    write('tools/tests/ci-changes.sh', overrides['ci-changes-tests'] ?? logStubSh('ci-changes-tests'));
+    write('tools/tests/sample.test.mjs', [
+        "import { appendFileSync } from 'node:fs';",
+        "import { test } from 'node:test';",
+        "test('sample test', () => { appendFileSync('invocations.log', 'tool-test:sample\\n'); });",
+        '',
+    ].join('\n'));
+    write('tools/monthly/sample.test.mjs', [
+        "import { appendFileSync } from 'node:fs';",
+        "import { test } from 'node:test';",
+        "test('monthly sample', () => { appendFileSync('invocations.log', 'tool-test:monthly\\n'); });",
+        '',
+    ].join('\n'));
 
     git('init', '-q', '-b', 'dev');
-    write('a.txt', 'one\n');
-    write('b.txt', 'one\n');
     git('add', '-A');
     git('commit', '-qm', 'base');
     git('update-ref', 'refs/remotes/origin/dev', 'dev');
     git('checkout', '-qb', 'feature');
 
-    write('a.txt', 'two\n');
-    git('add', 'a.txt');
-    git('commit', '-qm', 'change a');
+    return { dir, git, write };
+}
 
-    write('b.txt', 'unstaged\n');
-    write('untracked.txt', 'new\n');
+function runCheck(args, { root = REPO_ROOT, env = {} } = {}) {
+    const childEnv = { ...process.env, UXOR_CHECK_ROOT: root, ...env };
+    delete childEnv.NODE_TEST_CONTEXT;
+    return spawnSync(checkScript, args, {
+        cwd: root,
+        encoding: 'utf8',
+        env: childEnv,
+    });
+}
 
-    const working = resolveChangedFiles({ root: dir });
-    assert.deepEqual(working.files, ['a.txt', 'b.txt', 'untracked.txt']);
+test('tools/check is a standalone bash executable and handles --help and usage errors cleanly', () => {
+    const firstLine = readFileSync(checkScript, 'utf8').split('\n')[0];
+    assert.equal(firstLine, '#!/usr/bin/env bash');
 
-    const committedOnly = resolveChangedFiles({ root: dir, committed: true });
-    assert.deepEqual(committedOnly.files, ['a.txt']);
+    for (const flag of ['-h', '--help']) {
+        const help = runCheck([flag]);
+        assert.equal(help.status, 0, help.stderr);
+        assert.match(help.stdout, /Usage: tools\/check \[options\]/);
+    }
 
-    assert.throws(() => resolveChangedFiles({ root: dir, base: 'no-such-ref-xyz' }), /Invalid comparison base/);
+    for (const [args, pattern] of [
+        [['--not-a-flag'], /Unknown option: --not-a-flag/],
+        [['--base'], /Missing value for --base <ref>/],
+        [['--run'], /--run can only be used together with --changed/],
+        [['--committed'], /--committed can only be used together with --changed/],
+    ]) {
+        const res = runCheck(args);
+        assert.equal(res.status, 64, `${args.join(' ')} should exit 64`);
+        assert.match(res.stderr, pattern);
+    }
+
+    const badBase = runCheck(['--changed', '--base', 'no-such-ref-xyz']);
+    assert.equal(badBase.status, 1);
+    assert.match(badBase.stderr, /Invalid comparison base "no-such-ref-xyz"/);
 });
 
-test('CLI: tools/check handles --help, usage errors, and --changed cleanly', () => {
-    const help = spawnSync(checkScript, ['--help'], { cwd: REPO_ROOT, encoding: 'utf8' });
-    assert.equal(help.status, 0, help.stderr);
-    assert.match(help.stdout, /Usage: tools\/check \[options\]/);
+test('tools/check --changed maps every CI lane to concrete local commands and distinguishes working-tree vs --committed diffs', (t) => {
+    const { dir, git, write } = createStubRepo();
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
 
-    const bad = spawnSync(checkScript, ['--not-a-flag'], { cwd: REPO_ROOT, encoding: 'utf8' });
-    assert.equal(bad.status, 64);
-    assert.match(bad.stderr, /Unknown option: --not-a-flag/);
+    // Empty diff: only unconditional Tool tests lane
+    const empty = runCheck(['--changed', '--base', 'HEAD', '--committed'], { root: dir });
+    assert.equal(empty.status, 0, empty.stderr);
+    assert.match(empty.stdout, /Changed files \([0-9a-f]{7}\.\.HEAD\): 0/);
+    assert.match(empty.stdout, /Selected CI lanes: \(none; Tool tests always runs\)/);
+    assert.match(empty.stdout, /\[tools\] Tool tests/);
+    assert.match(empty.stdout, /tools\/check --base HEAD/);
+    assert.doesNotMatch(empty.stdout, /npm run check/);
 
-    const changed = spawnSync(checkScript, ['--changed', '--base', 'HEAD', '--committed'], {
-        cwd: REPO_ROOT,
-        encoding: 'utf8',
+    // Committed change + unstaged edit + untracked file
+    write('alert/templates/components/Alert.html.twig', '<div>updated</div>\n');
+    git('add', 'alert/templates/components/Alert.html.twig');
+    git('commit', '-qm', 'feat(alert): update template');
+
+    write('.github/workflows/audit.yml', 'name: Audit Updated\n');
+    write('docs/untracked.md', '# Untracked\n');
+
+    const working = runCheck(['--changed', '--base=origin/dev'], { root: dir });
+    assert.equal(working.status, 0, working.stderr);
+    assert.match(working.stdout, /Changed files \([0-9a-f]{7}\.\.working-tree\): 3/);
+    assert.match(working.stdout, /\.github\/workflows\/audit\.yml/);
+    assert.match(working.stdout, /alert\/templates\/components\/Alert\.html\.twig/);
+    assert.match(working.stdout, /docs\/untracked\.md/);
+
+    // Every CI lane is represented and mapped to concrete local commands (never npm run check)
+    for (const expected of [
+        /\[tools\] Tool tests/,
+        /tools\/check --base origin\/dev/,
+        /\[contrast\] Contrast/,
+        /tools\/check --fast --base origin\/dev/,
+        /\[workflows\] Workflows/,
+        /actionlint/,
+        /bash tools\/tests\/release-plan\.sh/,
+        /\[lint-kit\] Lint kit/,
+        /ux-toolkit-kit-lint/,
+        /\[php\] Kit PHP/,
+        /CREATE_SNAPSHOTS=false bin\/phpunit/,
+        /phpstan analyse -c tools\/phpstan\.neon/,
+        /\[static-site\] Static site/,
+        /website\/playwright\.config\.ts/,
+        /\[runtime-export\] Runtime export/,
+        /tools\/build-static\.sh _site --runtime-only --base-path=\/uxor/,
+        /\[test-host\] Toolkit browser verification/,
+        /npx playwright test --project=smoke --project=examples --workers=2/,
+        /\[fresh-install\] Fresh install/,
+        /tools\/tests\/fresh-install\.sh/,
+        /\[prod-image\] Production image/,
+        /tools\/tests\/prod-image\.sh/,
+    ]) {
+        assert.match(working.stdout, expected);
+    }
+    assert.doesNotMatch(working.stdout, /npm run check/);
+
+    // --committed ignores unstaged and untracked files
+    const committedOnly = runCheck(['--changed', '--committed'], { root: dir });
+    assert.equal(committedOnly.status, 0, committedOnly.stderr);
+    assert.match(committedOnly.stdout, /Changed files \([0-9a-f]{7}\.\.HEAD\): 1/);
+    assert.match(committedOnly.stdout, /alert\/templates\/components\/Alert\.html\.twig/);
+    assert.doesNotMatch(committedOnly.stdout, /docs\/untracked\.md/);
+    assert.doesNotMatch(committedOnly.stdout, /\[workflows\]/);
+});
+
+test('tools/check runs all 18 static checks with --fast, adds tool-tests by default, and forwards --base to readme-pairing', (t) => {
+    const { dir } = createStubRepo();
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+
+    const fastRes = runCheck(['--fast', '--base', 'HEAD'], { root: dir });
+    assert.equal(fastRes.status, 0, fastRes.stdout + fastRes.stderr);
+    assert.match(fastRes.stdout, /Summary: 18 passed, 0 failed, 0 skipped/);
+    assert.doesNotMatch(fastRes.stdout, /^tool-tests\b/m);
+
+    const fastLog = readFileSync(join(dir, 'invocations.log'), 'utf8').trim().split('\n');
+    assert.deepEqual(fastLog.map((l) => l.split(' ')[0]), EXPECTED_STATIC_IDS);
+    assert.ok(fastLog.includes('readme-pairing --base HEAD'), fastLog.join('\n'));
+
+    writeFileSync(join(dir, 'invocations.log'), '');
+    const fullRes = runCheck([], { root: dir });
+    assert.equal(fullRes.status, 0, fullRes.stdout + fullRes.stderr);
+    assert.match(fullRes.stdout, /^tool-tests\s+PASS\b/m);
+    assert.match(fullRes.stdout, /Summary: 19 passed, 0 failed, 0 skipped/);
+
+    const fullLog = readFileSync(join(dir, 'invocations.log'), 'utf8');
+    assert.match(fullLog, /tool-test:sample/);
+    assert.match(fullLog, /tool-test:monthly/);
+});
+
+test('tools/check does not short-circuit on failure and propagates non-zero exit codes', (t) => {
+    const { dir } = createStubRepo({
+        'name-check': [
+            "import { appendFileSync } from 'node:fs';",
+            "appendFileSync('invocations.log', 'name-check\\n');",
+            "console.error('boom from name-check');",
+            'process.exit(2);',
+            '',
+        ].join('\n'),
     });
-    assert.equal(changed.status, 0, changed.stderr);
-    assert.match(changed.stdout, /Changed files \([0-9a-f]{7}\.\.HEAD\): 0/);
-    assert.match(changed.stdout, /\[tools\] Tool tests/);
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+
+    const res = runCheck(['--fast'], { root: dir });
+    assert.equal(res.status, 1);
+    assert.match(res.stdout, /--- FAIL: name-check \(exit 2\) ---/);
+    assert.match(res.stdout, /boom from name-check/);
+    assert.match(res.stdout, /Summary: 17 passed, 1 failed, 0 skipped/);
+
+    const executed = readFileSync(join(dir, 'invocations.log'), 'utf8').trim().split('\n').map((l) => l.split(' ')[0]);
+    assert.deepEqual(executed, EXPECTED_STATIC_IDS);
+});
+
+test('tools/check --changed --run --fast executes only tools-lane checks plus selected lane checks', (t) => {
+    const { dir, write } = createStubRepo();
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+
+    // Workflow-only edit: runs tools lane + release-plan-tests, skips contrast checks
+    write('.github/workflows/audit.yml', 'name: Audit Edited\n');
+    const wfRun = runCheck(['--changed', '--run', '--fast'], { root: dir });
+    assert.equal(wfRun.status, 0, wfRun.stdout + wfRun.stderr);
+    const wfExecuted = readFileSync(join(dir, 'invocations.log'), 'utf8').trim().split('\n').map((l) => l.split(' ')[0]);
+    assert.ok(wfExecuted.includes('security-policy'));
+    assert.ok(wfExecuted.includes('release-plan-tests'));
+    assert.equal(wfExecuted.includes('docs-lint'), false);
+    assert.equal(wfExecuted.includes('contrast'), false);
+
+    // Docs-only edit: runs tools lane + contrast checks, skips workflows checks
+    write('.github/workflows/audit.yml', 'name: Audit\n');
+    write('docs/NOTES.md', '# Updated Notes\n');
+    writeFileSync(join(dir, 'invocations.log'), '');
+    const docsRun = runCheck(['--changed', '--run', '--fast'], { root: dir });
+    assert.equal(docsRun.status, 0, docsRun.stdout + docsRun.stderr);
+    const docsExecuted = readFileSync(join(dir, 'invocations.log'), 'utf8').trim().split('\n').map((l) => l.split(' ')[0]);
+    assert.ok(docsExecuted.includes('security-policy'));
+    assert.ok(docsExecuted.includes('docs-lint'));
+    assert.ok(docsExecuted.includes('contrast'));
+    assert.equal(docsExecuted.includes('release-plan-tests'), false);
+});
+
+test('tools/check fails closed on missing tailwindcss/theme.css by default, skips with --allow-missing-npm, and never skips real errors', (t) => {
+    const missingTwStub = [
+        "console.error(\"Error: Cannot find module 'tailwindcss/theme.css'\");",
+        'process.exit(1);',
+        '',
+    ].join('\n');
+
+    const { dir, write } = createStubRepo({
+        contrast: missingTwStub,
+        'docs-lint': missingTwStub,
+    });
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+
+    // Default: fails closed with clear hint, still running all remaining checks
+    const failClosed = runCheck(['--fast'], { root: dir });
+    assert.equal(failClosed.status, 1);
+    assert.match(failClosed.stdout, /--- FAIL: contrast \(exit 1\) ---/);
+    assert.match(failClosed.stdout, /--- FAIL: docs-lint \(exit 1\) ---/);
+    assert.match(failClosed.stdout, /tailwindcss\/theme\.css not found/);
+    assert.match(failClosed.stdout, /Summary: 16 passed, 2 failed, 0 skipped/);
+
+    // With --allow-missing-npm: skips only the two missing-Tailwind checks and exits 0
+    const allowed = runCheck(['--fast', '--allow-missing-npm'], { root: dir });
+    assert.equal(allowed.status, 0, allowed.stdout + allowed.stderr);
+    assert.match(allowed.stdout, /^contrast\s+SKIP\b/m);
+    assert.match(allowed.stdout, /^docs-lint\s+SKIP\b/m);
+    assert.match(allowed.stdout, /SKIP contrast: skipped: tailwindcss\/theme\.css not found \(--allow-missing-npm\)/);
+    assert.match(allowed.stdout, /Summary: 16 passed, 0 failed, 2 skipped/);
+
+    // A real contrast failure still fails even when --allow-missing-npm is passed
+    write('tools/contrast/check.mjs', "console.error('contrast ratio 2.10 < 4.50'); process.exit(1);\n");
+    const realFail = runCheck(['--fast', '--allow-missing-npm'], { root: dir });
+    assert.equal(realFail.status, 1);
+    assert.match(realFail.stdout, /--- FAIL: contrast \(exit 1\) ---/);
+    assert.match(realFail.stdout, /contrast ratio 2\.10 < 4\.50/);
+    assert.match(realFail.stdout, /Summary: 16 passed, 1 failed, 1 skipped/);
 });
