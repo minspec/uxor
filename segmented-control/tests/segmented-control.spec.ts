@@ -88,5 +88,19 @@ describeRecipe('uxor/segmented-control', () => {
         await expect(d7).toHaveAttribute('tabindex', '0');
         await expect(d30).toHaveAttribute('tabindex', '-1');
         expect(events).toEqual([]);
+
+        // Disabling the remaining enabled choices clears selection, hidden input, and aria-checked.
+        await d7.evaluate((btn: HTMLButtonElement) => {
+            btn.disabled = true;
+        });
+        await d90.evaluate((btn: HTMLButtonElement) => {
+            btn.disabled = true;
+        });
+        await expect(d7).toHaveAttribute('aria-checked', 'false');
+        await expect(d30).toHaveAttribute('aria-checked', 'false');
+        await expect(d90).toHaveAttribute('aria-checked', 'false');
+        await expect(d7).toHaveAttribute('tabindex', '-1');
+        await expect(d90).toHaveAttribute('tabindex', '-1');
+        expect(await page.evaluate(() => new FormData(document.getElementById('segmented-reset-form') as HTMLFormElement).get('period'))).toBe('');
     });
 });

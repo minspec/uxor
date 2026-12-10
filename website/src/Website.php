@@ -11,6 +11,7 @@ use Symfony\Component\Routing\RequestContext;
 use Symfony\Component\Routing\Route;
 use Symfony\Component\Routing\RouteCollection;
 use Symfony\UX\Toolkit\Component\ComponentDocParser;
+use Symfony\UX\Toolkit\Component\PropsDeclarationParser;
 use Symfony\UX\Toolkit\Dependency\ImportmapPackageDependency;
 use Symfony\UX\Toolkit\Dependency\PhpPackageDependency;
 use Symfony\UX\Toolkit\Dependency\RecipeDependency;
@@ -397,6 +398,7 @@ final class Website
         }
 
         $docParser = new ComponentDocParser();
+        $propsParser = new PropsDeclarationParser();
         $directRecipeDeps = [];
         foreach ($recipeDependencies as $name => $deps) {
             $directRecipeDeps[$name] = array_map(static fn (RecipeDependency $dep): string => $dep->name, $deps['recipes']);
@@ -446,7 +448,7 @@ final class Website
                 $composerDeps = array_map(static fn (PhpPackageDependency $dep): string => (string) $dep, $deps['composer']);
                 $importmapDeps = array_map(static fn (ImportmapPackageDependency $dep): string => (string) $dep, $deps['importmap']);
                 $transitive = $transitiveByRecipe[$recipe->name] ?? [];
-                $meta = $this->recipeMetadata($recipe, $docParser, $composerDeps, $transitive);
+                $meta = $this->recipeMetadata($recipe, $docParser, $propsParser, $composerDeps, $transitive);
                 $blocksUsing = array_keys($usedInBlocks[$recipe->name] ?? []);
                 sort($blocksUsing);
 
@@ -462,6 +464,7 @@ final class Website
                     'installCommand' => \sprintf('php bin/console ux:install %s --kit=%s:%s', $recipe->name, $manifest->homepage, $this->ref),
                     'examples' => $counts[$recipe->name] ?? 0,
                     'twigComponents' => $meta['twigComponents'],
+                    'appTemplates' => $meta['appTemplates'],
                     'files' => $meta['files'],
                     'controllers' => $meta['controllers'],
                     'capabilities' => $meta['capabilities'],
@@ -531,17 +534,54 @@ final class Website
      *
      * @return array{
      *     twigComponents: list<array{name: string, template: string, props: list<array<string, mixed>>, blocks: list<array{name: string, description: string}>}>,
+     *     appTemplates: list<array{template: string, kind: string, baseClass: ?string, blocks: list<array{name: string, description: string}>}>,
      *     files: list<string>,
      *     controllers: list<string>,
      *     capabilities: list<string>,
      * }
      */
-    private function recipeMetadata(Recipe $recipe, ComponentDocParser $docParser, array $composerDeps, array $transitiveDeps): array
+    private function recipeMetadata(Recipe $recipe, ComponentDocParser $docParser, PropsDeclarationParser $propsParser, array $composerDeps, array $transitiveDeps): array
     {
         $files = [];
         $controllers = [];
         $twigComponents = [];
+        $appTemplates = [];
         $capabilities = [];
+        $isLiveRecipe = false;
+        foreach ($composerDeps as $pkg) {
+            if (str_starts_with($pkg, 'symfony/ux-live-component')) {
+                $isLiveRecipe = true;
+                $capabilities['live'] = true;
+            }
+        }
+
+        // First pass: inspect copied PHP classes for concrete #[AsLiveComponent] bindings and abstract base classes.
+        $concreteLiveTemplates = [];
+        $abstractBaseClass = null;
+        foreach ($recipe->getFiles() as $file) {
+            $dest = str_replace('\\', '/', $file->destinationRelativePathName);
+            if (!str_starts_with($dest, 'src/') || !str_ends_with($dest, '.php')) {
+                continue;
+            }
+            $phpSource = (string) file_get_contents(Path::join($recipe->absolutePath, $file->sourceRelativePathName));
+            $code = '';
+            foreach (token_get_all($phpSource) as $token) {
+                if (\is_array($token) && (\T_COMMENT === $token[0] || \T_DOC_COMMENT === $token[0])) {
+                    continue;
+                }
+                $code .= \is_array($token) ? $token[1] : $token;
+            }
+            $ns = preg_match('/^\s*namespace\s+([^;]+);/m', $code, $nsMatch) ? trim($nsMatch[1]) : '';
+            if (preg_match('/#\[AsLiveComponent\b([^\]]*)\]/s', $code, $attrMatch)) {
+                if (preg_match('/template\s*:\s*[\'"]([^\'"]+)[\'"]/', $attrMatch[1], $tplMatch)) {
+                    $concreteLiveTemplates['templates/'.ltrim($tplMatch[1], '/')] = true;
+                } elseif (preg_match('/\bclass\s+([A-Za-z_]\w*)/', $code, $clsMatch)) {
+                    $concreteLiveTemplates['templates/components/'.$clsMatch[1].'.html.twig'] = true;
+                }
+            } elseif (preg_match('/\babstract\s+class\s+([A-Za-z_]\w*)/', $code, $absMatch)) {
+                $abstractBaseClass = '' !== $ns ? $ns.'\\'.$absMatch[1] : $absMatch[1];
+            }
+        }
 
         foreach ($recipe->getFiles() as $file) {
             $dest = str_replace('\\', '/', $file->destinationRelativePathName);
@@ -572,25 +612,49 @@ final class Website
                 }
 
                 $doc = $docParser->parse($source);
-                $props = [];
-                foreach ($doc->props as $prop) {
-                    $entry = [
-                        'name' => $prop->name,
-                        'type' => $prop->type,
-                        'description' => $prop->description,
-                        'required' => null === $prop->default,
-                    ];
-                    if (null !== $prop->default) {
-                        $entry['default'] = $prop->default;
+                $declaration = $propsParser->parse($source);
+                $hasDefaultByName = [];
+                if (null !== $declaration) {
+                    foreach ($declaration->props as $declared) {
+                        $hasDefaultByName[$declared->name] = $declared->hasDefault;
                     }
-                    $props[] = $entry;
                 }
+
                 $blocks = [];
                 foreach ($doc->blocks as $block) {
                     $blocks[] = [
                         'name' => $block->name,
                         'description' => $block->description,
                     ];
+                }
+
+                // A Live recipe shipping an abstract base class and a component template with no {% props %} and no
+                // concrete #[AsLiveComponent] class provides an app-bound base template, not a directly callable tag.
+                if ($isLiveRecipe && null === $declaration && !isset($concreteLiveTemplates[$dest]) && null !== $abstractBaseClass) {
+                    $appTemplates[] = [
+                        'template' => $dest,
+                        'kind' => 'live-component-base',
+                        'baseClass' => $abstractBaseClass,
+                        'blocks' => $blocks,
+                    ];
+                    continue;
+                }
+
+                $props = [];
+                foreach ($doc->props as $prop) {
+                    $hasDefault = $hasDefaultByName[$prop->name] ?? (null !== $prop->default);
+                    $entry = [
+                        'name' => $prop->name,
+                        'type' => $prop->type,
+                        'description' => $prop->description,
+                        'required' => !$hasDefault,
+                    ];
+                    if (null !== $prop->default) {
+                        $entry['default'] = $prop->default;
+                    } elseif ($hasDefault) {
+                        $entry['defaultGenerated'] = true;
+                    }
+                    $props[] = $entry;
                 }
                 $twigComponents[] = [
                     'name' => $componentName,
@@ -607,11 +671,6 @@ final class Website
         if (\in_array('turbo', $transitiveDeps, true) || 'turbo' === $recipe->name) {
             $capabilities['turbo'] = true;
         }
-        foreach ($composerDeps as $pkg) {
-            if (str_starts_with($pkg, 'symfony/ux-live-component')) {
-                $capabilities['live'] = true;
-            }
-        }
 
         sort($files);
         $controllers = array_values(array_unique($controllers));
@@ -621,6 +680,7 @@ final class Website
 
         return [
             'twigComponents' => $twigComponents,
+            'appTemplates' => $appTemplates,
             'files' => $files,
             'controllers' => $controllers,
             'capabilities' => $capabilityList,

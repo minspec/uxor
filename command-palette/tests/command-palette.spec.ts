@@ -112,4 +112,31 @@ describeRecipe('uxor/command-palette', () => {
         await expect(dialog).toBeHidden();
         await page.evaluate(() => (document.getElementById('other-modal') as HTMLDialogElement).close());
     });
+
+    test('blocks pointer clicks and subsequent Stimulus actions on aria-disabled items', async ({ page, gotoExample }) => {
+        await gotoExample('uxor/command-palette/default');
+
+        const trigger = page.getByRole('button', { name: /Search/ });
+        const dialog = page.getByRole('dialog', { name: 'Command palette' });
+        await trigger.click();
+        await expect(dialog).toBeVisible();
+
+        await page.evaluate(() => {
+            (window as any).__disabledClicks = 0;
+            const item = document.querySelector('[data-uxor-command-palette-target="item"]')!;
+            item.setAttribute('aria-disabled', 'true');
+            // Register a subsequent Stimulus-style click listener on the same element AND a composed data-action.
+            item.setAttribute('data-action', `${item.getAttribute('data-action')} click->uxor-command-palette#close`);
+            item.addEventListener('click', () => {
+                (window as any).__disabledClicks++;
+            });
+        });
+
+        // A real pointer click lands on an aria-disabled element (browsers do not block clicks on aria-disabled).
+        const item = dialog.locator('[data-uxor-command-palette-target="item"]').first();
+        const box = (await item.boundingBox())!;
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+        await expect(dialog).toBeVisible();
+        expect(await page.evaluate(() => (window as any).__disabledClicks)).toBe(0);
+    });
 });

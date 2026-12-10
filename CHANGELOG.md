@@ -18,8 +18,9 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
   (`<twig:FaqSection>`), `onboarding-checklist` (`<twig:OnboardingChecklist>`), and `billing-overview`
   (`<twig:BillingOverview>`), plus a screen-to-block composition map in `docs/RECIPES.md` and `FOR-AGENTS.md`.
 - Enriched `recipes.json` catalog metadata exported by `website/`: each recipe now exposes parsed `twigComponents`
-  (props and blocks), copied `files`, Stimulus `controllers`, `capabilities`, `transitiveDependencies`, and
-  `usedInBlocks`.
+  (directly callable components with accurate prop requiredness, `defaultGenerated` flags for expression defaults, and
+  blocks), `appTemplates` (app-bound Live Component base templates such as `DataTableLive.html.twig`), copied `files`,
+  Stimulus `controllers`, `capabilities`, `transitiveDependencies`, and `usedInBlocks`.
 - Six Tier 2 authentication and account settings block recipes: `reset-password` (`<twig:ResetPasswordForm>`),
   `verify-email` (`<twig:VerifyEmail>`), `settings-password` (`<twig:SettingsPassword>`), `settings-notifications`
   (`<twig:SettingsNotifications>`), `team-members` (`<twig:TeamMembers>`), and `settings-api-tokens`
@@ -58,7 +59,21 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 - `DangerZone`: aliased `confirmLabel` before entering `<twig:ConfirmDialog>` so `ConfirmDialog`'s own `confirmLabel`
   prop does not shadow the outer label inside its `confirm` block.
 - `Accordion` (`Accordion:Item`): encoded item values injectively into trigger and panel IDs so distinct values
-  differing only in punctuation or spaces (for example `shipping cost` and `shipping-cost`) no longer collide.
+  differing only in punctuation or spaces (for example `shipping cost` and `shipping-cost`) no longer collide, and
+  skipped already-collapsed triggers during single-mode toggle to avoid quadratic panel scans.
+- `dialog` (`DialogController`): rebound backdrop-dismissal, `cancel`, and `close` listeners when a `<dialog>` target
+  is replaced inside a still-connected wrapper (e.g. via Turbo Streams).
+- `CommandPalette`: called `stopImmediatePropagation()` when blocking pointer clicks on `aria-disabled="true"` items so
+  composed application Stimulus actions do not fire.
+- `SegmentedControl`: cleared `#value`, the hidden `<input>`, and `aria-checked` when the last enabled choice becomes
+  disabled.
+- `CopyButton`: skipped `#fallbackCopy()` if an earlier async clipboard write rejects after a newer copy has started or
+  the element disconnected.
+- `ResourceIndex`: deferred `content` block evaluation to the non-empty branch so `empty=true` neither renders unused
+  markup nor fails under strict Twig expressions referencing collection items.
+- Manifest dependencies: added missing `twig/extra-bundle` to `accordion`, `segmented-control`, and `confirm-dialog`
+  (for `html_cva()`), aligned 15 new icon-using manifests to `symfony/ux-icons` (compatible with Symfony UX 3.x), and
+  enforced both checks plus enclosing POST `<form>` action guards in `tools/recipe-contracts.mjs`.
 
 ### Security
 

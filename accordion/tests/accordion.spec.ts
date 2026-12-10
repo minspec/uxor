@@ -71,4 +71,30 @@ describeRecipe('uxor/accordion', () => {
         await expect(first).toHaveAttribute('aria-expanded', 'false');
         await expect(second).toHaveAttribute('aria-expanded', 'true');
     });
+
+    test('only inspects already-expanded items when opening an item in single mode', async ({ page, gotoExample }) => {
+        await gotoExample('uxor/accordion/default');
+
+        // Collapse the initially open item first, then instrument panel id reads while opening item 2.
+        await page.getByRole('button', { name: /How does UXor install/ }).click();
+        await expect(page.locator('[data-controller="uxor-accordion"] [aria-expanded="true"]')).toHaveCount(0);
+
+        await page.evaluate(() => {
+            const triggers = [...document.querySelectorAll('[data-uxor-accordion-target="trigger"]')];
+            (window as any).__controlsReads = 0;
+            for (const btn of triggers) {
+                const orig = btn.getAttribute.bind(btn);
+                btn.getAttribute = (name: string) => {
+                    if ('aria-controls' === name) {
+                        (window as any).__controlsReads++;
+                    }
+                    return orig(name);
+                };
+            }
+        });
+
+        await page.getByRole('button', { name: /Does it require Node\.js/ }).click();
+        // Only the clicked trigger should look up its panel (1 read, not 3).
+        expect(await page.evaluate(() => (window as any).__controlsReads)).toBe(1);
+    });
 });

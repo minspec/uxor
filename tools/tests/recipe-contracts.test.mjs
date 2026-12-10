@@ -6,13 +6,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { checkRecipeContracts, loadKitContracts, parseComponentSchema } from '../recipe-contracts.mjs';
+import { checkRecipeContracts, loadKitContracts, loadLockedComposerVersions, parseComponentSchema, satisfiesComposerConstraint } from '../recipe-contracts.mjs';
 
 const baseBadge = {
     manifest: {
         dependencies: {
             recipe: ['attributes'],
-            composer: ['symfony/ux-twig-component:^3.5', 'twig/html-extra:^3.24.0', 'tales-from-a-dev/twig-tailwind-extra:^1.3.0'],
+            composer: ['twig/extra-bundle', 'symfony/ux-twig-component:^3.5', 'twig/html-extra:^3.24.0', 'tales-from-a-dev/twig-tailwind-extra:^1.3.0'],
         },
     },
     files: {
@@ -182,8 +182,12 @@ test('enforces same_origin policy on POST <form> actions and blocks secret value
             files: {
                 'templates/components/BadForm.html.twig': `
 {%- set _http_action = action|uxor_safe_url('http', null) -%}
+{%- if _http_action is not null -%}
 <form action="{{ _http_action }}" method="post"><input type="hidden" name="_token" value="{{ token }}"></form>
+{%- endif -%}
 <form method="post" action="{{ rawAction }}"><input type="hidden" name="_token" value="{{ token }}"></form>
+{%- set _unguarded = action|uxor_safe_url('same_origin', null) -%}
+<form action="{{ _unguarded }}" method="post"><input type="hidden" name="_token" value="{{ token }}"></form>
 <twig:CopyButton :value="createdToken" />`,
             },
             readme: null,
@@ -192,6 +196,7 @@ test('enforces same_origin policy on POST <form> actions and blocks secret value
     const problems = checkRecipeContracts(failingKit);
     assert.ok(problems.some((p) => p.includes('_http_action') && p.includes("uxor_safe_url('same_origin', null)")));
     assert.ok(problems.some((p) => p.includes('rawAction') && p.includes("uxor_safe_url('same_origin', null)")));
+    assert.ok(problems.some((p) => p.includes('_unguarded') && p.includes('enclosing Twig {% if %} guard')));
     assert.ok(problems.some((p) => p.includes('CopyButton') && p.includes('createdToken')));
 
     const passingKit = {
@@ -202,7 +207,9 @@ test('enforces same_origin policy on POST <form> actions and blocks secret value
             files: {
                 'templates/components/GoodForm.html.twig': `
 {%- set _action = action is not null ? action|uxor_safe_url('same_origin', null) : null -%}
+{%- if _action is not null -%}
 <form action="{{ _action }}" method="post"><input type="hidden" name="_token" value="{{ token }}"></form>
+{%- endif -%}
 <form method="get" action="{{ view.path }}"></form>
 <twig:CopyButton target="#secret-code" />`,
             },
@@ -210,6 +217,34 @@ test('enforces same_origin policy on POST <form> actions and blocks secret value
         },
     };
     assert.deepEqual(checkRecipeContracts(passingKit), []);
+});
+
+test('requires twig/extra-bundle for html_cva() and rejects composer constraints excluding test-host locked versions', () => {
+    const kit = {
+        attributes: baseAttributes,
+        widget: {
+            manifest: {
+                dependencies: {
+                    recipe: ['attributes'],
+                    composer: ['twig/html-extra:^3.24.0', 'symfony/ux-icons:^2.20', 'symfony/ux-twig-component:^3.5'],
+                },
+            },
+            files: {
+                'templates/components/Widget.html.twig': `
+{%- set s = html_cva(base: 'block') -%}
+<div class="{{ s.apply() }}"><twig:ux:icon name="lucide:check" /></div>`,
+            },
+            readme: null,
+        },
+    };
+    const problems = checkRecipeContracts(kit, {
+        lockedComposer: new Map([['symfony/ux-icons', '3.8.1']]),
+    });
+    assert.ok(problems.some((p) => p.includes('missing direct composer dependency "twig/extra-bundle"')));
+    assert.ok(problems.some((p) => p.includes('symfony/ux-icons:^2.20') && p.includes('3.8.1')));
+    assert.equal(satisfiesComposerConstraint('3.8.1', '^2.20|^3.0'), true);
+    assert.equal(satisfiesComposerConstraint('3.8.1', '^2.20'), false);
+    assert.equal(satisfiesComposerConstraint('3.8.1', '^3.5'), true);
 });
 
 test('catches outer component props shadowed inside nested <twig:Child> blocks unless passed or aliased', () => {
@@ -358,6 +393,7 @@ export default class {
 });
 
 test('the real kit passes all recipe contract checks', () => {
-    const kit = loadKitContracts(fileURLToPath(new URL('../..', import.meta.url)));
-    assert.deepEqual(checkRecipeContracts(kit), []);
+    const root = fileURLToPath(new URL('../..', import.meta.url));
+    const kit = loadKitContracts(root);
+    assert.deepEqual(checkRecipeContracts(kit, { lockedComposer: loadLockedComposerVersions(root) }), []);
 });

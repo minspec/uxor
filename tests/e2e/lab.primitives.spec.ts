@@ -159,6 +159,85 @@ test.describe('lab primitives', () => {
         await expect(confirmDialog).toBeHidden();
     });
 
+    test('CommandPalette opened in the top layer closes and resets filter on slow Turbo Back and promoted Turbo Frame Back while staying open across frame advance', async ({ page }) => {
+        const held = await holdUntilCopied(page, '**/lab/slow.css');
+        await page.goto('/lab/primitives');
+        await controllersConnected(page);
+        const sameDocument = await markDocument(page);
+
+        const main = page.getByTestId('main-set');
+        const paletteTrigger = main.getByRole('button', { name: 'Open main palette' });
+        const paletteDialog = main.getByRole('dialog', { name: 'Command palette' });
+        const paletteInput = paletteDialog.getByRole('combobox', { name: 'Command palette' });
+
+        // 1. Open CommandPalette, filter its items, then leave on a slow Turbo Drive visit while open in the top layer.
+        await paletteTrigger.click();
+        await expect(paletteDialog).toBeVisible();
+        await expect(paletteTrigger).toHaveAttribute('aria-expanded', 'true');
+        expect(await paletteDialog.evaluate((el) => el.matches(':modal'))).toBe(true);
+        await paletteInput.fill('secret');
+        await expect(paletteDialog.getByRole('option', { name: 'Password field' })).toBeVisible();
+        await expect(paletteDialog.getByRole('option', { name: 'Copy target' })).toBeHidden();
+
+        await turboOperation(page, {}, () => page.evaluate(() => (window as any).Turbo.visit('/lab/primitives/two')));
+        await shown(page, 'Page two');
+        expect(held(), 'slow.css forced snapshot before disconnect').toBeGreaterThan(0);
+        await sameDocument.expectKept();
+
+        await back(page, 'Page one');
+        await sameDocument.expectKept();
+        await controllersConnected(page);
+
+        await expect(paletteDialog).toBeHidden();
+        await expect(paletteTrigger).toHaveAttribute('aria-expanded', 'false');
+        expect(await page.evaluate(() => document.querySelectorAll(':modal').length)).toBe(0);
+
+        // Reopening restores an empty filter and all commands, then closes cleanly on Escape.
+        await paletteTrigger.click();
+        await expect(paletteDialog).toBeVisible();
+        expect(await paletteDialog.evaluate((el) => el.matches(':modal'))).toBe(true);
+        await expect(paletteInput).toHaveValue('');
+        await expect(paletteDialog.getByRole('option', { name: 'Copy target' })).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(paletteDialog).toBeHidden();
+        await expect(paletteTrigger).toHaveAttribute('aria-expanded', 'false');
+
+        await forward(page, 'Page two');
+        await sameDocument.expectKept();
+
+        // 2. Promoted Turbo Frame advance leaves an open CommandPalette undisturbed, while Back closes and resets it.
+        await page.goto('/lab/primitives');
+        await controllersConnected(page);
+        const sameDocFrame = await markDocument(page);
+
+        await paletteTrigger.click();
+        await expect(paletteDialog).toBeVisible();
+        expect(await paletteDialog.evaluate((el) => el.matches(':modal'))).toBe(true);
+        await paletteInput.fill('secret');
+        await expect(paletteDialog.getByRole('option', { name: 'Copy target' })).toBeHidden();
+
+        await stepFromCode(page, 1);
+        await sameDocFrame.expectKept();
+        await expect(paletteDialog).toBeVisible();
+        expect(await paletteDialog.evaluate((el) => el.matches(':modal'))).toBe(true);
+        await expect(paletteInput).toHaveValue('secret');
+
+        await back(page, { step: 0 });
+        await sameDocFrame.expectKept();
+        await controllersConnected(page);
+
+        await expect(paletteDialog).toBeHidden();
+        await expect(paletteTrigger).toHaveAttribute('aria-expanded', 'false');
+        expect(await page.evaluate(() => document.querySelectorAll(':modal').length)).toBe(0);
+
+        await paletteTrigger.click();
+        await expect(paletteDialog).toBeVisible();
+        await expect(paletteInput).toHaveValue('');
+        await expect(paletteDialog.getByRole('option', { name: 'Copy target' })).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(paletteDialog).toBeHidden();
+    });
+
     test('data-turbo-permanent keeps non-secret permanent primitive state intact while re-masking PasswordInput across Drive navigation', async ({ page }) => {
         await installMockClipboard(page);
         await page.goto('/lab/primitives');
@@ -395,6 +474,10 @@ test.describe('lab primitives', () => {
                 const framed = page.getByTestId('framed-set');
                 await framed.getByRole('radio', { name: '90 days' }).click();
                 await expect(framed.getByRole('radio', { name: '90 days' })).toHaveAttribute('aria-checked', 'true');
+                await framed.getByRole('button', { name: 'Open framed palette' }).click();
+                await expect(framed.getByRole('dialog', { name: 'Command palette' })).toBeVisible();
+                await page.keyboard.press('Escape');
+                await expect(framed.getByRole('dialog', { name: 'Command palette' })).toBeHidden();
             },
         });
 
@@ -406,6 +489,10 @@ test.describe('lab primitives', () => {
             const streamed = page.getByTestId('streamed-set');
             await streamed.getByRole('button', { name: /Launch/ }).click();
             await expect(streamed.getByRole('button', { name: /Launch/ })).toHaveAttribute('aria-current', 'step');
+            await streamed.getByRole('button', { name: 'Open streamed palette' }).click();
+            await expect(streamed.getByRole('dialog', { name: 'Command palette' })).toBeVisible();
+            await page.keyboard.press('Escape');
+            await expect(streamed.getByRole('dialog', { name: 'Command palette' })).toBeHidden();
         }
 
         // N visits: warm one round trip, then assert 4 more round trips leave 1 controller per element and 0 leaked listeners.
@@ -447,6 +534,12 @@ test.describe('lab primitives', () => {
         await expect(live.getByRole('alertdialog', { name: 'Confirm live action?' })).toBeVisible();
         await page.keyboard.press('Escape');
         await expect(live.getByRole('alertdialog', { name: 'Confirm live action?' })).toBeHidden();
+        await live.getByRole('button', { name: 'Open live palette' }).click();
+        const livePalette = live.getByRole('dialog', { name: 'Command palette' });
+        await expect(livePalette).toBeVisible();
+        expect(await livePalette.evaluate((el) => el.matches(':modal'))).toBe(true);
+        await page.keyboard.press('Escape');
+        await expect(livePalette).toBeHidden();
         await live.getByTestId('live-copy').getByRole('button').click();
         await expect(live.getByTestId('live-copy')).toHaveAttribute('data-copied', '');
     });

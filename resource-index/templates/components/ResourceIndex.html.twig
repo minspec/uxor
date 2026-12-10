@@ -38,18 +38,6 @@
     {##- Optional filter controls, search input, or `SegmentedControl` view switcher. -#}
     {%- block toolbar %}{% endblock -%}
 {%- endset -%}
-{%- set _content -%}
-    {##- The main collection content (a `Table`, `DataTable`, or card list), shown when `empty` is false. -#}
-    {%- block content %}{% endblock -%}
-{%- endset -%}
-{%- set _empty_icon -%}
-    {##- Optional icon overriding the default `EmptyState` icon when `empty` is true. -#}
-    {%- block emptyIcon %}{% endblock -%}
-{%- endset -%}
-{%- set _empty_actions -%}
-    {##- Optional custom actions inside the `EmptyState` when `empty` is true. -#}
-    {%- block emptyActions %}{% endblock -%}
-{%- endset -%}
 {%- set _footer -%}
     {##- Optional footer below the collection, such as `Pagination`. -#}
     {%- block footer %}{% endblock -%}
@@ -94,6 +82,14 @@
     {%- endif %}
 
     {%- if empty %}
+        {%- set _empty_icon -%}
+            {##- Optional icon overriding the default `EmptyState` icon when `empty` is true. -#}
+            {%- block emptyIcon %}{% endblock -%}
+        {%- endset -%}
+        {%- set _empty_actions -%}
+            {##- Optional custom actions inside the `EmptyState` when `empty` is true. -#}
+            {%- block emptyActions %}{% endblock -%}
+        {%- endset -%}
         <twig:Card>
             <twig:Card:Content>
                 <twig:EmptyState :title="emptyTitle ~ ''" :description="emptyDescription is not null ? emptyDescription ~ '' : null">
@@ -118,7 +114,10 @@
             </twig:Card:Content>
         </twig:Card>
     {%- else %}
-        <div class="min-w-0">{{ _content }}</div>
+        <div class="min-w-0">
+            {##- The main collection content (a `Table`, `DataTable`, or card list), shown when `empty` is false. -#}
+            {%- block content %}{% endblock -%}
+        </div>
     {%- endif %}
 
     {%- if _footer|trim %}

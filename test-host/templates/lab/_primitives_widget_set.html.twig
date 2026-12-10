@@ -18,7 +18,10 @@
         <code id="{{ prefix }}-copy-source" class="rounded-base border border-default bg-neutral-secondary-soft px-2.5 py-1 font-mono text-xs text-heading">uxor-{{ prefix }}-token</code>
         <twig:CopyButton target="#{{ prefix }}-copy-source" label="Copy {{ prefix }}" data-testid="{{ prefix }}-copy" />
 
-        <twig:CommandPalette id="{{ prefix }}-palette" :shortcut="_shortcut" triggerLabel="Open {{ prefix }} palette" data-testid="{{ prefix }}-palette">
+        <twig:CommandPalette id="{{ prefix }}-palette" :shortcut="_shortcut" data-testid="{{ prefix }}-palette">
+            <twig:block name="trigger">
+                <twig:Button type="button" variant="outline" size="sm" {{ ...palette_trigger_attrs }}>Open {{ prefix }} palette</twig:Button>
+            </twig:block>
             <twig:CommandPalette:Group heading="Actions">
                 <twig:CommandPalette:Item href="#{{ prefix }}-copy-source" keywords="copy">Copy target</twig:CommandPalette:Item>
                 <twig:CommandPalette:Item href="#{{ prefix }}-password" keywords="secret">Password field</twig:CommandPalette:Item>
