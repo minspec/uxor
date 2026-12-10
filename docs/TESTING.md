@@ -1573,7 +1573,7 @@ each shard runs [`tools/ci/playwright-summary.mjs`](../tools/ci/playwright-summa
 
 The script's exit status says what it found: 0 a report it read (whatever its tests did), 2 no report, 3 an invalid
 report, 4 tests not reached. Run it on a local report with `node tools/ci/playwright-summary.mjs` after
-`CI=1 npx playwright test` (CI writes the JSON report); its cases: `node --test 'tools/tests/*.test.mjs' 'tools/monthly/*.test.mjs'`.
+`CI=1 npx playwright test` (CI writes the JSON report); its cases: `node --test 'tools/tests/*.test.mjs' 'tests/e2e/*.test.mjs'`.
 
 ### Fresh release verification
 
@@ -1612,7 +1612,7 @@ checks* whose outputs all say success (a failed setup, a lost summary) leaves it
 The checks share one workspace, so their order guards what they check. The *Workflows* checks run first, before any
 step runs repository code, and the release dry run comes before the release plan's own cases; then *Tool tests*' file
 checks (security policy, inventory, names, ontology via `node tools/ontology.mjs --check`, and archive) before the
-tools' own cases (`node --test 'tools/tests/*.test.mjs' 'tools/monthly/*.test.mjs'`); then *Contrast*. Each group
+tools' own cases (`node --test 'tools/tests/*.test.mjs' 'tests/e2e/*.test.mjs'` and `python3 -m unittest discover -s tools -p 'test_*.py' -t . -v`); then *Contrast*. Each group
 starts with the same guard, `git status --porcelain --untracked-files=no` and `git diff --quiet HEAD`: a tracked file
 that differs from the commit on disk, rewritten by an earlier step's repository code, fails that check, so no check
 validates a restored file while Git keeps another blob for a release to run. The guards take well under a second each;
@@ -1699,8 +1699,8 @@ requests. It runs independently of push CI.
 |---|---|---|
 | *PHP coverage and mutants* | The test host's PHPUnit tests with PCOV: lines and methods of the recipes' `src/`, per file and class, and the methods no test runs. Then [Infection](https://infection.github.io/) on the same directories and tests: the MSI and every surviving mutant (escaped, or on a line no test runs) with its diff | job summary; `php-coverage` artifact: `php-coverage.md`, `clover.xml`, `html/`, `infection.md`, `survivors.md`, Infection's own logs |
 | *Browsers (coverage-chromium-1–3)* | The whole browser suite in Chromium, split into three shards, with V8 coverage of the scripts under `/assets/controllers/` | each shard's Playwright summary; raw recordings, 7 days |
-| *Browsers (engines-firefox-1–3, engines-webkit-1–3)* | The selected projects in each engine split across three shards: every `@screenshot` test against the Chromium baselines (`PW_SCREENSHOTS=all`, no retries), report only: each one matches, differs (with the ratio of different pixels Playwright gives) or fails another way. Their behavior tests run in CI (*Browsers*, Firefox and WebKit), not here | `screenshots-<browser>-<shard>` (`tools/monthly/screenshots.mjs`) and, where some differ, `screenshot-diffs-<browser>-<shard>` (the expected, actual and diff images), 30 days |
-| *Browsers (timings-chromium-1)* | The interaction-count specs (`counts.spec.ts`), 5 runs one after another with `PW_TIMINGS` set: per counted step, the median, the spread (25th to 75th percentile), min and max of its time, from its action until the update it waits for has landed, Playwright's round trips included, and the median of its longest interaction (INP, Event Timing). A count that differs fails the job as in CI | job summary; `timings` artifact (`timings.json`, `timings.md`, `tools/monthly/timings.mjs`), 90 days |
+| *Browsers (engines-firefox-1–3, engines-webkit-1–3)* | The selected projects in each engine split across three shards: every `@screenshot` test against the Chromium baselines (`PW_SCREENSHOTS=all`, no retries), report only: each one matches, differs (with the ratio of different pixels Playwright gives) or fails another way. Their behavior tests run in CI (*Browsers*, Firefox and WebKit), not here | `screenshots-<browser>-<shard>` (`tools/monthly/screenshots.py`) and, where some differ, `screenshot-diffs-<browser>-<shard>` (the expected, actual and diff images), 30 days |
+| *Browsers (timings-chromium-1)* | The interaction-count specs (`counts.spec.ts`), 5 runs one after another with `PW_TIMINGS` set: per counted step, the median, the spread (25th to 75th percentile), min and max of its time, from its action until the update it waits for has landed, Playwright's round trips included, and the median of its longest interaction (INP, Event Timing). A count that differs fails the job as in CI | job summary; `timings` artifact (`timings.json`, `timings.md`, `tools/monthly/timings.py`), 90 days |
 | *Monthly report* | The shards merged and mapped to `<recipe>/assets/controllers/*.js`: lines and functions run per controller, and **every controller method runs once**, the named methods no test ran; the screenshot shards merged per engine; then every number, the timings and the screenshots included, against the previous successful run | job summary; `js-coverage`, `screenshots` (`screenshots.json`, `screenshots.md`) and `monthly-trends` (`monthly.json`, `trends.md`) artifacts |
 
 Artifacts are kept 90 days, so each run finds last month's. A report that cannot be made fails its job, and the
@@ -1713,7 +1713,7 @@ tests run the recipes' files, not the copies `tools/sync-test-host` writes. [`to
 writes a PHPUnit configuration (the test host's, with absolute paths and its `<source>` set to every recipe's `src/`) and
 Infection's: the test host's own code, its copies of the recipes and the tests' fixtures are outside both. On the JS side,
 [`tests/e2e/coverage.ts`](../tests/e2e/coverage.ts) records only the scripts served from `/assets/controllers/`, and
-[`tools/monthly/js-coverage.mjs`](../tools/monthly/js-coverage.mjs) keeps the recipes' controllers (not the test host's
+[`tools/monthly/js_coverage.py`](../tools/monthly/js_coverage.py) keeps the recipes' controllers (not the test host's
 own); vendor and importmap packages are never recorded. A line counts as run when its first character outside a
 comment ran; a controller no test loaded lists every method it declares. A test's own extra pages
 (`context.newPage()`) are not recorded.
@@ -1752,14 +1752,14 @@ dependencies:
 ```sh
 php tools/monthly/php-scope.php coverage/php
 (cd test-host && CREATE_SNAPSHOTS=false bin/phpunit --configuration ../coverage/php/phpunit.xml --coverage-clover ../coverage/php/clover.xml)
-node tools/monthly/php-coverage.mjs --out coverage/php coverage/php/clover.xml
+python3 tools/monthly/php_coverage.py --out coverage/php coverage/php/clover.xml
 (cd test-host && php /path/to/infection.phar --configuration=../coverage/php/infection.json5 --threads=max)
-node tools/monthly/infection.mjs --out coverage/php coverage/php/infection/infection.json
+python3 tools/monthly/infection.py --out coverage/php coverage/php/infection/infection.json
 JS_COVERAGE=$PWD/coverage/js/raw TEST_HOST_URL=https://localhost npx playwright test --project=smoke --project=examples   # Chromium projects; add --shard as in CI
-node tools/monthly/js-coverage.mjs --out coverage/js coverage/js/raw
-node tools/monthly/trends.mjs --out coverage/trends --php coverage/php/php-coverage.json \
+python3 tools/monthly/js_coverage.py --out coverage/js coverage/js/raw
+python3 tools/monthly/trends.py --out coverage/trends --php coverage/php/php-coverage.json \
     --infection coverage/php/infection-summary.json --js coverage/js/js-coverage.json [--previous monthly.json]
-node --test 'tools/monthly/*.test.mjs'   # the report tools' cases
+python3 -m unittest tools/monthly/test_monthly.py   # the report tools' cases
 ```
 
 `JS_COVERAGE` is the only switch: unset, `startJsCoverage()` returns at once and the fixtures behave as before. Delete
@@ -1854,7 +1854,7 @@ and example sizes. The monthly job's coverage run, like CI, has no release proje
 
 **Report only, for now.** The timings never fail a run: each timed step's metrics are printed against
 [`tests/perf/baseline.json`](../tests/perf/baseline.json) in the job summary
-([`tools/ci/release-timings.mjs`](../tools/ci/release-timings.mjs)) until per-metric tolerances are configured. A
+([`tools/ci/release_timings.py`](../tools/ci/release_timings.py)) until per-metric tolerances are configured. A
 behavior assertion, a leak counter over its tolerance, or a fuzzing or property failure fails the run as any test does.
 `main`'s ruleset requires *Release checks* on every release pull request. A recorded baseline comes only
 from a run whose tests, properties and evidence all passed, and `--record` refuses a partial run (a step with fewer
@@ -1886,15 +1886,15 @@ RELEASE_CHECKS=1 FUZZ_BUDGET_MS=60000 npx playwright test tests/e2e/release.fuzz
 (cd test-host && SEED=$RANDOM PROPERTY_RUNS=2000 bin/phpunit --group property)
 # the timings against the baseline, and a baseline recorded from them (one worker: the timings are the point)
 RELEASE_CHECKS=1 PLAYWRIGHT_JSON_OUTPUT_NAME=test-results/timings.json npx playwright test tests/e2e/release.timings.spec.ts --project=release --workers=1 --reporter=json
-node tools/ci/release-timings.mjs --baseline tests/perf/baseline.json test-results/timings.json
-node tools/ci/release-timings.mjs --record tests/perf/baseline.json --commit "$(git rev-parse HEAD)" test-results/timings.json
+python3 tools/ci/release_timings.py --baseline tests/perf/baseline.json test-results/timings.json
+python3 tools/ci/release_timings.py --record tests/perf/baseline.json --commit "$(git rev-parse HEAD)" test-results/timings.json
 ```
 
 **Recording a baseline.** Run the workflow by hand on `dev` with `record` checked: the `release-baseline` artifact is
 the run's timings as a `baseline.json` (per step and metric, INP included, the median and the spread of the runs, with
 the commit, the date and the timing harness). It replaces `tests/perf/baseline.json` through a pull request that shows the
 old and new numbers (the report of that run, which compares them). A baseline of another timing harness (`HARNESS` in
-`tools/ci/release-timings.mjs`, raised whenever a metric starts measuring something else) is not compared with: the
+`tools/ci/release_timings.py`, raised whenever a metric starts measuring something else) is not compared with: the
 report says to record it again.
 
 ## Mocked provider authentication

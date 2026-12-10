@@ -76,7 +76,7 @@ while IFS= read -r path; do
         # with RELEASE_CHECKS: release-checks.yml), never in CI's browser job; the inventory names the specs, and the
         # detector's cases run in Tool tests
         tests/e2e/release.*.spec.ts) on contrast ;;
-        tests/e2e/leak-detector.mjs | tests/perf/baseline.json) ;;
+        tests/e2e/leak-detector.mjs | tests/e2e/*.test.mjs | tests/perf/baseline.json) ;;
         tests/e2e/*.spec.ts) on contrast test-host ;;
         # tools/playwright-image.*: the browser image the browser job pulls and playwright.config.ts runs (its cases run
         # in Tool tests, on every run)
@@ -105,14 +105,14 @@ while IFS= read -r path; do
         tools/tests/sync-test-host.sh | tools/tests/fixtures/sync-test-host/*) on test-host ;;
         tools/phpstan.neon | tools/ci/phpstan/composer.json | tools/ci/phpstan/composer.lock) on php ;;
         # The release checks' tools: no CI push job runs them, so their cases (Tool tests) check them
-        tools/ci/release-checks.mjs | tools/ci/release-evidence.mjs | tools/ci/release-failure.mjs | tools/ci/release-timings.mjs) ;;
+        tools/ci/release-checks.mjs | tools/ci/release-evidence.mjs | tools/ci/release-failure.mjs | tools/ci/release_timings.py) ;;
         tools/ci/with-playwright-browser.sh) on static-site ;;
         tools/ci/background.mjs) on static-site test-host ;;
         # the shard plan and the results summary (run-provenance.mjs is its import) decide the browser job's verdict
         tools/ci/*) on test-host ;;
         # Tools' cases and their fixtures, and the monthly report tools: Tool tests runs them on every run
         # The name check reads every file, so Tool tests runs it on every run too
-        tools/tests/*.test.mjs | tools/tests/workflow-step.mjs | tools/tests/fixtures/playwright-results/* | tools/monthly/*) ;;
+        tools/tests/*.test.mjs | tools/tests/test_*.py | tools/tests/workflow-step.mjs | tools/tests/workflow_step.py | tools/tests/__init__.py | tools/tests/fixtures/playwright-results/* | tools/monthly/* | tools/__init__.py) ;;
         tools/name-check.mjs) ;;
         # release.yml's plan: Workflows runs its cases and its dry run
         tools/release-plan.sh | tools/tests/release-plan.sh) on workflows ;;

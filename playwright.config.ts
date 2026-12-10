@@ -114,7 +114,7 @@ function browserProjects(browser: keyof typeof desktop) {
             fullyParallel: true,
             // the broad axe scans (a11y.spec.ts) run in Chromium only: Firefox and WebKit run the behavior; the
             // release checks' own specs (release.*.spec.ts) run in the `release` project only (below)
-            testIgnore: ['examples/**', 'release.*.spec.ts', ...(other ? ['a11y.spec.ts'] : [])],
+            testIgnore: ['examples/**', 'release.*.spec.ts', '**/*.test.mjs', ...(other ? ['a11y.spec.ts'] : [])],
             ...toolkitSelection,
             use: { ...devices[desktop[browser]] },
         },

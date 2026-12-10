@@ -328,7 +328,7 @@ jobs:
                   elif [ "$RECORD" = true ]; then
                       echo "::warning::No baseline recorded: the release checks did not all pass (tests: $TESTS_OUTCOME, properties: $PROPERTIES_OUTCOME, evidence: $EVIDENCE_OUTCOME)"
                   fi
-                  node tools/ci/release-timings.mjs "${args[@]}" playwright-results/results.json
+                  python3 tools/ci/release_timings.py "${args[@]}" playwright-results/results.json
 
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               if: ${{ !cancelled() }}

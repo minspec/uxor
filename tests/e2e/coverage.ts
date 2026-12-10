@@ -10,7 +10,7 @@ import type { CDPSession, Page, TestInfo } from '@playwright/test';
  * flushes snapshots before full navigations, frame navigations, page close and teardown so V8 never drops pre-navigation
  * execution counts, merges them per script, and writes the scripts served from /assets/controllers/ and /assets/lib/
  * to <JS_COVERAGE>/<test id>-<retry>.json: their URL, the SHA-256 of the served source and V8's merged functions with
- * their ranges and counts. tools/monthly/js-coverage.mjs merges the files and maps them to
+ * their ranges and counts. tools/monthly/js_coverage.py merges the files and maps them to
  * <recipe>/assets/controllers/*.js and <recipe>/assets/lib/*.js; vendor and importmap packages are never written. A
  * page the test opens itself (context.newPage()) is not recorded.
  */
