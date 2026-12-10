@@ -64,7 +64,9 @@ sanitization boundary. Both the check and its manifest are code-owner paths.
 maintainer's review, which the ruleset for `main` requires on its pull requests. Pull requests into `dev` are not
 required to have that review, and no active ruleset covers release branches, so there the maintainer's own merging is
 what holds. Besides `.github/`, `AGENTS.md`, `SECURITY.md` and the policy's own files (`tools/security-policy.mjs`,
-`tools/security-sinks.json`, `tools/tests/security-policy.test.mjs`), they include the CI change-selection and
+`tools/security-sinks.json`, `tools/lib/php-sinks.php`, `tools/tests/security-policy.test.mjs`), they include the Twig
+AST contract analyzer and tests (`test-host/tests/Contract/TwigAstContractAnalyzer.php`,
+`test-host/tests/Contract/TwigAstContractTest.php`), the CI change-selection and
 lane-planning scripts (`tools/ci-changes.sh`, `tools/ci/plan-lanes.mjs`), the companion package policy and metadata
 (`tools/check-companions.mjs`, `tools/companions.json`), the project ontology (`tools/ontology.json`,
 `tools/ontology.mjs`, `tools/lib/ontology.mjs`), the kit release archive verifier (`tools/check-kit-archive.mjs`,

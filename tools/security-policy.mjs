@@ -36,6 +36,8 @@ const requiredOwners = [
     '/.github/',
     '/AGENTS.md',
     '/SECURITY.md',
+    '/test-host/tests/Contract/TwigAstContractAnalyzer.php',
+    '/test-host/tests/Contract/TwigAstContractTest.php',
     '/tools/check-companions.mjs',
     '/tools/companions.json',
     '/tools/lib/ontology.mjs',
@@ -67,7 +69,17 @@ const sinkRules = [
     },
 ];
 
-const scannedExtensions = new Set([...sinkRules.flatMap((rule) => rule.extensions), '.php']);
+const scannedExtensions = new Set(sinkRules.flatMap((rule) => rule.extensions));
+const phpExtensionPattern = /\.(?:php|phtml|inc)$/i;
+const phpSourceHeaderPattern = /^\uFEFF?(?:#![^\n]*\bphp\d*(?:\.\d+)*\b|\s*<\?(?:php(?:\s|$)|=))/i;
+
+function isPhpFile(path, source, explicitExtension) {
+    const extension = explicitExtension ?? extname(path);
+    if (phpExtensionPattern.test(extension)) {
+        return true;
+    }
+    return extension === '' && phpSourceHeaderPattern.test(source);
+}
 
 const normalize = (path) => path.split(sep).join('/');
 
@@ -386,12 +398,13 @@ export function findSinks(files) {
     const findings = [];
     const phpFiles = [];
     for (const file of files) {
-        // a file may name its language when its path has no extension (an executable script)
-        const extension = file.extension ?? extname(file.path);
-        if (extension === '.php') {
+        // a file may name its language when its path has no extension (an executable script),
+        // and extensionless files starting with a PHP shebang or <?php tag are always scanned as PHP
+        if (isPhpFile(file.path, file.source, file.extension)) {
             phpFiles.push(file);
             continue;
         }
+        const extension = file.extension ?? extname(file.path);
         for (const rule of sinkRules.filter((candidate) => candidate.extensions.includes(extension))) {
             const pattern = new RegExp(rule.pattern.source, rule.pattern.flags);
             for (const match of file.source.matchAll(pattern)) {
@@ -559,13 +572,28 @@ export function securityFiles(root) {
             paths.push(...walk(join(root, directory)));
         }
     }
-    const files = paths
+    const files = [];
+    const seen = new Set();
+    for (const path of paths) {
         // Toolkit's Markdown templates emit document source. Its HTML templates emit markup for the website.
-        .filter((path) => !(path.startsWith(join(root, 'website/templates/toolkit/doc') + sep) && path.endsWith('.md.twig')))
-        .filter((path) => scannedExtensions.has(extname(path)))
-        .map((path) => ({ path: normalize(relative(root, path)), source: readFileSync(path, 'utf8') }));
+        if (path.startsWith(join(root, 'website/templates/toolkit/doc') + sep) && path.endsWith('.md.twig')) {
+            continue;
+        }
+        const extension = extname(path);
+        const relPath = normalize(relative(root, path));
+        if (phpExtensionPattern.test(extension) || scannedExtensions.has(extension)) {
+            files.push({ path: relPath, source: readFileSync(path, 'utf8') });
+            seen.add(relPath);
+        } else if (extension === '') {
+            const source = readFileSync(path, 'utf8');
+            if (phpSourceHeaderPattern.test(source)) {
+                files.push({ path: relPath, source, extension: '.php' });
+                seen.add(relPath);
+            }
+        }
+    }
     for (const path of ['website/bin/build']) {
-        if (existsSync(join(root, path))) {
+        if (!seen.has(path) && existsSync(join(root, path))) {
             files.push({ path, source: readFileSync(join(root, path), 'utf8'), extension: '.php' });
         }
     }

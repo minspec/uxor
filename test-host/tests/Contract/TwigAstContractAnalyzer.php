@@ -55,7 +55,12 @@ use Twig\Source;
  * @phpstan-type Binding array{kind: 'expr', expr: Node, versions: VersionMap}|array{kind: 'phi', keys: list<string>}|array{kind: 'opaque'}
  * @phpstan-type VersionBindings array<string, Binding>
  * @phpstan-type Assumption array{expr: Node, truthy: bool, versions: VersionMap}
- * @phpstan-type FormTagPart array{kind: 'text', text: string}|array{kind: 'expr', node: Node, versions: VersionMap}
+ * @phpstan-type TagPart array{kind: 'text', text: string}|array{kind: 'expr', node: Node, versions: VersionMap}|array{kind: 'dynamic'}
+ * @phpstan-type ParsedAttributes array{attributes: array<string, list<list<TagPart>>>, hasDynamicAttributeName: bool, dynamicAttributeExpressions: list<Node>}
+ * @phpstan-type InlineBranch array{attributes: array<string, list<list<TagPart>>>, hasDynamicAttributeName: bool, dynamicAttributeExpressions: list<Node>, assumptions: list<Assumption>}
+ * @phpstan-type OpenTag array{tag: 'form'|'button'|'input', line: int, parts: list<TagPart>, quote: ?string, conditionalGroups: list<list<InlineBranch>>}
+ * @phpstan-type FormActionVariant array{actions: list<list<TagPart>>, inlineAssumptions: list<Assumption>}
+ * @phpstan-type FormContext array{line: int, isPostCapable: bool, id: ?string, actionVariants: list<FormActionVariant>}
  */
 final class TwigAstContractAnalyzer
 {
@@ -111,10 +116,12 @@ final class TwigAstContractAnalyzer
     }
 
     /**
-     * Verify every `<form ... method="post">` in the Twig AST binds `action` to either a literal `path(...)`
-     * route or a `|uxor_safe_url('same_origin', null)` expression enclosed in an `IfNode` branch that
-     * logically proves the action expression is non-null (distinguishing truthy branches from `else` branches
-     * and closed `endif` scopes).
+     * Verify every POST-capable `<form>` (including entity-encoded, dynamic, or conditionally emitted
+     * `method` / dynamic attributes not provably static `get` or `dialog`) and every POST-capable
+     * `<button>` / `<input>` (`formaction` / `formmethod` overrides) binds its POST target to either
+     * a literal `path(...)` route or a `|uxor_safe_url('same_origin', null)` expression enclosed in
+     * an `IfNode` branch that logically proves the target expression is non-null (distinguishing
+     * truthy branches from `else` branches and closed `endif` scopes).
      *
      * @return array{checked: int, problems: list<string>}
      */
@@ -125,7 +132,7 @@ final class TwigAstContractAnalyzer
         $problems = [];
         /** @var VersionBindings $versionBindings */
         $versionBindings = [];
-        $this->walkModule($module, $templatePath, [], $versionBindings, [], [], $checked, $problems);
+        $this->walkModule($module, $templatePath, [], $versionBindings, [], [], [], $checked, $problems);
 
         return ['checked' => $checked, 'problems' => $problems];
     }
@@ -226,6 +233,7 @@ final class TwigAstContractAnalyzer
      * @param VersionMap $versions
      * @param VersionBindings $versionBindings
      * @param list<Assumption> $assumptions
+     * @param list<FormContext> $formStack
      * @param array<int|string, ModuleNode> $embeddedByIndex
      * @param list<string> $problems
      */
@@ -235,6 +243,7 @@ final class TwigAstContractAnalyzer
         array $versions,
         array &$versionBindings,
         array $assumptions,
+        array $formStack,
         array $embeddedByIndex,
         int &$checked,
         array &$problems,
@@ -254,6 +263,7 @@ final class TwigAstContractAnalyzer
         $visitedBlocks = [];
 
         $bodyVersions = $versions;
+        $bodyFormStack = $formStack;
         $body = $module->getNode('body');
         $this->walkSequence(
             $this->flattenSequence($body),
@@ -262,6 +272,7 @@ final class TwigAstContractAnalyzer
             $bodyVersions,
             $versionBindings,
             $assumptions,
+            $bodyFormStack,
             $embeddedByIndex,
             $visitedEmbedded,
             $visitedBlocks,
@@ -279,6 +290,7 @@ final class TwigAstContractAnalyzer
             }
             $visitedBlocks[$key] = true;
             $blockVersions = $bodyVersions;
+            $blockFormStack = $formStack;
             $this->walkSequence(
                 $this->flattenSequence($blockBody),
                 $module,
@@ -286,6 +298,7 @@ final class TwigAstContractAnalyzer
                 $blockVersions,
                 $versionBindings,
                 $assumptions,
+                $blockFormStack,
                 $embeddedByIndex,
                 $visitedEmbedded,
                 $visitedBlocks,
@@ -297,6 +310,7 @@ final class TwigAstContractAnalyzer
         $macros = $module->getNode('macros');
         foreach ($macros as $macro) {
             $macroVersions = [];
+            $macroFormStack = [];
             $this->walkSequence(
                 $this->flattenSequence($macro),
                 $module,
@@ -304,6 +318,7 @@ final class TwigAstContractAnalyzer
                 $macroVersions,
                 $versionBindings,
                 [],
+                $macroFormStack,
                 $embeddedByIndex,
                 $visitedEmbedded,
                 $visitedBlocks,
@@ -315,7 +330,7 @@ final class TwigAstContractAnalyzer
         // Fail-closed fallback: if any embedded template was not linked via a ComponentNode/EmbedNode, walk it too.
         foreach ($localEmbedded as $index => $embedded) {
             if (!isset($visitedEmbedded[$index])) {
-                $this->walkModule($embedded, $templatePath, $bodyVersions, $versionBindings, $assumptions, $embeddedByIndex, $checked, $problems);
+                $this->walkModule($embedded, $templatePath, $bodyVersions, $versionBindings, $assumptions, $formStack, $embeddedByIndex, $checked, $problems);
             }
         }
     }
@@ -351,6 +366,7 @@ final class TwigAstContractAnalyzer
      * @param VersionMap $versions
      * @param VersionBindings $versionBindings
      * @param list<Assumption> $assumptions
+     * @param list<FormContext> $formStack
      * @param array<int|string, ModuleNode> $embeddedByIndex
      * @param array<int|string, true> $visitedEmbedded
      * @param array<string, true> $visitedBlocks
@@ -363,25 +379,26 @@ final class TwigAstContractAnalyzer
         array &$versions,
         array &$versionBindings,
         array $assumptions,
+        array &$formStack,
         array $embeddedByIndex,
         array &$visitedEmbedded,
         array &$visitedBlocks,
         int &$checked,
         array &$problems,
     ): void {
-        /** @var array{line: int, parts: list<FormTagPart>, quote: ?string}|null $openForm */
-        $openForm = null;
+        /** @var OpenTag|null $openTag */
+        $openTag = null;
 
         foreach ($statements as $stmt) {
             if ($stmt instanceof TextNode) {
                 $data = (string) $stmt->getAttribute('data');
-                $this->consumeFormText($data, $stmt->getTemplateLine(), $openForm, $templatePath, $versionBindings, $assumptions, $checked, $problems);
+                $this->consumeHtmlText($data, $stmt->getTemplateLine(), $openTag, $templatePath, $versionBindings, $assumptions, $formStack, $checked, $problems);
                 continue;
             }
 
             if ($stmt instanceof PrintNode) {
-                if (null !== $openForm) {
-                    $openForm['parts'][] = [
+                if (null !== $openTag) {
+                    $openTag['parts'][] = [
                         'kind' => 'expr',
                         'node' => $this->unwrapAutoEscape($stmt->getNode('expr')),
                         'versions' => $versions,
@@ -401,6 +418,7 @@ final class TwigAstContractAnalyzer
                 if ((bool) $stmt->getAttribute('capture')) {
                     $values = $stmt->getNode('values');
                     $captureBody = $values instanceof CaptureNode ? $values->getNode('body') : $values;
+                    $captureFormStack = [];
                     $this->walkSequence(
                         $this->flattenSequence($captureBody),
                         $currentModule,
@@ -408,6 +426,7 @@ final class TwigAstContractAnalyzer
                         $versions,
                         $versionBindings,
                         $assumptions,
+                        $captureFormStack,
                         $embeddedByIndex,
                         $visitedEmbedded,
                         $visitedBlocks,
@@ -443,13 +462,18 @@ final class TwigAstContractAnalyzer
                 continue;
             }
 
+            if (null !== $openTag) {
+                $this->consumeStatementInsideOpenTag($stmt, $openTag, $currentModule, $versions, $versionBindings);
+                continue;
+            }
+
             if ($stmt instanceof IfNode) {
-                $this->walkIfNode($stmt, $currentModule, $templatePath, $versions, $versionBindings, $assumptions, $embeddedByIndex, $visitedEmbedded, $visitedBlocks, $checked, $problems);
+                $this->walkIfNode($stmt, $currentModule, $templatePath, $versions, $versionBindings, $assumptions, $formStack, $embeddedByIndex, $visitedEmbedded, $visitedBlocks, $checked, $problems);
                 continue;
             }
 
             if ($stmt instanceof ForNode) {
-                $this->walkForNode($stmt, $currentModule, $templatePath, $versions, $versionBindings, $assumptions, $embeddedByIndex, $visitedEmbedded, $visitedBlocks, $checked, $problems);
+                $this->walkForNode($stmt, $currentModule, $templatePath, $versions, $versionBindings, $assumptions, $formStack, $embeddedByIndex, $visitedEmbedded, $visitedBlocks, $checked, $problems);
                 continue;
             }
 
@@ -457,7 +481,7 @@ final class TwigAstContractAnalyzer
                 $index = $stmt->getAttribute('embedded_index');
                 if ((\is_int($index) || \is_string($index)) && isset($embeddedByIndex[$index])) {
                     $visitedEmbedded[$index] = true;
-                    $this->walkModule($embeddedByIndex[$index], $templatePath, $versions, $versionBindings, $assumptions, $embeddedByIndex, $checked, $problems);
+                    $this->walkModule($embeddedByIndex[$index], $templatePath, $versions, $versionBindings, $assumptions, $formStack, $embeddedByIndex, $checked, $problems);
                 }
                 continue;
             }
@@ -466,7 +490,7 @@ final class TwigAstContractAnalyzer
                 $index = $stmt->getAttribute('index');
                 if ((\is_int($index) || \is_string($index)) && isset($embeddedByIndex[$index])) {
                     $visitedEmbedded[$index] = true;
-                    $this->walkModule($embeddedByIndex[$index], $templatePath, $versions, $versionBindings, $assumptions, $embeddedByIndex, $checked, $problems);
+                    $this->walkModule($embeddedByIndex[$index], $templatePath, $versions, $versionBindings, $assumptions, $formStack, $embeddedByIndex, $checked, $problems);
                 }
                 continue;
             }
@@ -477,6 +501,7 @@ final class TwigAstContractAnalyzer
                 if ($blocks->hasNode($blockName) && !isset($visitedBlocks[$blockName])) {
                     $visitedBlocks[$blockName] = true;
                     $blockVersions = $versions;
+                    $blockFormStack = $formStack;
                     $this->walkSequence(
                         $this->flattenSequence($blocks->getNode($blockName)),
                         $currentModule,
@@ -484,6 +509,7 @@ final class TwigAstContractAnalyzer
                         $blockVersions,
                         $versionBindings,
                         $assumptions,
+                        $blockFormStack,
                         $embeddedByIndex,
                         $visitedEmbedded,
                         $visitedBlocks,
@@ -495,7 +521,7 @@ final class TwigAstContractAnalyzer
             }
 
             if ($stmt instanceof WithNode) {
-                $this->walkWithNode($stmt, $currentModule, $templatePath, $versions, $versionBindings, $assumptions, $embeddedByIndex, $visitedEmbedded, $visitedBlocks, $checked, $problems);
+                $this->walkWithNode($stmt, $currentModule, $templatePath, $versions, $versionBindings, $assumptions, $formStack, $embeddedByIndex, $visitedEmbedded, $visitedBlocks, $checked, $problems);
                 continue;
             }
 
@@ -508,6 +534,7 @@ final class TwigAstContractAnalyzer
                         $versions,
                         $versionBindings,
                         $assumptions,
+                        $formStack,
                         $embeddedByIndex,
                         $visitedEmbedded,
                         $visitedBlocks,
@@ -527,6 +554,7 @@ final class TwigAstContractAnalyzer
                     $versions,
                     $versionBindings,
                     $assumptions,
+                    $formStack,
                     $embeddedByIndex,
                     $visitedEmbedded,
                     $visitedBlocks,
@@ -549,6 +577,7 @@ final class TwigAstContractAnalyzer
      * @param VersionMap $versions
      * @param VersionBindings $versionBindings
      * @param list<Assumption> $assumptions
+     * @param list<FormContext> $formStack
      * @param array<int|string, ModuleNode> $embeddedByIndex
      * @param array<int|string, true> $visitedEmbedded
      * @param array<string, true> $visitedBlocks
@@ -561,6 +590,7 @@ final class TwigAstContractAnalyzer
         array &$versions,
         array &$versionBindings,
         array $assumptions,
+        array &$formStack,
         array $embeddedByIndex,
         array &$visitedEmbedded,
         array &$visitedBlocks,
@@ -570,9 +600,12 @@ final class TwigAstContractAnalyzer
         $tests = $ifNode->getNode('tests');
         $testCount = \count($tests);
         $entryVersions = $versions;
+        $entryFormStack = $formStack;
         $priorFalseAssumptions = $assumptions;
         /** @var list<VersionMap> $exitVersionMaps */
         $exitVersionMaps = [];
+        /** @var list<list<FormContext>> $exitFormStacks */
+        $exitFormStacks = [];
 
         for ($i = 0; $i < $testCount; $i += 2) {
             $condition = $tests->getNode((string) $i);
@@ -580,6 +613,7 @@ final class TwigAstContractAnalyzer
 
             $condVersions = $entryVersions;
             $branchVersions = $entryVersions;
+            $branchFormStack = $entryFormStack;
             $this->invalidateInlineAssignments($condition, $branchVersions, $versionBindings);
 
             $branchAssumptions = $priorFalseAssumptions;
@@ -592,6 +626,7 @@ final class TwigAstContractAnalyzer
                 $branchVersions,
                 $versionBindings,
                 $branchAssumptions,
+                $branchFormStack,
                 $embeddedByIndex,
                 $visitedEmbedded,
                 $visitedBlocks,
@@ -599,6 +634,7 @@ final class TwigAstContractAnalyzer
                 $problems,
             );
             $exitVersionMaps[] = $branchVersions;
+            $exitFormStacks[] = $branchFormStack;
 
             $priorFalseAssumptions[] = ['expr' => $condition, 'truthy' => false, 'versions' => $condVersions];
             $this->invalidateInlineAssignments($condition, $entryVersions, $versionBindings);
@@ -606,6 +642,7 @@ final class TwigAstContractAnalyzer
 
         if ($ifNode->hasNode('else')) {
             $elseVersions = $entryVersions;
+            $elseFormStack = $entryFormStack;
             $this->walkSequence(
                 $this->flattenSequence($ifNode->getNode('else')),
                 $currentModule,
@@ -613,6 +650,7 @@ final class TwigAstContractAnalyzer
                 $elseVersions,
                 $versionBindings,
                 $priorFalseAssumptions,
+                $elseFormStack,
                 $embeddedByIndex,
                 $visitedEmbedded,
                 $visitedBlocks,
@@ -620,11 +658,14 @@ final class TwigAstContractAnalyzer
                 $problems,
             );
             $exitVersionMaps[] = $elseVersions;
+            $exitFormStacks[] = $elseFormStack;
         } else {
             $exitVersionMaps[] = $entryVersions;
+            $exitFormStacks[] = $entryFormStack;
         }
 
         $versions = $this->mergeBranchVersions($entryVersions, $exitVersionMaps, $versionBindings);
+        $formStack = $this->mergeBranchFormStacks($entryFormStack, $exitFormStacks);
     }
 
     /**
@@ -634,6 +675,7 @@ final class TwigAstContractAnalyzer
      * @param VersionMap $versions
      * @param VersionBindings $versionBindings
      * @param list<Assumption> $assumptions
+     * @param list<FormContext> $formStack
      * @param array<int|string, ModuleNode> $embeddedByIndex
      * @param array<int|string, true> $visitedEmbedded
      * @param array<string, true> $visitedBlocks
@@ -646,6 +688,7 @@ final class TwigAstContractAnalyzer
         array &$versions,
         array &$versionBindings,
         array $assumptions,
+        array &$formStack,
         array $embeddedByIndex,
         array &$visitedEmbedded,
         array &$visitedBlocks,
@@ -657,6 +700,7 @@ final class TwigAstContractAnalyzer
         }
 
         $entryVersions = $versions;
+        $entryFormStack = $formStack;
         /** @var array<string, true> $loopScoped */
         $loopScoped = ['loop' => true];
         foreach (['key_target', 'value_target'] as $targetKey) {
@@ -670,6 +714,7 @@ final class TwigAstContractAnalyzer
 
         $bodyNode = $forNode->getNode('body');
         $bodyVersions = $entryVersions;
+        $bodyFormStack = $entryFormStack;
         foreach (array_keys($loopScoped) as $scopedName) {
             $this->assignOpaque($scopedName, $bodyVersions, $versionBindings);
         }
@@ -687,6 +732,7 @@ final class TwigAstContractAnalyzer
             $bodyVersions,
             $versionBindings,
             $assumptions,
+            $bodyFormStack,
             $embeddedByIndex,
             $visitedEmbedded,
             $visitedBlocks,
@@ -706,9 +752,12 @@ final class TwigAstContractAnalyzer
 
         /** @var list<VersionMap> $exitVersionMaps */
         $exitVersionMaps = [$bodyExitVersions];
+        /** @var list<list<FormContext>> $exitFormStacks */
+        $exitFormStacks = [$bodyFormStack];
 
         if ($forNode->hasNode('else')) {
             $elseVersions = $entryVersions;
+            $elseFormStack = $entryFormStack;
             foreach (array_keys($loopScoped) as $scopedName) {
                 $this->assignOpaque($scopedName, $elseVersions, $versionBindings);
             }
@@ -719,6 +768,7 @@ final class TwigAstContractAnalyzer
                 $elseVersions,
                 $versionBindings,
                 $assumptions,
+                $elseFormStack,
                 $embeddedByIndex,
                 $visitedEmbedded,
                 $visitedBlocks,
@@ -733,11 +783,14 @@ final class TwigAstContractAnalyzer
                 }
             }
             $exitVersionMaps[] = $elseVersions;
+            $exitFormStacks[] = $elseFormStack;
         } else {
             $exitVersionMaps[] = $entryVersions;
+            $exitFormStacks[] = $entryFormStack;
         }
 
         $versions = $this->mergeBranchVersions($entryVersions, $exitVersionMaps, $versionBindings);
+        $formStack = $this->mergeBranchFormStacks($entryFormStack, $exitFormStacks);
     }
 
     /**
@@ -747,6 +800,7 @@ final class TwigAstContractAnalyzer
      * @param VersionMap $versions
      * @param VersionBindings $versionBindings
      * @param list<Assumption> $assumptions
+     * @param list<FormContext> $formStack
      * @param array<int|string, ModuleNode> $embeddedByIndex
      * @param array<int|string, true> $visitedEmbedded
      * @param array<string, true> $visitedBlocks
@@ -759,6 +813,7 @@ final class TwigAstContractAnalyzer
         array &$versions,
         array &$versionBindings,
         array $assumptions,
+        array &$formStack,
         array $embeddedByIndex,
         array &$visitedEmbedded,
         array &$visitedBlocks,
@@ -813,6 +868,7 @@ final class TwigAstContractAnalyzer
             $innerVersions,
             $versionBindings,
             $innerAssumptions,
+            $formStack,
             $embeddedByIndex,
             $visitedEmbedded,
             $visitedBlocks,
@@ -822,21 +878,102 @@ final class TwigAstContractAnalyzer
     }
 
     /**
-     * Scan a `TextNode`'s HTML content for `<form ...>` opening tags (which may span multiple sibling
-     * `TextNode`/`PrintNode` items).
+     * Merge enclosing `<form>` stacks across control-flow branches: if all branches leave the same
+     * stack unchanged, return it directly; otherwise retain the deepest stack and conservatively
+     * union `isPostCapable` and non-POST action variants at each open form depth.
      *
-     * @param array{line: int, parts: list<FormTagPart>, quote: ?string}|null $openForm
+     * @param list<FormContext> $entryStack
+     * @param list<list<FormContext>> $exitStacks
+     * @return list<FormContext>
+     */
+    private function mergeBranchFormStacks(array $entryStack, array $exitStacks): array
+    {
+        if ([] === $exitStacks) {
+            return $entryStack;
+        }
+
+        $allMatchEntry = true;
+        foreach ($exitStacks as $stack) {
+            if ($stack !== $entryStack) {
+                $allMatchEntry = false;
+                break;
+            }
+        }
+        if ($allMatchEntry) {
+            return $entryStack;
+        }
+
+        $maxDepth = 0;
+        foreach ($exitStacks as $stack) {
+            $depth = \count($stack);
+            if ($depth > $maxDepth) {
+                $maxDepth = $depth;
+            }
+        }
+
+        /** @var list<FormContext> $merged */
+        $merged = [];
+        for ($d = 0; $d < $maxDepth; ++$d) {
+            $line = null;
+            $isPostCapable = false;
+            /** @var list<FormActionVariant> $actionVariants */
+            $actionVariants = [];
+            $commonId = null;
+            $idConsistent = true;
+            $presentInAll = true;
+
+            foreach ($exitStacks as $stack) {
+                if (!isset($stack[$d])) {
+                    $presentInAll = false;
+                    $idConsistent = false;
+                    continue;
+                }
+                $ctx = $stack[$d];
+                if (null === $line) {
+                    $line = $ctx['line'];
+                    $commonId = $ctx['id'];
+                } elseif ($commonId !== $ctx['id']) {
+                    $idConsistent = false;
+                }
+                if ($ctx['isPostCapable']) {
+                    $isPostCapable = true;
+                }
+                foreach ($ctx['actionVariants'] as $variant) {
+                    $actionVariants[] = $variant;
+                }
+            }
+
+            if (null !== $line) {
+                $merged[] = [
+                    'line' => $line,
+                    'isPostCapable' => $isPostCapable,
+                    'id' => ($presentInAll && $idConsistent) ? $commonId : null,
+                    'actionVariants' => $actionVariants,
+                ];
+            }
+        }
+
+        return $merged;
+    }
+
+    /**
+     * Scan a `TextNode`'s HTML content for `<form>`, `</form>`, `<button>`, and `<input>` tags
+     * (which may span multiple sibling `TextNode`, `PrintNode`, and conditional Twig statements).
+     *
+     * @param OpenTag|null $openTag
      * @param VersionBindings $versionBindings
      * @param list<Assumption> $assumptions
+     * @param list<FormContext> $formStack
      * @param list<string> $problems
      */
-    private function consumeFormText(
+    private function consumeHtmlText(
         string $text,
         int $line,
-        ?array &$openForm,
+        ?array &$openTag,
         string $templatePath,
         array $versionBindings,
         array $assumptions,
+        array &$formStack,
         int &$checked,
         array &$problems,
     ): void {
@@ -844,18 +981,34 @@ final class TwigAstContractAnalyzer
         $offset = 0;
 
         while ($offset < $len) {
-            if (null === $openForm) {
-                if (1 !== preg_match('/<form(?=[\s\/>]|$)/i', $text, $match, \PREG_OFFSET_CAPTURE, $offset)) {
+            if (null === $openTag) {
+                if (1 !== preg_match('/<(\/form\s*>|(form|button|input)(?=[\s\/>]|$))/i', $text, $match, \PREG_OFFSET_CAPTURE, $offset)) {
                     return;
                 }
                 $matchStart = $match[0][1];
+                $offset = $matchStart + \strlen($match[0][0]);
+                if ('/' === $match[1][0][0]) {
+                    if ([] !== $formStack) {
+                        array_pop($formStack);
+                    }
+                    continue;
+                }
+
+                if (!isset($match[2])) {
+                    continue;
+                }
+                $tagName = strtolower($match[2][0]);
+                if ('form' !== $tagName && 'button' !== $tagName && 'input' !== $tagName) {
+                    continue;
+                }
                 $lineOffset = substr_count(substr($text, 0, $matchStart), "\n");
-                $openForm = [
+                $openTag = [
+                    'tag' => $tagName,
                     'line' => $line + $lineOffset,
                     'parts' => [],
                     'quote' => null,
+                    'conditionalGroups' => [],
                 ];
-                $offset = $matchStart + \strlen($match[0][0]);
                 continue;
             }
 
@@ -863,24 +1016,24 @@ final class TwigAstContractAnalyzer
             $closed = false;
             while ($offset < $len) {
                 $ch = $text[$offset];
-                if (null !== $openForm['quote']) {
-                    if ($ch === $openForm['quote']) {
-                        $openForm['quote'] = null;
+                if (null !== $openTag['quote']) {
+                    if ($ch === $openTag['quote']) {
+                        $openTag['quote'] = null;
                     }
                     ++$offset;
                     continue;
                 }
                 if ('"' === $ch || "'" === $ch) {
-                    $openForm['quote'] = $ch;
+                    $openTag['quote'] = $ch;
                     ++$offset;
                     continue;
                 }
                 if ('>' === $ch) {
                     if ($offset > $chunkStart) {
-                        $openForm['parts'][] = ['kind' => 'text', 'text' => substr($text, $chunkStart, $offset - $chunkStart)];
+                        $openTag['parts'][] = ['kind' => 'text', 'text' => substr($text, $chunkStart, $offset - $chunkStart)];
                     }
-                    $this->validateFormTag($openForm['parts'], $openForm['line'], $templatePath, $versionBindings, $assumptions, $checked, $problems);
-                    $openForm = null;
+                    $this->finishOpenTag($openTag, $templatePath, $versionBindings, $assumptions, $formStack, $checked, $problems);
+                    $openTag = null;
                     ++$offset;
                     $closed = true;
                     break;
@@ -889,46 +1042,877 @@ final class TwigAstContractAnalyzer
             }
 
             if (!$closed && $offset > $chunkStart) {
-                $openForm['parts'][] = ['kind' => 'text', 'text' => substr($text, $chunkStart, $offset - $chunkStart)];
+                $openTag['parts'][] = ['kind' => 'text', 'text' => substr($text, $chunkStart, $offset - $chunkStart)];
             }
         }
     }
 
     /**
-     * @param list<FormTagPart> $parts
+     * Handle a non-text, non-print Twig statement appearing inside an open `<form>`, `<button>`,
+     * or `<input>` start tag (for example `<form {% if isPost %}method="post"{% endif %} ...>` or
+     * `<form method="{% if isPost %}post{% else %}get{% endif %}">`).
+     *
+     * @param OpenTag $openTag
+     * @param VersionMap $versions
+     * @param VersionBindings $versionBindings
+     */
+    private function consumeStatementInsideOpenTag(
+        Node $stmt,
+        array &$openTag,
+        ModuleNode $currentModule,
+        array &$versions,
+        array &$versionBindings,
+    ): void {
+        if (null !== $openTag['quote'] || $this->isInsideUnquotedAttributeValue($openTag['parts'])) {
+            $openTag['parts'][] = ['kind' => 'dynamic'];
+            $this->invalidateInlineAssignments($stmt, $versions, $versionBindings);
+
+            return;
+        }
+
+        $precedingEndsMidWord = $this->partsEndMidWord($openTag['parts']);
+        $branches = $this->collectInlineTagBranches($stmt, $currentModule, $versions, $versionBindings, [], $precedingEndsMidWord);
+
+        if (!$stmt instanceof WithNode) {
+            $this->invalidateInlineAssignments($stmt, $versions, $versionBindings);
+        } elseif ($stmt->hasNode('variables')) {
+            $this->invalidateInlineAssignments($stmt->getNode('variables'), $versions, $versionBindings);
+        }
+
+        if ($this->isConditionalGroupRelevant($openTag['tag'], $branches)) {
+            $openTag['conditionalGroups'][] = $branches;
+        }
+    }
+
+    /**
+     * Collect the HTML attribute fragments emitted by each control-flow branch of a Twig statement
+     * embedded inside an HTML start tag.
+     *
+     * @param VersionMap $versions
+     * @param VersionBindings $versionBindings
+     * @param list<Assumption> $inlineAssumptions
+     * @return list<InlineBranch>
+     */
+    private function collectInlineTagBranches(
+        Node $stmt,
+        ModuleNode $currentModule,
+        array $versions,
+        array &$versionBindings,
+        array $inlineAssumptions,
+        bool $precedingEndsMidWord,
+    ): array {
+        if ($stmt instanceof IfNode) {
+            $tests = $stmt->getNode('tests');
+            $testCount = \count($tests);
+            $entryVersions = $versions;
+            $priorFalse = $inlineAssumptions;
+            /** @var list<InlineBranch> $branches */
+            $branches = [];
+
+            for ($i = 0; $i < $testCount; $i += 2) {
+                $condition = $tests->getNode((string) $i);
+                $body = $tests->getNode((string) ($i + 1));
+
+                $condVersions = $entryVersions;
+                $branchVersions = $entryVersions;
+                $this->invalidateInlineAssignments($condition, $branchVersions, $versionBindings);
+
+                $branchAssumptions = $priorFalse;
+                $branchAssumptions[] = ['expr' => $condition, 'truthy' => true, 'versions' => $condVersions];
+
+                foreach ($this->collectInlineSequenceBranches(
+                    $this->flattenSequence($body),
+                    $currentModule,
+                    $branchVersions,
+                    $versionBindings,
+                    $branchAssumptions,
+                    $precedingEndsMidWord,
+                ) as $branch) {
+                    $branches[] = $branch;
+                }
+
+                $priorFalse[] = ['expr' => $condition, 'truthy' => false, 'versions' => $condVersions];
+                $this->invalidateInlineAssignments($condition, $entryVersions, $versionBindings);
+            }
+
+            if ($stmt->hasNode('else')) {
+                $elseVersions = $entryVersions;
+                foreach ($this->collectInlineSequenceBranches(
+                    $this->flattenSequence($stmt->getNode('else')),
+                    $currentModule,
+                    $elseVersions,
+                    $versionBindings,
+                    $priorFalse,
+                    $precedingEndsMidWord,
+                ) as $branch) {
+                    $branches[] = $branch;
+                }
+            } else {
+                $branches[] = [
+                    'attributes' => [],
+                    'hasDynamicAttributeName' => false,
+                    'dynamicAttributeExpressions' => [],
+                    'assumptions' => $priorFalse,
+                ];
+            }
+
+            return $branches;
+        }
+
+        if ($stmt instanceof ForNode) {
+            $bodyVersions = $versions;
+            if ($stmt->hasNode('seq')) {
+                $this->invalidateInlineAssignments($stmt->getNode('seq'), $bodyVersions, $versionBindings);
+            }
+            $this->assignOpaque('loop', $bodyVersions, $versionBindings);
+            foreach (['key_target', 'value_target'] as $targetKey) {
+                if ($stmt->hasNode($targetKey)) {
+                    $targetName = $this->assignedVariableName($stmt->getNode($targetKey));
+                    if (null !== $targetName) {
+                        $this->assignOpaque($targetName, $bodyVersions, $versionBindings);
+                    }
+                }
+            }
+            $bodyNode = $stmt->getNode('body');
+            foreach ($this->collectAssignedVariableNames($bodyNode) as $assignedName) {
+                $this->assignOpaque($assignedName, $bodyVersions, $versionBindings);
+            }
+
+            $branches = $this->collectInlineSequenceBranches(
+                $this->flattenSequence($bodyNode),
+                $currentModule,
+                $bodyVersions,
+                $versionBindings,
+                $inlineAssumptions,
+                $precedingEndsMidWord,
+            );
+            if ($stmt->hasNode('else')) {
+                $elseVersions = $versions;
+                foreach ($this->collectInlineSequenceBranches(
+                    $this->flattenSequence($stmt->getNode('else')),
+                    $currentModule,
+                    $elseVersions,
+                    $versionBindings,
+                    $inlineAssumptions,
+                    $precedingEndsMidWord,
+                ) as $branch) {
+                    $branches[] = $branch;
+                }
+            } else {
+                $branches[] = [
+                    'attributes' => [],
+                    'hasDynamicAttributeName' => false,
+                    'dynamicAttributeExpressions' => [],
+                    'assumptions' => $inlineAssumptions,
+                ];
+            }
+
+            return $branches;
+        }
+
+        if ($stmt instanceof AutoEscapeNode || $stmt instanceof CaptureNode) {
+            if ($stmt->hasNode('body')) {
+                return $this->collectInlineSequenceBranches(
+                    $this->flattenSequence($stmt->getNode('body')),
+                    $currentModule,
+                    $versions,
+                    $versionBindings,
+                    $inlineAssumptions,
+                    $precedingEndsMidWord,
+                );
+            }
+
+            return [[
+                'attributes' => [],
+                'hasDynamicAttributeName' => false,
+                'dynamicAttributeExpressions' => [],
+                'assumptions' => $inlineAssumptions,
+            ]];
+        }
+
+        if ($stmt instanceof WithNode && $stmt->hasNode('body')) {
+            $only = (bool) $stmt->getAttribute('only');
+            $innerVersions = $only ? [] : $versions;
+            $innerAssumptions = $only ? [] : $inlineAssumptions;
+            if ($stmt->hasNode('variables')) {
+                $varsNode = $stmt->getNode('variables');
+                if ($varsNode instanceof ArrayExpression) {
+                    $allStaticKeys = true;
+                    /** @var list<array{name: string, value: Node}> $staticEntries */
+                    $staticEntries = [];
+                    foreach ($varsNode->getKeyValuePairs() as $pair) {
+                        $keyNode = $pair['key'];
+                        $valNode = $pair['value'];
+                        if ($valNode instanceof SpreadUnary || !$keyNode instanceof ConstantExpression || !\is_string($keyNode->getAttribute('value'))) {
+                            $allStaticKeys = false;
+                            break;
+                        }
+                        $staticEntries[] = ['name' => $keyNode->getAttribute('value'), 'value' => $valNode];
+                    }
+                    if ($allStaticKeys) {
+                        foreach ($staticEntries as $entry) {
+                            $this->assignExpression($entry['name'], $entry['value'], $versions, $innerVersions, $versionBindings);
+                        }
+                    } else {
+                        $innerVersions = [];
+                        $innerAssumptions = [];
+                    }
+                } else {
+                    $innerVersions = [];
+                    $innerAssumptions = [];
+                }
+            }
+
+            return $this->collectInlineSequenceBranches(
+                $this->flattenSequence($stmt->getNode('body')),
+                $currentModule,
+                $innerVersions,
+                $versionBindings,
+                $innerAssumptions,
+                $precedingEndsMidWord,
+            );
+        }
+
+        if ($stmt instanceof BlockReferenceNode) {
+            $blockName = (string) $stmt->getAttribute('name');
+            $blocks = $currentModule->getNode('blocks');
+            if ($blocks->hasNode($blockName)) {
+                return $this->collectInlineSequenceBranches(
+                    $this->flattenSequence($blocks->getNode($blockName)),
+                    $currentModule,
+                    $versions,
+                    $versionBindings,
+                    $inlineAssumptions,
+                    $precedingEndsMidWord,
+                );
+            }
+        }
+
+        // Fail closed for any opaque statement inside a start tag (e.g. include/component/macro call).
+        return [[
+            'attributes' => [],
+            'hasDynamicAttributeName' => true,
+            'dynamicAttributeExpressions' => [],
+            'assumptions' => $inlineAssumptions,
+        ]];
+    }
+
+    /**
+     * Collect inline HTML attributes from a sequence of statements inside a Twig branch embedded in
+     * an HTML start tag.
+     *
+     * @param list<Node> $statements
+     * @param VersionMap $versions
+     * @param VersionBindings $versionBindings
+     * @param list<Assumption> $inlineAssumptions
+     * @return list<InlineBranch>
+     */
+    private function collectInlineSequenceBranches(
+        array $statements,
+        ModuleNode $currentModule,
+        array $versions,
+        array &$versionBindings,
+        array $inlineAssumptions,
+        bool $precedingEndsMidWord,
+    ): array {
+        /** @var list<TagPart> $parts */
+        $parts = [];
+        /** @var list<list<InlineBranch>> $nestedGroups */
+        $nestedGroups = [];
+        /** @var ?string $quote */
+        $quote = null;
+        $firstTokenChecked = false;
+        $startsMidWord = false;
+
+        foreach ($statements as $stmt) {
+            if ($stmt instanceof TextNode) {
+                $data = (string) $stmt->getAttribute('data');
+                if (!$firstTokenChecked && '' !== $data) {
+                    $firstTokenChecked = true;
+                    if ($precedingEndsMidWord && !ctype_space($data[0])) {
+                        $startsMidWord = true;
+                    }
+                }
+                $len = \strlen($data);
+                $chunkStart = 0;
+                for ($i = 0; $i < $len; ++$i) {
+                    $ch = $data[$i];
+                    if (null !== $quote) {
+                        if ($ch === $quote) {
+                            $quote = null;
+                        }
+                        continue;
+                    }
+                    if ('"' === $ch || "'" === $ch) {
+                        $quote = $ch;
+                        continue;
+                    }
+                    if ('>' === $ch) {
+                        if ($i > $chunkStart) {
+                            $parts[] = ['kind' => 'text', 'text' => substr($data, $chunkStart, $i - $chunkStart)];
+                        }
+                        $chunkStart = $len;
+                        break;
+                    }
+                }
+                if ($chunkStart < $len) {
+                    $parts[] = ['kind' => 'text', 'text' => substr($data, $chunkStart)];
+                }
+                continue;
+            }
+
+            if ($stmt instanceof PrintNode) {
+                $firstTokenChecked = true;
+                $parts[] = [
+                    'kind' => 'expr',
+                    'node' => $this->unwrapAutoEscape($stmt->getNode('expr')),
+                    'versions' => $versions,
+                ];
+                $this->invalidateInlineAssignments($stmt->getNode('expr'), $versions, $versionBindings);
+                continue;
+            }
+
+            if ($stmt instanceof DoNode) {
+                $this->invalidateInlineAssignments($stmt->getNode('expr'), $versions, $versionBindings);
+                continue;
+            }
+
+            if ($stmt instanceof SetNode) {
+                $assignedNames = $this->setNodeAssignedNames($stmt);
+                if ((bool) $stmt->getAttribute('capture')) {
+                    foreach ($assignedNames as $varName) {
+                        $this->assignOpaque($varName, $versions, $versionBindings);
+                    }
+                } else {
+                    $rhsVersions = $versions;
+                    $rawValues = $stmt->getNode('values');
+                    /** @var list<Node> $values */
+                    $values = [];
+                    if ($rawValues::class === Nodes::class) {
+                        foreach ($rawValues as $valueNode) {
+                            $values[] = $valueNode;
+                        }
+                    } else {
+                        $values[] = $rawValues;
+                    }
+                    foreach ($values as $valueNode) {
+                        $this->invalidateInlineAssignments($valueNode, $versions, $versionBindings);
+                    }
+                    foreach ($assignedNames as $idx => $varName) {
+                        if (isset($values[$idx])) {
+                            $this->assignExpression($varName, $values[$idx], $rhsVersions, $versions, $versionBindings);
+                        } else {
+                            $this->assignOpaque($varName, $versions, $versionBindings);
+                        }
+                    }
+                }
+                continue;
+            }
+
+            if (null !== $quote || $this->isInsideUnquotedAttributeValue($parts)) {
+                $parts[] = ['kind' => 'dynamic'];
+                $this->invalidateInlineAssignments($stmt, $versions, $versionBindings);
+                continue;
+            }
+
+            $nestedBranches = $this->collectInlineTagBranches(
+                $stmt,
+                $currentModule,
+                $versions,
+                $versionBindings,
+                [],
+                $this->partsEndMidWord($parts),
+            );
+            $nestedGroups[] = $nestedBranches;
+            if (!$stmt instanceof WithNode) {
+                $this->invalidateInlineAssignments($stmt, $versions, $versionBindings);
+            }
+        }
+
+        $parsed = $this->parseHtmlAttributes($parts);
+        /** @var InlineBranch $baseBranch */
+        $baseBranch = [
+            'attributes' => $parsed['attributes'],
+            'hasDynamicAttributeName' => $parsed['hasDynamicAttributeName'] || $startsMidWord,
+            'dynamicAttributeExpressions' => $parsed['dynamicAttributeExpressions'],
+            'assumptions' => $inlineAssumptions,
+        ];
+
+        return $this->expandConditionalCombinations($baseBranch, $nestedGroups);
+    }
+
+    /**
+     * @param 'form'|'button'|'input' $tag
+     * @param list<InlineBranch> $branches
+     */
+    private function isConditionalGroupRelevant(string $tag, array $branches): bool
+    {
+        foreach ($branches as $branch) {
+            if ('form' === $tag) {
+                if (isset($branch['attributes']['method']) || isset($branch['attributes']['action']) || $branch['hasDynamicAttributeName']) {
+                    return true;
+                }
+            } else {
+                if (
+                    isset($branch['attributes']['formmethod'])
+                    || isset($branch['attributes']['formaction'])
+                    || $this->expressionsMentionAttribute($branch['dynamicAttributeExpressions'], 'formmethod')
+                    || $this->expressionsMentionAttribute($branch['dynamicAttributeExpressions'], 'formaction')
+                ) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Expand relevant conditional attribute groups into concrete attribute combinations (capped at
+     * 16 combinations; falls back to a fail-closed conservative merge if exceeded).
+     *
+     * @param InlineBranch $base
+     * @param list<list<InlineBranch>> $groups
+     * @return list<InlineBranch>
+     */
+    private function expandConditionalCombinations(array $base, array $groups): array
+    {
+        $combinations = [$base];
+
+        foreach ($groups as $group) {
+            if ([] === $group) {
+                continue;
+            }
+
+            if (\count($combinations) * \count($group) <= 16) {
+                /** @var list<InlineBranch> $next */
+                $next = [];
+                foreach ($combinations as $existing) {
+                    foreach ($group as $branch) {
+                        $next[] = $this->mergeInlineBranches($existing, $branch);
+                    }
+                }
+                $combinations = $next;
+                continue;
+            }
+
+            // Fail-closed fallback when many sequential conditionals appear in a single start tag:
+            // union method/formmethod/dynamic attributes across branches without assuming any
+            // conditionally emitted action/formaction is unconditionally present.
+            /** @var array<string, list<list<TagPart>>> $unionAttrs */
+            $unionAttrs = [];
+            $anyDynamic = false;
+            /** @var list<Node> $unionExprs */
+            $unionExprs = [];
+            foreach ($group as $branch) {
+                if ($branch['hasDynamicAttributeName']) {
+                    $anyDynamic = true;
+                }
+                foreach ($branch['dynamicAttributeExpressions'] as $expr) {
+                    $unionExprs[] = $expr;
+                }
+                foreach (['method', 'formmethod', 'formaction'] as $key) {
+                    if (isset($branch['attributes'][$key])) {
+                        foreach ($branch['attributes'][$key] as $occ) {
+                            $unionAttrs[$key][] = $occ;
+                        }
+                    }
+                }
+            }
+            $conservativeBranch = [
+                'attributes' => $unionAttrs,
+                'hasDynamicAttributeName' => $anyDynamic,
+                'dynamicAttributeExpressions' => $unionExprs,
+                'assumptions' => [],
+            ];
+            $next = [];
+            foreach ($combinations as $existing) {
+                $next[] = $this->mergeInlineBranches($existing, $conservativeBranch);
+            }
+            $combinations = $next;
+        }
+
+        return $combinations;
+    }
+
+    /**
+     * @param InlineBranch $left
+     * @param InlineBranch $right
+     * @return InlineBranch
+     */
+    private function mergeInlineBranches(array $left, array $right): array
+    {
+        $attributes = $left['attributes'];
+        foreach ($right['attributes'] as $name => $occurrences) {
+            foreach ($occurrences as $occ) {
+                $attributes[$name][] = $occ;
+            }
+        }
+
+        return [
+            'attributes' => $attributes,
+            'hasDynamicAttributeName' => $left['hasDynamicAttributeName'] || $right['hasDynamicAttributeName'],
+            'dynamicAttributeExpressions' => array_merge($left['dynamicAttributeExpressions'], $right['dynamicAttributeExpressions']),
+            'assumptions' => array_merge($left['assumptions'], $right['assumptions']),
+        ];
+    }
+
+    /**
+     * Finalize a closed `<form>`, `<button>`, or `<input>` start tag.
+     *
+     * @param OpenTag $openTag
      * @param VersionBindings $versionBindings
      * @param list<Assumption> $assumptions
+     * @param list<FormContext> $formStack
      * @param list<string> $problems
      */
-    private function validateFormTag(
-        array $parts,
+    private function finishOpenTag(
+        array $openTag,
+        string $templatePath,
+        array $versionBindings,
+        array $assumptions,
+        array &$formStack,
+        int &$checked,
+        array &$problems,
+    ): void {
+        $base = $this->parseHtmlAttributes($openTag['parts']);
+        /** @var InlineBranch $baseBranch */
+        $baseBranch = [
+            'attributes' => $base['attributes'],
+            'hasDynamicAttributeName' => $base['hasDynamicAttributeName'],
+            'dynamicAttributeExpressions' => $base['dynamicAttributeExpressions'],
+            'assumptions' => [],
+        ];
+        $combinations = $this->expandConditionalCombinations($baseBranch, $openTag['conditionalGroups']);
+
+        if ('form' === $openTag['tag']) {
+            $this->validateFormCombinations($combinations, $base['attributes'], $openTag['line'], $templatePath, $versionBindings, $assumptions, $formStack, $checked, $problems);
+
+            return;
+        }
+
+        $this->validateSubmitControlCombinations($openTag['tag'], $combinations, $openTag['line'], $templatePath, $versionBindings, $assumptions, $formStack, $checked, $problems);
+    }
+
+    /**
+     * @param list<InlineBranch> $combinations
+     * @param array<string, list<list<TagPart>>> $baseAttributes
+     * @param VersionBindings $versionBindings
+     * @param list<Assumption> $assumptions
+     * @param list<FormContext> $formStack
+     * @param list<string> $problems
+     */
+    private function validateFormCombinations(
+        array $combinations,
+        array $baseAttributes,
         int $line,
         string $templatePath,
         array $versionBindings,
         array $assumptions,
+        array &$formStack,
         int &$checked,
         array &$problems,
     ): void {
-        $attributes = $this->parseHtmlAttributes($parts);
-        $method = $this->staticAttributeValue($attributes['method'] ?? null);
-        if (null === $method || 'post' !== strtolower(trim($method))) {
+        $anyPostCapable = false;
+        $formChecked = false;
+        /** @var list<FormActionVariant> $nonPostActionVariants */
+        $nonPostActionVariants = [];
+        /** @var array<string, true> $seenProblems */
+        $seenProblems = [];
+
+        foreach ($combinations as $combo) {
+            $isPostCapable = $this->isFormCombinationPostCapable($combo);
+            if ($isPostCapable) {
+                $anyPostCapable = true;
+                if (!$formChecked) {
+                    ++$checked;
+                    $formChecked = true;
+                }
+                $comboAssumptions = array_merge($assumptions, $combo['assumptions']);
+                /** @var list<string> $comboProblems */
+                $comboProblems = [];
+                $this->validatePostActions(
+                    $combo['attributes']['action'] ?? [],
+                    $line,
+                    'POST <form>',
+                    'action',
+                    $templatePath,
+                    $versionBindings,
+                    $comboAssumptions,
+                    $comboProblems,
+                );
+                foreach ($comboProblems as $problem) {
+                    if (!isset($seenProblems[$problem])) {
+                        $seenProblems[$problem] = true;
+                        $problems[] = $problem;
+                    }
+                }
+            } else {
+                $nonPostActionVariants[] = [
+                    'actions' => $combo['attributes']['action'] ?? [],
+                    'inlineAssumptions' => $combo['assumptions'],
+                ];
+            }
+        }
+
+        $staticId = null;
+        if (isset($baseAttributes['id']) && 1 === \count($baseAttributes['id'])) {
+            $rawId = $this->staticAttributeValue($baseAttributes['id'][0]);
+            if (null !== $rawId) {
+                $decodedId = trim(html_entity_decode($rawId, \ENT_QUOTES | \ENT_HTML5, 'UTF-8'));
+                if ('' !== $decodedId) {
+                    $staticId = $decodedId;
+                }
+            }
+        }
+
+        $formStack[] = [
+            'line' => $line,
+            'isPostCapable' => $anyPostCapable,
+            'id' => $staticId,
+            'actionVariants' => $nonPostActionVariants,
+        ];
+    }
+
+    /**
+     * @param 'button'|'input' $tagName
+     * @param list<InlineBranch> $combinations
+     * @param VersionBindings $versionBindings
+     * @param list<Assumption> $assumptions
+     * @param list<FormContext> $formStack
+     * @param list<string> $problems
+     */
+    private function validateSubmitControlCombinations(
+        string $tagName,
+        array $combinations,
+        int $line,
+        string $templatePath,
+        array $versionBindings,
+        array $assumptions,
+        array $formStack,
+        int &$checked,
+        array &$problems,
+    ): void {
+        $enclosingForm = [] !== $formStack ? $formStack[\count($formStack) - 1] : null;
+        $controlChecked = false;
+        /** @var array<string, true> $seenProblems */
+        $seenProblems = [];
+
+        $recordProblem = static function (string $problem) use (&$seenProblems, &$problems): void {
+            if (!isset($seenProblems[$problem])) {
+                $seenProblems[$problem] = true;
+                $problems[] = $problem;
+            }
+        };
+
+        foreach ($combinations as $combo) {
+            $comboAssumptions = array_merge($assumptions, $combo['assumptions']);
+            $formMethodOccurrences = $combo['attributes']['formmethod'] ?? [];
+            $formActionOccurrences = $combo['attributes']['formaction'] ?? [];
+            $hasDynamicFormMethodExpr = $this->expressionsMentionAttribute($combo['dynamicAttributeExpressions'], 'formmethod');
+            $hasDynamicFormActionExpr = $this->expressionsMentionAttribute($combo['dynamicAttributeExpressions'], 'formaction');
+
+            $hasFormMethod = [] !== $formMethodOccurrences || $hasDynamicFormMethodExpr;
+            $formMethodIsPostCapable = $hasDynamicFormMethodExpr || $this->anyMethodOccurrencePostCapable($formMethodOccurrences);
+            $hasFormAction = [] !== $formActionOccurrences || $hasDynamicFormActionExpr;
+
+            if ($hasFormAction) {
+                $submitsPost = $formMethodIsPostCapable || (!$hasFormMethod && null !== $enclosingForm && $enclosingForm['isPostCapable']);
+                if (!$submitsPost) {
+                    continue;
+                }
+
+                if (!$controlChecked) {
+                    ++$checked;
+                    $controlChecked = true;
+                }
+
+                if ($hasDynamicFormActionExpr && [] === $formActionOccurrences) {
+                    $recordProblem(\sprintf(
+                        '%s:%d: POST-capable <%s> must bind formaction to a single Twig expression validated with uxor_safe_url(\'same_origin\', null) or a literal path(...) route',
+                        $templatePath,
+                        $line,
+                        $tagName,
+                    ));
+                    continue;
+                }
+
+                /** @var list<string> $comboProblems */
+                $comboProblems = [];
+                $this->validatePostActions(
+                    $formActionOccurrences,
+                    $line,
+                    \sprintf('POST <%s>', $tagName),
+                    'formaction',
+                    $templatePath,
+                    $versionBindings,
+                    $comboAssumptions,
+                    $comboProblems,
+                );
+                foreach ($comboProblems as $problem) {
+                    $recordProblem($problem);
+                }
+                continue;
+            }
+
+            if (!$formMethodIsPostCapable) {
+                continue;
+            }
+
+            if (!$controlChecked) {
+                ++$checked;
+                $controlChecked = true;
+            }
+
+            if (null === $enclosingForm) {
+                $recordProblem(\sprintf(
+                    '%s:%d: <%s> with POST-capable formmethod without formaction must sit inside a provably safe <form>',
+                    $templatePath,
+                    $line,
+                    $tagName,
+                ));
+                continue;
+            }
+
+            if (isset($combo['attributes']['form'])) {
+                $matchesEnclosing = false;
+                if (null !== $enclosingForm['id'] && 1 === \count($combo['attributes']['form'])) {
+                    $rawTarget = $this->staticAttributeValue($combo['attributes']['form'][0]);
+                    if (null !== $rawTarget && trim(html_entity_decode($rawTarget, \ENT_QUOTES | \ENT_HTML5, 'UTF-8')) === $enclosingForm['id']) {
+                        $matchesEnclosing = true;
+                    }
+                }
+                if (!$matchesEnclosing) {
+                    $recordProblem(\sprintf(
+                        '%s:%d: <%s> with POST-capable formmethod and external form target must bind a validated formaction',
+                        $templatePath,
+                        $line,
+                        $tagName,
+                    ));
+                    continue;
+                }
+            }
+
+            foreach ($enclosingForm['actionVariants'] as $variant) {
+                $variantAssumptions = array_merge($comboAssumptions, $variant['inlineAssumptions']);
+                /** @var list<string> $comboProblems */
+                $comboProblems = [];
+                $this->validatePostActions(
+                    $variant['actions'],
+                    $line,
+                    \sprintf('<%s> with POST-capable formmethod (enclosing <form> at line %d)', $tagName, $enclosingForm['line']),
+                    'action',
+                    $templatePath,
+                    $versionBindings,
+                    $variantAssumptions,
+                    $comboProblems,
+                );
+                foreach ($comboProblems as $problem) {
+                    $recordProblem($problem);
+                }
+            }
+        }
+    }
+
+    /**
+     * @param InlineBranch $combo
+     */
+    private function isFormCombinationPostCapable(array $combo): bool
+    {
+        if ($combo['hasDynamicAttributeName']) {
+            return true;
+        }
+
+        if (!isset($combo['attributes']['method'])) {
+            return false;
+        }
+
+        return $this->anyMethodOccurrencePostCapable($combo['attributes']['method']);
+    }
+
+    /**
+     * @param list<list<TagPart>> $occurrences
+     */
+    private function anyMethodOccurrencePostCapable(array $occurrences): bool
+    {
+        foreach ($occurrences as $parts) {
+            if (!$this->isProvablyNonPostMethod($parts)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Returns true ONLY when a `method` or `formmethod` attribute value is statically provable
+     * (after HTML5 entity decoding) to be `get` or `dialog`.
+     *
+     * @param list<TagPart> $parts
+     */
+    private function isProvablyNonPostMethod(array $parts): bool
+    {
+        $static = $this->staticAttributeValue($parts);
+        if (null === $static) {
+            return false;
+        }
+
+        $decoded = strtolower(trim(html_entity_decode($static, \ENT_QUOTES | \ENT_HTML5, 'UTF-8')));
+
+        return 'get' === $decoded || 'dialog' === $decoded;
+    }
+
+    /**
+     * @param list<list<TagPart>> $actionOccurrences
+     * @param VersionBindings $versionBindings
+     * @param list<Assumption> $assumptions
+     * @param list<string> $problems
+     */
+    private function validatePostActions(
+        array $actionOccurrences,
+        int $line,
+        string $subject,
+        string $attrName,
+        string $templatePath,
+        array $versionBindings,
+        array $assumptions,
+        array &$problems,
+    ): void {
+        if ([] === $actionOccurrences) {
+            $problems[] = \sprintf('%s:%d: %s is missing an %s attribute', $templatePath, $line, $subject, $attrName);
+
             return;
         }
 
-        ++$checked;
-
-        if (!isset($attributes['action'])) {
-            $problems[] = \sprintf('%s:%d: POST <form> is missing an action attribute', $templatePath, $line);
-
-            return;
+        foreach ($actionOccurrences as $actionParts) {
+            $this->validateSinglePostAction($actionParts, $line, $subject, $attrName, $templatePath, $versionBindings, $assumptions, $problems);
         }
+    }
 
-        $actionTokens = $this->trimStaticWhitespaceTokens($attributes['action']);
+    /**
+     * @param list<TagPart> $actionParts
+     * @param VersionBindings $versionBindings
+     * @param list<Assumption> $assumptions
+     * @param list<string> $problems
+     */
+    private function validateSinglePostAction(
+        array $actionParts,
+        int $line,
+        string $subject,
+        string $attrName,
+        string $templatePath,
+        array $versionBindings,
+        array $assumptions,
+        array &$problems,
+    ): void {
+        $actionTokens = $this->trimStaticWhitespaceTokens($actionParts);
         if (1 !== \count($actionTokens) || 'expr' !== $actionTokens[0]['kind']) {
             $problems[] = \sprintf(
-                '%s:%d: POST <form> must bind action to a single Twig expression validated with uxor_safe_url(\'same_origin\', null) or a literal path(...) route',
+                '%s:%d: %s must bind %s to a single Twig expression validated with uxor_safe_url(\'same_origin\', null) or a literal path(...) route',
                 $templatePath,
                 $line,
+                $subject,
+                $attrName,
             );
 
             return;
@@ -942,9 +1926,11 @@ final class TwigAstContractAnalyzer
 
         if (!$this->isSameOriginSanitized($actionExpr, $actionVersions, $versionBindings)) {
             $problems[] = \sprintf(
-                '%s:%d: POST <form> action must be sanitized with uxor_safe_url(\'same_origin\', null) or be a literal path(...) route',
+                '%s:%d: %s %s must be sanitized with uxor_safe_url(\'same_origin\', null) or be a literal path(...) route',
                 $templatePath,
                 $line,
+                $subject,
+                $attrName,
             );
 
             return;
@@ -955,9 +1941,11 @@ final class TwigAstContractAnalyzer
             $targetCanonicalKey = $this->canonicalVarKey($this->varKey($varName, $actionVersions), $versionBindings);
             if (!$this->isVariableGuarded($targetCanonicalKey, $assumptions, $versionBindings)) {
                 $problems[] = \sprintf(
-                    '%s:%d: POST <form action="{{ %s }}"> must sit inside an enclosing Twig IfNode branch that proves "%s" is non-null (not unconditional, not in a falsy else branch, and not after endif)',
+                    '%s:%d: %s %s="{{ %s }}" must sit inside an enclosing Twig IfNode branch that proves "%s" is non-null (not unconditional, not in a falsy else branch, and not after endif)',
                     $templatePath,
                     $line,
+                    $subject,
+                    $attrName,
                     $varName,
                     $varName,
                 );
@@ -970,27 +1958,35 @@ final class TwigAstContractAnalyzer
         // still requires an enclosing IfNode proving the exact sanitized expression is non-null.
         if (!$this->isExpressionGuarded($actionExpr, $actionVersions, $assumptions, $versionBindings)) {
             $problems[] = \sprintf(
-                '%s:%d: POST <form> with an inline uxor_safe_url(\'same_origin\', null) action must sit inside an enclosing Twig IfNode branch proving the sanitized action is non-null',
+                '%s:%d: %s with an inline uxor_safe_url(\'same_origin\', null) %s must sit inside an enclosing Twig IfNode branch proving the sanitized %s is non-null',
                 $templatePath,
                 $line,
+                $subject,
+                $attrName,
+                $attrName,
             );
         }
     }
 
     /**
-     * Parse HTML attributes from a sequence of text chunks and Twig PrintNode expressions.
+     * Parse HTML attributes from a sequence of text chunks, Twig PrintNode expressions, and dynamic
+     * placeholders, preserving all duplicate occurrences and recording dynamic attribute-name items.
      *
-     * @param list<FormTagPart> $parts
-     * @return array<string, list<FormTagPart>>
+     * @param list<TagPart> $parts
+     * @return ParsedAttributes
      */
     private function parseHtmlAttributes(array $parts): array
     {
-        // Flatten into a cursor over atomic items: single characters for text, or whole expr nodes.
-        /** @var list<array{kind: 'char', ch: string}|array{kind: 'expr', node: Node, versions: VersionMap}> $stream */
+        // Flatten into a cursor over atomic items: single characters for text, expr nodes, or dynamic markers.
+        /** @var list<array{kind: 'char', ch: string}|array{kind: 'expr', node: Node, versions: VersionMap}|array{kind: 'dynamic'}> $stream */
         $stream = [];
         foreach ($parts as $part) {
             if ('expr' === $part['kind']) {
                 $stream[] = ['kind' => 'expr', 'node' => $part['node'], 'versions' => $part['versions']];
+                continue;
+            }
+            if ('dynamic' === $part['kind']) {
+                $stream[] = ['kind' => 'dynamic'];
                 continue;
             }
             $len = \strlen($part['text']);
@@ -999,7 +1995,11 @@ final class TwigAstContractAnalyzer
             }
         }
 
+        /** @var array<string, list<list<TagPart>>> $attributes */
         $attributes = [];
+        $hasDynamicAttributeName = false;
+        /** @var list<Node> $dynamicAttributeExpressions */
+        $dynamicAttributeExpressions = [];
         $n = \count($stream);
         $i = 0;
 
@@ -1014,17 +2014,42 @@ final class TwigAstContractAnalyzer
             }
 
             if ('expr' === $stream[$i]['kind']) {
+                $hasDynamicAttributeName = true;
+                $dynamicAttributeExpressions[] = $stream[$i]['node'];
+                ++$i;
+                continue;
+            }
+
+            if ('dynamic' === $stream[$i]['kind']) {
+                $hasDynamicAttributeName = true;
                 ++$i;
                 continue;
             }
 
             // Read attribute name.
             $name = '';
-            while ($i < $n && 'char' === $stream[$i]['kind'] && !ctype_space($stream[$i]['ch']) && '=' !== $stream[$i]['ch'] && '/' !== $stream[$i]['ch']) {
+            $nameInterruptedByDynamic = false;
+            while ($i < $n) {
+                if ('expr' === $stream[$i]['kind']) {
+                    $hasDynamicAttributeName = true;
+                    $dynamicAttributeExpressions[] = $stream[$i]['node'];
+                    $nameInterruptedByDynamic = true;
+                    ++$i;
+                    continue;
+                }
+                if ('dynamic' === $stream[$i]['kind']) {
+                    $hasDynamicAttributeName = true;
+                    $nameInterruptedByDynamic = true;
+                    ++$i;
+                    continue;
+                }
+                if (ctype_space($stream[$i]['ch']) || '=' === $stream[$i]['ch'] || '/' === $stream[$i]['ch']) {
+                    break;
+                }
                 $name .= $stream[$i]['ch'];
                 ++$i;
             }
-            if ('' === $name) {
+            if ('' === $name && !$nameInterruptedByDynamic) {
                 ++$i;
                 continue;
             }
@@ -1035,7 +2060,9 @@ final class TwigAstContractAnalyzer
             }
 
             if ($i >= $n || 'char' !== $stream[$i]['kind'] || '=' !== $stream[$i]['ch']) {
-                $attributes[$attrName] = [];
+                if (!$nameInterruptedByDynamic) {
+                    $attributes[$attrName][] = [];
+                }
                 continue;
             }
             ++$i; // consume '='
@@ -1044,11 +2071,13 @@ final class TwigAstContractAnalyzer
                 ++$i;
             }
             if ($i >= $n) {
-                $attributes[$attrName] = [];
+                if (!$nameInterruptedByDynamic) {
+                    $attributes[$attrName][] = [];
+                }
                 break;
             }
 
-            /** @var list<FormTagPart> $valueParts */
+            /** @var list<TagPart> $valueParts */
             $valueParts = [];
             $textBuf = '';
 
@@ -1066,6 +2095,12 @@ final class TwigAstContractAnalyzer
                             $textBuf = '';
                         }
                         $valueParts[] = ['kind' => 'expr', 'node' => $stream[$i]['node'], 'versions' => $stream[$i]['versions']];
+                    } elseif ('dynamic' === $stream[$i]['kind']) {
+                        if ('' !== $textBuf) {
+                            $valueParts[] = ['kind' => 'text', 'text' => $textBuf];
+                            $textBuf = '';
+                        }
+                        $valueParts[] = ['kind' => 'dynamic'];
                     } else {
                         $textBuf .= $stream[$i]['ch'];
                     }
@@ -1073,12 +2108,22 @@ final class TwigAstContractAnalyzer
                 }
             } else {
                 while ($i < $n && !$isSpace($stream[$i])) {
+                    if ('char' === $stream[$i]['kind'] && '/' === $stream[$i]['ch'] && $i + 1 === $n) {
+                        ++$i;
+                        break;
+                    }
                     if ('expr' === $stream[$i]['kind']) {
                         if ('' !== $textBuf) {
                             $valueParts[] = ['kind' => 'text', 'text' => $textBuf];
                             $textBuf = '';
                         }
                         $valueParts[] = ['kind' => 'expr', 'node' => $stream[$i]['node'], 'versions' => $stream[$i]['versions']];
+                    } elseif ('dynamic' === $stream[$i]['kind']) {
+                        if ('' !== $textBuf) {
+                            $valueParts[] = ['kind' => 'text', 'text' => $textBuf];
+                            $textBuf = '';
+                        }
+                        $valueParts[] = ['kind' => 'dynamic'];
                     } else {
                         $textBuf .= $stream[$i]['ch'];
                     }
@@ -1089,14 +2134,150 @@ final class TwigAstContractAnalyzer
             if ('' !== $textBuf) {
                 $valueParts[] = ['kind' => 'text', 'text' => $textBuf];
             }
-            $attributes[$attrName] = $valueParts;
+            if (!$nameInterruptedByDynamic) {
+                $attributes[$attrName][] = $valueParts;
+            }
         }
 
-        return $attributes;
+        return [
+            'attributes' => $attributes,
+            'hasDynamicAttributeName' => $hasDynamicAttributeName,
+            'dynamicAttributeExpressions' => $dynamicAttributeExpressions,
+        ];
     }
 
     /**
-     * @param list<FormTagPart>|null $parts
+     * Check whether the collected start-tag parts currently end immediately after `=` (or partway
+     * through an unquoted attribute value) so a subsequent Twig statement emits part of that value.
+     *
+     * @param list<TagPart> $parts
+     */
+    private function isInsideUnquotedAttributeValue(array $parts): bool
+    {
+        $state = 'before_name'; // before_name | name | after_name | after_eq | unquoted_value | quoted_value
+        $quote = '';
+
+        foreach ($parts as $part) {
+            if ('text' !== $part['kind']) {
+                if ('after_eq' === $state || 'unquoted_value' === $state) {
+                    $state = 'unquoted_value';
+                } elseif ('quoted_value' !== $state) {
+                    $state = 'before_name';
+                }
+                continue;
+            }
+
+            $text = $part['text'];
+            $len = \strlen($text);
+            for ($i = 0; $i < $len; ++$i) {
+                $ch = $text[$i];
+                if ('quoted_value' === $state) {
+                    if ($ch === $quote) {
+                        $state = 'before_name';
+                    }
+                    continue;
+                }
+                if ('before_name' === $state) {
+                    if (!ctype_space($ch) && '/' !== $ch && '=' !== $ch) {
+                        $state = 'name';
+                    }
+                    continue;
+                }
+                if ('name' === $state) {
+                    if ('=' === $ch) {
+                        $state = 'after_eq';
+                    } elseif (ctype_space($ch)) {
+                        $state = 'after_name';
+                    } elseif ('/' === $ch) {
+                        $state = 'before_name';
+                    }
+                    continue;
+                }
+                if ('after_name' === $state) {
+                    if ('=' === $ch) {
+                        $state = 'after_eq';
+                    } elseif (!ctype_space($ch) && '/' !== $ch) {
+                        $state = 'name';
+                    }
+                    continue;
+                }
+                if ('after_eq' === $state) {
+                    if (ctype_space($ch)) {
+                        continue;
+                    }
+                    if ('"' === $ch || "'" === $ch) {
+                        $quote = $ch;
+                        $state = 'quoted_value';
+                    } else {
+                        $state = 'unquoted_value';
+                    }
+                    continue;
+                }
+                if ('unquoted_value' === $state) {
+                    if (ctype_space($ch)) {
+                        $state = 'before_name';
+                    }
+                }
+            }
+        }
+
+        return 'after_eq' === $state || 'unquoted_value' === $state;
+    }
+
+    /**
+     * @param list<TagPart> $parts
+     */
+    private function partsEndMidWord(array $parts): bool
+    {
+        if ([] === $parts) {
+            return false;
+        }
+
+        $last = $parts[\count($parts) - 1];
+        if ('text' !== $last['kind'] || '' === $last['text']) {
+            return false;
+        }
+
+        $ch = $last['text'][\strlen($last['text']) - 1];
+
+        return !ctype_space($ch) && '"' !== $ch && "'" !== $ch && '/' !== $ch;
+    }
+
+    /**
+     * @param list<Node> $expressions
+     */
+    private function expressionsMentionAttribute(array $expressions, string $attributeName): bool
+    {
+        $pattern = '/\b'.preg_quote($attributeName, '/').'\b/i';
+        foreach ($expressions as $expr) {
+            if ($this->nodeMentionsAttributePattern($expr, $pattern)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function nodeMentionsAttributePattern(Node $node, string $pattern): bool
+    {
+        if ($node instanceof ConstantExpression && \is_string($node->getAttribute('value'))) {
+            $decoded = html_entity_decode($node->getAttribute('value'), \ENT_QUOTES | \ENT_HTML5, 'UTF-8');
+            if (1 === preg_match($pattern, $decoded)) {
+                return true;
+            }
+        }
+
+        foreach ($node as $child) {
+            if ($this->nodeMentionsAttributePattern($child, $pattern)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param list<TagPart>|null $parts
      */
     private function staticAttributeValue(?array $parts): ?string
     {
@@ -1116,8 +2297,8 @@ final class TwigAstContractAnalyzer
     }
 
     /**
-     * @param list<FormTagPart> $parts
-     * @return list<FormTagPart>
+     * @param list<TagPart> $parts
+     * @return list<TagPart>
      */
     private function trimStaticWhitespaceTokens(array $parts): array
     {

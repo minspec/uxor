@@ -452,6 +452,103 @@ final class TwigAstContractTest extends KernelTestCase
             TWIG,
             'enclosing Twig IfNode branch',
         ];
+
+        yield 'dynamic form method expression requires full POST action proof' => [
+            <<<'TWIG'
+            <form method="{{ value }}" action="{{ raw }}"></form>
+            TWIG,
+            'uxor_safe_url',
+        ];
+
+        yield 'conditional Twig branch emitting method="post" inside form tag requires full POST action proof' => [
+            <<<'TWIG'
+            <form {% if isPost %}method="post"{% endif %} action="{{ raw }}"></form>
+            TWIG,
+            'uxor_safe_url',
+        ];
+
+        yield 'conditional Twig branch inside quoted method attribute requires full POST action proof' => [
+            <<<'TWIG'
+            <form method="{% if isPost %}post{% else %}get{% endif %}" action="{{ raw }}"></form>
+            TWIG,
+            'uxor_safe_url',
+        ];
+
+        yield 'dynamic attribute expression inside form tag requires full POST action proof' => [
+            <<<'TWIG'
+            <form {{ extraAttr }} action="{{ raw }}"></form>
+            TWIG,
+            'uxor_safe_url',
+        ];
+
+        yield 'HTML-entity-encoded form method="p&#111;st" requires full POST action proof' => [
+            <<<'TWIG'
+            <form method="p&#111;st" action="{{ raw }}"></form>
+            TWIG,
+            'uxor_safe_url',
+        ];
+
+        yield 'button with formmethod="post" and unsafe formaction inside GET form is rejected' => [
+            <<<'TWIG'
+            <form method="get" action="{{ view.path }}">
+                <button type="submit" formmethod="post" formaction="{{ raw }}">Submit</button>
+            </form>
+            TWIG,
+            'uxor_safe_url',
+        ];
+
+        yield 'button with entity-encoded formmethod="p&#111;st" and unguarded sanitized formaction is rejected' => [
+            <<<'TWIG'
+            {%- set _action = action|uxor_safe_url('same_origin', null) -%}
+            <form method="get" action="{{ view.path }}">
+                <button type="submit" formmethod="p&#111;st" formaction="{{ _action }}">Submit</button>
+            </form>
+            TWIG,
+            'enclosing Twig IfNode branch',
+        ];
+
+        yield 'button with conditional formmethod="post" and unsafe formaction is rejected' => [
+            <<<'TWIG'
+            <form method="get" action="{{ view.path }}">
+                <button type="submit" {% if isPost %}formmethod="post"{% endif %} formaction="{{ raw }}">Submit</button>
+            </form>
+            TWIG,
+            'uxor_safe_url',
+        ];
+
+        yield 'button with unsafe formaction overriding a safe POST form is rejected' => [
+            <<<'TWIG'
+            <form method="post" action="{{ path('app_save') }}">
+                <button type="submit" formaction="{{ raw }}">Override</button>
+            </form>
+            TWIG,
+            'uxor_safe_url',
+        ];
+
+        yield 'input submit with formmethod="post" inside GET form with raw action is rejected' => [
+            <<<'TWIG'
+            <form method="get" action="{{ raw }}">
+                <input type="submit" formmethod="post">
+            </form>
+            TWIG,
+            'uxor_safe_url',
+        ];
+
+        yield 'input submit with dynamic formmethod without formaction inside GET form with raw action is rejected' => [
+            <<<'TWIG'
+            <form method="get" action="{{ raw }}">
+                <input type="submit" formmethod="{{ methodOverride }}">
+            </form>
+            TWIG,
+            'uxor_safe_url',
+        ];
+
+        yield 'button with POST formmethod without formaction outside any form is rejected' => [
+            <<<'TWIG'
+            <button type="submit" formmethod="post">Orphan</button>
+            TWIG,
+            'inside a provably safe <form>',
+        ];
     }
 
     #[DataProvider('safePostFormFixtures')]
@@ -618,6 +715,52 @@ final class TwigAstContractTest extends KernelTestCase
             {%- endif -%}
             TWIG,
         ];
+
+        yield 'form with no method attribute defaults to GET' => [
+            <<<'TWIG'
+            <form action="{{ view.path }}">
+                <button type="submit">Search</button>
+            </form>
+            TWIG,
+        ];
+
+        yield 'static dialog form method is not subject to POST action guard' => [
+            <<<'TWIG'
+            <form method="dialog" action="{{ raw }}">
+                <button type="submit">Close</button>
+            </form>
+            TWIG,
+        ];
+
+        yield 'button with formmethod="post" and guarded uxor_safe_url formaction inside GET form is accepted' => [
+            <<<'TWIG'
+            {%- set _action = action|uxor_safe_url('same_origin', null) -%}
+            <form method="get" action="{{ view.path }}">
+                {%- if _action -%}
+                    <button type="submit" formmethod="post" formaction="{{ _action }}">Save</button>
+                {%- endif -%}
+            </form>
+            TWIG,
+        ];
+
+        yield 'button with static formmethod="get" and dynamic formaction inside POST form is accepted' => [
+            <<<'TWIG'
+            <form method="post" action="{{ path('app_save') }}">
+                <button type="submit" formmethod="get" formaction="{{ raw }}">Preview</button>
+            </form>
+            TWIG,
+        ];
+
+        yield 'input submit with formmethod="post" inside GET form whose action is guarded same-origin URL is accepted' => [
+            <<<'TWIG'
+            {%- set _action = action|uxor_safe_url('same_origin', null) -%}
+            {%- if _action -%}
+                <form method="get" action="{{ _action }}">
+                    <input type="submit" formmethod="post">
+                </form>
+            {%- endif -%}
+            TWIG,
+        ];
     }
 
     public function testRawFilterAndAutoescapeAstDetectionHandlesWhitespaceEmbeddedBlocksAndComments(): void
@@ -649,6 +792,69 @@ final class TwigAstContractTest extends KernelTestCase
         $analyzer->parse($malformed, 'malformed-props.html.twig');
     }
 
+    public function testManifestDrivenTemplateDiscoveryAuditsNonStandardCopyFilesSources(): void
+    {
+        $scratchRoot = sys_get_temp_dir().'/uxor-ast-manifest-'.bin2hex(random_bytes(8));
+        try {
+            $files = [
+                'dir-mapped/manifest.json' => json_encode([
+                    'copy-files' => [
+                        'views/' => 'templates/',
+                        'assets/' => 'assets/',
+                    ],
+                ], \JSON_THROW_ON_ERROR),
+                'dir-mapped/views/components/UnsafeDir.html.twig' => '<form method="post" action="{{ raw }}"></form>',
+                'dir-mapped/assets/app.js' => 'export default {};',
+                'file-mapped/manifest.json' => json_encode([
+                    'copy-files' => [
+                        'alt/form.html.twig' => 'templates/components/Form.html.twig',
+                    ],
+                ], \JSON_THROW_ON_ERROR),
+                'file-mapped/alt/form.html.twig' => '<form method="p&#111;st" action="{{ raw }}"></form>',
+                'placeholder-mapped/manifest.json' => json_encode([
+                    'copy-files' => [
+                        'custom/' => '%COMPONENTS_DIR%/',
+                    ],
+                ], \JSON_THROW_ON_ERROR),
+                'placeholder-mapped/custom/Safe.html.twig' => "<form method=\"post\" action=\"{{ path('app_submit') }}\"></form>",
+            ];
+
+            foreach ($files as $relPath => $content) {
+                $absPath = $scratchRoot.'/'.$relPath;
+                $dir = \dirname($absPath);
+                if (!is_dir($dir)) {
+                    self::assertTrue(mkdir($dir, 0o777, true));
+                }
+                self::assertNotFalse(file_put_contents($absPath, $content));
+            }
+
+            $discovered = $this->recipeTemplatesFromManifests($scratchRoot);
+            self::assertSame(
+                [
+                    'dir-mapped/views/components/UnsafeDir.html.twig',
+                    'file-mapped/alt/form.html.twig',
+                    'placeholder-mapped/custom/Safe.html.twig',
+                ],
+                array_keys($discovered),
+            );
+
+            $analyzer = $this->analyzer();
+            $problemsByPath = [];
+            foreach ($discovered as $relPath => $source) {
+                $ast = $analyzer->parse($source, $relPath);
+                $problemsByPath[$relPath] = $analyzer->postFormProblems($ast, $relPath);
+            }
+
+            self::assertNotSame([], $problemsByPath['dir-mapped/views/components/UnsafeDir.html.twig']);
+            self::assertStringContainsString('uxor_safe_url', implode("\n", $problemsByPath['dir-mapped/views/components/UnsafeDir.html.twig']));
+            self::assertNotSame([], $problemsByPath['file-mapped/alt/form.html.twig']);
+            self::assertStringContainsString('uxor_safe_url', implode("\n", $problemsByPath['file-mapped/alt/form.html.twig']));
+            self::assertSame([], $problemsByPath['placeholder-mapped/custom/Safe.html.twig']);
+        } finally {
+            $this->removeDirectory($scratchRoot);
+        }
+    }
+
     private function analyzer(): TwigAstContractAnalyzer
     {
         self::bootKernel();
@@ -667,7 +873,112 @@ final class TwigAstContractTest extends KernelTestCase
     private function recipeTemplates(): array
     {
         $root = $this->repoRoot();
-        $manifests = glob($root.'/*/manifest.json');
+        $manifestTemplates = $this->recipeTemplatesFromManifests($root);
+        $physicalTemplates = $this->physicalRecipeTemplates($root);
+
+        self::assertSame(
+            array_keys($physicalTemplates),
+            array_keys($manifestTemplates),
+            'Manifest-installable recipe .twig templates must match physical <recipe>/templates/**/*.twig files with no unmapped templates.',
+        );
+
+        return $manifestTemplates;
+    }
+
+    /**
+     * Resolve every installable `.twig` template mapped into `templates/` by each recipe's
+     * `manifest.json` `copy-files` entries (supporting both directory mappings and file mappings).
+     *
+     * @return array<string, string> Map of kit-relative source path -> template source
+     */
+    private function recipeTemplatesFromManifests(string $root): array
+    {
+        $normalizedRoot = rtrim(str_replace('\\', '/', $root), '/');
+        $manifests = glob($normalizedRoot.'/*/manifest.json');
+        self::assertIsArray($manifests);
+        sort($manifests);
+
+        $templates = [];
+        foreach ($manifests as $manifestPath) {
+            $recipeDir = str_replace('\\', '/', \dirname($manifestPath));
+            $recipeName = basename($recipeDir);
+            $rawManifest = file_get_contents($manifestPath);
+            self::assertIsString($rawManifest);
+            $manifest = json_decode($rawManifest, true, 512, \JSON_THROW_ON_ERROR);
+            self::assertIsArray($manifest, \sprintf('%s must decode to a JSON object.', $manifestPath));
+
+            $copyFiles = $manifest['copy-files'] ?? [];
+            self::assertIsArray($copyFiles, \sprintf('%s "copy-files" must be an object.', $manifestPath));
+
+            foreach ($copyFiles as $rawSource => $rawDestination) {
+                self::assertIsString($rawSource);
+                self::assertIsString($rawDestination);
+
+                $sourceRel = $this->normalizeRelativeManifestPath($rawSource, $manifestPath);
+                $destExpanded = strtr($rawDestination, [
+                    '%COMPONENTS_DIR%' => 'templates/components',
+                    '%CONTROLLERS_DIR%' => 'assets/controllers',
+                ]);
+                $destNormalized = str_replace('\\', '/', $destExpanded);
+                $destEndsWithSlash = str_ends_with($destNormalized, '/');
+                $destRel = $this->normalizeRelativeManifestPath($destNormalized, $manifestPath);
+
+                $sourceAbs = '' === $sourceRel ? $recipeDir : $recipeDir.'/'.$sourceRel;
+                self::assertTrue(
+                    is_dir($sourceAbs) || is_file($sourceAbs),
+                    \sprintf('%s copy-files source "%s" does not exist.', $manifestPath, $rawSource),
+                );
+
+                if (is_dir($sourceAbs)) {
+                    $iterator = new \RecursiveIteratorIterator(
+                        new \RecursiveCallbackFilterIterator(
+                            new \RecursiveDirectoryIterator($sourceAbs, \FilesystemIterator::SKIP_DOTS),
+                            static fn (\SplFileInfo $file): bool => !str_starts_with($file->getFilename(), '.'),
+                        ),
+                    );
+                    foreach ($iterator as $file) {
+                        if (!$file instanceof \SplFileInfo || !$file->isFile()) {
+                            continue;
+                        }
+                        $absPath = str_replace('\\', '/', $file->getPathname());
+                        $subRel = ltrim(substr($absPath, \strlen($sourceAbs)), '/');
+                        $installedDest = '' === $destRel ? $subRel : $destRel.'/'.$subRel;
+                        if (!str_starts_with($installedDest, 'templates/') || !str_ends_with(strtolower($installedDest), '.twig')) {
+                            continue;
+                        }
+                        $relPath = $recipeName.'/'.ltrim(substr($absPath, \strlen($recipeDir)), '/');
+                        $content = file_get_contents($absPath);
+                        self::assertIsString($content);
+                        $templates[$relPath] = $content;
+                    }
+                    continue;
+                }
+
+                $installedDest = $destEndsWithSlash
+                    ? ('' === $destRel ? basename($sourceAbs) : $destRel.'/'.basename($sourceAbs))
+                    : $destRel;
+                if (!str_starts_with($installedDest, 'templates/') || (!str_ends_with(strtolower($installedDest), '.twig') && !str_ends_with(strtolower($sourceAbs), '.twig'))) {
+                    continue;
+                }
+                $relPath = $recipeName.'/'.ltrim(substr($sourceAbs, \strlen($recipeDir)), '/');
+                $content = file_get_contents($sourceAbs);
+                self::assertIsString($content);
+                $templates[$relPath] = $content;
+            }
+        }
+
+        ksort($templates);
+
+        return $templates;
+    }
+
+    /**
+     * @return array<string, string> Map of kit-relative path -> template source for physical recipe templates
+     */
+    private function physicalRecipeTemplates(string $root): array
+    {
+        $normalizedRoot = rtrim(str_replace('\\', '/', $root), '/');
+        $manifests = glob($normalizedRoot.'/*/manifest.json');
         self::assertIsArray($manifests);
         sort($manifests);
 
@@ -679,14 +990,17 @@ final class TwigAstContractTest extends KernelTestCase
                 continue;
             }
             $iterator = new \RecursiveIteratorIterator(
-                new \RecursiveDirectoryIterator($templatesDir, \FilesystemIterator::SKIP_DOTS),
+                new \RecursiveCallbackFilterIterator(
+                    new \RecursiveDirectoryIterator($templatesDir, \FilesystemIterator::SKIP_DOTS),
+                    static fn (\SplFileInfo $file): bool => !str_starts_with($file->getFilename(), '.'),
+                ),
             );
             foreach ($iterator as $file) {
-                if (!$file instanceof \SplFileInfo || !$file->isFile() || !str_ends_with($file->getFilename(), '.twig')) {
+                if (!$file instanceof \SplFileInfo || !$file->isFile() || !str_ends_with(strtolower($file->getFilename()), '.twig')) {
                     continue;
                 }
                 $absPath = str_replace('\\', '/', $file->getPathname());
-                $relPath = ltrim(substr($absPath, \strlen(str_replace('\\', '/', $root))), '/');
+                $relPath = ltrim(substr($absPath, \strlen($normalizedRoot)), '/');
                 $content = file_get_contents($absPath);
                 self::assertIsString($content);
                 $templates[$relPath] = $content;
@@ -696,5 +1010,52 @@ final class TwigAstContractTest extends KernelTestCase
         ksort($templates);
 
         return $templates;
+    }
+
+    private function normalizeRelativeManifestPath(string $rawPath, string $manifestPath): string
+    {
+        $normalized = str_replace('\\', '/', $rawPath);
+        self::assertNotSame('', $normalized, \sprintf('%s contains an empty copy-files path.', $manifestPath));
+        self::assertFalse(str_contains($normalized, "\0"), \sprintf('%s contains a NUL byte in copy-files path.', $manifestPath));
+        self::assertFalse(str_starts_with($normalized, '/'), \sprintf('%s copy-files path "%s" must be relative.', $manifestPath, $rawPath));
+        self::assertSame(0, preg_match('/^[a-zA-Z]:\//', $normalized), \sprintf('%s copy-files path "%s" must be relative.', $manifestPath, $rawPath));
+
+        $trimmed = trim($normalized, '/');
+        if ('' === $trimmed || '.' === $trimmed) {
+            return '';
+        }
+
+        $segments = [];
+        foreach (explode('/', $trimmed) as $segment) {
+            if ('' === $segment || '.' === $segment) {
+                continue;
+            }
+            self::assertNotSame('..', $segment, \sprintf('%s copy-files path "%s" must not escape the directory.', $manifestPath, $rawPath));
+            $segments[] = $segment;
+        }
+
+        return implode('/', $segments);
+    }
+
+    private function removeDirectory(string $dir): void
+    {
+        if (!is_dir($dir)) {
+            return;
+        }
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::CHILD_FIRST,
+        );
+        foreach ($iterator as $entry) {
+            if (!$entry instanceof \SplFileInfo) {
+                continue;
+            }
+            if ($entry->isDir()) {
+                rmdir($entry->getPathname());
+            } else {
+                unlink($entry->getPathname());
+            }
+        }
+        rmdir($dir);
     }
 }

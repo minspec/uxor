@@ -300,10 +300,52 @@ test('scans the standalone publisher and its HTML while keeping Markdown source 
     assert.equal(files.find((file) => file.path === 'website/bin/build').extension, '.php');
 });
 
-test('reads an executable without an extension in the language it names', () => {
-    const files = [{ path: 'website/bin/build', source: '#!/usr/bin/env php\n<?php\nshell_exec($command);\n', extension: '.php' }];
-    assert.match(sinkProblems(files, []).join('\n'), /website\/bin\/build:3: unreviewed php-process-execution/);
-    assert.deepEqual(sinkProblems([{ ...files[0], extension: undefined }], []), []);
+test('reads an executable without an extension as PHP via explicit language, PHP shebang, or <?php header', () => {
+    const shebang = { path: 'website/bin/build', source: '#!/usr/bin/env php\n<?php\nshell_exec($command);\n', extension: '.php' };
+    assert.match(sinkProblems([shebang], []).join('\n'), /website\/bin\/build:3: unreviewed php-process-execution/);
+    assert.match(sinkProblems([{ ...shebang, extension: undefined }], []).join('\n'), /website\/bin\/build:3: unreviewed php-process-execution/);
+    const phpTag = { path: 'widget/bin/runner', source: '<?php\nexec($command);\n' };
+    assert.match(sinkProblems([phpTag], []).join('\n'), /widget\/bin\/runner:2: unreviewed php-process-execution/);
+    const nonPhp = { path: 'widget/bin/readme', source: '#!/usr/bin/env sh\necho shell_exec\n' };
+    assert.deepEqual(sinkProblems([nonPhp], []), []);
+});
+
+test('discovers and scans .phtml, .inc, uppercase .PHP, and extensionless PHP files in recipes', (t) => {
+    const root = mkdtempSync(join(tmpdir(), 'uxor-php-ext-policy-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const fixtureFiles = {
+        'widget/manifest.json': JSON.stringify({ 'copy-files': { 'src/': 'src/' } }),
+        'widget/src/Upper.PHP': '<?php\npcntl_exec("/bin/sh", $args);\n',
+        'widget/src/helper.inc': '<?php\ncall_user_func("system", $cmd);\n',
+        'widget/src/view.phtml': '<div><?php call_user_func_array("unserialize", [$blob]); ?></div>\n',
+        'widget/src/cli-script': '<?php\nshell_exec($cmd);\n',
+        'widget/src/shebang-script': '#!/usr/bin/env php\n<?php\npassthru($cmd);\n',
+        'widget/src/plain-notes': 'not php: shell_exec($cmd);\n',
+    };
+    for (const [relPath, content] of Object.entries(fixtureFiles)) {
+        const absPath = join(root, relPath);
+        mkdirSync(dirname(absPath), { recursive: true });
+        writeFileSync(absPath, content);
+    }
+    const files = securityFiles(root);
+    assert.deepEqual(
+        files.map((file) => file.path).sort(),
+        [
+            'widget/src/Upper.PHP',
+            'widget/src/cli-script',
+            'widget/src/helper.inc',
+            'widget/src/shebang-script',
+            'widget/src/view.phtml',
+        ],
+    );
+    const problems = sinkProblems(files, []);
+    const output = problems.join('\n');
+    assert.match(output, /widget\/src\/Upper\.PHP:2: unreviewed php-process-execution/);
+    assert.match(output, /widget\/src\/helper\.inc:2: unreviewed php-process-execution/);
+    assert.match(output, /widget\/src\/view\.phtml:1: unreviewed php-unserialize/);
+    assert.match(output, /widget\/src\/cli-script:2: unreviewed php-process-execution/);
+    assert.match(output, /widget\/src\/shebang-script:3: unreviewed php-process-execution/);
+    assert.equal(problems.length, 5);
 });
 
 test('finds Symfony Process as PHP process execution', () => {
@@ -420,6 +462,59 @@ $p = new
     assert.equal(sinkProblems(files, []).length, 14);
 });
 
+test('PHP token scanner flags pcntl_exec and literal callable indirection without false positives', () => {
+    const unsafe = [{
+        path: 'widget/src/CallableSinks.php',
+        source: `<?php
+namespace App\\Widget;
+
+use function call_user_func as invoke_fn;
+use function \\call_user_func_array as invoke_array;
+
+pcntl_exec('/bin/sh', $args);
+\\pcntl_exec('/bin/sh', $args);
+call_user_func('system', $cmd);
+\\call_user_func('\\\\SYSTEM', $cmd);
+invoke_fn("exec", $cmd);
+call_user_func(callback: '\\passthru', $cmd);
+call_user_func_array('unserialize', [$blob]);
+invoke_array('\\\\UNSERIALIZE', [$blob]);
+'system'($cmd);
+('exec')($cmd);
+('\\\\unserialize')($blob);
+`,
+    }];
+    const problems = sinkProblems(unsafe, []);
+    const output = problems.join('\n');
+    assert.match(output, /CallableSinks\.php:7: unreviewed php-process-execution/);
+    assert.match(output, /CallableSinks\.php:8: unreviewed php-process-execution/);
+    assert.match(output, /CallableSinks\.php:9: unreviewed php-process-execution/);
+    assert.match(output, /CallableSinks\.php:10: unreviewed php-process-execution/);
+    assert.match(output, /CallableSinks\.php:11: unreviewed php-process-execution/);
+    assert.match(output, /CallableSinks\.php:12: unreviewed php-process-execution/);
+    assert.match(output, /CallableSinks\.php:13: unreviewed php-unserialize/);
+    assert.match(output, /CallableSinks\.php:14: unreviewed php-unserialize/);
+    assert.match(output, /CallableSinks\.php:15: unreviewed php-process-execution/);
+    assert.match(output, /CallableSinks\.php:16: unreviewed php-process-execution/);
+    assert.match(output, /CallableSinks\.php:17: unreviewed php-unserialize/);
+    assert.equal(problems.length, 11);
+
+    const safe = [{
+        path: 'widget/src/SafeCallables.php',
+        source: `<?php
+namespace App\\Widget;
+
+call_user_func('trim', $value);
+call_user_func('App\\\\Safe\\\\exec', $query);
+call_user_func('system' . '_info', $arg);
+$runner->call_user_func('system', $cmd);
+$handler = $factory->make('system')($arg);
+$other = buildHandler('unserialize')($arg);
+`,
+    }];
+    assert.deepEqual(sinkProblems(safe, []), []);
+});
+
 test('PHP token scanner fails closed on PHP syntax errors instead of skipping sinks', () => {
     assert.throws(
         () => sinkProblems([{ path: 'widget/src/Broken.php', source: '<?php function ( { shell_exec($x);' }], []),
@@ -459,6 +554,8 @@ test('component ownership may differ while the final trust-control block retains
         '/.github/',
         '/AGENTS.md',
         '/SECURITY.md',
+        '/test-host/tests/Contract/TwigAstContractAnalyzer.php',
+        '/test-host/tests/Contract/TwigAstContractTest.php',
         '/tools/check-companions.mjs',
         '/tools/companions.json',
         '/tools/lib/ontology.mjs',
@@ -515,7 +612,16 @@ test('component ownership may differ while the final trust-control block retains
 test('the agent setup and CI lane controls are trust controls like AGENTS.md: requiredOwners and CODEOWNERS protect them', () => {
     const source = readFileSync(new URL('../../.github/CODEOWNERS', import.meta.url), 'utf8');
     const rule = (line, path) => line.replace(/\s+#.*$/, '').trim().split(/\s+/)[0] === path;
-    const agentSetup = ['/AGENTS.md', '/.agents/', '/.claude/', '/tools/ci-changes.sh', '/tools/ci/plan-lanes.mjs'];
+    const agentSetup = [
+        '/AGENTS.md',
+        '/.agents/',
+        '/.claude/',
+        '/test-host/tests/Contract/TwigAstContractAnalyzer.php',
+        '/test-host/tests/Contract/TwigAstContractTest.php',
+        '/tools/lib/php-sinks.php',
+        '/tools/ci-changes.sh',
+        '/tools/ci/plan-lanes.mjs',
+    ];
     // CODEOWNERS has the rule, and requiredOwners lists the path: without the rule, the policy reports it missing.
     const unprotected = agentSetup.filter((path) => !source.split('\n').some((line) => rule(line, path)));
     const unrequired = agentSetup.filter((path) => {

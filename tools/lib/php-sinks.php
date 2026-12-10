@@ -10,8 +10,12 @@ declare(strict_types=1);
  *
  * Uses PhpToken::tokenize($source, TOKEN_PARSE) so comments, docblocks, string literals,
  * heredocs/nowdocs, method calls, method declarations, and attribute class names are not
- * misclassified, while multi-line calls, fully-qualified names, `use` aliases (including group
- * and namespace aliases), `eval()`, and backtick shell execution are detected reliably.
+ * misclassified. Detects direct, fully-qualified, relative, and `use`-aliased calls to process
+ * execution functions (`exec`, `shell_exec`, `system`, `passthru`, `proc_open`, `popen`,
+ * `pcntl_exec`) and `unserialize()`, `eval()`, backtick shell execution, literal string callable
+ * indirection (`call_user_func`/`call_user_func_array` with a constant sink name and immediate
+ * string callable calls like `'system'($cmd)` or `('system')($cmd)`), `new Process`/`PhpProcess`,
+ * and `Process::fromShellCommandline(...)`.
  */
 
 const PROCESS_EXECUTION_FUNCTIONS = [
@@ -21,6 +25,42 @@ const PROCESS_EXECUTION_FUNCTIONS = [
     'passthru' => true,
     'proc_open' => true,
     'popen' => true,
+    'pcntl_exec' => true,
+];
+
+const CALLABLE_DISPATCH_FUNCTIONS = [
+    'call_user_func' => true,
+    'call_user_func_array' => true,
+];
+
+const NON_GROUPING_PAREN_PREDECESSORS = [
+    \T_STRING => true,
+    \T_NAME_QUALIFIED => true,
+    \T_NAME_FULLY_QUALIFIED => true,
+    \T_NAME_RELATIVE => true,
+    \T_VARIABLE => true,
+    \T_CONSTANT_ENCAPSED_STRING => true,
+    \T_ARRAY => true,
+    \T_EMPTY => true,
+    \T_ISSET => true,
+    \T_UNSET => true,
+    \T_EVAL => true,
+    \T_INCLUDE => true,
+    \T_INCLUDE_ONCE => true,
+    \T_REQUIRE => true,
+    \T_REQUIRE_ONCE => true,
+    \T_IF => true,
+    \T_ELSEIF => true,
+    \T_WHILE => true,
+    \T_FOR => true,
+    \T_FOREACH => true,
+    \T_SWITCH => true,
+    \T_MATCH => true,
+    \T_CATCH => true,
+    \T_DECLARE => true,
+    \T_LIST => true,
+    \T_FUNCTION => true,
+    \T_FN => true,
 ];
 
 const SYMFONY_PROCESS_CLASSES = [
@@ -216,7 +256,42 @@ function scanPhpFile(string $path, string $source): array
             continue;
         }
 
-        // Direct, FQN, relative, or `use function`-aliased calls to process execution functions or `unserialize()`.
+        // Immediate string callable invocations: `'system'($cmd)` or `('system')($cmd)`.
+        if ($token->id === \T_CONSTANT_ENCAPSED_STRING && $attributeBracketDepth === 0) {
+            $invokedDirectly = $next !== null && $next->text === '(';
+            $invokedParenthesized = false;
+            if (!$invokedDirectly && $prev !== null && $prev->text === '(' && $next !== null && $next->text === ')') {
+                $left = $i;
+                $right = $i;
+                while ($left > 0 && $tokens[$left - 1]->text === '(' && $right + 1 < $count && $tokens[$right + 1]->text === ')') {
+                    --$left;
+                    ++$right;
+                }
+                if ($right + 1 < $count && $tokens[$right + 1]->text === '(') {
+                    $before = $left > 0 ? $tokens[$left - 1] : null;
+                    $isCallArgList = $before !== null && (
+                        isset(NON_GROUPING_PAREN_PREDECESSORS[$before->id])
+                        || $before->text === ')'
+                        || $before->text === ']'
+                        || $before->text === '}'
+                    );
+                    if (!$isCallArgList) {
+                        $invokedParenthesized = true;
+                    }
+                }
+            }
+            if ($invokedDirectly || $invokedParenthesized) {
+                $literal = decodeSimpleStringLiteral($token);
+                $rule = $literal !== null ? sinkRuleForLiteralCallable($literal) : null;
+                if ($rule !== null) {
+                    $addFinding($rule, $token->line);
+                }
+            }
+            continue;
+        }
+
+        // Direct, FQN, relative, or `use function`-aliased calls to process execution functions,
+        // `unserialize()`, or `call_user_func`/`call_user_func_array` with a literal sink name.
         $isByRefDeclaration = $prev !== null && $prev->text === '&' && $i >= 2 && $tokens[$i - 2]->id === \T_FUNCTION;
         if (
             isset(NAME_TOKENS[$token->id])
@@ -232,6 +307,11 @@ function scanPhpFile(string $path, string $source): array
                     $addFinding('php-process-execution', $token->line);
                 } elseif ($resolvedFunction === 'unserialize') {
                     $addFinding('php-unserialize', $token->line);
+                } elseif (isset(CALLABLE_DISPATCH_FUNCTIONS[$resolvedFunction])) {
+                    $rule = literalCallableArgSinkRule($tokens, $i + 2);
+                    if ($rule !== null) {
+                        $addFinding($rule, $token->line);
+                    }
                 }
             }
         }
@@ -433,6 +513,146 @@ function resolveCalledFunction(\PhpToken $token, string $currentNamespace, array
     }
 
     return $raw;
+}
+
+/**
+ * Inspect the first argument of `call_user_func(...)` / `call_user_func_array(...)` starting at
+ * `$argStart` (the token immediately following `(`). Returns the matching sink rule if the first
+ * argument is a constant string literal naming a global process-execution or unserialize sink.
+ *
+ * @param list<PhpToken> $tokens
+ */
+function literalCallableArgSinkRule(array $tokens, int $argStart): ?string
+{
+    $count = \count($tokens);
+    $idx = $argStart;
+
+    // Support named argument `callback: 'system'`.
+    if (
+        $idx + 1 < $count
+        && $tokens[$idx]->id === \T_STRING
+        && strtolower($tokens[$idx]->text) === 'callback'
+        && $tokens[$idx + 1]->text === ':'
+    ) {
+        $idx += 2;
+    }
+
+    $openParens = 0;
+    while ($idx < $count && $tokens[$idx]->text === '(') {
+        ++$openParens;
+        ++$idx;
+    }
+
+    if ($idx >= $count || $tokens[$idx]->id !== \T_CONSTANT_ENCAPSED_STRING) {
+        return null;
+    }
+
+    $stringToken = $tokens[$idx];
+    $after = $idx + 1;
+    while ($openParens > 0) {
+        if ($after >= $count || $tokens[$after]->text !== ')') {
+            return null;
+        }
+        --$openParens;
+        ++$after;
+    }
+
+    if ($after >= $count || ($tokens[$after]->text !== ',' && $tokens[$after]->text !== ')')) {
+        return null;
+    }
+
+    $literal = decodeSimpleStringLiteral($stringToken);
+
+    return $literal !== null ? sinkRuleForLiteralCallable($literal) : null;
+}
+
+/**
+ * Decode a constant single- or double-quoted PHP string literal token into its runtime string value.
+ */
+function decodeSimpleStringLiteral(\PhpToken $token): ?string
+{
+    if ($token->id !== \T_CONSTANT_ENCAPSED_STRING) {
+        return null;
+    }
+
+    $text = $token->text;
+    if (\strlen($text) < 2) {
+        return null;
+    }
+
+    $quote = $text[0];
+    $body = substr($text, 1, -1);
+
+    if ($quote === "'") {
+        return str_replace(['\\\\', "\\'"], ['\\', "'"], $body);
+    }
+
+    if ($quote !== '"') {
+        return null;
+    }
+
+    return preg_replace_callback(
+        '/\\\\(?:([\\\\"$nrtvef])|x([0-9a-fA-F]{1,2})|u\{([0-9a-fA-F]+)\}|([0-7]{1,3}))/',
+        static function (array $m): string {
+            if ($m[1] !== '') {
+                return match ($m[1]) {
+                    '\\' => '\\',
+                    '"' => '"',
+                    '$' => '$',
+                    'n' => "\n",
+                    'r' => "\r",
+                    't' => "\t",
+                    'v' => "\v",
+                    'e' => "\e",
+                    'f' => "\f",
+                };
+            }
+            if ($m[2] !== '') {
+                return \chr((int) hexdec($m[2]));
+            }
+            if ($m[3] !== '') {
+                $cp = (int) hexdec($m[3]);
+                if ($cp <= 0x7F) {
+                    return \chr($cp);
+                }
+                if ($cp <= 0x7FF) {
+                    return \chr(0xC0 | ($cp >> 6)).\chr(0x80 | ($cp & 0x3F));
+                }
+                if ($cp <= 0xFFFF) {
+                    return \chr(0xE0 | ($cp >> 12)).\chr(0x80 | (($cp >> 6) & 0x3F)).\chr(0x80 | ($cp & 0x3F));
+                }
+                if ($cp <= 0x10FFFF) {
+                    return \chr(0xF0 | ($cp >> 18)).\chr(0x80 | (($cp >> 12) & 0x3F)).\chr(0x80 | (($cp >> 6) & 0x3F)).\chr(0x80 | ($cp & 0x3F));
+                }
+
+                return $m[0];
+            }
+
+            return \chr(((int) octdec($m[4])) & 0xFF);
+        },
+        $body,
+    );
+}
+
+/**
+ * Map a literal callable function name (allowing a leading `\` and arbitrary casing) to its sink rule.
+ */
+function sinkRuleForLiteralCallable(string $callableName): ?string
+{
+    $normalized = strtolower(ltrim($callableName, '\\'));
+    if ($normalized === '' || str_contains($normalized, '\\')) {
+        return null;
+    }
+
+    if (isset(PROCESS_EXECUTION_FUNCTIONS[$normalized])) {
+        return 'php-process-execution';
+    }
+
+    if ($normalized === 'unserialize') {
+        return 'php-unserialize';
+    }
+
+    return null;
 }
 
 $rawInput = stream_get_contents(\STDIN);

@@ -10,6 +10,8 @@
 /.github/ @xormania
 /AGENTS.md @xormania
 /SECURITY.md @xormania
+/test-host/tests/Contract/TwigAstContractAnalyzer.php @xormania
+/test-host/tests/Contract/TwigAstContractTest.php @xormania
 /tools/check-companions.mjs @xormania
 /tools/companions.json @xormania
 /tools/lib/ontology.mjs @xormania
