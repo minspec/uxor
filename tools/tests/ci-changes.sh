@@ -138,15 +138,15 @@ check 'workflows'                 .github/workflows/monthly.yml
 # actionlint only. Its tools (tools/ci/release-*.mjs) and specs (release.*.spec.ts, the leak detector) run in the release
 # projects only; their cases are Tool tests', the inventory names the specs (Contrast)
 check 'workflows'                 .github/workflows/release-checks.yml
-check ''                          tools/ci/release-timings.mjs tools/ci/release-checks.mjs tools/ci/release-evidence.mjs tools/ci/release-failure.mjs
+check ''                          tools/ci/release_timings.py tools/ci/release-checks.mjs tools/ci/release-evidence.mjs tools/ci/release-failure.mjs
 check ''                          tests/perf/baseline.json
-check ''                          tools/tests/release-timings.test.mjs
+check ''                          tools/tests/test_release_timings.py
 check 'contrast'                  tests/e2e/release.fuzz.spec.ts tests/e2e/release.long-session.spec.ts
-check ''                          tests/e2e/leak-detector.mjs tools/tests/leak-detector.test.mjs
+check ''                          tests/e2e/leak-detector.mjs tests/e2e/coverage.test.mjs tools/tests/leak-detector.test.mjs
 # metadata.yml runs on its own events: actionlint; CODEOWNERS, the mentions' allowlist and the AI list: Tool tests
 check 'workflows'                 .github/workflows/metadata.yml
 check ''                          .github/CODEOWNERS .github/mention-allowlist .github/ai-credits
-check ''                          tools/monthly/js-coverage.mjs tools/monthly/php-scope.php tools/monthly/monthly.test.mjs
+check ''                          tools/monthly/js_coverage.py tools/monthly/php-scope.php tools/monthly/test_monthly.py
 check 'test-host'                      tests/e2e/coverage.ts
 check "$all"                      .github/workflows/ci.yml
 # the lane planner and verdict (tools/ci/plan-lanes.mjs) decide what runs and what passes, as the selector does
@@ -239,7 +239,7 @@ check 'test-host'                      tools/ci/shard-plan.mjs
 check 'test-host'                      tests/shard-timings.json
 check ''                          tools/tests/shard-plan.test.mjs
 # tools' cases and their fixtures run in Tool tests, on every run: no other job
-check ''                          tools/tests/playwright-summary.test.mjs tools/tests/workflow-step.mjs tools/tests/fixtures/playwright-results/timed.json
+check ''                          tools/tests/playwright-summary.test.mjs tools/tests/workflow-step.mjs tools/tests/workflow_step.py tools/tests/__init__.py tools/__init__.py tools/tests/fixtures/playwright-results/timed.json
 check 'php runtime-export test-host prod-image' tools/sync-test-host
 # tools Tool tests runs against the real kit or its own config, on every run
 check ''                          tools/check tools/tests/check.test.mjs

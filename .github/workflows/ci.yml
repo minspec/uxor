@@ -226,8 +226,9 @@ jobs:
 
     # Quick checks: Tool tests, Contrast and Workflows as steps of one job (one runner, one setup):
     #
-    # - Tool tests, on every run: every tool's own cases (tools/tests/*.test.mjs and tools/monthly/*.test.mjs; Node
-    #   built-ins only, no install, a few seconds; no browser job runs them again), the repository security policy (the
+    # - Tool tests, on every run: every tool's own cases (tools/tests/*.test.mjs, tests/e2e/*.test.mjs, and Python
+    #   tools/tests/test_*.py + tools/monthly/test_*.py; Node and Python stdlib only, no install, a few seconds; no
+    #   browser job runs them again), the repository security policy (the
     #   workflows, executable sinks, tracked paths and ownership controls), and what any path can break whichever lanes
     #   the change runs: the test inventory's names, the archive's payload, and the name check, which reads every file.
     # - Contrast, when tools/ci-changes.sh selects it: the theme's contrast, llms.txt, what the markdown
@@ -380,7 +381,13 @@ jobs:
             - name: The tools' own cases
               id: tools-cases
               if: ${{ !cancelled() }}
-              run: node --test 'tools/tests/*.test.mjs' 'tools/monthly/*.test.mjs'
+              run: node --test 'tools/tests/*.test.mjs' 'tests/e2e/*.test.mjs'
+
+
+            - name: Python tool tests
+              id: tools-python-cases
+              if: ${{ !cancelled() }}
+              run: python3 -m unittest discover -s tools -p 'test_*.py' -t . -v
 
 
             # Contrast -------------------------------------------------------------------------------------------------

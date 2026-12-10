@@ -51,7 +51,7 @@ Update every route registry together:
 
 ## Renaming or removing recipes, routes, or CI/test names
 
-- Search for every reader before changing a name: `tools/ci-changes.sh`, `tools/tests/ci-changes.sh`, `tools/ci/plan-lanes.mjs`, `.github/workflows/*.yml`, `docs/TEST-INVENTORY.md`, `tools/monthly/trends.mjs`, and `playwright.config.ts`. Update all readers and fixtures in the same change.
+- Search for every reader before changing a name: `tools/ci-changes.sh`, `tools/tests/ci-changes.sh`, `tools/ci/plan-lanes.mjs`, `.github/workflows/*.yml`, `docs/TEST-INVENTORY.md`, `tools/monthly/trends.py`, and `playwright.config.ts`. Update all readers and fixtures in the same change.
 - `tools/sync-test-host` never deletes: remove renamed or deleted copies under `test-host/` yourself, and delete obsolete `<recipe>/tests/screenshots/*.png` baselines in the same change.
 - Shipped names (recipes, components, controllers, PHP classes) are compatibility interfaces: record breaking changes and migration steps in `CHANGELOG.md`.
 

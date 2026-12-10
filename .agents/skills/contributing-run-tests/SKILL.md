@@ -15,7 +15,7 @@ Start with `tools/check` (standalone shell executable; no `npm` script wrapper):
 tools/check --changed                 # classify the diff via tools/ci-changes.sh and print matching local commands
 tools/check --changed --run --fast    # print matching commands and execute selected static checks (~2 s)
 tools/check --fast                    # all 18 fast static checks (~3 s)
-tools/check                           # all static checks + node --test 'tools/tests/*.test.mjs' 'tools/monthly/*.test.mjs'
+tools/check                           # all static checks + node --test 'tools/tests/*.test.mjs' 'tests/e2e/*.test.mjs' + python3 -m unittest
 ```
 
 - **Fresh worktrees without `node_modules`**: do not create untracked symlinks inside the worktree. Pass `NODE_PATH=<main-checkout>/node_modules tools/check` so `tools/contrast/check.mjs` and `tools/docs-lint.mjs` resolve `tailwindcss/theme.css`. Without it, `tools/check` fails closed on those two checks unless `--allow-missing-npm` is passed.

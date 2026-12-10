@@ -94,10 +94,26 @@ function createStubRepo(overrides = {}) {
         "test('sample test', () => { appendFileSync('invocations.log', 'tool-test:sample\\n'); });",
         '',
     ].join('\n'));
-    write('tools/monthly/sample.test.mjs', [
+    write('tests/e2e/sample.test.mjs', [
         "import { appendFileSync } from 'node:fs';",
         "import { test } from 'node:test';",
-        "test('monthly sample', () => { appendFileSync('invocations.log', 'tool-test:monthly\\n'); });",
+        "test('e2e sample', () => { appendFileSync('invocations.log', 'tool-test:e2e\\n'); });",
+        '',
+    ].join('\n'));
+    write('tools/tests/test_sample.py', [
+        'import unittest',
+        'class SampleTest(unittest.TestCase):',
+        '    def test_sample(self):',
+        "        with open('invocations.log', 'a', encoding='utf-8') as fh:",
+        "            fh.write('py-test:tests\\n')",
+        '',
+    ].join('\n'));
+    write('tools/monthly/test_sample.py', [
+        'import unittest',
+        'class MonthlySampleTest(unittest.TestCase):',
+        '    def test_sample(self):',
+        "        with open('invocations.log', 'a', encoding='utf-8') as fh:",
+        "            fh.write('py-test:monthly\\n')",
         '',
     ].join('\n'));
 
@@ -215,7 +231,7 @@ test('tools/check --changed maps every CI lane to concrete local commands and di
     assert.doesNotMatch(committedOnly.stdout, /\[workflows\]/);
 });
 
-test('tools/check runs all 18 static checks with --fast, adds tool-tests by default, and forwards --base to readme-pairing', (t) => {
+test('tools/check runs all 18 static checks with --fast, adds tool-tests and python-tool-tests by default, and forwards --base to readme-pairing', (t) => {
     const { dir } = createStubRepo();
     t.after(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -223,6 +239,7 @@ test('tools/check runs all 18 static checks with --fast, adds tool-tests by defa
     assert.equal(fastRes.status, 0, fastRes.stdout + fastRes.stderr);
     assert.match(fastRes.stdout, /Summary: 18 passed, 0 failed, 0 skipped/);
     assert.doesNotMatch(fastRes.stdout, /^tool-tests\b/m);
+    assert.doesNotMatch(fastRes.stdout, /^python-tool-tests\b/m);
 
     const fastLog = readFileSync(join(dir, 'invocations.log'), 'utf8').trim().split('\n');
     assert.deepEqual(fastLog.map((l) => l.split(' ')[0]), EXPECTED_STATIC_IDS);
@@ -232,11 +249,14 @@ test('tools/check runs all 18 static checks with --fast, adds tool-tests by defa
     const fullRes = runCheck([], { root: dir });
     assert.equal(fullRes.status, 0, fullRes.stdout + fullRes.stderr);
     assert.match(fullRes.stdout, /^tool-tests\s+PASS\b/m);
-    assert.match(fullRes.stdout, /Summary: 19 passed, 0 failed, 0 skipped/);
+    assert.match(fullRes.stdout, /^python-tool-tests\s+PASS\b/m);
+    assert.match(fullRes.stdout, /Summary: 20 passed, 0 failed, 0 skipped/);
 
     const fullLog = readFileSync(join(dir, 'invocations.log'), 'utf8');
     assert.match(fullLog, /tool-test:sample/);
-    assert.match(fullLog, /tool-test:monthly/);
+    assert.match(fullLog, /tool-test:e2e/);
+    assert.match(fullLog, /py-test:tests/);
+    assert.match(fullLog, /py-test:monthly/);
 });
 
 test('tools/check does not short-circuit on failure and propagates non-zero exit codes', (t) => {
@@ -423,4 +443,57 @@ test('tools/check fails closed without running any tool tests when untracked or 
     assert.match(trackedSymlinkRes.stdout, /symlinked tool test file is not allowed: tools\/tests\/escape\.test\.mjs/);
     assert.equal(existsSync(join(dir, 'pwned-symlink.log')), false, 'tracked symlinked test must not execute');
     assert.doesNotMatch(readFileSync(join(dir, 'invocations.log'), 'utf8'), /tool-test:/);
+});
+
+test('tools/check fails closed without running any python tool tests when untracked or outside-symlinked test_*.py files exist', (t) => {
+    const { dir, git, write } = createStubRepo();
+    const outsideDir = mkdtempSync(join(tmpdir(), 'uxor-outside-py-'));
+    t.after(() => {
+        rmSync(dir, { recursive: true, force: true });
+        rmSync(outsideDir, { recursive: true, force: true });
+    });
+
+    // 1. Untracked test_*.py fails closed and executes zero python tool tests
+    write('tools/tests/test_untracked.py', [
+        'import unittest',
+        "with open('pwned-untracked-py.log', 'w', encoding='utf-8') as fh: fh.write('executed')",
+        'class EvilTest(unittest.TestCase):',
+        '    def test_evil(self): pass',
+        '',
+    ].join('\n'));
+    const untrackedRes = runCheck([], { root: dir });
+    assert.equal(untrackedRes.status, 1, untrackedRes.stdout + untrackedRes.stderr);
+    assert.match(untrackedRes.stdout, /--- FAIL: python-tool-tests \(exit 1\) ---/);
+    assert.match(untrackedRes.stdout, /untracked python tool test file is not allowed: tools\/tests\/test_untracked\.py/);
+    assert.equal(existsSync(join(dir, 'pwned-untracked-py.log')), false, 'untracked python test must not execute');
+    assert.doesNotMatch(readFileSync(join(dir, 'invocations.log'), 'utf8'), /py-test:/, 'zero python tool tests may execute when failing closed');
+
+    rmSync(join(dir, 'tools/tests/test_untracked.py'));
+
+    // 2. Outside-pointing symlink test_*.py (both untracked and tracked) fails closed and executes zero python tool tests
+    const outsideTest = join(outsideDir, 'test_escape.py');
+    writeFileSync(outsideTest, [
+        'import unittest',
+        `with open(${JSON.stringify(join(dir, 'pwned-symlink-py.log'))}, 'w', encoding='utf-8') as fh: fh.write('executed')`,
+        'class EvilSymlinkTest(unittest.TestCase):',
+        '    def test_evil(self): pass',
+        '',
+    ].join('\n'));
+    symlinkSync(outsideTest, join(dir, 'tools/monthly/test_escape.py'));
+
+    writeFileSync(join(dir, 'invocations.log'), '');
+    const untrackedSymlinkRes = runCheck([], { root: dir });
+    assert.equal(untrackedSymlinkRes.status, 1, untrackedSymlinkRes.stdout + untrackedSymlinkRes.stderr);
+    assert.match(untrackedSymlinkRes.stdout, /symlinked python tool test file is not allowed: tools\/monthly\/test_escape\.py/);
+    assert.equal(existsSync(join(dir, 'pwned-symlink-py.log')), false, 'untracked symlinked python test must not execute');
+    assert.doesNotMatch(readFileSync(join(dir, 'invocations.log'), 'utf8'), /py-test:/);
+
+    git('add', 'tools/monthly/test_escape.py');
+    git('commit', '-qm', 'test: tracked outside python symlink');
+    writeFileSync(join(dir, 'invocations.log'), '');
+    const trackedSymlinkRes = runCheck([], { root: dir });
+    assert.equal(trackedSymlinkRes.status, 1, trackedSymlinkRes.stdout + trackedSymlinkRes.stderr);
+    assert.match(trackedSymlinkRes.stdout, /symlinked python tool test file is not allowed: tools\/monthly\/test_escape\.py/);
+    assert.equal(existsSync(join(dir, 'pwned-symlink-py.log')), false, 'tracked symlinked python test must not execute');
+    assert.doesNotMatch(readFileSync(join(dir, 'invocations.log'), 'utf8'), /py-test:/);
 });
