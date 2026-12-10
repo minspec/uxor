@@ -3,7 +3,7 @@
 // markdown file (outside test-host/), and in the prose outside inline code, it looks for:
 //
 // - palette colors: a color utility (`bg-`, `text-`, `border-`, `ring-`, `fill-`…) naming a color of Tailwind's
-//   palette (tailwindcss/theme.css, as tools/contrast/check.mjs reads it) that is not one of the theme's roles
+//   palette (tools/contrast/tailwind-palette.json, as tools/contrast/check.mjs reads it) that is not one of the theme's roles
 //   (theme/assets/styles/uxor.css): `bg-blue-700` and `text-white` fail, `bg-brand`, `text-fg-danger-strong` and `text-fg-on-brand` pass;
 // - `dark:` color overrides (`dark:bg-…`, `dark:text-…`): the roles already switch with the theme;
 // - inline event handlers (`onclick="…"`, any `on…=` attribute) and `style="…"` attributes.
@@ -18,15 +18,15 @@
 //   node tools/docs-lint.mjs            # every markdown file and recipe template
 //   node tools/docs-lint.mjs a.md b.md  # these files only (a .twig file is read as a template)
 import { existsSync, readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { join, relative } from 'node:path';
 import { REPO_ROOT as root, listMarkdownFiles, listRecipeFiles } from './lib/kit.mjs';
 import { scanMarkdown, stripInlineCode } from './lib/markdown.mjs';
 
-const require = createRequire(import.meta.url);
 const colors = (css) => new Set([...css.matchAll(/--color-([\w-]+)\s*:/g)].map((match) => match[1]));
 const roles = colors(readFileSync(join(root, 'theme/assets/styles/uxor.css'), 'utf8'));
-const palette = [...colors(readFileSync(require.resolve('tailwindcss/theme.css'), 'utf8'))]
+const paletteColors = Object.keys(JSON.parse(readFileSync(join(root, 'tools/contrast/tailwind-palette.json'), 'utf8')).colors)
+    .map((key) => key.replace(/^color-/, ''));
+const palette = paletteColors
     .filter((name) => !roles.has(name))
     // longest first, so `blue-700` is matched before a shorter name could be
     .sort((a, b) => b.length - a.length);
