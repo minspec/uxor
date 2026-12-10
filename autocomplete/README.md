@@ -97,8 +97,11 @@ content is the options, and every other attribute goes to the `<select>`. Give i
 - `multiple`: several values.
 - `options`: [Tom Select settings](https://tom-select.js.org/docs/), such as `{create: true}` (values the user types)
   or `{maxItems: 3}`.
-- `url` and `minCharacters`: search on the server; the URL answers with UX Autocomplete's JSON
-  (`{"results": [{"value": …, "text": …}]}`), and the content holds the selected options only.
+- `url`, `minCharacters` and `loadingText`: search on the server; the URL answers with UX Autocomplete's JSON
+  (`{"results": [{"value": …, "text": …}]}`), and the content holds the selected options only. While a remote search is
+  pending, `uxor-autocomplete-sync` pairs the dropdown spinner with a status label (`loadingText`, defaulting to
+  `Searching…`; in Symfony forms, override via `data-uxor-autocomplete-sync-loading-text-value`); under
+  `prefers-reduced-motion`, the spinner stays static.
 
 ### Reset
 

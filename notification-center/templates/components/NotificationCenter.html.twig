@@ -1,0 +1,118 @@
+{%- props
+    ## string Unique id for the popover; pass a stable id inside Live Components or Turbo Frames.
+    id = 'notification-center-' ~ random(),
+    ## string Heading shown at the top of the popover and used as the dialog's accessible name.
+    title = 'Notifications',
+    ## string Accessible label of the bell trigger button; unread count is appended when greater than zero.
+    triggerLabel = 'Notifications',
+    ## array Notification rows: `[{title, description?, time?, href?, unread?}]`.
+    items = [],
+    ## int|null Explicit unread count; when null, counted from items where `unread` is true.
+    unreadCount = null,
+    ## boolean Whether the popover renders open initially.
+    open = false,
+    ## 'bottom'|'top'|'left'|'right'|'bottom-start'|'bottom-end'|'top-start'|'top-end'|'left-start'|'left-end'|'right-start'|'right-end' Placement of the popover relative to the trigger.
+    placement = 'bottom-end',
+    ## string|null Same-origin POST route to mark all notifications read (relative path only, e.g. `path(...)`); requires `markAllReadToken`.
+    markAllReadAction = null,
+    ## string|null CSRF token for the mark-all-read POST form.
+    markAllReadToken = null,
+    ## string Hidden CSRF input name submitted in the mark-all-read POST form.
+    markAllReadTokenName = '_token',
+    ## string Label of the mark-all-read submit button.
+    markAllReadLabel = 'Mark all read',
+    ## string|null Optional link to the full notifications page; a URL other than relative, http(s), mailto or tel renders `#`.
+    viewAllHref = null,
+    ## string Label of the `viewAllHref` footer link.
+    viewAllLabel = 'View all notifications',
+    ## string Headline shown inside the empty state when `items` is empty.
+    emptyTitle = 'All caught up',
+    ## string Supporting line shown inside the empty state when `items` is empty.
+    emptyDescription = 'No new notifications right now.'
+-%}
+{%- set attributes = attributes|uxor_safe_attributes -%}
+{%- set _computed_unread = items|filter((item) => item.unread|default(false))|length -%}
+{%- set _unread = unreadCount is not null and (unreadCount ~ '') matches '/^-?[0-9]+$/' ? max(0, unreadCount + 0) : _computed_unread -%}
+{%- set _trigger_label = _unread > 0 ? (triggerLabel ~ ' (' ~ _unread ~ ' unread)') : (triggerLabel ~ '') -%}
+{%- set _mark_action = markAllReadAction is not null ? markAllReadAction|uxor_safe_url('same_origin', null) : null -%}
+{%- set _mark_token = markAllReadToken is not null ? markAllReadToken ~ '' : '' -%}
+{%- set _view_all_href = viewAllHref is not null ? viewAllHref|uxor_safe_url : null -%}
+{%- set _footer -%}
+    {##- Optional extra footer content placed below the notification list. -#}
+    {%- block footer %}{% endblock -%}
+{%- endset -%}
+<div {{ attributes.defaults({class: 'inline-block'|tailwind_classes}) }}>
+    <twig:Popover :id="id ~ ''" :open="open" :placement="placement ~ ''" class="static inline-block">
+        <twig:Popover:Trigger>
+            <twig:Button variant="ghost" size="icon" class="relative" aria-label="{{ _trigger_label }}" {{ ...popover_trigger_attrs }}>
+                <twig:ux:icon name="lucide:bell" class="size-5" aria-hidden="true" />
+                {%- if _unread > 0 %}
+                    <twig:Indicator variant="danger" class="pointer-events-none absolute top-1.5 end-1.5 ring-2 ring-buffer" />
+                {%- endif %}
+            </twig:Button>
+        </twig:Popover:Trigger>
+
+        <twig:Popover:Content :label="title ~ ''" class="w-80 max-w-[calc(100vw-2rem)] p-0">
+            <div class="flex items-center justify-between gap-2 border-b border-default px-4 py-3">
+                <div class="flex items-center gap-2">
+                    <p class="text-sm font-semibold text-heading">{{ title ~ '' }}</p>
+                    {%- if _unread > 0 %}
+                        <twig:Badge variant="brand">{{ _unread }}</twig:Badge>
+                    {%- endif %}
+                </div>
+                {%- if _mark_action is not null and _mark_token is not empty and _unread > 0 %}
+                    <form action="{{ _mark_action }}" method="post">
+                        <input type="hidden" name="{{ markAllReadTokenName ~ '' }}" value="{{ _mark_token }}">
+                        <button type="submit" class="text-xs font-medium text-fg-brand hover:underline focus-visible:outline-2 focus-visible:outline-brand rounded-xs">
+                            {{ markAllReadLabel ~ '' }}
+                        </button>
+                    </form>
+                {%- endif %}
+            </div>
+
+            {%- if items|length %}
+                <ul class="max-h-80 divide-y divide-default overflow-y-auto">
+                    {%- for item in items %}
+                        {%- set _item_href = item.href is defined and item.href is not null ? item.href|uxor_safe_url : null -%}
+                        {%- set _item_unread = item.unread|default(false) -%}
+                        <li>
+                            {%- if _item_href is not null %}
+                                <a href="{{ _item_href }}" class="flex items-start gap-3 px-4 py-3 hover:bg-neutral-secondary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand uxor-transition-colors">
+                            {%- else %}
+                                <div class="flex items-start gap-3 px-4 py-3">
+                            {%- endif %}
+                                <span class="{{ ('mt-1.5 size-2 shrink-0 rounded-full ' ~ (_item_unread ? 'bg-brand' : 'bg-transparent'))|tailwind_classes }}" aria-hidden="true"></span>
+                                <div class="min-w-0 flex-1">
+                                    <p class="text-sm font-medium text-heading">{{ item.title|default('') ~ '' }}{% if _item_unread %}<span class="sr-only"> (Unread)</span>{% endif %}</p>
+                                    {%- if item.description is defined and item.description %}
+                                        <p class="mt-0.5 text-xs text-body">{{ item.description ~ '' }}</p>
+                                    {%- endif %}
+                                    {%- if item.time is defined and item.time %}
+                                        <p class="mt-1 text-xs text-body">{{ item.time ~ '' }}</p>
+                                    {%- endif %}
+                                </div>
+                            {%- if _item_href is not null %}
+                                </a>
+                            {%- else %}
+                                </div>
+                            {%- endif %}
+                        </li>
+                    {%- endfor %}
+                </ul>
+            {%- else %}
+                <twig:EmptyState :title="emptyTitle ~ ''" :description="emptyDescription ~ ''" class="py-8" />
+            {%- endif %}
+
+            {%- if _view_all_href is not null or _footer|trim %}
+                <div class="border-t border-default px-4 py-2.5 text-center">
+                    {%- if _view_all_href is not null %}
+                        <a href="{{ _view_all_href }}" class="text-xs font-medium text-fg-brand hover:underline focus-visible:outline-2 focus-visible:outline-brand rounded-xs">
+                            {{ viewAllLabel ~ '' }}
+                        </a>
+                    {%- endif %}
+                    {{ _footer }}
+                </div>
+            {%- endif %}
+        </twig:Popover:Content>
+    </twig:Popover>
+</div>

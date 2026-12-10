@@ -4,7 +4,8 @@
  * of them.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync } from 'node:fs';
+import { createHash, randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import labPages from './lab-pages.json' with { type: 'json' };
@@ -17,11 +18,51 @@ export const recipes = readdirSync(root, { withFileTypes: true })
     .map((entry) => entry.name)
     .sort();
 
-// The README examples as the test host renders them. PHP_BINARY lets a machine without PHP 8.4 on its PATH point at
-// another binary or wrapper.
-export const examples: { recipe: string; id: string }[] = JSON.parse(
-    execFileSync(process.env.PHP_BINARY ?? 'php', ['bin/console', 'app:examples'], { cwd: join(root, 'test-host'), encoding: 'utf8' }),
-);
+// The README examples as the test host renders them, cached by an input hash of every manifest, README, and
+// discovery source file so repeated `--list` calls and parallel workers share one `bin/console app:examples` run.
+function loadExamples(): { recipe: string; id: string }[] {
+    const phpBinary = process.env.PHP_BINARY ?? 'php';
+    const hash = createHash('sha256');
+    hash.update(`${phpBinary}\0`);
+    for (const file of ['manifest.json', 'test-host/composer.lock', 'test-host/src/Command/ExamplesCommand.php', 'tools/kit/KitReader.php']) {
+        const full = join(root, file);
+        if (existsSync(full)) {
+            hash.update(`${file}\0`);
+            hash.update(readFileSync(full));
+        }
+    }
+    for (const recipe of recipes) {
+        for (const rel of [`${recipe}/manifest.json`, `${recipe}/README.md`]) {
+            const full = join(root, rel);
+            if (existsSync(full)) {
+                hash.update(`${rel}\0`);
+                hash.update(readFileSync(full));
+            }
+        }
+    }
+    const cacheDir = join(root, 'tests', '.prepare');
+    const cacheFile = join(cacheDir, `examples-${hash.digest('hex').slice(0, 16)}.json`);
+    if (existsSync(cacheFile)) {
+        try {
+            return JSON.parse(readFileSync(cacheFile, 'utf8')) as { recipe: string; id: string }[];
+        } catch {
+            // fall through and regenerate cleanly
+        }
+    }
+    const raw = execFileSync(phpBinary, ['bin/console', 'app:examples'], { cwd: join(root, 'test-host'), encoding: 'utf8' });
+    const parsed = JSON.parse(raw) as { recipe: string; id: string }[];
+    try {
+        mkdirSync(cacheDir, { recursive: true });
+        const tmp = `${cacheFile}.${process.pid}.${randomBytes(4).toString('hex')}`;
+        writeFileSync(tmp, raw);
+        renameSync(tmp, cacheFile);
+    } catch {
+        // cache is strictly an optimization
+    }
+    return parsed;
+}
+
+export const examples: { recipe: string; id: string }[] = loadExamples();
 
 /**
  * The page rendering README example `id` of `recipe` alone (test-host/src/Controller/PreviewController.php), in `theme`:

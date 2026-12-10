@@ -17,5 +17,5 @@
 >
     {##- The element the tooltip describes, a focusable control such as a `Button`. -#}
     {%- block content %}{% endblock -%}
-    <span id="{{ id }}" role="tooltip" data-uxor-tooltip-target="tooltip" hidden class="pointer-events-none absolute z-50 w-max max-w-xs rounded-base bg-dark px-3 py-2 text-sm font-medium text-fg-on-dark shadow-xs">{{ content }}</span>
+    <span id="{{ id }}" role="tooltip" data-uxor-tooltip-target="tooltip" hidden class="pointer-events-none absolute z-50 w-max max-w-xs rounded-base bg-dark px-3 py-2 text-sm font-medium text-fg-on-dark shadow-xs uxor-transition-tooltip">{{ content }}</span>
 </span>

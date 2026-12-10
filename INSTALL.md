@@ -57,7 +57,7 @@ See [Choosing a revision](#choosing-a-revision) for a new installation, an updat
 /* @import './theme.css'; */
 ```
 
-2. Choose a recipe from [the toolkit catalog](https://github.com/xormania/uxor/blob/0.3.8/docs/RECIPES.md). After installing it, run
+2. Choose a recipe from [the toolkit catalog](https://github.com/xormania/uxor/blob/0.3.9/docs/RECIPES.md). After installing it, run
    the `composer require` and `importmap:require` commands that Toolkit prints for its dependencies.
 
 ```bash
@@ -84,9 +84,21 @@ throughout that test so another person can reproduce it.
 ## Security and trusted input
 
 Component recipes emit no inline scripts, inline styles, or inline event handlers. Declared props enforce tag
-allowlists (`as`) and safe URL schemes (`href`, `src`, `formaction`), and block `on…`, `srcset`, and `ping`
-attributes. The [`layouts`](layouts/README.md#content-security-policy) base template supports strict CSP via
-per-request `csp_script_nonce` and `csp_style_nonce` values for its theme bootstrap and `importmap()` scripts.
+allowlists (`as`) and safe URL schemes (`href`, `src`, `formaction`), validate CSRF-bearing POST form actions
+with `|uxor_safe_url('same_origin', null)` (omitting the `<form>` and hidden token when an action is absent or
+not a relative same-origin path), and block `on…`, `srcset`, and `ping` attributes. The
+[`layouts`](layouts/README.md#content-security-policy) base template supports strict CSP via per-request
+`csp_script_nonce` and `csp_style_nonce` values for its theme bootstrap and `importmap()` scripts.
+
+Wire sign-out through a CSRF-protected POST form to `path('app_logout')` rather than `logout_path()` or
+`logout_url()`, which embed the logout CSRF token in the URL query string. Reserve
+[`CopyButton`](copy-button/README.md)'s `value` prop for non-secret text (**public URLs only**, CLI commands, public
+IDs — it stays in the DOM and Turbo snapshots); for credentials, one-time secrets, or capability-bearing URLs (invite,
+reset, signed download links), render them inside a non-live `data-controller="uxor-ephemeral"` container (never inside
+`role="status"`, `role="alert"`, or `aria-live`) on a `<meta name="turbo-cache-control" content="no-cache">` /
+`Cache-Control: no-store` response and copy via a unique `target="#..."` selector. Both `uxor-ephemeral` and
+[`PasswordInput`](password-input/README.md) clear or re-mask sensitive content before Turbo caches snapshots and on
+`pagehide` / persisted `pageshow` for native browser back/forward cache (bfcache).
 
 `as`, `variant`, `size`, and attribute names passed to component templates remain trusted developer input —
 never pass unchecked request parameters into them. When rendering user-supplied rich text or Markdown, use the
@@ -117,8 +129,8 @@ normal workflow; review the resulting diff and reconcile customizations.
 
 When integrating the optional `xormania/uxor` companion package ([Optional companion packages](#optional-companion-packages)),
 preserve the application's own instructions and check `resources/uxor/index.json` to confirm which kit release its
-bundled references represent. For kit-only use, adapt the [optional project snippet](https://github.com/xormania/uxor/blob/0.3.8/docs/PROJECT-AGENTS-SNIPPET.md)
+bundled references represent. For kit-only use, adapt the [optional project snippet](https://github.com/xormania/uxor/blob/0.3.9/docs/PROJECT-AGENTS-SNIPPET.md)
 if you want to keep UXor guidance alongside your application's existing instructions.
 
 Verify the installed components in their application context using
-[application testing](https://github.com/xormania/uxor/blob/0.3.8/docs/APPLICATION-TESTING.md).
+[application testing](https://github.com/xormania/uxor/blob/0.3.9/docs/APPLICATION-TESTING.md).

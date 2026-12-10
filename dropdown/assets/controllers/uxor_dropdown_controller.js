@@ -72,7 +72,7 @@ export default class extends Controller {
         on(document, 'turbo:before-cache', () => isKeptOnCache(this.element) || this.hide());
 
         if (this.openValue || reopen) {
-            this.show();
+            this.show({ animate: false });
         }
     }
 
@@ -91,12 +91,13 @@ export default class extends Controller {
         this.visible ? this.hide({ restoreFocus: false }) : this.show();
     }
 
-    show() {
+    show({ animate = true } = {}) {
         clearTimeout(this.#hoverTimer);
         if (this.visible) {
             return;
         }
         this.visible = true;
+        this.contentTarget.toggleAttribute('data-dropdown-enter', animate);
         this.contentTarget.classList.remove('hidden');
         this.contentTarget.classList.add('block');
         this.contentTarget.removeAttribute('aria-hidden');
@@ -111,6 +112,10 @@ export default class extends Controller {
         this.stopFollowing = follow(() => this.position());
 
         this.position();
+        if (animate) {
+            getComputedStyle(this.contentTarget).opacity;
+            this.contentTarget.removeAttribute('data-dropdown-enter');
+        }
     }
 
     hide({ restoreFocus = false, silent = false } = {}) {
@@ -185,6 +190,7 @@ export default class extends Controller {
             case 'Escape':
                 if (this.visible) {
                     event.preventDefault();
+                    event.stopPropagation();
                     this.hide({ restoreFocus: true });
                 }
                 break;
@@ -246,6 +252,7 @@ export default class extends Controller {
     }
 
     #closeMarkup() {
+        this.contentTarget.removeAttribute('data-dropdown-enter');
         this.contentTarget.classList.remove('block');
         this.contentTarget.classList.add('hidden');
         this.contentTarget.setAttribute('aria-hidden', 'true');

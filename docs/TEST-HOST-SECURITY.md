@@ -33,12 +33,22 @@ Framework routes such as `/_components` and `/autocomplete` are owned by their S
 authorization follow the application route that renders the component; an application using UXor must enforce its
 own object-level authorization in every Live action and autocomplete endpoint.
 
+The installed `oauth` recipe controller (`App\UXor\OAuth\OAuthController`, outside `App\Controller\`) also exposes
+`/oauth/{provider}/start` (`GET`), `/oauth/{provider}/check` (`GET`, intercepted by `OAuthAuthenticator`),
+`/oauth/{provider}/link` (`POST`), and `/oauth/{provider}/unlink` (`POST`) under the `oauth_fixture` firewall; `link`
+and `unlink` require `IS_AUTHENTICATED_FULLY` and distinct named CSRF tokens (`uxor_oauth_link`, `uxor_oauth_unlink`),
+as documented in [OAuth reference fixture](#oauth-reference-fixture) below.
+
 ## Executable evidence
 
 - `ProductionConfigurationTest` tries the missing opt-in, missing/short/committed secrets, then boots a valid
   production kernel and proves debug, the UX Toolkit bundle and the profiler are off.
 - `RouteSecurityTest` reads Symfony's compiled route collection, so inherited route options and actual HTTP methods
   are checked as the router sees them.
+- `SecurityHeadersTest` (`test-host/tests/Security/SecurityHeadersTest.php`) requests 38 representative pages across the
+  lab, forms, layout fixture, and recipe previews, asserting `X-Content-Type-Options: nosniff`,
+  `Referrer-Policy: same-origin`, `Permissions-Policy`, enforced nonce-based CSP directives (with distinct script and
+  style nonces), and HTML5-parsed `<script nonce="…">` and `<meta name="csp-nonce">` markup.
 - `tests/e2e/csp.spec.ts` requests the running application and checks its production-style browser headers and nonce
   policy.
 - `tools/build-static.sh` exports the public previews and checks every saved page and the previews' links and forms.

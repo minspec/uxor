@@ -18,22 +18,28 @@ authorized task. This skill gives the order; each step's facts are in the sectio
    - Branch `release/X.Y.Z` from `origin/dev` (or from `origin/main` for an urgent fix release per
      [*Releases*](../../../CONTRIBUTING.md#releases)).
    - Open a **Draft** pull request titled `Release X.Y.Z` targeting `main`.
-   - Land remaining release changes as ordinary pull requests targeting `release/X.Y.Z` (`contributing-commit`).
+   - Land remaining release changes, review fixes, cross-browser fixes, and security-audit fixes as ordinary pull
+     requests targeting `release/X.Y.Z` (`contributing-commit`) **before** cutting the release commit.
 4. **Make the single release commit last (`chore(release): X.Y.Z`):**
    - Review merged work since the previous tag (`git log --first-parent --oneline <prev>..HEAD`) and move entries under
      `## [Unreleased]` to `## [X.Y.Z]` (no date on the heading) in `CHANGELOG.md`, leaving an empty `## [Unreleased]`
      section and updating the compare links at the bottom.
    - Regenerate derived indexes (`node tools/llms-txt.mjs`) and include their updated outputs in the same commit.
+   - If a late user-visible fix PR must land on `release/X.Y.Z` after `chore(release): X.Y.Z`, update `## [X.Y.Z]` in
+     `CHANGELOG.md` (and re-check `node tools/llms-txt.mjs --check`) in that PR so the release notes stay complete.
    - Use the authorized human Git identity; include zero AI/model/provider/harness attribution and zero unallowlisted
      `@` mentions.
 5. **Run local pre-flight checks before pushing:**
    - `node tools/ontology.mjs --check`
    - `node tools/llms-txt.mjs --check`
    - `node tools/security-policy.mjs`
+   - `node tools/test-inventory.mjs`
    - `node tools/name-check.mjs`
+   - `node tools/recipe-contracts.mjs`
    - `node tools/check-kit-archive.mjs`
+   - `node --test 'tools/tests/*.test.mjs' 'tools/monthly/*.test.mjs'`
    - `node tools/check-companions.mjs --live`
-   - `node tools/check-github-mentions.mjs --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits --commit HEAD`
+   - `node tools/check-github-mentions.mjs --redact --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits --commit HEAD`
    - `tools/release-plan.sh --dry-run --expect X.Y.Z`
 6. **Update the Draft pull request description** with:
    - Summary of changes included in `X.Y.Z`,

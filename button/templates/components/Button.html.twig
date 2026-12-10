@@ -14,7 +14,7 @@
 {%- set as = as|lower in ['button', 'a'] ? as|lower : 'button' -%}
 {%- set _href = href|uxor_safe_url -%}
 {%- set style = html_cva(
-    base: 'inline-flex items-center justify-center box-border border border-transparent font-medium shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-brand-medium',
+    base: 'inline-flex items-center justify-center box-border border border-transparent font-medium shadow-xs uxor-transition-button focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-brand-medium',
     variants: {
         variant: {
             brand: 'text-fg-on-brand bg-brand hover:bg-brand-strong',

@@ -10,6 +10,90 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 
 ## [Unreleased]
 
+## [0.3.9]
+
+### Added
+
+- Four Tier 3 SaaS, onboarding, and billing block recipes: `pricing-table` (`<twig:PricingTable>`), `faq-section`
+  (`<twig:FaqSection>`), `onboarding-checklist` (`<twig:OnboardingChecklist>`), and `billing-overview`
+  (`<twig:BillingOverview>`), plus a screen-to-block composition map in `docs/RECIPES.md` and `FOR-AGENTS.md`.
+- Enriched `recipes.json` catalog metadata exported by `website/`: each recipe now exposes parsed `twigComponents`
+  (directly callable components with accurate prop requiredness, `defaultGenerated` flags for expression defaults, and
+  blocks), `appTemplates` (app-bound Live Component base templates such as `DataTableLive.html.twig`), copied `files`,
+  Stimulus `controllers`, `capabilities`, `transitiveDependencies`, and `usedInBlocks`.
+- Six Tier 2 authentication and account settings block recipes: `reset-password` (`<twig:ResetPasswordForm>`),
+  `verify-email` (`<twig:VerifyEmail>`), `settings-password` (`<twig:SettingsPassword>`), `settings-notifications`
+  (`<twig:SettingsNotifications>`), `team-members` (`<twig:TeamMembers>`), and `settings-api-tokens`
+  (`<twig:ApiTokens>`).
+- Six Tier 1 CRUD and application shell block recipes: `resource-index` (`<twig:ResourceIndex>`), `resource-detail`
+  (`<twig:ResourceDetail>`), `form-page` (`<twig:FormPage>`), `danger-zone` (`<twig:DangerZone>`), `user-menu`
+  (`<twig:UserMenu>`), and `notification-center` (`<twig:NotificationCenter>`).
+- Seven new interactive primitive component recipes: `accordion` (`<twig:Accordion>`), `command-palette`
+  (`<twig:CommandPalette>` with `Cmd+K`/`Ctrl+K` shortcut and live client filtering), `confirm-dialog`
+  (`<twig:ConfirmDialog>` with optional `Turbo.config.forms.confirm` bridge), `copy-button` (`<twig:CopyButton>`),
+  `password-input` (`<twig:PasswordInput>` with show/hide toggle, live strength meter, and `turbo:before-cache`
+  re-masking), `segmented-control` (`<twig:SegmentedControl>`), and `stepper` (`<twig:Stepper>`).
+- `dialog`: new shared code recipe (`dialog/assets/lib/uxor-dialog.js`) exporting `DialogController` and Web Animations
+  API `<dialog>` entrance/exit helpers shared by `modal`, `drawer`, `command-palette`, and `confirm-dialog`.
+- `turbo`: added `uxor-ephemeral` (`uxor_ephemeral_controller.js`) for promoted-frame- and bfcache-safe one-time
+  elements, `uxor-change-cue` (`uxor_change_cue_controller.js`) for opt-in single-record revision emphasis, and
+  `uxor-pending.js` for scoped delayed pending status cues and polite live-region announcements; tightened
+  `isPermanent()` to require a non-empty `id` (`[id][data-turbo-permanent]`).
+- `theme`: added `--uxor-motion-duration-subtle` (`60ms`), `--uxor-loading-delay` (`200ms`), `--uxor-change-cue-hold`
+  (`400ms`), and `.uxor-pending-status` rules in `theme/assets/styles/uxor.css`.
+
+### Changed
+
+- Interactive recipes and transitions: added smooth, reduced-motion-safe enter/exit transitions to `modal` (panel +
+  backdrop across all engines), `drawer`/`mobile-nav` (slide-out close), `dropdown`, `popover`/`date-picker`, `tooltip`
+  (plus scroll-follow), `toast` (enter + Escape dismiss), `nav-menu`, and `side-nav`; added shared `.uxor-transition-*`
+  helpers in `theme/assets/styles/uxor.css` for compact interactive micro-interactions across `button`, `toggle`, form
+  controls, `calendar`, `dropzone`, `progress`, `data-table`, `data-table-live`, `editor`, `markdown-editor` (plus
+  `Mod+B`/`Mod+I`/`Mod+K` shortcuts), `autocomplete`, and navigation chrome.
+
+### Fixed
+
+- `editor`: stopped `.ProseMirror-gapcursor::after` blink animation under `prefers-reduced-motion: reduce`.
+- `modal` (via shared `DialogController` / `openDialogWithTransition`): closed demoted `<dialog>` elements synchronously
+  before reopening them in modal mode so Live morph demotions recover cleanly.
+- `DangerZone`: aliased `confirmLabel` before entering `<twig:ConfirmDialog>` so `ConfirmDialog`'s own `confirmLabel`
+  prop does not shadow the outer label inside its `confirm` block.
+- `Accordion` (`Accordion:Item`): encoded item values injectively into trigger and panel IDs so distinct values
+  differing only in punctuation or spaces (for example `shipping cost` and `shipping-cost`) no longer collide, and
+  skipped already-collapsed triggers during single-mode toggle to avoid quadratic panel scans.
+- `dialog` (`DialogController`): rebound backdrop-dismissal, `cancel`, and `close` listeners when a `<dialog>` target
+  is replaced inside a still-connected wrapper (e.g. via Turbo Streams).
+- `CommandPalette`: called `stopImmediatePropagation()` when blocking pointer clicks on `aria-disabled="true"` items so
+  composed application Stimulus actions do not fire.
+- `SegmentedControl`: cleared `#value`, the hidden `<input>`, and `aria-checked` when the last enabled choice becomes
+  disabled.
+- `CopyButton`: skipped `#fallbackCopy()` if an earlier async clipboard write rejects after a newer copy has started or
+  the element disconnected.
+- `ResourceIndex`: deferred `content` block evaluation to the non-empty branch so `empty=true` neither renders unused
+  markup nor fails under strict Twig expressions referencing collection items.
+- Manifest dependencies: added missing `twig/extra-bundle` to `accordion`, `segmented-control`, and `confirm-dialog`
+  (for `html_cva()`), aligned 15 new icon-using manifests to `symfony/ux-icons` (compatible with Symfony UX 3.x), and
+  enforced both checks plus enclosing POST `<form>` action guards in `tools/recipe-contracts.mjs`.
+
+### Security
+
+- `attributes`: added `'same_origin'` mode to `|uxor_safe_url` (allowing relative same-origin paths only and rejecting
+  schemes, scheme-relative `//…` references, and backslash paths) and enforced `|uxor_safe_url('same_origin', null)`
+  across all CSRF-bearing POST block recipes, omitting both `<form>` and hidden CSRF token when the action is absent or
+  rejected.
+- Added native browser bfcache (`pagehide` and persisted `pageshow`) and `isCachedCopy()` / full-Drive
+  `turbo:before-cache` cleanup in `uxor-ephemeral` and `password-input` (`uxor-password-input`) so one-time secrets and
+  revealed passwords do not return on Turbo or full-document Back/Forward navigation.
+- Enforced the `CopyButton` non-secret `value` rule (secrets and capability URLs such as invite, reset, and signed
+  download links must use `target="#..."` inside a non-live `uxor-ephemeral` container rather than a literal `value`
+  retained in DOM/Turbo snapshots), restricted `CopyButton` `target` lookups to exact-single-match
+  `querySelectorAll()` (failing closed on ambiguous selectors to prevent DOM-clobbering clipboard poisoning), moved the
+  `ApiTokens` one-time secret reveal into a labelled non-live `role="region"` with `role="status"` limited to the
+  generic heading so assistive technology never automatically announces the plaintext credential, and added
+  `tools/recipe-contracts.mjs` to statically verify manifest dependencies, component prop/CVA enums, same-origin POST
+  actions, `logout_path()` / `logout_url()` avoidance, `uxor-ephemeral` usage, live-region secret isolation, unique
+  selector lookups, `app.flashes` under `layouts/*`, and outer-prop shadowing.
+
 ## [0.3.8]
 
 ### Added
@@ -640,7 +724,8 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 - `layouts`: base, app (sidebar, navbar, page header, toasts), auth, settings, error and blank.
 - Blocks: `dashboard-home`, `login`, `signup`, `forgot-password`, `settings-profile`, `not-found`.
 
-[Unreleased]: https://github.com/xormania/uxor/compare/0.3.8...HEAD
+[Unreleased]: https://github.com/xormania/uxor/compare/0.3.9...HEAD
+[0.3.9]: https://github.com/xormania/uxor/compare/0.3.8...0.3.9
 [0.3.8]: https://github.com/xormania/uxor/compare/0.3.7...0.3.8
 [0.3.7]: https://github.com/xormania/uxor/compare/0.3.6...0.3.7
 [0.3.6]: https://github.com/xormania/uxor/compare/0.3.5...0.3.6

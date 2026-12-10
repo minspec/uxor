@@ -37,9 +37,9 @@ A toast placed outside a region belongs to its page: Back and Forward never show
 
 Toasts written inside `<twig:ToastRegion>` show on a full page load only: on a Turbo Drive visit, Turbo keeps the region already on screen and drops the new page's copy, with its toasts. Use `<twig:Toast:Stream>` instead.
 
-The region is a polite live region, so new toasts are announced (`danger` ones interrupt, with `role="alert"`). Toasts pause while hovered or focused and never move focus.
+The region is a polite live region, so new toasts are announced (`danger` ones interrupt, with `role="alert"`). Toasts pause while hovered or focused, never move focus, and dismiss when pressing `Escape` while focus is inside the toast.
 
-A closed toast fades out (`opacity`), then leaves the page; under `prefers-reduced-motion` it leaves at once.
+New toasts enter with a subtle fade and slide (`opacity`, `translate`), and closing transitions both `opacity` and `translate` before leaving the page; under `prefers-reduced-motion` both entrance and dismissal are immediate.
 
 Whether a toast connects in a cached copy of the page, and whether it sits in a `data-turbo-permanent` region, are
 answered by the `turbo` recipe's module (`assets/lib/uxor-turbo.js`), which `ux:install toast` installs with

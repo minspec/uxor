@@ -38,8 +38,8 @@
                         {%- set _connected = account.connected|default(false) -%}
                         {%- set _action = _connected ? account.disconnectAction|default(null) : account.connectAction|default(null) -%}
                         {%- set _token = (_connected ? account.disconnectToken|default(null) : account.connectToken|default(null)) ~ '' -%}
-                        {#- A form action must be relative or http(s). An unsafe or absent action makes the command unavailable. -#}
-                        {%- set _action = _action ? _action|uxor_safe_url('http', null) : null -%}
+                        {#- A token-bearing POST form action must be a relative same-origin path. An unsafe or absent action makes the command unavailable. -#}
+                        {%- set _action = _action ? _action|uxor_safe_url('same_origin', null) : null -%}
                         {%- set _cannot_remove = _connected and account.cannotRemove|default(false) -%}
                         {%- set _disabled = readOnly or _cannot_remove or not _action or not _token or (_connected and not account.subject|default(null)) -%}
                         {%- set _reason = (readOnly ? readOnlyReason : (_cannot_remove ? account.cannotRemoveReason|default('Keep at least one way to sign in.', true) : 'This connection action is unavailable.')) ~ '' -%}

@@ -1,5 +1,5 @@
 import { Controller } from '@hotwired/stimulus';
-import { origin, place, viewportSize } from '../lib/uxor-floating.js';
+import { follow, origin, place, viewportSize } from '../lib/uxor-floating.js';
 
 /**
  * Shows a `Tooltip` while its trigger is hovered or focused, hides it on leave, blur or Escape,
@@ -63,8 +63,19 @@ export default class extends Controller {
         }
         this.describe();
         const tooltip = this.tooltipTarget;
+        const animate = tooltip.hidden && Boolean(event);
+        tooltip.toggleAttribute('data-tooltip-enter', animate);
         tooltip.hidden = false;
+        this.#place();
+        if (animate) {
+            getComputedStyle(tooltip).opacity;
+            tooltip.removeAttribute('data-tooltip-enter');
+        }
+        this.stopFollowing ??= follow(() => this.#place());
+    }
 
+    #place() {
+        const tooltip = this.tooltipTarget;
         // the kit's shared placement and flip (`assets/lib/uxor-floating.js`, the `floating` recipe), 8px away
         const reference = this.element.getBoundingClientRect();
         const size = { width: tooltip.offsetWidth, height: tooltip.offsetHeight };
@@ -89,9 +100,16 @@ export default class extends Controller {
             this.focused = this.element.contains(event.relatedTarget);
         } else {
             // Escape, disconnect: hide until the next hover or focus
+            if ('keydown' === event?.type && !this.tooltipTarget.hidden) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
             this.hovered = this.focused = false;
         }
         if (!this.hovered && !this.focused) {
+            this.stopFollowing?.();
+            this.stopFollowing = null;
+            this.tooltipTarget.removeAttribute('data-tooltip-enter');
             this.tooltipTarget.hidden = true;
         }
     }

@@ -87,15 +87,23 @@ test('a tooltip shown while a frame visit adds a history entry is hidden after B
 test('repeated Turbo visits leave one tooltip per trigger and no document or window listener behind', async ({ page }) => {
     const listeners = await trackGlobalListeners(page);
     await page.goto('/lab/tooltip-turbo');
-    let baseline = {};
+    let baseline: Record<string, number> = {};
     for (let visit = 0; visit < 4; visit++) {
         await page.getByRole('button', { name: 'Delete' }).hover();
         await page.getByRole('link', { name: /Go to page/ }).click();
         await turboVisitDone(page);
         if (0 === visit) {
+            // Move the pointer off the link (which also carries a tooltip at the same coordinates on the next page)
+            // so WebKit's post-layout hover hit-test cannot open a live tooltip and race follow() listeners.
+            await page.mouse.move(0, 0);
+            await expect(page.getByRole('tooltip')).toHaveCount(0);
             baseline = await listeners();
+            expect(baseline['window resize']).toBeUndefined();
+            expect(baseline['window scroll capture']).toBeUndefined();
         }
     }
+    await page.mouse.move(0, 0);
+    await expect(page.getByRole('tooltip')).toHaveCount(0);
     await expect(page.locator('[data-controller~="uxor-tooltip"]')).toHaveCount(6);
     await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveCount(6);
     expect(await listeners()).toEqual(baseline);

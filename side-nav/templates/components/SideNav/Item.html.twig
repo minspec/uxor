@@ -15,7 +15,7 @@
        data-uxor-side-nav-target="item"
        {%- if _active %} aria-current="page"{% endif %}
        {%- if active is not null %} data-side-nav-active-fixed{% endif %}
-       {{ attributes.defaults({class: 'flex min-h-11 items-center gap-3 rounded-base px-2 font-medium text-body hover:bg-neutral-secondary-medium hover:text-heading focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-medium aria-[current=page]:bg-brand-softer aria-[current=page]:text-fg-brand-strong'|tailwind_classes}) }}>
+       {{ attributes.defaults({class: 'flex min-h-11 items-center gap-3 rounded-base px-2 font-medium text-body uxor-transition-colors hover:bg-neutral-secondary-medium hover:text-heading focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-medium aria-[current=page]:bg-brand-softer aria-[current=page]:text-fg-brand-strong'|tailwind_classes}) }}>
         {%- if _icon|trim is not empty %}
             <span class="inline-flex size-5 shrink-0 items-center justify-center" aria-hidden="true">{{ _icon }}</span>
         {%- endif %}

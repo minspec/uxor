@@ -85,3 +85,136 @@ add_fresh_app() {
     app rm -rf var/cache
     app_console cache:warmup --no-interaction > /dev/null
 }
+
+# Verify a single recipe in complete isolation from a clean pre-recipe Symfony skeleton snapshot so it cannot borrow
+# bundles or packages from other installed recipes. Exercises: ux:install, replaying emitted `composer require`,
+# optional UX Icons 3.x non-downgrade, dev HTTP 200 render, and `composer install --no-dev` prod HTTP 200 render.
+verify_one_standalone_recipe() {
+    local root="$1" baseline="$2" work="$3" recipe="$4" preinstall="$5" template_body="$6" expected_marker="$7" assert_icons_v3="$8"
+    local standalone="$work/standalone-$recipe"
+    local log="$work/standalone-$recipe.log"
+    local php_bin="${php:-php}"
+    cp -a "$baseline" "$standalone"
+    (
+        cd "$standalone" || exit 1
+        if [ -n "$preinstall" ]; then
+            # shellcheck disable=SC2086 # app_composer may be several words
+            $app_composer require --no-interaction --no-progress "$preinstall"
+        fi
+        "$php_bin" bin/console ux:install "$recipe" --kit=kit-local --no-interaction > "$log" 2>&1 \
+            || { cat "$log"; echo "FAIL: standalone ux:install $recipe"; exit 1; }
+        if grep -E '^ *\$ npm install( |$)' "$log"; then
+            echo "FAIL: standalone ux:install $recipe suggests an npm install"
+            exit 1
+        fi
+        local arguments
+        grep -h '^ *\$ composer require ' "$log" | sed 's/^ *\$ composer //' | while IFS= read -r arguments; do
+            echo "standalone ux:install $recipe suggested: composer $arguments"
+            sh -c "$app_composer $arguments --no-interaction --no-progress" < /dev/null
+        done
+        if [ "$assert_icons_v3" = 1 ]; then
+            # shellcheck disable=SC2016 # PHP reads composer.lock directly.
+            "$php_bin" -r '
+                $lock = json_decode((string) file_get_contents("composer.lock"), true, 512, JSON_THROW_ON_ERROR);
+                $pkgs = array_merge($lock["packages"] ?? [], $lock["packages-dev"] ?? []);
+                $icons = array_values(array_filter($pkgs, static fn (array $p): bool => ($p["name"] ?? "") === "symfony/ux-icons"));
+                $ver = $icons[0]["version"] ?? "";
+                if (!preg_match("/^v?3\./", $ver)) {
+                    fwrite(STDERR, "FAIL: symfony/ux-icons drifted from 3.x to {$ver}\n");
+                    exit(1);
+                }
+                echo "standalone ".$argv[1].": symfony/ux-icons stayed at {$ver}\n";
+            ' -- "$recipe"
+        fi
+        if grep -q 'UXIconsBundle' config/bundles.php; then
+            mkdir -p config/packages
+            cp "$root/tools/tests/fixtures/fresh-app/config/packages/ux_icons.yaml" config/packages/ux_icons.yaml
+        fi
+        mkdir -p src/Controller templates/probe
+        cat > src/Controller/ProbeController.php <<'PHP'
+<?php
+
+namespace App\Controller;
+
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
+
+final class ProbeController extends AbstractController
+{
+    #[Route('/probe', name: 'app_probe')]
+    public function __invoke(): Response
+    {
+        return $this->render('probe/index.html.twig');
+    }
+}
+PHP
+        printf '%s\n' "$template_body" > templates/probe/index.html.twig
+
+        # Dev boot + HTTP 200 render through App\Kernel.
+        rm -rf var/cache
+        "$php_bin" bin/console cache:warmup --no-interaction > /dev/null
+        # shellcheck disable=SC2016 # PHP boots App\Kernel and inspects response content.
+        "$php_bin" -r '
+            require "vendor/autoload.php";
+            (new Symfony\Component\Dotenv\Dotenv())->bootEnv(".env");
+            $kernel = new App\Kernel("dev", true);
+            $response = $kernel->handle(Symfony\Component\HttpFoundation\Request::create("/probe"));
+            if (200 !== $response->getStatusCode() || !str_contains((string) $response->getContent(), $argv[1])) {
+                fwrite(STDERR, "FAIL: standalone dev render of ".$argv[2]." returned HTTP ".$response->getStatusCode()."\n");
+                exit(1);
+            }
+        ' -- "$expected_marker" "$recipe"
+
+        # Production --no-dev install + HTTP 200 render (catches bundles/deps accidentally pulled only via dev).
+        # shellcheck disable=SC2086 # app_composer may be several words
+        APP_ENV=prod APP_DEBUG=0 $app_composer install --no-dev --no-interaction --no-progress
+        rm -rf var/cache
+        APP_ENV=prod APP_DEBUG=0 "$php_bin" bin/console cache:warmup --no-interaction > /dev/null
+        # shellcheck disable=SC2016 # PHP boots App\Kernel in prod without dev dependencies.
+        APP_ENV=prod APP_DEBUG=0 "$php_bin" -r '
+            require "vendor/autoload.php";
+            (new Symfony\Component\Dotenv\Dotenv())->bootEnv(".env");
+            $kernel = new App\Kernel("prod", false);
+            $response = $kernel->handle(Symfony\Component\HttpFoundation\Request::create("/probe"));
+            if (200 !== $response->getStatusCode() || !str_contains((string) $response->getContent(), $argv[1])) {
+                fwrite(STDERR, "FAIL: standalone prod --no-dev render of ".$argv[2]." returned HTTP ".$response->getStatusCode()."\n");
+                exit(1);
+            }
+        ' -- "$expected_marker" "$recipe"
+        echo "ok: standalone $recipe renders HTTP 200 in dev and prod (--no-dev)"
+    )
+}
+
+verify_standalone_recipes() {
+    local root="$1" baseline="$2" work="$3"
+    local accordion_twig segmented_twig
+    accordion_twig='<twig:Accordion idPrefix="probe-acc">
+    <twig:Accordion:Item value="one" :open="true">
+        <twig:Accordion:Trigger>First section</twig:Accordion:Trigger>
+        <twig:Accordion:Content>First body.</twig:Accordion:Content>
+    </twig:Accordion:Item>
+</twig:Accordion>'
+    segmented_twig='<twig:SegmentedControl name="billing" value="monthly" label="Billing">
+    <twig:SegmentedControl:Item value="monthly">Monthly</twig:SegmentedControl:Item>
+    <twig:SegmentedControl:Item value="annual">Annual</twig:SegmentedControl:Item>
+</twig:SegmentedControl>'
+
+    # Accordion: pre-installed symfony/ux-icons:^3.8 must not be downgraded, and html_cva() must render standalone.
+    verify_one_standalone_recipe \
+        "$root" "$baseline" "$work" \
+        accordion \
+        'symfony/ux-icons:^3.8' \
+        "$accordion_twig" \
+        'uxor-accordion' \
+        1
+
+    # SegmentedControl: clean skeleton with zero other recipes must install twig/extra-bundle and render html_cva().
+    verify_one_standalone_recipe \
+        "$root" "$baseline" "$work" \
+        segmented-control \
+        '' \
+        "$segmented_twig" \
+        'uxor-segmented-control' \
+        0
+}

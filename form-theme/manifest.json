@@ -18,7 +18,8 @@
             "button"
         ],
         "composer": [
-            "symfony/form"
+            "symfony/form",
+            "tales-from-a-dev/twig-tailwind-extra:^1.3.0"
         ]
     }
 }

@@ -60,7 +60,7 @@ The application prepares one `accounts` row per available provider:
 
 Pass `returnTo` from the application's settings route so connections, disconnections and failed connections return to the same settings page. Both forms submit it as a hidden field. The installed OAuth controller validates that it is an app-local absolute path; omitting it uses the controller's saved or default destination. Generate the value on the server, including any settings query parameters the return should preserve.
 
-Actions must come from trusted server route generation. A form action with a scheme other than relative or HTTP(S), a missing CSRF token, or a missing disconnection subject makes the button unavailable and omits the form. Supply `idPrefix` when a page has several instances so each explanation has a unique id. Disabled buttons reference their explanation with `aria-describedby`.
+Actions must come from trusted server route generation (relative same-origin paths such as `path(...)`). Any external, scheme-relative, or backslash action, a missing CSRF token, or a missing disconnection subject makes the button unavailable and omits both the form and its hidden token. Supply `idPrefix` when a page has several instances so each explanation has a unique id. Disabled buttons reference their explanation with `aria-describedby`.
 
 The component supplies the forms and feedback. The installed OAuth integration authenticates the user, checks the `_csrf_token`, binds the callback to that user and intended operation, and rechecks disconnection policy when a POST arrives. `cannotRemove` explains the current policy to the user; it never replaces server enforcement. Do not silently connect users by a matching email address.
 
@@ -92,7 +92,7 @@ Pass safe, human-readable text through `feedback`. `feedbackVariant` accepts `da
 </div>
 ```
 
-`readOnly="true"` disables all connection actions with `readOnlyReason`. The static previews have placeholder actions and tokens; they illustrate the forms and cannot change account data. Your application's OAuth tests should exercise the installed integration and real POST routes with a mock external provider.
+`:readOnly="true"` disables all connection actions with `readOnlyReason`. The static previews have placeholder actions and tokens; they illustrate the forms and cannot change account data. Your application's OAuth tests should exercise the installed integration and real POST routes with a mock external provider.
 
 ## API Reference
 

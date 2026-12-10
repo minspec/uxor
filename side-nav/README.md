@@ -87,7 +87,7 @@ Use your application’s route names for the `path()` calls and matching `route`
   link, or opens or closes a branch. A click on a branch's row opens or closes it, and so does assistive technology's
   click on the branch (a TalkBack double-tap, a speech command); a click beside its children does nothing.
 - **Turbo:** the tree works on every page or inside a `data-turbo-permanent` element; such an element needs an `id`.
-- **Motion:** a branch's chevron turns with a transform transition, which stops under `prefers-reduced-motion`.
+- **Motion:** a branch's chevron turns with a transform transition (`--uxor-motion-duration-normal`) and its branch list fades in (`opacity`, `--uxor-motion-duration-fast`); both stop under `prefers-reduced-motion`.
 
 ### In a sidebar
 

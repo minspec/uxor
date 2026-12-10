@@ -21,6 +21,10 @@ final class SafeAttributesExtensionTest extends TestCase
     public static function safeUrlCases(): iterable
     {
         yield 'null returns null' => [null, 'link', '#', null];
+        yield 'empty string returns fallback in http' => ['', 'http', null, null];
+        yield 'whitespace string returns fallback in http' => ["  \t\n ", 'http', null, null];
+        yield 'empty string returns fallback in link' => ['', 'link', '#', '#'];
+        yield 'whitespace string returns null fallback in link' => ['   ', 'link', null, null];
         yield 'relative path allowed in link' => ['/dashboard?tab=1', 'link', '#', '/dashboard?tab=1'];
         yield 'relative path allowed in http' => ['../docs/guide', 'http', null, '../docs/guide'];
         yield 'fragment allowed' => ['#section', 'link', '#', '#section'];
@@ -33,6 +37,31 @@ final class SafeAttributesExtensionTest extends TestCase
         yield 'mixed-case obfuscated javascript rejected' => [" \x01JaVa\tScRi\nPt:alert(1)", 'link', '#', '#'];
         yield 'data uri rejected in image policy' => ['data:text/html,<script>alert(1)</script>', 'http', null, null];
         yield 'vbscript rejected' => ['vbscript:msgbox(1)', 'link', '#', '#'];
+        yield 'same_origin allows root path' => ['/', 'same_origin', null, '/'];
+        yield 'same_origin allows app-local path with query and fragment' => ['/actions/delete?next=https://evil.example#top', 'same_origin', null, '/actions/delete?next=https://evil.example#top'];
+        yield 'same_origin allows fragment placeholder' => ['#', 'same_origin', null, '#'];
+        yield 'same_origin allows query-relative path' => ['?step=2', 'same_origin', null, '?step=2'];
+        yield 'same_origin allows dot-relative path with colon' => ['./a:b', 'same_origin', null, './a:b'];
+        yield 'same_origin rejects empty string' => ['', 'same_origin', null, null];
+        yield 'same_origin rejects whitespace' => [" \t\n ", 'same_origin', null, null];
+        yield 'same_origin rejects cross-origin https' => ['https://evil.example/steal', 'same_origin', null, null];
+        yield 'same_origin rejects http downgrade' => ['http://app.example/logout', 'same_origin', null, null];
+        yield 'same_origin rejects changed port' => ['https://app.example:8443/logout', 'same_origin', null, null];
+        yield 'same_origin rejects absolute url' => ['https://app.example/logout', 'same_origin', null, null];
+        yield 'same_origin rejects scheme-relative' => ['//evil.example/steal', 'same_origin', null, null];
+        yield 'same_origin rejects triple-slash network path' => ['///evil.example/steal', 'same_origin', null, null];
+        yield 'same_origin rejects leading-space scheme-relative' => ['  //evil.example/steal', 'same_origin', null, null];
+        yield 'same_origin rejects C0-prefixed scheme-relative' => ["\x01//evil.example/steal", 'same_origin', null, null];
+        yield 'same_origin rejects tab-obfuscated scheme-relative' => ["/\t/evil.example/steal", 'same_origin', null, null];
+        yield 'same_origin rejects newline-obfuscated scheme-relative' => ["/\n/evil.example/steal", 'same_origin', null, null];
+        yield 'same_origin rejects double backslash' => ['\\\\evil.example/steal', 'same_origin', null, null];
+        yield 'same_origin rejects slash backslash' => ['/\\evil.example/steal', 'same_origin', null, null];
+        yield 'same_origin rejects backslash slash' => ['\\/evil.example/steal', 'same_origin', null, null];
+        yield 'same_origin rejects leading backslash' => ['\\evil.example/steal', 'same_origin', null, null];
+        yield 'same_origin rejects CR-obfuscated slash backslash' => ["/\r\\evil.example/steal", 'same_origin', null, null];
+        yield 'same_origin rejects javascript scheme' => ['javascript:alert(1)', 'same_origin', null, null];
+        yield 'same_origin rejects mailto' => ['mailto:hi@example.com', 'same_origin', null, null];
+        yield 'same_origin rejects blob' => ['blob:https://app.example/1', 'same_origin', null, null];
     }
 
     public function testUnknownPolicyThrows(): void

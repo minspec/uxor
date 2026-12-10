@@ -56,6 +56,7 @@ local, ignored settings rather than tracked project guidance. The ignore rules c
 | `tools/contrast/` | no | WCAG contrast check of the theme's color roles |
 | `tools/llms-txt.mjs`, `tools/lib/` | no | shared kit/Markdown/companion helpers (`tools/lib/`) and the generator (`tools/llms-txt.mjs`) that writes the website’s recipe category index, `llms.txt`, the recipe table of `FOR-AGENTS.md` from `docs/RECIPES.md`, the companion sections of `INSTALL.md` and `SECURITY.md` from `tools/companions.json`, and each recipe README’s published catalog link and revision installation guide link beside `::: installation` |
 | `tools/docs-lint.mjs`, `tools/fence-coverage.mjs` | no | what the markdown examples teach, and a website page for every recipe and README example (*Docs*) |
+| `tools/recipe-contracts.mjs` | no | static contract check across recipe manifests, templates, and README Twig fences: direct recipe/Composer dependencies (including `attributes`), prop/CVA/boolean validation, `same_origin` POST `<form>` actions, no `data-turbo-temporary`, no `logout_path()`/`logout_url()`, no secret-like `CopyButton` `value`, no duplicate `form_errors(form)` beside `form_widget(form)`, no `app.flashes` under `layouts/*`, and no shadowed outer props inside nested `<twig:Child>` (*Checks*) |
 | `tools/recipe-imports.mjs` | no | every relative import in a recipe's JavaScript names a file the recipe or its recipe dependencies install (*Checks*) |
 | `tools/js-duplication.mjs` | no | the copies of code in the recipes' JavaScript: the duplicated lines stay within a budget, and no recipe declares again a name a shared module exports (*Checks*, *Shared code*) |
 | `tools/readme-versions.mjs`, `tools/readme-pairing.mjs` | no | each recipe README renders its manifest's dependencies (`::: installation`) and writes no version table, and changes with the recipe's code unless a commit waives it (*Docs*) |
@@ -77,7 +78,7 @@ local, ignored settings rather than tracked project guidance. The ignore rules c
 | `tools/security-policy.mjs`, `tools/security-sinks.json` | no | the repository trust gate: immutable Actions, read-only workflow defaults, reviewed executable rendering sinks, no tracked generated output, current release support and protected agent instructions ([`docs/AGENT-ASSURANCE.md`](docs/AGENT-ASSURANCE.md)) |
 | `tools/phpstan.neon` | no | PHPStan's level and extensions (Symfony, PHPUnit) for the recipes' PHP and the test host's tables and tests |
 | `mago.toml` | no | optional local Mago configuration for recipe and test-host PHP (used with `xormania/php-xor`) |
-| `tools/tests/` | no | the cases of `tools/ci-changes.sh`, `tools/ci/plan-lanes.mjs`, `tools/ci/playwright-summary.mjs`, `tools/ci/shard-plan.mjs`, `tools/ci/background.mjs`, `tools/ci/wait-for-job.mjs`, `tools/ci/release-timings.mjs`, `tools/ci/release-evidence.mjs`, `tools/prepare-tests.mjs`, `tools/icon-lint.mjs`, `tools/readme-versions.mjs`, `tools/readme-pairing.mjs`, `tools/recipe-imports.mjs` and `tools/js-duplication.mjs` (both also on the kit itself), `tools/security-policy.mjs`, `tools/check-github-mentions.mjs` and `tools/release-plan.sh`; `release.yml`'s check and release jobs, with `gh`, `git push` and the install check stubbed; that every workflow reads only build caches some build writes; `sync-test-host` parity with `ux:install`; install of the kit on a fresh Symfony skeleton (exported kit, Symfony 7.4) and in a fresh Symfony Docker project (GitHub's archive, Symfony 8.1) |
+| `tools/tests/` | no | the cases of `tools/ci-changes.sh`, `tools/ci/plan-lanes.mjs`, `tools/ci/playwright-summary.mjs`, `tools/ci/shard-plan.mjs`, `tools/ci/background.mjs`, `tools/ci/wait-for-job.mjs`, `tools/ci/release-timings.mjs`, `tools/ci/release-evidence.mjs`, `tools/prepare-tests.mjs`, `tools/icon-lint.mjs`, `tools/readme-versions.mjs`, `tools/readme-pairing.mjs`, `tools/recipe-contracts.mjs` (`tools/tests/recipe-contracts.test.mjs`), `tools/recipe-imports.mjs` and `tools/js-duplication.mjs` (all three also run on the kit itself), `tools/security-policy.mjs`, `tools/check-github-mentions.mjs` and `tools/release-plan.sh`; `release.yml`'s check and release jobs, with `gh`, `git push` and the install check stubbed; that every workflow reads only build caches some build writes; `sync-test-host` parity with `ux:install`; install of the kit on a fresh Symfony skeleton (exported kit, Symfony 7.4) and in a fresh Symfony Docker project (GitHub's archive, Symfony 8.1) |
 | `tests/e2e/`, `playwright.config.ts`, `<recipe>/tests/` | no | Playwright tests against the test host; screenshot baselines |
 | `tests/perf/baseline.json` | no | the release checks' timing baseline: per step and metric, the median and spread, with the commit and date ([`docs/TESTING.md`](docs/TESTING.md), *Release checks*) |
 | `tools/build-static.sh` | no | builds the documentation website and the static recipe previews, separately in CI and together for Pages (*Releases*) |
@@ -192,8 +193,9 @@ requests targeting `main`, and full manual runs execute every lane unconditional
 prior-run results (see [Fresh release verification](docs/TESTING.md#fresh-release-verification)). *Tool tests* runs in
 every full CI run and checks what any path can break: security policy, test inventory names and archive contents.
 
-In the *Changes* job, *Plan the lanes* records which lanes run for the commit and why. Once a day on `dev`, the jobs
-that install freshly resolved dependencies run alone (both *Fresh install* jobs). GitHub schedules run on the default
+In the *Changes* job, *Plan the lanes* records which lanes run for the commit and why. Once a day on `dev`, the daily
+run executes both *Fresh install* jobs (freshly resolved dependencies) and the cross-browser Firefox and WebKit shards
+(3 shards each). GitHub schedules run on the default
 branch, `main`; each scheduled workflow starts its work on `dev`, where fixes land. The rulesets require *CI result*,
 which passes only when every selected lane runs fresh and passes. Daily and engines-only runs report their own result
 names, so they cannot satisfy that required check. Other required checks depend on the target branch.
@@ -205,9 +207,10 @@ know runs. A path with no classification counts as kit input until the classifie
 deletion counts as a change to its path, and a rename as a change to both paths.
 
 *Tool tests*, *Contrast* and *Workflows* run as steps of *Quick checks* (Tool tests on every run, the other two when
-selected). *Toolkit browser verification* runs Chromium shards fresh whenever selected. Firefox and WebKit run on
-`dev`'s daily run, on `main`, on `release/*`, on manual `engines_only` dispatches, and inside *Release checks* on every
-pull request targeting `main` (`ENGINES_ON` in `ci.yml`; see [`docs/TESTING.md`](docs/TESTING.md#browsers)).
+selected). *Toolkit browser verification* runs Chromium shards fresh (8 shards) whenever selected; `ci.yml` keeps
+`release/*` branch pushes Chromium-only. Firefox and WebKit run on `dev`'s daily run, on `main`, on fork pull requests
+targeting `main`, on manual `engines` and `engines_only` dispatches, and inside *Release checks* (`release-checks.yml`)
+on every pull request targeting `main` (`ENGINES_ON` in `ci.yml`; see [`docs/TESTING.md`](docs/TESTING.md#browsers)).
 
 To see which jobs a path selects, run the classifier from the repository root:
 
@@ -250,16 +253,17 @@ node tools/fence-coverage.mjs                       # every README example is on
 node tools/test-inventory.mjs                       # docs/TEST-INVENTORY.md has a matrix row per recipe with a controller, a row per rule of FOR-AGENTS.md's Working well, names existing tests and cites every tests/e2e spec and test-host PHPUnit class
 node tools/readme-versions.mjs                      # each recipe README renders its manifest.json with ::: installation and has no version table (see Docs)
 node tools/readme-pairing.mjs [--base <ref>]        # each recipe whose code your commits change has its README changed, or a Docs-waiver trailer; base: where HEAD left origin/dev (see Docs)
-node tools/recipe-imports.mjs                       # every relative import in a recipe's JS names a file the recipe or its dependencies.recipe install (a shared module: floating, navigation, turbo)
+node tools/recipe-contracts.mjs                     # direct recipe/Composer deps (including attributes), prop/CVA/boolean validation, same_origin POST <form> actions, no data-turbo-temporary/logout_path()/secret-like CopyButton value/duplicate form_errors(form)/layouts/* app.flashes/shadowed nested props
+node tools/recipe-imports.mjs                       # every relative import in a recipe's JS names a file the recipe or its dependencies.recipe install (shared JS modules: dialog, floating, navigation, turbo)
 node tools/js-duplication.mjs                       # the recipes' JS copies no run of 40 tokens beyond the budget it lists, and declares no name a shared module exports (see Shared code)
 node tools/security-policy.mjs                      # immutable Actions and read-only defaults; reviewed executable sinks; no generated output; current support and protected agent rules
-node --test tools/tests/*.test.mjs                  # the cases of the CI tools (tools/ci/: lane planner, results summary, shard plan), of tools/prepare-tests.mjs, of tools/icon-lint.mjs, of the README checks, of tools/recipe-imports.mjs and of tools/js-duplication.mjs, which also run them on the kit, and the repository security policy
+node --test 'tools/tests/*.test.mjs' 'tools/monthly/*.test.mjs'   # cases of the CI and monthly tools, tools/prepare-tests.mjs, tools/icon-lint.mjs, the README checks, tools/recipe-contracts.mjs, tools/recipe-imports.mjs and tools/js-duplication.mjs (which also run on the kit), and the repository security policy
 tools/tests/sync-test-host.sh                            # tools/sync-test-host copies what ux:install copies, on a test kit (needs test-host/vendor)
 find ./*/src -name '*.php' -not -path './test-host/*' -not -path './tools/*' -print0 | xargs -0 -n1 php -l   # the syntax of the recipes' PHP
 (cd test-host && CREATE_SNAPSHOTS=false bin/phpunit)                            # the PHP tests (test-host/tests/): the data tables' limits, Live and Twig components, snapshots, profiler counts
 dirs=(); for manifest in */manifest.json; do if [ -d "${manifest%/manifest.json}/src" ]; then dirs+=("${manifest%/manifest.json}/src"); fi; done
 phpstan analyse -c tools/phpstan.neon --autoload-file=test-host/vendor/autoload.php -- "${dirs[@]}" test-host/src/DataTable test-host/tests   # use the locked tool with its Symfony and PHPUnit extensions
-tools/tests/fresh-install.sh                        # a new Symfony app installs dashboard-home, signup and data-table from the last commit (PHP=…, COMPOSER_BIN=…: other binaries)
+tools/tests/fresh-install.sh                        # a new Symfony app installs 11 recipes (dashboard-home, signup, data-table, data-table-live, autocomplete, date-picker, chart, dropzone, editor, markdown-editor, oauth) from the last commit (PHP=…, COMPOSER_BIN=…: other binaries)
 KIT_REF=<pushed commit SHA or tag> tools/tests/docker-install.sh   # the same in a new Symfony Docker project (Symfony 8.1), kit downloaded from GitHub
 KIT_REF=<pushed commit SHA or tag> tools/tests/docker-install.sh --smoke   # Docker CI: representative installed pages, assets and a Live action over HTTPS
 npx playwright test                                 # every browser test, in Chromium, Firefox and WebKit: see below
@@ -340,8 +344,9 @@ The [Refresh images workflow](.github/workflows/refresh-images.yml) checks the P
 to the client ID of an App installed only for this repository with Contents and Pull requests write access.
 Put `UXOR_IMAGE_REFRESH_APP_PRIVATE_KEY` in the `image-refresh` environment and restrict deployment branches
 for that environment to `main`. Without the App configuration the workflow reports available changes.
-Dependabot's regular version checks have a later weekly slot. GitHub runs the schedules after the workflows
-are on the default branch.
+Dependabot's regular version checks run on a consolidated monthly slot targeting `dev` (with auto-rebase
+disabled and a 7-day cooldown; security updates remain immediate). GitHub runs the schedules after the
+workflows are on the default branch.
 
 ## Conventions
 
@@ -353,10 +358,15 @@ are on the default branch.
   visit promoted to history dispatches it too, with the page still on screen and the copy already taken: skip the
   reset then, and reset what Back must not show when the copy connects. The `turbo` recipe's module answers both
   questions (`isPromotedFrameCache()`, `isKeptOnCache(element)`, `isCachedCopy(controller, mark)`): import it.
-- **Shared code.** Logic two recipes need lives once, in an assets-only recipe (`floating`, `navigation`, `turbo`): a
-  `manifest.json` copying `assets/`, a module `assets/lib/uxor-<name>.js` with no dependency, a README listing
-  its exports. A recipe imports it by its relative path (`../lib/uxor-turbo.js`) and lists the recipe in
-  `dependencies.recipe` (`tools/recipe-imports.mjs` checks it); add the module to `test-host/.gitignore` and a row to
+- **Shared code.** Logic two recipes need lives once, in a shared recipe: JS modules in `dialog`
+  (`dialog/assets/lib/uxor-dialog.js`, which depends on `turbo`), `floating`, `navigation`, and `turbo` (which ships
+  two JS modules, `uxor-turbo.js` and `uxor-pending.js`, and two Stimulus controllers, `uxor-change-cue` and
+  `uxor-ephemeral`), plus shared Twig security filters in `attributes` (`SafeAttributesExtension.php`). Each shared JS
+  recipe ships a `manifest.json` copying `assets/`, one or more modules under `assets/lib/uxor-<name>.js` (declaring
+  any recipe dependencies of its own in `manifest.json`), and a README listing its exports. A recipe imports a shared
+  JS module by its relative path (`../lib/uxor-turbo.js`) and lists the recipe in `dependencies.recipe`
+  (`tools/recipe-imports.mjs` checks JS imports; `tools/recipe-contracts.mjs` checks direct template and filter
+  dependencies, including `attributes`); add any new shared module to `test-host/.gitignore` and a row to
   `docs/RECIPES.md`'s *Shared code* table. A shared function has one meaning wherever it is called: what differs
   between recipes stays in each controller. `node tools/js-duplication.mjs` fails a new copy of 40 tokens or more
   beyond the budget it holds, and a declaration of a name a shared module exports; lower its `BUDGET` when a change
@@ -371,13 +381,19 @@ are on the default branch.
   only when it is one of the tags its `##` line lists, right after `{% props %}`:
   `{%- set as = as|lower in ['div', 'a'] ? as|lower : 'div' -%}`. An attribute name taken from data is escaped with
   `|e('html_attr_relaxed')` and dropped when it starts with `on`. A template that prints its `attributes` on an
-  element checks them first, with the line after `{% props %}` in `button/templates/components/Button.html.twig`
-  (or at the top, without props): no `on…`, `srcset` or `ping`, and `href`, `formaction` and `src`, in any case,
-  through the link and image policies; one that only passes them to another component (`{{ ...attributes }}`)
-  leaves it to that component. A link prop goes through the scheme guard of
-  `breadcrumb/templates/components/Breadcrumb/Item.html.twig`, and the template prints the guarded variable. Add each
-  new one to `test-host/src/Command/HostilePropsCommand.php`, which `tests/e2e/hostile-props.spec.ts` checks; it renders
-  every component given `on…` attributes on its own (add the markup of one that does not render alone).
+  element filters them first with `{%- set attributes = attributes|uxor_safe_attributes -%}` from the `attributes`
+  recipe (see `button/templates/components/Button.html.twig`): no `on…`, `srcset` or `ping`, and `href`, `formaction`
+  and `src`, in any case, through the link and image policies; one that only passes them to another component
+  (`{{ ...attributes }}`) leaves it to that component. A link prop goes through `|uxor_safe_url` (see
+  `breadcrumb/templates/components/Breadcrumb/Item.html.twig`), and every POST `<form>` action in a recipe template
+  goes through `|uxor_safe_url('same_origin', null)` so cross-origin, scheme-relative, and backslash actions omit both
+  form and token (`tools/recipe-contracts.mjs` enforces that, alongside direct `attributes`/recipe/Composer dependencies,
+  valid prop/CVA/boolean bindings, no `data-turbo-temporary`, no `logout_path()`/`logout_url()`, no secret-like
+  `CopyButton` `value`, no duplicate `form_errors(form)` beside `form_widget(form)`, no `app.flashes` under `layouts/*`,
+  and no shadowed outer props inside nested `<twig:Child>`). Add each new tag, link, image, or POST action prop to
+  `test-host/src/Command/HostilePropsCommand.php`, which `tests/e2e/hostile-props.spec.ts` checks; it also verifies no
+  POST `<form>` component is missing from `ACTION_PROPS` and renders every component given `on…` attributes on its own
+  (add the markup of one that does not render alone).
 - **Recipe format** (checked by `ux-toolkit-kit-lint`):
   - `manifest.json` with `type` and `name`;
   - `README.md` opening with `# Title`, then a one-line summary;
@@ -393,13 +409,16 @@ are on the default branch.
   fill through its on-fill role (`text-fg-on-brand` on `bg-brand`, `fg-on-dark` on `bg-dark`…).
 - **Motion.** A transition names the properties it animates (`transition-colors`, `transition-[translate,border-color]`,
   never `transition-all`, no layout property unless it is the point, like the sidebar's width) and stops under reduced
-  motion with `motion-reduce:transition-none`. An animation that is the
-  content (a spinner, a skeleton's pulse) runs three times slower there instead. A controller that waits for a fade
-  before hiding or removing an element does it at once under `prefers-reduced-motion`; never wait for a
-  `transitionend` that may not come. Use the theme's `--uxor-motion-duration-fast` (100ms) for short feedback and
-  `--uxor-motion-duration-normal` (150ms) for drawer and chart entrances. CSS entrances share
-  `--uxor-motion-ease-out`. Update focus and selection as soon as the user acts. `tests/e2e/motion.spec.ts`
-  checks each moving recipe.
+  motion with `motion-reduce:transition-none`. Loaders (spinners, skeletons, and autocomplete's remote spinner) stay
+  static under reduced motion (`motion-reduce:animate-none`). A controller that waits for a fade before hiding or
+  removing an element does it at once under `prefers-reduced-motion`; never wait for a `transitionend` that may not
+  come. Use the theme's motion and loading tokens (`--uxor-motion-duration-subtle` at 60ms for fast panel swaps,
+  `--uxor-motion-duration-fast` at 100ms for short feedback, `--uxor-motion-duration-normal` at 150ms for drawer, page
+  and chart entrances, `--uxor-loading-delay` at 200ms before revealing local pending indicators, and
+  `--uxor-change-cue-hold` at 400ms for opt-in change-cue emphasis), the shared `.uxor-transition-*` and
+  `.uxor-pending-status` classes in `theme/assets/styles/uxor.css`, and the shared native `<dialog>` transitions in
+  `dialog/assets/lib/uxor-dialog.js`. CSS entrances share `--uxor-motion-ease-out`. Update focus and selection as soon
+  as the user acts. `tests/e2e/motion.spec.ts` checks each moving recipe.
 - **Twig inside components.** In a component's content (`<twig:X>…</twig:X>`), `block('name')` and `{% block %}`
   belong to the component: reach the surrounding template's blocks with `block(outerBlocks.name)`.
 - **Turbo forms.** A submitted form answers with a redirect (303) when it succeeds and 422 when it shows errors;
@@ -423,8 +442,8 @@ are on the default branch.
   *Lint kit*. Use a literal display name for a job that can be skipped before matrix expansion. GitHub shows
   that name as written when the job is skipped. Keep the condition at job level so a skip uses no runner.
 - **Matrix variants** append the inputs that distinguish each running job in parentheses. Use
-  `(<suite>, <browser> <shard>/<total>)` for browser shards, as in *Browser checks (Toolkit browser verification,
-  chromium 2/8)*, and the selected version or target for other matrices, as in *Lint kit (locked)*. Keep the base
+  `(<suite> (<browser> <shard>/<total>))` for browser shards, as in *Browser checks (Toolkit browser verification
+  (chromium 2/8))*, and the selected version or target for other matrices, as in *Lint kit (locked)*. Keep the base
   name consistent across variants. Verify the labels in Actions for both a run and a skip when changing them.
 - **Steps** start with an action verb and name its target, such as *Verify the published release tag*.
 - **Job and step IDs** use lower kebab case and describe the job or step's role, as in `lint-kit` or `verify-tag`.
@@ -450,10 +469,12 @@ are on the default branch.
    - `name`: the component name (`StatCard`);
    - `copy-files`: `{"templates/": "templates/"}`, plus `"assets/": "assets/"` when the recipe has a controller and
      `"src/": "src/"` when it ships PHP (see *PHP in recipes*);
-   - `dependencies`: `recipe` lists the kit recipes it uses, `composer` the packages its templates need.
+   - `dependencies`: `recipe` lists the kit recipes it uses directly (including `attributes` when its templates call
+     `uxor_safe_attributes` or `uxor_safe_url`), `composer` the packages its templates or PHP need.
      `tailwind_classes` needs `tales-from-a-dev/twig-tailwind-extra:^1.3.0`, `twig/html-extra:^3.24.0` and
      `symfony/ux-twig-component:^3.5`; `html_cva` needs `twig/html-extra` and `twig/extra-bundle`; icons need
-     `symfony/ux-icons`. The lint's `composer.symbol-undeclared` warning names a missing one.
+     `symfony/ux-icons`. The kit lint's `composer.symbol-undeclared` warning and `node tools/recipe-contracts.mjs`
+     report missing direct recipe and Composer dependencies (alongside prop/CVA/boolean and template contract checks).
 
    Give a package no constraint (`symfony/form`) or a single range (`^3.5`), never `^7.4|^8.0`: `ux:install` prints
    the constraints in a `composer require` command users paste, and the shell reads `|` as a pipe.
@@ -573,9 +594,11 @@ test host does (`tools/kit/KitReader.php`): a block opening at the start of a li
 ```` ```<language> {"preview":true} ```` is an example, named after the heading above it. A block that looks like
 one but that the test host skips (indented in a list, JSON that does not parse, `"preview"` not `true`) fails, and so does
 a recipe without a README. `tools/build-static.sh` (*Static site*, `pages.yml`) runs it again with `--site` on the assembled release: every recipe needs its `r/<recipe>/` page and a link from the index, every example its light and
-dark preview pages, and a saved page that no source names fails too. It then checks the discovery files: `sitemap.xml`
-lists every recipe page under the base path and neither of them names the export's own origin, and each Markdown file
-`llms.txt` links on the site is one the copy holds (by default the repository's GitHub Pages URL).
+dark preview pages, and a saved page that no source names fails too. It then checks all five discovery files
+(`sitemap.xml`, `robots.txt`, `llms.txt`, `llms-full.txt`, and `recipes.json`): none names the export's own origin,
+`sitemap.xml` lists every recipe page under the base path, `robots.txt` points to the sitemap, `llms-full.txt` names
+the public site URL, `recipes.json` is valid JSON, and each Markdown file `llms.txt` links on the site is one the
+copy holds (by default the repository's GitHub Pages URL).
 
 **READMEs state the manifest.** `node tools/readme-versions.mjs` (in *Contrast*) reads each recipe's `README.md`.
 It must have the `::: installation` line, on a line of its own outside code blocks: the toolkit renders the install
@@ -762,6 +785,7 @@ Once the release pull request is merged and CI passes on `main`, `.github/workfl
 4. **Publish GitHub Pages (`.github/workflows/pages.yml`):** builds the latest published non-prerelease tag with
    `tools/build-static.sh <dir> --base-path=/<repository> --release-from-tags --branch=main` (combining the static
    website from `website/` and exported recipe previews from `test-host/`), checks that no newer release superseded it,
-   deploys to Pages, and verifies `release.json`, canonical URLs, `sitemap.xml`, `llms.txt`, and Markdown handoffs live.
+   deploys to Pages, and verifies `release.json`, `recipes.json`, canonical URLs, `preview/button/default/light/`,
+   `sitemap.xml`, `robots.txt`, `llms.txt`, `llms-full.txt`, and Markdown handoffs live.
    If Pages fails after the Release exists, re-run `pages.yml` manually on `main`. Locally, delete
    `test-host/public/assets/` after running a runtime export to resume serving development assets.

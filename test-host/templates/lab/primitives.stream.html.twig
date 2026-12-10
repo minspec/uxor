@@ -1,0 +1,13 @@
+<turbo-stream action="{{ action }}" target="primitives-stream-region">
+    <template>
+        {%- if action == 'replace' -%}
+            <div id="primitives-stream-region" class="rounded-base border border-default p-4">
+                <p class="mb-3 text-xs text-body">Stream state: <span data-testid="stream-action">{{ action }}</span></p>
+                {{ include('lab/_primitives_widget_set.html.twig', {prefix: 'streamed'}) }}
+            </div>
+        {%- else -%}
+            <p class="mb-3 text-xs text-body">Stream state: <span data-testid="stream-action">{{ action }}</span></p>
+            {{ include('lab/_primitives_widget_set.html.twig', {prefix: 'streamed'}) }}
+        {%- endif -%}
+    </template>
+</turbo-stream>

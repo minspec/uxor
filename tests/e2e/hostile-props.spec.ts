@@ -1,4 +1,6 @@
 import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
@@ -15,6 +17,7 @@ import { test, expect } from './fixtures';
  */
 type TagCase = { component: string; input: string; expected: string; html: string };
 type UrlCase = { component: string; prop: string; link: string; input: string; text: string; hostile: boolean; html: string };
+type ActionCase = { component: string; prop: string; input: string; text: string; allowed: boolean; html: string };
 type ImageCase = { component: string; prop: string; input: string; text: string; html: string };
 type HandlerCase = { component: string; set: number; bag: boolean; html: string };
 type LegitCase = { component: string; expected: Record<string, string>; html: string };
@@ -22,6 +25,8 @@ type Cases = {
     tags: TagCase[];
     attributes: { expected: Record<string, string>; absent: string[]; html: string };
     urls: UrlCase[];
+    actions: ActionCase[];
+    missingActionComponents: string[];
     images: ImageCase[];
     handlers: { cases: HandlerCase[]; legit: LegitCase[] };
     calendar: { html: string };
@@ -32,14 +37,46 @@ type Cases = {
 };
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
-// the command renders every component under several hostile sets: well past PHP's default 128M
-const cases: Cases = JSON.parse(
-    execFileSync(process.env.PHP_BINARY ?? 'php', ['-d', 'memory_limit=512M', 'bin/console', 'app:hostile-props'], {
+let cachedCases: Cases | null = null;
+
+/**
+ * Loads the rendered hostile-prop cases lazily so `npx playwright test --list` never boots Symfony and
+ * workers within the same Playwright run share a single `app:hostile-props` execution.
+ */
+function getCases(): Cases {
+    if (cachedCases) {
+        return cachedCases;
+    }
+    const runId = process.env.UXOR_PW_RUN_ID;
+    const cacheDir = join(root, 'tests', '.prepare');
+    const cacheFile = runId ? join(cacheDir, `hostile-props-${runId}.json`) : null;
+    if (cacheFile && existsSync(cacheFile)) {
+        try {
+            cachedCases = JSON.parse(readFileSync(cacheFile, 'utf8')) as Cases;
+            return cachedCases;
+        } catch {
+            // fall through and regenerate cleanly
+        }
+    }
+    // the command renders every component under several hostile sets: well past PHP's default 128M
+    const raw = execFileSync(process.env.PHP_BINARY ?? 'php', ['-d', 'memory_limit=512M', 'bin/console', 'app:hostile-props'], {
         cwd: join(root, 'test-host'),
         encoding: 'utf8',
         maxBuffer: 64 * 1024 * 1024,
-    }),
-);
+    });
+    cachedCases = JSON.parse(raw) as Cases;
+    if (cacheFile) {
+        try {
+            mkdirSync(cacheDir, { recursive: true });
+            const tmp = `${cacheFile}.${process.pid}.${randomBytes(4).toString('hex')}`;
+            writeFileSync(tmp, raw);
+            renameSync(tmp, cacheFile);
+        } catch {
+            // cache is strictly an optimization
+        }
+    }
+    return cachedCases;
+}
 const SAFE_PROTOCOLS = ['http:', 'https:', 'mailto:', 'tel:'];
 // relative links resolve against this address; nothing is requested (no link is followed)
 const BASE = 'https://app.example/dir/page';
@@ -54,6 +91,8 @@ type Parsed = {
     root: { tag: string; type: string | null } | null;
     legends: number;
     links: { href: string | null; protocol: string }[];
+    forms: { action: string | null; protocol: string; origin: string }[];
+    hiddenInputs: { name: string | null; value: string | null }[];
     image: { src: string | null; protocol: string } | null;
     textProtocol: string;
     /** The attributes of the element marked `data-testid="root"`, or null. */
@@ -82,6 +121,13 @@ function inspect(doc: Document, link: string, text: string): Parsed {
             return 'invalid';
         }
     };
+    const originOf = (url: string) => {
+        try {
+            return new URL(url, doc.baseURI).origin;
+        } catch {
+            return 'invalid';
+        }
+    };
     const image = root && 'img' === root.localName ? (root as HTMLImageElement) : null;
 
     return {
@@ -100,8 +146,16 @@ function inspect(doc: Document, link: string, text: string): Parsed {
         root: root ? { tag: root.localName, type: root.getAttribute('type') } : null,
         legends: doc.querySelectorAll('legend').length,
         links: [...doc.querySelectorAll('a')]
-            .filter((a) => a.textContent?.trim() === link)
+            .filter((a) => a.textContent?.replace(/\s+/g, ' ').trim() === link)
             .map((a) => ({ href: a.getAttribute('href'), protocol: a.protocol })),
+        forms: [...doc.querySelectorAll('form')].map((form) => {
+            const action = form.getAttribute('action');
+            return { action, protocol: action ? protocolOf(action) : '', origin: action ? originOf(action) : '' };
+        }),
+        hiddenInputs: [...doc.querySelectorAll('input[type="hidden"]')].map((input) => ({
+            name: input.getAttribute('name'),
+            value: input.getAttribute('value'),
+        })),
         image: image ? { src: image.getAttribute('src'), protocol: image.src ? new URL(image.src).protocol : '' } : null,
         textProtocol: protocolOf(text),
         rootAttributes: root ? Object.fromEntries(root.getAttributeNames().map((name) => [name, root.getAttribute(name)!])) : null,
@@ -229,7 +283,7 @@ test('`as` renders only the tags each component accepts', async ({ page }) => {
     const dialogs = recordDialogs(page);
     const failures = await check(
         page,
-        cases.tags,
+        getCases().tags,
         ({ html }) => ({ html }),
         ({ component, expected }, found) => {
             const problems: string[] = [];
@@ -267,7 +321,7 @@ test('`as` renders only the tags each component accepts', async ({ page }) => {
 
 test('FormField label and help attribute names cannot add attributes', async ({ page }) => {
     const dialogs = recordDialogs(page);
-    const { expected, absent, html } = cases.attributes;
+    const { expected, absent, html } = getCases().attributes;
     const found = await parse(page, html);
     const label = page.locator('label');
     const help = page.locator('#field_help');
@@ -290,7 +344,7 @@ test('link props keep only the schemes each component allows', async ({ page }) 
     const dialogs = recordDialogs(page);
     const failures = await check(
         page,
-        cases.urls,
+        getCases().urls,
         ({ html, link, text }) => ({ html: `<base href="${BASE}">${html}`, link, text }),
         ({ component, hostile, link, text }, found) => {
             // what the browser reads the value as decides: kept as given when safe, "#" otherwise
@@ -326,11 +380,59 @@ test('link props keep only the schemes each component allows', async ({ page }) 
     expect(dialogs).toEqual([]);
 });
 
+test('POST action props accept only same-origin relative URLs and omit form and hidden tokens otherwise', async ({ page }) => {
+    test.setTimeout(CHECK_TIMEOUT);
+    const cases = getCases();
+    expect(cases.missingActionComponents, 'every component with a POST <form> must be inventoried in HostilePropsCommand::ACTION_PROPS').toEqual([]);
+    const baseOrigin = new URL(BASE).origin;
+    const dialogs = recordDialogs(page);
+    const failures = await check(
+        page,
+        cases.actions,
+        ({ html, text }) => ({ html: `<base href="${BASE}">${html}`, text }),
+        ({ allowed, text }, found) => {
+            const problems: string[] = [];
+            if (!allowed) {
+                if (0 !== found.forms.length) {
+                    problems.push(`rendered ${found.forms.length} form(s) with action ${JSON.stringify(found.forms[0].action)}`);
+                }
+                if (0 !== found.hiddenInputs.length) {
+                    problems.push(`rendered ${found.hiddenInputs.length} hidden input(s): ${JSON.stringify(found.hiddenInputs)}`);
+                }
+            } else if (1 !== found.forms.length) {
+                problems.push(`rendered ${found.forms.length} form(s), expected 1`);
+            } else {
+                const [{ action, protocol, origin }] = found.forms;
+                if (action !== text) {
+                    problems.push(`action ${JSON.stringify(action)}, expected ${JSON.stringify(text)}`);
+                }
+                if (!['http:', 'https:'].includes(protocol)) {
+                    problems.push(`posts to ${protocol}`);
+                }
+                if (origin !== baseOrigin) {
+                    problems.push(`posts cross-origin to ${origin} (expected ${baseOrigin})`);
+                }
+            }
+            if (found.handlers.length) {
+                problems.push(`adds handlers ${found.handlers.join(', ')}`);
+            }
+            if (null !== found.ran) {
+                problems.push(`ran a payload (${found.ran})`);
+            }
+            return problems;
+        },
+        ({ component, prop, input }) => `${component} ${prop}=${input}`,
+    );
+
+    expect(failures).toEqual([]);
+    expect(dialogs).toEqual([]);
+});
+
 test('image props keep only relative and http(s) URLs', async ({ page }) => {
     const dialogs = recordDialogs(page);
     const failures = await check(
         page,
-        cases.images,
+        getCases().images,
         ({ html, text }) => ({ html: `<base href="${BASE}">${html}`, text }),
         ({ text }, found) => {
             const expectedSrc = ['http:', 'https:'].includes(found.textProtocol) ? text : null;
@@ -362,6 +464,7 @@ test('image props keep only relative and http(s) URLs', async ({ page }) => {
 
 test('components drop attributes named on…, check URL attributes in any case, and render the others', async ({ page }) => {
     test.setTimeout(CHECK_TIMEOUT);
+    const cases = getCases();
     const dialogs = recordDialogs(page);
     const failures = await check(
         page,
@@ -419,7 +522,7 @@ test('components drop attributes named on…, check URL attributes in any case, 
 
 test('the Calendar drops dates, modifier names and input attribute names it cannot trust', async ({ page }) => {
     const dialogs = recordDialogs(page);
-    const found = await parse(page, cases.calendar.html);
+    const found = await parse(page, getCases().calendar.html);
     const root = page.getByTestId('root');
     // the one real date is kept, as the selection, the hidden input and a disabled day
     await expect(root).toHaveAttribute('data-uxor-calendar-selected-value', '["2026-03-12"]');
@@ -451,7 +554,7 @@ test('the Calendar drops dates, modifier names and input attribute names it cann
 
 test('the Chart falls back to its defaults for hostile type, size and table, and prints text as text', async ({ page }) => {
     const dialogs = recordDialogs(page);
-    const found = await parse(page, cases.chart.html);
+    const found = await parse(page, getCases().chart.html);
     const figure = page.getByTestId('chart');
     const view = JSON.parse((await figure.locator('canvas').getAttribute('data-symfony--ux-chartjs--chart-view-value'))!);
     expect(view.type).toBe('bar');
@@ -468,7 +571,7 @@ test('the Chart falls back to its defaults for hostile type, size and table, and
 });
 
 test('a sidebar item whose link renders "#" is never the current page', async ({ page }) => {
-    const { path, html } = cases.sidebar;
+    const { path, html } = getCases().sidebar;
     await page.goto(path);
     await page.evaluate((sidebar) => document.body.insertAdjacentHTML('beforeend', sidebar), html);
     const nav = page.getByRole('navigation', { name: 'Hostile links' });
@@ -483,7 +586,7 @@ test('a sidebar item whose link renders "#" is never the current page', async ({
 
 test('the MarkdownEditor prints a hostile value as text in its textarea', async ({ page }) => {
     const dialogs = recordDialogs(page);
-    const found = await parse(page, cases.markdown.html);
+    const found = await parse(page, getCases().markdown.html);
     expect(found.handlers).toEqual([]);
     expect(found.elements.filter((element) => UNSAFE_ELEMENTS.includes(element) && !['textarea', 'svg'].includes(element))).toEqual([]);
     expect(found.ran).toBeNull();
@@ -493,7 +596,7 @@ test('the MarkdownEditor prints a hostile value as text in its textarea', async 
 
 test('the Editor prints a hostile value sanitized, in the editable area and the textarea', async ({ page }) => {
     const dialogs = recordDialogs(page);
-    const found = await parse(page, cases.editor.html);
+    const found = await parse(page, getCases().editor.html);
     expect(found.handlers).toEqual([]);
     // the icons are the template's own <svg>; the value adds no element beyond the preset
     expect(found.elements.filter((element) => UNSAFE_ELEMENTS.includes(element) && !['textarea', 'svg'].includes(element))).toEqual([]);

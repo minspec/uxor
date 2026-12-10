@@ -29,5 +29,6 @@ Follow `AGENTS.md` and the authorized task. This skill gives the order; each ste
    [*Repository layout*](../../../CONTRIBUTING.md#repository-layout).
 8. Record new screenshots as *Adding a recipe* says, and remove a removed page's baselines in the same change
    ([*Screenshots*](../../../CONTRIBUTING.md#screenshots)).
-9. Run the checks the classifier selects for the touched paths, the inventory checks among them
-   (`contributing-run-tests`), then commit (`contributing-commit`).
+9. Run the checks the classifier selects for the touched paths — including `node tools/recipe-contracts.mjs` when
+   adding or changing recipes or templates, plus the inventory checks (`contributing-run-tests`) — then commit
+   (`contributing-commit`).

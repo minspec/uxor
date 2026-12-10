@@ -56,8 +56,12 @@ explicitly requested evaluation of unreleased work.
 
 3. Read the recipe's README for the chosen revision before using it: `<recipe>/README.md` in UXor.
    Check the application's installed files for local adaptations.
-4. Pages extend `layouts/app.html.twig` (`ux:install layouts`), or `auth`, `settings`, `error` or `blank`. A block
-   such as `dashboard-home` or `login` shows a whole page, controller included, in its README.
+4. **Start with blocks first.** Pages extend `layouts/app.html.twig` (`ux:install layouts`), or `auth`, `settings`,
+   `error` or `blank`. Check the **Blocks** table (and the screen-to-block map in [`docs/RECIPES.md`](docs/RECIPES.md#screen-to-block-map))
+   before hand-assembling primitives: blocks such as `resource-index`, `resource-detail`, `form-page`, `danger-zone`,
+   `user-menu`, `notification-center`, `settings-*`, `team-members`, `billing-overview`, `pricing-table`, `faq-section`,
+   `onboarding-checklist`, `login`, `reset-password`, and `verify-email` compose the kit's primitives, security checks,
+   and responsive container queries for you.
 
 ## Optional Composer companion and application guidance
 
@@ -95,10 +99,11 @@ Every recipe, as [`docs/RECIPES.md`](docs/RECIPES.md) lists it:
 
 | Install | What it is |
 |---|---|
-| [`attributes`](attributes/README.md) | Shared Twig filters (`uxor_safe_attributes`, `uxor_safe_url`) enforcing UXor's HTML attribute and URL policy across all Twig component recipes. Copies PHP classes into `src/UXor/`. |
+| [`attributes`](attributes/README.md) | Shared Twig filters (`uxor_safe_attributes`, `uxor_safe_url`, including `same_origin` POST form action validation) enforcing UXor's HTML attribute and URL policy across all Twig component recipes. Copies PHP classes into `src/UXor/`. |
+| [`dialog`](dialog/README.md) | Shared `DialogController` base class and native `<dialog>` entrance and exit transitions for `modal`, `drawer`, `command-palette`, and `confirm-dialog`, one JavaScript module using the Web Animations API and respecting `prefers-reduced-motion`. |
 | [`floating`](floating/README.md) | The positioning shared by `dropdown`, `popover` (so `date-picker`) and `tooltip`, one JavaScript module: a floating element placed next to the element it belongs to, flipped to the other side when it does not fit, kept in the viewport and following it on scroll and resize. |
 | [`navigation`](navigation/README.md) | What the navigation recipes (`nav-menu`, `sidebar`, `side-nav`, `section-nav`, `mobile-nav`) share, one JavaScript module: the current page's link marked `aria-current="page"`, whether a click on a link navigates this tab, a navigation opened over the page closed once the screen grows. |
-| [`turbo`](turbo/README.md) | What the recipes ask about Turbo's copies of a page, one JavaScript module: whether a `turbo:before-cache` leaves the page on screen (a frame visit promoted to history) or an element is moved into the next page (`data-turbo-permanent`), and whether a controller connects in a cached copy. |
+| [`turbo`](turbo/README.md) | Two JavaScript modules (`uxor-turbo.js`, `uxor-pending.js`) and two Stimulus controllers (`uxor-change-cue`, `uxor-ephemeral`) for Turbo cache and promoted-frame detection, scoped pending cues, single-record change emphasis, and ephemeral secret cleanup across Turbo snapshots and native bfcache. |
 
 **Basic components**
 
@@ -131,9 +136,13 @@ Every recipe, as [`docs/RECIPES.md`](docs/RECIPES.md) lists it:
 
 | Install | What it is |
 |---|---|
+| [`accordion`](accordion/README.md) | Vertically stacked disclosure sections that expand and collapse in place, with single or multiple open modes and keyboard navigation. |
 | [`breadcrumb`](breadcrumb/README.md) | A trail of links showing where the current page sits in the site hierarchy. |
 | [`calendar`](calendar/README.md) | Pick a date, several dates or a range inline: keyboard navigation, disabled dates and bounds, several months, locales, right to left, hidden inputs for forms and a `model` prop for Live Components. |
 | [`chart`](chart/README.md) | Charts with Symfony UX Chart.js in the theme's colors, light and dark, each with its data as a table; from arrays or `ChartBuilderInterface`, updated in place by Live Components. |
+| [`command-palette`](command-palette/README.md) | A `Cmd+K` / `Ctrl+K` quick-search and command modal built on native `<dialog>`, with live client filtering and keyboard navigation. |
+| [`confirm-dialog`](confirm-dialog/README.md) | A native `<dialog>` confirmation prompt with brand and danger variants and optional `Turbo.config.forms.confirm` integration. |
+| [`copy-button`](copy-button/README.md) | A one-click clipboard button with check feedback, screen-reader live announcement, and Turbo cache cleanup. |
 | [`data-table`](data-table/README.md) | A server-driven table: search, filters, sortable columns, page size and pages in a Turbo Frame, with Back and Forward through each state. Copies PHP classes into `src/UXor/`. |
 | [`data-table-live`](data-table-live/README.md) | `data-table` as a Live Component: search while typing, filters, sorting, pages and row selection for bulk actions, its state in the URL. Copies PHP classes into `src/UXor/`. |
 | [`date-picker`](date-picker/README.md) | A date or a range picked in a calendar that opens from a button or a typed field; a `DateType` opts in through the form theme. |
@@ -147,9 +156,11 @@ Every recipe, as [`docs/RECIPES.md`](docs/RECIPES.md) lists it:
 | [`popover`](popover/README.md) | Free content anchored to a button (text, links, a small form) in a non-modal dialog that closes on Escape, a click outside or when the focus leaves it. |
 | [`progress`](progress/README.md) | A bar showing how far a task has come. |
 | [`section-nav`](section-nav/README.md) | Vertical tabs that navigate: one link per page of a group of pages (settings), the current one marked, a column on large screens and a strip that scrolls sideways on small ones. |
+| [`segmented-control`](segmented-control/README.md) | An exclusive pill switcher with roving-tabindex keyboard navigation, RTL support, optional hidden input binding, and change events. |
 | [`side-nav`](side-nav/README.md) | A multi-level navigation tree: links in branches that open and close, at any depth, with the keyboard of an ARIA tree view; the open branches hold across Turbo visits, and the branch of the current page opens. |
 | [`sidebar`](sidebar/README.md) | The app's main navigation: grouped links with icons and counts, collapsible to icons, opened over the page on small screens. |
 | [`stat-card`](stat-card/README.md) | A key figure with its label and, optionally, how it changed over a period. |
+| [`stepper`](stepper/README.md) | A multi-step progress indicator supporting horizontal and vertical layouts, linkable steps, and interactive client-side panels. |
 | [`toast`](toast/README.md) | Short-lived notifications in a fixed region, added on page load or by Turbo Streams, dismissed after a timeout or by the user. |
 | [`tooltip`](tooltip/README.md) | A short text shown while a control is hovered or focused, also announced as its description. |
 
@@ -159,6 +170,7 @@ Every recipe, as [`docs/RECIPES.md`](docs/RECIPES.md) lists it:
 |---|---|
 | [`form-theme`](form-theme/README.md) | A Symfony form theme that renders every row through `FormField` and every control through the kit's `Input`, `Select`, `Textarea`, `Checkbox`, `Radio`, `Label` and `Button` components. |
 | [`form-field`](form-field/README.md) | A labelled form control with its help text and error message, wired by id (used by the form theme). |
+| [`password-input`](password-input/README.md) | A password field with an accessible show/hide toggle, optional live strength meter, and automatic re-masking before Turbo caches the page. |
 | [`autocomplete`](autocomplete/README.md) | Searchable selects with Symfony UX Autocomplete (Tom Select), styled with the theme: one choice, several, values typed by the user, options searched on the server. Works through the form theme (`'autocomplete' => true`) and as an `Autocomplete` component outside forms. |
 | [`dropzone`](dropzone/README.md) | File uploads with Symfony UX Dropzone, styled with the theme: drag and drop or browse, a preview of the picked image, several files that add up across picks, keyboard focus kept after a pick or a removal; a `DropzoneType` renders as one through the form theme. |
 | [`editor`](editor/README.md) | A rich text editor (Tiptap) that stores restricted HTML: paragraphs, bold, italic, strike, code, headings, lists, quotes, links; a keyboard-friendly toolbar, a link dialog, a counter. `EditorType` sanitizes every submit (symfony/html-sanitizer), and `uxor_editor_html` prints stored HTML. |
@@ -181,12 +193,28 @@ Every recipe, as [`docs/RECIPES.md`](docs/RECIPES.md) lists it:
 | Install | What it is |
 |---|---|
 | [`dashboard-home`](dashboard-home/README.md) | A dashboard home: page header, key figures, two cards and a table of recent orders. |
+| [`resource-index`](resource-index/README.md) | A collection index screen with breadcrumb, page header, optional KPI strip, toolbar, list area and built-in empty state. |
+| [`resource-detail`](resource-detail/README.md) | A resource detail screen with breadcrumb, status badge, metadata card, main content area and responsive aside column. |
+| [`form-page`](form-page/README.md) | A create or edit screen wrapping a Symfony form in a card with header, feedback alert, Save/Cancel footer and danger slot. |
+| [`danger-zone`](danger-zone/README.md) | A danger-bordered destructive action card with confirmation dialog, CSRF POST form and explicit disabled-state explanations. |
+| [`user-menu`](user-menu/README.md) | An application shell user menu with avatar trigger, identity header, links and CSRF-protected POST sign-out form. |
+| [`notification-center`](notification-center/README.md) | A navbar notification bell with unread indicator, popover feed, mark-all-read POST action and automatic empty state. |
 | [`login`](login/README.md) | A sign-in card rendering a Symfony login form through the form theme, with the last authentication error. |
 | [`social-login`](social-login/README.md) | Provider login or registration choices, safe feedback and an optional password-form slot in one authentication card. |
 | [`signup`](signup/README.md) | A registration card rendering a Symfony form through the form theme. |
 | [`forgot-password`](forgot-password/README.md) | A card asking for an email address to send a password reset link, then confirming it was sent. |
+| [`reset-password`](reset-password/README.md) | A password reset card rendering a Symfony form through the form theme, with an expired-token state. |
+| [`verify-email`](verify-email/README.md) | An email verification prompt card with CSRF-protected resend POST form, cooldown feedback and sign-out option. |
 | [`settings-profile`](settings-profile/README.md) | A profile settings card: avatar, name and a Symfony form rendered through the form theme. |
+| [`settings-password`](settings-password/README.md) | A password-change settings card rendering a Symfony form through the form theme. |
+| [`settings-notifications`](settings-notifications/README.md) | A grouped notification preferences card with `Toggle` switches, CSRF POST saving and read-only explanations. |
+| [`team-members`](team-members/README.md) | A workspace team card with invite form, member roles, last-owner protection, `ConfirmDialog` removal and pending invitations. |
+| [`settings-api-tokens`](settings-api-tokens/README.md) | An API token settings card with generation form, one-time secret `CopyButton` reveal, active token table and `ConfirmDialog` revocation. |
 | [`connected-accounts`](connected-accounts/README.md) | Connected provider identities with distinct CSRF-protected POST connection and disconnection forms, and explanations for unavailable actions. |
+| [`billing-overview`](billing-overview/README.md) | A billing settings screen combining current plan card, quota meters, portal actions and invoice history table. |
+| [`pricing-table`](pricing-table/README.md) | A responsive multi-tier pricing section with featured plan emphasis, feature checklists, CTA links and billing header slot. |
+| [`faq-section`](faq-section/README.md) | An expandable frequently asked questions section built on `Accordion` with an optional contact support prompt. |
+| [`onboarding-checklist`](onboarding-checklist/README.md) | A workspace setup card with automatic completion `Progress` bar, ordered step items, action links and dismiss form. |
 | [`not-found`](not-found/README.md) | The content of a 404 (or any error) page: status, title, explanation and a way back. |
 
 <!-- recipes:end -->
@@ -198,12 +226,23 @@ Where two recipes are close:
   URL (settings): [`section-nav`](section-nav/README.md). Panels switched in place on one page:
   [`tabs`](tabs/README.md). Menus in the top bar: [`nav-menu`](nav-menu/README.md), in the `Navbar`'s `nav` block
   (`layouts`: `navbar_nav`).
+- **Dialogs and overlays.** General dialog content or forms over the page: [`modal`](modal/README.md). Destructive or
+  explicit yes/no confirmation (and optional `Turbo.config.forms.confirm` integration):
+  [`confirm-dialog`](confirm-dialog/README.md). `Cmd+K` / `Ctrl+K` quick search and actions:
+  [`command-palette`](command-palette/README.md). Side-sliding panel for navigation, filters or details:
+  [`drawer`](drawer/README.md).
+- **Switching views, disclosures and steps.** Switching panels on one page: [`tabs`](tabs/README.md). Compact
+  exclusive option switcher (optionally bound to a hidden input): [`segmented-control`](segmented-control/README.md).
+  Vertically stacked expandable sections: [`accordion`](accordion/README.md). Ordered multi-step progress or wizard
+  panels: [`stepper`](stepper/README.md).
 - **Lists of records.** [`data-table`](data-table/README.md) in a Turbo Frame; [`data-table-live`](data-table-live/README.md)
   as a Live Component for row selection, bulk actions or search while typing.
 - **Next to a button.** A menu of actions: [`dropdown`](dropdown/README.md). Free content (text, links, a small
   form): [`popover`](popover/README.md). A hint on hover or focus: [`tooltip`](tooltip/README.md).
-- **Text fields.** Rich text stored as HTML: [`editor`](editor/README.md). Markdown with a preview, for technical
-  users: [`markdown-editor`](markdown-editor/README.md).
+- **Text and password fields.** Standard single-line fields: [`input`](input/README.md). Password fields needing a
+  show/hide toggle, live strength meter, and automatic Turbo/bfcache re-masking:
+  [`password-input`](password-input/README.md). Rich text stored as HTML: [`editor`](editor/README.md). Markdown with
+  a preview, for technical users: [`markdown-editor`](markdown-editor/README.md).
 
 ## Working well
 
@@ -220,10 +259,39 @@ Where two recipes are close:
   `'widget' => 'single_text', 'block_prefix' => 'uxor_date_picker'` on a `DateType`.
 - **No colors in chart data**: the theme's chart roles apply; for a color of your own, write a role as
   `'var(--color-…)'`.
-- **Stable ids in re-rendered markup**: inside a Live Component or a Turbo Frame, give `Tooltip`, `Popover`,
-  `DatePicker` and `Chart` an explicit `id`.
+- **Stable ids in re-rendered markup**: inside a Live Component or a Turbo Frame, give components and blocks that
+  generate random default IDs an explicit `id` (`Tooltip`, `Popover`, `DatePicker`, `Chart`, `Dropzone`,
+  `CommandPalette`, `ConfirmDialog`, `PasswordInput`, `DangerZone`, `NotificationCenter`, `UserMenu`) or `idPrefix`
+  (`Accordion`, `FaqSection`, `ApiTokens`, `SettingsNotifications`, `TeamMembers`, `VerifyEmail`).
 - **Toasts go through Turbo Streams**: render `<twig:Toast:Stream>` in the page or in a Stream response, never
-  inside the permanent toast region.
+  inside the permanent toast region. `layouts/base.html.twig` drains `app.flashes` into toasts before the page body
+  renders, so never read `app.flashes` in templates extending `layouts/*` or store secrets or one-time tokens in
+  flashes.
+- **Use `uxor-ephemeral` instead of `data-turbo-temporary`**: Turbo 8 removes `[data-turbo-temporary]` from the live
+  page on promoted frame visits while caching the earlier snapshot intact, and browsers can restore `no-store` pages
+  from native bfcache. Mark one-time content with `data-controller="uxor-ephemeral"` (from [`turbo`](turbo/README.md)),
+  which handles full Drive cache snapshots, promoted frames, and `pagehide` / persisted `pageshow` bfcache cleanup.
+- **Same-origin POST actions and POST sign-out**: pass relative same-origin routes (`path('...')`) to CSRF-bearing
+  blocks (`|uxor_safe_url('same_origin', null)` rejects external, scheme-relative, and backslash URLs and omits both
+  `<form>` and token). Never use `logout_path()` or `logout_url()` (they leak the CSRF token in the query string);
+  always submit sign-out with a CSRF-protected POST form to `path('app_logout')`.
+- **Keep secrets out of `CopyButton` `value` and ARIA live regions**: `CopyButton`'s `value` prop is rendered into a
+  `data-*` attribute and kept in DOM and Turbo snapshots, so use it only for non-secret text (**public URLs only**, CLI
+  commands, public IDs). Treat credentials, API tokens, and capability-bearing URLs (invite, reset, and signed URLs) as
+  secrets: render them inside a non-live `data-controller="uxor-ephemeral"` container (never inside `role="status"`,
+  `role="alert"`, or `aria-live`) on a `<meta name="turbo-cache-control" content="no-cache">` /
+  `Cache-Control: no-store` response and point `CopyButton` at them with a unique `target="#..."` selector (`CopyButton`
+  fails closed unless exactly one element matches).
+- **Watch outer-prop shadowing in nested `<twig:Child>` blocks**: Symfony TwigComponent binds a child component's own
+  `{% props %}` inside its block scope, silently shadowing an outer prop of the same name unless you pass `:prop`
+  through or alias it (`{% set _prop = prop %}`) before opening the child tag.
+- **Tune motion and pending feedback through theme tokens**: customize timing in your own stylesheet with
+  `--uxor-motion-duration-subtle`, `--uxor-motion-duration-fast`, `--uxor-motion-duration-normal`,
+  `--uxor-motion-ease-out`, `--uxor-loading-delay`, and `--uxor-change-cue-hold`, and use
+  `data-controller="uxor-change-cue"` (with stable `key` and `revision`) to highlight meaningful record updates.
+- **Inspect machine-readable metadata in `recipes.json`**: the published `recipes.json` catalog exposes each recipe's
+  parsed `twigComponents` (props and blocks), copied `files`, Stimulus `controllers`, `capabilities`,
+  `transitiveDependencies`, and `usedInBlocks`.
 - **Back shows a GET form as the URL says, a POST form as the user left it**: the layouts' `<body>` carries
   `data-controller="uxor-form-reset"`; keep it in a layout of your own. Use GET for filters and searches, POST for edits.
 - **One owner per region**: a Live Component or a Turbo Frame or Stream, not both.

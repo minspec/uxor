@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, expectA11y } from './fixtures';
+import { test, expect, expectA11y, recordCspViolations } from './fixtures';
 import { previewUrl } from './inventory';
 
 /*
@@ -34,6 +34,147 @@ test('the preview tab renders the Markdown on the server, and Write comes back t
     await tab(page, 'Write').click();
     await expect(source).toBeVisible();
     await expect(page.getByRole('toolbar', { name: 'Formatting' })).toBeVisible();
+});
+
+test('a slow first Preview reveals a local status beside the tabs without dimming or stealing focus from the draft', async ({ page }) => {
+    await open(page, 'default');
+    const source = page.getByRole('textbox', { name: 'Release notes' });
+    const pending = page.locator('[data-uxor-pending-status]');
+    await expect(pending).toBeHidden();
+
+    // Typing sends no request and shows no loader.
+    let requestCount = 0;
+    let release: (() => void) | null = null;
+    let holdNext = false;
+    await page.route('**/_components/**', async (route) => {
+        requestCount++;
+        if (holdNext) {
+            holdNext = false;
+            await new Promise<void>((resolve) => {
+                release = resolve;
+            });
+        }
+        await route.continue();
+    });
+
+    await source.focus();
+    await source.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(el.value.length, el.value.length));
+    await page.keyboard.type('\n\nExtra draft line.');
+    await page.waitForTimeout(250);
+    expect(requestCount).toBe(0);
+    await expect(pending).toBeHidden();
+
+    // Hold the first Write -> Preview request across the 200 ms delay while moving focus back to the draft.
+    holdNext = true;
+    await tab(page, 'Preview').click();
+    await source.focus();
+    await expect(pending).toHaveAttribute('data-uxor-pending', '');
+    await expect(pending).toHaveCSS('transition-delay', '0.2s, 0.2s');
+    await expect(source).toBeVisible();
+    await expect.poll(() => source.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+
+    await expect(pending).toBeVisible();
+    await expect(pending).toHaveText('Preparing preview…');
+    await expect(source).toBeVisible();
+    await expect(source).toBeFocused();
+
+    // The wait message is also announced politely outside any aria-busy subtree.
+    const announcer = page.locator('[data-uxor-pending-announcer]');
+    await expect(announcer).toHaveAttribute('role', 'status');
+    await expect(announcer).toHaveAttribute('aria-live', 'polite');
+    await expect(announcer).toHaveText('Preparing preview…');
+    expect(await announcer.evaluate((el) => el.closest('[aria-busy="true"]') === null)).toBe(true);
+
+    release?.();
+    await expect(preview(page).getByRole('heading', { level: 2, name: 'Spring release' })).toBeVisible();
+    await expect(preview(page)).toContainText('Extra draft line.');
+    await expect(pending).toBeHidden();
+    await expect(announcer).toHaveText('');
+
+    // Under reduced motion, the delayed status still reveals and announces politely once the delay passes.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await tab(page, 'Write').click();
+    await expect(source).toBeVisible();
+    holdNext = true;
+    await tab(page, 'Preview').click();
+    await expect(pending).toBeVisible();
+    await expect(announcer).toHaveText('Preparing preview…');
+    release?.();
+    await expect(pending).toBeHidden();
+    await expect(announcer).toHaveText('');
+});
+
+test('aborted and HTTP 500 Preview requests clear the pending label and preserve the draft', async ({ page, context, allowHttpError }) => {
+    // 1. HTTP 500 on the guarded page.
+    allowHttpError(/\/_components\//, 500);
+    await open(page, 'default');
+    const source = page.getByRole('textbox', { name: 'Release notes' });
+    const pending = page.locator('[data-uxor-pending-status]');
+    await source.fill('## Unsaved draft\n\nKeep this safe.');
+
+    let finish500!: () => void;
+    const gate500 = new Promise<void>((resolve) => {
+        finish500 = resolve;
+    });
+    await page.route('**/_components/**', async (route) => {
+        await gate500;
+        await route.fulfill({ status: 500, contentType: 'text/plain', body: 'Server error' });
+    });
+
+    await tab(page, 'Preview').click();
+    await expect(pending).toBeVisible();
+    await expect(page.locator('[data-uxor-pending-announcer]')).toHaveText('Preparing preview…');
+
+    finish500();
+    await expect(pending).toBeHidden();
+    await expect(page.locator('[data-uxor-pending-announcer]')).toHaveText('');
+    await expect(source).toBeVisible();
+    await expect(source).toHaveValue('## Unsaved draft\n\nKeep this safe.');
+
+    // 2. Aborted network connection on an isolated page with strict filtering for the one deliberate abort.
+    const abortPage = await context.newPage();
+    try {
+        const csp = await recordCspViolations(abortPage);
+        const unexpected: string[] = [];
+        abortPage.on('pageerror', (error) => {
+            if (!/Failed to fetch|NetworkError when attempting to fetch resource|Load failed/.test(error.message)) {
+                unexpected.push(`pageerror: ${error.message}`);
+            }
+        });
+        abortPage.on('requestfailed', (request) => {
+            if (!request.url().includes('/_components/')) {
+                unexpected.push(`requestfailed: ${request.method()} ${request.url()}`);
+            }
+        });
+
+        await open(abortPage, 'default');
+        const abortSource = abortPage.getByRole('textbox', { name: 'Release notes' });
+        const abortPending = abortPage.locator('[data-uxor-pending-status]');
+        await abortSource.fill('## Unsaved draft\n\nKeep this safe.');
+
+        let finishAbort!: () => void;
+        const gateAbort = new Promise<void>((resolve) => {
+            finishAbort = resolve;
+        });
+        await abortPage.route('**/_components/**', async (route) => {
+            await gateAbort;
+            await route.abort('failed');
+        });
+
+        await tab(abortPage, 'Preview').click();
+        await expect(abortPending).toBeVisible();
+        await expect(abortPage.locator('[data-uxor-pending-announcer]')).toHaveText('Preparing preview…');
+
+        finishAbort();
+        await expect(abortPending).toBeHidden();
+        await expect(abortPage.locator('[data-uxor-pending-announcer]')).toHaveText('');
+        await expect(abortSource).toBeVisible();
+        await expect(abortSource).toHaveValue('## Unsaved draft\n\nKeep this safe.');
+        expect(csp).toEqual([]);
+        expect(unexpected).toEqual([]);
+    } finally {
+        await abortPage.close();
+    }
 });
 
 test('the preview shows what was just typed, without raw HTML, images or unsafe links', async ({ page }) => {

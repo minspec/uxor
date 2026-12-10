@@ -1,90 +1,66 @@
-# Weekly update pull requests, one per ecosystem: GitHub Actions (pinned by commit),
-# root npm packages (Playwright tests), website Composer lock, test-host Composer lock,
-# PHPStan analyzer lock, and test-host Docker base images (pinned by digest), against `dev`.
+# Monthly consolidated update pull request across all repository ecosystems: GitHub Actions (pinned by commit),
+# root npm packages (Playwright tests), website/test-host/PHPStan Composer locks, and test-host Docker base images
+# (pinned by digest), targeting `dev`. Auto-rebase is disabled to avoid CI storms on unrelated merges, and a 7-day
+# cooldown filters zero-day churn; security updates still open immediately outside the monthly schedule and cooldown.
 version: 2
+multi-ecosystem-groups:
+    dependencies:
+        schedule:
+            interval: monthly
+            time: '08:47'
+            timezone: UTC
+        target-branch: dev
+        commit-message:
+            prefix: chore
+        open-pull-requests-limit: 1
+
 updates:
     - package-ecosystem: github-actions
       directory: /
-      target-branch: dev
-      schedule:
-          interval: weekly
-          day: monday
-          time: '08:47'
-          timezone: UTC
-      commit-message:
-          prefix: ci
-      groups:
-          actions:
-              patterns: ['*']
+      multi-ecosystem-group: dependencies
+      patterns: ['*']
+      rebase-strategy: disabled
+      cooldown:
+          default-days: 7
 
     - package-ecosystem: npm
       directory: /
-      target-branch: dev
-      schedule:
-          interval: weekly
-          day: monday
-          time: '08:47'
-          timezone: UTC
-      commit-message:
-          prefix: chore
+      multi-ecosystem-group: dependencies
+      patterns: ['*']
+      rebase-strategy: disabled
+      cooldown:
+          default-days: 7
       ignore:
           - dependency-name: '@playwright/test'
-      groups:
-          npm:
-              patterns: ['*']
 
     - package-ecosystem: composer
       directory: /website
-      target-branch: dev
-      schedule:
-          interval: weekly
-          day: monday
-          time: '08:47'
-          timezone: UTC
-      commit-message:
-          prefix: chore
-      groups:
-          website-composer:
-              patterns: ['*']
+      multi-ecosystem-group: dependencies
+      patterns: ['*']
+      rebase-strategy: disabled
+      cooldown:
+          default-days: 7
 
     - package-ecosystem: composer
       directory: /test-host
-      target-branch: dev
-      schedule:
-          interval: weekly
-          day: monday
-          time: '08:47'
-          timezone: UTC
-      commit-message:
-          prefix: chore
-      groups:
-          test-host-composer:
-              patterns: ['*']
+      multi-ecosystem-group: dependencies
+      patterns: ['*']
+      rebase-strategy: disabled
+      cooldown:
+          default-days: 7
 
     - package-ecosystem: composer
       directory: /tools/ci/phpstan
-      target-branch: dev
-      schedule:
-          interval: weekly
-          day: monday
-          time: '08:47'
-          timezone: UTC
-      commit-message:
-          prefix: ci
-      groups:
-          phpstan:
-              patterns: ['*']
+      multi-ecosystem-group: dependencies
+      patterns: ['*']
+      rebase-strategy: disabled
+      cooldown:
+          default-days: 7
 
     - package-ecosystem: docker
       directories: [/test-host]
-      target-branch: dev
-      schedule:
-          interval: weekly
-          day: monday
-          time: '08:47'
-          timezone: UTC
-      commit-message:
-          prefix: chore
-      groups:
-          docker:
-              patterns: ['*']
+      multi-ecosystem-group: dependencies
+      patterns: ['*']
+      rebase-strategy: disabled
+      cooldown:
+          default-days: 7

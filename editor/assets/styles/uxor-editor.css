@@ -78,6 +78,12 @@ img.ProseMirror-separator {
     }
 }
 
+@media (prefers-reduced-motion: reduce) {
+    .ProseMirror-gapcursor::after {
+        animation: none;
+    }
+}
+
 .ProseMirror-focused .ProseMirror-gapcursor {
     display: block;
 }

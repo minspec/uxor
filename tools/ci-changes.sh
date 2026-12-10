@@ -118,7 +118,7 @@ while IFS= read -r path; do
         tools/release-plan.sh | tools/tests/release-plan.sh) on workflows ;;
         # Tool tests runs each of these against the real kit or its own config, on every run, and nothing else does
         tools/check-companions.mjs | tools/check-github-mentions.mjs | tools/js-duplication.mjs) ;;
-        tools/recipe-imports.mjs | tools/security-policy.mjs | tools/security-sinks.json) ;;
+        tools/recipe-contracts.mjs | tools/recipe-imports.mjs | tools/security-policy.mjs | tools/security-sinks.json) ;;
         tools/plant-fault.py | tools/test-host-router.php | tools/planted-faults.json) ;;
         # The kit archive allowlist runs in Quick checks on every run and in Lint kit
         tools/check-kit-archive.mjs) on lint-kit ;;

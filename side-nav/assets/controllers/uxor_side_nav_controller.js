@@ -128,8 +128,17 @@ export default class extends Controller {
         }
     }
 
-    setOpen(branch, open, { save = true } = {}) {
+    setOpen(branch, open, { save = true, animate = save } = {}) {
+        const group = branch.querySelector(':scope > [role="group"]');
+        const wasOpen = 'true' === branch.getAttribute('aria-expanded');
+        if (open && animate && !wasOpen && group) {
+            group.setAttribute('data-side-nav-enter', '');
+        }
         branch.setAttribute('aria-expanded', String(open));
+        if (open && animate && !wasOpen && group) {
+            getComputedStyle(group).opacity;
+            group.removeAttribute('data-side-nav-enter');
+        }
         if (!open && branch.contains(document.activeElement) && branch !== document.activeElement) {
             branch.focus();
         }

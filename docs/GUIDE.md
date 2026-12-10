@@ -35,15 +35,33 @@ How the recipes behave with Turbo and Live Components, and what your own pages a
 
 - **Stimulus only.** A controller connects to new markup (Turbo visits, Turbo Frames, Live re-renders,
   Turbo Streams) and cleans up everything in `disconnect()`: a dropdown stays open through a Live re-render,
-  a `<dialog>` (modal, drawer) stays modal, tooltips and dropdowns keep working in re-sorted Live rows.
+  a `<dialog>` (`modal`, `drawer`, `command-palette`, `confirm-dialog`) stays modal, tooltips and dropdowns keep
+  working in re-sorted Live rows.
 - **`data-turbo-permanent` keeps the node, not its scroll.** The sidebar restores its scroll position and
   collapsed state itself; the app layout scrolls the document, which Turbo restores on Back/Forward.
 - **Live Components work inside a `data-turbo-permanent` element**: they keep their state and stay live.
-- **Toasts go through Turbo Streams.** The toast region (`<twig:ToastRegion>`, `id="toasts"`) is
-  `data-turbo-permanent`: on a Turbo visit, Turbo keeps the region already on screen and drops the new page's copy,
-  with any toast written inside it. Render each toast with `<twig:Toast:Stream>` instead, in the page or in a Turbo
-  Stream response. The `layouts` recipe does this for flash messages in `templates/layouts/base.html.twig`, so
-  every kit layout shows them.
+- **Toasts go through Turbo Streams — do not read `app.flashes` under `layouts/*`.** The toast region
+  (`<twig:ToastRegion>`, `id="toasts"`) is `data-turbo-permanent`: on a Turbo visit, Turbo keeps the region already on
+  screen and drops the new page's copy, with any toast written inside it. Render each toast with `<twig:Toast:Stream>`
+  instead, in the page or in a Turbo Stream response. The `layouts` recipe drains `app.flashes` into toasts in
+  `templates/layouts/base.html.twig` before the page body renders, so child templates extending `layouts/*` should not
+  read `app.flashes` (it is already empty) and applications must never place secrets or one-time tokens in flashes.
+- **Ephemeral one-time elements use `uxor-ephemeral`, not `data-turbo-temporary`.** Turbo 8 removes
+  `[data-turbo-temporary]` from the live page during a promoted frame visit (`data-turbo-action="advance"`) while
+  keeping the earlier snapshot intact, and browsers can restore `Cache-Control: no-store` documents from native
+  back/forward cache (bfcache) on full-document navigations. Mark one-time content with
+  `data-controller="uxor-ephemeral"` (installed with [`turbo`](../turbo/README.md)): it removes the node on full
+  Drive `turbo:before-cache`, leaves it visible during promoted frame visits, removes any cached copy on `connect()`,
+  and cleans up on `pagehide` and persisted `pageshow` (`event.persisted`) for native bfcache.
+- **Styled confirmation prompts with Turbo.** Mount one `<twig:ConfirmDialog id="app-confirm" :turbo="true" />` in your
+  base layout to replace `window.confirm()` for forms carrying `data-turbo-confirm` via `Turbo.config.forms.confirm`
+  ([`confirm-dialog`](../confirm-dialog/README.md)).
+- **Scoped pending status and single-record change cues.** `data-table`, `data-table-live`, and `markdown-editor` use
+  `uxor-pending.js` and `.uxor-pending-status` (delayed by `--uxor-loading-delay`, mirroring revealed status text into a
+  single polite `role="status"` live region on `document.body` outside `aria-busy="true"` subtrees). For emphasizing
+  one meaningful record update in a Live Component or Turbo Stream without flashing unchanged refreshes or cached
+  copies, attach `data-controller="uxor-change-cue"` (`turbo` recipe) with a stable `key` and non-empty `revision`
+  (plus `highlight="true"` on newly streamed nodes).
 - **Your form controllers answer 303 or 422.** Turbo Drive rejects a 200 after a form submit. On success,
   redirect with `$this->redirectToRoute('…', [], Response::HTTP_SEE_OTHER)` (the default is 302). On errors,
   render the form with `$this->render(…, ['form' => $form])`, which answers 422 when the submitted form is invalid.
@@ -72,10 +90,13 @@ How the recipes behave with Turbo and Live Components, and what your own pages a
   Back and Forward it shows the values the server rendered; a POST form keeps what was typed and picked. Autocomplete
   and date picker fields follow their form. The `uxor-form-reset` controller on the layouts' `<body>` does it: with a layout
   of your own, add `data-controller="uxor-form-reset"` to its `<body>` ([`layouts`](../layouts/README.md#back-and-forms)).
-- **Overlays come back closed.** A dropdown, modal or drawer left open by a link inside it shows closed after Back,
-  and opens again as before (a dialog as a modal).
-- **Stable ids in re-rendered markup.** Give a `<twig:Tooltip>` an explicit `id` inside a Live Component or a
-  Turbo Frame (`id="stock-{{ row.id }}"`): its generated id would change on every re-render.
+- **Overlays come back closed.** A dropdown, modal, drawer, command palette or confirm dialog left open by a link
+  inside it shows closed after Back, and opens again as before (a dialog as a modal).
+- **Stable ids in re-rendered markup.** Inside a Live Component or a Turbo Frame, give components and blocks that
+  generate random default IDs an explicit `id` (`Tooltip`, `Popover`, `DatePicker`, `Chart`, `Dropzone`,
+  `CommandPalette`, `ConfirmDialog`, `PasswordInput`, `DangerZone`, `NotificationCenter`, `UserMenu`, for example
+  `id="stock-{{ row.id }}"`) or `idPrefix` (`Accordion`, `FaqSection`, `ApiTokens`, `SettingsNotifications`,
+  `TeamMembers`, `VerifyEmail`): generated ids would otherwise change on every re-render.
 
 ## Security
 
@@ -84,17 +105,38 @@ template input: give them values your code chose (constants, `path()`, `url()`),
 unchecked. On top of escaping, the components check what shapes their markup:
 
 - **Tags.** An `as` prop renders only the tags its component lists: `Button` `button`, `a`; `Badge` `div`, `span`,
-  `a`; `Avatar:GroupCount` `div`, `a`, `button`; `Card:Title` `span`, `div`, `p`, `h1`–`h6`; `Dropdown:Item` `a`,
-  `button`; `FormField` `div`, `fieldset`. Any other value renders the default tag, without an error:
+  `a`; `Avatar:GroupCount` `div`, `a`, `button`; `Card:Title` `span`, `div`, `p`, `h1`–`h6`; `Dropdown:Item` and
+  `CommandPalette:Item` `a`, `button`; `FormField` `div`, `fieldset`. Any other value renders the default tag, without an error:
   `<twig:Button as="label">` is a `button`.
-- **Link props.** The links of this kit's own recipes (`Button`, `Badge`, `Breadcrumb:Item`, `Dropdown:Item`,
-  `Pagination:Link`, `Sidebar:Item`, `SideNav:Item`, `SectionNav:Item` and `NavMenu:Link` `href`, `LoginForm`
-  `forgotPasswordHref` and `signupHref`, `ForgotPasswordForm` and `SignupForm` `loginHref`, and `NotFound` `homeHref`)
+- **Link props.** The links of this kit's own recipes (`Button`, `Badge`, `Breadcrumb:Item`, `CommandPalette:Item`,
+  `Dropdown:Item`, `Pagination:Link`, `Sidebar:Item`, `SideNav:Item`, `SectionNav:Item`, `Stepper:Step` and
+  `NavMenu:Link` `href`, `ResourceIndex` `createHref` and `emptyActionHref`, `ResourceDetail` `editHref`,
+  `FormPage` `cancelHref`, `NotificationCenter` `viewAllHref` and `items[].href`, `UserMenu` `items[].href`,
+  `FaqSection` `contactHref`, `OnboardingChecklist` `steps[].href`, `PricingTable` `plans[].ctaHref`,
+  `BillingOverview` `manageHref`, `upgradeHref` and `invoices[].downloadHref`, `LoginForm` `forgotPasswordHref` and
+  `signupHref`, `ForgotPasswordForm`, `ResetPasswordForm` and `SignupForm` `loginHref`, `ResetPasswordForm`
+  `requestAgainHref`, `VerifyEmail` `changeEmailHref`, and `NotFound` `homeHref`)
   keep a relative, `http(s)`, `mailto` or `tel` URL, read as browsers read it (in any case, after leading spaces and
   control characters, with tabs and newlines inside); `OAuthProviderButton` `href` and `SocialLogin` `alternativeHref`
   keep only a relative or `http(s)` URL. Any other scheme, `javascript:` and `data:` but also `sms:` or
   an app's `slack://`, silently renders `#`, and a sidebar, side nav or section nav item linking to `#` is never marked as the current page.
   The value is printed as text, even a `Markup` one (`|raw`).
+- **Same-origin POST actions and sign-out.** CSRF-bearing blocks (`DangerZone`, `UserMenu`, `NotificationCenter`,
+  `VerifyEmail`, `SettingsNotifications`, `TeamMembers`, `ApiTokens`, `ConnectedAccounts`, `OnboardingChecklist`)
+  validate every POST form `action` with `|uxor_safe_url('same_origin', null)`, accepting relative same-origin paths
+  only (such as Symfony's `path('...')`) and rejecting schemes, scheme-relative `//…` URLs, and backslash paths. When
+  the action is absent or rejected, the block omits both the `<form>` and its hidden CSRF token. Always wire sign-out
+  through a CSRF-protected POST form to `path('app_logout')` rather than `logout_path()` or `logout_url()`, which leak
+  the logout CSRF token in the URL query string.
+- **One-time secrets, `CopyButton` and `PasswordInput`.** `CopyButton`'s `value` prop is rendered in a `data-*`
+  attribute and retained in DOM and Turbo snapshots, so use it only for non-secret text (**public URLs only**, CLI
+  commands, public IDs). Treat credentials, API tokens, and capability-bearing URLs (invite, password-reset, and
+  signed download URLs) as secrets: render them inside a non-live `data-controller="uxor-ephemeral"` container (never
+  inside `role="status"`, `role="alert"`, or `aria-live`) on a response with
+  `<meta name="turbo-cache-control" content="no-cache">` and `Cache-Control: no-store`, and point `CopyButton` at them
+  with a unique `target="#..."` selector (which fails closed unless exactly one element matches). Both `uxor-ephemeral`
+  and `PasswordInput` clear or re-mask revealed values across Turbo snapshots (`turbo:before-cache`, cached-copy
+  `connect()`) and native browser bfcache (`pagehide`, persisted `pageshow`).
 - **Image props.** `Avatar:Image` keeps a relative or `http(s)` `src`; another scheme renders no `src`, so the
   fallback stays shown.
 - **Attributes.** Attributes given to a component, and `FormField`'s `labelAttr` and `helpAttr`, render with escaped

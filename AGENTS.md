@@ -30,9 +30,10 @@ you are working on. UXor's contribution and publication policies do not govern a
   AssetMapper, CSS uses TailwindBundle's standalone CLI, and interactive behavior lives in Stimulus controllers.
   Repository checks and Playwright run separately.
 - Keep top-level `README.md` security claims accurate against `layouts/README.md` and `FOR-AGENTS.md`, and
-  regenerate `llms.txt`, `FOR-AGENTS.md` recipe tables, `website/resources/recipe-categories.json`, and recipe
-  README notes (`node tools/llms-txt.mjs`) when changing recipe catalogs or metadata. Current recipe READMEs describe
-  shipped behavior.
+  regenerate `llms.txt`, `FOR-AGENTS.md` recipe tables, `website/resources/recipe-categories.json`, recipe README
+  notes, companion sections in `INSTALL.md` and `SECURITY.md`, and release links in `README.md` and `INSTALL.md`
+  (`node tools/llms-txt.mjs`) when changing recipe catalogs, companion metadata, or release headings. Current recipe
+  READMEs describe shipped behavior.
 - Distinguish hard boundaries from revisable engineering choices. Security trust boundaries, keeping Node.js out of the
   shipped kit runtime, legal/publication rules, human merge authority, and the project ontology are hard boundaries.
   Treat `tools/ontology.json` as a low-entropy, maintainer-ratified carrier: never amend it, coin new canonical terms,
@@ -80,5 +81,5 @@ you are working on. UXor's contribution and publication policies do not govern a
 - Never name a GitHub account or team in text written to GitHub unless the maintainer explicitly requests that
   reference and the repository's mention allowlist permits it. The required `Mentions` check covers pull request
   titles, descriptions and commit messages; check other outgoing text too with
-  `node tools/check-github-mentions.mjs --allow-file .github/mention-allowlist`.
+  `node tools/check-github-mentions.mjs --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits`.
   This syntax check does not establish compliance with the public work attribution rule.

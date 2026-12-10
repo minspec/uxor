@@ -14,7 +14,7 @@
     data-state="{{ _popover_open ? 'open' : 'closed' }}"
     {% if not _popover_open %}hidden{% endif %}
     {{ attributes.defaults({
-        class: 'z-10 w-72 rounded-base border border-default-medium bg-neutral-primary-medium p-4 text-sm text-body shadow-lg outline-none'|tailwind_classes,
+        class: 'z-10 w-72 rounded-base border border-default-medium bg-neutral-primary-medium p-4 text-sm text-body shadow-lg outline-none uxor-transition-popover'|tailwind_classes,
     }) }}
 >
     {##- What the popover shows: text, links, a small form. -#}

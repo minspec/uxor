@@ -29,11 +29,17 @@ export default class extends Controller {
             this.element.remove();
             return;
         }
+        const alreadyShown = this.element.hasAttribute('data-toast-shown');
         this.element.setAttribute('data-toast-shown', '');
         if (this.closing) {
             // moved in the DOM while fading out: finish the removal
             this.element.remove();
             return;
+        }
+        if (!alreadyShown) {
+            this.element.setAttribute('data-toast-enter', '');
+            getComputedStyle(this.element).opacity;
+            this.element.removeAttribute('data-toast-enter');
         }
         // a reconnect (Turbo keeping the permanent region) continues with the time left
         this.remaining ??= this.timeoutValue;
@@ -43,6 +49,7 @@ export default class extends Controller {
     disconnect() {
         this.stop();
         clearTimeout(this.removeTimer);
+        this.element.removeAttribute('data-toast-enter');
     }
 
     pause({ type }) {
@@ -73,8 +80,13 @@ export default class extends Controller {
             this.element.remove();
             return;
         }
-        this.element.classList.add('opacity-0');
-        const duration = (Number.parseFloat(getComputedStyle(this.element).transitionDuration) || 0.15) * 1000;
+        this.element.setAttribute('data-toast-closing', '');
+        const parsed = Number.parseFloat(getComputedStyle(this.element).transitionDuration);
+        const duration = (Number.isFinite(parsed) ? parsed : 0.15) * 1000;
+        if (duration <= 0) {
+            this.element.remove();
+            return;
+        }
         this.removeTimer = setTimeout(() => this.element.remove(), duration);
     }
 
