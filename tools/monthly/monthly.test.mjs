@@ -240,7 +240,7 @@ test('report merges controllers and assets/lib, excludes failed attempts, and fa
         { test: 't1', status: 'passed', scripts: [{ ...script(1, 0), sha256 }, libScript] },
         // failed attempt that ran b(): must be excluded from coverage
         { test: 't1-failed', status: 'failed', scripts: [{ ...script(1, 1), sha256 }] },
-        { test: 't2', scripts: [{ ...script(0, 0), sha256 }, { url: 'https://localhost/assets/controllers/own_controller-abcdefg.js', sha256, functions: [] }] },
+        { test: 't2', status: 'passed', scripts: [{ ...script(0, 0), sha256 }, { url: 'https://localhost/assets/controllers/own_controller-abcdefg.js', sha256, functions: [] }] },
     ];
     const result = report(root, recordings);
     assert.deepEqual(Object.keys(result.controllers), [
@@ -292,6 +292,22 @@ test('js-coverage fails on missing recordings, missing/empty shards, and SHA-256
     writeFileSync(join(sharded, 'raw/js-coverage-raw-2/t2-0.json'), JSON.stringify({ test: 't2', status: 'passed', scripts: [] }));
     writeFileSync(join(sharded, 'raw/js-coverage-raw-3/t3-0.json'), JSON.stringify({ test: 't3', status: 'passed', scripts: [] }));
     assert.equal(checkShards([join(sharded, 'raw')], 3).length, 3);
+
+    // Malformed recordings ({}, missing status, missing scripts) fail closed in checkShards and CLI without writing output
+    for (const [label, payload, expected] of [
+        ['empty object', {}, /missing status/],
+        ['missing status', { test: 't', scripts: [] }, /missing status/],
+        ['missing scripts', { test: 't', status: 'passed' }, /missing scripts/],
+    ]) {
+        const bad = scratch();
+        mkdirSync(join(bad, 'raw/js-coverage-raw-1'), { recursive: true });
+        writeFileSync(join(bad, 'raw/js-coverage-raw-1/t-0.json'), JSON.stringify(payload));
+        assert.throws(() => checkShards([join(bad, 'raw')], 1), expected, label);
+        const badCli = run('js-coverage.mjs', ['--shards', '1', '--out', join(bad, 'out'), join(bad, 'raw')]);
+        assert.equal(badCli.status, 2, label);
+        assert.match(badCli.stderr, expected, label);
+        assert.equal(existsSync(join(bad, 'out/js-coverage.json')), false, label);
+    }
 
     // SHA-256 mismatch on a real kit controller exits 3 and writes no js-coverage.json
     const staleDir = scratch();
@@ -569,30 +585,84 @@ test('screenshots: classifies differs only when every error is a comparison diff
     assert.equal(cli.status, 1);
     assert.match(cli.stderr, /unexecuted test/);
     assert.equal(existsSync(join(crashDir, 'screenshots-firefox-1.json')), false);
+    // Top-level Playwright report.errors fails closed without writing a shard file
+    assert.throws(
+        () => screenshotResults(pwReport([['examples-firefox', 'alert/tests/alert.spec.ts', 8, 'ok', [{ status: 'passed', errors: [] }]]], [{ message: 'Global setup crashed' }]), 'firefox', '1/3'),
+        /1 top-level error: Global setup crashed/,
+    );
+    const topErrDir = scratch();
+    writeFileSync(
+        join(topErrDir, 'results.json'),
+        JSON.stringify(pwReport([['examples-firefox', 'alert/tests/alert.spec.ts', 8, 'ok', [{ status: 'passed', errors: [] }]]], [{ message: 'Browser server disconnected' }])),
+    );
+    const topErrCli = run('screenshots.mjs', ['--browser', 'firefox', '--shard', '1/3', '--out', topErrDir, join(topErrDir, 'results.json')]);
+    assert.equal(topErrCli.status, 1);
+    assert.match(topErrCli.stderr, /top-level error: Browser server disconnected/);
+    assert.equal(existsSync(join(topErrDir, 'screenshots-firefox-1.json')), false);
+
+    // Pixel diff alone stays report-only (exit 0); a non-comparison error (CSP/pageGuard) writes diagnostics and exits 2
+    const diffOnlyDir = scratch();
+    writeFileSync(join(diffOnlyDir, 'results.json'), JSON.stringify(pwReport([['examples-firefox', 'badge/tests/badge.spec.ts', 5, 'pill', [differs]]])));
+    const diffOnlyCli = run('screenshots.mjs', ['--browser', 'firefox', '--shard', '1/3', '--out', diffOnlyDir, join(diffOnlyDir, 'results.json')]);
+    assert.equal(diffOnlyCli.status, 0, diffOnlyCli.stderr);
+    assert.equal(existsSync(join(diffOnlyDir, 'screenshots-firefox-1.json')), true);
+
+    const cspDir = scratch();
+    writeFileSync(join(cspDir, 'results.json'), JSON.stringify(pwReport([['examples-webkit', 'modal/tests/modal.spec.ts', 10, 'open', [maskedCsp]]])));
+    const cspCli = run('screenshots.mjs', ['--browser', 'webkit', '--shard', '1/3', '--out', cspDir, join(cspDir, 'results.json')]);
+    assert.equal(cspCli.status, 2);
+    assert.match(cspCli.stderr, /1 non-comparison failure.*examples modal\/tests\/modal\.spec\.ts/);
+    assert.equal(existsSync(join(cspDir, 'screenshots-webkit-1.json')), true, 'diagnostic shard file is still written on non-comparison failure');
 });
 
-test('screenshots: the shards merge per engine, only when every shard of every engine is there', () => {
-    const shard = (browser, n, tests) => ({ browser, shard: `${n}/2`, tests });
+test('screenshots: the shards merge per engine strictly against expectedShards and reject corruption', () => {
+    const shard = (browser, n, tests, total = 2) => ({ browser, shard: `${n}/${total}`, tests });
     const a = shard('webkit', 1, { 'examples a › x': { status: 'matches', ratio: null } });
     const b = shard('webkit', 2, { 'examples b › y': { status: 'differs', ratio: 0.2 } });
     const c = shard('firefox', 1, { 'examples a › x': { status: 'differs', ratio: 0.05 } });
     const d = shard('firefox', 2, {});
-    assert.deepEqual(mergeScreenshots([a, b, c, d], ['firefox', 'webkit']), {
+    assert.deepEqual(mergeScreenshots([a, b, c, d], ['firefox', 'webkit'], 2), {
         firefox: { 'examples a › x': { status: 'differs', ratio: 0.05 } },
         webkit: { 'examples a › x': { status: 'matches', ratio: null }, 'examples b › y': { status: 'differs', ratio: 0.2 } },
     });
-    // a shard that made no report: no partial totals, the merge refuses and names what is missing
-    assert.throws(() => mergeScreenshots([a, b, c], ['firefox', 'webkit']), /firefox: shard 2\/2 missing/);
-    assert.throws(() => mergeScreenshots([a, b], ['firefox', 'webkit']), /firefox: no shard/);
+    // Missing shard or missing engine
+    assert.throws(() => mergeScreenshots([a, b, c], ['firefox', 'webkit'], 2), /firefox: shard 2\/2 missing/);
+    assert.throws(() => mergeScreenshots([a, b], ['firefox', 'webkit'], 2), /firefox: no shard/);
+    // Self-attested lone 1/1 cannot satisfy expectedShards=3
+    assert.throws(() => mergeScreenshots([shard('webkit', 1, { 'examples a › x': { status: 'matches', ratio: null } }, 1)], ['webkit'], 3), /declares total 1, expected 3/);
+    // Mixed totals rejected
+    assert.throws(() => mergeScreenshots([a, shard('webkit', 2, { 'examples b › y': { status: 'matches', ratio: null } }, 3)], ['webkit'], 2), /declares total 3, expected 2/);
+    // Malformed shard declaration (e.g. undefined or missing /total) rejected instead of NaN loop skip
+    assert.throws(() => mergeScreenshots([{ browser: 'webkit', shard: undefined, tests: {} }], ['webkit'], 2), /malformed shard declaration/);
+    // Duplicate shard rejected
+    assert.throws(() => mergeScreenshots([a, a, b], ['webkit'], 2), /webkit: duplicate shard 1\/2/);
+    // Duplicate test keys across shards rejected instead of silently overwriting
+    assert.throws(
+        () => mergeScreenshots([a, shard('webkit', 2, { 'examples a › x': { status: 'differs', ratio: 0.1 } })], ['webkit'], 2),
+        /webkit: duplicate test key "examples a › x"/,
+    );
 });
 
-test('screenshots.mjs --merge fails without writing a report when a shard is missing', () => {
+test('screenshots.mjs --merge requires --shards, fails on missing/corrupt shards, and exits 2 on non-comparison errors', () => {
     const dir = scratch();
     writeFileSync(join(dir, 'a.json'), JSON.stringify({ browser: 'webkit', shard: '1/2', tests: {} }));
-    const result = run('screenshots.mjs', ['--merge', '--browsers', 'webkit', '--out', dir, join(dir, 'a.json')]);
+    // Missing --shards is a usage error (64)
+    assert.equal(run('screenshots.mjs', ['--merge', '--browsers', 'webkit', '--out', dir, join(dir, 'a.json')]).status, 64);
+
+    const result = run('screenshots.mjs', ['--merge', '--browsers', 'webkit', '--shards', '2', '--out', dir, join(dir, 'a.json')]);
     assert.equal(result.status, 1);
     assert.match(result.stderr, /webkit: shard 2\/2 missing/);
     assert.throws(() => readFileSync(join(dir, 'screenshots.json')));
+
+    // Merged shards containing an error write diagnostics and exit 2
+    const errDir = scratch();
+    writeFileSync(join(errDir, 'w1.json'), JSON.stringify({ browser: 'webkit', shard: '1/2', tests: { 'examples a › x': { status: 'matches', ratio: null } } }));
+    writeFileSync(join(errDir, 'w2.json'), JSON.stringify({ browser: 'webkit', shard: '2/2', tests: { 'examples b › y': { status: 'error', ratio: null } } }));
+    const errMerge = run('screenshots.mjs', ['--merge', '--browsers', 'webkit', '--shards', '2', '--out', join(errDir, 'out'), join(errDir, 'w1.json'), join(errDir, 'w2.json')]);
+    assert.equal(errMerge.status, 2);
+    assert.match(errMerge.stderr, /1 non-comparison failure across merged shards: webkit examples b › y/);
+    assert.equal(existsSync(join(errDir, 'out/screenshots.json')), true);
+    assert.equal(existsSync(join(errDir, 'out/screenshots.md')), true);
 });
 
 test('trends: timings, screenshots, error rows, and differs/error/match transitions next to last month\'s', () => {
@@ -664,6 +734,11 @@ test('monthly.yml removes silent-pass traps and queries previous baselines by br
     const reportJob = monthly.slice(monthly.indexOf('\n    report:\n'));
     assert.doesNotMatch(reportJob, /continue-on-error:\s*true/, 'report never swallows download-artifact errors');
     assert.doesNotMatch(reportJob, /no screenshot report[\s\S]{0,120}exit 0/, '0 screenshot files must fail, never exit 0');
+    assert.match(reportJob, /screenshots\.mjs --merge --browsers firefox,webkit --shards 3/, 'screenshots merge passes explicit trusted shard count');
+    assert.ok(
+        reportJob.indexOf('id: previous') > 0 && reportJob.indexOf('id: previous') < reportJob.indexOf('uses: actions/checkout@'),
+        'report fetches previous baseline with GH_TOKEN before actions/checkout or running candidate code',
+    );
     assert.match(reportJob, /if:\s*\$\{\{\s*success\(\) && needs\.php\.result == 'success' && needs\.browsers\.result == 'success'\s*\}\}[\s\S]{0,140}name:\s*monthly-trends/, 'monthly-trends uploads only on full success');
 
     // Execute the actual "The previous run's numbers" shell block with a stub gh CLI

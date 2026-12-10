@@ -173,10 +173,43 @@ function jsonFilesIn(dir) {
     return files;
 }
 
+const isPlainObject = (value) => null !== value && 'object' === typeof value && !Array.isArray(value);
+
+/** Validates a single JS coverage recording's schema (explicit status and scripts array); throws naming its source. */
+export function validateRecording(recording, label = 'recording') {
+    if (!isPlainObject(recording)) {
+        throw new Error(`invalid JS coverage recording (${label}): expected JSON object`);
+    }
+    if ('string' !== typeof recording.status || '' === recording.status.trim()) {
+        throw new Error(`invalid JS coverage recording (${label}): missing status`);
+    }
+    if (!Array.isArray(recording.scripts)) {
+        throw new Error(`invalid JS coverage recording (${label}): missing scripts array`);
+    }
+    for (const [index, script] of recording.scripts.entries()) {
+        if (!isPlainObject(script) || 'string' !== typeof script.url || 'string' !== typeof script.sha256 || !Array.isArray(script.functions)) {
+            throw new Error(`invalid JS coverage recording (${label}): malformed scripts[${index}]`);
+        }
+    }
+
+    return recording;
+}
+
+function parseRecordingFile(file) {
+    let parsed;
+    try {
+        parsed = JSON.parse(readFileSync(file, 'utf8'));
+    } catch (error) {
+        throw new Error(`unreadable JS coverage recording (${file}): ${error.message}`);
+    }
+
+    return validateRecording(parsed, file);
+}
+
 /**
  * Verifies that every expected shard `1..expectedShards` is present in `dirs` (either passed directly as shard
- * directories or as immediate subdirectories under a parent directory) and contains at least one recording file.
- * Throws naming every missing, empty, duplicate or out-of-range shard.
+ * directories or as immediate subdirectories under a parent directory) and contains at least one valid recording file.
+ * Throws naming every missing, empty, duplicate, malformed or out-of-range shard.
  */
 export function checkShards(dirs, expectedShards) {
     const shards = new Map(); // shard number => dir path
@@ -215,8 +248,19 @@ export function checkShards(dirs, expectedShards) {
         const dir = shards.get(n);
         if (!dir) {
             problems.push(`shard ${n}/${expectedShards} missing`);
-        } else if (0 === jsonFilesIn(dir).length) {
+            continue;
+        }
+        const files = jsonFilesIn(dir);
+        if (0 === files.length) {
             problems.push(`shard ${n}/${expectedShards} recorded no tests (${dir})`);
+            continue;
+        }
+        for (const file of files) {
+            try {
+                parseRecordingFile(file);
+            } catch (error) {
+                problems.push(`shard ${n}/${expectedShards}: ${error.message}`);
+            }
         }
     }
 
@@ -227,12 +271,12 @@ export function checkShards(dirs, expectedShards) {
     return [...shards.entries()].sort(([a], [b]) => a - b).map(([, dir]) => dir);
 }
 
-/** Reads every recorded file below the raw dirs: [{ test, project, status, scripts }] */
+/** Reads and validates every recorded file below the raw dirs: [{ test, project, status, scripts }] */
 export function readRecordings(dirs) {
     const recordings = [];
     for (const dir of dirs) {
         for (const file of jsonFilesIn(dir)) {
-            recordings.push(JSON.parse(readFileSync(file, 'utf8')));
+            recordings.push(parseRecordingFile(file));
         }
     }
 
@@ -243,11 +287,12 @@ export function readRecordings(dirs) {
 export function report(root, recordings) {
     const modules = recipeControllers(root);
     const byKey = new Map(modules.map((mod) => [mod.key, mod]));
-    const passed = recordings.filter((recording) => undefined === recording.status || 'passed' === recording.status);
-    const excluded = recordings.length - passed.length;
+    const validated = recordings.map((recording, index) => validateRecording(recording, `recordings[${index}]`));
+    const passed = validated.filter((recording) => 'passed' === recording.status);
+    const excluded = validated.length - passed.length;
     const scripts = new Map(); // module file => recordings of it
     for (const recording of passed) {
-        for (const script of recording.scripts ?? []) {
+        for (const script of recording.scripts) {
             const mod = byKey.get(scriptAssetPath(script.url, byKey));
             if (mod) {
                 scripts.set(mod.file, [...(scripts.get(mod.file) ?? []), script]);
@@ -420,7 +465,12 @@ function main(argv) {
         }
     }
     const root = fileURLToPath(new URL('../..', import.meta.url));
-    const recordings = readRecordings(readDirs);
+    let recordings;
+    try {
+        recordings = readRecordings(readDirs);
+    } catch (error) {
+        return fail(2, error.message);
+    }
     let result;
     try {
         result = report(root, recordings);
