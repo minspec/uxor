@@ -148,7 +148,7 @@ jobs:
                 working-directory: release-checks-target
         env:
             RELEASE_LANE: ${{ matrix.lane }}
-            RELEASE_RUNNER: ../tools/ci/release-checks.mjs
+            RELEASE_RUNNER: ../tools/ci/release_checks.py
             RELEASE_TOOLS: ../tools/ci
             XDEBUG_MODE: 'off' # the test host starts with it off by default (compose.override.yaml); set here so CI does not depend on that default, and the tests do not use it
         steps:
@@ -258,7 +258,7 @@ jobs:
               env:
                   TEST_HOST_URL: https://localhost
                   RELEASE_CHECKS: '1' # adds the release, release-dark and release-harsh projects
-              run: node "$RELEASE_RUNNER" run
+              run: python3 "$RELEASE_RUNNER" run
 
             # Verify the pre-run selection and a passed attempt for every selected case, including the required files
             # in each release project. An incomplete run fails here even if Playwright exited successfully.
@@ -267,7 +267,7 @@ jobs:
               if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
               env:
                   RELEASE_SELECTION_SHA256: ${{ steps.tests.outputs.selection-sha256 }}
-              run: node "$RELEASE_RUNNER" evidence
+              run: python3 "$RELEASE_RUNNER" evidence
 
             # The PHP properties (test-host/tests/Property) with a random seed and more runs than CI's fixed one; the seed is
             # printed, and SEED=<seed> PROPERTY_RUNS=2000 bin/phpunit --group property replays it
@@ -281,7 +281,7 @@ jobs:
                   echo "PHPUnit properties: \`SEED=$seed PROPERTY_RUNS=2000 bin/phpunit --group property\`" >> "$GITHUB_STEP_SUMMARY"
                   docker compose exec -T -e SEED="$seed" -e PROPERTY_RUNS=2000 -e CREATE_SNAPSHOTS=false php bin/phpunit --group property --fail-on-empty-test-suite
 
-            # what the tests did, as in CI (tools/ci/playwright-summary.mjs): counts, failed and flaky tests, durations
+            # what the tests did, as in CI (tools/ci/playwright_summary.py): counts, failed and flaky tests, durations
             - name: Read the results
               id: results
               if: ${{ !cancelled() }}
@@ -299,7 +299,7 @@ jobs:
                       Sync recipes into the test host=${{ steps.sync.outcome }}
                       Install Playwright=${{ steps.install.outcome }}
                       Prepare the tests=${{ steps.prepare.outcome }}
-              run: node "$RELEASE_TOOLS/playwright-summary.mjs" playwright-results/results.json
+              run: python3 "$RELEASE_TOOLS/playwright_summary.py" playwright-results/results.json
 
             - name: Classify a release failure
               id: failure
@@ -308,7 +308,7 @@ jobs:
               env:
                   RELEASE_STEPS: ${{ toJSON(steps) }}
                   REPORT_STATUS: ${{ steps.results.outputs.status }}
-              run: node "$RELEASE_TOOLS/release-failure.mjs"
+              run: python3 "$RELEASE_TOOLS/release_failure.py"
 
             # Report only: each timed step's metrics against tests/perf/baseline.json, in the job summary; with
             # `record`, the run's timings as a new baseline, only from a run where every test passed.
@@ -433,7 +433,7 @@ jobs:
               id: pull
               run: |
                   image=$(node tools/playwright-image.mjs)
-                  node "$RELEASE_TOOLS/background.mjs" start playwright-image -- docker pull "$image"
+                  python3 "$RELEASE_TOOLS/background.py" start playwright-image -- docker pull "$image"
 
             - name: Name the build cache
               id: cache
@@ -476,7 +476,7 @@ jobs:
               run: |
                   npm ci
                   status=0
-                  node "$RELEASE_TOOLS/background.mjs" wait playwright-image --timeout 300 || status=$?
+                  python3 "$RELEASE_TOOLS/background.py" wait playwright-image --timeout 300 || status=$?
                   if [ "$status" -eq 2 ]; then
                       docker pull "$(node tools/playwright-image.mjs)"
                   elif [ "$status" -ne 0 ]; then
@@ -499,14 +499,14 @@ jobs:
                   read -r -a projects <<< "$BROWSER_PROJECTS"
                   PLAYWRIGHT_JSON_OUTPUT_FILE="$PLAN_DIR/all.json" npx playwright test --list --reporter=json "${projects[@]}" \
                       > "$PLAN_DIR/all.log" 2>&1 || { cat "$PLAN_DIR/all.log"; exit 1; }
-                  node "$RELEASE_TOOLS/shard-plan.mjs" plan --list "$PLAN_DIR/all.json" --timings tests/shard-timings.json \
+                  python3 "$RELEASE_TOOLS/shard_plan.py" plan --list "$PLAN_DIR/all.json" --timings tests/shard-timings.json \
                       --shard "$BROWSER_SHARD" --shards "$BROWSER_SHARD_COUNT" --out "$PLAN_DIR"
                   mkdir -p playwright-results
                   cp "$PLAN_DIR/plan.json" playwright-results/shard-plan.json
                   if [ -f "$PLAN_DIR/shard-$BROWSER_SHARD.txt" ]; then
                       PLAYWRIGHT_JSON_OUTPUT_FILE="$PLAN_DIR/mine.json" npx playwright test --list --reporter=json "${projects[@]}" \
                           --test-list "$PLAN_DIR/shard-$BROWSER_SHARD.txt" > "$PLAN_DIR/mine.log" 2>&1 || { cat "$PLAN_DIR/mine.log"; exit 1; }
-                      node "$RELEASE_TOOLS/shard-plan.mjs" verify --plan "$PLAN_DIR/plan.json" --shard "$BROWSER_SHARD" --list "$PLAN_DIR/mine.json"
+                      python3 "$RELEASE_TOOLS/shard_plan.py" verify --plan "$PLAN_DIR/plan.json" --shard "$BROWSER_SHARD" --list "$PLAN_DIR/mine.json"
                   fi
 
             - name: Start the browser server
@@ -565,7 +565,7 @@ jobs:
                       Prepare the tests=${{ steps.prepare.outcome }}
                       Plan the shard's tests=${{ steps.plan.outcome }}
                       Start the browser server=${{ steps.browser-server.outcome }}
-              run: node "$RELEASE_TOOLS/playwright-summary.mjs" playwright-results/results.json
+              run: python3 "$RELEASE_TOOLS/playwright_summary.py" playwright-results/results.json
 
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               if: ${{ !cancelled() }}

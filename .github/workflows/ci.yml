@@ -219,7 +219,7 @@ jobs:
                   ENGINES: ${{ inputs.engines && 'true' || 'false' }}
                   PLAN_EVENT: ${{ github.event_name == 'pull_request' && 'pull_request' || github.event_name == 'workflow_dispatch' && (inputs.engines_only && 'engines' || inputs.daily && github.ref == 'refs/heads/dev' && 'daily' || 'dispatch') || 'push' }}
               run: |
-                  node tools/ci/plan-lanes.mjs plan \
+                  python3 tools/ci/plan_lanes.py plan \
                       --ref "$REF" --base-ref "$BASE_REF" --event "$PLAN_EVENT" \
                       --engines-on "$ENGINES_ON" --engines "$ENGINES" --chromium-shards "$CHROMIUM_SHARDS" \
                       --selection "$RUNNER_TEMP/jobs" --github-output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY"
@@ -791,7 +791,7 @@ jobs:
 
             - name: Start pulling the website Playwright image
               id: pull-website-browser
-              run: node tools/ci/background.mjs start website-browser -- bash tools/ci/with-playwright-browser.sh website --pull
+              run: python3 tools/ci/background.py start website-browser -- bash tools/ci/with-playwright-browser.sh website --pull
 
             - name: Check website PHP syntax
               run: git ls-files -z 'website/*.php' website/bin/build | xargs -0 -r -n1 php -l -f
@@ -813,7 +813,7 @@ jobs:
               id: wait-website-browser
               run: |
                   status=0
-                  node tools/ci/background.mjs wait website-browser --timeout 300 || status=$?
+                  python3 tools/ci/background.py wait website-browser --timeout 300 || status=$?
                   if [ "$status" -eq 2 ]; then
                       bash tools/ci/with-playwright-browser.sh website --pull
                   elif [ "$status" -ne 0 ]; then
@@ -1045,14 +1045,14 @@ jobs:
 
             # The pinned Playwright image (2.4 GB, tools/playwright-image.mjs) is pulled in the background while the test host
             # builds and starts, and waited for in Install Playwright, which fails with the pull's error if it failed
-            # (tools/ci/background.mjs). Fails here when the image's tag is not the locked @playwright/test. Started
+            # (tools/ci/background.py). Fails here when the image's tag is not the locked @playwright/test. Started
             # only once buildx is set up: unpacking the image's layers kept dockerd busy, and the buildx builder's
             # container then took 16 s to create instead of 2.
             - name: Start pulling the Playwright image
               id: pull
               run: |
                   image=$(node tools/playwright-image.mjs)
-                  node tools/ci/background.mjs start playwright-image -- docker pull "$image"
+                  python3 tools/ci/background.py start playwright-image -- docker pull "$image"
 
             # The test host image's build cache is an image in this repository's GitHub packages (ghcr.io/<owner>/<repo>-cache,
             # tags dev and main), not the GitHub Actions cache: a push run reads Actions caches only from its own branch
@@ -1088,13 +1088,13 @@ jobs:
                       *.cache-from=type=registry,ref=${{ steps.cache.outputs.image }}:main
 
             # The job does not need importmap, so it starts while that job downloads the packages (about 15 s) and
-            # waits for it here, by name, through the run's jobs (tools/ci/wait-for-job.mjs): it goes on only when the
+            # waits for it here, by name, through the run's jobs (tools/ci/wait_for_job.py): it goes on only when the
             # job succeeded, and fails naming it when it failed, was cancelled or skipped, or has not ended in 10 min
             - name: Wait for the importmap packages
               id: importmap
               env:
                   GH_TOKEN: ${{ github.token }}
-              run: node tools/ci/wait-for-job.mjs --name 'Importmap packages' --timeout 600
+              run: python3 tools/ci/wait_for_job.py --name 'Importmap packages' --timeout 600
 
             # the run's importmap packages (job importmap), and what they hold, to check below that the test host's first
             # install downloaded none
@@ -1157,7 +1157,7 @@ jobs:
                   npm ci
                   # the pull started at the top of the job; pulled here when it was not started (exit status 2)
                   status=0
-                  node tools/ci/background.mjs wait playwright-image --timeout 300 || status=$?
+                  python3 tools/ci/background.py wait playwright-image --timeout 300 || status=$?
                   if [ "$status" -eq 2 ]; then
                       docker pull "$(node tools/playwright-image.mjs)"
                   elif [ "$status" -ne 0 ]; then
@@ -1172,7 +1172,7 @@ jobs:
                   TEST_HOST_URL: https://localhost
               run: node tools/prepare-tests.mjs
 
-            # The shard's tests, split by recorded test time instead of Playwright's count split (tools/ci/shard-plan.mjs,
+            # The shard's tests, split by recorded test time instead of Playwright's count split (tools/ci/shard_plan.py,
             # tests/shard-timings.json): every shard lists the job's tests with the same projects and filters as the run
             # below, computes the same plan (longest first to the least loaded shard), and runs its own list
             # (--test-list), after checking that Playwright selects exactly its planned tests. Missing or stale timings
@@ -1189,14 +1189,14 @@ jobs:
                   read -r -a projects <<< "$BROWSER_PROJECTS"
                   PLAYWRIGHT_JSON_OUTPUT_FILE="$PLAN_DIR/all.json" npx playwright test --list --reporter=json "${projects[@]}" \
                       > "$PLAN_DIR/all.log" 2>&1 || { cat "$PLAN_DIR/all.log"; exit 1; }
-                  node tools/ci/shard-plan.mjs plan --list "$PLAN_DIR/all.json" --timings tests/shard-timings.json \
+                  python3 tools/ci/shard_plan.py plan --list "$PLAN_DIR/all.json" --timings tests/shard-timings.json \
                       --shard "$BROWSER_SHARD" --shards "$BROWSER_SHARD_COUNT" --out "$PLAN_DIR"
                   mkdir -p playwright-results
                   cp "$PLAN_DIR/plan.json" playwright-results/shard-plan.json
                   if [ -f "$PLAN_DIR/shard-$BROWSER_SHARD.txt" ]; then
                       PLAYWRIGHT_JSON_OUTPUT_FILE="$PLAN_DIR/mine.json" npx playwright test --list --reporter=json "${projects[@]}" \
                           --test-list "$PLAN_DIR/shard-$BROWSER_SHARD.txt" > "$PLAN_DIR/mine.log" 2>&1 || { cat "$PLAN_DIR/mine.log"; exit 1; }
-                      node tools/ci/shard-plan.mjs verify --plan "$PLAN_DIR/plan.json" --shard "$BROWSER_SHARD" --list "$PLAN_DIR/mine.json"
+                      python3 tools/ci/shard_plan.py verify --plan "$PLAN_DIR/plan.json" --shard "$BROWSER_SHARD" --list "$PLAN_DIR/mine.json"
                   fi
 
             # The browser server on the runner's own network (the pinned image the Install step pulled), so the browser
@@ -1245,7 +1245,7 @@ jobs:
                   read -r -a projects <<< "$BROWSER_PROJECTS"
                   npx playwright test "${projects[@]}" ${{ steps.plan.outputs.args }} --workers=2
 
-            # What the shard's tests did, read from playwright-results/results.json (tools/ci/playwright-summary.mjs): the
+            # What the shard's tests did, read from playwright-results/results.json (tools/ci/playwright_summary.py): the
             # counts, each failed and flaky (passed on retry) test with its error, the tested commit and versions, and
             # the durations (report-only, no threshold), on the job's summary page and as annotations at the failing
             # lines. It never turns a red run green: Playwright's exit status is the verdict. It fails when there is no
@@ -1282,7 +1282,7 @@ jobs:
                           echo "PHP=", PHP_VERSION, "\nSymfony=", Symfony\Component\HttpKernel\Kernel::VERSION, "\nTurbo=", $m["@hotwired/turbo"]["version"] ?? "", "\n";') || true
                       export RUNTIME
                   fi
-                  node tools/ci/playwright-summary.mjs playwright-results/results.json
+                  python3 tools/ci/playwright_summary.py playwright-results/results.json
 
             # Every shard keeps its results, green or red: results.json, durations.json, shard-plan.json and summary.md
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1347,7 +1347,7 @@ jobs:
                   PLAN_EVENT: ${{ github.event_name == 'pull_request' && 'pull_request' || github.event_name == 'workflow_dispatch' && (inputs.engines_only && 'engines' || inputs.daily && github.ref == 'refs/heads/dev' && 'daily' || 'dispatch') || 'push' }}
               run: |
                   printf '%s' "$NEEDS" > "$RUNNER_TEMP/needs.json"
-                  node tools/ci/plan-lanes.mjs verdict --needs "$RUNNER_TEMP/needs.json" --plan "$PLAN" --event "$PLAN_EVENT" \
+                  python3 tools/ci/plan_lanes.py verdict --needs "$RUNNER_TEMP/needs.json" --plan "$PLAN" --event "$PLAN_EVENT" \
                       --summary "$GITHUB_STEP_SUMMARY" --github-output "$GITHUB_OUTPUT"
 
     # The daily run's Firefox and WebKit verdict on one issue labeled engines, after the release checks' issue: a failure

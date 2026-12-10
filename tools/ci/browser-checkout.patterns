@@ -27,7 +27,7 @@
 # The classifier and its cases are CI control inputs.
 !/tools/contrast
 !/tools/monthly
-!/tools/ci/image-refresh*
+!/tools/ci/image_refresh*
 !/tools/tests/*
 /tools/tests/.gitattributes
 /tools/tests/ci-changes.sh

@@ -174,7 +174,7 @@ jobs:
                   retention-days: 90
 
     # Every browser run of the month, one job per kind and shard, each with its own test host, set up once here:
-    # - coverage: the suite in Chromium as CI runs it, balanced with tools/ci/shard-plan.mjs, with JS_COVERAGE set
+    # - coverage: the suite in Chromium as CI runs it, balanced with tools/ci/shard_plan.py, with JS_COVERAGE set
     #   (tests/e2e/coverage.ts records each test's V8 coverage of /assets/controllers/ and /assets/lib/);
     # - engines: every @screenshot test in Firefox and WebKit against the Chromium baselines (PW_SCREENSHOTS=all, without
     #   retries), whose differences fail that step only and are read for the report (tools/monthly/screenshots.py),
@@ -272,7 +272,7 @@ jobs:
                   TEST_HOST_URL: https://localhost
               run: node tools/prepare-tests.mjs
 
-            # Balance browser shards with the same shard-plan.mjs planner as CI (coverage splits by recorded test time;
+            # Balance browser shards with the same shard_plan.py planner as CI (coverage splits by recorded test time;
             # engines verifies discovery and falls back cleanly to count-based sharding until screenshot timings exist).
             - name: Plan the shard's tests
               id: plan
@@ -293,14 +293,14 @@ jobs:
                   fi
                   PLAYWRIGHT_JSON_OUTPUT_FILE="$PLAN_DIR/all.json" npx playwright test --list --reporter=json "${projects[@]}" \
                       > "$PLAN_DIR/all.log" 2>&1 || { cat "$PLAN_DIR/all.log"; exit 1; }
-                  node tools/ci/shard-plan.mjs plan --list "$PLAN_DIR/all.json" --timings tests/shard-timings.json \
+                  python3 tools/ci/shard_plan.py plan --list "$PLAN_DIR/all.json" --timings tests/shard-timings.json \
                       --shard "$SHARD" --shards 3 --out "$PLAN_DIR"
                   mkdir -p playwright-results
                   cp "$PLAN_DIR/plan.json" playwright-results/shard-plan.json
                   if [ -f "$PLAN_DIR/shard-$SHARD.txt" ]; then
                       PLAYWRIGHT_JSON_OUTPUT_FILE="$PLAN_DIR/mine.json" npx playwright test --list --reporter=json "${projects[@]}" \
                           --test-list "$PLAN_DIR/shard-$SHARD.txt" > "$PLAN_DIR/mine.log" 2>&1 || { cat "$PLAN_DIR/mine.log"; exit 1; }
-                      node tools/ci/shard-plan.mjs verify --plan "$PLAN_DIR/plan.json" --shard "$SHARD" --list "$PLAN_DIR/mine.json"
+                      python3 tools/ci/shard_plan.py verify --plan "$PLAN_DIR/plan.json" --shard "$SHARD" --list "$PLAN_DIR/mine.json"
                   fi
 
             # Host-networked browser server (matching ci.yml and release-checks.yml): the browser reaches https://localhost
@@ -385,7 +385,7 @@ jobs:
                       Prepare the tests=${{ steps.prepare.outcome }}
                       Plan the shard's tests=${{ steps.plan.outcome }}
                       Start the browser server=${{ steps.browser-server.outcome }}
-              run: node tools/ci/playwright-summary.mjs playwright-results/results.json
+              run: python3 tools/ci/playwright_summary.py playwright-results/results.json
 
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               if: ${{ !cancelled() }}

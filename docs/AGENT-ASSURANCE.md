@@ -67,7 +67,7 @@ maintainer's review, which the ruleset for `main` requires on its pull requests.
 and `work/*` (excluding `work/*--*`) still require CI, `Mentions`, and `CodeQL` under their active rulesets, while
 code-owner review stays gated at `main`. Besides `.github/`, `AGENTS.md`, `SECURITY.md` and the policy's own files (`tools/security-policy.mjs`,
 `tools/security-sinks.json`, `tools/tests/security-policy.test.mjs`), they include the CI change-selection and
-lane-planning scripts (`tools/ci-changes.sh`, `tools/ci/plan-lanes.mjs`), the local verification runner and PHP
+lane-planning scripts (`tools/ci-changes.sh`, `tools/ci/plan_lanes.py`), the local verification runner and PHP
 surface extractor (`tools/check`, `tools/php-surface.php`, `tools/tests/check.test.mjs`), the companion package policy and metadata
 (`tools/check-companions.mjs`, `tools/companions.json`), the project ontology (`tools/ontology.json`,
 `tools/ontology.mjs`, `tools/lib/ontology.mjs`), the kit release archive verifier (`tools/check-kit-archive.mjs`,

@@ -581,7 +581,7 @@ run_python_tool_tests() {
     done
 
     local init_file
-    for init_file in tools/__init__.py tools/tests/__init__.py tools/monthly/__init__.py; do
+    for init_file in tools/__init__.py tools/ci/__init__.py tools/tests/__init__.py tools/monthly/__init__.py; do
         full="$REPO_ROOT/$init_file"
         if [ -L "$full" ]; then
             problems+=("symlinked package initializer is not allowed: $init_file")

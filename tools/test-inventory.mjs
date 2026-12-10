@@ -210,7 +210,7 @@ for (const [, test, method] of inventory.matchAll(/`([A-Z]\w*Test)(?:::(test\w+)
         errors.push(`docs/TEST-INVENTORY.md: ${test} has no ${method}()`);
     }
 }
-for (const [, path] of inventory.matchAll(/`([\w./-]+(?:\.spec\.ts|Test\.php)|tools\/[\w./-]+\.(?:mjs|sh))`/g)) {
+for (const [, path] of inventory.matchAll(/`([\w./-]+(?:\.spec\.ts|Test\.php)|tools\/[\w./-]+\.(?:mjs|py|sh))`/g)) {
     if (!existsSync(join(repoRoot, path))) {
         errors.push(`docs/TEST-INVENTORY.md: ${path} does not exist`);
     }
@@ -250,7 +250,7 @@ for (const rule of rules) {
         errors.push(`docs/TEST-INVENTORY.md: "Rules and their tests" has ${count} rows for "${rule}"`);
     }
 }
-const named = /(?<![\w.-])lab\.[a-z0-9]|\b(?:recipe|shot):[a-z0-9]|`[A-Z]\w*Test(?:::test\w+)?`|`[\w./-]+(?:\.spec\.ts|Test\.php)`|`tools\/[\w./-]+\.(?:mjs|sh)`/;
+const named = /(?<![\w.-])lab\.[a-z0-9]|\b(?:recipe|shot):[a-z0-9]|`[A-Z]\w*Test(?:::test\w+)?`|`[\w./-]+(?:\.spec\.ts|Test\.php)`|`tools\/[\w./-]+\.(?:mjs|py|sh)`/;
 for (const [rule, tests = ''] of ruleRows) {
     if (!rules.includes(rule)) {
         errors.push(`docs/TEST-INVENTORY.md: "Rules and their tests" has a row for "${rule}", which is not a rule of FOR-AGENTS.md's "Working well"`);

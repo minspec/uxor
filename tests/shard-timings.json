@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "about": "tools/ci/shard-plan.mjs: each test's recorded time in ms, to split CI's browser shards (docs/TESTING.md, *Shard balance*)",
+ "about": "tools/ci/shard_plan.py: each test's recorded time in ms, to split CI's browser shards (docs/TESTING.md, *Shard balance*)",
  "sources": [
   {
    "runUrl": "https://github.com/xormania/uxor/actions/runs/48392782289",
