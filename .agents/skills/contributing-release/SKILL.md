@@ -23,8 +23,9 @@ authorized task. This skill gives the order; each step's facts are in the sectio
      create a short-lived `release/X.Y.Z` branch from `origin/main` (or `origin/dev` for a freeze) and open a **Draft**
      pull request titled `Release X.Y.Z` targeting `main`.
 4. **Cut the release commit last (`chore(release): X.Y.Z`):**
-   - For an ordinary `dev` → `main` release, open and merge a small release-cut pull request into `dev` (for a hotfix
-     `release/X.Y.Z` branch, commit directly via pull request into `release/X.Y.Z`).
+   - For an ordinary `dev` → `main` release, open a small release-cut pull request into `dev` and wait for a maintainer
+     to merge it (for a hotfix `release/X.Y.Z` branch, open the release-cut pull request into `release/X.Y.Z` for a
+     maintainer to merge).
    - Review merged work since the previous tag (`git log --first-parent --oneline <prev>..HEAD`) and move entries under
      `## [Unreleased]` to `## [X.Y.Z]` (no date on the heading) in `CHANGELOG.md`, leaving an empty `## [Unreleased]`
      section and updating the compare links at the bottom.
@@ -56,6 +57,6 @@ authorized task. This skill gives the order; each step's facts are in the sectio
 7. **Keep the PR in Draft** until the maintainer asks to mark it ready for review (which triggers `Monthly`). On
    GitHub, never approve or merge your own change
    ([AGENTS.md, *Verification and safety*](../../../AGENTS.md#verification-and-safety)).
-8. **After the maintainer merges**, follow `Release` (including `sync-dev` fast-forwarding `dev` to `main`, or merging
-   its fallback `sync/X.Y.Z` pull request if `dev` diverged) and `Pages`, and verify the publication as *Releases*
-   describes.
+8. **After the maintainer merges**, monitor `Release` (including `sync-dev` fast-forwarding `dev` to `main`, or opening
+   a fallback `sync/X.Y.Z` pull request for a maintainer to merge if `dev` diverged) and `Pages`, and verify the
+   publication as *Releases* describes.

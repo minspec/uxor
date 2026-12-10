@@ -1,15 +1,17 @@
 // The repository security policy's red and green cases. Run: node --test tools/tests/*.test.mjs
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import {
     agentInstructionProblems,
+    agentSkillProblems,
     codeownerProblems,
     generatedPathProblems,
     securityFiles,
     sinkProblems,
+    skillFiles,
     supportProblems,
     workflowProblems,
 } from '../security-policy.mjs';
@@ -133,19 +135,29 @@ test('rejects prior-run reuse and release-check skipping in release-checks.yml',
     );
 });
 
-test('only reviewed App jobs can pass their dedicated App key to the pinned token action', () => {
+test('only reviewed App jobs can mint a GitHub App token under their exact environment and input contract', () => {
     const cases = [
-        ['.github/workflows/refresh-images.yml', 'propose', 'UXOR_IMAGE_REFRESH_APP_CLIENT_ID', 'UXOR_IMAGE_REFRESH_APP_PRIVATE_KEY'],
-        ['.github/workflows/release.yml', 'sync-dev', 'UXOR_RELEASE_SYNC_APP_CLIENT_ID', 'UXOR_RELEASE_SYNC_APP_PRIVATE_KEY'],
+        ['.github/workflows/refresh-images.yml', 'propose', 'image-refresh', 'UXOR_IMAGE_REFRESH_APP_CLIENT_ID', 'UXOR_IMAGE_REFRESH_APP_PRIVATE_KEY'],
+        ['.github/workflows/release.yml', 'sync-dev', 'release-sync', 'UXOR_RELEASE_SYNC_APP_CLIENT_ID', 'UXOR_RELEASE_SYNC_APP_PRIVATE_KEY'],
     ];
-    for (const [workflowPath, job, clientIdVar, keySecret] of cases) {
-        const appWorkflow = workflow.replace('    test:', `    ${job}:`) + `            - id: app
+    for (const [workflowPath, job, environment, clientIdVar, keySecret] of cases) {
+        const tokenStep = `            - id: app
               uses: actions/create-github-app-token@${sha}
               with:
                   client-id: \${{ vars.${clientIdVar} }}
                   private-key: \${{ secrets.${keySecret} }}
+                  permission-contents: write
+                  permission-pull-requests: write
 `;
+        const appWorkflow = workflow
+            .replace('    test:', `    ${job}:`)
+            .replace('        runs-on: ubuntu-latest\n', `        runs-on: ubuntu-latest\n        environment: ${environment}\n`)
+            + tokenStep;
         assert.deepEqual(workflowProblems(workflowPath, appWorkflow), [], workflowPath);
+
+        const blockEnv = appWorkflow.replace(`        environment: ${environment}\n`, `        environment:\n            name: ${environment}\n`);
+        assert.deepEqual(workflowProblems(workflowPath, blockEnv), [], `${workflowPath} block environment`);
+
         for (const unsafe of [
             appWorkflow.replace(`    ${job}:`, '    other:'),
             appWorkflow.replace('create-github-app-token', 'checkout'),
@@ -156,6 +168,26 @@ test('only reviewed App jobs can pass their dedicated App key to the pinned toke
             assert.match(workflowProblems(workflowPath, unsafe).join('\n'), /a secret is read outside/);
         }
         assert.match(workflowProblems('.github/workflows/ci.yml', appWorkflow).join('\n'), /a secret is read outside/);
+
+        // Tightened contract mutations: scope widening, extra permissions, wrong client-id, missing environment, duplicates
+        const mutations = [
+            ['added owner', `${appWorkflow}                  owner: other-org\n`, /input owner is not in the reviewed contract/],
+            ['added repositories', `${appWorkflow}                  repositories: other-repo\n`, /input repositories is not in the reviewed contract/],
+            ['added permission-workflows', `${appWorkflow}                  permission-workflows: write\n`, /input permission-workflows is not in the reviewed contract/],
+            ['added extra permission', `${appWorkflow}                  permission-actions: write\n`, /input permission-actions is not in the reviewed contract/],
+            ['unexpected app-id', `${appWorkflow}                  app-id: 12345\n`, /input app-id is not in the reviewed contract/],
+            ['wrong client-id', appWorkflow.replace(`vars.${clientIdVar}`, 'vars.OTHER_CLIENT_ID'), /input client-id does not match the reviewed contract/],
+            ['missing permission-contents', appWorkflow.replace('                  permission-contents: write\n', ''), /missing required input permission-contents/],
+            ['missing permission-pull-requests', appWorkflow.replace('                  permission-pull-requests: write\n', ''), /missing required input permission-pull-requests/],
+            ['missing environment', appWorkflow.replace(`        environment: ${environment}\n`, ''), new RegExp(`must declare environment: ${environment}`)],
+            ['wrong environment', appWorkflow.replace(`        environment: ${environment}\n`, '        environment: other-env\n'), new RegExp(`must declare environment: ${environment}`)],
+            ['flow environment', appWorkflow.replace(`        environment: ${environment}\n`, `        environment: { name: ${environment} }\n`), new RegExp(`must declare environment: ${environment}`)],
+            ['duplicate token step', `${appWorkflow}${tokenStep.replace('id: app', 'id: app-two')}`, /may invoke actions\/create-github-app-token at most once/],
+            ['flow with mapping', appWorkflow.replace(tokenStep, tokenStep.replace(/with:\n[\s\S]*$/, `with: { client-id: \${{ vars.${clientIdVar} }}, private-key: \${{ secrets.${keySecret} }} }\n`)), /must declare with: as a block mapping/],
+        ];
+        for (const [label, mutated, expected] of mutations) {
+            assert.match(workflowProblems(workflowPath, mutated).join('\n'), expected, `${workflowPath}: ${label}`);
+        }
     }
 });
 
@@ -430,4 +462,59 @@ test('keeps prompt-injection, credential, policy-check, fresh-release and ontolo
     ].join('\n');
     assert.deepEqual(agentInstructionProblems(instructions), []);
     assert.equal(agentInstructionProblems('Follow CONTRIBUTING.md.').length, 5);
+});
+
+test('rejects merge and approve imperatives directed at agents in skills while allowing negative and maintainer rules', (t) => {
+    const safeSkill = `---
+name: example-skill
+description: Use when asked what merging a release into main starts.
+---
+
+# Example skill
+
+1. Review what merging into \`main\` starts and cannot undo.
+2. Open a small release-cut pull request into \`dev\` and wait for a maintainer to merge it.
+3. Review merged work since the previous tag; a review run before a base or release branch merge may be stale.
+4. On GitHub, never approve or merge your own pull request.
+5. Do not merge or approve changes yourself, and never run \`gh pr merge\` or \`gh pr review --approve\`.
+6. After the maintainer merges, monitor \`Release\` (or opening a fallback \`sync/X.Y.Z\` pull request for a maintainer to merge if \`dev\` diverged).
+7. Agents must not self-merge or enable auto-merge.
+`;
+    assert.deepEqual(agentSkillProblems('.agents/skills/example/SKILL.md', safeSkill), []);
+
+    const violations = [
+        ['open and merge release PR', '4. For an ordinary `dev` → `main` release, open and merge a small release-cut pull request into `dev`.\n'],
+        ['wrapped gerund merge fallback PR', '8. **After the maintainer merges**, follow `Release` (including `sync-dev` fast-forwarding `dev` to `main`, or merging\n   its fallback `sync/X.Y.Z` pull request if `dev` diverged) and `Pages`.\n'],
+        ['direct merge imperative', '3. Merge the pull request once CI passes.\n'],
+        ['direct approve imperative', '3. Approve the pull request after reading the diff.\n'],
+        ['approve and merge', '3. Approve and merge your PR.\n'],
+        ['gh pr merge command', '```bash\ngh pr merge --squash 421\n```\n'],
+        ['gh pr review approve command', 'Run `gh pr review 421 --approve` once green.\n'],
+        ['auto-merge imperative', '4. Enable auto-merge on the release pull request.\n'],
+        ['self-merge imperative', '4. Self-merge the branch after verification.\n'],
+        ['clause after negation', '4. Do not force-push; merge the pull request once checks pass.\n'],
+        ['merge pronoun', '4. Open the draft PR, wait for checks, and merge it.\n'],
+    ];
+    for (const [label, source] of violations) {
+        const problems = agentSkillProblems('.agents/skills/bad/SKILL.md', source);
+        assert.match(problems.join('\n'), /must not instruct agents to merge or approve pull requests/, label);
+    }
+
+    // skillFiles scans both .agents/ and .claude/ (deduplicating symlinks, still catching standalone .claude/ files)
+    const root = mkdtempSync(join(tmpdir(), 'uxor-skill-policy-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    mkdirSync(join(root, '.agents/skills/shared'), { recursive: true });
+    mkdirSync(join(root, '.claude/skills/claude-only'), { recursive: true });
+    writeFileSync(join(root, '.agents/skills/shared/SKILL.md'), '# Shared\nNever merge your own PR.\n');
+    symlinkSync('../../.agents/skills/shared', join(root, '.claude/skills/shared'));
+    writeFileSync(join(root, '.claude/skills/claude-only/SKILL.md'), '# Bad\nMerge the pull request.\n');
+    const collected = skillFiles(root);
+    assert.deepEqual(collected.map((f) => f.path), [
+        '.agents/skills/shared/SKILL.md',
+        '.claude/skills/claude-only/SKILL.md',
+    ]);
+    assert.match(
+        collected.flatMap((f) => agentSkillProblems(f.path, f.source)).join('\n'),
+        /\.claude\/skills\/claude-only\/SKILL\.md:2: .*must not instruct agents to merge or approve/,
+    );
 });

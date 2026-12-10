@@ -23,7 +23,9 @@ applications own their own workflows and tool permissions; UXor's contribution g
 - An agent must not approve or merge its own pull request. Maintainers make merge decisions under the repository's
   protected-branch rules. Require the `CI result` check and maintainer review of agent-authored changes; enforce
   up-to-date branches and code-owner approval where the target ruleset requires them. Automation must not bypass
-  required checks or review.
+  required checks or review. The sole narrow exception is `release.yml` (`sync-dev`), which uses `uxor-release-sync`
+  in the `main`-only `release-sync` environment strictly to fast-forward `dev` to an already-reviewed `main` release
+  commit and falls back to a pull request whenever `dev` has diverged.
 - Never make secrets available to workflows that execute pull request code. Keep release and Pages write permissions
   on protected branches or reviewed environments, with job-scoped permissions.
 - Use a trusted revision for a locally served or deployed dynamic test host. It compiles repository examples as Twig
