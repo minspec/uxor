@@ -236,12 +236,38 @@ final class SiteMetadataTest extends WebsiteTestCase
         self::assertContains('danger-zone', $byName['dialog']['usedInBlocks'], 'transitive block consumers are recorded in usedInBlocks');
         self::assertContains('team-members', $byName['dialog']['usedInBlocks']);
 
+        // Props with generated/expression defaults (e.g. random()) are optional, never required.
+        $passwordProps = array_column($byName['password-input']['twigComponents'][0]['props'], null, 'name');
+        self::assertFalse($passwordProps['id']['required'], 'PasswordInput.id has a generated default and must not be marked required');
+        self::assertTrue($passwordProps['id']['defaultGenerated'] ?? false);
+
+        $accordionByComp = array_column($byName['accordion']['twigComponents'], null, 'name');
+        $accordionProps = array_column($accordionByComp['Accordion']['props'], null, 'name');
+        self::assertFalse($accordionProps['idPrefix']['required'], 'Accordion.idPrefix has a generated default and must not be marked required');
+        self::assertTrue($accordionProps['idPrefix']['defaultGenerated'] ?? false);
+
+        $tooltipProps = array_column($byName['tooltip']['twigComponents'][0]['props'], null, 'name');
+        self::assertTrue($tooltipProps['content']['required'], 'Tooltip.content has no default and remains required');
+        self::assertFalse($tooltipProps['id']['required'], 'Tooltip.id has a generated default and must not be marked required');
+
+        // App-bound Live Component base templates stay out of directly callable twigComponents.
+        self::assertSame([], $byName['data-table-live']['twigComponents'], 'DataTableLive is bound by a consuming app #[AsLiveComponent] class, not called directly');
+        self::assertCount(1, $byName['data-table-live']['appTemplates']);
+        self::assertSame('templates/components/DataTableLive.html.twig', $byName['data-table-live']['appTemplates'][0]['template']);
+        self::assertSame('live-component-base', $byName['data-table-live']['appTemplates'][0]['kind']);
+        self::assertSame('App\\UXor\\DataTableLive\\AbstractLiveDataTable', $byName['data-table-live']['appTemplates'][0]['baseClass']);
+
+        // Concrete Live components (such as MarkdownEditor) remain callable in twigComponents.
+        self::assertSame('MarkdownEditor', $byName['markdown-editor']['twigComponents'][0]['name']);
+        self::assertSame([], $byName['markdown-editor']['appTemplates']);
+
         foreach ($catalog['recipes'] as $entry) {
             self::assertIsArray($entry['files']);
             if ('duplicate-snippets' !== $entry['name']) {
                 self::assertNotEmpty($entry['files'], \sprintf('recipe "%s" must list its copied files', $entry['name']));
             }
             self::assertIsArray($entry['twigComponents']);
+            self::assertIsArray($entry['appTemplates']);
             self::assertIsArray($entry['capabilities']);
             self::assertIsArray($entry['transitiveDependencies']);
             self::assertIsArray($entry['usedInBlocks']);
