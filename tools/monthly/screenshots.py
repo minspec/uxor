@@ -26,11 +26,17 @@ comparison diff (CSP, console/page error, crash, timeout); 64 on bad usage or an
 """
 
 from collections.abc import Iterator
-import json
 import math
 import os
+from pathlib import Path
 import re
 import sys
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from tools.monthly.strict_json import dumps_strict, load_strict  # noqa: E402
 
 _ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 _COMPARISON_RE = re.compile(r"toHaveScreenshot|toMatchSnapshot|Screenshot comparison failed")
@@ -258,12 +264,9 @@ def main(argv: list[str]) -> int:
         )
         return 64
 
-    inputs = []
     try:
-        for file_path in files:
-            with open(file_path, "r", encoding="utf-8") as fh:
-                inputs.append(json.load(fh))
-    except (OSError, json.JSONDecodeError) as error:
+        inputs = [load_strict(file_path) for file_path in files]
+    except (OSError, ValueError) as error:
         print(f"screenshots: unreadable input ({error})", file=sys.stderr)
         return 64
 
@@ -279,7 +282,7 @@ def main(argv: list[str]) -> int:
             return 1
         shard_num = shard.split("/", 1)[0]
         with open(os.path.join(out, f"screenshots-{browser}-{shard_num}.json"), "w", encoding="utf-8") as fh:
-            fh.write(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
+            fh.write(dumps_strict(result) + "\n")
         errored = [key for key, t in result["tests"].items() if t["status"] == "error"]
         if errored:
             plural = "" if len(errored) == 1 else "s"
@@ -298,7 +301,7 @@ def main(argv: list[str]) -> int:
         return 1
 
     with open(os.path.join(out, "screenshots.json"), "w", encoding="utf-8") as fh:
-        fh.write(json.dumps(merged, indent=2, ensure_ascii=False) + "\n")
+        fh.write(dumps_strict(merged) + "\n")
     text = markdown(merged)
     with open(os.path.join(out, "screenshots.md"), "w", encoding="utf-8") as fh:
         fh.write(text)

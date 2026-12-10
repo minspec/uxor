@@ -13,12 +13,17 @@ not run), 3 a report without a measured line (the driver collected nothing, or t
 empty): never a 0% that reads as a result. 64 bad usage.
 """
 
-import json
 import math
 import os
 from pathlib import Path
 import sys
 import xml.etree.ElementTree as ET
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from tools.monthly.strict_json import dumps_strict  # noqa: E402
 
 
 def _pct(covered: int, total: int) -> int | float | None:
@@ -147,7 +152,7 @@ def main(argv: list[str]) -> int:
 
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, "php-coverage.json"), "w", encoding="utf-8") as fh:
-        fh.write(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
+        fh.write(dumps_strict(result) + "\n")
     text = markdown(result)
     with open(os.path.join(out_dir, "php-coverage.md"), "w", encoding="utf-8") as fh:
         fh.write(text)

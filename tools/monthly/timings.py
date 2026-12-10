@@ -18,11 +18,17 @@ bad usage or an unreadable report.
 """
 
 from collections.abc import Iterator
-import json
 import math
 import os
+from pathlib import Path
 import re
 import sys
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from tools.monthly.strict_json import dumps_strict, is_finite_number, load_strict, loads_strict  # noqa: E402
 
 _POSITIVE_INT_RE = re.compile(r"^[1-9]\d*$", re.ASCII)
 
@@ -62,13 +68,34 @@ def _tests_of(suites: list | None = None) -> Iterator[dict]:
 
 
 def _timings_of(test: dict) -> Iterator[dict]:
-    """Yield the timings each passed run recorded."""
+    """Yield the validated timings each passed run recorded."""
     for result in test.get("results") or ():
         if result.get("status") != "passed":
             continue
         for annotation in result.get("annotations") or ():
             if annotation.get("type") == "timing" and annotation.get("description"):
-                yield json.loads(annotation["description"])
+                sample = loads_strict(annotation["description"])
+                if not isinstance(sample, dict):
+                    raise ValueError("timing annotation payload must be a JSON object")
+                step = sample.get("step")
+                if not isinstance(step, str) or not step.strip():
+                    raise ValueError("timing annotation is missing a non-empty 'step' string")
+                duration = sample.get("durationMs")
+                if not is_finite_number(duration) or duration < 0:
+                    raise ValueError(f"timing annotation for '{step}' has invalid durationMs: {duration!r}")
+                inp_ms = sample.get("inpMs")
+                if inp_ms is not None and (not is_finite_number(inp_ms) or inp_ms < 0):
+                    raise ValueError(f"timing annotation for '{step}' has invalid inpMs: {inp_ms!r}")
+                metrics = sample.get("metrics")
+                if metrics is not None:
+                    if not isinstance(metrics, dict):
+                        raise ValueError(f"timing annotation for '{step}' has non-object metrics")
+                    for metric_name, metric_value in metrics.items():
+                        if metric_value is not None and not is_finite_number(metric_value):
+                            raise ValueError(
+                                f"timing annotation for '{step}' metric '{metric_name}' is not a finite number: {metric_value!r}"
+                            )
+                yield sample
 
 
 def _quantile(sorted_values: list[int | float], p: float) -> int | float:
@@ -93,7 +120,7 @@ def gather(reports: list[dict]) -> dict:
                 if inp_ms is not None:
                     entry["inps"].append(inp_ms)
                 for name, value in (sample.get("metrics") or {}).items():
-                    if isinstance(value, (int, float)) and not isinstance(value, bool):
+                    if is_finite_number(value):
                         entry["metrics"].setdefault(name, []).append(value)
 
     steps: dict[str, dict] = {}
@@ -268,12 +295,10 @@ def main(argv: list[str]) -> int:
         return 64
 
     try:
-        reports = []
-        for file_path in options["files"]:
-            with open(file_path, "r", encoding="utf-8") as fh:
-                reports.append(json.load(fh))
+        reports = [load_strict(file_path) for file_path in options["files"]]
         timings = gather(reports)
-    except (OSError, json.JSONDecodeError, KeyError, TypeError, AttributeError) as error:
+        timings_json = dumps_strict(timings) + "\n"
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         print(f"timings: unreadable report ({error})", file=sys.stderr)
         return 64
 
@@ -299,7 +324,7 @@ def main(argv: list[str]) -> int:
 
     os.makedirs(options["out"], exist_ok=True)
     with open(os.path.join(options["out"], "timings.json"), "w", encoding="utf-8") as fh:
-        fh.write(json.dumps(timings, indent=2, ensure_ascii=False) + "\n")
+        fh.write(timings_json)
     text = markdown(timings)
     with open(os.path.join(options["out"], "timings.md"), "w", encoding="utf-8") as fh:
         fh.write(text)

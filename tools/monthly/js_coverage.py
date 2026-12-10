@@ -25,13 +25,18 @@ from bisect import bisect_right
 from collections import Counter
 from collections.abc import Collection
 import hashlib
-import json
 import math
 import os
 from pathlib import Path
 import re
 import sys
 from urllib.parse import urlsplit
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from tools.monthly.strict_json import dumps_strict, load_strict  # noqa: E402
 
 INTERNAL = frozenset({"", "<static_initializer>", "<instance_members_initializer>"})
 ASSET_KINDS = ("controllers", "lib")
@@ -65,25 +70,68 @@ def _show(value: int | float | None) -> str:
     return "—" if value is None else f"{value}%"
 
 
+def _ensure_contained_regular(path: Path, root_real: Path, *, kind: str) -> None:
+    if path.is_symlink():
+        raise ValueError(f"symlinked {kind} is not allowed: {path}")
+    resolved = path.resolve()
+    if not resolved.is_relative_to(root_real):
+        raise ValueError(f"{kind} escapes repository root: {path} -> {resolved}")
+
+
 def recipe_controllers(root: str | Path) -> list[dict]:
-    """Every recipe controller and shared library of the kit at `root`."""
+    """Every recipe controller and shared library of the kit at `root` (fail-closed on symlinks & duplicates)."""
     root_path = Path(root)
+    root_real = root_path.resolve()
     scripts: list[dict] = []
-    for entry in os.scandir(root_path):
-        if not entry.is_dir() or not os.path.exists(os.path.join(entry.path, "manifest.json")):
+    seen_keys: dict[str, str] = {}
+    for entry in sorted(os.scandir(root_path), key=lambda item: item.name):
+        entry_path = Path(entry.path)
+        if entry.is_symlink():
+            if os.path.exists(os.path.join(entry.path, "manifest.json")):
+                raise ValueError(f"symlinked recipe directory is not allowed: {entry.name}")
+            continue
+        if not entry.is_dir(follow_symlinks=False):
+            continue
+        manifest_path = entry_path / "manifest.json"
+        if manifest_path.is_symlink():
+            raise ValueError(f"symlinked recipe manifest is not allowed: {entry.name}/manifest.json")
+        if not manifest_path.is_file():
+            continue
+        _ensure_contained_regular(entry_path, root_real, kind="recipe directory")
+        _ensure_contained_regular(manifest_path, root_real, kind="recipe manifest")
+        assets_dir = entry_path / "assets"
+        if assets_dir.is_symlink():
+            raise ValueError(f"symlinked assets directory is not allowed: {entry.name}/assets")
+        if not assets_dir.is_dir():
             continue
         for kind in ASSET_KINDS:
-            asset_dir = os.path.join(entry.path, "assets", kind)
-            if not os.path.isdir(asset_dir):
+            kind_dir = assets_dir / kind
+            if kind_dir.is_symlink():
+                raise ValueError(f"symlinked asset directory is not allowed: {entry.name}/assets/{kind}")
+            if not kind_dir.is_dir():
                 continue
-            for file in sorted(name for name in os.listdir(asset_dir) if name.endswith(".js")):
-                name = file[:-3]
+            _ensure_contained_regular(kind_dir, root_real, kind="asset directory")
+            for asset_entry in sorted(os.scandir(kind_dir), key=lambda item: item.name):
+                if not asset_entry.name.endswith(".js"):
+                    continue
+                asset_path = Path(asset_entry.path)
+                if asset_entry.is_symlink():
+                    raise ValueError(f"symlinked script file is not allowed: {entry.name}/assets/{kind}/{asset_entry.name}")
+                if not asset_entry.is_file(follow_symlinks=False):
+                    continue
+                _ensure_contained_regular(asset_path, root_real, kind="script file")
+                name = asset_entry.name[:-3]
+                key = f"{kind}/{name}"
+                rel_file = f"{entry.name}/assets/{kind}/{asset_entry.name}"
+                if key in seen_keys:
+                    raise ValueError(f"duplicate recipe asset key '{key}': {seen_keys[key]} and {rel_file}")
+                seen_keys[key] = rel_file
                 scripts.append(
                     {
-                        "key": f"{kind}/{name}",
+                        "key": key,
                         "name": name,
                         "kind": kind,
-                        "file": f"{entry.name}/assets/{kind}/{file}",
+                        "file": rel_file,
                     }
                 )
 
@@ -215,9 +263,8 @@ def validate_recording(recording: object, label: str = "recording") -> dict:
 
 def _parse_recording_file(file_path: str) -> dict:
     try:
-        with open(file_path, "r", encoding="utf-8") as fh:
-            parsed = json.load(fh)
-    except (OSError, json.JSONDecodeError) as error:
+        parsed = load_strict(file_path)
+    except (OSError, ValueError) as error:
         raise ValueError(f"unreadable JS coverage recording ({file_path}): {error}") from error
     return validate_recording(parsed, file_path)
 
@@ -513,7 +560,7 @@ def main(argv: list[str]) -> int:
 
     os.makedirs(options["out"], exist_ok=True)
     with open(os.path.join(options["out"], "js-coverage.json"), "w", encoding="utf-8") as fh:
-        fh.write(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
+        fh.write(dumps_strict(result) + "\n")
     text = markdown(result)
     with open(os.path.join(options["out"], "js-coverage.md"), "w", encoding="utf-8") as fh:
         fh.write(text)

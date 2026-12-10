@@ -258,7 +258,7 @@ node tools/recipe-imports.mjs                       # every relative import in a
 node tools/js-duplication.mjs                       # the recipes' JS copies no run of 40 tokens beyond the budget it lists, and declares no name a shared module exports (see Shared code)
 node tools/security-policy.mjs                      # immutable Actions and read-only defaults; reviewed executable sinks; no generated output; current support and protected agent rules
 node --test 'tools/tests/*.test.mjs' 'tests/e2e/*.test.mjs'   # cases of the CI tools, tests/e2e/coverage.ts, tools/prepare-tests.mjs, tools/icon-lint.mjs, the README checks, tools/recipe-contracts.mjs, tools/recipe-imports.mjs and tools/js-duplication.mjs (which also run on the kit), and the repository security policy
-python3 -m unittest discover -s tools -p 'test_*.py' -t . -v   # cases of the monthly and release-timings Python tools
+python3 -B -m unittest tools/tests/test_release_timings.py tools/monthly/test_monthly.py   # or run tools/check for isolated tracked execution across tools/tests/test_*.py and tools/monthly/test_*.py
 tools/tests/sync-test-host.sh                            # tools/sync-test-host copies what ux:install copies, on a test kit (needs test-host/vendor)
 find ./*/src -name '*.php' -not -path './test-host/*' -not -path './tools/*' -print0 | xargs -0 -n1 php -l   # the syntax of the recipes' PHP
 (cd test-host && CREATE_SNAPSHOTS=false bin/phpunit)                            # the PHP tests (test-host/tests/): the data tables' limits, Live and Twig components, snapshots, profiler counts

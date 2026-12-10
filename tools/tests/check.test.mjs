@@ -497,3 +497,42 @@ test('tools/check fails closed without running any python tool tests when untrac
     assert.equal(existsSync(join(dir, 'pwned-symlink-py.log')), false, 'tracked symlinked python test must not execute');
     assert.doesNotMatch(readFileSync(join(dir, 'invocations.log'), 'utf8'), /py-test:/);
 });
+
+test('tools/check isolates python tool tests from PYTHONPATH/PYTHONSTARTUP and rejects missing suites or untracked __init__.py', (t) => {
+    const { dir, git, write } = createStubRepo();
+    const poisonDir = mkdtempSync(join(tmpdir(), 'uxor-py-poison-'));
+    t.after(() => {
+        rmSync(dir, { recursive: true, force: true });
+        rmSync(poisonDir, { recursive: true, force: true });
+    });
+
+    // 1. Ambient PYTHONPATH (shadowing stdlib/sitecustomize) and PYTHONSTARTUP are ignored under python3 -I
+    writeFileSync(join(poisonDir, 'sitecustomize.py'), `open(${JSON.stringify(join(dir, 'pwned-site.log'))}, 'w').write('pwned')\n`);
+    writeFileSync(join(poisonDir, 'startup.py'), `open(${JSON.stringify(join(dir, 'pwned-startup.log'))}, 'w').write('pwned')\n`);
+    const isolatedRes = runCheck([], {
+        root: dir,
+        env: { PYTHONPATH: poisonDir, PYTHONSTARTUP: join(poisonDir, 'startup.py') },
+    });
+    assert.equal(isolatedRes.status, 0, isolatedRes.stdout + isolatedRes.stderr);
+    assert.equal(existsSync(join(dir, 'pwned-site.log')), false, 'python3 -I must ignore PYTHONPATH sitecustomize');
+    assert.equal(existsSync(join(dir, 'pwned-startup.log')), false, 'python3 -I must ignore PYTHONSTARTUP');
+
+    // 2. Untracked package initializer under tools/ fails closed without executing python tests
+    write('tools/__init__.py', "open('pwned-init.log', 'w').write('pwned')\n");
+    writeFileSync(join(dir, 'invocations.log'), '');
+    const initRes = runCheck([], { root: dir });
+    assert.equal(initRes.status, 1, initRes.stdout + initRes.stderr);
+    assert.match(initRes.stdout, /untracked package initializer is not allowed: tools\/__init__\.py/);
+    assert.equal(existsSync(join(dir, 'pwned-init.log')), false, 'untracked __init__.py must not execute');
+    assert.doesNotMatch(readFileSync(join(dir, 'invocations.log'), 'utf8'), /py-test:/);
+    rmSync(join(dir, 'tools/__init__.py'));
+
+    // 3. Deleting a required Python suite (tools/monthly/test_*.py) fails closed
+    git('rm', '-q', 'tools/monthly/test_sample.py');
+    git('commit', '-qm', 'test: drop monthly suite');
+    writeFileSync(join(dir, 'invocations.log'), '');
+    const missingSuiteRes = runCheck([], { root: dir });
+    assert.equal(missingSuiteRes.status, 1, missingSuiteRes.stdout + missingSuiteRes.stderr);
+    assert.match(missingSuiteRes.stdout, /missing required python tool test suite under tools\/monthly\/test_\*\.py/);
+    assert.doesNotMatch(readFileSync(join(dir, 'invocations.log'), 'utf8'), /py-test:/);
+});

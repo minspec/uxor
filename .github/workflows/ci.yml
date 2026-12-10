@@ -387,7 +387,33 @@ jobs:
             - name: Python tool tests
               id: tools-python-cases
               if: ${{ !cancelled() }}
-              run: python3 -m unittest discover -s tools -p 'test_*.py' -t . -v
+              run: |
+                  mapfile -d '' -t py_tests < <(git ls-files -z -- 'tools/tests/test_*.py' 'tools/monthly/test_*.py')
+                  tests_suite=0
+                  monthly_suite=0
+                  for f in "${py_tests[@]}"; do
+                      case "$f" in
+                          tools/tests/test_*.py) tests_suite=$((tests_suite + 1)) ;;
+                          tools/monthly/test_*.py) monthly_suite=$((monthly_suite + 1)) ;;
+                      esac
+                  done
+                  if [ "$tests_suite" -eq 0 ] || [ "$monthly_suite" -eq 0 ]; then
+                      echo "::error::expected tracked Python test suites under both tools/tests/test_*.py and tools/monthly/test_*.py"
+                      exit 1
+                  fi
+                  python3 -I -B -c '
+                  import os, sys, unittest
+                  sys.path.insert(0, os.path.realpath(os.getcwd()))
+                  loader = unittest.TestLoader()
+                  suite = unittest.TestSuite()
+                  for rel in sys.argv[1:]:
+                      suite.addTests(loader.loadTestsFromName(rel[:-3].replace("/", ".")))
+                  if suite.countTestCases() == 0:
+                      raise SystemExit("zero Python tool tests loaded")
+                  result = unittest.TextTestRunner(verbosity=2).run(suite)
+                  if result.testsRun == 0 or not result.wasSuccessful():
+                      raise SystemExit(1)
+                  ' "${py_tests[@]}"
 
 
             # Contrast -------------------------------------------------------------------------------------------------

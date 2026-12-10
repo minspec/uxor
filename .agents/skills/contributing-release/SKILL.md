@@ -43,7 +43,7 @@ authorized task. This skill gives the order; each step's facts are in the sectio
    - `node tools/recipe-contracts.mjs`
    - `node tools/check-kit-archive.mjs`
    - `node --test 'tools/tests/*.test.mjs' 'tests/e2e/*.test.mjs'`
-   - `python3 -m unittest discover -s tools -p 'test_*.py' -t . -v`
+   - `tools/check` (runs the fast static checks, `node --test`, and isolated `python3 -I -B` tool tests)
    - `node tools/check-companions.mjs --live`
    - `node tools/check-github-mentions.mjs --redact --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits --commit HEAD`
    - `tools/release-plan.sh --dry-run --expect X.Y.Z` (or `--expect-new` for `dev` → `main`)

@@ -15,10 +15,16 @@ status 0, or 64 on bad usage or an unreadable input.
 """
 
 from datetime import datetime, timezone
-import json
 import math
 import os
+from pathlib import Path
 import sys
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from tools.monthly.strict_json import dumps_strict, load_strict  # noqa: E402
 
 
 def _clean_num(value: int | float) -> int | float:
@@ -37,8 +43,10 @@ def _round_tenths(value: float) -> int | float:
 def _read_json(file_path: str | None) -> dict | None:
     if not file_path or not os.path.exists(file_path):
         return None
-    with open(file_path, "r", encoding="utf-8") as fh:
-        return json.load(fh)
+    data = load_strict(file_path)
+    if not isinstance(data, dict):
+        raise ValueError(f"{file_path} must contain a JSON object")
+    return data
 
 
 def collect(reports: dict, meta: dict) -> dict:
@@ -342,7 +350,7 @@ def main(argv: list[str]) -> int:
             },
         )
         previous = _read_json(args.get("previous"))
-    except (OSError, json.JSONDecodeError, KeyError, TypeError) as error:
+    except (OSError, ValueError, KeyError, TypeError) as error:
         print(f"trends: unreadable input ({error})", file=sys.stderr)
         return 64
 
@@ -351,9 +359,14 @@ def main(argv: list[str]) -> int:
         previous_note = f"the previous run's monthly.json has version {previous.get('version')}, not 1"
         previous = None
 
+    try:
+        monthly_json = dumps_strict(current) + "\n"
+    except ValueError as error:
+        print(f"trends: invalid output ({error})", file=sys.stderr)
+        return 64
     os.makedirs(args["out"], exist_ok=True)
     with open(os.path.join(args["out"], "monthly.json"), "w", encoding="utf-8") as fh:
-        fh.write(json.dumps(current, indent=2, ensure_ascii=False) + "\n")
+        fh.write(monthly_json)
     text = markdown(current, previous, previous_note)
     with open(os.path.join(args["out"], "trends.md"), "w", encoding="utf-8") as fh:
         fh.write(text)

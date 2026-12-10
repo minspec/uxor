@@ -26,6 +26,7 @@ from tools.monthly.js_coverage import (  # noqa: E402
     controller_name,
     declared_methods,
     ran_characters,
+    recipe_controllers,
     report,
     script_asset_path,
     utf16_len,
@@ -280,6 +281,35 @@ class MonthlyToolsTest(unittest.TestCase):
         self.assertEqual(mod["lines"], {"covered": 8, "total": 11, "pct": 72.7})
         self.assertEqual(mod["methods"], {"run": 2, "total": 4})
         self.assertEqual(mod["neverRun"], ["missed", "run (line 9)"])
+
+    def test_recipe_controllers_rejects_symlinks_and_duplicate_keys(self) -> None:
+        # 1. In-repository symlink recipe alias is rejected instead of double-counting or overwriting keys
+        root = self.scratch()
+        (root / "one" / "assets" / "controllers").mkdir(parents=True)
+        (root / "one" / "manifest.json").write_text("{}", encoding="utf-8")
+        (root / "one" / "assets" / "controllers" / "uxor_one_controller.js").write_text("export default class {}\n", encoding="utf-8")
+        os.symlink(root / "one", root / "alias")
+        with self.assertRaisesRegex(ValueError, r"symlinked recipe directory"):
+            recipe_controllers(root)
+
+        # 2. Out-of-tree symlink target is rejected
+        outside = self.scratch()
+        (outside / "assets" / "controllers").mkdir(parents=True)
+        (outside / "manifest.json").write_text("{}", encoding="utf-8")
+        (outside / "assets" / "controllers" / "uxor_ext_controller.js").write_text("export default class {}\n", encoding="utf-8")
+        root2 = self.scratch()
+        os.symlink(outside, root2 / "escaped")
+        with self.assertRaisesRegex(ValueError, r"symlinked recipe directory"):
+            recipe_controllers(root2)
+
+        # 3. Duplicate asset key across two real recipes is rejected instead of silently overwriting
+        root3 = self.scratch()
+        for recipe in ("a", "b"):
+            (root3 / recipe / "assets" / "controllers").mkdir(parents=True)
+            (root3 / recipe / "manifest.json").write_text("{}", encoding="utf-8")
+            (root3 / recipe / "assets" / "controllers" / "uxor_dup_controller.js").write_text("export default class {}\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, r"duplicate recipe asset key 'controllers/uxor_dup_controller'"):
+            recipe_controllers(root3)
 
     def test_declared_methods_reads_class_and_library_functions_not_control_flow(self) -> None:
         source = "\n".join(
@@ -589,6 +619,22 @@ class MonthlyToolsTest(unittest.TestCase):
         (directory / "ok.json").write_text(json.dumps(INFECTION_LOG), encoding="utf-8")
         self.assertEqual(_run_py("infection.py", ["--out", str(directory), str(directory / "ok.json")]).returncode, 0)
 
+        # Malformed survivor container (dict instead of list), non-finite NaN, boolean counts, and count mismatch fail closed without writing output
+        malformed_cases = [
+            ("dict-escaped", json.dumps({**INFECTION_LOG, "escaped": {"hidden": 1}}), r"must be a JSON array"),
+            ("nan-msi", json.dumps(INFECTION_LOG).replace("33.3", "NaN"), r"non-finite JSON constant"),
+            ("bool-total", json.dumps({**INFECTION_LOG, "stats": {**INFECTION_LOG["stats"], "totalMutantsCount": True}}), r"holds no mutant"),
+            ("count-mismatch", json.dumps({**INFECTION_LOG, "escaped": []}), r"does not match stats\.escapedCount"),
+        ]
+        for label, payload, expected in malformed_cases:
+            case_dir = self.scratch()
+            (case_dir / "log.json").write_text(payload, encoding="utf-8")
+            out_dir = case_dir / "out"
+            res = _run_py("infection.py", ["--out", str(out_dir), str(case_dir / "log.json")])
+            self.assertEqual(res.returncode, 3, f"{label}: {res.stderr}")
+            self.assertRegex(res.stderr, expected, label)
+            self.assertFalse((out_dir / "infection-summary.json").exists(), label)
+
     def test_trends_first_run_and_missing_report(self) -> None:
         current = collect(
             {"php": PHP_SAMPLE, "infection": None, "js": _js_sample(50, ["b"])},
@@ -769,6 +815,25 @@ class MonthlyToolsTest(unittest.TestCase):
             any(re.search(r'missing expected step "modal close"', p) for p in missing_step),
             "\n".join(missing_step),
         )
+
+        # Non-finite NaN/Infinity or boolean durations fail closed before writing timings.json
+        bad_annotations = [
+            ("nan-duration", '{"step":"modal open","durationMs":NaN,"inpMs":null}', r"non-finite JSON constant"),
+            ("inf-inp", '{"step":"modal open","durationMs":12,"inpMs":Infinity}', r"non-finite JSON constant"),
+            ("bool-duration", '{"step":"modal open","durationMs":true,"inpMs":null}', r"invalid durationMs"),
+            ("negative-duration", '{"step":"modal open","durationMs":-5,"inpMs":null}', r"invalid durationMs"),
+        ]
+        for label, desc, expected in bad_annotations:
+            bad_dir = self.scratch()
+            bad_runs = [
+                ("smoke", "tests/e2e/counts.spec.ts", 1, "modal", [{"status": "passed", "annotations": [{"type": "timing", "description": desc}]}]),
+                *five_clean[1:],
+            ]
+            (bad_dir / "results.json").write_text(json.dumps(_pw_report(bad_runs)), encoding="utf-8")
+            res = _run_py("timings.py", ["--repeats", "5", "--out", str(bad_dir / "out"), str(bad_dir / "results.json")])
+            self.assertEqual(res.returncode, 64, f"{label}: {res.stderr}")
+            self.assertRegex(res.stderr, expected, label)
+            self.assertFalse((bad_dir / "out/timings.json").exists(), label)
 
         # Invalid --repeats fails with 64
         self.assertEqual(

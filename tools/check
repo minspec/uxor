@@ -580,7 +580,24 @@ run_python_tool_tests() {
         fi
     done
 
+    local init_file
+    for init_file in tools/__init__.py tools/tests/__init__.py tools/monthly/__init__.py; do
+        full="$REPO_ROOT/$init_file"
+        if [ -L "$full" ]; then
+            problems+=("symlinked package initializer is not allowed: $init_file")
+        elif [ -e "$full" ]; then
+            if ! git -C "$REPO_ROOT" ls-files --error-unmatch -- "$init_file" >/dev/null 2>&1; then
+                problems+=("untracked package initializer is not allowed: $init_file")
+            fi
+        fi
+    done
+
+    local tests_suite_count=0 monthly_suite_count=0
     for f in "${tracked[@]}"; do
+        case "$f" in
+            tools/tests/test_*.py) tests_suite_count=$(( tests_suite_count + 1 )) ;;
+            tools/monthly/test_*.py) monthly_suite_count=$(( monthly_suite_count + 1 )) ;;
+        esac
         full="$REPO_ROOT/$f"
         if [ -L "$full" ]; then
             problems+=("symlinked python tool test file is not allowed: $f")
@@ -602,6 +619,13 @@ run_python_tool_tests() {
         esac
     done
 
+    if [ "$tests_suite_count" -eq 0 ]; then
+        problems+=("missing required python tool test suite under tools/tests/test_*.py")
+    fi
+    if [ "$monthly_suite_count" -eq 0 ]; then
+        problems+=("missing required python tool test suite under tools/monthly/test_*.py")
+    fi
+
     if [ "${#problems[@]}" -gt 0 ]; then
         printf 'tools/check: refusing to run python tool tests (fail-closed):\n' >>"$log_file"
         printf '  - %s\n' "${problems[@]}" | LC_ALL=C sort -u >>"$log_file"
@@ -614,18 +638,20 @@ run_python_tool_tests() {
         return 0
     fi
 
-    if [ "${#tracked[@]}" -eq 0 ]; then
-        printf 'tools/check: no tracked python tool test files found under tools/tests or tools/monthly.\n' >>"$log_file"
-        end_ms=$(now_ms)
-        elapsed_ms=$(( end_ms - start_ms ))
-        if [ "$elapsed_ms" -lt 0 ]; then
-            elapsed_ms=0
-        fi
-        record_check_failure python-tool-tests "$elapsed_ms" 1 "$log_file"
-        return 0
-    fi
-
-    run_check python-tool-tests tools false python3 -B -m unittest "${tracked[@]}"
+    local py_runner
+    py_runner='import os, sys, unittest
+root = os.path.realpath(os.getcwd())
+sys.path.insert(0, root)
+loader = unittest.TestLoader()
+suite = unittest.TestSuite()
+for rel in sys.argv[1:]:
+    suite.addTests(loader.loadTestsFromName(rel[:-3].replace("/", ".")))
+if suite.countTestCases() == 0:
+    raise SystemExit("python-tool-tests: zero tests loaded")
+result = unittest.TextTestRunner(verbosity=2).run(suite)
+if result.testsRun == 0 or not result.wasSuccessful():
+    raise SystemExit(1)'
+    run_check python-tool-tests tools false python3 -I -B -c "$py_runner" "${tracked[@]}"
 }
 
 run_selected_checks() {

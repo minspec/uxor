@@ -35,6 +35,7 @@ _REPO_ROOT = str(Path(__file__).resolve().parents[2])
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
+from tools.monthly.strict_json import dumps_strict, load_strict  # noqa: E402
 from tools.monthly.timings import clean_num, gather, round_tenths  # noqa: E402
 
 # The version of the timing harness (tests/e2e/counts.ts, `measure`): a baseline recorded with
@@ -179,15 +180,13 @@ def main(argv: list[str]) -> int:
     base_steps: dict = {}
     baseline_note = ""
     try:
-        reports = []
-        for file_path in options["files"]:
-            with open(file_path, "r", encoding="utf-8") as fh:
-                reports.append(json.load(fh))
+        reports = [load_strict(file_path) for file_path in options["files"]]
         current = gather(reports)
         baseline_file = options.get("baseline")
         if baseline_file and os.path.exists(baseline_file):
-            with open(baseline_file, "r", encoding="utf-8") as fh:
-                base = json.load(fh)
+            base = load_strict(baseline_file)
+            if not isinstance(base, dict):
+                raise ValueError(f"{baseline_file} must contain a JSON object")
             base_steps = base.get("steps") or {}
             if base.get("harness") != HARNESS:
                 harness_label = base.get("harness") if base.get("harness") is not None else "unknown"
@@ -198,7 +197,7 @@ def main(argv: list[str]) -> int:
                 base = None
         elif baseline_file:
             baseline_note = f"{baseline_file} does not exist"
-    except (OSError, json.JSONDecodeError, KeyError, TypeError, AttributeError) as error:
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         print(f"release-timings: unreadable report or baseline ({error})", file=sys.stderr)
         return 64
 
@@ -242,7 +241,7 @@ def main(argv: list[str]) -> int:
         date = options.get("date") or datetime.now(timezone.utc).date().isoformat()
         recorded = baseline(current, {"commit": options.get("commit"), "date": date})
         with open(record_path, "w", encoding="utf-8") as fh:
-            fh.write(json.dumps(recorded, indent=2, ensure_ascii=False) + "\n")
+            fh.write(dumps_strict(recorded) + "\n")
 
     _append_summary(text)
     print(text)

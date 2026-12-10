@@ -14,49 +14,125 @@ report, 2 no log (Infection did not run to the end), 3 an invalid log or no muta
 """
 
 from collections import Counter
-import json
 import os
 from pathlib import Path
 import sys
 
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from tools.monthly.strict_json import (  # noqa: E402
+    dumps_strict,
+    is_finite_number,
+    is_non_negative_int,
+    load_strict,
+)
+
 SUMMARY_LIMIT = 50
+_REQUIRED_INT_STATS = (
+    "totalMutantsCount",
+    "killedCount",
+    "escapedCount",
+    "notCoveredCount",
+    "timeOutCount",
+    "errorCount",
+)
+_OPTIONAL_INT_STATS = (
+    "killedByStaticAnalysisCount",
+    "syntaxErrorCount",
+    "skippedCount",
+    "ignoredCount",
+)
+_REQUIRED_RATE_STATS = ("msi", "coveredCodeMsi", "mutationCodeCoverage")
+
+
+def _validate_mutant_list(log: dict, key: str) -> list[dict]:
+    raw = log.get(key)
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        raise ValueError(f"Infection log field '{key}' must be a JSON array")
+    validated: list[dict] = []
+    for index, entry in enumerate(raw):
+        if not isinstance(entry, dict):
+            raise ValueError(f"Infection log {key}[{index}] must be a JSON object")
+        mutator = entry.get("mutator")
+        if not isinstance(mutator, dict):
+            raise ValueError(f"Infection log {key}[{index}].mutator must be a JSON object")
+        file_path = mutator.get("originalFilePath")
+        start_line = mutator.get("originalStartLine")
+        mutator_name = mutator.get("mutatorName")
+        if not isinstance(file_path, str) or not file_path.strip():
+            raise ValueError(f"Infection log {key}[{index}].mutator.originalFilePath must be a non-empty string")
+        if not is_non_negative_int(start_line):
+            raise ValueError(f"Infection log {key}[{index}].mutator.originalStartLine must be a non-negative integer")
+        if not isinstance(mutator_name, str) or not mutator_name.strip():
+            raise ValueError(f"Infection log {key}[{index}].mutator.mutatorName must be a non-empty string")
+        diff = entry.get("diff")
+        if diff is not None and not isinstance(diff, str):
+            raise ValueError(f"Infection log {key}[{index}].diff must be a string or null")
+        validated.append(entry)
+    return validated
+
+
+def validate_log(log: object) -> tuple[dict, list[dict], list[dict]]:
+    """Validate Infection JSON log structure, finite stats, and survivor list counts."""
+    if not isinstance(log, dict):
+        raise ValueError("Infection log must be a JSON object")
+    stats = log.get("stats")
+    if not isinstance(stats, dict):
+        raise ValueError("Infection log is missing a 'stats' object")
+    for field in _REQUIRED_INT_STATS:
+        if not is_non_negative_int(stats.get(field)):
+            raise ValueError(f"Infection log stats.{field} must be a non-negative integer")
+    for field in _OPTIONAL_INT_STATS:
+        value = stats.get(field)
+        if value is not None and not is_non_negative_int(value):
+            raise ValueError(f"Infection log stats.{field} must be a non-negative integer")
+    for field in _REQUIRED_RATE_STATS:
+        if not is_finite_number(stats.get(field)):
+            raise ValueError(f"Infection log stats.{field} must be a finite number")
+    escaped = _validate_mutant_list(log, "escaped")
+    uncovered = _validate_mutant_list(log, "uncovered")
+    if len(escaped) != stats["escapedCount"]:
+        raise ValueError(
+            f"Infection log escaped list length ({len(escaped)}) does not match stats.escapedCount ({stats['escapedCount']})"
+        )
+    if len(uncovered) != stats["notCoveredCount"]:
+        raise ValueError(
+            f"Infection log uncovered list length ({len(uncovered)}) does not match stats.notCoveredCount ({stats['notCoveredCount']})"
+        )
+    return stats, escaped, uncovered
 
 
 def summarize(log: dict, root: str | Path) -> dict:
     """Summarize Infection's log into { stats, survivors, byFile }."""
+    s, escaped_list, uncovered_list = validate_log(log)
     root_str = str(root)
     prefix = root_str if root_str.endswith("/") else f"{root_str}/"
 
-    def relative(path):
-        if isinstance(path, str) and path.startswith(prefix):
+    def relative(path: str) -> str:
+        if path.startswith(prefix):
             return path[len(prefix) :]
         return path
 
     def make_survivor(status: str, mutant: dict) -> dict:
-        mutator = mutant.get("mutator") if isinstance(mutant, dict) else None
-        if not isinstance(mutator, dict):
-            mutator = {}
-        diff = mutant.get("diff") if isinstance(mutant, dict) else ""
+        mutator = mutant["mutator"]
+        diff = mutant.get("diff")
         return {
             "status": status,
-            "file": relative(mutator.get("originalFilePath")),
-            "line": mutator.get("originalStartLine"),
-            "mutator": mutator.get("mutatorName"),
-            "diff": ("" if diff is None else str(diff)).strip(),
+            "file": relative(mutator["originalFilePath"]),
+            "line": mutator["originalStartLine"],
+            "mutator": mutator["mutatorName"],
+            "diff": ("" if diff is None else diff).strip(),
         }
 
     survivors = [
-        *(make_survivor("escaped", m) for m in (log.get("escaped") or [])),
-        *(make_survivor("not covered", m) for m in (log.get("uncovered") or [])),
+        *(make_survivor("escaped", m) for m in escaped_list),
+        *(make_survivor("not covered", m) for m in uncovered_list),
     ]
-    survivors.sort(
-        key=lambda m: (
-            str(m["file"]),
-            m["line"] if isinstance(m["line"], (int, float)) else 0,
-            str(m["mutator"]),
-        )
-    )
-    s = log["stats"]
+    survivors.sort(key=lambda m: (m["file"], m["line"], m["mutator"]))
     counts = Counter(m["file"] for m in survivors)
 
     return {
@@ -146,22 +222,26 @@ def main(argv: list[str]) -> int:
     if not os.path.exists(log_file):
         return _fail(2, f"no Infection log at {log_file}: Infection did not run to the end (see its step's log).")
     try:
-        with open(log_file, "r", encoding="utf-8") as fh:
-            log = json.load(fh)
-    except (OSError, json.JSONDecodeError) as error:
+        log = load_strict(log_file)
+    except (OSError, ValueError) as error:
         return _fail(3, f"{log_file} is not valid JSON ({error}).")
-    if not isinstance(log, dict) or not isinstance(log.get("stats"), dict) or not (
-        isinstance(log["stats"].get("totalMutantsCount"), (int, float))
-        and not isinstance(log["stats"].get("totalMutantsCount"), bool)
-        and log["stats"]["totalMutantsCount"] > 0
+    if (
+        not isinstance(log, dict)
+        or not isinstance(log.get("stats"), dict)
+        or not is_non_negative_int(log["stats"].get("totalMutantsCount"))
+        or log["stats"]["totalMutantsCount"] <= 0
     ):
         return _fail(3, f"{log_file} holds no mutant: nothing was mutation-tested.")
 
     root = str(Path(__file__).resolve().parents[2])
-    result = summarize(log, root)
+    try:
+        result = summarize(log, root)
+        summary_json = dumps_strict(result) + "\n"
+    except ValueError as error:
+        return _fail(3, f"{log_file} is malformed ({error}).")
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, "infection-summary.json"), "w", encoding="utf-8") as fh:
-        fh.write(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
+        fh.write(summary_json)
     with open(os.path.join(out_dir, "survivors.md"), "w", encoding="utf-8") as fh:
         fh.write(markdown(result, None))
     text = markdown(result)
