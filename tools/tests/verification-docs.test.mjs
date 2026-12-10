@@ -52,7 +52,7 @@ test('the test inventory diagnoses a missing cited tool script', (t) => {
     const baseline = verify();
     assert.equal(baseline.status, 0, baseline.stderr);
     const checks = [
-        'tools/security-policy.mjs',
+        'tools/security_policy.py',
         'tools/tests/ci-changes.sh',
     ];
     for (const path of checks) rmSync(join(checkout, path));

@@ -23,8 +23,8 @@
 /tools/ci-changes.sh @xormania
 /tools/ci/plan_lanes.py @xormania
 /tools/php-surface.php @xormania
-/tools/security-policy.mjs @xormania
+/tools/security_policy.py @xormania
 /tools/security-sinks.json @xormania
 /tools/tests/check-kit-archive.test.mjs @xormania
 /tools/tests/check.test.mjs @xormania
-/tools/tests/security-policy.test.mjs @xormania
+/tools/tests/test_security_policy.py @xormania

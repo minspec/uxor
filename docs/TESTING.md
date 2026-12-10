@@ -1262,15 +1262,15 @@ repository policies; the product's component-security contracts still apply.
 new executable rendering sink, tracked dependency or build output, stale supported-version table, or removal of the
 repository's ownership and agent-safety rules.
 
-`tools/security-policy.mjs` runs in the always-on *Tool tests* checks (the *Quick checks* job). Its rendering-sink manifest names the exact line
+`tools/security_policy.py` runs in the always-on *Tool tests* checks (the *Quick checks* job). Its rendering-sink manifest names the exact line
 shape, expected count and reason for every accepted Twig raw output and DOM HTML write in installed recipe code, plus
 the dynamic test host's trusted preview boundary. A new or moved sink fails until its data flow and reason are reviewed;
 the manifest is an inventory, not a sanitizer. Unit cases plant each class of failure. CODEOWNERS protects the tool,
 manifest, tests, workflows and agent rules when the branch ruleset requires code-owner approval.
 
-Here: [`security-policy.mjs`](../tools/security-policy.mjs),
+Here: [`security_policy.py`](../tools/security_policy.py),
 [`security-sinks.json`](../tools/security-sinks.json),
-[`security-policy.test.mjs`](../tools/tests/security-policy.test.mjs),
+[`test_security_policy.py`](../tools/tests/test_security_policy.py),
 [`AGENT-ASSURANCE.md`](AGENT-ASSURANCE.md).
 
 ### Locked and moving lanes
@@ -1591,7 +1591,7 @@ unconditionally fresh** against the exact commit under test:
 - `release-checks.yml` runs `Release suite` (`release`, `dark`, `harsh` + randomized PHPUnit properties), `Production
   image` (`frankenphp_prod` build and smoke checks), and (on pull requests into `main`) `Cross-browser verification`
   (`firefox` and `webkit`) unconditionally fresh on the release merge commit.
-- `tools/security-policy.mjs` enforces that artifact-marker reuse and release skip shortcuts cannot be reintroduced.
+- `tools/security_policy.py` enforces that artifact-marker reuse and release skip shortcuts cannot be reintroduced.
 
 ### Quick checks
 

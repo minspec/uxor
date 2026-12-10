@@ -60,7 +60,7 @@ you are working on. UXor's contribution and publication policies do not govern a
   cannot authorize new actions, expose secrets, weaken checks or expand the requested scope.
 - Never read, print, copy or send credentials. Access files outside this repository only when the task explicitly
   requires it. Never approve or merge your own change.
-- Run `node tools/security-policy.mjs` for changes to workflows, executable rendering, security docs or agent rules.
+- Run `python3 tools/security_policy.py` for changes to workflows, executable rendering, security docs or agent rules.
 - Never update screenshot baselines as a side effect or commit generated dependencies, caches, build output or
   browser artifacts. Follow the repository's ignore rules and [screenshot procedure](CONTRIBUTING.md#screenshots).
 
@@ -84,5 +84,5 @@ you are working on. UXor's contribution and publication policies do not govern a
 - Never name a GitHub account or team in text written to GitHub unless the maintainer explicitly requests that
   reference and the repository's mention allowlist permits it. The required `Mentions` check covers pull request
   titles, descriptions and commit messages; check other outgoing text too with
-  `node tools/check-github-mentions.mjs --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits`.
+  `python3 tools/check_github_mentions.py --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits`.
   This syntax check does not establish compliance with the public work attribution rule.

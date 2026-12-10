@@ -1,7 +1,7 @@
 name: Metadata
 
 # Outbound text on GitHub names no account or team unless .github/mention-allowlist does (CONTRIBUTING.md, *Commits and
-# pull requests*; tools/check-github-mentions.mjs): a pull request's title, its description and every commit message it
+# pull requests*; tools/check_github_mentions.py): a pull request's title, its description and every commit message it
 # brings. GitHub copies the title and the description into the merge commit, so checking them here checks the merge
 # commit before it exists. The same tool refuses AI attribution (a credit trailer or a "Generated with" footer) in the
 # title, the description and each commit that neither origin/dev nor origin/main holds yet; the mention rule reads
@@ -29,9 +29,6 @@ jobs:
               with:
                   persist-credentials: false
                   fetch-depth: 0
-            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-              with:
-                  node-version: 26
             # The text reaches the script through the environment, never through the command line. Diagnostics redact
             # rejected account tokens so workflow logs never echo unallowlisted mentions.
             - name: Title and description
@@ -41,8 +38,8 @@ jobs:
                   BODY: ${{ github.event.pull_request.body }}
               run: |
                   status=0
-                  printf '%s\n' "$TITLE" | node tools/check-github-mentions.mjs --redact --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits --surface pull-request-title || status=1
-                  printf '%s\n' "$BODY" | node tools/check-github-mentions.mjs --redact --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits --surface pull-request-description || status=1
+                  printf '%s\n' "$TITLE" | python3 tools/check_github_mentions.py --redact --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits --surface pull-request-title || status=1
+                  printf '%s\n' "$BODY" | python3 tools/check_github_mentions.py --redact --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits --surface pull-request-description || status=1
                   exit $status
             - name: Commit messages
               id: commits
@@ -71,7 +68,7 @@ jobs:
                   commits=$(git rev-list "$BASE..$HEAD") || exit 1
                   for commit in $commits; do
                       checked=0
-                      node tools/check-github-mentions.mjs --redact --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits \
+                      python3 tools/check_github_mentions.py --redact --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits \
                           --surface "commit $commit" \
                           --commit "$commit" > "$RUNNER_TEMP/metadata-diagnostics" 2>&1 || checked=$?
                       [ "$checked" != 0 ] || continue

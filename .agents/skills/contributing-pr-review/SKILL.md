@@ -28,11 +28,11 @@ Run these steps only when the current task explicitly authorizes the correspondi
 8. **Validate every outbound text before committing or posting** (zero AI/model/provider/harness attribution, zero unallowlisted at-sign mentions; describe test tags, package scopes, and bot commands in plain words):
    ```bash
    # Every new commit message:
-   node tools/check-github-mentions.mjs --redact --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits --commit <sha>
+   python3 tools/check_github_mentions.py --redact --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits --commit <sha>
 
    # Every PR title/body or review reply (pass a concrete draft file, never empty stdin):
-   node tools/check-github-mentions.mjs --redact --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits --surface pr-body <draft-file>
-   node tools/check-github-mentions.mjs --redact --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits --surface review-reply <draft-file>
+   python3 tools/check_github_mentions.py --redact --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits --surface pr-body <draft-file>
+   python3 tools/check_github_mentions.py --redact --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits --surface review-reply <draft-file>
    ```
    Passing this syntax net does not replace manual review against the publication attribution rule.
 9. **Push, reply, and resolve only when authorized**: reply concisely on each addressed or superseded thread naming the commit SHA that resolved it, resolve only threads verified fixed or superseded on `HEAD`, and **never approve or merge your own pull request**.

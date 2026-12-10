@@ -659,7 +659,7 @@ run_selected_checks() {
     local total_start_ms total_end_ms total_ms
     total_start_ms=$(now_ms)
 
-    run_check security-policy    tools     false node tools/security-policy.mjs
+    run_check security-policy    tools     false python3 -I -B tools/security_policy.py
     run_check ontology           tools     false node tools/ontology.mjs --check
     run_check llms-txt           contrast  false node tools/llms-txt.mjs --check
     run_check test-inventory     tools     false node tools/test-inventory.mjs

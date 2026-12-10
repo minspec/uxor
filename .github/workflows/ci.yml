@@ -351,7 +351,7 @@ jobs:
             - name: Repository security policy
               id: tools-policy
               if: ${{ !cancelled() }}
-              run: node tools/security-policy.mjs
+              run: python3 tools/security_policy.py
 
 
             - name: Test inventory references
