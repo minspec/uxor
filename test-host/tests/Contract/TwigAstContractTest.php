@@ -256,6 +256,202 @@ final class TwigAstContractTest extends KernelTestCase
             TWIG,
             'enclosing Twig IfNode branch',
         ];
+
+        yield 'guarded only by is not same as(false) (null satisfies null !== false)' => [
+            <<<'TWIG'
+            {%- set safeAction = action|uxor_safe_url('same_origin', null) -%}
+            {%- if safeAction is not same as(false) -%}
+                <form method="post" action="{{ safeAction }}"></form>
+            {%- endif -%}
+            TWIG,
+            'enclosing Twig IfNode branch',
+        ];
+
+        yield 'guarded only by is not same as empty string (null satisfies null !== "")' => [
+            <<<'TWIG'
+            {%- set safeAction = action|uxor_safe_url('same_origin', null) -%}
+            {%- if safeAction is not same as('') -%}
+                <form method="post" action="{{ safeAction }}"></form>
+            {%- endif -%}
+            TWIG,
+            'enclosing Twig IfNode branch',
+        ];
+
+        yield 'guarded only by strict !== false (null satisfies null !== false)' => [
+            <<<'TWIG'
+            {%- set safeAction = action|uxor_safe_url('same_origin', null) -%}
+            {%- if safeAction !== false -%}
+                <form method="post" action="{{ safeAction }}"></form>
+            {%- endif -%}
+            TWIG,
+            'enclosing Twig IfNode branch',
+        ];
+
+        yield 'guarded only by strict !== empty string (null satisfies null !== "")' => [
+            <<<'TWIG'
+            {%- set safeAction = action|uxor_safe_url('same_origin', null) -%}
+            {%- if safeAction !== '' -%}
+                <form method="post" action="{{ safeAction }}"></form>
+            {%- endif -%}
+            TWIG,
+            'enclosing Twig IfNode branch',
+        ];
+
+        yield 'else branch of strict is same as(false) still permits null' => [
+            <<<'TWIG'
+            {%- set safeAction = action|uxor_safe_url('same_origin', null) -%}
+            {%- if safeAction is same as(false) -%}
+                <p>Disabled</p>
+            {%- else -%}
+                <form method="post" action="{{ safeAction }}"></form>
+            {%- endif -%}
+            TWIG,
+            'enclosing Twig IfNode branch',
+        ];
+
+        yield 'strict equality with empty string does not guard a non-empty action' => [
+            <<<'TWIG'
+            {%- set safeAction = action|uxor_safe_url('same_origin', null) -%}
+            {%- if safeAction is same as('') -%}
+                <form method="post" action="{{ safeAction }}"></form>
+            {%- endif -%}
+            TWIG,
+            'enclosing Twig IfNode branch',
+        ];
+
+        yield 'strict equality with false does not guard a non-empty action' => [
+            <<<'TWIG'
+            {%- set safeAction = action|uxor_safe_url('same_origin', null) -%}
+            {%- if safeAction === false -%}
+                <form method="post" action="{{ safeAction }}"></form>
+            {%- endif -%}
+            TWIG,
+            'enclosing Twig IfNode branch',
+        ];
+
+        yield 'strict equality with null proves null rather than non-null' => [
+            <<<'TWIG'
+            {%- set safeAction = action|uxor_safe_url('same_origin', null) -%}
+            {%- if safeAction === null -%}
+                <form method="post" action="{{ safeAction }}"></form>
+            {%- endif -%}
+            TWIG,
+            'enclosing Twig IfNode branch',
+        ];
+
+        yield 'inline uxor_safe_url guarded only by is not same as(false)' => [
+            <<<'TWIG'
+            {%- if action|uxor_safe_url('same_origin', null) is not same as(false) -%}
+                <form method="post" action="{{ action|uxor_safe_url('same_origin', null) }}"></form>
+            {%- endif -%}
+            TWIG,
+            'enclosing Twig IfNode branch',
+        ];
+
+        yield 'direct reassignment of guarded action inside if invalidates guard' => [
+            <<<'TWIG'
+            {%- set a = url1|uxor_safe_url('same_origin', null) -%}
+            {%- if a -%}
+                {%- set a = url2|uxor_safe_url('same_origin', null) -%}
+                <form method="post" action="{{ a }}"></form>
+            {%- endif -%}
+            TWIG,
+            'enclosing Twig IfNode branch',
+        ];
+
+        yield 'reassignment of variable underlying derived guard inside if invalidates guard' => [
+            <<<'TWIG'
+            {%- set a = url1|uxor_safe_url('same_origin', null) -%}
+            {%- set ok = a is not null -%}
+            {%- if ok -%}
+                {%- set a = url2|uxor_safe_url('same_origin', null) -%}
+                <form method="post" action="{{ a }}"></form>
+            {%- endif -%}
+            TWIG,
+            'enclosing Twig IfNode branch',
+        ];
+
+        yield 'reassignment of variable after derived guard is computed invalidates guard' => [
+            <<<'TWIG'
+            {%- set a = url1|uxor_safe_url('same_origin', null) -%}
+            {%- set ok = a is not null -%}
+            {%- set a = url2|uxor_safe_url('same_origin', null) -%}
+            {%- if ok -%}
+                <form method="post" action="{{ a }}"></form>
+            {%- endif -%}
+            TWIG,
+            'enclosing Twig IfNode branch',
+        ];
+
+        yield 'reassignment of derived guard variable before if invalidates guard' => [
+            <<<'TWIG'
+            {%- set a = url1|uxor_safe_url('same_origin', null) -%}
+            {%- set ok = a is not null -%}
+            {%- set ok = otherFlag -%}
+            {%- if ok -%}
+                <form method="post" action="{{ a }}"></form>
+            {%- endif -%}
+            TWIG,
+            'enclosing Twig IfNode branch',
+        ];
+
+        yield 'retroactive reassignment of guard variable inside if does not prove action' => [
+            <<<'TWIG'
+            {%- set a = url1|uxor_safe_url('same_origin', null) -%}
+            {%- set ok = otherFlag -%}
+            {%- if ok -%}
+                {%- set ok = a is not null -%}
+                <form method="post" action="{{ a }}"></form>
+            {%- endif -%}
+            TWIG,
+            'enclosing Twig IfNode branch',
+        ];
+
+        yield 'conditional reassignment inside nested if invalidates outer guard' => [
+            <<<'TWIG'
+            {%- set a = url1|uxor_safe_url('same_origin', null) -%}
+            {%- if a -%}
+                {%- if override -%}
+                    {%- set a = url2|uxor_safe_url('same_origin', null) -%}
+                {%- endif -%}
+                <form method="post" action="{{ a }}"></form>
+            {%- endif -%}
+            TWIG,
+            'enclosing Twig IfNode branch',
+        ];
+
+        yield 'capture set reassignment inside guard invalidates sanitization and guard' => [
+            <<<'TWIG'
+            {%- set a = url1|uxor_safe_url('same_origin', null) -%}
+            {%- if a -%}
+                {%- set a -%}{{ url2 }}{%- endset -%}
+                <form method="post" action="{{ a }}"></form>
+            {%- endif -%}
+            TWIG,
+            'uxor_safe_url',
+        ];
+
+        yield 'reassignment of input variable invalidates inline uxor_safe_url guard' => [
+            <<<'TWIG'
+            {%- if action|uxor_safe_url('same_origin', null) -%}
+                {%- set action = otherAction -%}
+                <form method="post" action="{{ action|uxor_safe_url('same_origin', null) }}"></form>
+            {%- endif -%}
+            TWIG,
+            'enclosing Twig IfNode branch',
+        ];
+
+        yield 'with block shadowing guarded variable invalidates guard' => [
+            <<<'TWIG'
+            {%- set a = url1|uxor_safe_url('same_origin', null) -%}
+            {%- if a -%}
+                {%- with { a: url2|uxor_safe_url('same_origin', null) } -%}
+                    <form method="post" action="{{ a }}"></form>
+                {%- endwith -%}
+            {%- endif -%}
+            TWIG,
+            'enclosing Twig IfNode branch',
+        ];
     }
 
     #[DataProvider('safePostFormFixtures')]
@@ -326,6 +522,100 @@ final class TwigAstContractTest extends KernelTestCase
             <<<'TWIG'
             {# <form method="post" action="{{ action }}"></form> #}
             <p>Safe</p>
+            TWIG,
+        ];
+
+        yield 'strict is not same as(null) guard on sanitized action' => [
+            <<<'TWIG'
+            {%- set safeAction = action|uxor_safe_url('same_origin', null) -%}
+            {%- if safeAction is not same as(null) -%}
+                <form method="post" action="{{ safeAction }}"></form>
+            {%- endif -%}
+            TWIG,
+        ];
+
+        yield 'strict !== null guard on sanitized action' => [
+            <<<'TWIG'
+            {%- set safeAction = action|uxor_safe_url('same_origin', null) -%}
+            {%- if safeAction !== null -%}
+                <form method="post" action="{{ safeAction }}"></form>
+            {%- endif -%}
+            TWIG,
+        ];
+
+        yield 'else branch of strict is same as(null) guard' => [
+            <<<'TWIG'
+            {%- set safeAction = action|uxor_safe_url('same_origin', null) -%}
+            {%- if safeAction is same as(null) -%}
+                <p>Disabled</p>
+            {%- else -%}
+                <form method="post" action="{{ safeAction }}"></form>
+            {%- endif -%}
+            TWIG,
+        ];
+
+        yield 'strict equality with non-empty literal string guards action' => [
+            <<<'TWIG'
+            {%- set safeAction = action|uxor_safe_url('same_origin', null) -%}
+            {%- if safeAction === '/account/delete' -%}
+                <form method="post" action="{{ safeAction }}"></form>
+            {%- endif -%}
+            TWIG,
+        ];
+
+        yield 'loose != null guard on sanitized action' => [
+            <<<'TWIG'
+            {%- set safeAction = action|uxor_safe_url('same_origin', null) -%}
+            {%- if safeAction != null -%}
+                <form method="post" action="{{ safeAction }}"></form>
+            {%- endif -%}
+            TWIG,
+        ];
+
+        yield 'unrelated reassignment inside direct guard preserves guard' => [
+            <<<'TWIG'
+            {%- set a = url1|uxor_safe_url('same_origin', null) -%}
+            {%- if a -%}
+                {%- set label = 'Confirm' -%}
+                <form method="post" action="{{ a }}">{{ label }}</form>
+            {%- endif -%}
+            TWIG,
+        ];
+
+        yield 'unrelated reassignment inside derived guard preserves guard' => [
+            <<<'TWIG'
+            {%- set a = url1|uxor_safe_url('same_origin', null) -%}
+            {%- set ok = a is not null -%}
+            {%- if ok -%}
+                {%- set label = 'Confirm' -%}
+                {%- if showExtra -%}
+                    {%- set note = 'Extra' -%}
+                {%- endif -%}
+                <form method="post" action="{{ a }}">{{ label }}</form>
+            {%- endif -%}
+            TWIG,
+        ];
+
+        yield 'reassigned action re-guarded by inner if is accepted' => [
+            <<<'TWIG'
+            {%- set a = url1|uxor_safe_url('same_origin', null) -%}
+            {%- if a -%}
+                {%- set a = url2|uxor_safe_url('same_origin', null) -%}
+                {%- if a -%}
+                    <form method="post" action="{{ a }}"></form>
+                {%- endif -%}
+            {%- endif -%}
+            TWIG,
+        ];
+
+        yield 'reassignment in earlier mutually exclusive if branch does not invalidate elseif guard' => [
+            <<<'TWIG'
+            {%- set a = url1|uxor_safe_url('same_origin', null) -%}
+            {%- if skip -%}
+                {%- set a = url2|uxor_safe_url('same_origin', null) -%}
+            {%- elseif a -%}
+                <form method="post" action="{{ a }}"></form>
+            {%- endif -%}
             TWIG,
         ];
     }
