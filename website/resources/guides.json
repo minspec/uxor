@@ -3,7 +3,7 @@
         "section": "Getting started",
         "file": "INSTALL.md",
         "title": "Set up the toolkit",
-        "description": "Prepare Twig, Stimulus, AssetMapper and Tailwind for a Symfony UX Toolkit installation."
+        "description": "Two-lane quick start: fast coding-agent setup with xormania/uxor (require-dev) or recipes-only Symfony UX Toolkit setup with Tailwind CSS v4 and AssetMapper."
     },
     "docs": {
         "section": "Getting started",

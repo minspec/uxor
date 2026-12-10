@@ -93,7 +93,7 @@ const lines = [
     '',
     `The UXor Symfony UX Toolkit supplies recipes that copy source files directly into your Symfony application. Each recipe documents its use and any component API.`,
     '',
-    `The links below point at release \`${ref}\`, the version this file was written for: install it with \`--kit=${kit.homepage}:${ref}\`.`,
+    `The links below point at release \`${ref}\`, the version this file was written for: install recipes directly with \`--kit=${kit.homepage}:${ref}\` (zero dev companion packages) or start with an optional \`require-dev\` companion package listed below.`,
     '',
     '## Start here',
     '',

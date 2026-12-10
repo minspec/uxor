@@ -33,21 +33,30 @@
 {% endblock %}
 
 {% block body %}
-    <div class="section examples-overview">
-        <section id="install" aria-labelledby="install-heading">
-            <h2 id="install-heading">Install a recipe</h2>
-            <p>Once your application is <a href="{{ path('app_guide', {name: 'install'}) }}">configured for Symfony UX Toolkit</a>, add the button component with this command.</p>
-            <pre tabindex="0"><code>php bin/console ux:install button \
-    --kit={{ kit.manifest.homepage }}:{{ ref }}</code></pre>
-        </section>
-        <section aria-labelledby="demo-heading">
-            <h2 id="demo-heading">See the recipes together</h2>
-            <p>The <a href="{{ demo_site }}">demo app</a> is a small application built with UXor, with its own site: its dashboard and account pages show how the recipes fit together.</p>
-            {% if companions|length > 0 %}
-                <p>Want offline recipe search, Mate tools, or Mago/Serena browser diagnostics? Pair the kit with the optional <a href="#companions">companion Composer packages</a>.</p>
-            {% endif %}
-        </section>
-    </div>
+    <section id="quickstart" class="section" aria-labelledby="quickstart-heading">
+        <h2 id="quickstart-heading">Quick start</h2>
+        <p>Choose the lane that fits your workflow — both install the exact same UXor recipes into your Symfony app with zero runtime lock-in. See how the recipes fit together in the <a href="{{ demo_site }}">demo app</a>.</p>
+        <div class="examples-overview">
+            <section id="quickstart-agent" aria-labelledby="quickstart-agent-heading">
+                <h3 id="quickstart-agent-heading">Option 1 — Fast start with a coding agent</h3>
+                <p><strong>Recommended (dev-only):</strong> one <code>require-dev</code> install pulls in UXor Companion (<code>vendor/bin/uxor</code> plus Mate tools and skills), <code>symfony/ux-toolkit</code>, <code>symfony/http-client</code>, and <code>xormania/php-xor</code> (<code>auto-setup: false</code> by default). Disappears completely with <code>--no-dev</code>.</p>
+                <pre tabindex="0"><code>composer config minimum-stability beta
+composer config prefer-stable true
+composer config allow-plugins.symfony/ai-mate-composer-plugin true
+composer config allow-plugins.carthage-software/mago true
+composer config allow-plugins.xormania/php-xor true
+composer require --dev xormania/uxor</code></pre>
+                <p>Then tell your coding agent: <em>"Set up UXor in this Symfony app and build [your screen]."</em> The bundled skills (<code>uxor-setup</code>, <code>uxor-build</code>, <code>uxor-verify</code>) handle prerequisites, recipe planning and installation, wiring checks, and live verification. Review compatibility, plugin controls, and security boundaries in <a href="{{ path('app_guide', {name: 'install'}) }}#optional-companion-packages">Optional companion packages</a>.</p>
+            </section>
+            <section id="install" aria-labelledby="install-heading">
+                <h3 id="install-heading">Option 2 — Recipes only</h3>
+                <p><strong>Zero dev companion packages:</strong> once your application is <a href="{{ path('app_guide', {name: 'install'}) }}">configured for Symfony UX Toolkit</a>, install recipes directly with <code>ux:install</code>.</p>
+                <pre tabindex="0"><code>php bin/console ux:install theme --kit={{ kit.manifest.homepage }}:{{ ref }}
+php bin/console ux:install button --kit={{ kit.manifest.homepage }}:{{ ref }}</code></pre>
+                <p>Agents working without Composer companions can read <a href="{{ base_path }}/llms.txt"><code>llms.txt</code></a> and <a href="{{ base_path }}/recipes.json"><code>recipes.json</code></a> directly.</p>
+            </section>
+        </div>
+    </section>
 
     <section id="guides" class="section" aria-labelledby="guides-heading">
         <h2 id="guides-heading">Guides</h2>
@@ -71,7 +80,7 @@
     {% if companions|length > 0 %}
         <section id="companions" class="section" aria-labelledby="companions-heading">
             <h2 id="companions-heading">Optional companion packages</h2>
-            <p>UXor recipes are copied straight into your application with zero runtime dependency. When you want offline recipe search, coding-agent workflows, or Symfony static analysis and browser diagnostics during development, pair the kit with these independent <code>require-dev</code> Composer packages. Review tested compatibility, provenance, and security boundaries in <a href="{{ path('app_guide', {name: 'install'}) }}#optional-companion-packages">Optional companion packages</a>.</p>
+            <p>UXor recipes are copied straight into your application with zero runtime dependency. When you want the all-in-one coding-agent starter or standalone Symfony static analysis and browser diagnostics during development, pair the kit with these independent <code>require-dev</code> Composer packages. Review tested compatibility, plugin controls, and security boundaries in <a href="{{ path('app_guide', {name: 'install'}) }}#optional-companion-packages">Optional companion packages</a>.</p>
             <ul class="cards companion-cards">
                 {% for companion in companions %}
                     <li class="card companion-card">
