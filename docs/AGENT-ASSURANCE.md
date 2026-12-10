@@ -44,8 +44,8 @@ code-owner approval. The ruleset is therefore part of this control and must rema
   `pull_request_target` or `permissions: write-all`, top-level workflow permissions do not stay read-only
   (`contents: read` with no writes), or a remote response is piped into a shell;
 - an `actions/checkout` step omits `persist-credentials: false`, a job requests a write permission outside the
-  reviewed `jobWrites` allowlist, a workflow uses `secrets: inherit` or reads a secret outside the single allowed
-  image-refresh GitHub App private-key input, an untrusted GitHub expression (`${{ github.event.* }}`,
+  reviewed `jobWrites` allowlist, a workflow uses `secrets: inherit` or reads a secret outside the reviewed GitHub App
+  private-key inputs (`refresh-images.yml` `propose` and `release.yml` `sync-dev`), an untrusted GitHub expression (`${{ github.event.* }}`,
   `${{ github.head_ref }}`, `${{ inputs.* }}`, or whole/computed `github` context) is expanded directly inside a
   `run:` script instead of passed through `env:`, or `.github/workflows/release-checks.yml` tries to skip release
   verification via prior-run reuse (`steps.reuse`) or `run=false`;
@@ -61,9 +61,9 @@ movement fail closed; the reviewer still has to follow the data to its source an
 sanitization boundary. Both the check and its manifest are code-owner paths.
 
 **Protected paths.** Some paths stay with the maintainer whatever component owners are added: a change to one needs the
-maintainer's review, which the ruleset for `main` requires on its pull requests. Pull requests into `dev` are not
-required to have that review, and no active ruleset covers release branches, so there the maintainer's own merging is
-what holds. Besides `.github/`, `AGENTS.md`, `SECURITY.md` and the policy's own files (`tools/security-policy.mjs`,
+maintainer's review, which the ruleset for `main` requires on its pull requests. Pull requests into `dev`, `release/*`,
+and `work/*` (excluding `work/*--*`) still require CI, `Mentions`, and `CodeQL` under their active rulesets, while
+code-owner review stays gated at `main`. Besides `.github/`, `AGENTS.md`, `SECURITY.md` and the policy's own files (`tools/security-policy.mjs`,
 `tools/security-sinks.json`, `tools/tests/security-policy.test.mjs`), they include the CI change-selection and
 lane-planning scripts (`tools/ci-changes.sh`, `tools/ci/plan-lanes.mjs`), the companion package policy and metadata
 (`tools/check-companions.mjs`, `tools/companions.json`), the project ontology (`tools/ontology.json`,
