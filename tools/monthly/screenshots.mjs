@@ -3,33 +3,42 @@
  * The monthly job's cross-browser screenshots (docs/TESTING.md, *Monthly job*), report-only (owner decision 6c, A2):
  * reads the Playwright JSON report of a Firefox or WebKit run with PW_SCREENSHOTS=all, which compares every
  * @screenshot test with the Chromium baselines, and says of each test whether it matches, differs (with the ratio of
- * different pixels Playwright gives, when it gives one) or failed another way. The trends (trends.mjs) compare that
- * with last month's. Tests are keyed by project (without the engine's suffix), file and titles, not by line, so a
- * line added above a test keeps it the same test next month: `examples <file> › <title>`.
+ * different pixels Playwright gives, when it gives one) or failed another way. A test counts as `differs` only when
+ * it ended with status `failed` and every error in its last attempt is a screenshot comparison diff (including
+ * `forms.spec.ts` `maxChannelDelta` parity assertions); any non-diff error (pageGuard, CSP, crash, timeout) classifies
+ * the test as `error` instead of masking it behind a pixel diff. Unexecuted tests (no recorded attempt) fail closed.
+ * The trends (trends.mjs) compare that with last month's. Tests are keyed by project (without the engine's suffix),
+ * file and titles, not by line, so a line added above a test keeps it the same test next month:
+ * `examples <file> › <title>`.
  *
  * Usage: node tools/monthly/screenshots.mjs --browser <firefox|webkit> --shard <n>/<total> --out <dir> <results.json>
  *        node tools/monthly/screenshots.mjs --merge --browsers firefox,webkit --out <dir> <screenshots-*.json>...
  * The first writes <dir>/screenshots-<browser>-<n>.json; the second merges the shards into <dir>/screenshots.json
  * ({ <browser>: { <test>: { status, ratio } } }) and <dir>/screenshots.md (also appended to $GITHUB_STEP_SUMMARY),
  * only when every shard of every engine named is there: a missing one makes no report, never partial totals.
- * Exit status 0; 1 when the report holds no test (nothing was compared) or a shard is missing; 64 on bad usage or an
- * unreadable input.
+ * Exit status 0; 1 when the report holds no test (nothing was compared), has unexecuted tests, or a shard is missing;
+ * 64 on bad usage or an unreadable input.
  */
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+const ANSI = /\u001b\[[0-9;]*m/g;
 const COMPARISON = /toHaveScreenshot|toMatchSnapshot|Screenshot comparison failed/;
+const PARITY_SPEC = /(?:^|\/)forms\.spec\.ts$/;
+const PARITY_DIFF = /\bpair\b[\s\S]*\btoBeLessThanOrEqual\b/;
 const RATIO = /ratio ([\d.]+) of all image pixels/;
 
-/** Every test of the report with its key: the describe titles above the spec's, nested suites included. */
+const stripAnsi = (text) => String(text ?? '').replace(ANSI, '');
+
+/** Every test of the report with its key and spec file: the describe titles above the spec's, nested suites included. */
 function* testsOf(suites = [], titles = []) {
     for (const suite of suites) {
         const path = suite.title && suite.title !== suite.file ? [...titles, suite.title] : titles;
         for (const spec of suite.specs ?? []) {
             for (const test of spec.tests ?? []) {
                 const project = (test.projectName ?? '').replace(/-(firefox|webkit)$/, '');
-                yield [`${project} ${spec.file} › ${[...path, spec.title].join(' › ')}`, test];
+                yield [`${project} ${spec.file} › ${[...path, spec.title].join(' › ')}`, test, spec.file ?? ''];
             }
         }
         yield* testsOf(suite.suites, path);
@@ -38,20 +47,29 @@ function* testsOf(suites = [], titles = []) {
 
 export function screenshotResults(report, browser, shard = null) {
     const tests = {};
-    for (const [key, test] of testsOf(report.suites)) {
+    const unexecuted = [];
+    for (const [key, test, file] of testsOf(report.suites)) {
         const last = test.results?.at(-1);
         if (!last) {
+            unexecuted.push(key);
             continue;
         }
-        const message = (last.errors ?? []).map((error) => error.message ?? '').join('\n');
         if ('passed' === last.status) {
             tests[key] = { status: 'matches', ratio: null };
-        } else if (COMPARISON.test(message)) {
-            const ratio = message.match(RATIO);
-            tests[key] = { status: 'differs', ratio: ratio ? Number(ratio[1]) : null };
+            continue;
+        }
+        const messages = (last.errors ?? []).map((error) => stripAnsi(error.message));
+        const isParitySpec = PARITY_SPEC.test(file);
+        const isComparison = (text) => COMPARISON.test(text) || (isParitySpec && PARITY_DIFF.test(text));
+        if ('failed' === last.status && messages.length > 0 && messages.every(isComparison)) {
+            const ratios = messages.map((text) => text.match(RATIO)).filter(Boolean).map((match) => Number(match[1]));
+            tests[key] = { status: 'differs', ratio: ratios.length ? Math.max(...ratios) : null };
         } else {
             tests[key] = { status: 'error', ratio: null };
         }
+    }
+    if (unexecuted.length) {
+        throw new Error(`${unexecuted.length} unexecuted test${1 === unexecuted.length ? '' : 's'} (no result recorded): ${unexecuted.slice(0, 5).join(', ')}`);
     }
 
     return { browser, shard, tests };
@@ -120,7 +138,13 @@ function main(argv) {
     }
     mkdirSync(out, { recursive: true });
     if (!isMerge) {
-        const result = screenshotResults(inputs[0], browser, shard);
+        let result;
+        try {
+            result = screenshotResults(inputs[0], browser, shard);
+        } catch (error) {
+            console.error(`screenshots: incomplete shard (${error.message})`);
+            return 1;
+        }
         if (!Object.keys(result.tests).length) {
             console.error(`screenshots: no test in ${files[0]}: nothing was compared`);
             return 1;

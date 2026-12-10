@@ -41,9 +41,9 @@ export function collect({ php, infection, js, timings, screenshots }, meta) {
     };
 }
 
-const differing = (browser) => (m) => {
+const screenshotCount = (browser, status) => (m) => {
     const tests = m.screenshots?.[browser];
-    return tests ? Object.values(tests).filter((t) => 'differs' === t.status).length : undefined;
+    return tests ? Object.values(tests).filter((t) => status === t.status).length : undefined;
 };
 const screenshotTotal = (browser) => (m) => `/${Object.keys(m.screenshots[browser]).length}`;
 
@@ -55,23 +55,35 @@ const metrics = [
     ['Surviving mutants (escaped + not covered)', (m) => (m.infection ? m.infection.escaped + m.infection.notCovered : undefined), (m) => ` of ${m.infection.total}`],
     ['JS controller lines', (m) => m.js?.lines.pct, '%'],
     ['JS controller methods run', (m) => m.js?.methods.run, (m) => `/${m.js.methods.total}`],
-    ['Firefox screenshots differing from the Chromium baselines', differing('firefox'), screenshotTotal('firefox')],
-    ['WebKit screenshots differing from the Chromium baselines', differing('webkit'), screenshotTotal('webkit')],
+    ['Firefox screenshots differing from the Chromium baselines', screenshotCount('firefox', 'differs'), screenshotTotal('firefox')],
+    ['Firefox screenshot errors (failed other than by a difference)', screenshotCount('firefox', 'error'), screenshotTotal('firefox')],
+    ['WebKit screenshots differing from the Chromium baselines', screenshotCount('webkit', 'differs'), screenshotTotal('webkit')],
+    ['WebKit screenshot errors (failed other than by a difference)', screenshotCount('webkit', 'error'), screenshotTotal('webkit')],
 ];
 
-/** Screenshot tests by change since last time, per engine. */
-function screenshotChanges(now = {}, before = {}) {
+/** Screenshot tests by change since last time, per engine, covering matches, differs and error transitions. */
+export function screenshotChanges(now = {}, before = {}) {
     const newly = [];
     const fixed = [];
     const changed = [];
+    const newlyErrored = [];
+    const recovered = [];
     for (const [browser, tests] of Object.entries(now)) {
         for (const [key, t] of Object.entries(tests)) {
             const was = before[browser]?.[key];
+            const ratio = (r) => (null === r || undefined === r ? '?' : r);
             if (!was) {
+                if ('error' === t.status) {
+                    newlyErrored.push(`${browser} \`${key}\` (new → error)`);
+                }
                 continue;
             }
-            const ratio = (r) => (null === r ? '?' : r);
-            if ('differs' === t.status && 'matches' === was.status) {
+            if ('error' === t.status && 'error' !== was.status) {
+                newlyErrored.push(`${browser} \`${key}\` (${was.status} → error)`);
+            } else if ('error' !== t.status && 'error' === was.status) {
+                const detail = 'differs' === t.status && null !== t.ratio ? `, ratio ${t.ratio}` : '';
+                recovered.push(`${browser} \`${key}\` (error → ${t.status}${detail})`);
+            } else if ('differs' === t.status && 'matches' === was.status) {
                 newly.push(`${browser} \`${key}\`${null === t.ratio ? '' : ` (ratio ${t.ratio})`}`);
             } else if ('matches' === t.status && 'differs' === was.status) {
                 fixed.push(`${browser} \`${key}\``);
@@ -81,7 +93,7 @@ function screenshotChanges(now = {}, before = {}) {
         }
     }
 
-    return { newly, fixed, changed };
+    return { newly, fixed, changed, newlyErrored, recovered };
 }
 
 /** The timings table: each step's median and INP next to last time's. */
@@ -141,6 +153,8 @@ export function markdown(current, previous, note) {
         ];
         const shots = screenshotChanges(current.screenshots ?? {}, previous.screenshots ?? {});
         sections.push(
+            ['Screenshots that error now (failed other than by a difference)', shots.newlyErrored],
+            ['Screenshots that stopped erroring', shots.recovered],
             ['Screenshots that differ now and matched last time', shots.newly],
             ['Screenshots that match now and differed last time', shots.fixed],
             ['Screenshots whose difference changed', shots.changed],

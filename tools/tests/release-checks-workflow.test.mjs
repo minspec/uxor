@@ -241,9 +241,9 @@ test('the matrix cannot publish baselines until all lanes and their frozen check
     }
 });
 
-test('Monthly runs for same-repository release branches marked ready and uses the development baseline', (t) => {
+test('Monthly runs for non-draft same-repository release branches (including synchronize) and uses the development baseline', (t) => {
     const monthly = readFileSync(join(root, '.github/workflows/monthly.yml'), 'utf8');
-    assert.match(monthly, /^ {4}pull_request:\n {8}types: \[ready_for_review\]\n {8}branches: \[main\]/m);
+    assert.match(monthly, /^ {4}pull_request:\n {8}types: \[opened, synchronize, reopened, ready_for_review\]\n {8}branches: \[main\]/m);
     const check = jobText('eligible', monthly);
     const condition = check.match(/^ {8}if: (.*)$/m)[1];
     const eligibility = stepIn(monthly, 'eligible', 'select');
@@ -252,23 +252,25 @@ test('Monthly runs for same-repository release branches marked ready and uses th
 
     const fx = scratch(t);
     const output = join(fx.temp, 'monthly-output');
-    for (const [event, branch, repo, eligible] of [
-        ['pull_request', 'dev', 'example/project', true],
-        ['pull_request', 'release/0.3.5', 'example/project', true],
-        ['pull_request', 'release-0.3.5', 'example/project', false],
-        ['pull_request', 'topic/release-0.3.5', 'example/project', false],
-        ['pull_request', 'release/0.3.5', 'fork/project', false],
-        ['pull_request', 'dev', 'fork/project', false],
-        ['pull_request', 'maintenance', 'example/project', false],
-        ['pull_request', 'automation/release/0.3.5', 'example/project', false],
-        ['pull_request', 'release/v0.3.5', 'example/project', false],
-        ['pull_request', 'release/0.3.5-rc.1', 'example/project', false],
-        ['pull_request', 'release-0.3.5/follow-up', 'example/project', false],
-        ['workflow_dispatch', 'maintenance', 'example/project', true],
-        ['schedule', 'main', 'example/project', false],
+    for (const [event, branch, repo, draft, eligible] of [
+        ['pull_request', 'dev', 'example/project', false, true],
+        ['pull_request', 'dev', 'example/project', true, false],
+        ['pull_request', 'release/0.3.5', 'example/project', false, true],
+        ['pull_request', 'release/0.3.5', 'example/project', true, false],
+        ['pull_request', 'release-0.3.5', 'example/project', false, false],
+        ['pull_request', 'topic/release-0.3.5', 'example/project', false, false],
+        ['pull_request', 'release/0.3.5', 'fork/project', false, false],
+        ['pull_request', 'dev', 'fork/project', false, false],
+        ['pull_request', 'maintenance', 'example/project', false, false],
+        ['pull_request', 'automation/release/0.3.5', 'example/project', false, false],
+        ['pull_request', 'release/v0.3.5', 'example/project', false, false],
+        ['pull_request', 'release/0.3.5-rc.1', 'example/project', false, false],
+        ['pull_request', 'release-0.3.5/follow-up', 'example/project', false, false],
+        ['workflow_dispatch', 'maintenance', 'example/project', false, true],
+        ['schedule', 'main', 'example/project', false, false],
     ]) {
-        const label = `${event}/${branch}/${repo}`;
-        const github = { event_name: event, head_ref: branch, ref_name: branch, repository: 'example/project', event: { pull_request: { head: { repo: { full_name: repo } } } } };
+        const label = `${event}/${branch}/${repo}/draft=${draft}`;
+        const github = { event_name: event, head_ref: branch, ref_name: branch, repository: 'example/project', event: { pull_request: { draft, head: { repo: { full_name: repo } } } } };
         writeFileSync(output, '');
         if (holds(condition, { github })) {
             const out = shell(eligibility.run, fx, {

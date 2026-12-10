@@ -13,3 +13,6 @@ twig:
 when@test:
     twig:
         strict_variables: true
+        # No on-disk template cache in test runs: Infection's parallel workers must compile against each mutated Twig
+        # extension instead of reading pre-warmed compiled templates from var/cache/test/twig/.
+        cache: false
