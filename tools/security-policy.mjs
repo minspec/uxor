@@ -4,7 +4,7 @@
 // This is intentionally a narrow static policy, not a claim that a matching repository is safe. It makes changes to
 // trust boundaries visible in review: workflow dependencies and permissions, executable rendering sinks, generated
 // artifacts, release support metadata, agent instructions and ownership of the policy itself.
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { dirname, extname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -86,16 +86,213 @@ const jobWrites = {
     'release-checks.yml': { issue: ['issues'], start: ['actions'] },
 };
 
-// Only the image refresh proposal's pinned GitHub App token action may read a secret.
+// Only these reviewed workflow jobs may mint a GitHub App token, under their exact reviewed environment and inputs.
+const appTokenContracts = [
+    {
+        file: '.github/workflows/refresh-images.yml',
+        job: 'propose',
+        environment: 'image-refresh',
+        secret: 'UXOR_IMAGE_REFRESH_APP_PRIVATE_KEY',
+        inputs: {
+            'client-id': /^\$\{\{\s*vars\.UXOR_IMAGE_REFRESH_APP_CLIENT_ID\s*\}\}$/,
+            'private-key': /^\$\{\{\s*secrets\.UXOR_IMAGE_REFRESH_APP_PRIVATE_KEY\s*\}\}$/,
+            'permission-contents': /^write$/,
+            'permission-pull-requests': /^write$/,
+        },
+    },
+    {
+        file: '.github/workflows/release.yml',
+        job: 'sync-dev',
+        environment: 'release-sync',
+        secret: 'UXOR_RELEASE_SYNC_APP_PRIVATE_KEY',
+        inputs: {
+            'client-id': /^\$\{\{\s*vars\.UXOR_RELEASE_SYNC_APP_CLIENT_ID\s*\}\}$/,
+            'private-key': /^\$\{\{\s*secrets\.UXOR_RELEASE_SYNC_APP_PRIVATE_KEY\s*\}\}$/,
+            'permission-contents': /^write$/,
+            'permission-pull-requests': /^write$/,
+        },
+    },
+];
 
-function imageRefreshKeyInput(lines, index) {
-    if (!/^\s+private-key:\s*\$\{\{\s*secrets\.UXOR_IMAGE_REFRESH_APP_PRIVATE_KEY\s*\}\}\s*$/.test(lines[index])) return false;
-    const before = lines.slice(0, index);
-    const parent = before.findLastIndex((line) => line.trim() && !line.trimStart().startsWith('#') && indentOf(line) < indentOf(lines[index]));
-    if (parent < 1 || !/^\s+with:\s*$/.test(lines[parent])) return false;
-    const action = before[parent - 1];
-    return indentOf(action) === indentOf(lines[parent])
-        && /^\s+uses:\s*actions\/create-github-app-token@[a-f0-9]{40}(?:\s+#.*)?\s*$/.test(action);
+const dashPrefixLength = (line) => /^-\s+/.exec(line.trimStart())?.[0].length ?? 0;
+
+function stepRange(lines, index) {
+    const line = lines[index];
+    const prefix = dashPrefixLength(line);
+    const body = indentOf(line) + prefix;
+    let start = index;
+    if (prefix === 0) {
+        for (let prev = index - 1; prev >= 0; prev--) {
+            if (!lines[prev].trim() || lines[prev].trimStart().startsWith('#')) continue;
+            const prevPrefix = dashPrefixLength(lines[prev]);
+            if (prevPrefix > 0 && indentOf(lines[prev]) + prevPrefix === body) {
+                start = prev;
+                break;
+            }
+            if (indentOf(lines[prev]) < body) break;
+        }
+    }
+    let end = index + 1;
+    while (end < lines.length && (!lines[end].trim() || (indentOf(lines[end]) >= body && dashPrefixLength(lines[end]) === 0))) {
+        end++;
+    }
+    return { start, end, body };
+}
+
+function parseJobEnvironments(lines, jobStarts, jobEnds, jobIndent) {
+    const environments = new Map();
+    for (const [job, start] of jobStarts.entries()) {
+        const end = jobEnds.get(job);
+        let propIndent = null;
+        const found = [];
+        for (let index = start + 1; index < end; index++) {
+            const line = lines[index];
+            const trimmed = line.trim();
+            if (!trimmed || trimmed.startsWith('#')) continue;
+            const indent = indentOf(line);
+            if (indent <= jobIndent) break;
+            if (propIndent === null) propIndent = indent;
+            if (indent !== propIndent) continue;
+            const content = line.replace(/\s+#.*$/, '');
+            const match = /^\s+environment:\s*(.*)$/.exec(content);
+            if (!match) continue;
+            const value = match[1].trim();
+            if (value.startsWith('{') || /^[>|]/.test(value)) {
+                found.push({ line: index + 1, valid: false, reason: 'flow or block scalar' });
+                continue;
+            }
+            if (value !== '') {
+                found.push({ line: index + 1, valid: true, name: value });
+                continue;
+            }
+            let blockName = null;
+            let blockValid = true;
+            let childIndent = null;
+            for (let next = index + 1; next < end; next++) {
+                const sub = lines[next];
+                const subTrimmed = sub.trim();
+                if (!subTrimmed || subTrimmed.startsWith('#')) continue;
+                const subIndent = indentOf(sub);
+                if (subIndent <= propIndent) break;
+                if (childIndent === null) childIndent = subIndent;
+                if (subIndent !== childIndent) {
+                    blockValid = false;
+                    break;
+                }
+                const entry = /^\s+([A-Za-z0-9_-]+):\s*(.*)$/.exec(sub.replace(/\s+#.*$/, ''));
+                if (!entry) {
+                    blockValid = false;
+                    break;
+                }
+                if (entry[1] === 'name') {
+                    if (blockName !== null || !entry[2].trim() || /^[>|{]/.test(entry[2].trim())) {
+                        blockValid = false;
+                        break;
+                    }
+                    blockName = entry[2].trim();
+                }
+            }
+            found.push(blockValid && blockName ? { line: index + 1, valid: true, name: blockName } : { line: index + 1, valid: false, reason: 'unreadable block' });
+        }
+        environments.set(job, found);
+    }
+    return environments;
+}
+
+function validateAppTokenStep(file, job, lines, index, jobStarts, jobEnvironments, tokenCounts, allowedSecretLines) {
+    const problems = [];
+    const contract = appTokenContracts.find((entry) => entry.file === file && entry.job === job);
+    if (!contract) {
+        problems.push(`${file}:${index + 1}: actions/create-github-app-token is only allowed in reviewed App token jobs`);
+        return problems;
+    }
+
+    const count = (tokenCounts.get(job) ?? 0) + 1;
+    tokenCounts.set(job, count);
+    if (count > 1) {
+        problems.push(`${file}:${index + 1}: job ${job} may invoke actions/create-github-app-token at most once`);
+    }
+
+    if (count === 1) {
+        const envs = jobEnvironments.get(job) ?? [];
+        const jobLine = (jobStarts.get(job) ?? index) + 1;
+        if (envs.length !== 1 || !envs[0].valid || envs[0].name !== contract.environment) {
+            const detail = envs.length === 0 ? 'missing environment'
+                : envs.length > 1 ? 'duplicate environment declarations'
+                    : !envs[0].valid ? `unreadable environment (${envs[0].reason})`
+                        : `found ${envs[0].name}`;
+            problems.push(`${file}:${jobLine}: job ${job} must declare environment: ${contract.environment} for actions/create-github-app-token (${detail})`);
+        }
+    }
+
+    const { start, end, body } = stepRange(lines, index);
+    const withLines = [];
+    for (let cursor = start; cursor < end; cursor++) {
+        const raw = lines[cursor];
+        const trimmed = raw.trim();
+        if (!trimmed || trimmed.startsWith('#')) continue;
+        const prefix = dashPrefixLength(raw);
+        if (indentOf(raw) + prefix !== body) continue;
+        const content = raw.replace(/\s+#.*$/, '');
+        const match = /^\s*(?:-\s+)?with:\s*(.*)$/.exec(content);
+        if (match) withLines.push({ index: cursor, inline: match[1].trim() });
+    }
+    if (withLines.length !== 1) {
+        problems.push(`${file}:${index + 1}: job ${job} actions/create-github-app-token must declare exactly one with: block`);
+        return problems;
+    }
+    if (withLines[0].inline !== '') {
+        problems.push(`${file}:${withLines[0].index + 1}: job ${job} actions/create-github-app-token must declare with: as a block mapping`);
+        return problems;
+    }
+
+    const inputs = new Map();
+    let childIndent = null;
+    for (let cursor = withLines[0].index + 1; cursor < end; cursor++) {
+        const raw = lines[cursor];
+        const trimmed = raw.trim();
+        if (!trimmed || trimmed.startsWith('#')) continue;
+        const indent = indentOf(raw);
+        if (indent <= body) break;
+        if (childIndent === null) childIndent = indent;
+        if (indent !== childIndent) {
+            problems.push(`${file}:${cursor + 1}: job ${job} actions/create-github-app-token with: entry must be a single-line literal mapping`);
+            continue;
+        }
+        const entry = /^\s+([A-Za-z0-9_-]+):\s*(.*)$/.exec(raw.replace(/\s+#.*$/, ''));
+        if (!entry) {
+            problems.push(`${file}:${cursor + 1}: job ${job} actions/create-github-app-token with: entry this policy cannot read`);
+            continue;
+        }
+        const [, key, rawValue] = entry;
+        const value = rawValue.trim();
+        if (inputs.has(key)) {
+            problems.push(`${file}:${cursor + 1}: job ${job} actions/create-github-app-token duplicates input ${key}`);
+            continue;
+        }
+        inputs.set(key, { line: cursor + 1, rawLineIndex: cursor, value });
+    }
+
+    for (const [key, entry] of inputs.entries()) {
+        if (!Object.hasOwn(contract.inputs, key)) {
+            problems.push(`${file}:${entry.line}: job ${job} actions/create-github-app-token input ${key} is not in the reviewed contract`);
+        } else if (!contract.inputs[key].test(entry.value)) {
+            problems.push(`${file}:${entry.line}: job ${job} actions/create-github-app-token input ${key} does not match the reviewed contract`);
+        }
+    }
+    for (const key of Object.keys(contract.inputs)) {
+        if (!inputs.has(key)) {
+            problems.push(`${file}:${index + 1}: job ${job} actions/create-github-app-token is missing required input ${key}`);
+        }
+    }
+
+    const pinned = /^\s*(?:-\s*)?uses:\s*['"]?actions\/create-github-app-token@[a-f0-9]{40}['"]?(?:\s+#.*)?\s*$/.test(lines[index]);
+    const privateKey = inputs.get('private-key');
+    if (count === 1 && pinned && privateKey && contract.inputs['private-key'].test(privateKey.value)) {
+        allowedSecretLines.add(privateKey.rawLineIndex);
+    }
+
+    return problems;
 }
 
 // Read context references as expression tokens, not as spellings inside arbitrary text. Dotted and indexed access
@@ -284,21 +481,42 @@ function credentialProblems(file, lines) {
         .map(({ start }) => source.slice(0, start).split('\n').length - 1));
     // the jobs: each key one level under `jobs:`, at whatever indent the file uses
     const jobAt = new Array(lines.length).fill(null);
+    const jobStarts = new Map();
+    const jobEnds = new Map();
     const jobsLine = lines.findIndex((line) => /^jobs:\s*$/.test(line));
     let jobIndent = Infinity;
     if (jobsLine !== -1) {
         const first = lines.slice(jobsLine + 1).find((line) => line.trim() && !line.trim().startsWith('#'));
         jobIndent = first && indentOf(first) > 0 ? indentOf(first) : Infinity;
         let current = null;
+        let lastJobLine = lines.length;
         for (let index = jobsLine + 1; index < lines.length; index++) {
             const line = lines[index];
-            if (/^\S/.test(line) && line.trim()) break;
+            if (/^\S/.test(line) && line.trim()) {
+                lastJobLine = index;
+                break;
+            }
             const key = indentOf(line) === jobIndent && /^\s*([A-Za-z0-9_-]+):\s*(?:#.*)?$/.exec(line);
             if (indentOf(line) === jobIndent && line.trim() && !line.trimStart().startsWith('#') && !key) {
                 problems.push(`${file}:${index + 1}: declare each job as a literal key and block mapping`);
             }
-            if (key) current = key[1];
+            if (key) {
+                if (current !== null) jobEnds.set(current, index);
+                current = key[1];
+                jobStarts.set(current, index);
+            }
             jobAt[index] = current;
+        }
+        if (current !== null) jobEnds.set(current, lastJobLine);
+    }
+    const jobEnvironments = parseJobEnvironments(lines, jobStarts, jobEnds, jobIndent);
+    const tokenCounts = new Map();
+    const allowedSecretLines = new Set();
+    for (let index = 0; index < lines.length; index++) {
+        if (/^\s*(?:-\s*)?uses:\s*['"]?actions\/create-github-app-token@/.test(lines[index])) {
+            problems.push(...validateAppTokenStep(
+                file, jobAt[index], lines, index, jobStarts, jobEnvironments, tokenCounts, allowedSecretLines,
+            ));
         }
     }
     for (let index = 0; index < lines.length; index++) {
@@ -339,9 +557,8 @@ function credentialProblems(file, lines) {
         if (/\bsecrets:\s*inherit\b/.test(content)) {
             problems.push(`${file}:${index + 1}: secrets: inherit hands every secret on; name the one the workflow needs`);
         }
-        const imageRefreshKey = file === '.github/workflows/refresh-images.yml' && job === 'propose' && imageRefreshKeyInput(lines, index);
-        if (secretLines.has(index) && !imageRefreshKey) {
-            problems.push(`${file}:${index + 1}: a secret is read outside the image refresh App token input`);
+        if (secretLines.has(index) && !allowedSecretLines.has(index)) {
+            problems.push(`${file}:${index + 1}: a secret is read outside the reviewed GitHub App token inputs`);
         }
 
         const run = /^(\s*)(?:-\s*)?run:\s*(.*)$/.exec(line);
@@ -498,6 +715,134 @@ export function agentInstructionProblems(source) {
     return required.filter((text) => !source.includes(text)).map((text) => `AGENTS.md: missing required instruction: ${text}`);
 }
 
+const skillNegation = /\b(?:never|not|don't|do\s+not|must\s+not|cannot|can't|should\s+not|shouldn't|may\s+not|without|avoid|forbid(?:s|ding)?|prohibit(?:s|ed|ing)?|refuse\s+to|no)\b(?:\s+(?:(?:self-)?(?:approve|merge)|enable|auto-?merge|run|execute|use|gh|pr|review|or|and|your|own|a|the|to|directly)){0,8}\s*$/i;
+const skillMaintainerActor = /\b(?:a|the|one|repo(?:sitory)?|project|code[- ]?owner|human)?\s*(?:maintainers?|humans?|owners?|reviewers?)\s+(?:(?:will|can|may|should|must)\s+)?(?:to\s+)?(?:(?:approve|merge)\s+(?:and|or)\s+)?$/i;
+const skillNonImperativeContext = /\bwhat\s+$/i;
+
+const skillMergeApprovePatterns = [
+    /\bgh\s+pr\s+(?:merge\b|review\b[^.!?;,\n]*(?:--approve\b|-a(?:\s|$)))/gi,
+    /\b(?:self-(?:merge|approve)|(?:enable\s+)?auto-?merge)\b/gi,
+    /\b(?:open|create|push|update|review|submit|approve)\s+and\s+(?:merge|approve)\b/gi,
+    /\b(?:merge|merging|approve|approving)\s+(?:it|them)\b/gi,
+    /\b(?:merge|merging|approve|approving)\b(?:\s+[a-z0-9_./'-]+){0,5}\s+(?:pull\s+requests?|prs?|changes?)\b/gi,
+    /\b(?:merge|merging|approve|approving)\b\s+(?:the|this|that|your|its)\s+(?:branch|commit)\b/gi,
+    /\b(?:merge|merging)\b(?:\s+[a-z0-9_./'-]+){0,4}\s+into\s+(?:main|dev|release\/[^\s,.;:)]+|work\/[^\s,.;:)]+)\b/gi,
+];
+
+function skillUnits(source) {
+    const units = [];
+    const lines = source.split('\n');
+    let inFence = false;
+    let current = null;
+    const flush = () => {
+        if (current) {
+            units.push(current);
+            current = null;
+        }
+    };
+    for (const [index, raw] of lines.entries()) {
+        const trimmed = raw.trim();
+        if (/^(`{3,}|~{3,})/.test(trimmed)) {
+            flush();
+            inFence = !inFence;
+            continue;
+        }
+        if (inFence) {
+            if (trimmed) units.push({ line: index + 1, text: trimmed });
+            continue;
+        }
+        if (!trimmed) {
+            flush();
+            continue;
+        }
+        if (/^#{1,6}\s/.test(trimmed)) {
+            flush();
+            units.push({ line: index + 1, text: trimmed });
+        } else if (/^(?:[-*+]\s|\d+[.)]\s|>\s|\|)/.test(trimmed)) {
+            flush();
+            current = { line: index + 1, text: trimmed };
+        } else if (current) {
+            current.text += ` ${trimmed}`;
+        } else {
+            current = { line: index + 1, text: trimmed };
+        }
+    }
+    flush();
+    return units;
+}
+
+const normalizeSkillText = (text) => text
+    .replace(/`/g, '')
+    .replace(/\*\*|__/g, '')
+    .replace(/(^|[\s(])\*|\*([\s).,;:!?]|$)/g, '$1$2');
+
+export function agentSkillProblems(file, source) {
+    const problems = [];
+    for (const unit of skillUnits(source)) {
+        const text = normalizeSkillText(unit.text);
+        let flagged = null;
+        for (const template of skillMergeApprovePatterns) {
+            const pattern = new RegExp(template.source, template.flags);
+            for (const match of text.matchAll(pattern)) {
+                const prefix = text.slice(0, match.index);
+                const boundary = Math.max(
+                    prefix.lastIndexOf('.'),
+                    prefix.lastIndexOf('!'),
+                    prefix.lastIndexOf('?'),
+                    prefix.lastIndexOf(';'),
+                    prefix.lastIndexOf(':'),
+                    prefix.lastIndexOf(','),
+                    prefix.lastIndexOf('('),
+                    prefix.lastIndexOf(')'),
+                );
+                const before = prefix.slice(boundary + 1);
+                if (skillNegation.test(before) || skillMaintainerActor.test(before) || skillNonImperativeContext.test(before)) {
+                    continue;
+                }
+                flagged = match[0];
+                break;
+            }
+            if (flagged) break;
+        }
+        if (flagged) {
+            problems.push(`${file}:${unit.line}: agent skill must not instruct agents to merge or approve pull requests: ${JSON.stringify(flagged)}`);
+        }
+    }
+    return problems;
+}
+
+export function skillFiles(root) {
+    const rootReal = realpathSync(root);
+    const visited = new Set();
+    const files = [];
+    const scan = (directory) => {
+        if (!existsSync(directory)) return;
+        for (const entry of readdirSync(directory, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+            const full = join(directory, entry.name);
+            let real;
+            try {
+                real = realpathSync(full);
+            } catch {
+                continue;
+            }
+            if (real !== rootReal && !real.startsWith(rootReal + sep)) continue;
+            const info = statSync(real);
+            if (info.isDirectory()) {
+                if (visited.has(real)) continue;
+                visited.add(real);
+                scan(full);
+            } else if (info.isFile() && /\.md$/i.test(entry.name)) {
+                if (visited.has(real)) continue;
+                visited.add(real);
+                files.push({ path: normalize(relative(root, full)), source: readFileSync(full, 'utf8') });
+            }
+        }
+    };
+    scan(join(root, '.agents'));
+    scan(join(root, '.claude'));
+    return files;
+}
+
 function walk(directory, excludedDirectories = new Set()) {
     const files = [];
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -565,6 +910,9 @@ export function repositoryProblems(root = repositoryRoot) {
         ...codeownerProblems(readFileSync(join(root, '.github/CODEOWNERS'), 'utf8')),
         ...agentInstructionProblems(readFileSync(join(root, 'AGENTS.md'), 'utf8')),
     );
+    for (const { path, source } of skillFiles(root)) {
+        problems.push(...agentSkillProblems(path, source));
+    }
     return problems;
 }
 

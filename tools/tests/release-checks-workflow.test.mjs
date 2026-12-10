@@ -136,30 +136,33 @@ test('release checks run suite, production image, and cross-browser engines unco
 test('the required verdict fails closed whenever any fresh release lane fails or is skipped', (t) => {
     const fx = scratch(t);
     const verdict = steps('verdict').find((step) => step.id === 'decide');
-    for (const [event, changed, suite, complete, image, engines, expected] of [
-        ['daily', 'success', 'success', 'success', 'success', 'skipped', 0],
-        ['daily', 'success', 'failure', 'skipped', 'success', 'skipped', 1],
-        ['daily', 'success', 'skipped', 'skipped', 'success', 'skipped', 1],
-        ['daily', 'success', 'success', 'success', 'failure', 'skipped', 1],
-        ['daily', 'success', 'success', 'success', 'cancelled', 'skipped', 1],
-        ['daily', 'success', 'success', 'success', 'skipped', 'skipped', 1],
-        ['daily', 'failure', 'skipped', 'skipped', 'skipped', 'skipped', 1],
-        ['workflow_dispatch', 'success', 'success', 'success', 'success', 'skipped', 0],
-        ['workflow_dispatch', 'success', 'skipped', 'skipped', 'skipped', 'skipped', 1],
-        ['pull_request', 'success', 'success', 'success', 'success', 'success', 0],
-        ['pull_request', 'success', 'failure', 'skipped', 'success', 'success', 1],
-        ['pull_request', 'success', 'skipped', 'skipped', 'success', 'success', 1],
-        ['pull_request', 'success', 'success', 'success', 'failure', 'success', 1],
-        ['pull_request', 'success', 'success', 'success', 'skipped', 'success', 1],
-        ['pull_request', 'success', 'success', 'success', 'success', 'failure', 1],
-        ['pull_request', 'success', 'success', 'success', 'success', 'skipped', 1],
-        ['pull_request', 'success', 'success', 'failure', 'success', 'success', 1],
-        ['pull_request', 'failure', 'skipped', 'skipped', 'skipped', 'skipped', 1],
+    for (const [event, changed, releasePlan, suite, complete, image, engines, expected] of [
+        ['daily', 'success', 'skipped', 'success', 'success', 'success', 'skipped', 0],
+        ['daily', 'success', 'skipped', 'failure', 'skipped', 'success', 'skipped', 1],
+        ['daily', 'success', 'skipped', 'skipped', 'skipped', 'success', 'skipped', 1],
+        ['daily', 'success', 'skipped', 'success', 'success', 'failure', 'skipped', 1],
+        ['daily', 'success', 'skipped', 'success', 'success', 'cancelled', 'skipped', 1],
+        ['daily', 'success', 'skipped', 'success', 'success', 'skipped', 'skipped', 1],
+        ['daily', 'failure', 'skipped', 'skipped', 'skipped', 'skipped', 'skipped', 1],
+        ['workflow_dispatch', 'success', 'skipped', 'success', 'success', 'success', 'skipped', 0],
+        ['workflow_dispatch', 'success', 'skipped', 'skipped', 'skipped', 'skipped', 'skipped', 1],
+        ['pull_request', 'success', 'success', 'success', 'success', 'success', 'success', 0],
+        ['pull_request', 'success', 'failure', 'success', 'success', 'success', 'success', 1],
+        ['pull_request', 'success', 'skipped', 'success', 'success', 'success', 'success', 1],
+        ['pull_request', 'success', 'cancelled', 'success', 'success', 'success', 'success', 1],
+        ['pull_request', 'success', 'success', 'failure', 'skipped', 'success', 'success', 1],
+        ['pull_request', 'success', 'success', 'skipped', 'skipped', 'success', 'success', 1],
+        ['pull_request', 'success', 'success', 'success', 'success', 'failure', 'success', 1],
+        ['pull_request', 'success', 'success', 'success', 'success', 'skipped', 'success', 1],
+        ['pull_request', 'success', 'success', 'success', 'success', 'success', 'failure', 1],
+        ['pull_request', 'success', 'success', 'success', 'success', 'success', 'skipped', 1],
+        ['pull_request', 'success', 'success', 'success', 'failure', 'success', 'success', 1],
+        ['pull_request', 'failure', 'skipped', 'skipped', 'skipped', 'skipped', 'skipped', 1],
     ]) {
         const out = shell(verdict.run, fx, {
-            EVENT: event, CHANGED: changed, SUITE: suite, COMPLETE: complete, PROD_IMAGE: image, ENGINES: engines,
+            EVENT: event, CHANGED: changed, RELEASE_PLAN: releasePlan, SUITE: suite, COMPLETE: complete, PROD_IMAGE: image, ENGINES: engines,
         });
-        assert.equal(out.status, expected, `${event}/${changed}/suite=${suite}/complete=${complete}/image=${image}/engines=${engines}: ${out.stdout}${out.stderr}`);
+        assert.equal(out.status, expected, `${event}/${changed}/plan=${releasePlan}/suite=${suite}/complete=${complete}/image=${image}/engines=${engines}: ${out.stdout}${out.stderr}`);
     }
     assert.match(jobText('verdict'), /^ {8}name: \$\{\{ github\.event_name == 'pull_request' && 'Release checks' \|\| /m, 'only the pull request publishes Release checks');
 });
@@ -229,7 +232,7 @@ test('the matrix cannot publish baselines until all lanes and their frozen check
     const verdict = steps('verdict').find((step) => step.id === 'decide');
     const fx = scratch(t);
     for (const state of ['failure', 'skipped', 'cancelled']) {
-        const out = shell(verdict.run, fx, { EVENT: 'pull_request', CHANGED: 'success', SUITE: 'success', COMPLETE: state, PROD_IMAGE: 'success', ENGINES: 'success' });
+        const out = shell(verdict.run, fx, { EVENT: 'pull_request', CHANGED: 'success', RELEASE_PLAN: 'success', SUITE: 'success', COMPLETE: state, PROD_IMAGE: 'success', ENGINES: 'success' });
         assert.equal(out.status, 1, 'no required pass without aggregate completion');
     }
     assert.equal(steps('complete').find((step) => step.id === 'provenance')['continue-on-error'], undefined);
@@ -439,12 +442,49 @@ test('a valid report with a global error and no failed test does not claim a bro
     assert.deepEqual(failure, { category: 'Playwright run failure (no failed test reported)', step: 'Playwright (release checks)' });
 });
 
-test("the release pull request plans its own number on its merge commit, after What to check's checkout", (t) => {
-    const job = steps('changed');
+test('What to check enforces the main pull request target policy without blocking suites on the release plan', (t) => {
+    const changed = steps('changed');
+    assert.equal(changed.some((step) => step.id === 'release-plan'), false, 'release-plan runs in a parallel sibling job so suites are never starved');
+    assert.equal(changed.some((step) => step.id === 'companion-readiness'), false, 'companion-readiness runs alongside release-plan, not in changed');
+    const policy = changed.find((step) => step.id === 'branch-policy');
+    assert.ok(policy, 'What to check enforces allowed pull request branches into main');
+    assert.doesNotMatch(policy.run, /\$\{\{/, 'branch policy reads untrusted values from env, never inline expressions');
+    for (const event of ['push', 'schedule', 'workflow_dispatch']) {
+        assert.equal(holds(policy.if, { github: { event_name: event } }), false, `branch policy runs only on pull_request, not ${event}`);
+    }
+    const fx = scratch(t);
+    for (const [headRef, headRepo, expected] of [
+        ['dev', 'xormania/uxor', 0],
+        ['release/0.4.0', 'xormania/uxor', 0],
+        ['release/1.2.3', 'xormania/uxor', 0],
+        ['feat/my-fix', 'xormania/uxor', 1],
+        ['work/ux-css', 'xormania/uxor', 1],
+        ['release/v0.4.0', 'xormania/uxor', 1],
+        ['release/0.4.0-rc.1', 'xormania/uxor', 1],
+        ['release/next', 'xormania/uxor', 1],
+        ['dev', 'fork/uxor', 1],
+        ['release/0.4.0', 'fork/uxor', 1],
+    ]) {
+        const run = shell(policy.run, fx, { HEAD_REF: headRef, HEAD_REPO: headRepo, REPO: 'xormania/uxor', PR_NUMBER: '421' });
+        assert.equal(run.status, expected, `${headRepo}:${headRef}: ${run.stdout}${run.stderr}`);
+        if (expected === 1) {
+            assert.match(run.stdout + run.stderr, /gh pr edit 421 --base dev/);
+        }
+    }
+});
+
+test('the parallel release-plan job plans dev with --expect-new, release/X.Y.Z with --expect, and gates Release checks via verdict', (t) => {
+    const planJobText = jobText('release-plan');
+    assert.match(planJobText, /^ {8}needs: changed$/m, 'release-plan runs in parallel with checks/engines/prod-image after changed');
+    assert.match(planJobText, /^ {8}if: github\.event_name == 'pull_request'$/m, 'release-plan runs only on pull requests into main');
+    const verdictNeeds = /^ {8}needs:\s*\[([^\]]*)\]/m.exec(jobText('verdict'))?.[1].split(',').map((name) => name.trim()) ?? [];
+    assert.ok(verdictNeeds.includes('release-plan'), `verdict gates Release checks on release-plan: ${verdictNeeds.join(', ')}`);
+
+    const job = steps('release-plan');
     const checkout = job.findIndex((step) => step.uses?.startsWith('actions/checkout@'));
     const rehearsal = job.findIndex((step) => /tools\/release-plan\.sh\b[^\n]*--expect\b/.test(step.run ?? ''));
-    assert.ok(checkout >= 0, 'What to check checks out the pull request');
-    assert.ok(rehearsal >= 0, "What to check runs tools/release-plan.sh --expect on the pull request's merge commit");
+    assert.ok(checkout >= 0, 'release-plan checks out the pull request');
+    assert.ok(rehearsal >= 0, "release-plan runs tools/release-plan.sh on the pull request's merge commit");
     assert.ok(rehearsal > checkout, 'the plan runs after the checkout it reads');
     const step = job[rehearsal];
     assert.doesNotMatch(step.run, /\$\{\{/, 'the script reads GitHub values from its environment, not from expressions');
@@ -453,47 +493,32 @@ test("the release pull request plans its own number on its merge commit, after W
     const github = (event, headRef) => ({
         event_name: event, head_ref: headRef, sha: merge, event: { pull_request: { head: { ref: headRef } } },
     });
-    for (const event of ['push', 'schedule', 'workflow_dispatch']) {
-        assert.equal(holds(step.if, { github: github(event, '') }), false, `the plan expects no number on ${event}`);
-    }
-    const planner = String.raw`printf '%s\n' "$*" >> "$PLAN_CALLS"
-version= ref= notes=
-while [ $# -gt 0 ]; do
-    case "$1" in --expect) version=$2; shift ;; --ref) ref=$2; shift ;; --notes-dir) notes=$2; shift ;; esac
-    shift
-done
-if [ -n "$notes" ] && [ -n "$version" ]; then mkdir -p "$notes" && echo '- notes' > "$notes/$version.md"; fi
-[ -z "$version" ] || echo "$version $ref untagged"`;
-    const plan = (headRef) => {
+    const planner = String.raw`printf '%s\n' "$*" >> "$PLAN_CALLS"`;
+    const plan = (headRef, expectedStatus = 0) => {
         const fx = scratch(t);
         mkdirSync(join(fx.dir, 'tools'));
         writeFileSync(join(fx.dir, 'tools/release-plan.sh'), `#!/usr/bin/env bash\n${planner}\n`);
         chmodSync(join(fx.dir, 'tools/release-plan.sh'), 0o755);
         const calls = join(fx.temp, 'plan-calls');
         const context = { github: github('pull_request', headRef) };
-        if (!holds(step.if, context)) return { ran: false, calls: '' };
         const env = Object.fromEntries(Object.entries(step.env).map(([name, value]) =>
             [name, /^\$\{\{.*\}\}$/.test(value) ? String(expressionValue(value, context)) : value]));
         const run = shell(step.run, fx, {
             ...env, GITHUB_SHA: merge, GITHUB_HEAD_REF: headRef, GITHUB_EVENT_NAME: 'pull_request', PLAN_CALLS: calls,
         });
-        assert.equal(run.status, 0, `the step for ${headRef}: ${run.stdout}${run.stderr}`);
-        return { ran: true, calls: existsSync(calls) ? readFileSync(calls, 'utf8') : '' };
+        assert.equal(run.status, expectedStatus, `the step for ${headRef}: ${run.stdout}${run.stderr}`);
+        return { calls: existsSync(calls) ? readFileSync(calls, 'utf8') : '' };
     };
 
     for (const version of ['0.3.6', '1.2.3']) {
         const release = plan(`release/${version}`);
-        assert.ok(release.ran, `the step runs on the pull request of release/${version}`);
-        const expecting = release.calls.split('\n').filter((line) => /(^|\s)--expect(\s|=)/.test(line));
-        assert.equal(expecting.length > 0, true, `the planner is run with --expect: ${release.calls}`);
-        for (const line of expecting) {
-            const number = new RegExp(`(^|\\s)--expect(\\s|=)${version.replaceAll('.', '\\.')}(\\s|$)`);
-            assert.match(line, number, `the number is release/${version}'s: ${line}`);
-            assert.match(line, new RegExp(`(^|\\s)--ref(\\s|=)${merge}(\\s|$)`), `the ref is the merge commit: ${line}`);
-        }
+        const number = new RegExp(`(^|\\s)--expect(\\s|=)${version.replaceAll('.', '\\.')}(\\s|$)`);
+        assert.match(release.calls, number, `the number is release/${version}'s: ${release.calls}`);
+        assert.match(release.calls, new RegExp(`(^|\\s)--ref(\\s|=)${merge}(\\s|$)`), `the ref is the merge commit: ${release.calls}`);
     }
-    for (const headRef of ['dev', 'feature/release-notes']) {
-        const other = plan(headRef);
-        assert.doesNotMatch(other.calls, /--expect/, `no number is expected for ${headRef}`);
-    }
+    const devPlan = plan('dev');
+    assert.match(devPlan.calls, /(^|\s)--expect-new(\s|$)/, `dev -> main requires a new untagged release heading: ${devPlan.calls}`);
+    assert.match(devPlan.calls, new RegExp(`(^|\\s)--ref(\\s|=)${merge}(\\s|$)`), `the ref is the merge commit: ${devPlan.calls}`);
+
+    plan('feature/release-notes', 1);
 });

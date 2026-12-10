@@ -1784,8 +1784,12 @@ dev* job), so the daily run is `dev`'s, with `dev`'s copy of the workflow, and i
 **Always fresh — no reuse or skip shortcuts.** Every pull request into `main` runs the full release battery fresh on
 the exact merge commit (`github.sha`):
 
-- *What to check* runs `tools/release-plan.sh --dry-run --expect` and `node tools/check-companions.mjs --live`, and
-  freezes the tested SHA.
+- *What to check* verifies that a pull request targeting `main` comes from same-repository `dev` or `release/X.Y.Z`
+  (rejecting mis-targeted contribution PRs immediately with the redirect command to `dev`) and freezes the tested SHA.
+- *Release plan and companions* runs in parallel with the browser and image suites (`tools/release-plan.sh --dry-run`
+  with `--expect-new` on `dev` → `main` or `--expect X.Y.Z` on `release/X.Y.Z` → `main`, plus
+  `node tools/check-companions.mjs --live`) so draft release PRs still get full suite feedback before their final
+  release commit lands, while still gating the required *Release checks* verdict.
 - *Release suite (`release`, `dark`, `harsh`)* runs the Chromium release projects and randomized PHPUnit properties.
 - *Cross-browser verification (`firefox` and `webkit`, 3 shards each)* runs directly in parallel on the pull request's
   merge commit — no cross-workflow dispatch, polling or artifact-marker lookup.
