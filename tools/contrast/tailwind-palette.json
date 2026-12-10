@@ -1,5 +1,5 @@
 {
-    "source": "Tailwind CSS default color palette (MIT License, extracted from Tailwind CSS theme.css)",
+    "source": "Tailwind CSS default color palette (Copyright (c) Tailwind Labs, Inc., MIT License; extracted from Tailwind CSS theme.css)",
     "version": "4.3.5",
     "colors": {
         "color-amber-100": "oklch(96.2% 0.059 95.617)",
