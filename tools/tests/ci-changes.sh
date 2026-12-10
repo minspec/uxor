@@ -242,6 +242,7 @@ check ''                          tools/tests/shard-plan.test.mjs
 check ''                          tools/tests/playwright-summary.test.mjs tools/tests/workflow-step.mjs tools/tests/fixtures/playwright-results/timed.json
 check 'php runtime-export test-host prod-image' tools/sync-test-host
 # tools Tool tests runs against the real kit or its own config, on every run
+check ''                          tools/check tools/tests/check.test.mjs
 check ''                          tools/security-policy.mjs tools/security-sinks.json tools/check-github-mentions.mjs tools/check-companions.mjs
 check ''                          tools/js-duplication.mjs tools/recipe-contracts.mjs tools/recipe-imports.mjs
 check ''                          tools/plant-fault.py tools/test-host-router.php tools/planted-faults.json
