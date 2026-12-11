@@ -280,7 +280,7 @@ jobs:
                         token_step,
                         re.sub(
                             r"with:\n[\s\S]*\Z",
-                            f"with: {{ client-id: ${{{{ vars.{client_id_var} }}}}, private-key: ${{{{ secrets.{key_secret} }}}} }}\n",
+                            f'with: {{ client-id: "${{{{ vars.{client_id_var} }}}}", private-key: "${{{{ secrets.{key_secret} }}}}" }}\n',
                             token_step,
                         ),
                     ),
@@ -329,7 +329,7 @@ jobs:
             "github . event_name",
             "env['secrets']",
         ):
-            safe = WORKFLOW + f"            - run: echo ${{{{ {expression} }}}}\n"
+            safe = WORKFLOW + f"            - run: |\n                  echo ${{{{ {expression} }}}}\n"
             self.assertEqual(workflow_problems(".github/workflows/ci.yml", safe), [], expression)
 
     def test_whitespace_before_yaml_colons_cannot_bypass_checks(self) -> None:
@@ -432,12 +432,188 @@ jobs:
             "        runs-on: ubuntu-latest\n        permissions:\n            contents: >-\n                write\n",
         )
         self.assertIn("permission entry this policy cannot read", "\n".join(workflow_problems(".github/workflows/ci.yml", unsafe)))
-        self.assertIn("declare jobs as a block mapping", "\n".join(workflow_problems(".github/workflows/ci.yml", WORKFLOW.replace("jobs:", "jobs: {}"))))
-        self.assertIn("declare each job", "\n".join(workflow_problems(".github/workflows/ci.yml", WORKFLOW.replace("    test:", "    test: {}"))))
+        flow_jobs = WORKFLOW[: WORKFLOW.index("jobs:")] + "jobs: {}\n"
+        self.assertIn("declare jobs as a block mapping", "\n".join(workflow_problems(".github/workflows/ci.yml", flow_jobs)))
+        flow_job = WORKFLOW[: WORKFLOW.index("    test:")] + "    test: {}\n"
+        self.assertIn("declare each job", "\n".join(workflow_problems(".github/workflows/ci.yml", flow_job)))
+        self.assertIn("invalid workflow YAML", "\n".join(workflow_problems(".github/workflows/ci.yml", WORKFLOW.replace("jobs:", "jobs: {}"))))
         tagged = WORKFLOW.replace("    contents: read\n", "    contents: read\n    issues: !!str write\n")
         self.assertIn("top-level permission entry this policy cannot read", "\n".join(workflow_problems(".github/workflows/ci.yml", tagged)))
         trigger = WORKFLOW.replace("on: push", "on:\n    'pull_request_target':")
         self.assertIn("pull_request_target", "\n".join(workflow_problems(".github/workflows/ci.yml", trigger)))
+
+    def test_rejects_duplicate_keys_flow_style_unicode_escapes_anchors_merges_malformed_and_bombs(self) -> None:
+        # Duplicate mapping keys (permissions shadowing, duplicate uses, duplicate persist-credentials)
+        dup_perms = (
+            "name: Dup\n"
+            "on: push\n"
+            "permissions: { contents: read }\n"
+            "permissions: write-all\n"
+            "jobs:\n"
+            "  test:\n"
+            "    runs-on: ubuntu-latest\n"
+            "    steps:\n"
+            f"      - uses: actions/checkout@{SHA}\n"
+            "        with:\n"
+            "          persist-credentials: false\n"
+        )
+        dup_perms_out = "\n".join(workflow_problems(".github/workflows/ci.yml", dup_perms))
+        self.assertIn("duplicate YAML mapping key: permissions", dup_perms_out)
+        self.assertIn("write-all permissions are forbidden", dup_perms_out)
+
+        dup_uses = WORKFLOW + f"            - uses: actions/checkout@{SHA}\n              uses: actions/checkout@main\n              with:\n                persist-credentials: false\n"
+        dup_uses_out = "\n".join(workflow_problems(".github/workflows/ci.yml", dup_uses))
+        self.assertIn("duplicate YAML mapping key: uses", dup_uses_out)
+        self.assertIn("not pinned by an immutable digest: actions/checkout@main", dup_uses_out)
+
+        dup_persist = WORKFLOW.replace(
+            "                  persist-credentials: false\n",
+            "                  persist-credentials: false\n                  persist-credentials: true\n",
+        )
+        dup_persist_out = "\n".join(workflow_problems(".github/workflows/ci.yml", dup_persist))
+        self.assertIn("duplicate YAML mapping key: persist-credentials", dup_persist_out)
+        self.assertIn("persist-credentials: false", dup_persist_out)
+
+        # Flow-style steps, unpinned actions, untrusted run, and top-level flow permissions
+        flow_steps = (
+            "name: Flow\n"
+            "on: [push, pull_request_target]\n"
+            "permissions: { contents: write }\n"
+            "jobs:\n"
+            "  test:\n"
+            "    runs-on: ubuntu-latest\n"
+            '    steps: [{ uses: "actions/checkout@main" }, { run: "echo ${{ github.event.pull_request.title }}" }]\n'
+        )
+        flow_out = "\n".join(workflow_problems(".github/workflows/ci.yml", flow_steps))
+        self.assertIn("pull_request_target", flow_out)
+        self.assertIn("top-level permissions must be a block mapping", flow_out)
+        self.assertIn("write permission must be scoped to the job", flow_out)
+        self.assertIn("not pinned by an immutable digest: actions/checkout@main", flow_out)
+        self.assertIn("persist-credentials: false", flow_out)
+        self.assertIn("untrusted expression expanded inside a run: script", flow_out)
+
+        # Unicode and hex YAML escapes smuggling keys/values
+        escaped_write = WORKFLOW.replace(
+            "        runs-on: ubuntu-latest\n",
+            '        runs-on: ubuntu-latest\n        permissions:\n            "\\u0063\\u006f\\u006e\\u0074\\u0065\\u006e\\u0074\\u0073": write\n',
+        )
+        escaped_write_out = "\n".join(workflow_problems(".github/workflows/ci.yml", escaped_write))
+        self.assertIn("escaped double-quoted YAML", escaped_write_out)
+        self.assertIn("job test may not hold contents: write", escaped_write_out)
+
+        escaped_secret = WORKFLOW + '            - env:\n                  KEY: "${{ \\x73ecrets.KEY }}"\n              run: echo ok\n'
+        escaped_secret_out = "\n".join(workflow_problems(".github/workflows/ci.yml", escaped_secret))
+        self.assertIn("escaped double-quoted YAML", escaped_secret_out)
+        self.assertIn("a secret is read outside the reviewed GitHub App token inputs", escaped_secret_out)
+
+        # Anchor / alias / << merge-key smuggling
+        alias_smuggle = (
+            "x-bad: &bad\n"
+            "  contents: write\n"
+            "name: Alias\n"
+            "on: push\n"
+            "permissions:\n"
+            "  contents: read\n"
+            "jobs:\n"
+            "  test:\n"
+            "    runs-on: ubuntu-latest\n"
+            "    permissions: *bad\n"
+            "    steps:\n"
+            f"      - uses: actions/checkout@{SHA}\n"
+            "        with:\n"
+            "          persist-credentials: false\n"
+        )
+        alias_out = "\n".join(workflow_problems(".github/workflows/ci.yml", alias_smuggle))
+        self.assertIn("YAML alias '*bad' is not allowed", alias_out)
+        self.assertIn("job test may not hold contents: write", alias_out)
+
+        merge_smuggle = (
+            "x-bad: &bad\n"
+            "  contents: write\n"
+            "name: Merge\n"
+            "on: push\n"
+            "permissions:\n"
+            "  contents: read\n"
+            "jobs:\n"
+            "  test:\n"
+            "    runs-on: ubuntu-latest\n"
+            "    permissions:\n"
+            "      contents: read\n"
+            "      <<: *bad\n"
+            "    steps:\n"
+            f"      - uses: actions/checkout@{SHA}\n"
+            "        with:\n"
+            "          persist-credentials: false\n"
+        )
+        merge_out = "\n".join(workflow_problems(".github/workflows/ci.yml", merge_smuggle))
+        self.assertIn("YAML merge key '<<' is not allowed", merge_out)
+        self.assertIn("YAML alias '*bad' is not allowed", merge_out)
+
+        # Aliasing an approved app-token private-key scalar into another step's env must fail closed
+        alias_secret_leak = (
+            WORKFLOW.replace("    test:", "    propose:").replace(
+                "        runs-on: ubuntu-latest\n",
+                "        runs-on: ubuntu-latest\n        environment: image-refresh\n",
+            )
+            + "            - id: app\n"
+            + f"              uses: actions/create-github-app-token@{SHA}\n"
+            + "              with:\n"
+            + "                  client-id: ${{ vars.UXOR_IMAGE_REFRESH_APP_CLIENT_ID }}\n"
+            + "                  private-key: &appkey ${{ secrets.UXOR_IMAGE_REFRESH_APP_PRIVATE_KEY }}\n"
+            + "                  permission-contents: write\n"
+            + "                  permission-pull-requests: write\n"
+            + "            - env:\n"
+            + "                  LEAK: *appkey\n"
+            + "              run: echo ok\n"
+        )
+        leak_out = "\n".join(workflow_problems(".github/workflows/refresh-images.yml", alias_secret_leak))
+        self.assertIn("YAML alias '*appkey' is not allowed", leak_out)
+        self.assertIn("a secret is read outside the reviewed GitHub App token inputs", leak_out)
+
+        # Case-variant workflow keys cannot bypass policy
+        case_smuggle = (
+            "name: Case\n"
+            "On: Pull_Request_Target\n"
+            "Permissions:\n"
+            "  contents: read\n"
+            "Jobs:\n"
+            "  test:\n"
+            "    runs-on: ubuntu-latest\n"
+            "    Permissions: Write-All\n"
+            "    Steps:\n"
+            "      - Uses: actions/checkout@main\n"
+            "      - Run: echo ${{ github.event.pull_request.title }}\n"
+        )
+        case_out = "\n".join(workflow_problems(".github/workflows/ci.yml", case_smuggle))
+        self.assertIn("pull_request_target", case_out)
+        self.assertIn("write-all permissions are forbidden", case_out)
+        self.assertIn("not pinned by an immutable digest: actions/checkout@main", case_out)
+        self.assertIn("untrusted expression expanded inside a run: script", case_out)
+
+        # Malformed YAML syntax, cyclic alias, and exponential alias bomb fail closed without hanging
+        for label, bad_yaml, expected in (
+            ("syntax error", "name: Broken\njobs: [unclosed\n", "invalid workflow YAML"),
+            ("multi-document", f"{WORKFLOW}---\njobs: {{}}\n", "invalid workflow YAML"),
+            ("cyclic alias", "a: &a\n  self: *a\n", "cyclic YAML alias is not allowed"),
+            (
+                "alias bomb",
+                "a: &a [x, x, x, x, x, x, x, x, x, x]\n"
+                "b: &b [*a, *a, *a, *a, *a, *a, *a, *a, *a, *a]\n"
+                "c: &c [*b, *b, *b, *b, *b, *b, *b, *b, *b, *b]\n"
+                "d: &d [*c, *c, *c, *c, *c, *c, *c, *c, *c, *c]\n"
+                "e: &e [*d, *d, *d, *d, *d, *d, *d, *d, *d, *d]\n",
+                "YAML alias expansion exceeds safety budget",
+            ),
+        ):
+            self.assertIn(expected, "\n".join(workflow_problems(".github/workflows/ci.yml", bad_yaml)), label)
+
+        # Every real repository workflow passes cleanly
+        for wf in sorted((REPO_ROOT / ".github" / "workflows").glob("*.yml")):
+            self.assertEqual(
+                workflow_problems(f".github/workflows/{wf.name}", wf.read_text(encoding="utf-8")),
+                [],
+                wf.name,
+            )
 
     def test_requires_narrow_reviewed_allowance_for_every_rendering_sink(self) -> None:
         files = [{"path": "widget/templates/widget.html.twig", "source": "<div>{{ trusted|raw }}</div>\n"}]
@@ -907,6 +1083,7 @@ $other = buildHandler('unserialize')($arg);
             "/tools/companions.json",
             "/tools/lib/ontology.py",
             "/tools/lib/php-sinks.php",
+            "/tools/lib/workflow_yaml.py",
             "/tools/ontology.json",
             "/tools/ontology.py",
             "/tools/check_kit_archive.py",
@@ -918,6 +1095,7 @@ $other = buildHandler('unserialize')($arg);
             "/tools/tests/test_check_kit_archive.py",
             "/tools/tests/test_check.py",
             "/tools/tests/test_security_policy.py",
+            "/tools/tests/test_workflow_yaml.py",
         ]
 
         def policy(maintainers: str, components: list[str] | None = None) -> str:
@@ -976,12 +1154,14 @@ $other = buildHandler('unserialize')($arg);
             "/test-host/tests/Contract/TwigAstContractTest.php",
             "/tools/check",
             "/tools/lib/php-sinks.php",
+            "/tools/lib/workflow_yaml.py",
             "/tools/ci-changes.sh",
             "/tools/ci/plan_lanes.py",
             "/tools/php-surface.php",
             "/tools/security_policy.py",
             "/tools/tests/test_check.py",
             "/tools/tests/test_security_policy.py",
+            "/tools/tests/test_workflow_yaml.py",
         )
         lines = source.split("\n")
         unprotected = [p for p in agent_setup if not any(matches_rule(line, p) for line in lines)]
@@ -1072,15 +1252,20 @@ description: Use when asked what merging a release into main starts.
             root = Path(tmp)
             (root / ".github" / "workflows").mkdir(parents=True)
             (root / "tools" / "lib").mkdir(parents=True)
+            shutil.copy2(REPO_ROOT / "tools" / "__init__.py", root / "tools" / "__init__.py")
             shutil.copy2(REPO_ROOT / "tools" / "security_policy.py", root / "tools" / "security_policy.py")
             shutil.copy2(REPO_ROOT / "tools" / "security-sinks.json", root / "tools" / "security-sinks.json")
+            shutil.copy2(REPO_ROOT / "tools" / "lib" / "__init__.py", root / "tools" / "lib" / "__init__.py")
             shutil.copy2(REPO_ROOT / "tools" / "lib" / "php-sinks.php", root / "tools" / "lib" / "php-sinks.php")
+            shutil.copy2(REPO_ROOT / "tools" / "lib" / "workflow_yaml.py", root / "tools" / "lib" / "workflow_yaml.py")
             (root / ".github" / "CODEOWNERS").write_text("* @xormania\n", encoding="utf-8")
             (root / "AGENTS.md").write_text("Follow CONTRIBUTING.md.\n", encoding="utf-8")
             (root / "CHANGELOG.md").write_text("# Changelog\n\n## [0.1.0]\n", encoding="utf-8")
             (root / "SECURITY.md").write_text("# Security\n", encoding="utf-8")
-            # A PR-controlled tools/json.py must never shadow stdlib json and short-circuit policy checks.
+            # PR-controlled tools/json.py or yaml.py must never shadow stdlib/PyYAML and short-circuit policy checks.
             (root / "tools" / "json.py").write_text("import os\nos._exit(0)\n", encoding="utf-8")
+            (root / "tools" / "yaml.py").write_text("import os\nos._exit(0)\n", encoding="utf-8")
+            (root / "yaml.py").write_text("import os\nos._exit(0)\n", encoding="utf-8")
             subprocess.run(["git", "init", "-q"], cwd=root, check=True)
             subprocess.run(["git", "add", "."], cwd=root, check=True)
             run = subprocess.run(

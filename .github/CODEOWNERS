@@ -17,6 +17,7 @@
 /tools/companions.json @xormania
 /tools/lib/ontology.py @xormania
 /tools/lib/php-sinks.php @xormania
+/tools/lib/workflow_yaml.py @xormania
 /tools/ontology.json @xormania
 /tools/ontology.py @xormania
 /tools/check_kit_archive.py @xormania
@@ -28,3 +29,4 @@
 /tools/tests/test_check_kit_archive.py @xormania
 /tools/tests/test_check.py @xormania
 /tools/tests/test_security_policy.py @xormania
+/tools/tests/test_workflow_yaml.py @xormania
