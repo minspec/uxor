@@ -336,7 +336,6 @@ jobs:
                   SETUP_STEPS: |
                       Verify the tested revision=${{ steps.provenance.outcome }}
                       Check out the workflow tools=${{ steps.control.outcome }}
-                      Pull prebuilt test host image=${{ steps.dev-image.outcome }}
                       Start pulling the Playwright image=${{ steps.pull.outcome }}
                       Build the test host image=${{ steps.image.outcome }}
                       Start the test host=${{ steps.start.outcome }}
@@ -610,7 +609,6 @@ jobs:
                   SETUP_STEPS: |
                       Verify the tested revision=${{ steps.provenance.outcome }}
                       Check out the workflow tools=${{ steps.control.outcome }}
-                      Pull prebuilt test host image=${{ steps.dev-image.outcome }}
                       Start pulling the Playwright image=${{ steps.pull.outcome }}
                       Build the test host image=${{ steps.image.outcome }}
                       Start the test host=${{ steps.start.outcome }}
