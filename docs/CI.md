@@ -19,7 +19,7 @@ branch (`main`) and dispatches actual checks against `dev` via a *Start on dev* 
 | *Release* | [`.github/workflows/release.yml`](../.github/workflows/release.yml) | `workflow_run` after `CI` succeeds on `main`, manual on `main` | Verifies fresh Docker install, tags `X.Y.Z`, publishes GitHub Release, calls `pages.yml`, syncs `main` into `dev` |
 | *Pages* | [`.github/workflows/pages.yml`](../.github/workflows/pages.yml) | `workflow_call` from `release.yml`, manual on `main` | Builds the latest published non-prerelease tag, deploys to GitHub Pages, and verifies live URLs |
 | *Audit* | [`.github/workflows/audit.yml`](../.github/workflows/audit.yml) | Weekly Monday (`17 6 * * 1` -> `dev`), lockfile/importmap `pull_request`, manual | Runs `npm audit --package-lock-only`, `composer audit --locked`, and `bin/console importmap:audit` |
-| *CodeQL* | [`.github/workflows/codeql.yml`](../.github/workflows/codeql.yml) | `push` (`main`, `dev`), all `pull_request`, weekly Tuesday, manual | Required `CodeQL` scanning for `actions` and `javascript-typescript` (no `paths:` filter so rulesets always receive a result) |
+| *CodeQL* | [`.github/workflows/codeql.yml`](../.github/workflows/codeql.yml) | `push` (`main`, `dev`), all `pull_request`, weekly Tuesday, manual | Required `CodeQL` scanning for `actions`, `javascript-typescript`, and `python` (no `paths:` filter so rulesets always receive a result) |
 | *Metadata* | [`.github/workflows/metadata.yml`](../.github/workflows/metadata.yml) | `pull_request` (`opened`, `edited`, `reopened`, `synchronize`) | Required `Mentions` check verifying PR title, description, and commits via [`tools/check_github_mentions.py`](../tools/check_github_mentions.py) |
 | *Monthly* | [`.github/workflows/monthly.yml`](../.github/workflows/monthly.yml) | Monthly on the 3rd -> `dev`, ready-for-review release PRs to `main`, manual | Report-only PHP coverage/Infection mutants, JS controller coverage, cross-browser screenshot diffs, interaction timings, trends |
 | *Refresh image pins* | [`.github/workflows/refresh-images.yml`](../.github/workflows/refresh-images.yml) | Daily schedule (`13 0 * * *`), manual | Reads `dev` as data from `main` to check `tools/playwright-image.json` and opens a pin PR via the `image-refresh` App |
@@ -79,9 +79,9 @@ path defaults fail-closed to kit inputs, deletions count at their path, and rena
 |---|---|---|
 | *(always on)* | *Quick checks* (*Tool tests* step) | Every full CI run (security policy, ontology, test inventory, name check, kit archive, recipe contracts/imports, JS duplication, companion policy, Python tool tests) |
 | `lint-kit` | *Lint kit* (`locked`, `minimum`) | Kit files (`manifest.json`, recipes, `kit.css`, `kit.js`, `icon.svg`, `.gitattributes`), `test-host/composer.lock` |
-| `php` | *Kit PHP* | Recipes (code, manifests, READMEs), `kit.css`, `kit.js`, `test-host/**` (including `test-host/tests/*`, `phpunit.dist.xml`, Mate files), `tests/e2e/lab-pages.json`, `tools/phpstan.neon`, `tools/ci/phpstan/*`, `tools/tests/sync-test-host.sh`, `tools/security-sinks.json`, `tools/kit/*`, `tools/sync-test-host` |
+| `php` | *Kit PHP and Runtime export* | Recipes (code, manifests, READMEs), `kit.css`, `kit.js`, `test-host/**` (including `test-host/tests/*`, `phpunit.dist.xml`, Mate files), `tests/e2e/lab-pages.json`, `tools/phpstan.neon`, `tools/ci/phpstan/*`, `tools/tests/sync-test-host.sh`, `tools/security-sinks.json`, `tools/kit/*`, `tools/sync-test-host` |
 | `static-site` | *Static site* | `website/**`, every `file` listed in [`website/resources/guides.json`](../website/resources/guides.json), `llms.txt`, `tools/companions.json`, `tools/ontology.json`, `tools/lib/kit.py`, `tools/fence_coverage.py`, `tools/build-static.sh`, `tools/kit/*`, `package*.json`, Playwright image pin, recipes (code/manifests/READMEs), `pages.yml`, `release.yml` |
-| `runtime-export` | *Runtime export* | `test-host/` runtime files, recipes (code/manifests/READMEs), `kit.css`, `kit.js`, `tools/build-static.sh`, `tools/fence_coverage.py`, `tools/lib/kit.py`, `tools/kit/*`, `tools/sync-test-host`, `pages.yml`, `release.yml` |
+| `runtime-export` | *Kit PHP and Runtime export* | `test-host/` runtime files, recipes (code/manifests/READMEs), `kit.css`, `kit.js`, `tools/build-static.sh`, `tools/fence_coverage.py`, `tools/lib/kit.py`, `tools/kit/*`, `tools/sync-test-host`, `pages.yml`, `release.yml` |
 | `fresh-install` | *Fresh install*, *Fresh install (Symfony Docker)* | Shipped kit files (`.gitattributes`, `manifest.json`, `kit.css`, `kit.js`, recipes outside `README.md`/`tests/`), `test-host/compose.yaml`, `test-host/frankenphp/Caddyfile`, `tools/tests/{fresh-install,docker-install,check-fresh-app,install-scenario}.sh`, `tools/tests/live-action.php`, `tools/tests/fixtures/fresh-app/*`, `release.yml` (subject to feature-branch closure scoping below) |
 | `contrast` | *Quick checks* (*Contrast* step) | Any Markdown file outside `test-host/` (including all `docs/*`, `CONTRIBUTING.md`, `README.md`, `INSTALL.md`, `CHANGELOG.md`, recipe READMEs), any `<recipe>/templates/**`, `kit.css`, `manifest.json`, `llms.txt`, `website/resources/{guides,recipe-categories}.json`, `tools/contrast/*`, `tools/docs_lint.py`, `tools/icon_lint.py`, `tools/llms_txt.py`, `tools/fence_coverage.py`, `tools/readme_*.py`, `tools/php-surface.php`, `tools/lib/*` |
 | `test-host` | *Browser checks* (Chromium) | Recipes (code, manifests, READMEs, `*/tests/*`), `kit.css`, `kit.js`, `manifest.json`, `test-host/` runtime & Docker files (not `test-host/tests/*`), `tests/**` (except `release.*.spec.ts` and `tests/perf/baseline.json`), `playwright.config.ts`, `package*.json`, `tools/playwright-image.json`, `tools/ci/*` (shard/summary/background), `tools/test-host-php`, `tools/kit/*`, `tools/sync-test-host` |
@@ -91,7 +91,7 @@ path defaults fail-closed to kit inputs, deletions count at their path, and rena
 
 Shared helper job *Importmap packages* (`importmap`) runs once whenever any of `php`, `runtime-export`, `test-host`, or
 `engines` is planned as `run`, sharing a single `importmap-packages` artifact across all consumers. Edits to
-`.github/workflows/ci.yml`, `tools/ci-changes.sh`, `tools/tests/ci-changes.sh`, `tools/ci/plan_lanes.py`, or
+`.github/workflows/ci.yml`, `tools/ci-changes.sh`, `tools/ci/plan_lanes.py`, or
 `tools/ci/select_browser_tests.py` force **all lanes** to run fresh.
 
 ### Comparison-base resolution and fresh release verification
@@ -235,9 +235,9 @@ together):
 3. **PHPUnit & PHPStan:** `CREATE_SNAPSHOTS=false bin/phpunit`, and PHPStan level 8 (`tools/phpstan.neon`, installed
    from `tools/ci/phpstan/composer.lock`) across recipe `src/`, `test-host/src/DataTable`, and `test-host/tests`.
 
-*Lint kit* lints `git archive HEAD` (honoring `.gitattributes` `export-ignore`) in two matrix lanes: `locked` (the
-`symfony/ux-toolkit` version in `test-host/composer.lock`) and `minimum` (`UX_TOOLKIT_MINIMUM_VERSION: 3.8.0`). Any
-unexpected top-level directory remaining in the archive fails the lint.
+*Lint kit* lints `git archive HEAD` (honoring `.gitattributes` `export-ignore`) on one runner against both `locked`
+(the `symfony/ux-toolkit` version in `test-host/composer.lock`) and `minimum` (`UX_TOOLKIT_MINIMUM_VERSION: 3.8.0`).
+Any unexpected top-level directory remaining in the archive fails the lint.
 
 ### Browsers and shard balance
 
