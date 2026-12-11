@@ -1,8 +1,0 @@
-{
-    "about": "Temporary. A content-process crash in Playwright 1.65.1's Firefox build (r1572), fixed upstream in r1575: the browser server runs r1575 in place of r1572 (tools/ci/firefox-override.sh). Delete both files and their two uses (ci.yml's browser server step, playwright.config.ts) once the pinned image's own Firefox no longer crashes.",
-    "replaces": "1572",
-    "revision": "1575",
-    "url": "https://cdn.playwright.dev/dbazure/download/playwright/builds/firefox/1575/firefox-ubuntu-24.04.zip",
-    "sha256": "026c3861bbbb863848cb6ac3eb7ffdd6443dde790038c2832441e3edb71a2c74",
-    "buildId": "20261106155703"
-}

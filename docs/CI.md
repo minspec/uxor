@@ -272,9 +272,6 @@ python3 -I -S -B tools/ci/shard_plan.py timings --shards /tmp/shards --previous 
   fork PRs targeting `main`, on manual `engines` / `engines_only` dispatches, and inside `release-checks.yml` on every
   PR targeting `main`. `ci.yml` keeps `release/*` branch pushes Chromium-only. Setting `ENGINES_ON: every-push` runs
   all three engines on every push.
-- **Temporary Firefox override:** [`tools/ci/firefox-override.json`](../tools/ci/firefox-override.json) and
-  [`tools/ci/firefox-override.sh`](../tools/ci/firefox-override.sh) install Firefox r1575 inside the pinned Playwright
-  1.65.1 image on Firefox lanes (and managed local Firefox runs) to avoid an upstream r1572 content-process crash.
 
 ### Build cache and static outputs
 

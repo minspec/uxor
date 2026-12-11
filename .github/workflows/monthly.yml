@@ -342,7 +342,6 @@ jobs:
             - name: Start the browser server
               id: browser-server
               env:
-                  BROWSER_NAME: ${{ matrix.browser }}
                   CACHE_IMAGE: ${{ steps.cache.outputs.image }}
               run: |
                   if ss -Hltn 'sport = :3000' | grep -q .; then
@@ -350,18 +349,12 @@ jobs:
                   fi
                   [ -f "$PWD/node_modules/playwright/cli.js" ] || { echo "::error::node_modules/playwright/cli.js is missing"; exit 1; }
                   image=$(python3 -I -S -B tools/ci/image_cache.py resolve-playwright --root . --cache-image "$CACHE_IMAGE")
-                  mounts=(--mount "type=bind,source=$PWD/node_modules,target=/opt/browser/node_modules,readonly")
-                  override=() rm=(--rm)
-                  if [ "$BROWSER_NAME" = firefox ]; then
-                      mounts+=(-v "$PWD/tools/ci/firefox-override.json:/opt/uxor-firefox/firefox-override.json:ro"
-                          -v "$PWD/tools/ci/firefox-override.sh:/opt/uxor-firefox/firefox-override.sh:ro")
-                      override=(sh /opt/uxor-firefox/firefox-override.sh) rm=()
-                  fi
-                  docker run -d "${rm[@]}" --init --name playwright-browser --network host "${mounts[@]}" "$image" \
-                      "${override[@]}" node /opt/browser/node_modules/playwright/cli.js run-server --port 3000 --host 127.0.0.1 > /dev/null
+                  docker run -d --rm --init --name playwright-browser --network host \
+                      --mount "type=bind,source=$PWD/node_modules,target=/opt/browser/node_modules,readonly" "$image" \
+                      node /opt/browser/node_modules/playwright/cli.js run-server --port 3000 --host 127.0.0.1 > /dev/null
                   for _ in $(seq 1 120); do
                       if [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/)" != 000 ]; then
-                          echo "browser server up: $image"; docker logs playwright-browser 2>&1 | grep '^firefox-override:' || true; exit 0
+                          echo "browser server up: $image"; exit 0
                       fi
                       [ "$(docker inspect --format '{{.State.Running}}' playwright-browser 2>/dev/null)" = true ] || break
                       sleep 1
