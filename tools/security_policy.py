@@ -156,13 +156,54 @@ ALLOWED_LEGACY_MJS: tuple[str, ...] = ()
 _NODE_MODULE_EXTENSIONS: tuple[str, ...] = (".mjs", ".cjs", ".mts", ".cts")
 _TOOLS_JS_TS_EXTENSIONS: tuple[str, ...] = (".js", ".ts", ".jsx", ".tsx")
 _TOOLS_FIXTURES_PREFIX = "tools/tests/fixtures/"
-_NODE_SHEBANG_RE = re.compile(
-    r"^\ufeff?#!\s*(?:"
-    r"(?:\S*/)?env(?:\s+(?:-\S+|[^=\s]+=\S*))*\s+(?:\S*/)?node(?:js)?(?:[0-9]+(?:\.[0-9]+)*)?"
-    r"|(?:\S*/)?node(?:js)?(?:[0-9]+(?:\.[0-9]+)*)?"
-    r")(?:\s|\Z)",
-    re.IGNORECASE,
-)
+def _is_node_interpreter_name(name: str) -> bool:
+    lower = name.lower()
+    if lower.startswith("nodejs"):
+        suffix = lower[6:]
+    elif lower.startswith("node"):
+        suffix = lower[4:]
+    else:
+        return False
+    if not suffix:
+        return True
+    parts = suffix.split(".")
+    return all(part.isascii() and part.isdigit() for part in parts)
+
+
+_ENV_VALUE_FLAGS: frozenset[str] = frozenset({"-u", "--unset", "-C", "--chdir"})
+
+
+def _has_node_shebang(first_line: str) -> bool:
+    """Return True when a script's shebang line invokes Node.js in linear time (no regex backtracking)."""
+    line = first_line.lstrip("\ufeff")
+    if not line.startswith("#!"):
+        return False
+    tokens = line[2:].split()
+    if not tokens:
+        return False
+    idx = 0
+    if tokens[0].rsplit("/", 1)[-1].lower() == "env":
+        idx = 1
+        allow_options = True
+        while idx < len(tokens):
+            tok = tokens[idx]
+            if allow_options and tok in ("--", "-"):
+                idx += 1
+                allow_options = False
+                continue
+            if allow_options and tok in _ENV_VALUE_FLAGS:
+                idx += 2
+                continue
+            if allow_options and tok.startswith("-"):
+                idx += 1
+                continue
+            if "=" in tok and not tok.startswith("="):
+                idx += 1
+                continue
+            break
+    if idx >= len(tokens):
+        return False
+    return _is_node_interpreter_name(tokens[idx].rsplit("/", 1)[-1])
 
 # Regex rules for Twig sinks; JS/TS files are token/AST-scanned via tools/lib/js_ast.py
 # and PHP files are token-scanned via tools/lib/php-sinks.php (PhpToken::tokenize).
@@ -886,19 +927,19 @@ def workflow_problems(file: str, source: str) -> list[str]:
     release_reuse_found = False
     release_run_false_found = False
     check_release_freshness = file == ".github/workflows/release-checks.yml"
-    reported_secret_lines: set[tuple[tuple[int, int] | None, int]] = set()
+    reported_expr_lines: set[tuple[tuple[int, int] | None, int]] = set()
 
     for slot, scalar_node in iter_scalar_slots(root):
         text = scalar_node.value
         if slot not in allowed_secret_slots:
             for expression in _github_expressions(text):
                 if _reads_secrets(expression):
-                    secret_line = scalar_expr_line(scalar_node, expression["start"])
-                    marker = (slot, secret_line)
-                    if marker not in reported_secret_lines:
-                        reported_secret_lines.add(marker)
+                    expr_line = scalar_expr_line(scalar_node, expression["start"])
+                    marker = (slot, expr_line)
+                    if marker not in reported_expr_lines:
+                        reported_expr_lines.add(marker)
                         problems.append(
-                            f"{file}:{secret_line}: a secret is read outside the reviewed GitHub App token inputs"
+                            f"{file}:{expr_line}: a secret is read outside the reviewed GitHub App token inputs"
                         )
 
         if not remote_pipe_found and _REMOTE_PIPE_SH_RE.search(_SHELL_LINE_CONT_RE.sub(" ", text)):
@@ -1114,7 +1155,7 @@ def mjs_ratchet_problems(
                 full = os.path.join(root_str, path)
                 if not os.path.islink(full) and os.path.isfile(full):
                     real = os.path.realpath(full)
-                    if _is_within_root(real, root_real) and _NODE_SHEBANG_RE.match(_first_line(real)):
+                    if _is_within_root(real, root_real) and _has_node_shebang(_first_line(real)):
                         problems.append(
                             f"{path}: Node.js shebang under tools/ is not allowed; Node/npm is restricted to Playwright E2E"
                         )
