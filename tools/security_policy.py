@@ -18,6 +18,58 @@ import sys
 from typing import Any
 
 REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
+
+
+def _is_within_root(path: str, root_real: str) -> bool:
+    return path == root_real or path.startswith(root_real + os.sep)
+
+
+def _empty_init_problems(root: str | os.PathLike[str], rel_paths: Iterable[str], *, only_existing: bool = False) -> list[str]:
+    root_str = os.fspath(root)
+    root_real = os.path.realpath(root_str)
+    problems: list[str] = []
+    for path in sorted(set(rel_paths)):
+        full = os.path.join(root_str, path)
+        if only_existing and not os.path.lexists(full):
+            continue
+        if os.path.islink(full):
+            problems.append(f"{path}: package initializer under tools/ must not be a symlink")
+        elif not os.path.isfile(full):
+            problems.append(f"{path}: package initializer under tools/ must be a regular empty file")
+        elif not _is_within_root(os.path.realpath(full), root_real):
+            problems.append(f"{path}: package initializer under tools/ escapes repository root")
+        elif os.lstat(full).st_size != 0:
+            problems.append(f"{path}: package initializer under tools/ must be empty (0 bytes)")
+    return problems
+
+
+# Refuse to import tools.lib.workflow_yaml if a package initializer on its import path is non-empty or a symlink.
+_bootstrap_init_problems = _empty_init_problems(
+    REPOSITORY_ROOT, ("tools/__init__.py", "tools/lib/__init__.py"), only_existing=True
+)
+if _bootstrap_init_problems:
+    if __name__ == "__main__":
+        sys.stderr.write("\n".join(_bootstrap_init_problems) + "\n")
+        raise SystemExit(1)
+    raise RuntimeError("; ".join(_bootstrap_init_problems))
+
+if str(REPOSITORY_ROOT) not in sys.path:
+    sys.path.append(str(REPOSITORY_ROOT))
+
+from tools.lib.workflow_yaml import (  # noqa: E402
+    MappingNode,
+    ScalarNode,
+    SequenceNode,
+    WorkflowDocument,
+    YamlNode,
+    iter_mappings,
+    iter_scalar_slots,
+    mapping_entries,
+    node_line,
+    parse_workflow_yaml,
+    scalar_expr_line,
+)
+
 PHP_SINKS_SCRIPT = Path(__file__).resolve().parent / "lib" / "php-sinks.php"
 
 GENERATED_PREFIXES: tuple[str, ...] = (
@@ -49,8 +101,10 @@ REQUIRED_OWNERS: tuple[str, ...] = (
     "/tools/check",
     "/tools/check_companions.py",
     "/tools/companions.json",
+    "/tools/lib/__init__.py",
     "/tools/lib/ontology.py",
     "/tools/lib/php-sinks.php",
+    "/tools/lib/workflow_yaml.py",
     "/tools/ontology.json",
     "/tools/ontology.py",
     "/tools/check_kit_archive.py",
@@ -65,6 +119,7 @@ REQUIRED_OWNERS: tuple[str, ...] = (
     "/tools/tests/test_check.py",
     "/tools/tests/test_security_policy.py",
     "/tools/tests/test_select_browser_tests.py",
+    "/tools/tests/test_workflow_yaml.py",
 )
 
 # Locked at zero: Node/npm is restricted strictly to Playwright E2E under tests/e2e/.
@@ -165,46 +220,13 @@ APP_TOKEN_CONTRACTS: tuple[dict[str, Any], ...] = (
     },
 )
 
-_DASH_PREFIX_RE = re.compile(r"^-\s+")
 _INLINE_COMMENT_RE = re.compile(r"\s+#.*\Z")
-_ENV_LINE_RE = re.compile(r"^\s+environment:\s*(.*)\Z")
-_MAPPING_ENTRY_RE = re.compile(r"^\s+([A-Za-z0-9_-]+):\s*(.*)\Z")
-_WITH_LINE_RE = re.compile(r"^\s*(?:-\s+)?with:\s*(.*)\Z")
-_APP_TOKEN_USES_RE = re.compile(r"""^\s*(?:-\s*)?uses:\s*['"]?actions/create-github-app-token@""")
-_APP_TOKEN_PINNED_RE = re.compile(
-    r"""^\s*(?:-\s*)?uses:\s*['"]?actions/create-github-app-token@[a-f0-9]{40}['"]?(?:\s+#.*)?\s*\Z"""
-)
-_CHECKOUT_USES_RE = re.compile(r"""^\s*(?:-\s*)?uses:\s*['"]?actions/checkout@""")
-_PERSIST_CREDS_FALSE_RE = re.compile(r"^\s+persist-credentials:\s*false\b")
+_LITERAL_KEY_RE = re.compile(r"^[A-Za-z0-9_-]+\Z")
 _EXPR_IDENT_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*")
-
-_LITERAL_QUOTED_KEY_RE = re.compile(r"""^(\s*(?:-\s*)?)(['"])([A-Za-z0-9_-]+)\2\s*:""")
-_LITERAL_SPACED_KEY_RE = re.compile(r"^(\s*(?:-\s*)?)([A-Za-z0-9_-]+)\s+:")
-_LITERAL_QUOTED_VAL_RE = re.compile(r"""(:\s*)(['"])([A-Za-z0-9_-]+)\2(\s*(?:#.*)?)\Z""")
-
-_YAML_LINE_CONT_RE = re.compile(r"\\\r?\n[ \t]*")
-_YAML_HEX_ESCAPE_RE = re.compile(r"\\(?:x([0-9a-fA-F]{2})|u([0-9a-fA-F]{4})|U([0-9a-fA-F]{8}))")
-_ESCAPED_DQ_KEY_RE = re.compile(r"""^\s*(?:-\s*)?("(?:\\.|[^"\\])*")\s*:""")
-_ESCAPED_DQ_VAL_RE = re.compile(
-    r"""^\s*(?:-\s*)?(?:[A-Za-z0-9_-]+|"(?:\\.|[^"\\])*"|'(?:''|[^'])*')\s*:\s*("(?:\\.|[^"\\])*")\s*(?:#.*)?\Z"""
-)
-
-_PULL_REQUEST_TARGET_RE = re.compile(r"^\s*pull_request_target\s*:", re.MULTILINE)
-_WRITE_ALL_RE = re.compile(r"\bpermissions\s*:\s*write-all\b")
-_USES_REF_RE = re.compile(r"""^\s*(?:-\s*)?uses:\s*['"]?([^'"\s#]+)['"]?""")
 _DOCKER_DIGEST_RE = re.compile(r"@sha256:[0-9a-f]{64}\Z", re.IGNORECASE)
 _ACTION_SHA_RE = re.compile(r"@[0-9a-f]{40}\Z", re.IGNORECASE)
 _SHELL_LINE_CONT_RE = re.compile(r"\\\r?\n")
 _REMOTE_PIPE_SH_RE = re.compile(r"\b(?:curl|wget)\b[^|\n]*\|\s*(?:sudo\s+)?(?:ba|z|k)?sh\b", re.IGNORECASE)
-_JOBS_KEY_RE = re.compile(r"^jobs:\s*\Z")
-_PERMISSIONS_TOP_RE = re.compile(r"^permissions:\s*\Z")
-_CONTENTS_READ_RE = re.compile(r"^\s+contents:\s*read\s*(?:#.*)?\Z")
-_PERMISSION_ENTRY_RE = re.compile(r"^\s+([A-Za-z0-9_-]+):\s*(read|write|none)\s*(?:#.*)?\Z")
-_JOB_KEY_RE = re.compile(r"^\s*([A-Za-z0-9_-]+):\s*(?:#.*)?\Z")
-_JOB_PERMISSIONS_RE = re.compile(r"^(\s+)permissions:\s*(\S.*)?\Z")
-_SECRETS_INHERIT_RE = re.compile(r"\bsecrets:\s*inherit\b")
-_RUN_LINE_RE = re.compile(r"^(\s*)(?:-\s*)?run:\s*(.*)\Z")
-_COMMENT_ONLY_LINE_RE = re.compile(r"^\s*#.*\Z")
 _RELEASE_REUSE_RE = re.compile(r"\bsteps\.reuse\b")
 _RELEASE_RUN_FALSE_RE = re.compile(r"\brun=false\b")
 
@@ -272,19 +294,6 @@ def _normalize_rel(path: str) -> str:
     return path.replace(os.sep, "/")
 
 
-def _is_within_root(path: str, root_real: str) -> bool:
-    return path == root_real or path.startswith(root_real + os.sep)
-
-
-def _indent_of(line: str) -> int:
-    return len(line) - len(line.lstrip())
-
-
-def _dash_prefix_length(line: str) -> int:
-    match = _DASH_PREFIX_RE.match(line.lstrip())
-    return len(match.group(0)) if match else 0
-
-
 def _is_php_file(path: str, source: str, explicit_extension: str | None = None) -> bool:
     extension = explicit_extension if explicit_extension is not None else os.path.splitext(path)[1]
     if PHP_EXTENSION_RE.search(extension):
@@ -292,191 +301,118 @@ def _is_php_file(path: str, source: str, explicit_extension: str | None = None) 
     return extension == "" and PHP_SOURCE_HEADER_RE.match(source) is not None
 
 
-def _step_range(lines: list[str], index: int) -> tuple[int, int, int]:
-    line = lines[index]
-    prefix = _dash_prefix_length(line)
-    body = _indent_of(line) + prefix
-    start = index
-    if prefix == 0:
-        for prev in range(index - 1, -1, -1):
-            stripped = lines[prev].lstrip()
-            if not stripped or stripped.startswith("#"):
-                continue
-            prev_prefix = _dash_prefix_length(lines[prev])
-            if prev_prefix > 0 and _indent_of(lines[prev]) + prev_prefix == body:
-                start = prev
-                break
-            if _indent_of(lines[prev]) < body:
-                break
-    end = index + 1
-    while end < len(lines) and (
-        not lines[end].strip() or (_indent_of(lines[end]) >= body and _dash_prefix_length(lines[end]) == 0)
-    ):
-        end += 1
-    return start, end, body
+def _is_literal_scalar(doc: WorkflowDocument, node: YamlNode) -> bool:
+    return isinstance(node, ScalarNode) and node.style not in ("|", ">") and not doc.has_explicit_tag(node)
 
 
-def _parse_job_environments(
-    lines: list[str],
-    job_starts: dict[str, int],
-    job_ends: dict[str, int],
-    job_indent: int | None,
-) -> dict[str, list[dict[str, Any]]]:
-    environments: dict[str, list[dict[str, Any]]] = {}
-    if job_indent is None:
-        return environments
-    for job, start in job_starts.items():
-        end = job_ends[job]
-        prop_indent: int | None = None
-        found: list[dict[str, Any]] = []
-        for index in range(start + 1, end):
-            line = lines[index]
-            trimmed = line.strip()
-            if not trimmed or trimmed.startswith("#"):
-                continue
-            indent = _indent_of(line)
-            if indent <= job_indent:
-                break
-            if prop_indent is None:
-                prop_indent = indent
-            if indent != prop_indent:
-                continue
-            content = _INLINE_COMMENT_RE.sub("", line)
-            match = _ENV_LINE_RE.match(content)
-            if not match:
-                continue
-            value = match.group(1).strip()
-            if value.startswith("{") or (value and value[0] in ">|"):
-                found.append({"line": index + 1, "valid": False, "reason": "flow or block scalar"})
-                continue
-            if value != "":
-                found.append({"line": index + 1, "valid": True, "name": value})
-                continue
-            block_name: str | None = None
-            block_valid = True
-            child_indent: int | None = None
-            for next_idx in range(index + 1, end):
-                sub = lines[next_idx]
-                sub_trimmed = sub.strip()
-                if not sub_trimmed or sub_trimmed.startswith("#"):
-                    continue
-                sub_indent = _indent_of(sub)
-                if sub_indent <= prop_indent:
-                    break
-                if child_indent is None:
-                    child_indent = sub_indent
-                if sub_indent != child_indent:
-                    block_valid = False
-                    break
-                entry = _MAPPING_ENTRY_RE.match(_INLINE_COMMENT_RE.sub("", sub))
-                if not entry:
-                    block_valid = False
-                    break
-                if entry.group(1) == "name":
-                    env_val = entry.group(2).strip()
-                    if block_name is not None or not env_val or env_val[0] in ">|{":
-                        block_valid = False
-                        break
-                    block_name = env_val
-            if block_valid and block_name:
-                found.append({"line": index + 1, "valid": True, "name": block_name})
-            else:
-                found.append({"line": index + 1, "valid": False, "reason": "unreadable block"})
-        environments[job] = found
-    return environments
+def _check_job_environment_for_app_token(
+    doc: WorkflowDocument,
+    job_node: MappingNode,
+    expected_env: str,
+) -> str | None:
+    """Return ``None`` when ``job_node`` declares ``environment: <expected_env>``, else an error detail."""
+    env_entries = mapping_entries(job_node, "environment", case_insensitive=True)
+    if len(env_entries) == 0:
+        return "missing environment"
+    if len(env_entries) > 1:
+        return "duplicate environment declarations"
+
+    _idx, _env_key, env_val = env_entries[0]
+    if isinstance(env_val, ScalarNode):
+        if not _is_literal_scalar(doc, env_val):
+            return "unreadable environment (block scalar or explicit tag)"
+        env_name = env_val.value.strip()
+        if not env_name:
+            return "missing environment"
+        return None if env_name == expected_env else f"found {env_name}"
+
+    if isinstance(env_val, MappingNode):
+        if env_val.flow_style or doc.has_explicit_tag(env_val):
+            return "unreadable environment (flow or tagged mapping)"
+        if any(not isinstance(k, ScalarNode) for k, _ in env_val.value):
+            return "unreadable environment (unreadable block)"
+        name_entries = mapping_entries(env_val, "name", case_insensitive=True)
+        if len(name_entries) != 1:
+            return "unreadable environment (unreadable block)"
+        _nidx, _nkey, name_val = name_entries[0]
+        if not _is_literal_scalar(doc, name_val) or not name_val.value.strip():
+            return "unreadable environment (unreadable block)"
+        env_name = name_val.value.strip()
+        return None if env_name == expected_env else f"found {env_name}"
+
+    return "unreadable environment (unexpected YAML type)"
 
 
 def _validate_app_token_step(
     file: str,
     job: str | None,
-    lines: list[str],
-    index: int,
-    job_starts: dict[str, int],
-    job_environments: dict[str, list[dict[str, Any]]],
+    doc: WorkflowDocument,
+    job_node: MappingNode | None,
+    job_line: int,
+    step_node: MappingNode,
+    uses_line: int,
+    reference: str,
     token_counts: dict[str, int],
-    allowed_secret_lines: set[int],
+    allowed_secret_slots: set[tuple[int, int]],
 ) -> list[str]:
     problems: list[str] = []
     contract = next((entry for entry in APP_TOKEN_CONTRACTS if entry["file"] == file and entry["job"] == job), None)
-    if contract is None or job is None:
-        problems.append(f"{file}:{index + 1}: actions/create-github-app-token is only allowed in reviewed App token jobs")
+    if contract is None or job is None or job_node is None:
+        problems.append(f"{file}:{uses_line}: actions/create-github-app-token is only allowed in reviewed App token jobs")
         return problems
 
     count = token_counts.get(job, 0) + 1
     token_counts[job] = count
     if count > 1:
-        problems.append(f"{file}:{index + 1}: job {job} may invoke actions/create-github-app-token at most once")
+        problems.append(f"{file}:{uses_line}: job {job} may invoke actions/create-github-app-token at most once")
 
     if count == 1:
-        envs = job_environments.get(job, [])
-        job_line = job_starts.get(job, index) + 1
-        if len(envs) != 1 or not envs[0]["valid"] or envs[0]["name"] != contract["environment"]:
-            if len(envs) == 0:
-                detail = "missing environment"
-            elif len(envs) > 1:
-                detail = "duplicate environment declarations"
-            elif not envs[0]["valid"]:
-                detail = f"unreadable environment ({envs[0]['reason']})"
-            else:
-                detail = f"found {envs[0]['name']}"
+        detail = _check_job_environment_for_app_token(doc, job_node, contract["environment"])
+        if detail is not None:
             problems.append(
                 f"{file}:{job_line}: job {job} must declare environment: {contract['environment']} "
                 f"for actions/create-github-app-token ({detail})"
             )
 
-    start, end, body = _step_range(lines, index)
-    with_lines: list[dict[str, Any]] = []
-    for cursor in range(start, end):
-        raw = lines[cursor]
-        trimmed = raw.strip()
-        if not trimmed or trimmed.startswith("#"):
-            continue
-        prefix = _dash_prefix_length(raw)
-        if _indent_of(raw) + prefix != body:
-            continue
-        content = _INLINE_COMMENT_RE.sub("", raw)
-        match = _WITH_LINE_RE.match(content)
-        if match:
-            with_lines.append({"index": cursor, "inline": match.group(1).strip()})
-
-    if len(with_lines) != 1:
-        problems.append(f"{file}:{index + 1}: job {job} actions/create-github-app-token must declare exactly one with: block")
-        return problems
-    if with_lines[0]["inline"] != "":
+    with_entries = mapping_entries(step_node, "with", case_insensitive=True)
+    if len(with_entries) != 1:
         problems.append(
-            f"{file}:{with_lines[0]['index'] + 1}: job {job} actions/create-github-app-token must declare with: as a block mapping"
+            f"{file}:{uses_line}: job {job} actions/create-github-app-token must declare exactly one with: block"
+        )
+        return problems
+
+    _widx, with_key, with_val = with_entries[0]
+    if not isinstance(with_val, MappingNode) or with_val.flow_style or doc.has_explicit_tag(with_val):
+        problems.append(
+            f"{file}:{node_line(with_key)}: job {job} actions/create-github-app-token must declare with: as a block mapping"
         )
         return problems
 
     inputs: dict[str, dict[str, Any]] = {}
-    child_indent: int | None = None
-    for cursor in range(with_lines[0]["index"] + 1, end):
-        raw = lines[cursor]
-        trimmed = raw.strip()
-        if not trimmed or trimmed.startswith("#"):
-            continue
-        indent = _indent_of(raw)
-        if indent <= body:
-            break
-        if child_indent is None:
-            child_indent = indent
-        if indent != child_indent:
+    duplicated_keys: set[str] = set()
+    for pair_idx, (key_node, val_node) in enumerate(with_val.value):
+        entry_line = node_line(key_node)
+        if (
+            not _is_literal_scalar(doc, key_node)
+            or not _is_literal_scalar(doc, val_node)
+            or _LITERAL_KEY_RE.match(key_node.value) is None
+        ):
             problems.append(
-                f"{file}:{cursor + 1}: job {job} actions/create-github-app-token with: entry must be a single-line literal mapping"
+                f"{file}:{entry_line}: job {job} actions/create-github-app-token with: entry must be a single-line literal mapping"
             )
             continue
-        entry = _MAPPING_ENTRY_RE.match(_INLINE_COMMENT_RE.sub("", raw))
-        if not entry:
-            problems.append(
-                f"{file}:{cursor + 1}: job {job} actions/create-github-app-token with: entry this policy cannot read"
-            )
-            continue
-        key, raw_value = entry.group(1), entry.group(2)
-        value = raw_value.strip()
+        key = key_node.value
+        value = val_node.value.strip()
         if key in inputs:
-            problems.append(f"{file}:{cursor + 1}: job {job} actions/create-github-app-token duplicates input {key}")
+            duplicated_keys.add(key)
+            problems.append(f"{file}:{entry_line}: job {job} actions/create-github-app-token duplicates input {key}")
             continue
-        inputs[key] = {"line": cursor + 1, "raw_line_index": cursor, "value": value}
+        inputs[key] = {
+            "line": entry_line,
+            "pair_idx": pair_idx,
+            "node": val_node,
+            "value": value,
+        }
 
     contract_inputs: dict[str, re.Pattern[str]] = contract["inputs"]
     for key, entry in inputs.items():
@@ -490,12 +426,21 @@ def _validate_app_token_step(
             )
     for key in contract_inputs:
         if key not in inputs:
-            problems.append(f"{file}:{index + 1}: job {job} actions/create-github-app-token is missing required input {key}")
+            problems.append(
+                f"{file}:{uses_line}: job {job} actions/create-github-app-token is missing required input {key}"
+            )
 
-    pinned = _APP_TOKEN_PINNED_RE.match(lines[index]) is not None
+    pinned = not any(ch.isspace() for ch in reference) and _ACTION_SHA_RE.search(reference) is not None
     private_key = inputs.get("private-key")
-    if count == 1 and pinned and private_key and contract_inputs["private-key"].match(private_key["value"]) is not None:
-        allowed_secret_lines.add(private_key["raw_line_index"])
+    if (
+        count == 1
+        and pinned
+        and private_key is not None
+        and "private-key" not in duplicated_keys
+        and not doc.has_escaped_double_quotes(private_key["node"])
+        and contract_inputs["private-key"].match(private_key["value"]) is not None
+    ):
+        allowed_secret_slots.add((id(with_val), private_key["pair_idx"]))
 
     return problems
 
@@ -584,239 +529,374 @@ def _untrusted_expression(expression: dict[str, Any]) -> bool:
     return False
 
 
-def _literal_yaml_line(line: str) -> str:
-    """Normalize literal quoted mapping keys/values and spaced colons for this narrow block scanner."""
-    line = _LITERAL_QUOTED_KEY_RE.sub(r"\1\3:", line, count=1)
-    line = _LITERAL_SPACED_KEY_RE.sub(r"\1\2:", line, count=1)
-    line = _LITERAL_QUOTED_VAL_RE.sub(r"\1\3\4", line, count=1)
-    return line
+def _has_persist_credentials_false(doc: WorkflowDocument, step_node: MappingNode) -> bool:
+    with_entries = mapping_entries(step_node, "with", case_insensitive=True)
+    if len(with_entries) != 1:
+        return False
+    _widx, _with_key, with_val = with_entries[0]
+    if not isinstance(with_val, MappingNode):
+        return False
+    persist_entries = mapping_entries(with_val, "persist-credentials", case_insensitive=True)
+    if len(persist_entries) != 1:
+        return False
+    _pidx, _pkey, persist_val = persist_entries[0]
+    return _is_literal_scalar(doc, persist_val) and persist_val.value.strip() == "false"
 
 
-def _decode_yaml_hex(match: re.Match[str]) -> str:
-    digits = match.group(1) or match.group(2) or match.group(3)
-    point = int(digits, 16)
-    return chr(point) if point <= 0x10FFFF else match.group(0)
-
-
-def _release_freshness_problems(file: str, lines: list[str]) -> list[str]:
-    """Release verification must always run fresh: release-checks.yml cannot skip jobs via prior-run reuse."""
+def _check_triggers(file: str, root: MappingNode) -> list[str]:
     problems: list[str] = []
-    if file != ".github/workflows/release-checks.yml":
-        return problems
-    code = "\n".join(_INLINE_COMMENT_RE.sub("", _COMMENT_ONLY_LINE_RE.sub("", line)) for line in lines)
-    if _RELEASE_REUSE_RE.search(code):
-        problems.append(f"{file}: release-checks.yml must not skip jobs via prior-run reuse (steps.reuse)")
-    if _RELEASE_RUN_FALSE_RE.search(code):
-        problems.append(f"{file}: release-checks.yml must not skip release checks (run=false)")
+    for _idx, _on_key, on_val in mapping_entries(root, "on", case_insensitive=True):
+        if isinstance(on_val, ScalarNode):
+            if on_val.value.strip().lower() == "pull_request_target":
+                problems.append(
+                    f"{file}:{node_line(on_val)}: pull_request_target can expose base-branch secrets to untrusted pull request code"
+                )
+        elif isinstance(on_val, SequenceNode):
+            for item in on_val.value:
+                if not isinstance(item, ScalarNode):
+                    problems.append(f"{file}:{node_line(item)}: workflow trigger entry must be a scalar")
+                elif item.value.strip().lower() == "pull_request_target":
+                    problems.append(
+                        f"{file}:{node_line(item)}: pull_request_target can expose base-branch secrets to untrusted pull request code"
+                    )
+        elif isinstance(on_val, MappingNode):
+            for _tidx, trigger_key, _trigger_val in mapping_entries(on_val):
+                if trigger_key.value.lower() == "pull_request_target":
+                    problems.append(
+                        f"{file}:{node_line(trigger_key)}: pull_request_target can expose base-branch secrets to untrusted pull request code"
+                    )
     return problems
 
 
-def _credential_problems(file: str, lines: list[str]) -> list[str]:
-    """Checkouts keep no token, writes stay inside JOB_WRITES, secrets stay scoped, run: avoids untrusted exprs."""
+def _check_top_permissions(file: str, doc: WorkflowDocument, root: MappingNode) -> list[str]:
     problems: list[str] = []
-    name = file.rsplit("/", 1)[-1]
-    source = "\n".join(lines)
-    secret_lines = {
-        source[: expr["start"]].count("\n")
-        for expr in _github_expressions(source)
-        if _reads_secrets(expr)
-    }
+    perm_entries = mapping_entries(root, "permissions", case_insensitive=True)
+    if not perm_entries:
+        return [f"{file}: declare top-level permissions with contents: read"]
 
-    job_at: list[str | None] = [None] * len(lines)
-    job_starts: dict[str, int] = {}
-    job_ends: dict[str, int] = {}
-    jobs_line = next((i for i, line in enumerate(lines) if _JOBS_KEY_RE.match(line)), -1)
-    job_indent: int | None = None
-    if jobs_line != -1:
-        first = next((line for line in lines[jobs_line + 1 :] if line.strip() and not line.strip().startswith("#")), None)
-        if first is not None and _indent_of(first) > 0:
-            job_indent = _indent_of(first)
-        current: str | None = None
-        last_job_line = len(lines)
-        for index in range(jobs_line + 1, len(lines)):
-            line = lines[index]
-            if line and not line[0].isspace() and line.strip():
-                last_job_line = index
-                break
-            indent = _indent_of(line)
-            key = _JOB_KEY_RE.match(line) if (job_indent is not None and indent == job_indent) else None
-            if job_indent is not None and indent == job_indent and line.strip() and not line.lstrip().startswith("#") and not key:
-                problems.append(f"{file}:{index + 1}: declare each job as a literal key and block mapping")
-            if key:
-                if current is not None:
-                    job_ends[current] = index
-                current = key.group(1)
-                job_starts[current] = index
-            job_at[index] = current
-        if current is not None:
-            job_ends[current] = last_job_line
-
-    job_environments = _parse_job_environments(lines, job_starts, job_ends, job_indent)
-    token_counts: dict[str, int] = {}
-    allowed_secret_lines: set[int] = set()
-    for index, line in enumerate(lines):
-        if _APP_TOKEN_USES_RE.match(line):
-            problems.extend(
-                _validate_app_token_step(
-                    file,
-                    job_at[index],
-                    lines,
-                    index,
-                    job_starts,
-                    job_environments,
-                    token_counts,
-                    allowed_secret_lines,
-                )
-            )
-
-    for index, line in enumerate(lines):
-        content = _INLINE_COMMENT_RE.sub("", line)
-        job = job_at[index]
-
-        if _CHECKOUT_USES_RE.match(line):
-            body = _indent_of(line) + (2 if line.lstrip().startswith("-") else 0)
-            end = index + 1
-            while end < len(lines) and (
-                not lines[end].strip()
-                or (_indent_of(lines[end]) >= body and not lines[end].lstrip().startswith("- "))
-            ):
-                end += 1
-            if not any(_PERSIST_CREDS_FALSE_RE.match(item) for item in lines[index + 1 : end]):
-                problems.append(
-                    f"{file}:{index + 1}: actions/checkout must set persist-credentials: false (the token stays out of .git/config)"
-                )
-
-        uses_match = _USES_REF_RE.match(line)
-        if uses_match:
-            ref_lower = uses_match.group(1).lower()
-            if ref_lower == "actions/setup-node" or ref_lower.startswith("actions/setup-node@"):
-                if job is None or job not in SETUP_NODE_JOBS.get(file, frozenset()):
-                    problems.append(
-                        f"{file}:{index + 1}: job {job or '<unknown>'} may not use actions/setup-node "
-                        "(Node.js is restricted to reviewed Playwright jobs in tools/security_policy.py, SETUP_NODE_JOBS)"
-                    )
-
-        permissions_key = _JOB_PERMISSIONS_RE.match(content) if job else None
-        if permissions_key and job_indent is not None and _indent_of(line) > job_indent:
-            value = (permissions_key.group(2) or "").strip()
-            if value.startswith("{"):
-                problems.append(
-                    f"{file}:{index + 1}: job {job} declares permissions as a flow mapping; write them one per line"
-                )
-            elif value != "" and value != "read-all":
-                problems.append(f"{file}:{index + 1}: job {job} may not hold permissions: {value}")
-            line_indent = _indent_of(line)
-            next_idx = index + 1
-            while next_idx < len(lines) and (not lines[next_idx].strip() or _indent_of(lines[next_idx]) > line_indent):
-                next_line = lines[next_idx]
-                if next_line.strip() and not next_line.lstrip().startswith("#"):
-                    permission = _PERMISSION_ENTRY_RE.match(next_line)
-                    if not permission:
-                        problems.append(
-                            f"{file}:{next_idx + 1}: job {job} has a permission entry this policy cannot read; "
-                            "use a literal scope and read, write or none"
-                        )
-                    elif permission.group(2) == "write" and permission.group(1) not in JOB_WRITES.get(name, {}).get(job, ()):
-                        problems.append(
-                            f"{file}:{next_idx + 1}: job {job} may not hold {permission.group(1)}: write "
-                            "(tools/security_policy.py, JOB_WRITES)"
-                        )
-                next_idx += 1
-
-        if _SECRETS_INHERIT_RE.search(content):
-            problems.append(
-                f"{file}:{index + 1}: secrets: inherit hands every secret on; name the one the workflow needs"
-            )
-        if index in secret_lines and index not in allowed_secret_lines:
-            problems.append(f"{file}:{index + 1}: a secret is read outside the reviewed GitHub App token inputs")
-
-        run_match = _RUN_LINE_RE.match(line)
-        if run_match:
-            key_indent = _indent_of(line) + (2 if line.lstrip().startswith("-") else 0)
-            script = [run_match.group(2)]
-            next_idx = index + 1
-            while next_idx < len(lines) and (not lines[next_idx].strip() or _indent_of(lines[next_idx]) > key_indent):
-                script.append(lines[next_idx])
-                next_idx += 1
-            shell = "\n".join(script)
-            for expression in _github_expressions(shell):
-                if _untrusted_expression(expression):
-                    offset = shell[: expression["start"]].count("\n")
-                    problems.append(
-                        f"{file}:{index + 1 + offset}: an untrusted expression expanded inside a run: script; pass it through env:"
-                    )
-
-    return problems
-
-
-def workflow_problems(file: str, source: str) -> list[str]:
-    """Validate a single GitHub Actions workflow against the repository security policy."""
-    problems: list[str] = []
-    # YAML hexadecimal escapes and line continuations can spell context names or expression delimiters
-    # in quoted scalars (including multiline, flow, tagged, and anchored forms). Canonicalize first.
-    canonical_source = _YAML_HEX_ESCAPE_RE.sub(_decode_yaml_hex, _YAML_LINE_CONT_RE.sub("", source))
-    lines = [_literal_yaml_line(line) for line in canonical_source.split("\n")]
-
-    for index, line in enumerate(source.split("\n")):
-        key = _ESCAPED_DQ_KEY_RE.match(line)
-        value = _ESCAPED_DQ_VAL_RE.match(line)
-        if (key and "\\" in key.group(1)) or (value and "\\" in value.group(1)):
-            problems.append(
-                f"{file}:{index + 1}: escaped double-quoted YAML keys or values are not supported by this policy; "
-                "use literal keys and scalar values"
-            )
-
-    joined_lines = "\n".join(lines)
-    if _PULL_REQUEST_TARGET_RE.search(joined_lines):
-        problems.append(f"{file}: pull_request_target can expose base-branch secrets to untrusted pull request code")
-    if _WRITE_ALL_RE.search(joined_lines):
-        problems.append(f"{file}: write-all permissions are forbidden")
-
-    for index, line in enumerate(lines):
-        match = _USES_REF_RE.match(line)
-        if not match or match.group(1).startswith("./"):
+    for _idx, key_node, val_node in perm_entries:
+        line = node_line(key_node)
+        if isinstance(val_node, ScalarNode):
+            if val_node.value.strip().lower() == "write-all":
+                problems.append(f"{file}:{line}: write-all permissions are forbidden")
+            problems.append(f"{file}: declare top-level permissions with contents: read")
             continue
-        reference = match.group(1)
-        pinned = (
+        if not isinstance(val_node, MappingNode):
+            problems.append(f"{file}: declare top-level permissions with contents: read")
+            continue
+        if val_node.flow_style:
+            problems.append(f"{file}:{line}: top-level permissions must be a block mapping; write them one per line")
+
+        has_contents_read = False
+        for scope_node, level_node in val_node.value:
+            entry_line = node_line(scope_node)
+            if not isinstance(scope_node, ScalarNode) or not isinstance(level_node, ScalarNode):
+                problems.append(
+                    f"{file}:{entry_line}: top-level permission entry this policy cannot read; "
+                    "use a literal scope and read, write or none"
+                )
+                continue
+            scope = scope_node.value
+            level = level_node.value.strip()
+            readable = (
+                _is_literal_scalar(doc, scope_node)
+                and _is_literal_scalar(doc, level_node)
+                and _LITERAL_KEY_RE.match(scope) is not None
+                and level in ("read", "write", "none")
+            )
+            if not readable:
+                problems.append(
+                    f"{file}:{entry_line}: top-level permission entry this policy cannot read; "
+                    "use a literal scope and read, write or none"
+                )
+                if level.lower() == "write":
+                    problems.append(
+                        f"{file}:{entry_line}: write permission must be scoped to the job that needs it: {scope}: write"
+                    )
+                continue
+            if scope == "contents" and level == "read":
+                has_contents_read = True
+            if level == "write":
+                problems.append(
+                    f"{file}:{entry_line}: write permission must be scoped to the job that needs it: {scope}: write"
+                )
+        if not has_contents_read:
+            problems.append(f"{file}: top-level permissions must include contents: read")
+    return problems
+
+
+def _check_job_permissions(
+    file: str,
+    wf_name: str,
+    job: str,
+    doc: WorkflowDocument,
+    job_node: MappingNode,
+) -> list[str]:
+    problems: list[str] = []
+    for _idx, key_node, val_node in mapping_entries(job_node, "permissions", case_insensitive=True):
+        line = node_line(key_node)
+        if isinstance(val_node, ScalarNode):
+            level_val = val_node.value.strip()
+            if level_val.lower() == "write-all":
+                problems.append(f"{file}:{line}: write-all permissions are forbidden")
+                problems.append(f"{file}:{line}: job {job} may not hold permissions: write-all")
+            elif level_val != "read-all" or not _is_literal_scalar(doc, val_node):
+                problems.append(f"{file}:{line}: job {job} may not hold permissions: {level_val or '<empty>'}")
+            continue
+        if not isinstance(val_node, MappingNode):
+            problems.append(
+                f"{file}:{line}: job {job} has a permission entry this policy cannot read; "
+                "use a literal scope and read, write or none"
+            )
+            continue
+        if val_node.flow_style:
+            problems.append(
+                f"{file}:{line}: job {job} declares permissions as a flow mapping; write them one per line"
+            )
+        for scope_node, level_node in val_node.value:
+            entry_line = node_line(scope_node)
+            if not isinstance(scope_node, ScalarNode) or not isinstance(level_node, ScalarNode):
+                problems.append(
+                    f"{file}:{entry_line}: job {job} has a permission entry this policy cannot read; "
+                    "use a literal scope and read, write or none"
+                )
+                continue
+            scope = scope_node.value
+            level = level_node.value.strip()
+            readable = (
+                _is_literal_scalar(doc, scope_node)
+                and _is_literal_scalar(doc, level_node)
+                and _LITERAL_KEY_RE.match(scope) is not None
+                and level in ("read", "write", "none")
+            )
+            if not readable:
+                problems.append(
+                    f"{file}:{entry_line}: job {job} has a permission entry this policy cannot read; "
+                    "use a literal scope and read, write or none"
+                )
+                if level.lower() == "write" and scope not in JOB_WRITES.get(wf_name, {}).get(job, ()):
+                    problems.append(
+                        f"{file}:{entry_line}: job {job} may not hold {scope}: write (tools/security_policy.py, JOB_WRITES)"
+                    )
+                continue
+            if level == "write" and scope not in JOB_WRITES.get(wf_name, {}).get(job, ()):
+                problems.append(
+                    f"{file}:{entry_line}: job {job} may not hold {scope}: write (tools/security_policy.py, JOB_WRITES)"
+                )
+    return problems
+
+
+def _check_uses_entry(
+    file: str,
+    job: str | None,
+    doc: WorkflowDocument,
+    job_node: MappingNode | None,
+    job_line: int,
+    owner_node: MappingNode,
+    uses_key: ScalarNode,
+    uses_val: YamlNode,
+    token_counts: dict[str, int],
+    allowed_secret_slots: set[tuple[int, int]],
+) -> list[str]:
+    problems: list[str] = []
+    line = node_line(uses_key)
+    if not isinstance(uses_val, ScalarNode):
+        return [f"{file}:{line}: external action is not pinned by an immutable digest: <non-scalar>"]
+
+    reference = uses_val.value.strip()
+    if not reference.startswith("./"):
+        has_whitespace = any(ch.isspace() for ch in reference)
+        pinned = not has_whitespace and (
             _DOCKER_DIGEST_RE.search(reference) is not None
             if reference.startswith("docker://")
             else _ACTION_SHA_RE.search(reference) is not None
         )
         if not pinned:
-            problems.append(f"{file}:{index + 1}: external action is not pinned by an immutable digest: {reference}")
+            problems.append(f"{file}:{line}: external action is not pinned by an immutable digest: {reference}")
 
-    joined_shell = "\n".join(_SHELL_LINE_CONT_RE.sub(" ", text) for text in (source, canonical_source))
-    if _REMOTE_PIPE_SH_RE.search(joined_shell):
-        problems.append(f"{file}: a remote response is piped directly into a shell")
+    ref_lower = reference.lower()
+    if ref_lower == "actions/setup-node" or ref_lower.startswith("actions/setup-node@"):
+        if job is None or job not in SETUP_NODE_JOBS.get(file, frozenset()):
+            problems.append(
+                f"{file}:{line}: job {job or '<unknown>'} may not use actions/setup-node "
+                "(Node.js is restricted to reviewed Playwright jobs in tools/security_policy.py, SETUP_NODE_JOBS)"
+            )
 
-    jobs = next((i for i, line in enumerate(lines) if _JOBS_KEY_RE.match(line)), -1)
-    if jobs == -1:
+    if ref_lower == "actions/checkout" or ref_lower.startswith("actions/checkout@"):
+        if not _has_persist_credentials_false(doc, owner_node):
+            problems.append(
+                f"{file}:{line}: actions/checkout must set persist-credentials: false (the token stays out of .git/config)"
+            )
+
+    if ref_lower == "actions/create-github-app-token" or ref_lower.startswith("actions/create-github-app-token@"):
+        problems.extend(
+            _validate_app_token_step(
+                file,
+                job,
+                doc,
+                job_node,
+                job_line,
+                owner_node,
+                line,
+                reference,
+                token_counts,
+                allowed_secret_slots,
+            )
+        )
+
+    return problems
+
+
+def _check_run_script(file: str, run_key: ScalarNode, run_val: YamlNode) -> list[str]:
+    if not isinstance(run_val, ScalarNode):
+        return [f"{file}:{node_line(run_key)}: run: script must be a YAML scalar"]
+    problems: list[str] = []
+    for expression in _github_expressions(run_val.value):
+        if _untrusted_expression(expression):
+            line = scalar_expr_line(run_val, expression["start"])
+            problems.append(
+                f"{file}:{line}: an untrusted expression expanded inside a run: script; pass it through env:"
+            )
+    return problems
+
+
+def workflow_problems(file: str, source: str) -> list[str]:
+    """Validate a single GitHub Actions workflow against the repository security policy."""
+    doc = parse_workflow_yaml(source, file=file, allow_aliases=False, reject_escaped_double_quotes=True)
+    problems = list(doc.problems)
+    if doc.fatal or doc.root is None:
+        return problems
+
+    root = doc.root
+    wf_name = file.rsplit("/", 1)[-1]
+    problems.extend(_check_triggers(file, root))
+    problems.extend(_check_top_permissions(file, doc, root))
+
+    token_counts: dict[str, int] = {}
+    allowed_secret_slots: set[tuple[int, int]] = set()
+    checked_permission_owners: set[int] = {id(root)}
+
+    jobs_entries = mapping_entries(root, "jobs", case_insensitive=True)
+    if not jobs_entries:
         problems.append(f"{file}: declare jobs as a block mapping")
-    header = lines if jobs == -1 else lines[:jobs]
-    permissions = next((i for i, line in enumerate(header) if _PERMISSIONS_TOP_RE.match(line)), -1)
-    if permissions == -1:
-        problems.append(f"{file}: declare top-level permissions with contents: read")
-    else:
-        block: list[str] = []
-        for index in range(permissions + 1, len(header)):
-            if header[index] and not header[index][0].isspace() and header[index].strip() != "":
-                break
-            block.append(header[index])
-        if not any(_CONTENTS_READ_RE.match(line) for line in block):
-            problems.append(f"{file}: top-level permissions must include contents: read")
-        for line in block:
-            if not line.strip() or line.lstrip().startswith("#"):
+    for _jidx, jobs_key, jobs_val in jobs_entries:
+        if not isinstance(jobs_val, MappingNode) or jobs_val.flow_style:
+            problems.append(f"{file}:{node_line(jobs_key)}: declare jobs as a block mapping")
+            if not isinstance(jobs_val, MappingNode):
                 continue
-            permission = _PERMISSION_ENTRY_RE.match(line)
-            if not permission:
-                problems.append(
-                    f"{file}: top-level permission entry this policy cannot read; use a literal scope and read, write or none"
-                )
-            elif permission.group(2) == "write":
-                problems.append(f"{file}: write permission must be scoped to the job that needs it: {line.strip()}")
 
-    problems.extend(_credential_problems(file, lines))
-    problems.extend(_release_freshness_problems(file, lines))
+        for job_key, job_val in jobs_val.value:
+            job_line = node_line(job_key)
+            if (
+                not _is_literal_scalar(doc, job_key)
+                or _LITERAL_KEY_RE.match(job_key.value) is None
+                or not isinstance(job_val, MappingNode)
+                or job_val.flow_style
+            ):
+                problems.append(f"{file}:{job_line}: declare each job as a literal key and block mapping")
+            if not isinstance(job_val, MappingNode):
+                continue
+
+            job_name = job_key.value if isinstance(job_key, ScalarNode) else None
+            checked_permission_owners.add(id(job_val))
+            if job_name is not None:
+                problems.extend(_check_job_permissions(file, wf_name, job_name, doc, job_val))
+
+            for _uidx, uses_key, uses_val in mapping_entries(job_val, "uses", case_insensitive=True):
+                problems.extend(
+                    _check_uses_entry(
+                        file,
+                        job_name,
+                        doc,
+                        job_val,
+                        job_line,
+                        job_val,
+                        uses_key,
+                        uses_val,
+                        token_counts,
+                        allowed_secret_slots,
+                    )
+                )
+
+            for _ridx, run_key, run_val in mapping_entries(job_val, "run", case_insensitive=True):
+                problems.extend(_check_run_script(file, run_key, run_val))
+
+            for _sidx, steps_key, steps_val in mapping_entries(job_val, "steps", case_insensitive=True):
+                if not isinstance(steps_val, SequenceNode):
+                    problems.append(
+                        f"{file}:{node_line(steps_key)}: job {job_name or '<unknown>'} steps must be a YAML sequence"
+                    )
+                    continue
+                for step_node in steps_val.value:
+                    if not isinstance(step_node, MappingNode):
+                        problems.append(
+                            f"{file}:{node_line(step_node)}: job {job_name or '<unknown>'} step must be a YAML mapping"
+                        )
+                        continue
+                    for _suidx, uses_key, uses_val in mapping_entries(step_node, "uses", case_insensitive=True):
+                        problems.extend(
+                            _check_uses_entry(
+                                file,
+                                job_name,
+                                doc,
+                                job_val,
+                                job_line,
+                                step_node,
+                                uses_key,
+                                uses_val,
+                                token_counts,
+                                allowed_secret_slots,
+                            )
+                        )
+                    for _sridx, run_key, run_val in mapping_entries(step_node, "run", case_insensitive=True):
+                        problems.extend(_check_run_script(file, run_key, run_val))
+
+    for mapping in iter_mappings(root):
+        for _idx, sec_key, sec_val in mapping_entries(mapping, "secrets", case_insensitive=True):
+            if isinstance(sec_val, ScalarNode) and sec_val.value.strip().lower() == "inherit":
+                problems.append(
+                    f"{file}:{node_line(sec_key)}: secrets: inherit hands every secret on; name the one the workflow needs"
+                )
+        if id(mapping) not in checked_permission_owners:
+            for _idx, perm_key, perm_val in mapping_entries(mapping, "permissions", case_insensitive=True):
+                if isinstance(perm_val, ScalarNode) and perm_val.value.strip().lower() == "write-all":
+                    problems.append(f"{file}:{node_line(perm_key)}: write-all permissions are forbidden")
+
+    remote_pipe_found = False
+    release_reuse_found = False
+    release_run_false_found = False
+    check_release_freshness = file == ".github/workflows/release-checks.yml"
+    reported_secret_lines: set[tuple[tuple[int, int] | None, int]] = set()
+
+    for slot, scalar_node in iter_scalar_slots(root):
+        text = scalar_node.value
+        if slot not in allowed_secret_slots:
+            for expression in _github_expressions(text):
+                if _reads_secrets(expression):
+                    secret_line = scalar_expr_line(scalar_node, expression["start"])
+                    marker = (slot, secret_line)
+                    if marker not in reported_secret_lines:
+                        reported_secret_lines.add(marker)
+                        problems.append(
+                            f"{file}:{secret_line}: a secret is read outside the reviewed GitHub App token inputs"
+                        )
+
+        if not remote_pipe_found and _REMOTE_PIPE_SH_RE.search(_SHELL_LINE_CONT_RE.sub(" ", text)):
+            remote_pipe_found = True
+
+        if check_release_freshness:
+            if not release_reuse_found and _RELEASE_REUSE_RE.search(text):
+                release_reuse_found = True
+            if not release_run_false_found and _RELEASE_RUN_FALSE_RE.search(text):
+                release_run_false_found = True
+
+    if remote_pipe_found:
+        problems.append(f"{file}: a remote response is piped directly into a shell")
+    if release_reuse_found:
+        problems.append(f"{file}: release-checks.yml must not skip jobs via prior-run reuse (steps.reuse)")
+    if release_run_false_found:
+        problems.append(f"{file}: release-checks.yml must not skip release checks (run=false)")
+
     return problems
 
 
@@ -1010,6 +1090,16 @@ def mjs_ratchet_problems(
             )
 
     return problems
+
+
+def tools_init_problems(tracked_files: Iterable[str], *, root: str | os.PathLike[str]) -> list[str]:
+    """Require every tracked __init__.py under tools/ to be a regular, non-symlink, 0-byte file."""
+    init_paths = [
+        path
+        for path in sorted(set(tracked_files))
+        if path == "tools/__init__.py" or (path.startswith("tools/") and path.endswith("/__init__.py"))
+    ]
+    return _empty_init_problems(root, init_paths)
 
 
 def support_problems(changelog: str, security: str) -> list[str]:
@@ -1303,6 +1393,7 @@ def repository_problems(root: str | os.PathLike[str] = REPOSITORY_ROOT) -> list[
         tracked_paths = [p for p in tracked.stdout.decode("utf-8", errors="surrogateescape").split("\0") if p]
         problems.extend(generated_path_problems(tracked_paths))
         problems.extend(mjs_ratchet_problems(tracked_paths, root=root_path))
+        problems.extend(tools_init_problems(tracked_paths, root=root_path))
 
     problems.extend(support_problems(_read_text(root_path / "CHANGELOG.md"), _read_text(root_path / "SECURITY.md")))
     problems.extend(codeowner_problems(_read_text(root_path / ".github" / "CODEOWNERS")))
