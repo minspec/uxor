@@ -59,6 +59,14 @@ class JsAstLexerTest(unittest.TestCase):
                 "function f() { return /eval\\(x\\)/m; }",
                 "const d3 = arr[0] / 2;",
                 "const d4 = x++ / 2;",
+                "const ratio = width! / height;",
+                "if (!/foo/.test(s)) { bar(); }",
+                "const n = { valueOf() { return 4; } } / 2;",
+                "if (cond) { sideEffect(); } /after-block/.test(s);",
+                "const m = (function () { return 6; }) / 2;",
+                "const k = function () { return 8; } / 2;",
+                "const t = cond ? a : { valueOf() { return 10; } } / 2;",
+                "blk: { sideEffect(); } /after-label/.test(s);",
             ]
         )
         tokens = tokenize_js(source)
@@ -71,9 +79,15 @@ class JsAstLexerTest(unittest.TestCase):
                 (4, r"/abc\/def/"),
                 (5, "/xyz/u"),
                 (6, r"/eval\(x\)/m"),
+                (10, "/foo/"),
+                (12, "/after-block/"),
+                (16, "/after-label/"),
             ],
         )
-        self.assertEqual(divisions, [(2, "/"), (2, "/"), (3, "/"), (7, "/"), (8, "/")])
+        self.assertEqual(
+            divisions,
+            [(2, "/"), (2, "/"), (3, "/"), (7, "/"), (8, "/"), (9, "/"), (11, "/"), (13, "/"), (14, "/"), (15, "/")],
+        )
         # Verify include_comments=True still keeps regex disambiguation identical after `if /* comment */ (cond)`.
         with_comments = tokenize_js(source, include_comments=True)
         self.assertEqual(

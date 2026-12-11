@@ -506,6 +506,11 @@ def lex_js(
     template_brace_depths: list[int] = []
     # Records token indices of `)` that close an if/while/with/for header (so `/` starts a regex).
     statement_header_close_parens: set[int] = set()
+    # Records token indices of `{` that open an expression (object/function/class expression), and their closing `}`.
+    expr_open_braces: set[int] = set()
+    expr_close_braces: set[int] = set()
+    # Records token indices of postfix TypeScript `!` non-null assertions (so `/` is division, not regex).
+    postfix_bangs: set[int] = set()
 
     brace_depth = 0
     prev_code_idx: int | None = None
@@ -605,6 +610,83 @@ def lex_js(
         if prev.kind == "punct":
             if prev.value == ")":
                 return prev_code_idx in statement_header_close_parens
+            if prev.value == "}":
+                return prev_code_idx not in expr_close_braces
+            if prev.value == "!":
+                return prev_code_idx not in postfix_bangs
+            return prev.value not in ("]", "++", "--")
+        return False
+
+    def _is_expression_open_brace() -> bool:
+        if prev_code_idx is None:
+            return False
+        prev = tokens[prev_code_idx]
+        if prev.kind in ("template_head", "template_middle"):
+            return True
+        if prev.kind == "ident":
+            kw = decode_js_ident(prev.value)
+            if kw in ("else", "do", "try", "finally", "export", "import", "default"):
+                return False
+            if kw in ("return", "yield", "await", "throw", "case", "in", "of", "typeof", "void", "delete", "new"):
+                return True
+            # `const C = class Name { ... }` / `const f = class { ... }`
+            if kw == "class":
+                before_kw = _prev_non_comment_before(prev_code_idx)
+                return before_kw is not None and not (
+                    before_kw[1].kind == "punct" and before_kw[1].value in (";", "{", "}")
+                )
+            return False
+        if prev.kind == "punct":
+            if prev.value in (";", "{", "}", "=>"):
+                return False
+            if prev.value == ")":
+                # `const f = function() { ... }` (function expression) vs `function f() { ... }` / `if (a) { ... }`
+                if prev_code_idx in statement_header_close_parens:
+                    return False
+                open_paren = next((k for k, v in pairs.items() if v == prev_code_idx), None)
+                if open_paren is None:
+                    return False
+                before_paren = _prev_non_comment_before(open_paren)
+                if before_paren is None or before_paren[1].kind != "ident":
+                    return False
+                fn_idx = before_paren[0]
+                if decode_js_ident(before_paren[1].value) != "function":
+                    maybe_fn = _prev_non_comment_before(fn_idx)
+                    if maybe_fn is None or maybe_fn[1].kind != "ident" or decode_js_ident(maybe_fn[1].value) != "function":
+                        return False
+                    fn_idx = maybe_fn[0]
+                before_fn = _prev_non_comment_before(fn_idx)
+                if before_fn is not None and before_fn[1].kind == "ident" and decode_js_ident(before_fn[1].value) == "async":
+                    before_fn = _prev_non_comment_before(before_fn[0])
+                if before_fn is None:
+                    return False
+                if before_fn[1].kind == "punct" and before_fn[1].value in (";", "{", "}"):
+                    return False
+                if before_fn[1].kind == "ident" and decode_js_ident(before_fn[1].value) in ("export", "default"):
+                    return False
+                return True
+            if prev.value == ":":
+                # Object value `{ a: { ... } }` or ternary `c ? a : { ... }` vs labeled statement `label: { ... }`.
+                if delim_stack:
+                    top_delim, top_idx, _, _ = delim_stack[-1]
+                    if top_delim in ("(", "[", "${") or (top_delim == "{" and top_idx in expr_open_braces):
+                        return True
+                # Outside expression delimiters, only `label: { ... }` at statement start is a statement block.
+                before_colon = _prev_non_comment_before(prev_code_idx)
+                if before_colon is not None and before_colon[1].kind == "ident":
+                    before_label = _prev_non_comment_before(before_colon[0])
+                    if before_label is None:
+                        return False
+                    bl = before_label[1]
+                    if bl.kind == "punct" and (
+                        bl.value in (";", "{")
+                        or (bl.value == "}" and before_label[0] not in expr_close_braces)
+                        or (bl.value == ")" and before_label[0] in statement_header_close_parens)
+                    ):
+                        return False
+                    if bl.kind == "ident" and decode_js_ident(bl.value) in ("else", "do"):
+                        return False
+                return True
             return prev.value not in ("]", "++", "--")
         return False
 
@@ -875,7 +957,13 @@ def lex_js(
         value = matched if matched is not None else ch
         i += len(value)
         col += len(value)
+        is_postfix_bang = value == "!" and not _can_start_regex()
+        is_expr_brace = value == "{" and _is_expression_open_brace()
         tok_idx = _emit_code("punct", value, start_line, start_col)
+        if is_postfix_bang:
+            postfix_bangs.add(tok_idx)
+        if is_expr_brace:
+            expr_open_braces.add(tok_idx)
 
         if value in ("(", "[", "{"):
             if value == "{":
@@ -890,6 +978,8 @@ def lex_js(
                 _, open_idx, _, _ = delim_stack.pop()
                 if value == "}":
                     brace_depth -= 1
+                    if open_idx in expr_open_braces:
+                        expr_close_braces.add(tok_idx)
                 pairs[open_idx] = tok_idx
                 if value == ")":
                     before_open_pair = _prev_non_comment_before(open_idx)
