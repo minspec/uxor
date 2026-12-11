@@ -58,7 +58,7 @@
             { "label": "Coding agent guide", "path": "instructions/" },
             { "label": "llms.txt", "path": "llms.txt" }
         ],
-        "installQualifier": "standalone for any Symfony app; `extra.php-xor.auto-setup: false` by default; requires `symfony/ai-mate-composer-plugin` and `carthage-software/mago`",
+        "installQualifier": "standalone for any Symfony app; `extra.php-xor.auto-setup: false` by default; requires the `symfony/ai-mate-composer-plugin` Composer plugin",
         "testedCompatibility": "PHP 8.4+ and Symfony 7.4 LTS / 8.x",
         "installSummary": "Provides optional Mago/Serena static analysis and headless browser diagnostics with Symfony Profiler correlation; commands that execute project code require explicit `--trust-project-code`.",
         "securitySummary": "providing optional Mago/Serena static analysis and headless browser diagnostics",

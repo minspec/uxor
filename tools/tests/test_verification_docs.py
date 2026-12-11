@@ -562,8 +562,12 @@ class VerificationDocsTest(unittest.TestCase):
         self.assertEqual(len(set(descriptions.values())), len(descriptions), "guides.json descriptions must be unique")
 
     def test_bundled_kit_guides_omit_unversioned_pages_agent_indexes(self) -> None:
-        omit_re = re.compile(r"\n?<!--\s*bundle:omit:start\s*-->.*?<!--\s*bundle:omit:end\s*-->\n?", re.S)
+        omit_re = re.compile(r"\n?<!--\s*bundle:omit:start\s*-->(.*?)<!--\s*bundle:omit:end\s*-->\n?", re.S)
         unversioned_re = re.compile(r"https://xormania\.github\.io/uxor/(?:llms(?:-full)?\.txt|recipes\.json)\b", re.I)
+        forbidden_in_omit_re = re.compile(
+            r"(?:^#{1,6}\s|security/advisories|trust-project-code|auto-setup|allow-plugins|trusted input)",
+            re.M | re.I,
+        )
         bundled_guides = [
             "README.md",
             "INSTALL.md",
@@ -578,14 +582,41 @@ class VerificationDocsTest(unittest.TestCase):
 
         violations: list[str] = []
         for rel in bundled_guides:
-            stripped = omit_re.sub("\n", read_utf8(REPO_ROOT / rel))
+            content = read_utf8(REPO_ROOT / rel)
+            for match in omit_re.finditer(content):
+                block = match.group(1)
+                if not unversioned_re.search(block):
+                    violations.append(f"{rel}: bundle:omit block has no unversioned Pages agent index URL")
+                bad = forbidden_in_omit_re.search(block)
+                if bad:
+                    violations.append(f"{rel}: bundle:omit block must not suppress headings or security/trust text ({bad.group(0)!r})")
+            stripped = omit_re.sub("\n", content)
             for match in unversioned_re.finditer(stripped):
                 violations.append(f"{rel}: {match.group(0)}")
         self.assertEqual(
             violations,
             [],
-            "bundled guides must wrap unversioned GitHub Pages llms.txt/recipes.json links in bundle:omit markers",
+            "bundled guides must narrowly wrap unversioned GitHub Pages llms.txt/recipes.json links in bundle:omit markers",
         )
+
+    def test_changelog_release_headings_match_comparison_links(self) -> None:
+        changelog = read_utf8(REPO_ROOT / "CHANGELOG.md")
+        headings = re.findall(r"^## \[(\d+\.\d+\.\d+)\]", changelog, re.M)
+        self.assertTrue(headings, "CHANGELOG.md must declare at least one release heading")
+        links = dict(re.findall(r"^\[([^\]]+)\]:\s*(\S+)\s*$", changelog, re.M))
+        self.assertIn("Unreleased", links, "CHANGELOG.md must define an [Unreleased] comparison link")
+        self.assertTrue(
+            links["Unreleased"].endswith(f"/compare/{headings[0]}...HEAD"),
+            f"[Unreleased] must compare from latest heading {headings[0]}, got {links['Unreleased']}",
+        )
+        for index, version in enumerate(headings):
+            self.assertIn(version, links, f"CHANGELOG.md missing comparison link for [{version}]")
+            if index + 1 < len(headings):
+                prev = headings[index + 1]
+                self.assertTrue(
+                    links[version].endswith(f"/compare/{prev}...{version}"),
+                    f"[{version}] must compare {prev}...{version}, got {links[version]}",
+                )
 
 
 if __name__ == "__main__":

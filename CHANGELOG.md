@@ -769,7 +769,8 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 - `layouts`: base, app (sidebar, navbar, page header, toasts), auth, settings, error and blank.
 - Blocks: `dashboard-home`, `login`, `signup`, `forgot-password`, `settings-profile`, `not-found`.
 
-[Unreleased]: https://github.com/xormania/uxor/compare/0.3.9...HEAD
+[Unreleased]: https://github.com/xormania/uxor/compare/0.4.0...HEAD
+[0.4.0]: https://github.com/xormania/uxor/compare/0.3.9...0.4.0
 [0.3.9]: https://github.com/xormania/uxor/compare/0.3.8...0.3.9
 [0.3.8]: https://github.com/xormania/uxor/compare/0.3.7...0.3.8
 [0.3.7]: https://github.com/xormania/uxor/compare/0.3.6...0.3.7
