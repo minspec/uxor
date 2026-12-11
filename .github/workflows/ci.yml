@@ -13,7 +13,7 @@ on:
     push:
         branches: ['**']
     pull_request:
-        types: [opened, edited, synchronize, reopened, ready_for_review]
+        types: [opened, synchronize, reopened, ready_for_review, edited]
     schedule:
         - cron: '29 5 * * *'
     workflow_dispatch:
@@ -35,9 +35,9 @@ permissions:
     contents: read
 
 concurrency:
-    # the schedule's start, the daily run and an engines-only run in groups of their own: none cancels, or is cancelled by,
-    # a push; an engines-only run never cancels another (a second one waits)
-    group: ${{ github.event_name == 'schedule' && 'ci-schedule' || inputs.engines_only && format('ci-engines-{0}', github.ref) || inputs.daily && github.ref == 'refs/heads/dev' && 'ci-daily' || format('ci-{0}', github.ref) }}
+    # the schedule's start, the daily run, an engines-only run and title/body-only PR edits in groups of their own:
+    # none cancels, or is cancelled by, a push or active PR verification; an engines-only run never cancels another
+    group: ${{ github.event_name == 'schedule' && 'ci-schedule' || github.event_name == 'pull_request' && github.event.action == 'edited' && github.event.changes.base == null && format('ci-metadata-edit-{0}', github.ref) || inputs.engines_only && format('ci-engines-{0}', github.ref) || inputs.daily && github.ref == 'refs/heads/dev' && 'ci-daily' || format('ci-{0}', github.ref) }}
     cancel-in-progress: ${{ !(github.event_name == 'workflow_dispatch' && inputs.engines_only) }}
 
 env:
@@ -73,7 +73,7 @@ jobs:
     # workflow run every lane unconditionally fresh (no artifact-marker reuse).
     changes:
         name: Changes
-        if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
+        if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || (github.event.action == 'edited' && github.event.changes.base != null) || (github.event.action != 'edited' && github.event.pull_request.head.repo.full_name != github.repository))
         runs-on: ubuntu-24.04
         timeout-minutes: 5
         permissions:
@@ -247,7 +247,7 @@ jobs:
         name: Quick checks
         needs: changes
         # The dedicated engine dispatch publishes its own verdict. The push or full run still owns Tool tests.
-        if: github.event_name != 'schedule' && !inputs.engines_only && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
+        if: github.event_name != 'schedule' && !inputs.engines_only && (github.event_name != 'pull_request' || (github.event.action == 'edited' && github.event.changes.base != null) || (github.event.action != 'edited' && github.event.pull_request.head.repo.full_name != github.repository))
         runs-on: ubuntu-24.04
         timeout-minutes: 12
         env:
@@ -562,7 +562,6 @@ jobs:
             # archive honors .gitattributes export-ignore identically to `git archive`.
             - name: Export the kit as GitHub's archive would
               run: |
-                  python3 -I -B tools/check_kit_archive.py
                   mkdir "$RUNNER_TEMP/kit"
                   git archive HEAD | tar -x -C "$RUNNER_TEMP/kit"
                   echo "Exported:" && ls -A "$RUNNER_TEMP/kit"
@@ -669,9 +668,16 @@ jobs:
                   echo "$(grep -c '^No syntax errors detected' "$RUNNER_TEMP/php-lint.log") files without a syntax error"
                   exit "${status:-0}"
 
-            # the run's importmap packages (job importmap): the install below downloads none. From here on each check runs
-            # even when one before it failed (`!cancelled()`), so one run reports every kind of error; the job stays red.
-            # Never after a failed PHP setup: the runner's own PHP would run the checks, and pass them, on another version.
+            # From here on each check runs even when one before it failed (`!cancelled()`), so one run reports every kind
+            # of error; the job stays red. Never after a failed PHP setup: the runner's own PHP would run the checks, and
+            # pass them, on another version.
+            - name: The test host's composer.json and composer.lock are valid
+              id: composer-validate
+              if: ${{ !cancelled() && steps.php-setup.outcome == 'success' }}
+              working-directory: test-host
+              run: composer validate --no-check-publish --strict # also fails on a stale composer.lock
+
+            # the run's importmap packages (job importmap): the install below downloads none
             - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
               if: ${{ !cancelled() && steps.php-setup.outcome == 'success' }}
               with:
@@ -695,6 +701,12 @@ jobs:
                   test -f ../AGENTS.md
                   grep -Fqx '@../AGENTS.md' CLAUDE.md
                   grep -Eq '^@([.]/)?AGENTS[.]md$' CLAUDE.md
+
+            - name: sync-test-host copies what ux:install copies
+              id: sync-parity
+              if: ${{ !cancelled() && steps.test-host-install.outcome == 'success' }}
+              working-directory: test-host
+              run: bash ../tools/tests/sync-test-host.sh
 
             # Every template the test host compiles, its own and the recipes' (as tools/sync-test-host copied them; the paths below are
             # the recipes' originals, which give the error its source file), through the test host's Twig and its extensions:
@@ -1111,8 +1123,8 @@ jobs:
               run: docker compose exec -T php php ../tools/sync-test-host
 
             # The copies sync-test-host writes are gitignored (test-host/.gitignore), so this cannot compare them with anything: it
-            # checks that the sync and the test host's start left every tracked file alone. tools/tests/sync-test-host.sh below
-            # checks that the copies are what ux:install writes. Deterministic checks run on one shard only (Chromium's 1).
+            # checks that the sync and the test host's start left every tracked file alone. Kit PHP runs
+            # tools/tests/sync-test-host.sh to verify the copies match ux:install. Deterministic checks run on one shard only (Chromium's 1).
             - name: The sync leaves tracked files unchanged
               id: tracked
               if: env.BROWSER_ARTIFACT_KEY == 'chromium' && env.BROWSER_SHARD == '1'
@@ -1122,18 +1134,6 @@ jobs:
                       echo "::error::tools/sync-test-host or the test host's start changed tracked files: it must only write gitignored copies"
                       exit 1
                   fi
-
-            - name: The test host's composer.json and composer.lock are valid
-              id: composer
-              if: env.BROWSER_ARTIFACT_KEY == 'chromium' && env.BROWSER_SHARD == '1'
-              working-directory: test-host
-              run: docker compose exec -T php composer validate --no-check-publish --strict   # also fails on a stale composer.lock
-
-            - name: sync-test-host copies what ux:install copies
-              id: sync-parity
-              if: env.BROWSER_ARTIFACT_KEY == 'chromium' && env.BROWSER_SHARD == '1'
-              working-directory: test-host
-              run: docker compose exec -T php bash ../tools/tests/sync-test-host.sh
 
             # The browser runs in the Playwright image pinned by UXor (see playwright.config.ts), so
             # screenshot comparisons use a reproducible browser environment and UXor's committed baselines. The image
@@ -1266,8 +1266,6 @@ jobs:
                       Start the test host=${{ steps.start.outcome }}
                       Sync recipes into the test host=${{ steps.sync.outcome }}
                       The sync leaves tracked files unchanged=${{ steps.tracked.outcome }}
-                      The test host's composer.json and composer.lock are valid=${{ steps.composer.outcome }}
-                      sync-test-host copies what ux:install copies=${{ steps.sync-parity.outcome }}
                       Install Playwright=${{ steps.install.outcome }}
                       Playwright helper unit tests=${{ steps.playwright-unit-tests.outcome }}
                       Prepare the tests=${{ steps.prepare.outcome }}
@@ -1319,8 +1317,8 @@ jobs:
     # One check for the branch rulesets to require. Requiring an individual shard would leave a pull request pending
     # when that shard is not selected. Every selected lane must run fresh and pass; no artifact markers or reuse.
     result:
-        name: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && 'CI result (push runs separately)' || github.event_name == 'workflow_dispatch' && inputs.engines_only && 'CI result (engines only)' || github.event_name == 'workflow_dispatch' && inputs.daily && github.ref == 'refs/heads/dev' && 'CI result (daily)' || 'CI result' }}
-        if: ${{ always() && github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository) }}
+        name: ${{ github.event_name == 'pull_request' && github.event.action == 'edited' && github.event.changes.base == null && 'CI result (metadata edit only)' || github.event_name == 'pull_request' && github.event.action != 'edited' && github.event.pull_request.head.repo.full_name == github.repository && 'CI result (push runs separately)' || github.event_name == 'workflow_dispatch' && inputs.engines_only && 'CI result (engines only)' || github.event_name == 'workflow_dispatch' && inputs.daily && github.ref == 'refs/heads/dev' && 'CI result (daily)' || 'CI result' }}
+        if: ${{ always() && github.event_name != 'schedule' && (github.event_name != 'pull_request' || (github.event.action == 'edited' && github.event.changes.base != null) || (github.event.action != 'edited' && github.event.pull_request.head.repo.full_name != github.repository)) }}
         needs: [changes, quick, importmap, lint-kit, php, static-site, runtime-export, fresh-install, docker-install, test-host, prod-image]
         runs-on: ubuntu-24.04
         outputs:

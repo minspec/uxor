@@ -70,11 +70,11 @@ done
 check ''                          .github/dependabot.yml
 check 'static-site'               website/templates/pages/base.html.twig website/assets/site.css
 check 'static-site'               website/tests/browser/website.spec.ts website/composer.lock
-check 'contrast test-host'            tests/e2e/examples/pages.spec.ts
-check 'contrast test-host'   tests/e2e/a11y.spec.ts tests/e2e/csp.spec.ts tests/e2e/theme-toggle.spec.ts
-check 'contrast test-host'   tests/e2e/examples/fit.spec.ts
-check 'contrast test-host'   tests/e2e/examples/baselines.spec.ts
-check 'contrast test-host'   tests/e2e/lab.section-nav.spec.ts
+check 'test-host'                 tests/e2e/examples/pages.spec.ts
+check 'test-host'                 tests/e2e/a11y.spec.ts tests/e2e/csp.spec.ts tests/e2e/theme-toggle.spec.ts
+check 'test-host'                 tests/e2e/examples/fit.spec.ts
+check 'test-host'                 tests/e2e/examples/baselines.spec.ts
+check 'test-host'                 tests/e2e/lab.section-nav.spec.ts
 check 'php runtime-export test-host prod-image' test-host/assets/styles/toolkit-fixtures.css
 check 'php runtime-export test-host prod-image'     test-host/templates/lab/components/LiveAutocomplete.html.twig
 check 'php runtime-export test-host prod-image'     test-host/src/Controller/OAuthFixtureController.php
@@ -101,7 +101,7 @@ check 'prod-image'                NOTICE
 check 'contrast'                  tools/docs_lint.py tools/llms_txt.py tools/lib/markdown.py
 # The standalone publisher exports llms.txt and Contrast checks its source.
 check 'static-site contrast' llms.txt
-check 'contrast'                  tools/test_inventory.py
+check ''                          tools/test_inventory.py tools/ontology.py tools/lib/php-sinks.php
 check 'contrast'                  tools/icon_lint.py
 check ''                          tools/tests/test_icon_lint.py
 # What the lints read wherever it lies: a recipe's templates (icon-lint) and any markdown outside test-host/ (docs-lint,
@@ -141,7 +141,7 @@ check 'workflows'                 .github/workflows/release-checks.yml
 check ''                          tools/ci/release_timings.py tools/ci/release_checks.py tools/ci/release_evidence.py tools/ci/release_failure.py
 check ''                          tests/perf/baseline.json
 check ''                          tools/tests/test_release_timings.py
-check 'contrast'                  tests/e2e/release.fuzz.spec.ts tests/e2e/release.long-session.spec.ts
+check ''                          tests/e2e/release.fuzz.spec.ts tests/e2e/release.long-session.spec.ts
 check 'test-host'                 tests/e2e/leak-detector.mjs tests/e2e/coverage.test.mjs tests/e2e/leak-detector.test.mjs
 # metadata.yml runs on its own events: actionlint; CODEOWNERS, the mentions' allowlist and the AI list: Tool tests
 check 'workflows'                 .github/workflows/metadata.yml
@@ -174,7 +174,7 @@ check "$kit_contrast prod-image"             alert/assets/controllers/uxor_alert
 check "$kit_contrast prod-image"             oauth/src/UXor/OAuth/OAuthClient.php
 check "$kit_contrast prod-image"             editor/src/UXor/Editor/EditorExtension.php
 check "$kit_contrast prod-image"             oauth/config/uxor_oauth.example.yaml
-check 'contrast test-host'                        alert/tests/alert.spec.ts
+check 'test-host'                                 alert/tests/alert.spec.ts
 check 'test-host'                                 alert/tests/screenshots/with-list-dark.png
 check "$kit_contrast"                        alert/docs/notes.txt
 check "$kit_contrast prod-image"             brand-new-dir/notes.txt
@@ -194,10 +194,14 @@ check 'php runtime-export test-host prod-image' test-host/importmap.php
 check 'php runtime-export test-host prod-image' test-host/symfony.lock
 check 'php runtime-export test-host prod-image' test-host/public/index.php
 check 'php runtime-export test-host prod-image' test-host/bin/console
-check 'php runtime-export test-host'            test-host/phpunit.dist.xml
-check 'php runtime-export contrast test-host'   test-host/tests/Functional/TestHostExportTest.php
+check 'php'                                     test-host/phpunit.dist.xml
+check 'php'                                     test-host/.env.test
+check 'php'                                     test-host/AGENTS.md test-host/CLAUDE.md test-host/mate/extensions.php test-host/mate/config.php test-host/mate/AGENT_INSTRUCTIONS.md
+check ''                                        test-host/.editorconfig
+check 'test-host prod-image'                    test-host/.gitignore
+check 'php'                                     test-host/tests/Functional/TestHostExportTest.php
 # the image's own harness
-check 'php runtime-export test-host prod-image' tools/tests/prod-image.sh
+check 'prod-image'                              tools/tests/prod-image.sh
 # the kit's manifest: llms.txt (Contrast) holds its name, homepage and description
 check "$kit_contrast prod-image"     manifest.json
 check 'contrast'                  tools/kit_identity.py
@@ -207,23 +211,23 @@ check ''                          tools/name_check.py tools/tests/test_name_chec
 check "$all"                      tools/ci-changes.sh
 check 'workflows'                 tools/release-plan.sh
 check 'workflows'                 tools/tests/release-plan.sh
-# tools/test_inventory.py (Contrast) reads which specs and PHPUnit tests exist and the recipes' controllers.
+# tools/test_inventory.py runs unconditionally in Tool tests (Quick checks), so spec paths do not need Contrast.
 # Kit PHP and the browser tests read the shared list of accessibility scan paths.
 check 'php test-host'                  tests/e2e/lab-pages.json
-check 'contrast test-host'    tests/e2e/lab.side-nav.spec.ts
-check 'contrast test-host'             tests/e2e/lab.popover.spec.ts
+check 'test-host'                      tests/e2e/lab.side-nav.spec.ts
+check 'test-host'                      tests/e2e/lab.popover.spec.ts
 check 'test-host'                      tests/e2e/transitions.ts
-check 'contrast test-host'             tabs/tests/tabs.spec.ts
+check 'test-host'                      tabs/tests/tabs.spec.ts
 check 'test-host'                      playwright.config.ts tests/e2e/prepare-tests.mjs tests/e2e/prepare-tests.test.mjs tests/e2e/browser-request-failures.test.mjs tests/e2e/test-host-playwright-server.test.mjs
 check 'static-site test-host'          tests/e2e/playwright-image.mjs tools/playwright-image.json
 check 'static-site'               tools/ci/with-playwright-browser.sh
 check 'static-site test-host'          tools/ci/background.py
 check 'test-host'                 tests/e2e/playwright-image.test.mjs
 check 'test-host'                      alert/tests/screenshots/default-light.png
-check 'php runtime-export contrast test-host' test-host/tests/Editor/EditorTypeTest.php
+check 'php'                            test-host/tests/Editor/EditorTypeTest.php
 check 'php runtime-export test-host prod-image' test-host/src/Controller/LabController.php
-check 'static-site contrast test-host' package.json package-lock.json
-check 'contrast'                  tools/contrast/pairs.json tools/contrast/__init__.py tools/contrast/check.py tools/lib/__init__.py tools/lib/companions.py tools/lib/markdown.py tools/lib/ontology.py tools/ontology.py docs/ONTOLOGY.md
+check 'static-site test-host'     package.json package-lock.json
+check 'contrast'                  tools/contrast/pairs.json tools/contrast/__init__.py tools/contrast/check.py tools/lib/__init__.py tools/lib/companions.py tools/lib/markdown.py tools/lib/ontology.py docs/ONTOLOGY.md
 check 'static-site contrast'      tools/companions.json tools/ontology.json
 check 'static-site runtime-export contrast' tools/lib/kit.py
 check 'php runtime-export test-host prod-image' test-host/src/DataTable/DataTableCollector.php
@@ -232,30 +236,32 @@ check 'fresh-install'             tools/tests/fresh-install.sh
 check 'fresh-install'             tools/tests/install-scenario.sh
 check 'fresh-install'             tools/tests/live-action.php
 check 'fresh-install'             tools/tests/fixtures/fresh-app/templates/home.html.twig
-check 'test-host'                      tools/tests/fixtures/sync-test-host/manifest.json
+check 'php'                       tools/tests/sync-test-host.sh tools/tests/fixtures/sync-test-host/manifest.json
 check 'test-host'                      tools/ci/playwright_summary.py tools/ci/run_provenance.py
 # the shard plan runs in the browser job (plan, verify); the timings it reads are a test file
 check 'test-host'                      tools/ci/shard_plan.py
 check 'test-host'                      tests/shard-timings.json
 check ''                          tools/tests/test_shard_plan.py
 # tools' cases and their fixtures run in Tool tests, on every run: no other job
-check ''                          tools/tests/test_playwright_summary.py tools/tests/workflow_step.py tools/tests/__init__.py tools/__init__.py tools/tests/fixtures/playwright-results/timed.json
+check ''                          tools/tests/test_playwright_summary.py tools/tests/workflow_step.py tools/tests/__init__.py tools/__init__.py tools/tests/fixtures/playwright-results/timed.json tools/tests/fixtures/release-checks/projects.json
 check 'php runtime-export test-host prod-image' tools/sync-test-host
 # tools Tool tests runs against the real kit or its own config, on every run
 check ''                          tools/check tools/tests/test_check.py
-check ''                          tools/security_policy.py tools/security-sinks.json tools/check_github_mentions.py tools/check_companions.py
+check ''                          tools/security_policy.py tools/check_github_mentions.py tools/check_companions.py
+check 'php'                       tools/security-sinks.json
 check ''                          tools/js_duplication.py tools/recipe_contracts.py tools/recipe_imports.py tools/tests/test_recipe_contracts.py
 check ''                          tools/plant-fault.py tools/test-host-router.php tools/planted-faults.json
-check 'lint-kit'                  tools/check_kit_archive.py
+check ''                          tools/check_kit_archive.py
 check 'test-host'                      tools/test-host-php
-check 'php runtime-export fresh-install test-host prod-image' test-host/compose.yaml
-check 'php runtime-export fresh-install test-host prod-image' test-host/frankenphp/Caddyfile
+check 'fresh-install test-host prod-image' test-host/compose.yaml
+check 'fresh-install test-host prod-image' test-host/frankenphp/Caddyfile
 # the test host image's other build inputs: the production image's lane too (it builds and runs frankenphp_prod)
-check 'php runtime-export test-host prod-image' test-host/Dockerfile
-check 'php runtime-export test-host prod-image' test-host/Dockerfile.dockerignore
-check 'php runtime-export test-host prod-image' test-host/compose.override.yaml
-check 'php runtime-export test-host prod-image' test-host/frankenphp/docker-entrypoint.sh
-check 'php runtime-export test-host prod-image' test-host/frankenphp/conf.d/20-app.prod.ini
+# Kit PHP's ProductionConfigurationTest reads test-host/Dockerfile directly.
+check 'php test-host prod-image'  test-host/Dockerfile
+check 'test-host prod-image'      test-host/Dockerfile.dockerignore
+check 'test-host prod-image'      test-host/compose.override.yaml
+check 'test-host prod-image'      test-host/frankenphp/docker-entrypoint.sh
+check 'test-host prod-image'      test-host/frankenphp/conf.d/20-app.prod.ini
 # what the production image installs and how it boots in prod: the lane too
 check 'lint-kit php runtime-export test-host prod-image' test-host/composer.lock test-host/src/Kernel.php
 check 'php runtime-export test-host prod-image' test-host/composer.json
@@ -290,7 +296,9 @@ check ''                          tools/tests/test_plan_lanes.py
 check 'lint-kit php runtime-export fresh-install contrast test-host prod-image' docs/NOTES.md kit.css
 
 # Published guides registered in website/resources/guides.json select static-site too.
-check 'static-site'               website/resources/guides.json
+# tools/llms_txt.py (Contrast) reads website/resources/guides.json and verifies website/resources/recipe-categories.json.
+check 'static-site contrast'      website/resources/guides.json
+check 'static-site contrast'      website/resources/recipe-categories.json
 check 'static-site contrast'      docs/new-user-guide.md
 jq '. + {testing: {file: "docs/APPLICATION-TESTING.md"}, guide: {file: "docs/GUIDE.md"}}' "$catalog" > "$catalog.next"
 mv "$catalog.next" "$catalog"
