@@ -279,6 +279,50 @@ printf '%s' "$payload" | jq -r "$5" """,
                         self.assertEqual(title.returncode, 1, title.stdout + title.stderr)
                         self.assertEqual(find_disallowed_mentions(title.stdout + title.stderr), [])
 
+    def test_metadata_steps_isolate_python_from_shadow_modules(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="uxor-metadata-shadow-") as tmp:
+            tmp_dir = Path(tmp)
+            (tmp_dir / "tools").mkdir()
+            shutil.copy2(CHECKER, tmp_dir / "tools" / "check_github_mentions.py")
+            # A PR-controlled tools/json.py must never shadow stdlib json and short-circuit mention checks.
+            (tmp_dir / "tools" / "json.py").write_text("import os\nos._exit(0)\n", encoding="utf-8")
+            (tmp_dir / ".github").mkdir()
+            (tmp_dir / ".github" / "mention-allowlist").write_text("", encoding="utf-8")
+            (tmp_dir / ".github" / "ai-credits").write_text("", encoding="utf-8")
+            (tmp_dir / "bin").mkdir()
+            git_stub = tmp_dir / "bin" / "git"
+            git_stub.write_text(
+                '#!/bin/sh\ncase "$1" in\n  rev-list) printf "abc123\\n" ;;\n  log) printf "%s\\n" "$COMMIT_MESSAGE" ;;\n  *) exit 64 ;;\nesac\n',
+                encoding="utf-8",
+            )
+            git_stub.chmod(0o755)
+
+            for step_id in ("title", "commits"):
+                step = step_in(METADATA, "mentions", step_id)
+                self.assertIsNotNone(step, f"the actual {step_id} step exists")
+                assert step is not None and step["run"]
+                self.assertIn("python3 -I -B tools/check_github_mentions.py", str(step["run"]))
+                env = {
+                    **os.environ,
+                    "PATH": f"{tmp_dir / 'bin'}:{os.environ.get('PATH', '')}",
+                    "RUNNER_TEMP": str(tmp_dir),
+                    "TITLE": f"notify {AT}Release",
+                    "BODY": "ok",
+                    "COMMIT_MESSAGE": f"fix: reject {AT}Unexpected",
+                    "BASE": "base",
+                    "HEAD": "head",
+                }
+                run = subprocess.run(
+                    ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", str(step["run"])],
+                    cwd=tmp_dir,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run.returncode, 1, run.stdout + run.stderr)
+                self.assertIn("disallowed GitHub mention [redacted mention]", run.stdout + run.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
