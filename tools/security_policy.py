@@ -17,14 +17,51 @@ import subprocess
 import sys
 from typing import Any
 
-import yaml
-
 REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
+
+
+def _is_within_root(path: str, root_real: str) -> bool:
+    return path == root_real or path.startswith(root_real + os.sep)
+
+
+def _empty_init_problems(root: str | os.PathLike[str], rel_paths: Iterable[str], *, only_existing: bool = False) -> list[str]:
+    root_str = os.fspath(root)
+    root_real = os.path.realpath(root_str)
+    problems: list[str] = []
+    for path in sorted(set(rel_paths)):
+        full = os.path.join(root_str, path)
+        if only_existing and not os.path.lexists(full):
+            continue
+        if os.path.islink(full):
+            problems.append(f"{path}: package initializer under tools/ must not be a symlink")
+        elif not os.path.isfile(full):
+            problems.append(f"{path}: package initializer under tools/ must be a regular empty file")
+        elif not _is_within_root(os.path.realpath(full), root_real):
+            problems.append(f"{path}: package initializer under tools/ escapes repository root")
+        elif os.lstat(full).st_size != 0:
+            problems.append(f"{path}: package initializer under tools/ must be empty (0 bytes)")
+    return problems
+
+
+# Refuse to import tools.lib.workflow_yaml if a package initializer on its import path is non-empty or a symlink.
+_bootstrap_init_problems = _empty_init_problems(
+    REPOSITORY_ROOT, ("tools/__init__.py", "tools/lib/__init__.py"), only_existing=True
+)
+if _bootstrap_init_problems:
+    if __name__ == "__main__":
+        sys.stderr.write("\n".join(_bootstrap_init_problems) + "\n")
+        raise SystemExit(1)
+    raise RuntimeError("; ".join(_bootstrap_init_problems))
+
 if str(REPOSITORY_ROOT) not in sys.path:
     sys.path.append(str(REPOSITORY_ROOT))
 
 from tools.lib.workflow_yaml import (  # noqa: E402
+    MappingNode,
+    ScalarNode,
+    SequenceNode,
     WorkflowDocument,
+    YamlNode,
     iter_mappings,
     iter_scalar_slots,
     mapping_entries,
@@ -60,9 +97,11 @@ REQUIRED_OWNERS: tuple[str, ...] = (
     "/SECURITY.md",
     "/test-host/tests/Contract/TwigAstContractAnalyzer.php",
     "/test-host/tests/Contract/TwigAstContractTest.php",
+    "/tools/__init__.py",
     "/tools/check",
     "/tools/check_companions.py",
     "/tools/companions.json",
+    "/tools/lib/__init__.py",
     "/tools/lib/ontology.py",
     "/tools/lib/php-sinks.php",
     "/tools/lib/workflow_yaml.py",
@@ -252,10 +291,6 @@ def _normalize_rel(path: str) -> str:
     return path.replace(os.sep, "/")
 
 
-def _is_within_root(path: str, root_real: str) -> bool:
-    return path == root_real or path.startswith(root_real + os.sep)
-
-
 def _is_php_file(path: str, source: str, explicit_extension: str | None = None) -> bool:
     extension = explicit_extension if explicit_extension is not None else os.path.splitext(path)[1]
     if PHP_EXTENSION_RE.search(extension):
@@ -263,13 +298,13 @@ def _is_php_file(path: str, source: str, explicit_extension: str | None = None) 
     return extension == "" and PHP_SOURCE_HEADER_RE.match(source) is not None
 
 
-def _is_literal_scalar(doc: WorkflowDocument, node: yaml.Node) -> bool:
-    return isinstance(node, yaml.ScalarNode) and node.style not in ("|", ">") and not doc.has_explicit_tag(node)
+def _is_literal_scalar(doc: WorkflowDocument, node: YamlNode) -> bool:
+    return isinstance(node, ScalarNode) and node.style not in ("|", ">") and not doc.has_explicit_tag(node)
 
 
 def _check_job_environment_for_app_token(
     doc: WorkflowDocument,
-    job_node: yaml.MappingNode,
+    job_node: MappingNode,
     expected_env: str,
 ) -> str | None:
     """Return ``None`` when ``job_node`` declares ``environment: <expected_env>``, else an error detail."""
@@ -280,7 +315,7 @@ def _check_job_environment_for_app_token(
         return "duplicate environment declarations"
 
     _idx, _env_key, env_val = env_entries[0]
-    if isinstance(env_val, yaml.ScalarNode):
+    if isinstance(env_val, ScalarNode):
         if not _is_literal_scalar(doc, env_val):
             return "unreadable environment (block scalar or explicit tag)"
         env_name = env_val.value.strip()
@@ -288,10 +323,10 @@ def _check_job_environment_for_app_token(
             return "missing environment"
         return None if env_name == expected_env else f"found {env_name}"
 
-    if isinstance(env_val, yaml.MappingNode):
+    if isinstance(env_val, MappingNode):
         if env_val.flow_style or doc.has_explicit_tag(env_val):
             return "unreadable environment (flow or tagged mapping)"
-        if any(not isinstance(k, yaml.ScalarNode) for k, _ in env_val.value):
+        if any(not isinstance(k, ScalarNode) for k, _ in env_val.value):
             return "unreadable environment (unreadable block)"
         name_entries = mapping_entries(env_val, "name", case_insensitive=True)
         if len(name_entries) != 1:
@@ -309,9 +344,9 @@ def _validate_app_token_step(
     file: str,
     job: str | None,
     doc: WorkflowDocument,
-    job_node: yaml.MappingNode | None,
+    job_node: MappingNode | None,
     job_line: int,
-    step_node: yaml.MappingNode,
+    step_node: MappingNode,
     uses_line: int,
     reference: str,
     token_counts: dict[str, int],
@@ -344,7 +379,7 @@ def _validate_app_token_step(
         return problems
 
     _widx, with_key, with_val = with_entries[0]
-    if not isinstance(with_val, yaml.MappingNode) or with_val.flow_style or doc.has_explicit_tag(with_val):
+    if not isinstance(with_val, MappingNode) or with_val.flow_style or doc.has_explicit_tag(with_val):
         problems.append(
             f"{file}:{node_line(with_key)}: job {job} actions/create-github-app-token must declare with: as a block mapping"
         )
@@ -491,12 +526,12 @@ def _untrusted_expression(expression: dict[str, Any]) -> bool:
     return False
 
 
-def _has_persist_credentials_false(doc: WorkflowDocument, step_node: yaml.MappingNode) -> bool:
+def _has_persist_credentials_false(doc: WorkflowDocument, step_node: MappingNode) -> bool:
     with_entries = mapping_entries(step_node, "with", case_insensitive=True)
     if len(with_entries) != 1:
         return False
     _widx, _with_key, with_val = with_entries[0]
-    if not isinstance(with_val, yaml.MappingNode):
+    if not isinstance(with_val, MappingNode):
         return False
     persist_entries = mapping_entries(with_val, "persist-credentials", case_insensitive=True)
     if len(persist_entries) != 1:
@@ -505,23 +540,23 @@ def _has_persist_credentials_false(doc: WorkflowDocument, step_node: yaml.Mappin
     return _is_literal_scalar(doc, persist_val) and persist_val.value.strip() == "false"
 
 
-def _check_triggers(file: str, root: yaml.MappingNode) -> list[str]:
+def _check_triggers(file: str, root: MappingNode) -> list[str]:
     problems: list[str] = []
     for _idx, _on_key, on_val in mapping_entries(root, "on", case_insensitive=True):
-        if isinstance(on_val, yaml.ScalarNode):
+        if isinstance(on_val, ScalarNode):
             if on_val.value.strip().lower() == "pull_request_target":
                 problems.append(
                     f"{file}:{node_line(on_val)}: pull_request_target can expose base-branch secrets to untrusted pull request code"
                 )
-        elif isinstance(on_val, yaml.SequenceNode):
+        elif isinstance(on_val, SequenceNode):
             for item in on_val.value:
-                if not isinstance(item, yaml.ScalarNode):
+                if not isinstance(item, ScalarNode):
                     problems.append(f"{file}:{node_line(item)}: workflow trigger entry must be a scalar")
                 elif item.value.strip().lower() == "pull_request_target":
                     problems.append(
                         f"{file}:{node_line(item)}: pull_request_target can expose base-branch secrets to untrusted pull request code"
                     )
-        elif isinstance(on_val, yaml.MappingNode):
+        elif isinstance(on_val, MappingNode):
             for _tidx, trigger_key, _trigger_val in mapping_entries(on_val):
                 if trigger_key.value.lower() == "pull_request_target":
                     problems.append(
@@ -530,7 +565,7 @@ def _check_triggers(file: str, root: yaml.MappingNode) -> list[str]:
     return problems
 
 
-def _check_top_permissions(file: str, doc: WorkflowDocument, root: yaml.MappingNode) -> list[str]:
+def _check_top_permissions(file: str, doc: WorkflowDocument, root: MappingNode) -> list[str]:
     problems: list[str] = []
     perm_entries = mapping_entries(root, "permissions", case_insensitive=True)
     if not perm_entries:
@@ -538,12 +573,12 @@ def _check_top_permissions(file: str, doc: WorkflowDocument, root: yaml.MappingN
 
     for _idx, key_node, val_node in perm_entries:
         line = node_line(key_node)
-        if isinstance(val_node, yaml.ScalarNode):
+        if isinstance(val_node, ScalarNode):
             if val_node.value.strip().lower() == "write-all":
                 problems.append(f"{file}:{line}: write-all permissions are forbidden")
             problems.append(f"{file}: declare top-level permissions with contents: read")
             continue
-        if not isinstance(val_node, yaml.MappingNode):
+        if not isinstance(val_node, MappingNode):
             problems.append(f"{file}: declare top-level permissions with contents: read")
             continue
         if val_node.flow_style:
@@ -552,7 +587,7 @@ def _check_top_permissions(file: str, doc: WorkflowDocument, root: yaml.MappingN
         has_contents_read = False
         for scope_node, level_node in val_node.value:
             entry_line = node_line(scope_node)
-            if not isinstance(scope_node, yaml.ScalarNode) or not isinstance(level_node, yaml.ScalarNode):
+            if not isinstance(scope_node, ScalarNode) or not isinstance(level_node, ScalarNode):
                 problems.append(
                     f"{file}:{entry_line}: top-level permission entry this policy cannot read; "
                     "use a literal scope and read, write or none"
@@ -592,12 +627,12 @@ def _check_job_permissions(
     wf_name: str,
     job: str,
     doc: WorkflowDocument,
-    job_node: yaml.MappingNode,
+    job_node: MappingNode,
 ) -> list[str]:
     problems: list[str] = []
     for _idx, key_node, val_node in mapping_entries(job_node, "permissions", case_insensitive=True):
         line = node_line(key_node)
-        if isinstance(val_node, yaml.ScalarNode):
+        if isinstance(val_node, ScalarNode):
             level_val = val_node.value.strip()
             if level_val.lower() == "write-all":
                 problems.append(f"{file}:{line}: write-all permissions are forbidden")
@@ -605,7 +640,7 @@ def _check_job_permissions(
             elif level_val != "read-all" or not _is_literal_scalar(doc, val_node):
                 problems.append(f"{file}:{line}: job {job} may not hold permissions: {level_val or '<empty>'}")
             continue
-        if not isinstance(val_node, yaml.MappingNode):
+        if not isinstance(val_node, MappingNode):
             problems.append(
                 f"{file}:{line}: job {job} has a permission entry this policy cannot read; "
                 "use a literal scope and read, write or none"
@@ -617,7 +652,7 @@ def _check_job_permissions(
             )
         for scope_node, level_node in val_node.value:
             entry_line = node_line(scope_node)
-            if not isinstance(scope_node, yaml.ScalarNode) or not isinstance(level_node, yaml.ScalarNode):
+            if not isinstance(scope_node, ScalarNode) or not isinstance(level_node, ScalarNode):
                 problems.append(
                     f"{file}:{entry_line}: job {job} has a permission entry this policy cannot read; "
                     "use a literal scope and read, write or none"
@@ -652,17 +687,17 @@ def _check_uses_entry(
     file: str,
     job: str | None,
     doc: WorkflowDocument,
-    job_node: yaml.MappingNode | None,
+    job_node: MappingNode | None,
     job_line: int,
-    owner_node: yaml.MappingNode,
-    uses_key: yaml.ScalarNode,
-    uses_val: yaml.Node,
+    owner_node: MappingNode,
+    uses_key: ScalarNode,
+    uses_val: YamlNode,
     token_counts: dict[str, int],
     allowed_secret_slots: set[tuple[int, int]],
 ) -> list[str]:
     problems: list[str] = []
     line = node_line(uses_key)
-    if not isinstance(uses_val, yaml.ScalarNode):
+    if not isinstance(uses_val, ScalarNode):
         return [f"{file}:{line}: external action is not pinned by an immutable digest: <non-scalar>"]
 
     reference = uses_val.value.strip()
@@ -709,8 +744,8 @@ def _check_uses_entry(
     return problems
 
 
-def _check_run_script(file: str, run_key: yaml.ScalarNode, run_val: yaml.Node) -> list[str]:
-    if not isinstance(run_val, yaml.ScalarNode):
+def _check_run_script(file: str, run_key: ScalarNode, run_val: YamlNode) -> list[str]:
+    if not isinstance(run_val, ScalarNode):
         return [f"{file}:{node_line(run_key)}: run: script must be a YAML scalar"]
     problems: list[str] = []
     for expression in _github_expressions(run_val.value):
@@ -742,9 +777,9 @@ def workflow_problems(file: str, source: str) -> list[str]:
     if not jobs_entries:
         problems.append(f"{file}: declare jobs as a block mapping")
     for _jidx, jobs_key, jobs_val in jobs_entries:
-        if not isinstance(jobs_val, yaml.MappingNode) or jobs_val.flow_style:
+        if not isinstance(jobs_val, MappingNode) or jobs_val.flow_style:
             problems.append(f"{file}:{node_line(jobs_key)}: declare jobs as a block mapping")
-            if not isinstance(jobs_val, yaml.MappingNode):
+            if not isinstance(jobs_val, MappingNode):
                 continue
 
         for job_key, job_val in jobs_val.value:
@@ -752,14 +787,14 @@ def workflow_problems(file: str, source: str) -> list[str]:
             if (
                 not _is_literal_scalar(doc, job_key)
                 or _LITERAL_KEY_RE.match(job_key.value) is None
-                or not isinstance(job_val, yaml.MappingNode)
+                or not isinstance(job_val, MappingNode)
                 or job_val.flow_style
             ):
                 problems.append(f"{file}:{job_line}: declare each job as a literal key and block mapping")
-            if not isinstance(job_val, yaml.MappingNode):
+            if not isinstance(job_val, MappingNode):
                 continue
 
-            job_name = job_key.value if isinstance(job_key, yaml.ScalarNode) else None
+            job_name = job_key.value if isinstance(job_key, ScalarNode) else None
             checked_permission_owners.add(id(job_val))
             if job_name is not None:
                 problems.extend(_check_job_permissions(file, wf_name, job_name, doc, job_val))
@@ -784,13 +819,13 @@ def workflow_problems(file: str, source: str) -> list[str]:
                 problems.extend(_check_run_script(file, run_key, run_val))
 
             for _sidx, steps_key, steps_val in mapping_entries(job_val, "steps", case_insensitive=True):
-                if not isinstance(steps_val, yaml.SequenceNode):
+                if not isinstance(steps_val, SequenceNode):
                     problems.append(
                         f"{file}:{node_line(steps_key)}: job {job_name or '<unknown>'} steps must be a YAML sequence"
                     )
                     continue
                 for step_node in steps_val.value:
-                    if not isinstance(step_node, yaml.MappingNode):
+                    if not isinstance(step_node, MappingNode):
                         problems.append(
                             f"{file}:{node_line(step_node)}: job {job_name or '<unknown>'} step must be a YAML mapping"
                         )
@@ -815,13 +850,13 @@ def workflow_problems(file: str, source: str) -> list[str]:
 
     for mapping in iter_mappings(root):
         for _idx, sec_key, sec_val in mapping_entries(mapping, "secrets", case_insensitive=True):
-            if isinstance(sec_val, yaml.ScalarNode) and sec_val.value.strip().lower() == "inherit":
+            if isinstance(sec_val, ScalarNode) and sec_val.value.strip().lower() == "inherit":
                 problems.append(
                     f"{file}:{node_line(sec_key)}: secrets: inherit hands every secret on; name the one the workflow needs"
                 )
         if id(mapping) not in checked_permission_owners:
             for _idx, perm_key, perm_val in mapping_entries(mapping, "permissions", case_insensitive=True):
-                if isinstance(perm_val, yaml.ScalarNode) and perm_val.value.strip().lower() == "write-all":
+                if isinstance(perm_val, ScalarNode) and perm_val.value.strip().lower() == "write-all":
                     problems.append(f"{file}:{node_line(perm_key)}: write-all permissions are forbidden")
 
     remote_pipe_found = False
@@ -1052,6 +1087,16 @@ def mjs_ratchet_problems(
             )
 
     return problems
+
+
+def tools_init_problems(tracked_files: Iterable[str], *, root: str | os.PathLike[str]) -> list[str]:
+    """Require every tracked __init__.py under tools/ to be a regular, non-symlink, 0-byte file."""
+    init_paths = [
+        path
+        for path in sorted(set(tracked_files))
+        if path == "tools/__init__.py" or (path.startswith("tools/") and path.endswith("/__init__.py"))
+    ]
+    return _empty_init_problems(root, init_paths)
 
 
 def support_problems(changelog: str, security: str) -> list[str]:
@@ -1345,6 +1390,7 @@ def repository_problems(root: str | os.PathLike[str] = REPOSITORY_ROOT) -> list[
         tracked_paths = [p for p in tracked.stdout.decode("utf-8", errors="surrogateescape").split("\0") if p]
         problems.extend(generated_path_problems(tracked_paths))
         problems.extend(mjs_ratchet_problems(tracked_paths, root=root_path))
+        problems.extend(tools_init_problems(tracked_paths, root=root_path))
 
     problems.extend(support_problems(_read_text(root_path / "CHANGELOG.md"), _read_text(root_path / "SECURITY.md")))
     problems.extend(codeowner_problems(_read_text(root_path / ".github" / "CODEOWNERS")))

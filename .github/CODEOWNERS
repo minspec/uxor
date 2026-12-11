@@ -12,9 +12,11 @@
 /SECURITY.md @xormania
 /test-host/tests/Contract/TwigAstContractAnalyzer.php @xormania
 /test-host/tests/Contract/TwigAstContractTest.php @xormania
+/tools/__init__.py @xormania
 /tools/check @xormania
 /tools/check_companions.py @xormania
 /tools/companions.json @xormania
+/tools/lib/__init__.py @xormania
 /tools/lib/ontology.py @xormania
 /tools/lib/php-sinks.php @xormania
 /tools/lib/workflow_yaml.py @xormania

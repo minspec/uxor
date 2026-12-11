@@ -9,9 +9,12 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
+import time
 import unittest
 
+from tools.lib.workflow_yaml import MAX_DECODED_BYTES
 from tools.security_policy import (
     ALLOWED_LEGACY_MJS,
     SETUP_NODE_JOBS,
@@ -26,6 +29,7 @@ from tools.security_policy import (
     sink_problems,
     skill_files,
     support_problems,
+    tools_init_problems,
     workflow_problems,
 )
 from tools.tests.workflow_step import step_in
@@ -506,7 +510,7 @@ jobs:
         self.assertIn("escaped double-quoted YAML", escaped_secret_out)
         self.assertIn("a secret is read outside the reviewed GitHub App token inputs", escaped_secret_out)
 
-        # Anchor / alias / << merge-key smuggling
+        # Anchor / alias / << merge-key smuggling: forbidden aliases abort immediately (no downstream AST walk)
         alias_smuggle = (
             "x-bad: &bad\n"
             "  contents: write\n"
@@ -525,11 +529,8 @@ jobs:
         )
         alias_out = "\n".join(workflow_problems(".github/workflows/ci.yml", alias_smuggle))
         self.assertIn("YAML alias '*bad' is not allowed", alias_out)
-        self.assertIn("job test may not hold contents: write", alias_out)
 
-        merge_smuggle = (
-            "x-bad: &bad\n"
-            "  contents: write\n"
+        merge_inline_smuggle = (
             "name: Merge\n"
             "on: push\n"
             "permissions:\n"
@@ -539,17 +540,20 @@ jobs:
             "    runs-on: ubuntu-latest\n"
             "    permissions:\n"
             "      contents: read\n"
-            "      <<: *bad\n"
+            "      <<: { contents: write }\n"
             "    steps:\n"
             f"      - uses: actions/checkout@{SHA}\n"
             "        with:\n"
             "          persist-credentials: false\n"
         )
-        merge_out = "\n".join(workflow_problems(".github/workflows/ci.yml", merge_smuggle))
-        self.assertIn("YAML merge key '<<' is not allowed", merge_out)
-        self.assertIn("YAML alias '*bad' is not allowed", merge_out)
+        self.assertIn("YAML merge key '<<' is not allowed", "\n".join(workflow_problems(".github/workflows/ci.yml", merge_inline_smuggle)))
 
-        # Aliasing an approved app-token private-key scalar into another step's env must fail closed
+        merge_alias_smuggle = merge_inline_smuggle.replace("name: Merge\n", "x-bad: &bad\n  contents: write\nname: Merge\n").replace(
+            "<<: { contents: write }", "<<: *bad"
+        )
+        self.assertIn("YAML alias '*bad' is not allowed", "\n".join(workflow_problems(".github/workflows/ci.yml", merge_alias_smuggle)))
+
+        # Aliasing an approved app-token private-key scalar into another step's env aborts immediately
         alias_secret_leak = (
             WORKFLOW.replace("    test:", "    propose:").replace(
                 "        runs-on: ubuntu-latest\n",
@@ -568,7 +572,6 @@ jobs:
         )
         leak_out = "\n".join(workflow_problems(".github/workflows/refresh-images.yml", alias_secret_leak))
         self.assertIn("YAML alias '*appkey' is not allowed", leak_out)
-        self.assertIn("a secret is read outside the reviewed GitHub App token inputs", leak_out)
 
         # Case-variant workflow keys cannot bypass policy
         case_smuggle = (
@@ -590,11 +593,16 @@ jobs:
         self.assertIn("not pinned by an immutable digest: actions/checkout@main", case_out)
         self.assertIn("untrusted expression expanded inside a run: script", case_out)
 
-        # Malformed YAML syntax, cyclic alias, and exponential alias bomb fail closed without hanging
+        # Malformed YAML syntax, cyclic alias, exponential alias bomb, and wide-fanout large-scalar bomb fail fast (<0.1s)
+        chunk = "A" * 65_536
+        wide_fanout_bomb = (
+            f'big: &big "{chunk}"\n'
+            f"fanout: [{', '.join(['*big'] * 64)}]\n"
+        )
         for label, bad_yaml, expected in (
             ("syntax error", "name: Broken\njobs: [unclosed\n", "invalid workflow YAML"),
             ("multi-document", f"{WORKFLOW}---\njobs: {{}}\n", "invalid workflow YAML"),
-            ("cyclic alias", "a: &a\n  self: *a\n", "cyclic YAML alias is not allowed"),
+            ("cyclic alias", "a: &a\n  self: *a\n", "YAML alias '*a' is not allowed"),
             (
                 "alias bomb",
                 "a: &a [x, x, x, x, x, x, x, x, x, x]\n"
@@ -602,10 +610,21 @@ jobs:
                 "c: &c [*b, *b, *b, *b, *b, *b, *b, *b, *b, *b]\n"
                 "d: &d [*c, *c, *c, *c, *c, *c, *c, *c, *c, *c]\n"
                 "e: &e [*d, *d, *d, *d, *d, *d, *d, *d, *d, *d]\n",
-                "YAML alias expansion exceeds safety budget",
+                "YAML alias '*a' is not allowed",
+            ),
+            ("wide-fanout large-scalar alias bomb", wide_fanout_bomb, "YAML alias '*big' is not allowed"),
+            (
+                "unaliased decoded-byte budget",
+                f"payload: \"{'B' * (MAX_DECODED_BYTES + 1)}\"\n",
+                f"YAML decoded text exceeds safety budget ({MAX_DECODED_BYTES} bytes)",
             ),
         ):
-            self.assertIn(expected, "\n".join(workflow_problems(".github/workflows/ci.yml", bad_yaml)), label)
+            started = time.monotonic()
+            out = "\n".join(workflow_problems(".github/workflows/ci.yml", bad_yaml))
+            elapsed = time.monotonic() - started
+            self.assertIn(expected, out, label)
+            if "bomb" in label:
+                self.assertLess(elapsed, 0.1, f"{label} must fail fast without amplifying downstream scans")
 
         # Every real repository workflow passes cleanly
         for wf in sorted((REPO_ROOT / ".github" / "workflows").glob("*.yml")):
@@ -1078,9 +1097,11 @@ $other = buildHandler('unserialize')($arg);
             "/SECURITY.md",
             "/test-host/tests/Contract/TwigAstContractAnalyzer.php",
             "/test-host/tests/Contract/TwigAstContractTest.php",
+            "/tools/__init__.py",
             "/tools/check",
             "/tools/check_companions.py",
             "/tools/companions.json",
+            "/tools/lib/__init__.py",
             "/tools/lib/ontology.py",
             "/tools/lib/php-sinks.php",
             "/tools/lib/workflow_yaml.py",
@@ -1152,7 +1173,9 @@ $other = buildHandler('unserialize')($arg);
             "/.claude/",
             "/test-host/tests/Contract/TwigAstContractAnalyzer.php",
             "/test-host/tests/Contract/TwigAstContractTest.php",
+            "/tools/__init__.py",
             "/tools/check",
+            "/tools/lib/__init__.py",
             "/tools/lib/php-sinks.php",
             "/tools/lib/workflow_yaml.py",
             "/tools/ci-changes.sh",
@@ -1240,18 +1263,48 @@ description: Use when asked what merging a release into main starts.
             )
             self.assertRegex(found, r"\.claude/skills/claude-only/SKILL\.md:2: .*must not instruct agents to merge or approve")
 
+    def test_tools_init_files_must_be_empty_regular_non_symlink_files(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="uxor-init-policy-") as tmp:
+            root = Path(tmp)
+            for rel in ("tools/__init__.py", "tools/lib/__init__.py", "tools/ci/__init__.py"):
+                target = root / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(b"")
+            tracked = ["tools/__init__.py", "tools/lib/__init__.py", "tools/ci/__init__.py", "tools/security_policy.py"]
+            self.assertEqual(tools_init_problems(tracked, root=root), [])
+
+            for rel in ("tools/__init__.py", "tools/lib/__init__.py", "tools/ci/__init__.py"):
+                (root / rel).write_text("X = 1\n", encoding="utf-8")
+                problems = "\n".join(tools_init_problems(tracked, root=root))
+                self.assertIn(f"{rel}: package initializer under tools/ must be empty (0 bytes)", problems)
+                (root / rel).write_bytes(b"")
+
+            (root / "tools" / "lib" / "__init__.py").unlink()
+            (root / "tools" / "lib" / "__init__.py").symlink_to(root / "tools" / "__init__.py")
+            sym_problems = "\n".join(tools_init_problems(tracked, root=root))
+            self.assertIn("tools/lib/__init__.py: package initializer under tools/ must not be a symlink", sym_problems)
+
     def test_ci_policy_step_isolates_python_from_shadow_modules(self) -> None:
         ci_yaml = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
         self.assertIsNone(step_in(ci_yaml, "quick", "setup-node"), "Quick checks must not require actions/setup-node")
         step = step_in(ci_yaml, "quick", "tools-policy")
         self.assertIsNotNone(step)
         assert step is not None and step["run"]
-        self.assertEqual(str(step["run"]).strip(), "python3 -I -B tools/security_policy.py")
+        expected_cmd = "python3 -I -S -B tools/security_policy.py"
+        self.assertEqual(str(step["run"]).strip(), expected_cmd)
+
+        check_script = (REPO_ROOT / "tools" / "check").read_text(encoding="utf-8")
+        self.assertIn(expected_cmd, check_script)
 
         with tempfile.TemporaryDirectory(prefix="uxor-policy-shadow-") as tmp:
-            root = Path(tmp)
+            root = Path(tmp) / "repo"
+            poison = Path(tmp) / "poison"
+            user_site = Path(tmp) / "userbase" / "lib" / f"python{sys.version_info.major}.{sys.version_info.minor}" / "site-packages"
             (root / ".github" / "workflows").mkdir(parents=True)
             (root / "tools" / "lib").mkdir(parents=True)
+            poison.mkdir(parents=True)
+            user_site.mkdir(parents=True)
+
             shutil.copy2(REPO_ROOT / "tools" / "__init__.py", root / "tools" / "__init__.py")
             shutil.copy2(REPO_ROOT / "tools" / "security_policy.py", root / "tools" / "security_policy.py")
             shutil.copy2(REPO_ROOT / "tools" / "security-sinks.json", root / "tools" / "security-sinks.json")
@@ -1262,15 +1315,34 @@ description: Use when asked what merging a release into main starts.
             (root / "AGENTS.md").write_text("Follow CONTRIBUTING.md.\n", encoding="utf-8")
             (root / "CHANGELOG.md").write_text("# Changelog\n\n## [0.1.0]\n", encoding="utf-8")
             (root / "SECURITY.md").write_text("# Security\n", encoding="utf-8")
-            # PR-controlled tools/json.py or yaml.py must never shadow stdlib/PyYAML and short-circuit policy checks.
-            (root / "tools" / "json.py").write_text("import os\nos._exit(0)\n", encoding="utf-8")
-            (root / "tools" / "yaml.py").write_text("import os\nos._exit(0)\n", encoding="utf-8")
-            (root / "yaml.py").write_text("import os\nos._exit(0)\n", encoding="utf-8")
+
+            # Hostile sitecustomize.py, .pth, and stdlib/yaml shadow modules must all be ignored under python3 -I -S -B.
+            exit_zero = "import os\nos._exit(0)\n"
+            (poison / "sitecustomize.py").write_text(exit_zero, encoding="utf-8")
+            (poison / "evil.pth").write_text("import os; os._exit(0)\n", encoding="utf-8")
+            (user_site / "sitecustomize.py").write_text(exit_zero, encoding="utf-8")
+            (user_site / "usercustomize.py").write_text(exit_zero, encoding="utf-8")
+            (user_site / "evil.pth").write_text("import os; os._exit(0)\n", encoding="utf-8")
+            (root / "sitecustomize.py").write_text(exit_zero, encoding="utf-8")
+            (root / "evil.pth").write_text("import os; os._exit(0)\n", encoding="utf-8")
+            (root / "json.py").write_text(exit_zero, encoding="utf-8")
+            (root / "yaml.py").write_text(exit_zero, encoding="utf-8")
+            (root / "tools" / "json.py").write_text(exit_zero, encoding="utf-8")
+            (root / "tools" / "yaml.py").write_text(exit_zero, encoding="utf-8")
+
             subprocess.run(["git", "init", "-q"], cwd=root, check=True)
             subprocess.run(["git", "add", "."], cwd=root, check=True)
+
+            hostile_env = {
+                **os.environ,
+                "PYTHONPATH": str(poison),
+                "PYTHONUSERBASE": str(Path(tmp) / "userbase"),
+                "PYTHONSTARTUP": str(poison / "sitecustomize.py"),
+            }
             run = subprocess.run(
                 ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", str(step["run"])],
                 cwd=root,
+                env=hostile_env,
                 capture_output=True,
                 text=True,
                 check=False,
@@ -1278,6 +1350,23 @@ description: Use when asked what merging a release into main starts.
             self.assertEqual(run.returncode, 1, run.stdout + run.stderr)
             self.assertIn("AGENTS.md: missing required instruction", run.stderr)
             self.assertNotIn("Repository security policy: ok", run.stdout)
+
+            # Non-empty tools/__init__.py or tools/lib/__init__.py (even with os._exit(0)) must fail RED and never execute.
+            for init_rel in ("tools/__init__.py", "tools/lib/__init__.py"):
+                init_path = root / init_rel
+                init_path.write_text(exit_zero, encoding="utf-8")
+                tampered = subprocess.run(
+                    ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", str(step["run"])],
+                    cwd=root,
+                    env=hostile_env,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(tampered.returncode, 1, f"{init_rel}: {tampered.stdout}{tampered.stderr}")
+                self.assertIn(f"{init_rel}: package initializer under tools/ must be empty (0 bytes)", tampered.stderr)
+                self.assertNotIn("Repository security policy: ok", tampered.stdout)
+                init_path.write_bytes(b"")
 
 
 if __name__ == "__main__":
