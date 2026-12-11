@@ -10,7 +10,7 @@ The links below point at release `0.4.0`, the version this file was written for:
 
 ### Getting started
 
-- [Set up the toolkit](https://raw.githubusercontent.com/minspec/uxor/0.4.0/INSTALL.md): Two-lane quick start: fast agent setup with minspec/uxor-companion (require-dev) or recipes-only UX Toolkit setup with Tailwind CSS v4 and AssetMapper.
+- [Set up the toolkit](https://raw.githubusercontent.com/minspec/uxor/0.4.0/INSTALL.md): Two-lane quick start: fast coding-agent setup with xormania/uxor (require-dev) or recipes-only Symfony UX Toolkit setup with Tailwind CSS v4 and AssetMapper.
 - [Use and update recipes](https://raw.githubusercontent.com/minspec/uxor/0.4.0/docs/GUIDE.md): Install recipes, adapt the files in your application, and use them with Turbo and Live Components.
 
 ### Guides & reference
@@ -169,10 +169,10 @@ Canonical project boundaries and terms (full ontology in [docs/ONTOLOGY.md](http
 
 ## Contributing
 
-- [Contributing to UXor](https://raw.githubusercontent.com/minspec/uxor/0.4.0/CONTRIBUTING.md): Contribute to UXor: quick-start tracks (docs, recipes/PHP, E2E), ./tools/check, conventions, PRs, and releases.
+- [Contributing to UXor](https://raw.githubusercontent.com/minspec/uxor/0.4.0/CONTRIBUTING.md): Contribute to UXor: local Docker setup, architecture seams, ./tools/check verification, recipe conventions, pull requests, and releases.
 - [CI and workflows](https://raw.githubusercontent.com/minspec/uxor/0.4.0/docs/CI.md): Reference for UXor GitHub Actions workflows, change-based lanes, targeted browser shards, caches, audits, release checks, and local runs.
 - [Testing patterns](https://raw.githubusercontent.com/minspec/uxor/0.4.0/docs/TESTING.md): Playwright, Turbo, Live Component, PHPUnit, profiler, CSP, accessibility, and fault-injection testing patterns from UXor's test host.
-- [Agent assurance](https://raw.githubusercontent.com/minspec/uxor/0.4.0/docs/AGENT-ASSURANCE.md): Repository trust boundaries, review-aid security policy gates, CODEOWNERS seam protection, and adversarial evaluation for coding agents.
+- [Agent assurance](https://raw.githubusercontent.com/minspec/uxor/0.4.0/docs/AGENT-ASSURANCE.md): Repository trust boundaries, executable security policy gates, CODEOWNERS controls, and adversarial evaluation for coding agents.
 
 ## Optional
 
