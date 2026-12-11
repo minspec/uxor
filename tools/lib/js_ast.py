@@ -297,7 +297,6 @@ _OBJECT_LITERAL_PREV_PUNCTS: frozenset[str] = frozenset(
         "&&=",
         "||=",
         "??=",
-        "=>",
         "?",
         "&&",
         "||",
@@ -313,6 +312,9 @@ _OBJECT_LITERAL_PREV_PUNCTS: frozenset[str] = frozenset(
         "&",
         "|",
         "^",
+        "<<",
+        ">>",
+        ">>>",
         "<",
         ">",
         "<=",
@@ -335,9 +337,38 @@ _OBJECT_LITERAL_PREV_KEYWORDS: frozenset[str] = frozenset(
         "void",
         "delete",
         "in",
+        "of",
         "instanceof",
         "new",
         "case",
+        "extends",
+    }
+)
+_CLASS_HERITAGE_STOP_KEYWORDS: frozenset[str] = frozenset(
+    {
+        "return",
+        "throw",
+        "const",
+        "let",
+        "var",
+        "if",
+        "else",
+        "for",
+        "while",
+        "do",
+        "switch",
+        "case",
+        "default",
+        "try",
+        "catch",
+        "finally",
+        "export",
+        "import",
+        "break",
+        "continue",
+        "function",
+        "with",
+        "debugger",
     }
 )
 _NON_GROUPING_PAREN_PREDECESSOR_KINDS: frozenset[str] = frozenset(
@@ -486,29 +517,38 @@ def decode_js_template(raw: str) -> str:
     return raw
 
 
-def lex_js(
+def _lex_js_internal(
     source: str,
     *,
     include_comments: bool = False,
     check_balance: bool = True,
-) -> tuple[list[JsToken], dict[int, int]]:
-    """Lex ES2022 JS/TS source into ``(tokens, pairs)`` with exact 1-based line/column spans.
-
-    ``pairs`` maps the token index of each opening ``(``, ``[``, ``{`` to its matching closing
-    token index. Fails closed with ``JsSyntaxError`` on unterminated comments, strings, templates,
-    regex literals, invalid identifier escapes, or (when ``check_balance=True``) unbalanced delimiters.
-    """
+) -> tuple[list[JsToken], dict[int, int], set[int], set[int], list[int | None]]:
+    """Lex ES2022 JS/TS source and return ``(tokens, pairs, class_body_braces, object_literal_braces, enclosing_brace)``."""
     tokens: list[JsToken] = []
     pairs: dict[int, int] = {}
+    close_to_open: dict[int, int] = {}
+    template_prev_open: dict[int, int] = {}
     # Stack entries: (open_delim, token_index, start_line, start_col)
     delim_stack: list[tuple[str, int, int, int]] = []
+    # Active `{` token indices (or `None` sentinel for `${` template interpolation boundaries).
+    brace_stack: list[int | None] = []
+    enclosing_brace: list[int | None] = []
     # For each active template interpolation, records the brace_depth outside `${`.
     template_brace_depths: list[int] = []
     # Records token indices of `)` that close an if/while/with/for header (so `/` starts a regex).
     statement_header_close_parens: set[int] = set()
+    # Exact brace classification shared between regex disambiguation and AST scanners.
+    class_body_braces: set[int] = set()
+    class_open_to_kw: dict[int, int] = {}
+    func_open_to_start: dict[int, int] = {}
+    object_literal_braces: set[int] = set()
     # Records token indices of `{` that open an expression (object/function/class expression), and their closing `}`.
     expr_open_braces: set[int] = set()
     expr_close_braces: set[int] = set()
+    # Records token indices of `{` that open an arrow function body (`=> { ... }`), and their closing `}`.
+    # Arrow bodies are statement blocks inside (never object literals), while same-line `/` after `}` is division.
+    arrow_open_braces: set[int] = set()
+    arrow_close_braces: set[int] = set()
     # Records token indices of postfix TypeScript `!` non-null assertions (so `/` is division, not regex).
     postfix_bangs: set[int] = set()
 
@@ -532,6 +572,7 @@ def lex_js(
             col += 1
         if include_comments:
             tokens.append(JsToken("comment", source[start:i], start_line, start_col, line, col))
+            enclosing_brace.append(None)
 
     def _advance_newline() -> None:
         nonlocal i, line, col
@@ -546,10 +587,17 @@ def lex_js(
         nonlocal prev_code_idx
         idx = len(tokens)
         tokens.append(JsToken(kind, value, start_line, start_col, line, col))
+        enclosing_brace.append(brace_stack[-1] if brace_stack else None)
         prev_code_idx = idx
         return idx
 
-    def _scan_template_part(start_idx: int, start_line: int, start_col: int, is_head: bool) -> None:
+    def _scan_template_part(
+        start_idx: int,
+        start_line: int,
+        start_col: int,
+        is_head: bool,
+        prev_interp_idx: int | None = None,
+    ) -> None:
         nonlocal i, line, col, brace_depth
         i = start_idx + 1
         col = start_col + 1
@@ -570,7 +618,9 @@ def lex_js(
                 i += 1
                 col += 1
                 value = source[start_idx:i]
-                _emit_code("template" if is_head else "template_tail", value, start_line, start_col)
+                tok_idx = _emit_code("template" if is_head else "template_tail", value, start_line, start_col)
+                if prev_interp_idx is not None:
+                    template_prev_open[tok_idx] = prev_interp_idx
                 return
             if ch == "$" and i + 1 < length and source[i + 1] == "{":
                 open_interp_line, open_interp_col = line, col
@@ -580,8 +630,11 @@ def lex_js(
                 tok_idx = _emit_code(
                     "template_head" if is_head else "template_middle", value, start_line, start_col
                 )
+                if prev_interp_idx is not None:
+                    template_prev_open[tok_idx] = prev_interp_idx
                 template_brace_depths.append(brace_depth)
                 delim_stack.append(("${", tok_idx, open_interp_line, open_interp_col))
+                brace_stack.append(None)
                 brace_depth += 1
                 return
             if _is_line_terminator(ch):
@@ -599,96 +652,226 @@ def lex_js(
             j -= 1
         return None
 
-    def _can_start_regex() -> bool:
+    def _is_non_member_keyword(tok_idx: int, kw_name: str) -> bool:
+        tok = tokens[tok_idx]
+        if tok.kind != "ident" or decode_js_ident(tok.value) != kw_name:
+            return False
+        before = _prev_non_comment_before(tok_idx)
+        return before is None or not (before[1].kind == "punct" and before[1].value in (".", "?."))
+
+    def _can_start_regex(slash_line: int) -> bool:
         if prev_code_idx is None:
             return True
         prev = tokens[prev_code_idx]
         if prev.kind in ("template_head", "template_middle"):
             return True
         if prev.kind == "ident":
+            before_kw = _prev_non_comment_before(prev_code_idx)
+            if before_kw is not None and before_kw[1].kind == "punct" and before_kw[1].value in (".", "?."):
+                return False
             return decode_js_ident(prev.value) in REGEX_PREFIX_KEYWORDS
         if prev.kind == "punct":
             if prev.value == ")":
                 return prev_code_idx in statement_header_close_parens
             if prev.value == "}":
-                return prev_code_idx not in expr_close_braces
+                if prev_code_idx in expr_close_braces:
+                    return False
+                if prev_code_idx in arrow_close_braces:
+                    return prev.end_line < slash_line
+                return True
             if prev.value == "!":
                 return prev_code_idx not in postfix_bangs
             return prev.value not in ("]", "++", "--")
         return False
 
-    def _is_expression_open_brace() -> bool:
-        if prev_code_idx is None:
+    def _is_ternary_colon(colon_idx: int) -> bool:
+        if delim_stack:
+            top_delim, top_idx, _, _ = delim_stack[-1]
+            if top_delim in ("(", "[", "${") or (top_delim == "{" and top_idx in object_literal_braces):
+                return True
+        cur = colon_idx - 1
+        nested_colons = 0
+        while cur >= 0:
+            t = tokens[cur]
+            if t.kind == "comment":
+                cur -= 1
+                continue
+            if t.kind == "punct":
+                if t.value in (")", "]", "}"):
+                    open_idx = close_to_open.get(cur)
+                    if open_idx is None:
+                        return False
+                    cur = open_idx - 1
+                    continue
+                if t.value in ("(", "[", "{", ";"):
+                    return False
+                if t.value == ":":
+                    nested_colons += 1
+                elif t.value == "?":
+                    if nested_colons == 0:
+                        return True
+                    nested_colons -= 1
+            elif t.kind in ("template_tail", "template_middle"):
+                open_tpl = template_prev_open.get(cur)
+                if open_tpl is None:
+                    return False
+                cur = open_tpl if tokens[open_tpl].kind == "template_middle" else open_tpl - 1
+                continue
+            elif t.kind == "template_head":
+                return False
+            elif t.kind == "ident":
+                kw = decode_js_ident(t.value)
+                if kw in ("case", "default"):
+                    before_kw = _prev_non_comment_before(cur)
+                    if before_kw is None or not (before_kw[1].kind == "punct" and before_kw[1].value in (".", "?.")):
+                        return False
+            cur -= 1
+        return False
+
+    def _is_expression_position_after(
+        prev_idx: int | None,
+        *,
+        allow_arrow: bool,
+        allow_export_default: bool,
+    ) -> bool:
+        if prev_idx is None:
             return False
-        prev = tokens[prev_code_idx]
+        prev = tokens[prev_idx]
         if prev.kind in ("template_head", "template_middle"):
             return True
         if prev.kind == "ident":
+            before_kw = _prev_non_comment_before(prev_idx)
+            if before_kw is not None and before_kw[1].kind == "punct" and before_kw[1].value in (".", "?."):
+                return False
             kw = decode_js_ident(prev.value)
-            if kw in ("else", "do", "try", "finally", "export", "import", "default"):
-                return False
-            if kw in ("return", "yield", "await", "throw", "case", "in", "of", "typeof", "void", "delete", "new"):
-                return True
-            # `const C = class Name { ... }` / `const f = class { ... }`
-            if kw == "class":
-                before_kw = _prev_non_comment_before(prev_code_idx)
-                return before_kw is not None and not (
-                    before_kw[1].kind == "punct" and before_kw[1].value in (";", "{", "}")
+            if kw == "default":
+                return (
+                    allow_export_default
+                    and before_kw is not None
+                    and before_kw[1].kind == "ident"
+                    and decode_js_ident(before_kw[1].value) == "export"
                 )
-            return False
+            return kw in _OBJECT_LITERAL_PREV_KEYWORDS
         if prev.kind == "punct":
-            if prev.value in (";", "{", "}", "=>"):
-                return False
-            if prev.value == ")":
-                # `const f = function() { ... }` (function expression) vs `function f() { ... }` / `if (a) { ... }`
-                if prev_code_idx in statement_header_close_parens:
-                    return False
-                open_paren = next((k for k, v in pairs.items() if v == prev_code_idx), None)
-                if open_paren is None:
-                    return False
-                before_paren = _prev_non_comment_before(open_paren)
-                if before_paren is None or before_paren[1].kind != "ident":
-                    return False
-                fn_idx = before_paren[0]
-                if decode_js_ident(before_paren[1].value) != "function":
-                    maybe_fn = _prev_non_comment_before(fn_idx)
-                    if maybe_fn is None or maybe_fn[1].kind != "ident" or decode_js_ident(maybe_fn[1].value) != "function":
-                        return False
-                    fn_idx = maybe_fn[0]
-                before_fn = _prev_non_comment_before(fn_idx)
-                if before_fn is not None and before_fn[1].kind == "ident" and decode_js_ident(before_fn[1].value) == "async":
-                    before_fn = _prev_non_comment_before(before_fn[0])
-                if before_fn is None:
-                    return False
-                if before_fn[1].kind == "punct" and before_fn[1].value in (";", "{", "}"):
-                    return False
-                if before_fn[1].kind == "ident" and decode_js_ident(before_fn[1].value) in ("export", "default"):
-                    return False
-                return True
+            if prev.value == "=>":
+                return allow_arrow
+            if prev.value == "!":
+                return prev_idx not in postfix_bangs
             if prev.value == ":":
-                # Object value `{ a: { ... } }` or ternary `c ? a : { ... }` vs labeled statement `label: { ... }`.
-                if delim_stack:
-                    top_delim, top_idx, _, _ = delim_stack[-1]
-                    if top_delim in ("(", "[", "${") or (top_delim == "{" and top_idx in expr_open_braces):
-                        return True
-                # Outside expression delimiters, only `label: { ... }` at statement start is a statement block.
-                before_colon = _prev_non_comment_before(prev_code_idx)
-                if before_colon is not None and before_colon[1].kind == "ident":
-                    before_label = _prev_non_comment_before(before_colon[0])
-                    if before_label is None:
-                        return False
-                    bl = before_label[1]
-                    if bl.kind == "punct" and (
-                        bl.value in (";", "{")
-                        or (bl.value == "}" and before_label[0] not in expr_close_braces)
-                        or (bl.value == ")" and before_label[0] in statement_header_close_parens)
-                    ):
-                        return False
-                    if bl.kind == "ident" and decode_js_ident(bl.value) in ("else", "do"):
-                        return False
+                return _is_ternary_colon(prev_idx)
+            if prev.value == ",":
+                if delim_stack and delim_stack[-1][0] == "{" and delim_stack[-1][1] in object_literal_braces:
+                    return False
                 return True
-            return prev.value not in ("]", "++", "--")
+            return prev.value in _OBJECT_LITERAL_PREV_PUNCTS
         return False
+
+    def _find_class_header_before_brace() -> int | None:
+        if prev_code_idx is None:
+            return None
+        # Form 1: `class {`
+        if _is_non_member_keyword(prev_code_idx, "class"):
+            return prev_code_idx
+        # Form 2: `class Name {`
+        prev = tokens[prev_code_idx]
+        if prev.kind == "ident" and decode_js_ident(prev.value) != "extends":
+            before_name = _prev_non_comment_before(prev_code_idx)
+            if before_name is not None and _is_non_member_keyword(before_name[0], "class"):
+                return before_name[0]
+        # Form 3: `class [Name] extends <LeftHandSideExpression> {`
+        cur = prev_code_idx
+        while cur >= 0:
+            t = tokens[cur]
+            if t.kind == "comment":
+                cur -= 1
+                continue
+            if t.kind == "ident" and decode_js_ident(t.value) == "extends":
+                before_ext = _prev_non_comment_before(cur)
+                if before_ext is None:
+                    return None
+                if before_ext[1].kind == "punct" and before_ext[1].value in (".", "?."):
+                    cur -= 1
+                    continue
+                if _is_non_member_keyword(before_ext[0], "class"):
+                    return before_ext[0]
+                if before_ext[1].kind == "ident" and decode_js_ident(before_ext[1].value) != "extends":
+                    before_name = _prev_non_comment_before(before_ext[0])
+                    if before_name is not None and _is_non_member_keyword(before_name[0], "class"):
+                        return before_name[0]
+                return None
+            if t.kind == "punct":
+                if t.value in (")", "]", "}"):
+                    open_idx = close_to_open.get(cur)
+                    if open_idx is None:
+                        return None
+                    if t.value == "}":
+                        if open_idx in class_open_to_kw:
+                            cur = class_open_to_kw[open_idx] - 1
+                            continue
+                        if open_idx in func_open_to_start:
+                            cur = func_open_to_start[open_idx] - 1
+                            continue
+                        if open_idx not in expr_open_braces:
+                            return None
+                    cur = open_idx - 1
+                    continue
+                if t.value in (".", "?.", "!"):
+                    cur -= 1
+                    continue
+                return None
+            if t.kind in ("template_tail", "template_middle"):
+                open_tpl = template_prev_open.get(cur)
+                if open_tpl is None:
+                    return None
+                cur = open_tpl if tokens[open_tpl].kind == "template_middle" else open_tpl - 1
+                continue
+            if t.kind in ("ident", "private", "string", "number", "template"):
+                if t.kind == "ident" and decode_js_ident(t.value) in _CLASS_HERITAGE_STOP_KEYWORDS:
+                    before_kw = _prev_non_comment_before(cur)
+                    if before_kw is None or not (before_kw[1].kind == "punct" and before_kw[1].value in (".", "?.")):
+                        return None
+                cur -= 1
+                continue
+            return None
+        return None
+
+    def _find_function_header_before_brace(close_paren_idx: int) -> int | None:
+        if close_paren_idx in statement_header_close_parens:
+            return None
+        open_paren = close_to_open.get(close_paren_idx)
+        if open_paren is None:
+            return None
+        cur = _prev_non_comment_before(open_paren)
+        if cur is None:
+            return None
+        # Optional function name (not `function` itself).
+        if cur[1].kind == "ident" and decode_js_ident(cur[1].value) != "function":
+            cur = _prev_non_comment_before(cur[0])
+            if cur is None:
+                return None
+        # Optional generator `*`.
+        if cur[1].kind == "punct" and cur[1].value == "*":
+            cur = _prev_non_comment_before(cur[0])
+            if cur is None:
+                return None
+        if cur[1].kind != "ident" or decode_js_ident(cur[1].value) != "function":
+            return None
+        fn_idx, fn_tok = cur
+        before_fn = _prev_non_comment_before(fn_idx)
+        if before_fn is not None and before_fn[1].kind == "punct" and before_fn[1].value in (".", "?."):
+            return None
+        if (
+            before_fn is not None
+            and before_fn[1].kind == "ident"
+            and decode_js_ident(before_fn[1].value) == "async"
+            and before_fn[1].end_line == fn_tok.line
+        ):
+            before_async = _prev_non_comment_before(before_fn[0])
+            if before_async is None or not (
+                before_async[1].kind == "punct" and before_async[1].value in (".", "?.")
+            ):
+                return before_fn[0]
+        return fn_idx
 
     while i < length:
         ch = source[i]
@@ -716,6 +899,7 @@ def lex_js(
                 col += 1
             if include_comments:
                 tokens.append(JsToken("comment", source[start:i], start_line, start_col, line, col))
+                enclosing_brace.append(brace_stack[-1] if brace_stack else None)
             continue
 
         # Block comment `/* ... */`
@@ -738,6 +922,7 @@ def lex_js(
                 raise JsSyntaxError("Unterminated block comment", line=start_line, col=start_col)
             if include_comments:
                 tokens.append(JsToken("comment", source[start:i], start_line, start_col, line, col))
+                enclosing_brace.append(brace_stack[-1] if brace_stack else None)
             continue
 
         # Single- and double-quoted string literals.
@@ -778,6 +963,7 @@ def lex_js(
 
         # Closing brace of a template interpolation `${ ... }`
         if ch == "}" and template_brace_depths and brace_depth - 1 == template_brace_depths[-1]:
+            open_interp_idx: int | None = None
             if check_balance:
                 if not delim_stack or delim_stack[-1][0] != "${":
                     unclosed = delim_stack[-1] if delim_stack else ("?", -1, start_line, start_col)
@@ -786,16 +972,18 @@ def lex_js(
                         line=unclosed[2],
                         col=unclosed[3],
                     )
-                delim_stack.pop()
+                _, open_interp_idx, _, _ = delim_stack.pop()
             elif delim_stack and delim_stack[-1][0] == "${":
-                delim_stack.pop()
+                _, open_interp_idx, _, _ = delim_stack.pop()
+            if brace_stack and brace_stack[-1] is None:
+                brace_stack.pop()
             template_brace_depths.pop()
             brace_depth -= 1
-            _scan_template_part(start, start_line, start_col, False)
+            _scan_template_part(start, start_line, start_col, False, prev_interp_idx=open_interp_idx)
             continue
 
         # Regular expression literal vs division `/`.
-        if ch == "/" and _can_start_regex():
+        if ch == "/" and _can_start_regex(start_line):
             i += 1
             col += 1
             in_class = False
@@ -957,17 +1145,67 @@ def lex_js(
         value = matched if matched is not None else ch
         i += len(value)
         col += len(value)
-        is_postfix_bang = value == "!" and not _can_start_regex()
-        is_expr_brace = value == "{" and _is_expression_open_brace()
+        is_postfix_bang = value == "!" and not _can_start_regex(start_line)
+        class_kw_idx: int | None = None
+        func_start_idx: int | None = None
+        is_arrow_brace = False
+        is_object_brace = False
+        is_expr_brace = False
+        if value == "{":
+            class_kw_idx = _find_class_header_before_brace()
+            if class_kw_idx is not None:
+                before_cls = _prev_non_comment_before(class_kw_idx)
+                is_expr_brace = _is_expression_position_after(
+                    before_cls[0] if before_cls is not None else None,
+                    allow_arrow=True,
+                    allow_export_default=False,
+                )
+            elif (
+                prev_code_idx is not None
+                and tokens[prev_code_idx].kind == "punct"
+                and tokens[prev_code_idx].value == "=>"
+            ):
+                is_arrow_brace = True
+            elif (
+                prev_code_idx is not None
+                and tokens[prev_code_idx].kind == "punct"
+                and tokens[prev_code_idx].value == ")"
+            ):
+                func_start_idx = _find_function_header_before_brace(prev_code_idx)
+                if func_start_idx is not None:
+                    before_fn = _prev_non_comment_before(func_start_idx)
+                    is_expr_brace = _is_expression_position_after(
+                        before_fn[0] if before_fn is not None else None,
+                        allow_arrow=True,
+                        allow_export_default=False,
+                    )
+            else:
+                is_object_brace = _is_expression_position_after(
+                    prev_code_idx,
+                    allow_arrow=False,
+                    allow_export_default=True,
+                )
+                is_expr_brace = is_object_brace
+
         tok_idx = _emit_code("punct", value, start_line, start_col)
         if is_postfix_bang:
             postfix_bangs.add(tok_idx)
+        if class_kw_idx is not None:
+            class_body_braces.add(tok_idx)
+            class_open_to_kw[tok_idx] = class_kw_idx
+        if func_start_idx is not None and is_expr_brace:
+            func_open_to_start[tok_idx] = func_start_idx
+        if is_arrow_brace:
+            arrow_open_braces.add(tok_idx)
+        if is_object_brace:
+            object_literal_braces.add(tok_idx)
         if is_expr_brace:
             expr_open_braces.add(tok_idx)
 
         if value in ("(", "[", "{"):
             if value == "{":
                 brace_depth += 1
+                brace_stack.append(tok_idx)
             delim_stack.append((value, tok_idx, start_line, start_col))
         elif value in (")", "]", "}"):
             expected = "(" if value == ")" else ("[" if value == "]" else "{")
@@ -978,9 +1216,15 @@ def lex_js(
                 _, open_idx, _, _ = delim_stack.pop()
                 if value == "}":
                     brace_depth -= 1
+                    if brace_stack:
+                        brace_stack.pop()
+                    enclosing_brace[tok_idx] = brace_stack[-1] if brace_stack else None
                     if open_idx in expr_open_braces:
                         expr_close_braces.add(tok_idx)
+                    if open_idx in arrow_open_braces:
+                        arrow_close_braces.add(tok_idx)
                 pairs[open_idx] = tok_idx
+                close_to_open[tok_idx] = open_idx
                 if value == ")":
                     before_open_pair = _prev_non_comment_before(open_idx)
                     if (
@@ -1003,6 +1247,24 @@ def lex_js(
         open_delim, _, unclosed_line, unclosed_col = delim_stack[-1]
         raise JsSyntaxError(f"Unclosed delimiter '{open_delim}'", line=unclosed_line, col=unclosed_col)
 
+    return tokens, pairs, class_body_braces, object_literal_braces, enclosing_brace
+
+
+def lex_js(
+    source: str,
+    *,
+    include_comments: bool = False,
+    check_balance: bool = True,
+) -> tuple[list[JsToken], dict[int, int]]:
+    """Lex ES2022 JS/TS source into ``(tokens, pairs)`` with exact 1-based line/column spans.
+
+    ``pairs`` maps the token index of each opening ``(``, ``[``, ``{`` to its matching closing
+    token index. Fails closed with ``JsSyntaxError`` on unterminated comments, strings, templates,
+    regex literals, invalid identifier escapes, or (when ``check_balance=True``) unbalanced delimiters.
+    """
+    tokens, pairs, _, _, _ = _lex_js_internal(
+        source, include_comments=include_comments, check_balance=check_balance
+    )
     return tokens, pairs
 
 
@@ -1072,61 +1334,79 @@ def _last_top_level_comma_start(tokens: Sequence[JsToken], pairs: Mapping[int, i
     return last_start
 
 
-def _classify_braces(tokens: Sequence[JsToken], pairs: Mapping[int, int]) -> tuple[set[int], set[int], list[int | None]]:
-    """Identify class-body braces, object-literal braces, and each token's immediate enclosing ``{`` index."""
-    length = len(tokens)
-    class_body_braces: set[int] = set()
-    object_literal_braces: set[int] = set()
-    enclosing_brace: list[int | None] = [None] * length
+def _slice_source_span(source: str, start_tok: JsToken, end_tok: JsToken) -> str:
+    """Return the exact source text from ``start_tok`` through ``end_tok`` using ES2022 line terminators."""
+    i = 1 if source.startswith("\ufeff") else 0
+    length = len(source)
+    cur_line = 1
+    start_offset: int | None = None
+    end_offset: int | None = None
+    while cur_line <= end_tok.end_line:
+        line_start = i
+        if cur_line == start_tok.line:
+            start_offset = line_start + start_tok.col - 1
+        if cur_line == end_tok.end_line:
+            end_offset = line_start + end_tok.end_col - 1
+            break
+        while i < length and not _is_line_terminator(source[i]):
+            i += 1
+        if i >= length:
+            break
+        if source[i] == "\r" and i + 1 < length and source[i + 1] == "\n":
+            i += 2
+        else:
+            i += 1
+        cur_line += 1
+    if start_offset is None or end_offset is None:
+        return ""
+    return source[start_offset:end_offset].strip()
 
-    # Mark class body opening braces (`class [Name] [extends Expr] {`).
-    i = 0
-    while i < length:
-        tok = tokens[i]
-        if _ident_name(tok) == "class":
-            prev = _tok_at(tokens, i - 1)
-            if prev is None or not (prev.kind == "punct" and prev.value in (".", "?.")):
-                cur = i + 1
-                cur_tok = _tok_at(tokens, cur)
-                if cur_tok is not None and cur_tok.kind == "ident" and _ident_name(cur_tok) != "extends":
-                    cur += 1
-                while cur < length:
-                    b_tok = tokens[cur]
-                    if b_tok.kind == "punct" and b_tok.value == "{":
-                        class_body_braces.add(cur)
-                        break
-                    if b_tok.kind == "punct" and b_tok.value in ("(", "["):
-                        cur = pairs.get(cur, cur) + 1
-                        continue
-                    if b_tok.kind == "punct" and b_tok.value in (";", ")", "]", "}"):
-                        break
-                    cur += 1
-        i += 1
 
-    # Walk brace stack to compute immediate enclosing `{` and classify object literals.
-    stack: list[int] = []
-    for idx, tok in enumerate(tokens):
-        enclosing_brace[idx] = stack[-1] if stack else None
-        if tok.kind == "punct" and tok.value == "{":
-            if idx not in class_body_braces:
-                prev = _tok_at(tokens, idx - 1)
-                if prev is not None:
-                    if prev.kind in ("template_head", "template_middle"):
-                        object_literal_braces.add(idx)
-                    elif prev.kind == "punct" and prev.value in _OBJECT_LITERAL_PREV_PUNCTS:
-                        # A `:` directly inside a non-object block could be a statement label (`lbl: { ... }`),
-                        # whereas `:` inside an object literal or ternary is an expression context.
-                        if prev.value != ":" or (stack and stack[-1] in object_literal_braces):
-                            object_literal_braces.add(idx)
-                    elif prev.kind == "ident" and _ident_name(prev) in _OBJECT_LITERAL_PREV_KEYWORDS:
-                        object_literal_braces.add(idx)
-            stack.append(idx)
-        elif tok.kind == "punct" and tok.value == "}":
-            if stack:
-                stack.pop()
-            enclosing_brace[idx] = stack[-1] if stack else None
-
-    return class_body_braces, object_literal_braces, enclosing_brace
+def _is_method_declaration(
+    tokens: Sequence[JsToken],
+    ident_idx: int,
+    close_paren_idx: int,
+    class_body_braces: set[int],
+    object_literal_braces: set[int],
+    enclosing_brace: Sequence[int | None],
+) -> bool:
+    """Return True if ``ident(...) {`` is a class or object-literal method declaration."""
+    after = _tok_at(tokens, close_paren_idx + 1)
+    if after is None or after.kind != "punct" or after.value != "{":
+        return False
+    encl = enclosing_brace[ident_idx]
+    if encl is None:
+        return False
+    prev = _tok_at(tokens, ident_idx - 1)
+    if encl in class_body_braces:
+        if prev is None:
+            return True
+        if prev.kind == "punct" and prev.value in ("{", ";", "}", "*"):
+            return True
+        if _ident_name(prev) in ("static", "async", "get", "set"):
+            return True
+        if prev.end_line < tokens[ident_idx].line and not (
+            prev.kind == "punct" and prev.value not in (")", "]", "}")
+        ):
+            return True
+        return False
+    if encl in object_literal_braces:
+        if prev is None or (prev.kind == "punct" and prev.value in ("{", ",")):
+            return True
+        if prev.kind == "punct" and prev.value == "*":
+            before_star = _tok_at(tokens, ident_idx - 2)
+            if (
+                before_star is None
+                or (before_star.kind == "punct" and before_star.value in ("{", ","))
+                or (_ident_name(before_star) == "async" and before_star.end_line == prev.line)
+            ):
+                return True
+        if _ident_name(prev) in ("async", "get", "set"):
+            before_mod = _tok_at(tokens, ident_idx - 2)
+            if before_mod is None or (before_mod.kind == "punct" and before_mod.value in ("{", ",")):
+                if _ident_name(prev) != "async" or prev.end_line == tokens[ident_idx].line:
+                    return True
+    return False
 
 
 # --- Security sink scanner (tools/security_policy.py) ---
@@ -1140,13 +1420,12 @@ def scan_js_sinks(source: str) -> list[dict[str, Any]]:
     template interpolations (`` `${eval(x)}` ``), multiline calls, optional chaining, Unicode escapes,
     and bracket-indexed property accesses (``el['innerHTML'] = x``, ``window['eval'](x)``) are caught.
     """
-    tokens, pairs = lex_js(source)
+    tokens, pairs, class_body_braces, object_literal_braces, enclosing_brace = _lex_js_internal(source)
     if not tokens:
         return []
 
     length = len(tokens)
     close_to_open: dict[int, int] = {close_i: open_i for open_i, close_i in pairs.items()}
-    class_body_braces, object_literal_braces, enclosing_brace = _classify_braces(tokens, pairs)
     findings: list[dict[str, Any]] = []
 
     def _is_statement_header_close_paren(close_idx: int) -> bool:
@@ -1283,26 +1562,30 @@ def scan_js_sinks(source: str) -> list[dict[str, Any]]:
         return False
 
     def _is_bare_declaration(ident_idx: int, close_paren_idx: int) -> bool:
+        after = _tok_at(tokens, close_paren_idx + 1)
+        if after is None or after.kind != "punct" or after.value != "{":
+            return False
         prev = _tok_at(tokens, ident_idx - 1)
         if prev is not None:
             prev_name = _ident_name(prev)
             if prev_name == "function":
-                return True
+                before_fn = _tok_at(tokens, ident_idx - 2)
+                if before_fn is None or not (before_fn.kind == "punct" and before_fn.value in (".", "?.")):
+                    return True
             if prev.kind == "punct" and prev.value == "*":
                 prev2 = _tok_at(tokens, ident_idx - 2)
                 if _ident_name(prev2) == "function":
-                    return True
-        after = _tok_at(tokens, close_paren_idx + 1)
-        if after is not None and after.kind == "punct" and after.value == "{":
-            encl = enclosing_brace[ident_idx]
-            if encl is not None and encl in class_body_braces:
-                return True
-            if encl is not None and encl in object_literal_braces:
-                if prev is None or (prev.kind == "punct" and prev.value in ("{", ",", "*")) or (
-                    _ident_name(prev) in ("async", "get", "set")
-                ):
-                    return True
-        return False
+                    before_fn = _tok_at(tokens, ident_idx - 3)
+                    if before_fn is None or not (before_fn.kind == "punct" and before_fn.value in (".", "?.")):
+                        return True
+        return _is_method_declaration(
+            tokens,
+            ident_idx,
+            close_paren_idx,
+            class_body_braces,
+            object_literal_braces,
+            enclosing_brace,
+        )
 
     def _first_arg_is_string_or_template(call_open_idx: int, close_paren_idx: int) -> bool:
         arg_start = call_open_idx + 1
@@ -1496,14 +1779,14 @@ def extract_module_specifiers(source: str) -> list[dict[str, Any]]:
     """Extract static ``import``, bare ``import``, re-export ``export ... from``, and dynamic ``import()`` specifiers.
 
     Returns a list of ``{"kind": "import"|"export"|"dynamic", "specifier": str|None, "line": int}``
-    in source order. ``specifier`` is ``None`` for dynamic ``import(expr)`` with a non-literal argument.
+    in source order. For dynamic ``import(expr)`` with a non-literal argument, ``specifier`` is ``None``
+    and ``raw`` holds the source text of the first argument expression.
     """
-    tokens, pairs = lex_js(source)
+    tokens, pairs, class_body_braces, object_literal_braces, enclosing_brace = _lex_js_internal(source)
     if not tokens:
         return []
 
     length = len(tokens)
-    class_body_braces, object_literal_braces, enclosing_brace = _classify_braces(tokens, pairs)
     specifiers: list[dict[str, Any]] = []
     brace_depth = 0
     i = 0
@@ -1528,24 +1811,19 @@ def extract_module_specifiers(source: str) -> list[dict[str, Any]]:
             nxt = _tok_at(tokens, i + 1)
             if nxt is not None and nxt.kind == "punct" and nxt.value == "(":
                 close_paren = pairs.get(i + 1)
-                is_decl = prev is not None and (
-                    _ident_name(prev) in ("function", "class", "async", "get", "set")
-                    or (prev.kind == "punct" and prev.value == "*")
+                is_decl = close_paren is not None and _is_method_declaration(
+                    tokens,
+                    i,
+                    close_paren,
+                    class_body_braces,
+                    object_literal_braces,
+                    enclosing_brace,
                 )
-                if not is_decl and close_paren is not None:
-                    after = _tok_at(tokens, close_paren + 1)
-                    encl = enclosing_brace[i]
-                    if (
-                        after is not None
-                        and after.kind == "punct"
-                        and after.value == "{"
-                        and encl is not None
-                        and (encl in class_body_braces or encl in object_literal_braces)
-                    ):
-                        is_decl = True
                 if not is_decl and close_paren is not None:
                     arg_start = i + 2
                     arg_end = _find_first_top_level_comma(tokens, pairs, arg_start, close_paren) - 1
+                    raw_arg_start = arg_start
+                    raw_arg_end = arg_end
                     while (
                         arg_start < arg_end
                         and tokens[arg_start].kind == "punct"
@@ -1557,7 +1835,14 @@ def extract_module_specifiers(source: str) -> list[dict[str, Any]]:
                     spec: str | None = None
                     if arg_start == arg_end:
                         spec = _static_string_value(tokens[arg_start])
-                    specifiers.append({"kind": "dynamic", "specifier": spec, "line": tok.line})
+                    entry: dict[str, Any] = {"kind": "dynamic", "specifier": spec, "line": tok.line}
+                    if spec is None:
+                        entry["raw"] = (
+                            _slice_source_span(source, tokens[raw_arg_start], tokens[raw_arg_end])
+                            if raw_arg_start <= raw_arg_end
+                            else ""
+                        )
+                    specifiers.append(entry)
                 i += 1
                 continue
 

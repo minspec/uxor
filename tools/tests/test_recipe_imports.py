@@ -10,7 +10,7 @@ import tempfile
 import unittest
 
 from tools.lib.kit import REPO_ROOT
-from tools.recipe_imports import check_recipe_imports, load_kit, relative_imports
+from tools.recipe_imports import check_recipe_imports, dynamic_imports, load_kit, relative_imports
 
 
 def _controller(spec: str) -> str:
@@ -209,14 +209,45 @@ class RecipeImportsTest(unittest.TestCase):
                         "assets/controllers/m_controller.js": (
                             "const m1 = await import('../lib/' + name);\n"
                             "const m2 = await import(`../lib/${name}.js`);\n"
+                            "const m3 = await import(cond ? './a.js' : './b.js');\n"
                         )
                     },
                 },
             }
         )
-        self.assertEqual(len(dynamic), 2)
-        self.assertIn("non-literal dynamic import", dynamic[0])
-        self.assertIn("non-literal dynamic import", dynamic[1])
+        self.assertEqual(len(dynamic), 3)
+        self.assertIn("non-literal dynamic import('../lib/' + name)", dynamic[0])
+        self.assertIn("non-literal dynamic import(`../lib/${name}.js`)", dynamic[1])
+        self.assertIn("non-literal dynamic import(cond ? './a.js' : './b.js')", dynamic[2])
+        self.assertEqual(
+            dynamic_imports(
+                "import(`./${name}.js`);\n"
+                "import('./' + name);\n"
+                "import(cond ? './a.js' : './b.js');\n"
+            ),
+            ["`./${name}.js`", "'./' + name", "cond ? './a.js' : './b.js'"],
+        )
+
+    def test_rejects_imports_hidden_behind_class_expression_division_or_arrow_asi(self) -> None:
+        hidden = check_recipe_imports(
+            {
+                "modal": {
+                    "recipes": [],
+                    "files": {
+                        "assets/controllers/m_controller.js": (
+                            "const C = class Foo extends Bar {} / import('./secret.js') / 2;\n"
+                            "const run = () => {\n"
+                            "  import('./arrow.js')\n"
+                            "  {}\n"
+                            "};\n"
+                        )
+                    },
+                },
+            }
+        )
+        self.assertEqual(len(hidden), 2)
+        self.assertIn("./secret.js", hidden[0])
+        self.assertIn("./arrow.js", hidden[1])
 
     def test_kit_recipes_import_only_what_they_install(self) -> None:
         kit = load_kit(REPO_ROOT)

@@ -226,6 +226,110 @@ class JsAstSinkScannerTest(unittest.TestCase):
             ],
         )
 
+    def test_detects_sinks_after_expression_ending_braces_while_preserving_statement_regexes(self) -> None:
+        unsafe_divisions = "\n".join(
+            [
+                "const n = (() => {}) / eval(code) / 2;",  # line 1
+                "const f = () => {} / eval(code) / 2;",  # line 2
+                "const g = function* gen() {} / (el.innerHTML = html) / 2;",  # line 3
+                "const g2 = async function* gen() {} / eval(code) / 2;",  # line 4
+                "const C = class Foo extends Bar {} / eval(code) / 2;",  # line 5
+                "const C2 = class Foo extends getBase(a, b) {} / eval(code) / 2;",  # line 6
+                "const C3 = class Foo extends class Bar {} {} / eval(code) / 2;",  # line 7
+                "export default {} / eval(code) / 2;",  # line 8
+                "const m = obj.return / eval(code) / 2;",  # line 9
+            ]
+        )
+        self.assertEqual(
+            [(hit["line"], hit["rule"]) for hit in scan_js_sinks(unsafe_divisions)],
+            [
+                (1, "javascript-code-execution"),
+                (2, "javascript-code-execution"),
+                (3, "dom-html-write"),
+                (4, "javascript-code-execution"),
+                (5, "javascript-code-execution"),
+                (6, "javascript-code-execution"),
+                (7, "javascript-code-execution"),
+                (8, "javascript-code-execution"),
+                (9, "javascript-code-execution"),
+            ],
+        )
+
+        statement_regexes = "\n".join(
+            [
+                "if (c) { a(); } /re-if/.test(s);",  # line 1
+                "function decl() {} /re-fn/.test(s);",  # line 2
+                "class Decl {} /re-cls/.test(s);",  # line 3
+                "class DeclExt extends Bar {} /re-cls-ext/.test(s);",  # line 4
+                "export default class {} /re-export-cls/.test(s);",  # line 5
+                "export default function() {} /re-export-fn/.test(s);",  # line 6
+                "const arrowAsi = () => { return 1; }",  # line 7
+                "/re-arrow-asi/.test(s);",  # line 8
+                "switch (x) { case 1: { a(); } /re-case/.test(s); default: { b(); } /re-default/.test(s); }",  # line 9
+                "const fnWithLabel = function() { lbl: { a(); } /re-in-fn/.test(s); };",  # line 10
+            ]
+        )
+        regexes = [(t.line, t.value) for t in tokenize_js(statement_regexes) if t.kind == "regex"]
+        self.assertEqual(
+            regexes,
+            [
+                (1, "/re-if/"),
+                (2, "/re-fn/"),
+                (3, "/re-cls/"),
+                (4, "/re-cls-ext/"),
+                (5, "/re-export-cls/"),
+                (6, "/re-export-fn/"),
+                (8, "/re-arrow-asi/"),
+                (9, "/re-case/"),
+                (9, "/re-default/"),
+                (10, "/re-in-fn/"),
+            ],
+        )
+
+    def test_detects_asi_separated_calls_in_arrow_bodies_without_false_positives_on_methods(self) -> None:
+        arrow_eval = "const run = () => {\n  eval(code)\n  {}\n};"
+        self.assertEqual(
+            [(hit["line"], hit["rule"]) for hit in scan_js_sinks(arrow_eval)],
+            [(2, "javascript-code-execution")],
+        )
+
+        arrow_function = "const run = () => {\n  Function(code)\n  {}\n};"
+        self.assertEqual(
+            [(hit["line"], hit["rule"]) for hit in scan_js_sinks(arrow_function)],
+            [(2, "javascript-code-execution")],
+        )
+
+        tricky_calls = "\n".join(
+            [
+                "const obj = { class: () => {",  # line 1
+                "  eval(code)",  # line 2
+                "  {}",  # line 3
+                "} };",  # line 4
+                "obj.function",  # line 5
+                "eval(code)",  # line 6
+                "obj.function * eval(code);",  # line 7
+            ]
+        )
+        self.assertEqual(
+            [(hit["line"], hit["rule"]) for hit in scan_js_sinks(tricky_calls)],
+            [
+                (2, "javascript-code-execution"),
+                (6, "javascript-code-execution"),
+                (7, "javascript-code-execution"),
+            ],
+        )
+
+        safe_methods = "\n".join(
+            [
+                "const obj = { eval(x) { return x; } };",
+                "const ternaryObj = cond ? a : { eval(x) { return x; } };",
+                "export default { Function(x) { return x; } };",
+                "class C { eval(x) { return x; } }",
+                "class D { x = 1\n  eval(y) { return y; }\n  static async Function(z) { return z; }\n}",
+            ]
+        )
+        self.assertEqual(scan_js_sinks(safe_methods), [])
+
 
 class JsAstModuleSpecifiersTest(unittest.TestCase):
     def test_extracts_multiline_static_reexport_and_dynamic_specifiers_ignoring_comments_strings_regexes(self) -> None:
@@ -261,7 +365,33 @@ class JsAstModuleSpecifiersTest(unittest.TestCase):
                 {"kind": "export", "specifier": "./c.js", "line": 8},
                 {"kind": "dynamic", "specifier": "./dyn.js", "line": 15},
                 {"kind": "dynamic", "specifier": "./tpl.js", "line": 16},
-                {"kind": "dynamic", "specifier": None, "line": 17},
+                {"kind": "dynamic", "specifier": None, "raw": "name", "line": 17},
+            ],
+        )
+
+    def test_extracts_dynamic_imports_after_class_expression_division_arrow_asi_and_computed_expressions(self) -> None:
+        source = "\n".join(
+            [
+                "const C = class Foo extends Bar {} / import('./secret.js') / 2;",
+                "const run = () => {",
+                "  import('./arrow-asi.js')",
+                "  {}",
+                "};",
+                "const scaled = 1 * import('./after-star.js');",
+                "const a = import(`./${name}.js`);",
+                "const b = import('./' + name);",
+                "const c = import(cond ? './a.js' : './b.js');",
+            ]
+        )
+        self.assertEqual(
+            extract_module_specifiers(source),
+            [
+                {"kind": "dynamic", "specifier": "./secret.js", "line": 1},
+                {"kind": "dynamic", "specifier": "./arrow-asi.js", "line": 3},
+                {"kind": "dynamic", "specifier": "./after-star.js", "line": 6},
+                {"kind": "dynamic", "specifier": None, "raw": "`./${name}.js`", "line": 7},
+                {"kind": "dynamic", "specifier": None, "raw": "'./' + name", "line": 8},
+                {"kind": "dynamic", "specifier": None, "raw": "cond ? './a.js' : './b.js'", "line": 9},
             ],
         )
 
