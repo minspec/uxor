@@ -275,7 +275,7 @@ EOF
         cat <<'EOF'
 
 [lint-kit] Lint kit (exported git archive)
-  node tools/check-kit-archive.mjs
+  python3 -I -B tools/check_kit_archive.py
   tmp=$(mktemp -d) && git archive HEAD | tar -x -C "$tmp" && test-host/vendor/bin/ux-toolkit-kit-lint "$tmp" && rm -rf "$tmp"
   test-host/vendor/bin/ux-toolkit-kit-debug .
   # git archive reads committed files only; commit first before linting the archive.
@@ -536,7 +536,7 @@ run_python_tool_tests() {
     local dir sub f full resolved git_rc
     local repo_prefix="${REPO_ROOT%/}/"
 
-    for dir in tools tools/tests tools/monthly; do
+    for dir in tools tools/ci tools/contrast tools/lib tools/tests tools/monthly; do
         if [ -L "$REPO_ROOT/$dir" ]; then
             problems+=("symlinked directory is not allowed: $dir")
         fi
@@ -581,7 +581,7 @@ run_python_tool_tests() {
     done
 
     local init_file
-    for init_file in tools/__init__.py tools/ci/__init__.py tools/tests/__init__.py tools/monthly/__init__.py; do
+    for init_file in tools/__init__.py tools/ci/__init__.py tools/contrast/__init__.py tools/lib/__init__.py tools/monthly/__init__.py tools/tests/__init__.py; do
         full="$REPO_ROOT/$init_file"
         if [ -L "$full" ]; then
             problems+=("symlinked package initializer is not allowed: $init_file")
@@ -660,25 +660,25 @@ run_selected_checks() {
     total_start_ms=$(now_ms)
 
     run_check security-policy    tools     false python3 -I -B tools/security_policy.py
-    run_check ontology           tools     false node tools/ontology.mjs --check
-    run_check llms-txt           contrast  false node tools/llms-txt.mjs --check
+    run_check ontology           tools     false python3 -I -B tools/ontology.py --check
+    run_check llms-txt           contrast  false python3 -I -B tools/llms_txt.py --check
     run_check test-inventory     tools     false node tools/test-inventory.mjs
-    run_check name-check         tools     false node tools/name-check.mjs
+    run_check name-check         tools     false python3 -I -B tools/name_check.py
     run_check recipe-contracts   tools     false node tools/recipe-contracts.mjs
-    run_check check-kit-archive  tools     false node tools/check-kit-archive.mjs
-    run_check check-companions   tools     false node tools/check-companions.mjs
-    run_check icon-lint          contrast  false node tools/icon-lint.mjs
+    run_check check-kit-archive  tools     false python3 -I -B tools/check_kit_archive.py
+    run_check check-companions   tools     false python3 -I -B tools/check_companions.py
+    run_check icon-lint          contrast  false python3 -I -B tools/icon_lint.py
     run_check fence-coverage     contrast  false node tools/fence-coverage.mjs
-    run_check readme-versions    contrast  false node tools/readme-versions.mjs
+    run_check readme-versions    contrast  false python3 -I -B tools/readme_versions.py
     if [ "$base_set" = true ]; then
         run_check readme-pairing contrast  false node tools/readme-pairing.mjs --base "$base"
     else
         run_check readme-pairing contrast  false node tools/readme-pairing.mjs
     fi
-    run_check contrast           contrast  true  node tools/contrast/check.mjs
+    run_check contrast           contrast  true  python3 -I -B tools/contrast/check.py
     run_check recipe-imports     tools     false node tools/recipe-imports.mjs
     run_check js-duplication     tools     false node tools/js-duplication.mjs
-    run_check docs-lint          contrast  true  node tools/docs-lint.mjs
+    run_check docs-lint          contrast  true  python3 -I -B tools/docs_lint.py
     run_check release-plan-tests workflows false bash tools/tests/release-plan.sh
     run_check ci-changes-tests   tools     false bash tools/tests/ci-changes.sh
 

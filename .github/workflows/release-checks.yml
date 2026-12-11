@@ -6,7 +6,7 @@ name: Release checks
 # - Release suite (`release`, `dark`, `harsh` in Chromium) + randomized PHPUnit property tests
 # - Cross-browser verification (`firefox` and `webkit` behavior suites, on every pull request into main)
 # - Production image (`frankenphp_prod` build and live smoke checks)
-# - Release plan dry-run (`tools/release-plan.sh --dry-run --expect/--expect-new`) and companion readiness (`tools/check-companions.mjs --live`) in parallel so suites run from day one
+# - Release plan dry-run (`tools/release-plan.sh --dry-run --expect/--expect-new`) and companion readiness (`tools/check_companions.py --live`) in parallel so suites run from day one
 # - Target branch guard on pull requests into main (same-repository dev or release/X.Y.Z only)
 #
 # - On a pull request into main (every release PR): main's ruleset requires this check (`Release checks`).
@@ -131,7 +131,7 @@ jobs:
               id: companion-readiness
               env:
                   GH_TOKEN: ${{ github.token }}
-              run: node tools/check-companions.mjs --live
+              run: python3 -I -B tools/check_companions.py --live
 
     checks:
         name: Release suite (${{ matrix.lane }})

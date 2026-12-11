@@ -1611,7 +1611,7 @@ checks* whose outputs all say success (a failed setup, a lost summary) leaves it
 
 The checks share one workspace, so their order guards what they check. The *Workflows* checks run first, before any
 step runs repository code, and the release dry run comes before the release plan's own cases; then *Tool tests*' file
-checks (security policy, inventory, names, ontology via `node tools/ontology.mjs --check`, and archive) before the
+checks (security policy, inventory, names, ontology via `python3 -I -B tools/ontology.py --check`, and archive) before the
 tools' own cases (`node --test 'tools/tests/*.test.mjs' 'tests/e2e/*.test.mjs'` and `python3 -m unittest discover -s tools -p 'test_*.py' -t . -v`); then *Contrast*. Each group
 starts with the same guard, `git status --porcelain --untracked-files=no` and `git diff --quiet HEAD`: a tracked file
 that differs from the commit on disk, rewritten by an earlier step's repository code, fails that check, so no check
@@ -1788,7 +1788,7 @@ the exact merge commit (`github.sha`):
   (rejecting mis-targeted contribution PRs immediately with the redirect command to `dev`) and freezes the tested SHA.
 - *Release plan and companions* runs in parallel with the browser and image suites (`tools/release-plan.sh --dry-run`
   with `--expect-new` on `dev` → `main` or `--expect X.Y.Z` on `release/X.Y.Z` → `main`, plus
-  `node tools/check-companions.mjs --live`) so draft release PRs still get full suite feedback before their final
+  `python3 -I -B tools/check_companions.py --live`) so draft release PRs still get full suite feedback before their final
   release commit lands, while still gating the required *Release checks* verdict.
 - *Release suite (`release`, `dark`, `harsh`)* runs the Chromium release projects and randomized PHPUnit properties.
 - *Cross-browser verification (`firefox` and `webkit`, 3 shards each)* runs directly in parallel on the pull request's

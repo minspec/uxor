@@ -1,4 +1,4 @@
-<!-- Generated from tools/ontology.json by `node tools/ontology.mjs --write`. Do not edit by hand. -->
+<!-- Generated from tools/ontology.json by `python3 -I -B tools/ontology.py --write`. Do not edit by hand. -->
 # Project ontology
 
 Canonical vocabulary, standing boundaries, entity relationships, and retired terms for this repository.
@@ -6,7 +6,7 @@ Canonical vocabulary, standing boundaries, entity relationships, and retired ter
 - **Sole source:** [`tools/ontology.json`](../tools/ontology.json)
 - **Authority:** Repository maintainers (.github/CODEOWNERS)
 - **Stability:** Low-entropy carrier: define only durable architectural boundaries, deliverables, trust splits, and retired collisions — never enumerations of individual recipes, layouts, routes, PHP classes, or transient scripts. Routine feature, bugfix, and refactor PRs must never modify this file, coin canonical terms mid-task, or widen allowPaths/exemptPaths. If work hits a genuine naming gap or boundary change, flag it to the maintainer and proceed without editing the ontology.
-- **Amendment:** Dedicated maintainer-ratified change only (.github/CODEOWNERS); never piggyback onto unrelated work. After maintainer approval, edit tools/ontology.json, regenerate docs/ONTOLOGY.md (`node tools/ontology.mjs --write`) and root indexes (`node tools/llms-txt.mjs`), and verify with `node tools/ontology.mjs --check`.
+- **Amendment:** Dedicated maintainer-ratified change only (.github/CODEOWNERS); never piggyback onto unrelated work. After maintainer approval, edit tools/ontology.json, regenerate docs/ONTOLOGY.md (`python3 -I -B tools/ontology.py --write`) and root indexes (`python3 -I -B tools/llms_txt.py`), and verify with `python3 -I -B tools/ontology.py --check`.
 - **Companion trust handoff:** See [Optional companion packages](../INSTALL.md#optional-companion-packages) and [SECURITY.md](../SECURITY.md#companion-packages) for companion provenance and private security disclosure.
 - **Specimen rule:** Banned wording in *Retired and banned terms* appears only so contributors and automated checks recognize and reject it. Never reuse a banned term outside its listed exceptions.
 
@@ -145,7 +145,7 @@ Canonical vocabulary, standing boundaries, entity relationships, and retired ter
 
 ## Retired and banned terms
 
-Checked deterministically across tracked repository files by `node tools/ontology.mjs --check`.
+Checked deterministically across tracked repository files by `python3 -I -B tools/ontology.py --check`.
 
 | Banned term | Use instead | Why banned | Explicit exceptions |
 | --- | --- | --- | --- |
@@ -157,4 +157,4 @@ Checked deterministically across tracked repository files by `node tools/ontolog
 | packages/uxor | [UXor Companion](#uxor-companion) | The Composer companion package moved out of this repository into `xormania/uxor-companion`. | none (beyond global exemptions) |
 | Jev (retired advisory CI diagnosis subsystem) | standard fresh CI lanes | Advisory Jev diagnosis plumbing was removed; referencing it suggests a subsystem that no longer exists. | none (beyond global exemptions) |
 
-Global checker exemptions (documents that record history, attribution, or banned specimens): `CHANGELOG.md`, `NOTICE`, `docs/ONTOLOGY.md`, `tools/ontology.json`, `tools/ontology.mjs`, `tools/lib/ontology.mjs`, `tools/tests/ontology.test.mjs`.
+Global checker exemptions (documents that record history, attribution, or banned specimens): `CHANGELOG.md`, `NOTICE`, `docs/ONTOLOGY.md`, `tools/ontology.json`, `tools/ontology.py`, `tools/lib/ontology.py`, `tools/tests/test_ontology.py`.

@@ -4,7 +4,7 @@
 !/website/
 !/INSTALL.md
 !/llms.txt
-!/tools/llms-txt.mjs
+!/tools/llms_txt.py
 !/README.md
 !/FOR-AGENTS.md
 !/docs/*

@@ -363,19 +363,19 @@ jobs:
             - name: Every URL of the kit's repository is manifest.json's homepage
               id: tools-names
               if: ${{ !cancelled() }}
-              run: node tools/name-check.mjs
+              run: python3 -I -B tools/name_check.py
 
 
             - name: Project ontology and retired vocabulary
               id: tools-ontology
               if: ${{ !cancelled() }}
-              run: node tools/ontology.mjs --check
+              run: python3 -I -B tools/ontology.py --check
 
 
             - name: Exported kit archive allowlist
               id: tools-kit-archive
               if: ${{ !cancelled() }}
-              run: node tools/check-kit-archive.mjs
+              run: python3 -I -B tools/check_kit_archive.py
 
 
             - name: The tools' own cases
@@ -434,25 +434,25 @@ jobs:
             - name: Token contrast (tools/contrast/pairs.json, both themes)
               id: contrast-tokens
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
-              run: node tools/contrast/check.mjs
+              run: python3 -I -B tools/contrast/check.py
 
 
             - name: llms.txt matches docs/RECIPES.md's recipe tables
               id: contrast-llms
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
-              run: node tools/llms-txt.mjs --check
+              run: python3 -I -B tools/llms_txt.py --check
 
 
             - name: The markdown teaches no palette color, inline handler or style
               id: contrast-docs-lint
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
-              run: node tools/docs-lint.mjs
+              run: python3 -I -B tools/docs_lint.py
 
 
             - name: Icons are lucide names written in full, in the recipes' templates and the markdown
               id: contrast-icons
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
-              run: node tools/icon-lint.mjs
+              run: python3 -I -B tools/icon_lint.py
 
 
             - name: Every README example is one the test host reads
@@ -464,7 +464,7 @@ jobs:
             - name: Each recipe README renders its manifest's dependencies and writes no version table
               id: contrast-readme-versions
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
-              run: node tools/readme-versions.mjs
+              run: python3 -I -B tools/readme_versions.py
 
 
             # The Changes job's base: merge-base with main on release/*; none for main, dev or a run by hand, which compares nothing
@@ -575,7 +575,7 @@ jobs:
             # archive honors .gitattributes export-ignore identically to `git archive`.
             - name: Export the kit as GitHub's archive would
               run: |
-                  node tools/check-kit-archive.mjs
+                  python3 -I -B tools/check_kit_archive.py
                   mkdir "$RUNNER_TEMP/kit"
                   git archive HEAD | tar -x -C "$RUNNER_TEMP/kit"
                   echo "Exported:" && ls -A "$RUNNER_TEMP/kit"

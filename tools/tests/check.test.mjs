@@ -70,24 +70,30 @@ function createStubRepo(overrides = {}) {
         '',
     ].join('\n');
 
-    write('tools/security_policy.py', overrides['security-policy'] ?? logStubPy('security-policy'));
+    const pyStubs = [
+        ['security-policy', 'tools/security_policy.py'],
+        ['ontology', 'tools/ontology.py'],
+        ['llms-txt', 'tools/llms_txt.py'],
+        ['name-check', 'tools/name_check.py'],
+        ['check-kit-archive', 'tools/check_kit_archive.py'],
+        ['check-companions', 'tools/check_companions.py'],
+        ['icon-lint', 'tools/icon_lint.py'],
+        ['readme-versions', 'tools/readme_versions.py'],
+        ['contrast', 'tools/contrast/check.py'],
+        ['docs-lint', 'tools/docs_lint.py'],
+    ];
+
+    for (const [id, rel] of pyStubs) {
+        write(rel, overrides[id] ?? logStubPy(id));
+    }
 
     const jsStubs = [
-        ['ontology', 'tools/ontology.mjs'],
-        ['llms-txt', 'tools/llms-txt.mjs'],
         ['test-inventory', 'tools/test-inventory.mjs'],
-        ['name-check', 'tools/name-check.mjs'],
         ['recipe-contracts', 'tools/recipe-contracts.mjs'],
-        ['check-kit-archive', 'tools/check-kit-archive.mjs'],
-        ['check-companions', 'tools/check-companions.mjs'],
-        ['icon-lint', 'tools/icon-lint.mjs'],
         ['fence-coverage', 'tools/fence-coverage.mjs'],
-        ['readme-versions', 'tools/readme-versions.mjs'],
         ['readme-pairing', 'tools/readme-pairing.mjs'],
-        ['contrast', 'tools/contrast/check.mjs'],
         ['recipe-imports', 'tools/recipe-imports.mjs'],
         ['js-duplication', 'tools/js-duplication.mjs'],
-        ['docs-lint', 'tools/docs-lint.mjs'],
     ];
 
     for (const [id, rel] of jsStubs) {
@@ -270,10 +276,11 @@ test('tools/check runs all 18 static checks with --fast, adds tool-tests and pyt
 test('tools/check does not short-circuit on failure and propagates non-zero exit codes', (t) => {
     const { dir } = createStubRepo({
         'name-check': [
-            "import { appendFileSync } from 'node:fs';",
-            "appendFileSync('invocations.log', 'name-check\\n');",
-            "console.error('boom from name-check');",
-            'process.exit(2);',
+            'import sys',
+            "with open('invocations.log', 'a', encoding='utf-8') as fh:",
+            "    fh.write('name-check\\n')",
+            "print('boom from name-check', file=sys.stderr)",
+            'sys.exit(2)',
             '',
         ].join('\n'),
     });
@@ -318,8 +325,9 @@ test('tools/check --changed --run --fast executes only tools-lane checks plus se
 
 test('tools/check fails closed on missing tailwindcss/theme.css by default, skips with --allow-missing-npm, and never skips real errors', (t) => {
     const missingTwStub = [
-        "console.error(\"Error: Cannot find module 'tailwindcss/theme.css'\");",
-        'process.exit(1);',
+        'import sys',
+        "print(\"Error: Cannot find module 'tailwindcss/theme.css'\", file=sys.stderr)",
+        'sys.exit(1)',
         '',
     ].join('\n');
 
@@ -346,7 +354,7 @@ test('tools/check fails closed on missing tailwindcss/theme.css by default, skip
     assert.match(allowed.stdout, /Summary: 16 passed, 0 failed, 2 skipped/);
 
     // A real contrast failure still fails even when --allow-missing-npm is passed
-    write('tools/contrast/check.mjs', "console.error('contrast ratio 2.10 < 4.50'); process.exit(1);\n");
+    write('tools/contrast/check.py', "import sys\nprint('contrast ratio 2.10 < 4.50', file=sys.stderr)\nsys.exit(1)\n");
     const realFail = runCheck(['--fast', '--allow-missing-npm'], { root: dir });
     assert.equal(realFail.status, 1);
     assert.match(realFail.stdout, /--- FAIL: contrast \(exit 1\) ---/);

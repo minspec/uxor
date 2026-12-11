@@ -119,7 +119,7 @@ it with existing project-owned instructions; preserve the application's workflow
 
 Every recipe, as [`docs/RECIPES.md`](docs/RECIPES.md) lists it:
 
-<!-- recipes:start: written by tools/llms-txt.mjs from docs/RECIPES.md's tables; edit those, then run it -->
+<!-- recipes:start: written by tools/llms_txt.py from docs/RECIPES.md's tables; edit those, then run it -->
 
 **Theme**
 

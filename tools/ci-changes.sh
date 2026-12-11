@@ -86,18 +86,18 @@ while IFS= read -r path; do
 
         # Repository tools, each with the jobs that run it
         tools/ci/image_refresh* | tools/ci/__init__.py) ;;
-        tools/lib/kit.mjs) on contrast static-site runtime-export ;;
+        tools/lib/kit.mjs | tools/lib/kit.py) on contrast static-site runtime-export ;;
         tools/companions.json | tools/ontology.json) on static-site contrast ;;
-        tools/contrast/* | tools/lib/* | tools/llms-txt.mjs | tools/ontology.mjs | tools/docs-lint.mjs | tools/test-inventory.mjs) on contrast ;;
+        tools/contrast/* | tools/lib/* | tools/llms_txt.py | tools/ontology.py | tools/docs_lint.py | tools/test-inventory.mjs) on contrast ;;
         llms.txt) on static-site contrast ;;
-        # The kit's name and repository from manifest.json: llms-txt (Contrast) writes them, name-check reads them; the
+        # The kit's name and repository from manifest.json: llms_txt (Contrast) writes them, name_check reads them; the
         # test-host reads manifest.json itself
-        tools/kit-identity.mjs) on contrast ;;
-        # icon-lint runs in Contrast; its cases in Tool tests, on every run
-        tools/icon-lint.mjs) on contrast ;;
+        tools/kit_identity.py) on contrast ;;
+        # icon_lint runs in Contrast; its cases in Tool tests, on every run
+        tools/icon_lint.py) on contrast ;;
         tools/fence-coverage.mjs) on contrast static-site runtime-export ;;
         # The README checks: Contrast runs them and their cases
-        tools/readme-versions.mjs | tools/readme-pairing.mjs | tools/php-surface.php) on contrast ;;
+        tools/readme_versions.py | tools/readme-pairing.mjs | tools/php-surface.php) on contrast ;;
         tools/build-static.sh) on static-site runtime-export ;;
         tools/tests/fresh-install.sh | tools/tests/check-fresh-app.sh | tools/tests/docker-install.sh) on fresh-install ;;
         tools/tests/install-scenario.sh) on fresh-install ;;
@@ -113,15 +113,15 @@ while IFS= read -r path; do
         # Tools' cases and their fixtures, and the monthly report tools: Tool tests runs them on every run
         # The name check reads every file, so Tool tests runs it on every run too
         tools/tests/*.test.mjs | tools/tests/test_*.py | tools/tests/workflow_step.py | tools/tests/__init__.py | tools/tests/fixtures/playwright-results/* | tools/monthly/* | tools/__init__.py) ;;
-        tools/name-check.mjs) ;;
+        tools/name_check.py) ;;
         # release.yml's plan: Workflows runs its cases and its dry run
         tools/release-plan.sh | tools/tests/release-plan.sh) on workflows ;;
         # Tool tests runs each of these against the real kit or its own config, on every run, and nothing else does
-        tools/check | tools/check-companions.mjs | tools/check_github_mentions.py | tools/js-duplication.mjs) ;;
+        tools/check | tools/check_companions.py | tools/check_github_mentions.py | tools/js-duplication.mjs) ;;
         tools/recipe-contracts.mjs | tools/recipe-imports.mjs | tools/security_policy.py | tools/security-sinks.json) ;;
         tools/plant-fault.py | tools/test-host-router.php | tools/planted-faults.json) ;;
         # The kit archive allowlist runs in Quick checks on every run and in Lint kit
-        tools/check-kit-archive.mjs) on lint-kit ;;
+        tools/check_kit_archive.py) on lint-kit ;;
         # the PHP binary of the browser tests against a Docker test host (playwright.config.ts, PHP_BINARY)
         tools/test-host-php) on test-host ;;
         # tools/sync-test-host also builds the production image: its builder copies the recipes into the test host with it
@@ -173,8 +173,8 @@ while IFS= read -r path; do
 
         # Anything else is part of the kit (recipes, manifest.json, .gitattributes...).
         # Contrast checks the theme's roles, what the markdown teaches and the palette colors of the recipes' templates
-        # (tools/docs-lint.mjs), the recipe tables and the controllers' rows; it reads every file in a directory (a
-        # recipe: tools/readme-pairing.mjs pairs its code with its README, tools/readme-versions.mjs its README with its
+        # (tools/docs_lint.py), the recipe tables and the controllers' rows; it reads every file in a directory (a
+        # recipe: tools/readme-pairing.mjs pairs its code with its README, tools/readme_versions.py its README with its
         # manifest) and the root files below
         *)
             # A recipe's README.md (one level down): the toolkit's lint checks its headings, the website's page renders
@@ -202,14 +202,14 @@ while IFS= read -r path; do
                 on prod-image
             fi
             case "$path" in
-                # manifest.json: llms.txt holds its description, name and homepage (tools/llms-txt.mjs)
+                # manifest.json: llms.txt holds its description, name and homepage (tools/llms_txt.py)
                 */* | manifest.json) on contrast ;;
             esac
             ;;
     esac
 
-    # What Contrast's lints read wherever it lies: any markdown outside test-host/ (tools/docs-lint.mjs, tools/icon-lint.mjs)
-    # and a recipe's templates (tools/docs-lint.mjs, tools/icon-lint.mjs). The test host's copies of the recipes are not read.
+    # What Contrast's lints read wherever it lies: any markdown outside test-host/ (tools/docs_lint.py, tools/icon_lint.py)
+    # and a recipe's templates (tools/docs_lint.py, tools/icon_lint.py). The test host's copies of the recipes are not read.
     if [[ $path != test-host/* && ( $path == *.md || ( $path != website/* && $path =~ ^[^/]+/templates/ ) ) ]]; then on contrast; fi
 done
 

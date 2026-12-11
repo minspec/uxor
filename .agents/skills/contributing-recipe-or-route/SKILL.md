@@ -38,7 +38,7 @@ Follow `AGENTS.md` and the authorized task. Use the checklists below so every ha
    - Recipes with a controller: add a spec (`tests/e2e/lab.<scenario>.spec.ts` or `<recipe>/tests/<recipe>.spec.ts`), and for Turbo/Live labs register `SCENARIOS` in `test-host/src/Controller/LabController.php`, template in `test-host/templates/lab/`, and path in `tests/e2e/lab-pages.json` (or `NON_PAGE_ROUTES` in `test-host/tests/Functional/LabPageInventoryTest.php`).
    - Add the recipe's row to `docs/TEST-INVENTORY.md` (`node tools/test-inventory.mjs`).
    - New foreground/background token pairings: add to `tools/contrast/pairs.json` (`min: 4.5` text, `3` icons/bars/focus rings).
-   - Add the recipe row to `docs/RECIPES.md` (`✦` if it ships a controller), regenerate indexes with `node tools/llms-txt.mjs`, and add a user-facing entry to `CHANGELOG.md`.
+   - Add the recipe row to `docs/RECIPES.md` (`✦` if it ships a controller), regenerate indexes with `python3 -I -B tools/llms_txt.py`, and add a user-facing entry to `CHANGELOG.md`.
 
 ## Adding, moving, or removing a test-host route
 

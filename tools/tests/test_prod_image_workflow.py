@@ -77,7 +77,7 @@ UNRELATED = [
     "alert/tests/alert.spec.ts",
     "alert/tests/screenshots/with-list-dark.png",
     "docs/TESTING.md",
-    "tools/docs-lint.mjs",
+    "tools/docs_lint.py",
 ]
 
 

@@ -2,7 +2,7 @@
   "version": 1,
   "authority": "Repository maintainers (.github/CODEOWNERS)",
   "stabilityRule": "Low-entropy carrier: define only durable architectural boundaries, deliverables, trust splits, and retired collisions — never enumerations of individual recipes, layouts, routes, PHP classes, or transient scripts. Routine feature, bugfix, and refactor PRs must never modify this file, coin canonical terms mid-task, or widen allowPaths/exemptPaths. If work hits a genuine naming gap or boundary change, flag it to the maintainer and proceed without editing the ontology.",
-  "amendmentRule": "Dedicated maintainer-ratified change only (.github/CODEOWNERS); never piggyback onto unrelated work. After maintainer approval, edit tools/ontology.json, regenerate docs/ONTOLOGY.md (`node tools/ontology.mjs --write`) and root indexes (`node tools/llms-txt.mjs`), and verify with `node tools/ontology.mjs --check`.",
+  "amendmentRule": "Dedicated maintainer-ratified change only (.github/CODEOWNERS); never piggyback onto unrelated work. After maintainer approval, edit tools/ontology.json, regenerate docs/ONTOLOGY.md (`python3 -I -B tools/ontology.py --write`) and root indexes (`python3 -I -B tools/llms_txt.py`), and verify with `python3 -I -B tools/ontology.py --check`.",
   "boundaries": [
     {
       "id": "kit-vs-repo-tooling",
@@ -333,8 +333,8 @@
     "NOTICE",
     "docs/ONTOLOGY.md",
     "tools/ontology.json",
-    "tools/ontology.mjs",
-    "tools/lib/ontology.mjs",
-    "tools/tests/ontology.test.mjs"
+    "tools/ontology.py",
+    "tools/lib/ontology.py",
+    "tools/tests/test_ontology.py"
   ]
 }
