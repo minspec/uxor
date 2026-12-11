@@ -2,8 +2,8 @@
 """Validate tools/ontology.json, enforce retired-term bans across tracked files, and generate/check docs/ONTOLOGY.md.
 
 Usage:
-  python3 -I -B tools/ontology.py --check   # validate ontology, scan tracked files, verify docs/ONTOLOGY.md is up to date
-  python3 -I -B tools/ontology.py --write   # validate ontology and regenerate docs/ONTOLOGY.md
+  python3 -I -S -B tools/ontology.py --check   # validate ontology, scan tracked files, verify docs/ONTOLOGY.md is up to date
+  python3 -I -S -B tools/ontology.py --write   # validate ontology and regenerate docs/ONTOLOGY.md
 """
 
 from pathlib import Path
@@ -28,7 +28,7 @@ def main(argv: list[str] | None = None) -> int:
     write_mode = "--write" in args
 
     if check_only == write_mode or not args.issubset({"--check", "--write"}):
-        print("Usage: python3 -I -B tools/ontology.py <--check | --write>", file=sys.stderr)
+        print("Usage: python3 -I -S -B tools/ontology.py <--check | --write>", file=sys.stderr)
         return 2
 
     root = Path(REPO_ROOT)
@@ -53,7 +53,7 @@ def main(argv: list[str] | None = None) -> int:
 
     errors: list[str] = []
     if not doc_path.exists() or read_utf8(doc_path) != rendered:
-        errors.append("docs/ONTOLOGY.md is out of date; run `python3 -I -B tools/ontology.py --write`.")
+        errors.append("docs/ONTOLOGY.md is out of date; run `python3 -I -S -B tools/ontology.py --write`.")
 
     findings = scan_repository(ontology, root)
     for finding in findings:

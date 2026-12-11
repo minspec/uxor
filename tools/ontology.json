@@ -2,7 +2,7 @@
   "version": 1,
   "authority": "Repository maintainers (.github/CODEOWNERS)",
   "stabilityRule": "Low-entropy carrier: define only durable architectural boundaries, deliverables, trust splits, and retired collisions — never enumerations of individual recipes, layouts, routes, PHP classes, or transient scripts. Routine feature, bugfix, and refactor PRs must never modify this file, coin canonical terms mid-task, or widen allowPaths/exemptPaths. If work hits a genuine naming gap or boundary change, flag it to the maintainer and proceed without editing the ontology.",
-  "amendmentRule": "Dedicated maintainer-ratified change only (.github/CODEOWNERS); never piggyback onto unrelated work. After maintainer approval, edit tools/ontology.json, regenerate docs/ONTOLOGY.md (`python3 -I -B tools/ontology.py --write`) and root indexes (`python3 -I -B tools/llms_txt.py`), and verify with `python3 -I -B tools/ontology.py --check`.",
+  "amendmentRule": "Dedicated maintainer-ratified change only (.github/CODEOWNERS); never piggyback onto unrelated work. After maintainer approval, edit tools/ontology.json, regenerate docs/ONTOLOGY.md (`python3 -I -S -B tools/ontology.py --write`) and root indexes (`python3 -I -S -B tools/llms_txt.py`), and verify with `python3 -I -S -B tools/ontology.py --check`.",
   "boundaries": [
     {
       "id": "kit-vs-repo-tooling",
@@ -13,7 +13,7 @@
     {
       "id": "test-host-vs-demo-app",
       "title": "Internal test host vs. public demo app",
-      "rule": "`test-host/` is this repository's internal Symfony fixture host for PHPUnit, Playwright, and preview export; the public showcase application lives in a separate repository (`xormania/uxor-demo-app`).",
+      "rule": "`test-host/` is this repository's internal Symfony fixture host for PHPUnit, Playwright, and preview export; the public showcase application lives in a separate repository (`minspec/uxor-demo-app`).",
       "public": true
     },
     {
@@ -25,7 +25,7 @@
     {
       "id": "kit-vs-companions",
       "title": "UXor kit vs. optional companion packages",
-      "rule": "The UXor Toolkit kit ships zero Composer or Node.js dependencies; `xormania/uxor` (UXor Companion) and `xormania/php-xor` are independent `require-dev` Composer packages in separate repositories with their own release cycles and security boundaries.",
+      "rule": "The UXor Toolkit kit ships zero Composer or Node.js dependencies; `minspec/uxor-companion` (UXor Companion) and `minspec/symple` (Symple) are independent `require-dev` Composer packages in separate repositories with their own release cycles and security boundaries.",
       "public": true
     },
     {
@@ -33,6 +33,12 @@
       "title": "Repository governance vs. consuming applications",
       "rule": "UXor's contributor policies, CI lanes, ontology checks, and test-host fixtures govern this repository only and never transfer to a consuming Symfony application.",
       "public": true
+    },
+    {
+      "id": "ports-vs-adapters",
+      "title": "Reusable ports vs. thin adapters",
+      "rule": "Reusable pure stdlib/domain ports (`tools/lib/`, `tools/kit/`) own shared parsing, validation, and kit-reading logic; CLI entry points (`tools/`), CI workflows (`.github/workflows/`), the internal fixture host (`test-host/`), and the static site generator (`website/`) stay thin adapters over those ports.",
+      "public": false
     }
   ],
   "terms": [
@@ -43,19 +49,19 @@
       "public": true,
       "location": "manifest.json",
       "inKitArchive": true,
-      "definition": "The Tailwind CSS v4 Symfony UX Toolkit kit shipped by this repository via `git archive` and installed into Symfony applications with `ux:install`.",
+      "definition": "The Tailwind CSS v4 Symfony UX Toolkit kit shipped by this repository (`minspec/uxor`) via `git archive` and installed into Symfony applications with `ux:install`.",
       "aliases": ["kit"],
       "relations": [
         { "type": "ships", "target": "recipe" },
         { "type": "verified_by", "target": "test-host" },
         { "type": "documented_by", "target": "website" },
         { "type": "extended_by", "target": "uxor-companion" },
-        { "type": "extended_by", "target": "php-xor" },
+        { "type": "extended_by", "target": "symple" },
         { "type": "installed_into", "target": "consuming-application" }
       ],
       "not": [
         { "prior": "the internal Symfony fixture app", "use": "test-host" },
-        { "prior": "the optional Composer companion package (`xormania/uxor`)", "use": "uxor-companion" },
+        { "prior": "the optional Composer companion package (`minspec/uxor-companion`)", "use": "uxor-companion" },
         { "prior": "the separate public showcase site", "use": "demo-app" }
       ]
     },
@@ -142,7 +148,7 @@
         { "type": "separate_from", "target": "demo-app" }
       ],
       "not": [
-        { "prior": "the separate public showcase application (`xormania/uxor-demo-app`)", "use": "demo-app" },
+        { "prior": "the separate public showcase application (`minspec/uxor-demo-app`)", "use": "demo-app" },
         { "prior": "the static documentation builder (`website/`)", "use": "website" },
         { "prior": "a shipped kit deliverable", "use": "kit" }
       ]
@@ -161,7 +167,7 @@
         { "type": "embeds", "target": "runtime-export" },
         { "type": "links_to", "target": "demo-app" },
         { "type": "links_to", "target": "uxor-companion" },
-        { "type": "links_to", "target": "php-xor" }
+        { "type": "links_to", "target": "symple" }
       ],
       "not": [
         { "prior": "the legacy term \"gallery\" for the published site", "use": "website" },
@@ -190,9 +196,9 @@
       "term": "UXor Demo App",
       "kind": "external",
       "public": true,
-      "location": "https://xormania.github.io/uxor-demo-app/",
+      "location": "https://minspec.github.io/uxor-demo-app/",
       "inKitArchive": false,
-      "definition": "The separate standalone Symfony showcase application (`xormania/uxor-demo-app`) demonstrating UXor recipes together in an end-user site.",
+      "definition": "The separate standalone Symfony showcase application (`minspec/uxor-demo-app`) demonstrating UXor recipes together in an end-user site.",
       "aliases": ["public demo app"],
       "relations": [
         { "type": "showcases", "target": "kit" },
@@ -207,10 +213,10 @@
       "term": "UXor Companion",
       "kind": "external",
       "public": true,
-      "location": "https://xormania.github.io/uxor-companion/",
+      "location": "https://minspec.github.io/uxor-companion/",
       "inKitArchive": false,
-      "definition": "The optional independent `require-dev` Composer package (`xormania/uxor`, repository `xormania/uxor-companion`) providing Symfony AI Mate skills, bundled reference resources, and catalog tooling for UXor.",
-      "aliases": ["xormania/uxor companion"],
+      "definition": "The optional independent `require-dev` Composer package (`minspec/uxor-companion`) providing Symfony AI Mate skills, bundled reference resources, and catalog tooling for UXor.",
+      "aliases": ["minspec/uxor-companion"],
       "relations": [
         { "type": "extends", "target": "kit" },
         { "type": "separate_from", "target": "kit" }
@@ -221,14 +227,14 @@
       ]
     },
     {
-      "id": "php-xor",
-      "term": "php-xor",
+      "id": "symple",
+      "term": "Symple",
       "kind": "external",
       "public": true,
-      "location": "https://xormania.github.io/php-xor/",
+      "location": "https://minspec.github.io/symple/",
       "inKitArchive": false,
-      "definition": "The optional independent `require-dev` Composer plugin (`xormania/php-xor`) providing general Symfony static-analysis and headless browser diagnostic tooling.",
-      "aliases": ["xormania/php-xor"],
+      "definition": "The optional independent `require-dev` Composer plugin (`minspec/symple`) providing general Symfony static-analysis and headless browser diagnostic tooling.",
+      "aliases": ["symple", "minspec/symple"],
       "relations": [
         { "type": "extends", "target": "kit" },
         { "type": "separate_from", "target": "kit" },
@@ -263,7 +269,7 @@
       "pattern": "(?:^|[\\s(`'\"/])demo/|\\bcd demo\\b",
       "flags": "",
       "use": "test-host",
-      "reason": "Collides with the separate public demo application (`xormania/uxor-demo-app`) and misnames the internal Symfony test host.",
+      "reason": "Collides with the separate public demo application (`minspec/uxor-demo-app`) and misnames the internal Symfony test host.",
       "allowPaths": [],
       "allowPatterns": []
     },
@@ -313,7 +319,7 @@
       "pattern": "\\bpackages/uxor\\b",
       "flags": "",
       "use": "uxor-companion",
-      "reason": "The Composer companion package moved out of this repository into `xormania/uxor-companion`.",
+      "reason": "The Composer companion package moved out of this repository into `minspec/uxor-companion`.",
       "allowPaths": [],
       "allowPatterns": []
     },

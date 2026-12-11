@@ -342,7 +342,7 @@ def render_ontology_doc(ontology: dict[str, Any]) -> str:
         return f"[{target['term']}](#{term_id})" if target else f"`{term_id}`"
 
     lines = [
-        "<!-- Generated from tools/ontology.json by `python3 -I -B tools/ontology.py --write`. Do not edit by hand. -->",
+        "<!-- Generated from tools/ontology.json by `python3 -I -S -B tools/ontology.py --write`. Do not edit by hand. -->",
         "# Project ontology",
         "",
         "Canonical vocabulary, standing boundaries, entity relationships, and retired terms for this repository.",
@@ -406,7 +406,7 @@ def render_ontology_doc(ontology: dict[str, Any]) -> str:
             "",
             "## Retired and banned terms",
             "",
-            "Checked deterministically across tracked repository files by `python3 -I -B tools/ontology.py --check`.",
+            "Checked deterministically across tracked repository files by `python3 -I -S -B tools/ontology.py --check`.",
             "",
             "| Banned term | Use instead | Why banned | Explicit exceptions |",
             "| --- | --- | --- | --- |",

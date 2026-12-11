@@ -43,6 +43,7 @@ class OntologyTest(unittest.TestCase):
             "amendmentRule": "Edit tools/ontology.json and regenerate docs/ONTOLOGY.md.",
             "boundaries": [
                 {"id": "kit-vs-host", "title": "Kit vs. test host", "rule": "Keep kit and test host separate.", "public": True},
+                {"id": "ports-vs-adapters", "title": "Ports vs. adapters", "rule": "Keep ports pure and adapters thin.", "public": False},
             ],
             "terms": [
                 {
@@ -171,14 +172,18 @@ class OntologyTest(unittest.TestCase):
     def test_render_ontology_doc_and_llms_lines_render_deterministic_docs_and_filter_internal_terms(self) -> None:
         _, ontology = self._make_fixture()
         doc = render_ontology_doc(ontology)
-        self.assertRegex(doc, r"<!-- Generated from tools/ontology\.json")
+        self.assertRegex(doc, r"<!-- Generated from tools/ontology\.json by `python3 -I -S -B tools/ontology\.py --write`\.")
         self.assertRegex(doc, r"\*\*Stability:\*\* Low-entropy carrier:")
         self.assertRegex(doc, r"Specimen rule:")
+        self.assertRegex(doc, r"\*\*Ports vs\. adapters:\*\* Keep ports pure and adapters thin\.")
         self.assertRegex(doc, r"### test-host")
+        self.assertRegex(doc, r"Checked deterministically across tracked repository files by `python3 -I -S -B tools/ontology\.py --check`\.")
         self.assertRegex(doc, r"\| demo/ \| \[test host\]\(#test-host\) \|")
 
         llms = "\n".join(render_llms_ontology_lines(ontology, "https://example.invalid/docs/ONTOLOGY.md"))
         self.assertRegex(llms, r"## Terminology and boundaries")
+        self.assertRegex(llms, r"\*\*Kit vs\. test host:\*\*")
+        self.assertNotRegex(llms, r"Ports vs\. adapters")
         self.assertRegex(llms, r"\*\*UXor kit\*\* \(`kit`, ships in kit archive\)")
         self.assertRegex(llms, r"\*\*documentation website\*\* \(`website`, outside kit archive\)")
         self.assertNotRegex(llms, r"\*\*test host\*\* \(`test-host`")
@@ -186,11 +191,23 @@ class OntologyTest(unittest.TestCase):
     def test_live_repository_ontology_passes_validation_scan_and_freshness_check(self) -> None:
         ontology = load_ontology(REPO_ROOT)
         self.assertEqual(validate_ontology(ontology, REPO_ROOT), [])
-        self.assertEqual(read_utf8(REPO_ROOT / "docs/ONTOLOGY.md"), render_ontology_doc(ontology))
+        doc = read_utf8(REPO_ROOT / "docs/ONTOLOGY.md")
+        self.assertEqual(doc, render_ontology_doc(ontology))
         self.assertEqual(scan_repository(ontology, REPO_ROOT), [])
 
+        boundaries_by_id = {b["id"]: b for b in ontology["boundaries"]}
+        self.assertIn("ports-vs-adapters", boundaries_by_id)
+        self.assertFalse(boundaries_by_id["ports-vs-adapters"]["public"])
+        self.assertIn(boundaries_by_id["ports-vs-adapters"]["title"], doc)
+        llms = "\n".join(render_llms_ontology_lines(ontology, "https://example.invalid/docs/ONTOLOGY.md"))
+        self.assertNotIn(boundaries_by_id["ports-vs-adapters"]["title"], llms)
+
+        terms_by_id = {t["id"]: t for t in ontology["terms"]}
+        self.assertIn("symple", terms_by_id)
+        self.assertNotIn("php-xor", terms_by_id)
+
         out = subprocess.run(
-            [sys.executable, "-I", "-B", "tools/ontology.py", "--check"],
+            [sys.executable, "-I", "-S", "-B", "tools/ontology.py", "--check"],
             cwd=REPO_ROOT,
             capture_output=True,
             text=True,
