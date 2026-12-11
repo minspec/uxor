@@ -33,24 +33,9 @@ const shellQuote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 const browserPort = Number(process.env.PW_BROWSER_PORT ?? 3000);
 const externalBrowser = process.env.PW_BROWSER_WS_ENDPOINT;
 const browserEndpoint = externalBrowser || `ws://127.0.0.1:${browserPort}/`;
-// Temporary, with tools/ci/firefox-override.json: the managed server runs the Firefox build that file pins in place of
-// the image's own when a Firefox project can run: no --project at all, or any --project value naming Firefox
-let firefoxOverride = !process.argv.some((arg) => arg.startsWith('--project'));
-for (let i = 0, inProject = false; i < process.argv.length; i++) {
-    const arg = process.argv[i];
-    inProject = arg === '--project' || (inProject && !arg.startsWith('-'));
-    if ((inProject || arg.startsWith('--project=')) && /firefox/i.test(arg)) firefoxOverride = true;
-}
-const overrideMount = (file: string) => `-v ${shellQuote(join(root, 'tools/ci', file))}:/opt/uxor-firefox/${file}:ro`;
 const browserServer =
     process.env.PW_BROWSER_SERVER ??
-    [
-        `docker run --rm --init -p 127.0.0.1:${browserPort}:3000`,
-        ...(firefoxOverride ? [overrideMount('firefox-override.json'), overrideMount('firefox-override.sh')] : []),
-        playwrightImage(version),
-        ...(firefoxOverride ? ['sh /opt/uxor-firefox/firefox-override.sh'] : []),
-        `npx -y playwright@${version} run-server --port 3000 --host 0.0.0.0`,
-    ].join(' ');
+    `docker run --rm --init -p 127.0.0.1:${browserPort}:3000 ${playwrightImage(version)} npx -y playwright@${version} run-server --port 3000 --host 0.0.0.0`;
 
 /*
  * tests/e2e/prepare-tests.mjs prepares what the tests need, safely when several Playwright processes share this checkout:

@@ -94,7 +94,8 @@ while IFS= read -r path; do
         tools/ci/image_refresh* | tools/ci/__init__.py) ;;
         tools/lib/kit.py) on contrast static-site runtime-export ;;
         # tools/lib/php-sinks.php is executed only by tools/security_policy.py in unconditional Tool tests.
-        tools/lib/php-sinks.php) ;;
+        # tools/lib/scaffold.py and tools/scaffold-recipe.py are offline contributor generators verified by Tool tests.
+        tools/lib/php-sinks.php | tools/lib/scaffold.py | tools/scaffold-recipe.py) ;;
         tools/companions.json | tools/ontology.json) on static-site contrast ;;
         tools/contrast/* | tools/lib/* | tools/llms_txt.py | tools/docs_lint.py) on contrast ;;
         llms.txt) on static-site contrast ;;

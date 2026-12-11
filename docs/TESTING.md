@@ -1278,8 +1278,8 @@ baselines are Chromium's, rendered in UXor's pinned Playwright image. A new scre
 the other engines compare it with a baseline that is not theirs (`examples-*`) or that does not exist (`smoke-*`), and
 fail.
 
-For CI sharding, targeted vs. full browser selection, `ENGINES_ON` scheduling, build caches, the temporary Firefox
-override, and reading Playwright CI summaries, see [CI and workflows](CI.md#browsers-and-shard-balance).
+For CI sharding, targeted vs. full browser selection, `ENGINES_ON` scheduling, build caches, and reading Playwright
+CI summaries, see [CI and workflows](CI.md#browsers-and-shard-balance).
 
 `PW_SCREENSHOTS=all` turns the Firefox and WebKit projects around: they run the tagged `@screenshot` tests only,
 compared with the Chromium baselines, to report how far the other engines render from them. Any difference fails that

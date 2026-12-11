@@ -101,6 +101,7 @@ REQUIRED_OWNERS: tuple[str, ...] = (
     "*",
     "/.agents/",
     "/.claude/",
+    "/.devcontainer/",
     "/.github/",
     "/AGENTS.md",
     "/CLAUDE.md",

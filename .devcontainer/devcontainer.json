@@ -1,0 +1,44 @@
+// Optional contributor devcontainer for UXor (excluded from the shipped kit archive via .gitattributes).
+// Uses a digest-pinned PHP 8.4 + Composer + Git image (matching test-host/composer.json and mago.toml)
+// with zero unpinned devcontainer features, zero host Docker socket forwarding, and zero automatic
+// lifecycle command hooks.
+//
+// After reviewing and trusting the checkout, run setup commands manually in the container terminal:
+//   composer install --working-dir=test-host --no-interaction && php tools/sync-test-host && ./tools/check --fast
+//
+// For Playwright E2E tests (Node.js + pinned browser container in tools/playwright-image.json) or the
+// FrankenPHP Docker test host (test-host/compose.yaml), run Docker and Node.js directly on the host
+// rather than forwarding the host Docker socket into this container. For optional Mago checks
+// (mago.toml, version 1.61.0, PHP 8.4), install Mago separately from its official release package
+// or container.
+{
+    "name": "UXor",
+    "image": "mcr.microsoft.com/devcontainers/php:1-8.4-bookworm@sha256:5b7eb0fa180636ba5a610bb0757a202c95de7665bb7e45e9f7961ee331889dd8",
+    "forwardPorts": [8000, 8001],
+    "portsAttributes": {
+        "8000": {
+            "label": "Native PHP test host",
+            "onAutoForward": "notify"
+        },
+        "8001": {
+            "label": "Static site preview",
+            "onAutoForward": "silent"
+        }
+    },
+    "remoteUser": "vscode",
+    "customizations": {
+        "vscode": {
+            "extensions": [
+                "bmewburn.vscode-intelephense-client",
+                "mblode.twig-language-2",
+                "bradlc.vscode-tailwindcss",
+                "ms-python.python"
+            ],
+            "settings": {
+                "editor.insertSpaces": true,
+                "editor.tabSize": 4,
+                "files.trimTrailingWhitespace": true
+            }
+        }
+    }
+}

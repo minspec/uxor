@@ -7,6 +7,7 @@
 # and root trust controls retain the default maintainers even when component ownership is delegated above.
 /.agents/ @xormania
 /.claude/ @xormania
+/.devcontainer/ @xormania
 /.github/ @xormania
 /AGENTS.md @xormania
 /CLAUDE.md @xormania
