@@ -88,7 +88,7 @@ check 'php static-site runtime-export test-host prod-image' tools/kit/KitReader.
 
 # Read by people and agents: Contrast checks the generated lists and what the markdown teaches
 check 'contrast'                  .github/pull_request_template.md
-check 'contrast'                  CONTRIBUTING.md AGENTS.md docs/NOTES.md .agents/skills/contributing-pr-review/SKILL.md .claude/skills/contributing-pr-review
+check 'contrast'                  CONTRIBUTING.md AGENTS.md CLAUDE.md docs/NOTES.md .agents/skills/contributing-pr-review/SKILL.md .claude/skills/contributing-pr-review
 check 'contrast'                  CHANGELOG.md
 check 'contrast'                  docs/TESTING.md
 check 'contrast'                  docs/APPLICATION-TESTING.md

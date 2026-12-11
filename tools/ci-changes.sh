@@ -44,7 +44,7 @@ while IFS= read -r path; do
         LICENSE | NOTICE) on prod-image ;;
 
         # Read by people and agents: Contrast checks the generated lists and what the markdown teaches.
-        CHANGELOG.md | FOR-AGENTS.md | docs/* | CONTRIBUTING.md | AGENTS.md | SECURITY.md | .agents/* | .claude/*) on contrast ;;
+        CHANGELOG.md | FOR-AGENTS.md | docs/* | CONTRIBUTING.md | AGENTS.md | CLAUDE.md | SECURITY.md | .agents/* | .claude/*) on contrast ;;
         .github/pull_request_template.md) on contrast ;;
         .github/dependabot.yml) ;;
 

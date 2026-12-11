@@ -9,6 +9,7 @@
 /.claude/ @xormania
 /.github/ @xormania
 /AGENTS.md @xormania
+/CLAUDE.md @xormania
 /SECURITY.md @xormania
 /test-host/tests/Contract/TwigAstContractAnalyzer.php @xormania
 /test-host/tests/Contract/TwigAstContractTest.php @xormania
