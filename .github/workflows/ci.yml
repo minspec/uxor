@@ -219,7 +219,7 @@ jobs:
                   ENGINES: ${{ inputs.engines && 'true' || 'false' }}
                   PLAN_EVENT: ${{ github.event_name == 'pull_request' && 'pull_request' || github.event_name == 'workflow_dispatch' && (inputs.engines_only && 'engines' || inputs.daily && github.ref == 'refs/heads/dev' && 'daily' || 'dispatch') || 'push' }}
               run: |
-                  python3 tools/ci/plan_lanes.py plan \
+                  python3 -I -S -B tools/ci/plan_lanes.py plan \
                       --ref "$REF" --base-ref "$BASE_REF" --event "$PLAN_EVENT" \
                       --engines-on "$ENGINES_ON" --engines "$ENGINES" --chromium-shards "$CHROMIUM_SHARDS" \
                       --selection "$RUNNER_TEMP/jobs" --github-output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY"
@@ -344,31 +344,31 @@ jobs:
             - name: Repository security policy
               id: tools-policy
               if: ${{ !cancelled() }}
-              run: python3 -I -B tools/security_policy.py
+              run: python3 -I -S -B tools/security_policy.py
 
 
             - name: Test inventory references
               id: tools-inventory
               if: ${{ !cancelled() }}
-              run: python3 -I -B tools/test_inventory.py
+              run: python3 -I -S -B tools/test_inventory.py
 
 
             - name: Every URL of the kit's repository is manifest.json's homepage
               id: tools-names
               if: ${{ !cancelled() }}
-              run: python3 -I -B tools/name_check.py
+              run: python3 -I -S -B tools/name_check.py
 
 
             - name: Project ontology and retired vocabulary
               id: tools-ontology
               if: ${{ !cancelled() }}
-              run: python3 -I -B tools/ontology.py --check
+              run: python3 -I -S -B tools/ontology.py --check
 
 
             - name: Exported kit archive allowlist
               id: tools-kit-archive
               if: ${{ !cancelled() }}
-              run: python3 -I -B tools/check_kit_archive.py
+              run: python3 -I -S -B tools/check_kit_archive.py
 
 
             - name: Python tool tests
@@ -388,7 +388,7 @@ jobs:
                       echo "::error::expected tracked Python test suites under both tools/tests/test_*.py and tools/monthly/test_*.py"
                       exit 1
                   fi
-                  python3 -I -B -c '
+                  python3 -I -S -B -c '
                   import os, sys, unittest
                   sys.path.append(os.path.realpath(os.getcwd()))
                   loader = unittest.TestLoader()
@@ -421,37 +421,37 @@ jobs:
             - name: Token contrast (tools/contrast/pairs.json, both themes)
               id: contrast-tokens
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
-              run: python3 -I -B tools/contrast/check.py
+              run: python3 -I -S -B tools/contrast/check.py
 
 
             - name: llms.txt matches docs/RECIPES.md's recipe tables
               id: contrast-llms
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
-              run: python3 -I -B tools/llms_txt.py --check
+              run: python3 -I -S -B tools/llms_txt.py --check
 
 
             - name: The markdown teaches no palette color, inline handler or style
               id: contrast-docs-lint
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
-              run: python3 -I -B tools/docs_lint.py
+              run: python3 -I -S -B tools/docs_lint.py
 
 
             - name: Icons are lucide names written in full, in the recipes' templates and the markdown
               id: contrast-icons
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
-              run: python3 -I -B tools/icon_lint.py
+              run: python3 -I -S -B tools/icon_lint.py
 
 
             - name: Every README example is one the test host reads
               id: contrast-fences
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
-              run: python3 -I -B tools/fence_coverage.py
+              run: python3 -I -S -B tools/fence_coverage.py
 
 
             - name: Each recipe README renders its manifest's dependencies and writes no version table
               id: contrast-readme-versions
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
-              run: python3 -I -B tools/readme_versions.py
+              run: python3 -I -S -B tools/readme_versions.py
 
 
             # The Changes job's base: merge-base with main on release/*; none for main, dev or a run by hand, which compares nothing
@@ -460,7 +460,7 @@ jobs:
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
               env:
                   BASE: ${{ needs.changes.outputs.base }}
-              run: python3 -I -B tools/readme_pairing.py --base "$BASE"
+              run: python3 -I -S -B tools/readme_pairing.py --base "$BASE"
 
 
             # Each check's outcome, from its steps: the job's outputs (CI result reads them per lane) and the summary page
@@ -790,7 +790,7 @@ jobs:
 
             - name: Start pulling the website Playwright image
               id: pull-website-browser
-              run: python3 tools/ci/background.py start website-browser -- bash tools/ci/with-playwright-browser.sh website --pull
+              run: python3 -I -S -B tools/ci/background.py start website-browser -- bash tools/ci/with-playwright-browser.sh website --pull
 
             - name: Check website PHP syntax
               run: git ls-files -z 'website/*.php' website/bin/build | xargs -0 -r -n1 php -l -f
@@ -812,7 +812,7 @@ jobs:
               id: wait-website-browser
               run: |
                   status=0
-                  python3 tools/ci/background.py wait website-browser --timeout 300 || status=$?
+                  python3 -I -S -B tools/ci/background.py wait website-browser --timeout 300 || status=$?
                   if [ "$status" -eq 2 ]; then
                       bash tools/ci/with-playwright-browser.sh website --pull
                   elif [ "$status" -ne 0 ]; then
@@ -1051,7 +1051,7 @@ jobs:
               id: pull
               run: |
                   image=$(node tests/e2e/playwright-image.mjs)
-                  python3 tools/ci/background.py start playwright-image -- docker pull "$image"
+                  python3 -I -S -B tools/ci/background.py start playwright-image -- docker pull "$image"
 
             # The test host image's build cache is an image in this repository's GitHub packages (ghcr.io/<owner>/<repo>-cache,
             # tags dev and main), not the GitHub Actions cache: a push run reads Actions caches only from its own branch
@@ -1093,7 +1093,7 @@ jobs:
               id: importmap
               env:
                   GH_TOKEN: ${{ github.token }}
-              run: python3 tools/ci/wait_for_job.py --name 'Importmap packages' --timeout 600
+              run: python3 -I -S -B tools/ci/wait_for_job.py --name 'Importmap packages' --timeout 600
 
             # the run's importmap packages (job importmap), and what they hold, to check below that the test host's first
             # install downloaded none
@@ -1144,7 +1144,7 @@ jobs:
                   npm ci
                   # the pull started at the top of the job; pulled here when it was not started (exit status 2)
                   status=0
-                  python3 tools/ci/background.py wait playwright-image --timeout 300 || status=$?
+                  python3 -I -S -B tools/ci/background.py wait playwright-image --timeout 300 || status=$?
                   if [ "$status" -eq 2 ]; then
                       docker pull "$(node tests/e2e/playwright-image.mjs)"
                   elif [ "$status" -ne 0 ]; then
@@ -1187,14 +1187,14 @@ jobs:
                   read -r -a projects <<< "$BROWSER_PROJECTS"
                   PLAYWRIGHT_JSON_OUTPUT_FILE="$PLAN_DIR/all.json" npx playwright test --list --reporter=json "${projects[@]}" \
                       > "$PLAN_DIR/all.log" 2>&1 || { cat "$PLAN_DIR/all.log"; exit 1; }
-                  python3 tools/ci/shard_plan.py plan --list "$PLAN_DIR/all.json" --timings tests/shard-timings.json \
+                  python3 -I -S -B tools/ci/shard_plan.py plan --list "$PLAN_DIR/all.json" --timings tests/shard-timings.json \
                       --shard "$BROWSER_SHARD" --shards "$BROWSER_SHARD_COUNT" --out "$PLAN_DIR"
                   mkdir -p playwright-results
                   cp "$PLAN_DIR/plan.json" playwright-results/shard-plan.json
                   if [ -f "$PLAN_DIR/shard-$BROWSER_SHARD.txt" ]; then
                       PLAYWRIGHT_JSON_OUTPUT_FILE="$PLAN_DIR/mine.json" npx playwright test --list --reporter=json "${projects[@]}" \
                           --test-list "$PLAN_DIR/shard-$BROWSER_SHARD.txt" > "$PLAN_DIR/mine.log" 2>&1 || { cat "$PLAN_DIR/mine.log"; exit 1; }
-                      python3 tools/ci/shard_plan.py verify --plan "$PLAN_DIR/plan.json" --shard "$BROWSER_SHARD" --list "$PLAN_DIR/mine.json"
+                      python3 -I -S -B tools/ci/shard_plan.py verify --plan "$PLAN_DIR/plan.json" --shard "$BROWSER_SHARD" --list "$PLAN_DIR/mine.json"
                   fi
 
             # The browser server on the runner's own network (the pinned image the Install step pulled), so the browser
@@ -1279,7 +1279,7 @@ jobs:
                           echo "PHP=", PHP_VERSION, "\nSymfony=", Symfony\Component\HttpKernel\Kernel::VERSION, "\nTurbo=", $m["@hotwired/turbo"]["version"] ?? "", "\n";') || true
                       export RUNTIME
                   fi
-                  python3 tools/ci/playwright_summary.py playwright-results/results.json
+                  python3 -I -S -B tools/ci/playwright_summary.py playwright-results/results.json
 
             # Every shard keeps its results, green or red: results.json, durations.json, shard-plan.json and summary.md
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1344,7 +1344,7 @@ jobs:
                   PLAN_EVENT: ${{ github.event_name == 'pull_request' && 'pull_request' || github.event_name == 'workflow_dispatch' && (inputs.engines_only && 'engines' || inputs.daily && github.ref == 'refs/heads/dev' && 'daily' || 'dispatch') || 'push' }}
               run: |
                   printf '%s' "$NEEDS" > "$RUNNER_TEMP/needs.json"
-                  python3 tools/ci/plan_lanes.py verdict --needs "$RUNNER_TEMP/needs.json" --plan "$PLAN" --event "$PLAN_EVENT" \
+                  python3 -I -S -B tools/ci/plan_lanes.py verdict --needs "$RUNNER_TEMP/needs.json" --plan "$PLAN" --event "$PLAN_EVENT" \
                       --summary "$GITHUB_STEP_SUMMARY" --github-output "$GITHUB_OUTPUT"
 
     # The daily run's Firefox and WebKit verdict on one issue labeled engines, after the release checks' issue: a failure

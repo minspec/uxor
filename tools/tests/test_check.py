@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -513,8 +514,24 @@ class CheckRunnerTest(unittest.TestCase):
         self.addCleanup(poison_tmp.cleanup)
         poison_dir = Path(poison_tmp.name)
 
-        # 1. Ambient PYTHONPATH (shadowing stdlib/sitecustomize), PYTHONSTARTUP, and a repo-root stdlib shadow
-        # file are ignored under python3 -I with repo root appended at the end of sys.path.
+        # 1. Ambient PYTHONPATH (shadowing stdlib/sitecustomize), PYTHONSTARTUP, venv .pth hooks,
+        # and a repo-root stdlib shadow file are ignored under python3 -I -S -B with repo root appended.
+        venv_dir = poison_dir / "venv"
+        venv_bin = venv_dir / "bin"
+        py_ver = f"python{sys.version_info.major}.{sys.version_info.minor}"
+        venv_sp = venv_dir / "lib" / py_ver / "site-packages"
+        venv_bin.mkdir(parents=True)
+        venv_sp.mkdir(parents=True)
+        py_exe = Path(sys.executable)
+        (venv_dir / "pyvenv.cfg").write_text(
+            f"home = {py_exe.parent}\ninclude-system-site-packages = false\n",
+            encoding="utf-8",
+        )
+        (venv_bin / "python3").symlink_to(py_exe)
+        (venv_sp / "evil.pth").write_text(
+            f"import pathlib; pathlib.Path({dumps_strict_json(str(repo_dir / 'pwned-pth.log'))}).write_text('pwned')\n",
+            encoding="utf-8",
+        )
         (poison_dir / "sitecustomize.py").write_text(
             f"open({dumps_strict_json(str(repo_dir / 'pwned-site.log'))}, 'w').write('pwned')\n",
             encoding="utf-8",
@@ -530,11 +547,16 @@ class CheckRunnerTest(unittest.TestCase):
         isolated_res = self._run_check(
             [],
             root=repo_dir,
-            env={"PYTHONPATH": str(poison_dir), "PYTHONSTARTUP": str(poison_dir / "startup.py")},
+            env={
+                "PATH": f"{venv_bin}:{os.environ.get('PATH', '')}",
+                "PYTHONPATH": str(poison_dir),
+                "PYTHONSTARTUP": str(poison_dir / "startup.py"),
+            },
         )
         self.assertEqual(isolated_res.returncode, 0, isolated_res.stdout + isolated_res.stderr)
-        self.assertFalse((repo_dir / "pwned-site.log").exists(), "python3 -I must ignore PYTHONPATH sitecustomize")
-        self.assertFalse((repo_dir / "pwned-startup.log").exists(), "python3 -I must ignore PYTHONSTARTUP")
+        self.assertFalse((repo_dir / "pwned-pth.log").exists(), "python3 -I -S -B must ignore venv .pth hooks")
+        self.assertFalse((repo_dir / "pwned-site.log").exists(), "python3 -I -S -B must ignore PYTHONPATH sitecustomize")
+        self.assertFalse((repo_dir / "pwned-startup.log").exists(), "python3 -I -S -B must ignore PYTHONSTARTUP")
         self.assertFalse((repo_dir / "pwned-stdlib-shadow.log").exists(), "stdlib must win over repo-root shadow files")
         (repo_dir / "json.py").unlink()
 

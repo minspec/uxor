@@ -46,7 +46,7 @@ jobs:
                   set -euo pipefail
                   plan_file="$RUNNER_TEMP/image-refresh/plan.json"
                   mkdir -p "$(dirname "$plan_file")"
-                  python3 image-updater/tools/ci/image_refresh.py plan --root image-candidate --out "$plan_file" | tee -a "$GITHUB_STEP_SUMMARY"
+                  python3 -I -S -B image-updater/tools/ci/image_refresh.py plan --root image-candidate --out "$plan_file" | tee -a "$GITHUB_STEP_SUMMARY"
                   printf 'base=%s\nchanged=%s\n' \
                     "$(jq -r '.base' "$plan_file")" "$(jq -r '.files | length > 0' "$plan_file")" >> "$GITHUB_OUTPUT"
                   if [ -z "$APP_CLIENT_ID" ]; then
@@ -99,5 +99,5 @@ jobs:
                   IMAGE_REFRESH_APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
               run: |
                   set -euo pipefail
-                  python3 image-updater/tools/ci/image_refresh.py propose \
+                  python3 -I -S -B image-updater/tools/ci/image_refresh.py propose \
                     --root image-candidate --plan "$RUNNER_TEMP/image-refresh/plan.json" | tee -a "$GITHUB_STEP_SUMMARY"

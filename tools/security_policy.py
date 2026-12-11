@@ -45,11 +45,16 @@ REQUIRED_OWNERS: tuple[str, ...] = (
     "/SECURITY.md",
     "/test-host/tests/Contract/TwigAstContractAnalyzer.php",
     "/test-host/tests/Contract/TwigAstContractTest.php",
+    "/tools/__init__.py",
     "/tools/check",
     "/tools/check_companions.py",
     "/tools/companions.json",
+    "/tools/ci/__init__.py",
+    "/tools/contrast/__init__.py",
+    "/tools/lib/__init__.py",
     "/tools/lib/ontology.py",
     "/tools/lib/php-sinks.php",
+    "/tools/monthly/__init__.py",
     "/tools/ontology.json",
     "/tools/ontology.py",
     "/tools/check_kit_archive.py",
@@ -58,9 +63,11 @@ REQUIRED_OWNERS: tuple[str, ...] = (
     "/tools/php-surface.php",
     "/tools/security_policy.py",
     "/tools/security-sinks.json",
+    "/tools/tests/__init__.py",
     "/tools/tests/test_check_kit_archive.py",
     "/tools/tests/test_check.py",
     "/tools/tests/test_security_policy.py",
+    "/tools/tests/witnesses.py",
 )
 
 # Locked at zero: Node/npm is restricted strictly to Playwright E2E under tests/e2e/.
@@ -1008,6 +1015,53 @@ def mjs_ratchet_problems(
     return problems
 
 
+def _is_tools_init_path(path: str) -> bool:
+    return path == "tools/__init__.py" or (path.startswith("tools/") and path.endswith("/__init__.py"))
+
+
+def python_init_problems(
+    tracked_files: Iterable[str],
+    *,
+    root: str | os.PathLike[str] = REPOSITORY_ROOT,
+    required_owners: Iterable[str] = REQUIRED_OWNERS,
+) -> list[str]:
+    """Verify every tracked tools/**/__init__.py is a non-symlink 0-byte file protected in REQUIRED_OWNERS."""
+    root_str = os.fspath(root)
+    root_real = os.path.realpath(root_str)
+    owner_set = set(required_owners)
+    problems: list[str] = []
+
+    for path in sorted(set(tracked_files)):
+        if not _is_tools_init_path(path):
+            continue
+        owner_pattern = f"/{path}"
+        if owner_pattern not in owner_set:
+            problems.append(
+                f"{path}: tracked Python package initializer under tools/ must be protected in REQUIRED_OWNERS and .github/CODEOWNERS"
+            )
+        full = os.path.join(root_str, path)
+        try:
+            info = os.lstat(full)
+        except OSError:
+            problems.append(f"{path}: tracked Python package initializer under tools/ is missing or unreadable")
+            continue
+        if stat.S_ISLNK(info.st_mode):
+            problems.append(f"{path}: Python package initializer under tools/ must not be a symlink")
+            continue
+        if not stat.S_ISREG(info.st_mode):
+            problems.append(f"{path}: Python package initializer under tools/ must be a regular empty file")
+            continue
+        real = os.path.realpath(full)
+        if not _is_within_root(real, root_real):
+            problems.append(f"{path}: Python package initializer under tools/ escapes repository root")
+            continue
+        if info.st_size != 0:
+            problems.append(
+                f"{path}: Python package initializer under tools/ must be empty (0 bytes, found {info.st_size} bytes)"
+            )
+    return problems
+
+
 def support_problems(changelog: str, security: str) -> list[str]:
     """Require SECURITY.md to mark the latest released minor series in CHANGELOG.md as supported."""
     release = _CHANGELOG_RELEASE_RE.search(changelog)
@@ -1299,6 +1353,7 @@ def repository_problems(root: str | os.PathLike[str] = REPOSITORY_ROOT) -> list[
         tracked_paths = [p for p in tracked.stdout.decode("utf-8", errors="surrogateescape").split("\0") if p]
         problems.extend(generated_path_problems(tracked_paths))
         problems.extend(mjs_ratchet_problems(tracked_paths, root=root_path))
+        problems.extend(python_init_problems(tracked_paths, root=root_path))
 
     problems.extend(support_problems(_read_text(root_path / "CHANGELOG.md"), _read_text(root_path / "SECURITY.md")))
     problems.extend(codeowner_problems(_read_text(root_path / ".github" / "CODEOWNERS")))

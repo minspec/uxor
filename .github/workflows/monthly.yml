@@ -98,7 +98,7 @@ jobs:
 
             - name: The report tools' own cases
               id: report-cases
-              run: python3 -m unittest tools/monthly/test_monthly.py
+              run: python3 -I -S -B tools/monthly/test_monthly.py
 
             # without a driver PHPUnit writes no coverage and Infection cannot run: say so here, before anything else
             - name: PCOV is loaded
@@ -132,7 +132,7 @@ jobs:
               id: coverage-report
               env:
                   COVERAGE_DRIVER: pcov
-              run: python3 tools/monthly/php_coverage.py --out coverage/php coverage/php/clover.xml
+              run: python3 -I -S -B tools/monthly/php_coverage.py --out coverage/php coverage/php/clover.xml
 
             # the PHAR, pinned by version and SHA-256: nothing is added to the test host's dependencies
             - name: Install Infection
@@ -160,7 +160,7 @@ jobs:
 
             - name: Mutation testing report
               id: mutation-report
-              run: python3 tools/monthly/infection.py --out coverage/php coverage/php/infection/infection.json
+              run: python3 -I -S -B tools/monthly/infection.py --out coverage/php coverage/php/infection/infection.json
 
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               if: ${{ !cancelled() }}
@@ -293,14 +293,14 @@ jobs:
                   fi
                   PLAYWRIGHT_JSON_OUTPUT_FILE="$PLAN_DIR/all.json" npx playwright test --list --reporter=json "${projects[@]}" \
                       > "$PLAN_DIR/all.log" 2>&1 || { cat "$PLAN_DIR/all.log"; exit 1; }
-                  python3 tools/ci/shard_plan.py plan --list "$PLAN_DIR/all.json" --timings tests/shard-timings.json \
+                  python3 -I -S -B tools/ci/shard_plan.py plan --list "$PLAN_DIR/all.json" --timings tests/shard-timings.json \
                       --shard "$SHARD" --shards 3 --out "$PLAN_DIR"
                   mkdir -p playwright-results
                   cp "$PLAN_DIR/plan.json" playwright-results/shard-plan.json
                   if [ -f "$PLAN_DIR/shard-$SHARD.txt" ]; then
                       PLAYWRIGHT_JSON_OUTPUT_FILE="$PLAN_DIR/mine.json" npx playwright test --list --reporter=json "${projects[@]}" \
                           --test-list "$PLAN_DIR/shard-$SHARD.txt" > "$PLAN_DIR/mine.log" 2>&1 || { cat "$PLAN_DIR/mine.log"; exit 1; }
-                      python3 tools/ci/shard_plan.py verify --plan "$PLAN_DIR/plan.json" --shard "$SHARD" --list "$PLAN_DIR/mine.json"
+                      python3 -I -S -B tools/ci/shard_plan.py verify --plan "$PLAN_DIR/plan.json" --shard "$SHARD" --list "$PLAN_DIR/mine.json"
                   fi
 
             # Host-networked browser server (matching ci.yml and release-checks.yml): the browser reaches https://localhost
@@ -385,7 +385,7 @@ jobs:
                       Prepare the tests=${{ steps.prepare.outcome }}
                       Plan the shard's tests=${{ steps.plan.outcome }}
                       Start the browser server=${{ steps.browser-server.outcome }}
-              run: python3 tools/ci/playwright_summary.py playwright-results/results.json
+              run: python3 -I -S -B tools/ci/playwright_summary.py playwright-results/results.json
 
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               if: ${{ !cancelled() }}
@@ -405,7 +405,7 @@ jobs:
             - name: Read the screenshots
               id: read-screenshots
               if: ${{ !cancelled() && matrix.kind == 'engines' && steps.screenshots.outcome != 'skipped' }}
-              run: python3 tools/monthly/screenshots.py --browser ${{ matrix.browser }} --shard ${{ matrix.shard }}/3 --out screenshots playwright-results/results.json
+              run: python3 -I -S -B tools/monthly/screenshots.py --browser ${{ matrix.browser }} --shard ${{ matrix.shard }}/3 --out screenshots playwright-results/results.json
 
             # Upload shard diagnostics even when read-screenshots exits 2 on non-comparison failures so report can render them
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -428,7 +428,7 @@ jobs:
             - name: Timings report
               id: timings-report
               if: ${{ !cancelled() && matrix.kind == 'timings' && steps.tests.outcome != 'skipped' }}
-              run: python3 tools/monthly/timings.py --repeats 5 --out coverage/timings playwright-results/results.json
+              run: python3 -I -S -B tools/monthly/timings.py --repeats 5 --out coverage/timings playwright-results/results.json
 
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               if: ${{ !cancelled() && matrix.kind == 'timings' && steps.timings-report.outcome == 'success' }}
@@ -549,7 +549,7 @@ jobs:
             - name: JS coverage report
               id: js
               if: ${{ !cancelled() }}
-              run: python3 tools/monthly/js_coverage.py --shards 3 --out coverage/js coverage/js/raw
+              run: python3 -I -S -B tools/monthly/js_coverage.py --shards 3 --out coverage/js coverage/js/raw
 
             - name: Download timings
               id: download-timings
@@ -588,7 +588,7 @@ jobs:
                       exit 1
                   fi
                   # every shard 1..3 of both engines, or no report: a missing or corrupted shard never leaves partial totals
-                  python3 tools/monthly/screenshots.py --merge --browsers firefox,webkit --shards 3 --out coverage/screenshots "${files[@]}"
+                  python3 -I -S -B tools/monthly/screenshots.py --merge --browsers firefox,webkit --shards 3 --out coverage/screenshots "${files[@]}"
 
             - name: Trends
               id: trends
@@ -605,7 +605,7 @@ jobs:
                       if [ -f "${report#*:}" ]; then args+=("--${report%%:*}" "${report#*:}"); fi
                   done
                   if [ -n "$PREVIOUS" ]; then args+=(--previous "$PREVIOUS"); fi
-                  python3 tools/monthly/trends.py "${args[@]}"
+                  python3 -I -S -B tools/monthly/trends.py "${args[@]}"
 
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               if: ${{ success() && needs.php.result == 'success' && needs.browsers.result == 'success' }}
