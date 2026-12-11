@@ -73,7 +73,7 @@ jobs:
     # workflow run every lane unconditionally fresh (no artifact-marker reuse).
     changes:
         name: Changes
-        if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name != github.repository && (github.event.action != 'edited' || github.event.changes.base != null)))
+        if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || (github.event.action == 'edited' && github.event.changes.base != null) || (github.event.action != 'edited' && github.event.pull_request.head.repo.full_name != github.repository))
         runs-on: ubuntu-24.04
         timeout-minutes: 5
         permissions:
@@ -247,7 +247,7 @@ jobs:
         name: Quick checks
         needs: changes
         # The dedicated engine dispatch publishes its own verdict. The push or full run still owns Tool tests.
-        if: github.event_name != 'schedule' && !inputs.engines_only && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name != github.repository && (github.event.action != 'edited' || github.event.changes.base != null)))
+        if: github.event_name != 'schedule' && !inputs.engines_only && (github.event_name != 'pull_request' || (github.event.action == 'edited' && github.event.changes.base != null) || (github.event.action != 'edited' && github.event.pull_request.head.repo.full_name != github.repository))
         runs-on: ubuntu-24.04
         timeout-minutes: 12
         env:
@@ -1317,8 +1317,8 @@ jobs:
     # One check for the branch rulesets to require. Requiring an individual shard would leave a pull request pending
     # when that shard is not selected. Every selected lane must run fresh and pass; no artifact markers or reuse.
     result:
-        name: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && 'CI result (push runs separately)' || github.event_name == 'pull_request' && github.event.action == 'edited' && github.event.changes.base == null && 'CI result (metadata edit only)' || github.event_name == 'workflow_dispatch' && inputs.engines_only && 'CI result (engines only)' || github.event_name == 'workflow_dispatch' && inputs.daily && github.ref == 'refs/heads/dev' && 'CI result (daily)' || 'CI result' }}
-        if: ${{ always() && github.event_name != 'schedule' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name != github.repository && (github.event.action != 'edited' || github.event.changes.base != null))) }}
+        name: ${{ github.event_name == 'pull_request' && github.event.action == 'edited' && github.event.changes.base == null && 'CI result (metadata edit only)' || github.event_name == 'pull_request' && github.event.action != 'edited' && github.event.pull_request.head.repo.full_name == github.repository && 'CI result (push runs separately)' || github.event_name == 'workflow_dispatch' && inputs.engines_only && 'CI result (engines only)' || github.event_name == 'workflow_dispatch' && inputs.daily && github.ref == 'refs/heads/dev' && 'CI result (daily)' || 'CI result' }}
+        if: ${{ always() && github.event_name != 'schedule' && (github.event_name != 'pull_request' || (github.event.action == 'edited' && github.event.changes.base != null) || (github.event.action != 'edited' && github.event.pull_request.head.repo.full_name != github.repository)) }}
         needs: [changes, quick, importmap, lint-kit, php, static-site, runtime-export, fresh-install, docker-install, test-host, prod-image]
         runs-on: ubuntu-24.04
         outputs:
