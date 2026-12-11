@@ -12,8 +12,9 @@
 /tests/e2e/examples/recipes/
 /tests/.prepare/
 
-# Local Composer / Python caches if created at the repository root
+# Local Composer / Python caches if created at the repository root or PHPStan tool dir
 /vendor/
+/tools/ci/phpstan/vendor/
 __pycache__/
 
 # Personal instruction overrides and client settings; shared project configuration stays tracked

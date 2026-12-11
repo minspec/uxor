@@ -10,6 +10,7 @@
 #   tools/check --changed --run --fast    # print matching commands and run selected static checks only
 #   tools/check --base <ref>              # override comparison base (for --changed and readme-pairing)
 #   tools/check --changed --committed     # compare <base>..HEAD only (ignore unstaged/untracked changes)
+#   tools/check --changed --json          # emit machine-readable JSON for changed files, lanes, scope, commands
 
 set -euo pipefail
 
@@ -41,6 +42,7 @@ Options:
   --run                With --changed, execute the selected local static checks (and tool tests unless --fast)
   --base <ref>         Comparison base ref (defaults to merge-base with origin/dev)
   --committed          With --changed, inspect <base>..HEAD only (exclude working-tree edits)
+  --json               With --changed, print machine-readable JSON to stdout (cannot be combined with --run)
   -h, --help           Show this help message
 EOF
 }
@@ -72,6 +74,7 @@ fast=false
 changed=false
 run_selected=false
 committed=false
+json_output=false
 base_set=false
 base=''
 
@@ -81,6 +84,7 @@ while [ $# -gt 0 ]; do
         --changed) changed=true ;;
         --run) run_selected=true ;;
         --committed) committed=true ;;
+        --json) json_output=true ;;
         -h | --help)
             print_usage
             exit 0
@@ -109,6 +113,12 @@ if [ "$run_selected" = true ] && [ "$changed" = false ]; then
 fi
 if [ "$committed" = true ] && [ "$changed" = false ]; then
     usage_error '--committed can only be used together with --changed.'
+fi
+if [ "$json_output" = true ] && [ "$changed" = false ]; then
+    usage_error '--json can only be used together with --changed.'
+fi
+if [ "$json_output" = true ] && [ "$run_selected" = true ]; then
+    usage_error '--json cannot be combined with --run.'
 fi
 
 resolve_base() {
@@ -203,6 +213,7 @@ verify_select_browser_script() {
 
 declare -A selected_map=()
 selected_lanes=()
+ci_changes_raw=''
 classify_changed_files() {
     verify_ci_changes_script
     local output line lane value
@@ -211,6 +222,7 @@ classify_changed_files() {
     else
         output=$(printf '' | (cd -- "$REPO_ROOT" && bash "$CI_CHANGES_SCRIPT"))
     fi
+    ci_changes_raw=$output
 
     selected_map=()
     selected_lanes=()
@@ -387,6 +399,76 @@ if data.get("skip_fresh_install") is True:
             fi
         fi
     fi
+}
+
+print_changed_json() {
+    local resolved_base=$1
+    if [ -z "$TMP_DIR" ]; then
+        TMP_DIR=$(mktemp -d)
+    fi
+    local report_file="$TMP_DIR/changed-report.txt"
+    local files_file="$TMP_DIR/changed-files.z"
+    local lanes_file="$TMP_DIR/changed-lanes.txt"
+    local scope_file="$TMP_DIR/browser-scope.json"
+
+    print_changed_report "$resolved_base" >"$report_file"
+    if [ "${#changed_files[@]}" -gt 0 ]; then
+        printf '%s\0' "${changed_files[@]}" >"$files_file"
+    else
+        : >"$files_file"
+    fi
+    printf '%s\n' "$ci_changes_raw" >"$lanes_file"
+
+    python3 -I -S -B -c '
+import json, os, sys
+
+def _reject(token):
+    raise ValueError(f"non-finite JSON constant: {token}")
+
+base = sys.argv[1]
+files_path, lanes_path, report_path, scope_path = sys.argv[2:6]
+
+with open(files_path, "rb") as fh:
+    raw_files = fh.read().decode("utf-8", errors="surrogateescape")
+changed_files = [item for item in raw_files.split("\0") if item]
+
+lanes = {}
+with open(lanes_path, "r", encoding="utf-8") as fh:
+    for line in fh:
+        stripped = line.strip()
+        if "=" not in stripped:
+            continue
+        name, val = stripped.split("=", 1)
+        lanes[name] = (val == "true")
+
+browser_scope = None
+if os.path.isfile(scope_path):
+    with open(scope_path, "r", encoding="utf-8") as fh:
+        browser_scope = json.load(fh, parse_constant=_reject)
+
+commands = []
+in_commands = False
+with open(report_path, "r", encoding="utf-8") as fh:
+    for line in fh:
+        text = line.rstrip("\r\n")
+        if not in_commands:
+            if text == "Matching local commands:":
+                in_commands = True
+            continue
+        if text.startswith("  "):
+            candidate = text[2:]
+            if candidate and not candidate.startswith("#") and not candidate.startswith("Scope:"):
+                commands.append(candidate)
+
+payload = {
+    "base": base,
+    "changedFiles": changed_files,
+    "lanes": lanes,
+    "browserScope": browser_scope,
+    "commands": commands,
+}
+sys.stdout.write(json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False) + "\n")
+' "$resolved_base" "$files_file" "$lanes_file" "$report_file" "$scope_file"
 }
 
 filter_by_lanes=false
@@ -675,6 +757,10 @@ if [ "$changed" = true ]; then
     resolved_base=$(resolve_base)
     collect_changed_files "$resolved_base"
     classify_changed_files
+    if [ "$json_output" = true ]; then
+        print_changed_json "$resolved_base"
+        exit 0
+    fi
     print_changed_report "$resolved_base"
 
     if [ "$run_selected" = false ]; then
