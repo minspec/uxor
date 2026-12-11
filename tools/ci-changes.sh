@@ -151,9 +151,6 @@ while IFS= read -r path; do
         test-host/tests/* | test-host/phpunit.dist.xml | test-host/.env.test | test-host/AGENTS.md | test-host/CLAUDE.md | test-host/mate/*) on php ;;
         test-host/*) on php runtime-export test-host ;;
 
-        # A recipe's own specs and screenshot baselines: only the browser tests read them (Tool tests' inventory check runs unconditionally)
-        */tests/*) on test-host ;;
-
         # The kit's README.md is read by people and agents and by Contrast (what the markdown teaches);
         # no install, lint, PHP test or page reads it.
         README.md) on contrast ;;
@@ -174,19 +171,26 @@ while IFS= read -r path; do
         # recipe: tools/readme_pairing.py pairs its code with its README, tools/readme_versions.py its README with its
         # manifest) and the root files below
         *)
-            # A recipe's README.md (one level down): the toolkit's lint checks its headings, the website's page renders
-            # it, the test host and browser tests render its preview examples, Kit PHP checks those examples for known
-            # recipes, and Contrast reads it; the installs never read it.
-            if [[ $path =~ ^[^/]+/README\.md$ ]]; then
+            # A recipe's own specs and screenshot baselines (depth 1 only: <recipe>/tests/*): only the browser tests
+            # read them (Tool tests' inventory check runs unconditionally). Nested tests/ directories under shipped
+            # recipe code (such as <recipe>/templates/tests/* or <recipe>/assets/tests/*) fall through to the
+            # shipped-recipe lanes below.
+            if [[ $path =~ ^[^/]+/tests/ ]]; then
+                on test-host
+            elif [[ $path =~ ^[^/]+/README\.md$ ]]; then
+                # A recipe's README.md (one level down): the toolkit's lint checks its headings, the website's page
+                # renders it, the test host and browser tests render its preview examples, Kit PHP checks those examples
+                # for known recipes, and Contrast reads it; the installs never read it.
                 on lint-kit static-site runtime-export test-host contrast
                 [ -f "${path%%/*}/manifest.json" ] && on php
                 continue
+            else
+                on lint-kit php static-site runtime-export fresh-install test-host
+                case "$path" in
+                    # manifest.json: llms.txt holds its description, name and homepage (tools/llms_txt.py)
+                    */* | manifest.json) on contrast ;;
+                esac
             fi
-            on lint-kit php static-site runtime-export fresh-install test-host
-            case "$path" in
-                # manifest.json: llms.txt holds its description, name and homepage (tools/llms_txt.py)
-                */* | manifest.json) on contrast ;;
-            esac
             ;;
     esac
 

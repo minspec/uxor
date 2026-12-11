@@ -174,6 +174,8 @@ check "$kit_contrast"                editor/src/UXor/Editor/EditorExtension.php
 check "$kit_contrast"                oauth/config/uxor_oauth.example.yaml
 check 'test-host'                                 alert/tests/alert.spec.ts
 check 'test-host'                                 alert/tests/screenshots/with-list-dark.png
+check "$kit_contrast"                        alert/templates/tests/Payload.html.twig
+check "$kit_contrast"                        alert/assets/tests/payload.js
 check "$kit_contrast"                        alert/docs/notes.txt
 check "$kit_contrast"                        brand-new-dir/notes.txt
 check "$kit_contrast"                        NEW-ROOT-FILE.md

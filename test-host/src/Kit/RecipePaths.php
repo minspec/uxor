@@ -28,7 +28,32 @@ final class RecipePaths
     ];
 
     /**
+     * Exact native test-host files allowed under directories that the retired copy-sync script used to populate or
+     * share with recipes. Any other regular file or any symlink under these directories is rejected as a stale copied
+     * artifact.
+     *
+     * @var array<string, list<string>>
+     */
+    private const NATIVE_SHARED_FILES = [
+        'templates/components' => [
+            '.gitkeep',
+        ],
+        'assets/controllers' => [
+            'csrf_protection_controller.js',
+            'dropzone_echo_controller.js',
+        ],
+        'assets/styles' => [
+            'toolkit-fixtures.css',
+            'xor.css',
+        ],
+        'assets/images' => [
+            'xor/logo.jpg',
+        ],
+    ];
+
+    /**
      * @return array{
+     *     manifestFiles: list<string>,
      *     twigPaths: array<string, null>,
      *     assetPaths: array<string, string>,
      *     controllerPaths: list<string>,
@@ -59,19 +84,30 @@ final class RecipePaths
         $staleCopies = [];
 
         foreach (self::LEGACY_COPIED_DIRS as $relDir) {
-            if (is_dir($resolvedProject.'/'.$relDir)) {
+            $absDir = $resolvedProject.'/'.$relDir;
+            if (is_link($absDir) || is_dir($absDir)) {
                 $staleCopies[] = $relDir.'/';
             }
         }
         foreach (self::LEGACY_COPIED_FILES as $relFile) {
-            if (is_file($resolvedProject.'/'.$relFile)) {
+            $absFile = $resolvedProject.'/'.$relFile;
+            if (is_link($absFile) || is_file($absFile)) {
                 $staleCopies[] = $relFile;
             }
         }
-        $componentsDir = $resolvedProject.'/templates/components';
-        if (is_dir($componentsDir)) {
-            foreach (self::listNonDotFiles($componentsDir) as $relFile) {
-                $staleCopies[] = 'templates/components/'.$relFile;
+        foreach (self::NATIVE_SHARED_FILES as $relDir => $allowedFiles) {
+            $absDir = $resolvedProject.'/'.$relDir;
+            if (is_link($absDir)) {
+                $staleCopies[] = $relDir.'/';
+                continue;
+            }
+            if (!is_dir($absDir)) {
+                continue;
+            }
+            foreach (self::listProjectFilesAndSymlinks($absDir) as $relFile => $isLink) {
+                if ($isLink || !\in_array($relFile, $allowedFiles, true)) {
+                    $staleCopies[] = $relDir.'/'.$relFile;
+                }
             }
         }
 
@@ -80,6 +116,13 @@ final class RecipePaths
         foreach ($manifests as $manifestPath) {
             $recipeDir = \dirname($manifestPath);
             $recipe = basename($recipeDir);
+
+            if (is_link($recipeDir)) {
+                throw new \LogicException(\sprintf('Recipe "%s": recipe directory must not be a symlink.', $recipe));
+            }
+            if (is_link($manifestPath)) {
+                throw new \LogicException(\sprintf('Recipe "%s": manifest.json must not be a symlink.', $recipe));
+            }
 
             $raw = file_get_contents($manifestPath);
             if (false === $raw) {
@@ -103,14 +146,13 @@ final class RecipePaths
 
                 $sourceTrimmed = trim($source, '/');
                 $destinationTrimmed = trim($destination, '/');
+                self::assertSafeSourceDir($recipe, $source, $recipeDir, $sourceTrimmed);
                 $sourceDir = $recipeDir.'/'.$sourceTrimmed;
-                if (!is_dir($sourceDir)) {
-                    throw new \LogicException(\sprintf('Recipe "%s": copy-files source "%s" is not a directory.', $recipe, $source));
-                }
 
-                foreach (self::listNonDotFiles($sourceDir) as $relFile) {
+                foreach (self::collectSourceFiles($recipe, $sourceTrimmed, $sourceDir) as $relFile) {
                     $destRel = $destinationTrimmed.'/'.$relFile;
-                    if (is_file($resolvedProject.'/'.$destRel)) {
+                    $destPath = $resolvedProject.'/'.$destRel;
+                    if (is_link($destPath) || is_file($destPath)) {
                         $staleCopies[] = $destRel;
                     }
                 }
@@ -159,6 +201,7 @@ final class RecipePaths
         }
 
         return [
+            'manifestFiles' => $manifests,
             'twigPaths' => $twigPaths,
             'assetPaths' => $assetPaths,
             'controllerPaths' => $controllerPaths,
@@ -177,26 +220,134 @@ final class RecipePaths
         }
     }
 
-    /**
-     * @return list<string>
-     */
-    private static function listNonDotFiles(string $dir): array
+    private static function assertSafeSourceDir(string $recipe, string $source, string $recipeDir, string $sourceTrimmed): void
     {
-        $files = [];
-        $iterator = new \RecursiveIteratorIterator(
-            new \RecursiveCallbackFilterIterator(
-                new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS),
-                static fn (\SplFileInfo $file): bool => !str_starts_with($file->getFilename(), '.'),
-            ),
-        );
-        /** @var \SplFileInfo $file */
-        foreach ($iterator as $file) {
-            if ($file->isFile()) {
-                $files[] = str_replace('\\', '/', substr($file->getPathname(), \strlen($dir) + 1));
+        if ('' === $sourceTrimmed) {
+            throw new \LogicException(\sprintf('Recipe "%s": copy-files source "%s" must not be empty.', $recipe, $source));
+        }
+
+        $cursor = $recipeDir;
+        foreach (explode('/', str_replace('\\', '/', $sourceTrimmed)) as $segment) {
+            if ('' === $segment || str_starts_with($segment, '.')) {
+                throw new \LogicException(\sprintf('Recipe "%s": copy-files source "%s" must not contain hidden or empty path segments.', $recipe, $source));
+            }
+
+            $cursor .= '/'.$segment;
+            if (is_link($cursor)) {
+                throw new \LogicException(\sprintf('Recipe "%s": copy-files source "%s" must not traverse a symlink.', $recipe, $source));
             }
         }
+
+        if (!is_dir($cursor)) {
+            throw new \LogicException(\sprintf('Recipe "%s": copy-files source "%s" is not a directory.', $recipe, $source));
+        }
+    }
+
+    /**
+     * Walks a mapped recipe source directory without following symlinks and rejects any hidden dot-entry or symlink so
+     * direct loading exposes the exact same file set that `ux:install` copies.
+     *
+     * @return list<string>
+     */
+    private static function collectSourceFiles(string $recipe, string $sourceLabel, string $sourceDir): array
+    {
+        $files = [];
+        /** @var list<array{0: string, 1: string}> $stack */
+        $stack = [['', $sourceDir]];
+
+        while (null !== $frame = array_pop($stack)) {
+            [$relPrefix, $dir] = $frame;
+            $entries = scandir($dir);
+            if (false === $entries) {
+                throw new \LogicException(\sprintf('Recipe "%s": unable to scan copy-files source "%s".', $recipe, $sourceLabel));
+            }
+
+            foreach ($entries as $entry) {
+                if ('.' === $entry || '..' === $entry) {
+                    continue;
+                }
+
+                $rel = '' === $relPrefix ? $entry : $relPrefix.'/'.$entry;
+                $full = $dir.'/'.$entry;
+
+                if (str_starts_with($entry, '.')) {
+                    throw new \LogicException(\sprintf(
+                        'Recipe "%s": hidden entry "%s/%s" is not allowed inside a mapped copy-files source directory.',
+                        $recipe,
+                        $sourceLabel,
+                        $rel,
+                    ));
+                }
+
+                if (is_link($full)) {
+                    throw new \LogicException(\sprintf(
+                        'Recipe "%s": symlink "%s/%s" is not allowed inside a mapped copy-files source directory.',
+                        $recipe,
+                        $sourceLabel,
+                        $rel,
+                    ));
+                }
+
+                if (is_dir($full)) {
+                    $stack[] = [$rel, $full];
+                } elseif (is_file($full)) {
+                    $files[] = $rel;
+                } else {
+                    throw new \LogicException(\sprintf(
+                        'Recipe "%s": unsupported filesystem entry "%s/%s" inside a mapped copy-files source directory.',
+                        $recipe,
+                        $sourceLabel,
+                        $rel,
+                    ));
+                }
+            }
+        }
+
         sort($files, \SORT_STRING);
 
         return $files;
+    }
+
+    /**
+     * Lists regular files and symlinks under a test-host directory without following symlinks,
+     * mapping relative path => whether the entry is a symlink.
+     *
+     * @return array<string, bool>
+     */
+    private static function listProjectFilesAndSymlinks(string $dir): array
+    {
+        /** @var array<string, bool> $results */
+        $results = [];
+        /** @var list<array{0: string, 1: string}> $stack */
+        $stack = [['', $dir]];
+
+        while (null !== $frame = array_pop($stack)) {
+            [$relPrefix, $currentDir] = $frame;
+            $entries = scandir($currentDir);
+            if (false === $entries) {
+                throw new \LogicException(\sprintf('Unable to scan test-host directory "%s".', $currentDir));
+            }
+
+            foreach ($entries as $entry) {
+                if ('.' === $entry || '..' === $entry) {
+                    continue;
+                }
+
+                $rel = '' === $relPrefix ? $entry : $relPrefix.'/'.$entry;
+                $full = $currentDir.'/'.$entry;
+
+                if (is_link($full)) {
+                    $results[$rel] = true;
+                } elseif (is_dir($full)) {
+                    $stack[] = [$rel, $full];
+                } elseif (is_file($full)) {
+                    $results[$rel] = false;
+                }
+            }
+        }
+
+        ksort($results, \SORT_STRING);
+
+        return $results;
     }
 }
