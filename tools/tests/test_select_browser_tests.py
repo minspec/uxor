@@ -1395,6 +1395,131 @@ class SelectBrowserTestsTest(unittest.TestCase):
             self.assertNotEqual(bad_mode_proc.returncode, 0)
             self.assertIn("unexpected shard plan mode", bad_mode_proc.stdout + bad_mode_proc.stderr)
 
+    def test_non_browser_companion_files_preserve_targeted_shards_and_fresh_install_skip(self) -> None:
+        """Non-browser files (CHANGELOG, docs, PHPUnit tests, website, tool tests) must not defeat targeted scoping."""
+        pricing_with_companions = [
+            ("M", ["pricing-table/templates/components/PricingTable.html.twig"]),
+            ("M", ["CHANGELOG.md"]),
+            ("M", ["docs/RECIPES.md"]),
+            ("M", ["docs/TEST-INVENTORY.md"]),
+            ("M", ["llms.txt"]),
+            ("M", ["FOR-AGENTS.md"]),
+            ("M", ["AGENTS.md"]),
+            ("M", ["CLAUDE.md"]),
+            ("A", ["docs/NEW-GUIDE.md"]),
+            ("A", ["test-host/tests/Unit/PricingTableTest.php"]),
+            ("M", ["website/src/Website.php"]),
+            ("M", ["tools/tests/ci-changes.sh"]),
+        ]
+        sc = compute_scope(repo_root=REPO_ROOT, entries=pricing_with_companions)
+        self.assertEqual(sc["mode"], "targeted", sc)
+        self.assertEqual(sc["shards"], 1, sc)
+        self.assertTrue(sc["skip_fresh_install"], sc)
+        self.assertEqual(sc["changed_recipes"], ["pricing-table"])
+
+        badge_bare = compute_scope(
+            repo_root=REPO_ROOT,
+            entries=[("M", ["badge/templates/components/Badge.html.twig"])],
+        )
+        badge_with_changelog = compute_scope(
+            repo_root=REPO_ROOT,
+            entries=[
+                ("M", ["badge/templates/components/Badge.html.twig"]),
+                ("M", ["CHANGELOG.md"]),
+            ],
+        )
+        self.assertEqual(badge_with_changelog["mode"], "targeted", badge_with_changelog)
+        self.assertEqual(badge_with_changelog["shards"], badge_bare["shards"], badge_with_changelog)
+        self.assertIn("ignored_non_browser=1", badge_with_changelog["reason"])
+
+        # Recipe README.md alongside uninstalled template MUST still keep fresh-install running.
+        with_readme = compute_scope(
+            repo_root=REPO_ROOT,
+            entries=[
+                ("M", ["pricing-table/templates/components/PricingTable.html.twig"]),
+                ("M", ["pricing-table/README.md"]),
+                ("M", ["CHANGELOG.md"]),
+            ],
+        )
+        self.assertEqual(with_readme["mode"], "targeted", with_readme)
+        self.assertEqual(with_readme["shards"], 1, with_readme)
+        self.assertFalse(with_readme["skip_fresh_install"], with_readme)
+
+        # Classifier-affecting or unknown root files MUST still fail closed to full 8 shards + fresh-install.
+        for label, extra in (
+            ("ci-changes.sh", ("M", ["tools/ci-changes.sh"])),
+            ("unknown root file", ("A", ["unknown-root-file.txt"])),
+            ("compose.yaml", ("M", ["test-host/compose.yaml"])),
+            ("deleted recipe manifest", ("D", ["pricing-table/manifest.json"])),
+            ("deleted recipe spec", ("D", ["modal/tests/modal.spec.ts"])),
+        ):
+            res = compute_scope(
+                repo_root=REPO_ROOT,
+                entries=[("M", ["pricing-table/templates/components/PricingTable.html.twig"]), extra],
+            )
+            self.assertEqual(res["mode"], "full", f"{label}: {res}")
+            self.assertEqual(res["shards"], 8, f"{label}: {res}")
+            self.assertFalse(res["skip_fresh_install"], f"{label}: {res}")
+
+        # Trusted base_ref isolation: sabotaging HEAD's tools/ci-changes.sh must NOT bypass base_ref's classifier.
+        with tempfile.TemporaryDirectory(prefix="uxor-scope-trust-") as tmp:
+            repo = Path(tmp) / "repo"
+            subprocess.run(["git", "clone", "--quiet", "--shared", str(REPO_ROOT), str(repo)], check=True)
+            base_sha = subprocess.run(
+                ["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+            ).stdout.strip()
+            # Copy current select_browser_tests & ci-changes into base commit for realistic base_ref test.
+            shutil.copy2(REPO_ROOT / "tools/ci-changes.sh", repo / "tools/ci-changes.sh")
+            subprocess.run(["git", "-C", str(repo), "add", "tools/ci-changes.sh"], check=True)
+            if subprocess.run(["git", "-C", str(repo), "diff", "--cached", "--quiet"]).returncode != 0:
+                subprocess.run(
+                    [
+                        "git",
+                        "-C",
+                        str(repo),
+                        "-c",
+                        "user.name=xor",
+                        "-c",
+                        "user.email=127287135+xormania@users.noreply.github.com",
+                        "commit",
+                        "-qm",
+                        "base",
+                    ],
+                    check=True,
+                )
+                base_sha = subprocess.run(
+                    ["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+                ).stdout.strip()
+            # Sabotage HEAD's tools/ci-changes.sh to claim nothing affects test-host or fresh-install.
+            (repo / "tools/ci-changes.sh").write_text(
+                "#!/usr/bin/env bash\necho 'test-host=false'\necho 'fresh-install=false'\n",
+                encoding="utf-8",
+            )
+            sabotaged = compute_scope(
+                repo_root=repo,
+                entries=[
+                    ("M", ["pricing-table/templates/components/PricingTable.html.twig"]),
+                    ("M", ["test-host/compose.yaml"]),
+                ],
+                base_ref=base_sha,
+            )
+            self.assertEqual(sabotaged["mode"], "full", sabotaged)
+            self.assertEqual(sabotaged["shards"], 8, sabotaged)
+            self.assertFalse(sabotaged["skip_fresh_install"], sabotaged)
+
+            # Broken classifier (non-zero exit) when base_ref is None MUST fail closed to full 8 shards.
+            (repo / "tools/ci-changes.sh").write_text("#!/usr/bin/env bash\nexit 1\n", encoding="utf-8")
+            broken = compute_scope(
+                repo_root=repo,
+                entries=[
+                    ("M", ["pricing-table/templates/components/PricingTable.html.twig"]),
+                    ("M", ["CHANGELOG.md"]),
+                ],
+            )
+            self.assertEqual(broken["mode"], "full", broken)
+            self.assertEqual(broken["shards"], 8, broken)
+            self.assertFalse(broken["skip_fresh_install"], broken)
+
 
 if __name__ == "__main__":
     unittest.main()
