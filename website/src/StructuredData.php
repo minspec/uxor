@@ -91,6 +91,7 @@ final class StructuredData
         string $siteUrl,
         string $ogImage,
         ?string $lastmod,
+        string $audience = GuideDocs::AUDIENCE_CONSUMER,
     ): string {
         $base = rtrim($siteUrl, '/');
         $article = array_filter([
@@ -101,6 +102,10 @@ final class StructuredData
             'inLanguage' => 'en',
             'image' => $ogImage,
             'dateModified' => $lastmod,
+            'audience' => [
+                '@type' => 'Audience',
+                'audienceType' => $audience,
+            ],
             'isPartOf' => ['@id' => $base.'/#website'],
             'mainEntityOfPage' => ['@type' => 'WebPage', '@id' => $canonical],
             'encoding' => [

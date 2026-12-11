@@ -88,7 +88,7 @@ check 'php static-site runtime-export test-host prod-image' tools/kit/KitReader.
 
 # Read by people and agents: Contrast checks the generated lists and what the markdown teaches
 check 'contrast'                  .github/pull_request_template.md
-check 'contrast'                  CONTRIBUTING.md AGENTS.md CLAUDE.md docs/NOTES.md .agents/skills/contributing-pr-review/SKILL.md .claude/skills/contributing-pr-review
+check 'contrast'                  CONTRIBUTING.md AGENTS.md CLAUDE.md docs/NOTES.md docs/CI.md docs/AGENT-ASSURANCE.md .agents/skills/contributing-pr-review/SKILL.md .claude/skills/contributing-pr-review
 check 'contrast'                  CHANGELOG.md
 check 'contrast'                  docs/TESTING.md
 check 'contrast'                  docs/APPLICATION-TESTING.md
@@ -303,10 +303,14 @@ check 'lint-kit php runtime-export fresh-install contrast test-host prod-image' 
 check 'static-site contrast'      website/resources/guides.json
 check 'static-site contrast'      website/resources/recipe-categories.json
 check 'static-site contrast'      docs/new-user-guide.md
-jq '. + {testing: {file: "docs/APPLICATION-TESTING.md"}, guide: {file: "docs/GUIDE.md"}}' "$catalog" > "$catalog.next"
+jq '. + {testing: {file: "docs/APPLICATION-TESTING.md"}, guide: {file: "docs/GUIDE.md"}, contributing: {file: "CONTRIBUTING.md", audience: "contributor"}, ci: {file: "docs/CI.md", audience: "contributor"}, "testing-patterns": {file: "docs/TESTING.md", audience: "contributor"}, "agent-assurance": {file: "docs/AGENT-ASSURANCE.md", audience: "contributor"}}' "$catalog" > "$catalog.next"
 mv "$catalog.next" "$catalog"
 check 'static-site contrast'      docs/APPLICATION-TESTING.md
 check 'static-site contrast'      docs/GUIDE.md
+check 'static-site contrast'      CONTRIBUTING.md
+check 'static-site contrast'      docs/CI.md
+check 'static-site contrast'      docs/TESTING.md
+check 'static-site contrast'      docs/AGENT-ASSURANCE.md
 check 'test-host'                      tests/e2e/browser-diagnostics.mjs
 check 'test-host'                      tests/e2e/browser-diagnostics.d.mts
 

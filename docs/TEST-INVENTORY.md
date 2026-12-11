@@ -15,19 +15,17 @@ cited nowhere._
 - **Scope:** unit, Twig or Live component (PHPUnit with the UX helpers), functional (`WebTestCase`), E2E lab
   (`/lab/*`, the layout fixture under `/lab/layouts` included), Toolkit previews and forms (`/preview/*`, `/forms`),
   static website and screenshot.
-- **Browsers:** the Toolkit projects (`smoke`, `examples`) cover labs, the layout fixture and previews. CI selects
-  the Chromium jobs whose inputs changed (`ci.yml` keeps `release/*` branch pushes Chromium-only). Firefox and WebKit
-  run fresh on `dev`'s daily run, on every push to `main`, on fork pull requests targeting `main`, in manual *engines*
-  / *engines_only* runs, and inside *Release checks* (`release-checks.yml`) on every pull request targeting `main`
-  (`ENGINES_ON` in `ci.yml`; [`TESTING.md`](TESTING.md), *Browsers*). Many behavior tests run in all three engines. The screenshot comparisons (`shot:<recipe>`, `examples/examples`, `examples/pages`, `baselines`,
-  `forms` "rows rendered by the form theme look like the hand-written components"): tagged `@screenshot`, they run in
-  Chromium only, against its baselines. The broad axe scans and engine-specific cases follow the project configuration ([`TESTING.md`](TESTING.md), *Browsers*).
+- **Browsers:** the Toolkit projects (`smoke`, `examples`) cover labs, the layout fixture, and previews; see
+  [`CI.md`](CI.md#browsers-and-shard-balance) for when Chromium, Firefox, and WebKit run in CI.
+  Screenshot comparisons (`shot:<recipe>`, `examples/examples`, `examples/pages`, `baselines`, `forms` "rows rendered
+  by the form theme look like the hand-written components") are tagged `@screenshot` and run in Chromium only against
+  its baselines; broad axe scans and engine-specific cases follow [`TESTING.md`](TESTING.md#browsers).
 - **Cells:** a spec name means covered there; **G*n*** is a known gap listed at the end; `·` means the transition cannot
   affect the recipe (no state it would lose, or the recipe never sits where it happens); `css` means the theme changes
   only CSS variables, so the screenshots of both themes cover the end states and nothing runs in between; **T2**,
   **T3** mean the check belongs to tier 2 (counts) or tier 3 (release checks), not to tier 1.
-- **Code coverage** is not tracked here: the monthly job reports the recipes' PHP lines and surviving mutants, and
-  the controllers' JS lines with the methods no test runs ([`TESTING.md`](TESTING.md), *Monthly job*). A method it
+- **Code coverage** is not tracked here: the monthly workflow reports the recipes' PHP lines and surviving mutants, and
+  the controllers' JS lines with the methods no test runs ([`CI.md`](CI.md#monthly-reports)). A method it
   lists as never run is a candidate gap for this file, checked against the behavior before a row changes.
 
 ## Which recipes are here

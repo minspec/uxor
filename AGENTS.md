@@ -7,6 +7,7 @@ Contributor guide for developing UXor (does not govern consuming applications). 
 - [CONTRIBUTING.md](CONTRIBUTING.md) — setup, checks, commits/PRs, releases, and [project boundaries](CONTRIBUTING.md#project-boundaries).
 - `./tools/check --changed` (diff-scoped checks + local commands) and `./tools/check` (all static checks + Python tool tests).
 - [docs/ONTOLOGY.md](docs/ONTOLOGY.md) — durable boundaries, canonical terms, and retired vocabulary (`tools/ontology.json`, maintainer-ratified only).
+- [docs/CI.md](docs/CI.md) — workflows, lanes, targeted vs. full CI, and failure diagnosis.
 - [docs/TESTING.md](docs/TESTING.md) — test suites and [browser diagnostics](docs/TESTING.md#browser-request-profiles).
 - [.agents/skills/](.agents/skills/) — task checklists (mirror each in `.claude/skills/<name>` as a relative symlink).
 - [test-host/AGENTS.md](test-host/AGENTS.md) — Symfony test host guidance.

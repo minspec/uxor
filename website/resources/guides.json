@@ -22,5 +22,33 @@
         "file": "CHANGELOG.md",
         "title": "Changelog",
         "description": "Release history, breaking changes and upgrade notes for every UXor version."
+    },
+    "contributing": {
+        "section": "Contributing",
+        "audience": "contributor",
+        "file": "CONTRIBUTING.md",
+        "title": "Contributing to UXor",
+        "description": "Contribute to UXor: local Docker setup, architecture seams, ./tools/check verification, recipe conventions, pull requests, and releases."
+    },
+    "ci": {
+        "section": "Contributing",
+        "audience": "contributor",
+        "file": "docs/CI.md",
+        "title": "CI and workflows",
+        "description": "Reference for UXor GitHub Actions workflows, change-based lanes, targeted browser shards, caches, audits, release checks, and local runs."
+    },
+    "testing": {
+        "section": "Contributing",
+        "audience": "contributor",
+        "file": "docs/TESTING.md",
+        "title": "Testing patterns",
+        "description": "Playwright, Turbo, Live Component, PHPUnit, profiler, CSP, accessibility, and fault-injection testing patterns from UXor's test host."
+    },
+    "agent-assurance": {
+        "section": "Contributing",
+        "audience": "contributor",
+        "file": "docs/AGENT-ASSURANCE.md",
+        "title": "Agent assurance",
+        "description": "Repository trust boundaries, executable security policy gates, CODEOWNERS controls, and adversarial evaluation for coding agents."
     }
 }
