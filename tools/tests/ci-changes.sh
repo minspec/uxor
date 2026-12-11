@@ -88,7 +88,7 @@ check 'php static-site runtime-export test-host prod-image' tools/kit/KitReader.
 
 # Read by people and agents: Contrast checks the generated lists and what the markdown teaches
 check 'contrast'                  .github/pull_request_template.md
-check 'contrast'                  CONTRIBUTING.md AGENTS.md docs/NOTES.md .agents/skills/contributing-pr-review/SKILL.md .claude/skills/contributing-pr-review
+check 'contrast'                  CONTRIBUTING.md AGENTS.md CLAUDE.md docs/NOTES.md .agents/skills/contributing-pr-review/SKILL.md .claude/skills/contributing-pr-review
 check 'contrast'                  CHANGELOG.md
 check 'contrast'                  docs/TESTING.md
 check 'contrast'                  docs/APPLICATION-TESTING.md
@@ -210,6 +210,7 @@ check 'contrast'                  tools/kit_identity.py
 check ''                          tools/name_check.py tools/tests/test_name_check.py
 
 check "$all"                      tools/ci-changes.sh
+check ''                          tools/tests/ci-changes.sh
 check 'workflows'                 tools/release-plan.sh
 check 'workflows'                 tools/tests/release-plan.sh
 # tools/test_inventory.py runs unconditionally in Tool tests (Quick checks), so spec paths do not need Contrast.

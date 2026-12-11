@@ -30,6 +30,7 @@ import re
 import shlex
 import subprocess
 import sys
+import tempfile
 from typing import Any
 
 DEFAULT_SHARDS = 8
@@ -1902,6 +1903,81 @@ def _full_scope(
     }
 
 
+def _classify_paths_with_ci_changes(
+    *,
+    root: Path,
+    base_source: _GitRefSource | None,
+    head_source: _FsSource,
+    paths: list[str],
+) -> dict[str, dict[str, bool]] | None:
+    """Classify each path via the trusted `tools/ci-changes.sh` port.
+
+    Uses `base_source` (the trusted comparison base) whenever `base_ref` is given, never candidate PR code.
+    Returns `{path: {"test-host": bool, "fresh-install": bool}}` or `None` on any error (fail closed).
+    """
+    unique_paths = sorted(set(paths))
+    if not unique_paths:
+        return {}
+    if any("\0" in p or "\n" in p or "\r" in p for p in unique_paths):
+        return None
+    classifier_source = base_source if base_source is not None else head_source
+    try:
+        script_text = classifier_source.read_text("tools/ci-changes.sh")
+    except ValueError:
+        return None
+    if not script_text:
+        return None
+
+    clean_env = {k: v for k, v in os.environ.items() if k not in ("BASH_ENV", "ENV")}
+    with tempfile.TemporaryDirectory(prefix="uxor-scope-cls-") as tmp:
+        script_path = Path(tmp) / "ci-changes.sh"
+        script_path.write_text(script_text, encoding="utf-8")
+        os.chmod(script_path, 0o500)
+        runner = (
+            'script="$1"\n'
+            'while IFS= read -r -d "" path; do\n'
+            '  out=$(printf "%s\\n" "$path" | bash --noprofile --norc "$script") || exit 1\n'
+            '  th=$(printf "%s\\n" "$out" | awk -F= \'$1=="test-host"{print $2; exit}\')\n'
+            '  fi_val=$(printf "%s\\n" "$out" | awk -F= \'$1=="fresh-install"{print $2; exit}\')\n'
+            '  printf "%s\\t%s\\t%s\\0" "$path" "$th" "$fi_val"\n'
+            'done\n'
+        )
+        payload = ("\0".join(unique_paths) + "\0").encode("utf-8")
+        try:
+            proc = subprocess.run(
+                ["bash", "--noprofile", "--norc", "-euo", "pipefail", "-c", runner, "_", str(script_path)],
+                cwd=root,
+                env=clean_env,
+                input=payload,
+                capture_output=True,
+                timeout=30,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        if proc.returncode != 0:
+            return None
+
+        result: dict[str, dict[str, bool]] = {}
+        for rec in proc.stdout.split(b"\0"):
+            if not rec:
+                continue
+            try:
+                decoded = rec.decode("utf-8")
+            except UnicodeDecodeError:
+                return None
+            parts = decoded.split("\t")
+            if len(parts) != 3:
+                return None
+            p, th_val, fi_val = parts
+            if th_val not in ("true", "false") or fi_val not in ("true", "false"):
+                return None
+            result[p] = {"test-host": th_val == "true", "fresh-install": fi_val == "true"}
+        if set(result.keys()) != set(unique_paths):
+            return None
+        return result
+
+
 def compute_scope(
     *,
     repo_root: str | os.PathLike[str],
@@ -1952,8 +2028,43 @@ def compute_scope(
         fresh_closure = set()
         fresh_closure_error = str(error)
 
+    known_recipes = set(graph["recipes"])
+    all_entry_paths = [p for _, entry_paths in entries for p in entry_paths]
+    path_lanes = _classify_paths_with_ci_changes(
+        root=root,
+        base_source=base_source,
+        head_source=head_source,
+        paths=all_entry_paths,
+    )
+    if path_lanes is None:
+        browser_entries = entries
+        fresh_entries = entries
+        ignored_non_browser: list[str] = []
+    else:
+        def _is_recipe_file(p: str) -> bool:
+            m = _RECIPE_NON_MANIFEST_CODE_RE.match(p) or _RECIPE_README_RE.match(p)
+            return m is not None and m.group(1) in known_recipes
+
+        browser_entries = [
+            (status, entry_paths)
+            for status, entry_paths in entries
+            if any(path_lanes[p]["test-host"] for p in entry_paths)
+        ]
+        fresh_entries = [
+            (status, entry_paths)
+            for status, entry_paths in entries
+            if any(
+                path_lanes[p]["fresh-install"]
+                or _is_recipe_file(p)
+                or p == "manifest.json"
+                or p.endswith("/manifest.json")
+                for p in entry_paths
+            )
+        ]
+        ignored_non_browser = sorted({p for p in all_entry_paths if not path_lanes[p]["test-host"]})
+
     skip_fresh, fresh_reason = _evaluate_fresh_install_skip(
-        entries=entries,
+        entries=fresh_entries,
         full_suite=full_suite,
         recipes_changed_structure=recipes_changed_structure,
         common_recipes=common_recipes,
@@ -1969,7 +2080,6 @@ def compute_scope(
             fresh_install_reason=fresh_reason,
         )
 
-    known_recipes = set(graph["recipes"])
     changed_recipes: set[str] = set()
     readme_recipes: set[str] = set()
     screenshot_recipes: set[str] = set()
@@ -1984,7 +2094,10 @@ def compute_scope(
             fresh_install_reason=fresh_reason,
         )
 
-    for status, paths in entries:
+    if not browser_entries:
+        return _fallback("no browser-affecting paths changed")
+
+    for status, paths in browser_entries:
         for path in paths:
             if status in ("A", "D", "R", "C", "T", "U") and _is_structural_path(path, known_recipes):
                 return _fallback(f"structural {status} change to {path}")
@@ -2140,6 +2253,8 @@ def compute_scope(
         parts.append(f"screenshots={','.join(sorted(screenshot_recipes))}")
     if direct_specs:
         parts.append(f"specs={len(direct_specs)}")
+    if ignored_non_browser:
+        parts.append(f"ignored_non_browser={len(ignored_non_browser)}")
     shard_word = "shard" if target_shards == 1 else "shards"
     candidate_scope["shards"] = target_shards
     candidate_scope["estimated_seconds"] = est_seconds
