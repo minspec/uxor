@@ -68,7 +68,7 @@ while IFS= read -r path; do
         .github/CODEOWNERS | .github/mention-allowlist | .github/ai-credits) ;;
         .github/*) all ;;
 
-        # The browser tests and their tools. tools/test-inventory.mjs (Contrast) reads which specs and PHPUnit tests
+        # The browser tests and their tools. tools/test_inventory.py (Contrast) reads which specs and PHPUnit tests
         # exist and which recipes ship a controller.
         # Kit PHP's LabPageInventoryTest and the browser accessibility scan read the same list of lab pages.
         tests/e2e/lab-pages.json) on php test-host ;;
@@ -88,14 +88,14 @@ while IFS= read -r path; do
         tools/ci/image_refresh* | tools/ci/__init__.py) ;;
         tools/lib/kit.mjs | tools/lib/kit.py) on contrast static-site runtime-export ;;
         tools/companions.json | tools/ontology.json) on static-site contrast ;;
-        tools/contrast/* | tools/lib/* | tools/llms_txt.py | tools/ontology.py | tools/docs_lint.py | tools/test-inventory.mjs) on contrast ;;
+        tools/contrast/* | tools/lib/* | tools/llms_txt.py | tools/ontology.py | tools/docs_lint.py | tools/test_inventory.py) on contrast ;;
         llms.txt) on static-site contrast ;;
         # The kit's name and repository from manifest.json: llms_txt (Contrast) writes them, name_check reads them; the
         # test-host reads manifest.json itself
         tools/kit_identity.py) on contrast ;;
         # icon_lint runs in Contrast; its cases in Tool tests, on every run
         tools/icon_lint.py) on contrast ;;
-        tools/fence-coverage.mjs) on contrast static-site runtime-export ;;
+        tools/fence_coverage.py) on contrast static-site runtime-export ;;
         # The README checks: Contrast runs them and their cases
         tools/readme_versions.py | tools/readme-pairing.mjs | tools/php-surface.php) on contrast ;;
         tools/build-static.sh) on static-site runtime-export ;;
@@ -117,8 +117,8 @@ while IFS= read -r path; do
         # release.yml's plan: Workflows runs its cases and its dry run
         tools/release-plan.sh | tools/tests/release-plan.sh) on workflows ;;
         # Tool tests runs each of these against the real kit or its own config, on every run, and nothing else does
-        tools/check | tools/check_companions.py | tools/check_github_mentions.py | tools/js-duplication.mjs) ;;
-        tools/recipe-contracts.mjs | tools/recipe-imports.mjs | tools/security_policy.py | tools/security-sinks.json) ;;
+        tools/check | tools/check_companions.py | tools/check_github_mentions.py | tools/js_duplication.py) ;;
+        tools/recipe-contracts.mjs | tools/recipe_imports.py | tools/security_policy.py | tools/security-sinks.json) ;;
         tools/plant-fault.py | tools/test-host-router.php | tools/planted-faults.json) ;;
         # The kit archive allowlist runs in Quick checks on every run and in Lint kit
         tools/check_kit_archive.py) on lint-kit ;;

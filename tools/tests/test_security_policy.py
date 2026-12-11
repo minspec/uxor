@@ -806,7 +806,7 @@ $other = buildHandler('unserialize')($arg);
             "/tools/security_policy.py",
             "/tools/security-sinks.json",
             "/tools/tests/test_check_kit_archive.py",
-            "/tools/tests/check.test.mjs",
+            "/tools/tests/test_check.py",
             "/tools/tests/test_security_policy.py",
         ]
 
@@ -870,7 +870,7 @@ $other = buildHandler('unserialize')($arg);
             "/tools/ci/plan_lanes.py",
             "/tools/php-surface.php",
             "/tools/security_policy.py",
-            "/tools/tests/check.test.mjs",
+            "/tools/tests/test_check.py",
             "/tools/tests/test_security_policy.py",
         )
         lines = source.split("\n")

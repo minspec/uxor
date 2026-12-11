@@ -58,6 +58,6 @@ python3 tools/plant-fault.py <fault-id> --baseline --judge --ref HEAD -- <spec> 
 2. Run `tools/check --changed --run` plus any PHP or Playwright commands `tools/check --changed` prints (`contributing-run-tests`).
 3. Regenerate derived files in the same commit as their source (`python3 -I -B tools/llms_txt.py` for catalog/guide/recipe README changes).
 4. Commit intentional screenshot baseline updates (`--update-snapshots`) in a commit of their own after visually inspecting every changed PNG.
-5. Update `docs/TEST-INVENTORY.md` whenever coverage changes (`node tools/test-inventory.mjs`), and record both red and green outputs and affected guarantees in the pull request description.
+5. Update `docs/TEST-INVENTORY.md` whenever coverage changes (`python3 -I -B tools/test_inventory.py`), and record both red and green outputs and affected guarantees in the pull request description.
 
 Deep reference: [CONTRIBUTING.md, *Test first*](../../../CONTRIBUTING.md#test-first), [CONTRIBUTING.md, *CI and test names*](../../../CONTRIBUTING.md#ci-and-test-names), [docs/TESTING.md, *Testing patterns*](../../../docs/TESTING.md#testing-patterns), [docs/TESTING.md, *Fault catalog*](../../../docs/TESTING.md#fault-catalog).

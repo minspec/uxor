@@ -60,7 +60,7 @@ class BuildStaticTest(unittest.TestCase):
             )
 
         (root / "tools/lib").mkdir(parents=True, exist_ok=True)
-        for name in ("build-static.sh", "fence-coverage.mjs", "lib/kit.mjs"):
+        for name in ("build-static.sh", "__init__.py", "fence_coverage.py", "lib/__init__.py", "lib/kit.py"):
             shutil.copy2(TOOLS_DIR / name, root / "tools" / name)
 
         put("button/README.md", '# Button\n\n```twig {"preview":true}\n<button>OK</button>\n```\n')
