@@ -1341,11 +1341,11 @@ with it, and *Lint kit* checks the kit against both that minimum and the version
 native `<dialog>` transitions, or attribute/URL sanitization) instead of importing the shared recipe (`dialog`,
 `floating`, `navigation`, `turbo`, or `attributes`), so a fix lands in one copy and not the others.
 
-`tools/js-duplication.mjs` reads every recipe's JavaScript, comments and spacing left out, and counts the lines of each
+`tools/js_duplication.py` reads every recipe's JavaScript, comments and spacing left out, and counts the lines of each
 run of 40 tokens or more found in two places, in two recipes or twice in one. The total must stay within its `BUDGET`,
-the level the kit is at; the copies left are listed by `node tools/js-duplication.mjs`. A name a shared module exports
+the level the kit is at; the copies left are listed by `python3 -I -B tools/js_duplication.py`. A name a shared module exports
 (`isPromotedFrameCache`) declared in another file fails too: a helper that short is under 40 tokens. The cases, and the
-kit with a copy of `markCurrentLinks()` pasted into a controller (red), are in `tools/tests/js-duplication.test.mjs`, which
+kit with a copy of `markCurrentLinks()` pasted into a controller (red), are in `tools/tests/test_js_duplication.py`, which
 *Tool tests* runs on every push. No behavior change comes with a move onto a shared module: the recipes' specs, the lab
 specs and the counts pass unchanged.
 
@@ -1355,8 +1355,8 @@ On the template and manifest side, [`tools/recipe-contracts.mjs`](../tools/recip
 `uxor_safe_attributes` or `uxor_safe_url`), valid prop/CVA/boolean bindings, `same_origin` POST `<form>` actions, and
 template invariants.
 
-Here: [`js-duplication.mjs`](../tools/js-duplication.mjs), [`js-duplication.test.mjs`](../tools/tests/js-duplication.test.mjs),
-[`recipe-imports.mjs`](../tools/recipe-imports.mjs) (checking that each recipe installs the shared JS module it
+Here: [`js_duplication.py`](../tools/js_duplication.py), [`test_js_duplication.py`](../tools/tests/test_js_duplication.py),
+[`recipe_imports.py`](../tools/recipe_imports.py) (checking that each recipe installs the shared JS module it
 imports, including `dialog`), and [`recipe-contracts.mjs`](../tools/recipe-contracts.mjs) /
 [`recipe-contracts.test.mjs`](../tools/tests/recipe-contracts.test.mjs) (checking direct template, `attributes`, and
 manifest contracts).

@@ -3,7 +3,7 @@
 _Suite-wide coverage map. Per recipe with
 behavior, its states, the transitions it must survive, and the test that establishes each, or a gap. A pull request
 that adds, moves or removes coverage updates the rows it touches, and its own coverage map (the pull request template)
-says so. `node tools/test-inventory.mjs` fails when a spec of `tests/e2e/` or a PHPUnit class of `test-host/tests/` is
+says so. `python3 -I -B tools/test_inventory.py` fails when a spec of `tests/e2e/` or a PHPUnit class of `test-host/tests/` is
 cited nowhere._
 
 ## How to read it
@@ -38,7 +38,7 @@ the recipes' templates and PHP for `data-controller`, `symfony--ux-*`, `AsLiveCo
 
 1. **It ships a Stimulus controller (`uxor_*_controller.js`):** accordion, alert, autocomplete (`uxor_autocomplete_sync`), avatar, calendar (with `uxor_calendar_display`), chart, command-palette, confirm-dialog, copy-button, data-table, data-table-live, date-picker, drawer,
    dropdown, dropzone (`uxor_dropzone_assist`), editor, layouts (`uxor_form_reset`), markdown-editor, mobile-nav, modal (`uxor_modal`), nav-menu,
-   navbar, password-input, popover, section-nav, segmented-control, side-nav, sidebar, stepper, tabs, theme-toggle, toast, tooltip, turbo (`uxor_change_cue`, `uxor_ephemeral`). `tools/test-inventory.mjs`
+   navbar, password-input, popover, section-nav, segmented-control, side-nav, sidebar, stepper, tabs, theme-toggle, toast, tooltip, turbo (`uxor_change_cue`, `uxor_ephemeral`). `tools/test_inventory.py`
    (CI's *Tool tests*, in *Quick checks*) fails when one has no row in the matrix.
 2. **It wires a Symfony UX controller:** autocomplete (and form-theme's `AutocompleteType` rows), chart (UX Chart.js),
    dropzone (UX Dropzone).
@@ -336,8 +336,8 @@ drawer closed, open as a modal, open on load, static backdrop, drawer non-modal;
 | all three | Frame reloaded three times from a link inside the open overlay: the new one closed, nothing left modal, one controller per element, no listener left | E2E lab | lab.overlays "inside a Turbo Frame reloaded three times…" (3) |
 | all three | Stream replace and update, twice each, while open: the new one closed and working, nothing left modal, one controller, no listener left | E2E lab | lab.overlays "replaced or updated by a Turbo Stream while open…" (3) |
 | all three | Counts (tier 2): opening and closing make no request and connect no controller; an open dropdown adds the outside click and the scroll and resize listeners and closing removes them, a dialog adds none | E2E lab | counts "<recipe>: opening and closing make no request and leave no listener" (3) |
-| dropdown (and popover, tooltip), modal, drawer, templates | Shared code installed with the recipes that use it: `floating` (dropdown, popover, tooltip), `dialog` (`dialog/assets/lib/uxor-dialog.js` for modal and drawer, depending on `turbo`), `turbo`, and `navigation` for JS imports checked by `tools/recipe-imports.mjs`, plus `attributes` (`SafeAttributesExtension.php`) checked for direct template/filter dependencies by `tools/recipe-contracts.mjs` — neither of which the kit lint checks or the test host, holding every recipe, can show | unit | `tools/tests/recipe-imports.test.mjs` (`tools/recipe-imports.mjs`; red with `floating` removed from `tooltip/manifest.json`'s `dependencies.recipe`), `tools/tests/recipe-contracts.test.mjs` (`tools/recipe-contracts.mjs`) |
-| all recipes' JavaScript | One place for shared logic: no run of 40 tokens or more copied beyond the budget (36 duplicated lines, from 100 before the `turbo` and `navigation` modules; shared JS modules now cover `dialog`, `floating`, `navigation`, and `turbo`), and no recipe declaring a name a shared module exports (`isPromotedFrameCache`); the recipes moved onto `dialog`, `turbo` and `navigation` behave as before (their specs unchanged) | unit | `tools/tests/js-duplication.test.mjs` (`tools/js-duplication.mjs`; red with the old `sidebar` and `side-nav` current-item copies restored, and with `isPromotedFrameCache` declared again in `uxor_popover_controller.js`) |
+| dropdown (and popover, tooltip), modal, drawer, templates | Shared code installed with the recipes that use it: `floating` (dropdown, popover, tooltip), `dialog` (`dialog/assets/lib/uxor-dialog.js` for modal and drawer, depending on `turbo`), `turbo`, and `navigation` for JS imports checked by `tools/recipe_imports.py`, plus `attributes` (`SafeAttributesExtension.php`) checked for direct template/filter dependencies by `tools/recipe-contracts.mjs` — neither of which the kit lint checks or the test host, holding every recipe, can show | unit | `tools/tests/test_recipe_imports.py` (`tools/recipe_imports.py`; red with `floating` removed from `tooltip/manifest.json`'s `dependencies.recipe`), `tools/tests/recipe-contracts.test.mjs` (`tools/recipe-contracts.mjs`) |
+| all recipes' JavaScript | One place for shared logic: no run of 40 tokens or more copied beyond the budget (36 duplicated lines, from 100 before the `turbo` and `navigation` modules; shared JS modules now cover `dialog`, `floating`, `navigation`, and `turbo`), and no recipe declaring a name a shared module exports (`isPromotedFrameCache`); the recipes moved onto `dialog`, `turbo` and `navigation` behave as before (their specs unchanged) | unit | `tools/tests/test_js_duplication.py` (`tools/js_duplication.py`; red with the old `sidebar` and `side-nav` current-item copies restored, and with `isPromotedFrameCache` declared again in `uxor_popover_controller.js`) |
 | dropdown, tooltip | Counts (tier 2): a Live action re-sorting rows makes one request and disconnects and connects each moved row's dropdown and tooltip once, leaving no listener | E2E lab | counts "a Live action re-sorting rows makes one request…" |
 | all three | Open beside a frame visit promoted to history, started from a link inside it or from the page's code: stays open (a dialog still modal), its trigger expanded, the focus where it was; Back and Forward show it closed from the first frame, and it works | E2E lab | lab.overlays "open while a link inside it / the page's code steps a frame promoted to history…" (6) |
 | all three | Open while the theme switches | | T3 (wide matrices) |
@@ -597,7 +597,7 @@ there, with the tests that enforce them. `FOR-AGENTS.md` is read in projects usi
 not beside the rules. The rules are for a project's own code: a test here holds the kit's docs, test host and recipes to
 the rule, or checks what the rule relies on, and its note says which part. `advice` marks a rule no test can hold, with
 the reason; `gap` one that is testable and untested, with what a test would assert (and its row in the gaps below).
-`node tools/test-inventory.mjs` fails when a rule has no row, a row names a rule that is gone, a row names no test and
+`python3 -I -B tools/test_inventory.py` fails when a rule has no row, a row names a rule that is gone, a row names no test and
 is neither, or a test it names does not exist. [`PROJECT-AGENTS-SNIPPET.md`](PROJECT-AGENTS-SNIPPET.md) words most
 of the same rules for a project's `AGENTS.md`; these rows cover its wording too.
 
@@ -658,7 +658,7 @@ manual adversarial cases are in [`AGENT-ASSURANCE.md`](AGENT-ASSURANCE.md).
 | Every shipped recipe Twig template parses through real Twig `Environment::parse()` ASTs and UX Toolkit `PropsDeclarationParser`, proving polarity-aware enclosing `IfNode` guards on POST `<form>` actions, exact `|raw` filter parity with `tools/security-sinks.json` (zero `autoescape false`), and clean `{% props %}` declarations, calibrated with positive and negative AST fixtures | contract, unit | `TwigAstContractTest` (`test-host/tests/Contract/TwigAstContractTest.php`) |
 | The exported `git archive HEAD` kit payload satisfies a fail-closed allowlist of shipped root files plus each recipe's `manifest.json`, `README.md`, and declared `copy-files` sources (excluding `<recipe>/tests/`), rejecting unexpected files, directories, symlinks, hardlinks, non-regular entries, and path traversal | static policy, unit | `tools/check_kit_archive.py`, `tools/tests/test_check_kit_archive.py` |
 | Companion-package boundaries, disclosure links, bundled-reference provenance, and live Packagist/Mate readiness stay verified statically without installing or executing companion code | static policy, unit | `tools/check_companions.py`, `tools/tests/test_verification_docs.py` |
-| The test-inventory checker resolves Turbo/dialog matrix columns from the header row (failing closed when required columns are missing) and rejects Turbo/dialog recipes marking `Back`, `Permanent`, and `Frame, advance` all as `·` | static policy, unit | `tools/test-inventory.mjs`, `tools/tests/test-inventory.test.mjs` |
+| The test-inventory checker resolves Turbo/dialog matrix columns from the header row (failing closed when required columns are missing) and rejects Turbo/dialog recipes marking `Back`, `Permanent`, and `Frame, advance` all as `·` | static policy, unit | `tools/test_inventory.py`, `tools/tests/test_test_inventory.py` |
 | Static website asset publishing minifies and hashes CSS/JS/hero assets, keeps `og-image.jpg` stable, and rejects relative or absolute symlinks without publishing files | unit | `website/tests/WebsiteAssetsTest.php` (`WebsiteAssetsTest`) |
 
 ## Release workflow contracts

@@ -101,7 +101,7 @@ check 'prod-image'                NOTICE
 check 'contrast'                  tools/docs_lint.py tools/llms_txt.py tools/lib/markdown.py
 # The standalone publisher exports llms.txt and Contrast checks its source.
 check 'static-site contrast' llms.txt
-check 'contrast'                  tools/test-inventory.mjs
+check 'contrast'                  tools/test_inventory.py
 check 'contrast'                  tools/icon_lint.py
 check ''                          tools/tests/test_icon_lint.py
 # What the lints read wherever it lies: a recipe's templates (icon-lint) and any markdown outside test-host/ (docs-lint,
@@ -115,7 +115,7 @@ check 'php runtime-export test-host prod-image' test-host/templates/components/I
 check 'php runtime-export test-host'      test-host/README.md
 # the lock Lint kit's locked lane reads the Toolkit version from
 check 'lint-kit php runtime-export test-host prod-image' test-host/composer.lock
-check 'static-site runtime-export contrast'      tools/fence-coverage.mjs
+check 'static-site runtime-export contrast'      tools/fence_coverage.py
 check 'static-site runtime-export'               tools/build-static.sh
 # INSTALL.md supplies the standalone install page and Contrast.
 check 'static-site contrast'      INSTALL.md
@@ -207,7 +207,7 @@ check ''                          tools/name_check.py tools/tests/test_name_chec
 check "$all"                      tools/ci-changes.sh
 check 'workflows'                 tools/release-plan.sh
 check 'workflows'                 tools/tests/release-plan.sh
-# tools/test-inventory.mjs (Contrast) reads which specs and PHPUnit tests exist and the recipes' controllers.
+# tools/test_inventory.py (Contrast) reads which specs and PHPUnit tests exist and the recipes' controllers.
 # Kit PHP and the browser tests read the shared list of accessibility scan paths.
 check 'php test-host'                  tests/e2e/lab-pages.json
 check 'contrast test-host'    tests/e2e/lab.side-nav.spec.ts
@@ -242,9 +242,9 @@ check ''                          tools/tests/test_shard_plan.py
 check ''                          tools/tests/test_playwright_summary.py tools/tests/workflow_step.py tools/tests/__init__.py tools/__init__.py tools/tests/fixtures/playwright-results/timed.json
 check 'php runtime-export test-host prod-image' tools/sync-test-host
 # tools Tool tests runs against the real kit or its own config, on every run
-check ''                          tools/check tools/tests/check.test.mjs
+check ''                          tools/check tools/tests/test_check.py
 check ''                          tools/security_policy.py tools/security-sinks.json tools/check_github_mentions.py tools/check_companions.py
-check ''                          tools/js-duplication.mjs tools/recipe-contracts.mjs tools/recipe-imports.mjs
+check ''                          tools/js_duplication.py tools/recipe-contracts.mjs tools/recipe_imports.py
 check ''                          tools/plant-fault.py tools/test-host-router.php tools/planted-faults.json
 check 'lint-kit'                  tools/check_kit_archive.py
 check 'test-host'                      tools/test-host-php

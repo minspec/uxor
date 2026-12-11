@@ -38,7 +38,7 @@ authorized task. This skill gives the order; each step's facts are in the sectio
    - `python3 -I -B tools/ontology.py --check`
    - `python3 -I -B tools/llms_txt.py --check`
    - `python3 -I -B tools/security_policy.py`
-   - `node tools/test-inventory.mjs`
+   - `python3 -I -B tools/test_inventory.py`
    - `python3 -I -B tools/name_check.py`
    - `node tools/recipe-contracts.mjs`
    - `python3 -I -B tools/check_kit_archive.py`

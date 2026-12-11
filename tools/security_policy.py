@@ -59,7 +59,7 @@ REQUIRED_OWNERS: tuple[str, ...] = (
     "/tools/security_policy.py",
     "/tools/security-sinks.json",
     "/tools/tests/test_check_kit_archive.py",
-    "/tools/tests/check.test.mjs",
+    "/tools/tests/test_check.py",
     "/tools/tests/test_security_policy.py",
 )
 
@@ -67,27 +67,18 @@ REQUIRED_OWNERS: tuple[str, ...] = (
 # Node/npm is restricted to Playwright E2E; no new .mjs file outside tests/e2e/ may be added,
 # and retired entries must be removed from this list monotonically until it reaches zero.
 ALLOWED_LEGACY_MJS: tuple[str, ...] = (
-    "tools/fence-coverage.mjs",
-    "tools/js-duplication.mjs",
     "tools/lib/kit.mjs",
     "tools/playwright-image.mjs",
     "tools/prepare-tests.mjs",
     "tools/readme-pairing.mjs",
     "tools/recipe-contracts.mjs",
-    "tools/recipe-imports.mjs",
-    "tools/test-inventory.mjs",
     "tools/tests/browser-request-failures.test.mjs",
-    "tools/tests/check.test.mjs",
-    "tools/tests/ci-changes-audit.test.mjs",
-    "tools/tests/js-duplication.test.mjs",
     "tools/tests/leak-detector.test.mjs",
     "tools/tests/playwright-image.test.mjs",
     "tools/tests/prepare-tests.test.mjs",
     "tools/tests/readme-pairing.test.mjs",
     "tools/tests/recipe-contracts.test.mjs",
-    "tools/tests/recipe-imports.test.mjs",
     "tools/tests/test-host-playwright-server.test.mjs",
-    "tools/tests/test-inventory.test.mjs",
 )
 
 # Regex rules for Twig and JS/TS sinks; PHP files are token-scanned via tools/lib/php-sinks.php (PhpToken::tokenize).

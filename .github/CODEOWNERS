@@ -26,5 +26,5 @@
 /tools/security_policy.py @xormania
 /tools/security-sinks.json @xormania
 /tools/tests/test_check_kit_archive.py @xormania
-/tools/tests/check.test.mjs @xormania
+/tools/tests/test_check.py @xormania
 /tools/tests/test_security_policy.py @xormania

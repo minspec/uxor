@@ -9,6 +9,7 @@ import posixpath
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 import urllib.parse
@@ -53,7 +54,23 @@ class VerificationDocsTest(unittest.TestCase):
             check=True,
             capture_output=True,
         )
-        for rel in ("tools/test-inventory.mjs", "tools/lib/kit.mjs", "docs/TEST-INVENTORY.md", "FOR-AGENTS.md"):
+        tracked_tools = subprocess.run(
+            ["git", "ls-files", "-z", "--", "tools/"],
+            cwd=REPO_ROOT,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.split("\0")
+        overlay = {
+            "tools/__init__.py",
+            "tools/lib/__init__.py",
+            "tools/lib/kit.py",
+            "tools/test_inventory.py",
+            "docs/TEST-INVENTORY.md",
+            "FOR-AGENTS.md",
+            *(rel for rel in tracked_tools if rel and (REPO_ROOT / rel).is_file()),
+        }
+        for rel in sorted(overlay):
             dest = checkout / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(REPO_ROOT / rel, dest)
@@ -64,7 +81,7 @@ class VerificationDocsTest(unittest.TestCase):
 
         def _verify() -> subprocess.CompletedProcess[str]:
             return subprocess.run(
-                ["node", "tools/test-inventory.mjs"],
+                [sys.executable, "-I", "-B", "tools/test_inventory.py"],
                 cwd=checkout,
                 capture_output=True,
                 text=True,
@@ -89,7 +106,7 @@ class VerificationDocsTest(unittest.TestCase):
 
         def _verify() -> subprocess.CompletedProcess[str]:
             return subprocess.run(
-                ["node", "tools/test-inventory.mjs"],
+                [sys.executable, "-I", "-B", "tools/test_inventory.py"],
                 cwd=checkout,
                 capture_output=True,
                 text=True,

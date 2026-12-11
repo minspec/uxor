@@ -71,7 +71,7 @@ code-owner review stays gated at `main`. Besides `.github/`, `AGENTS.md`, `SECUR
 AST contract analyzer and tests (`test-host/tests/Contract/TwigAstContractAnalyzer.php`,
 `test-host/tests/Contract/TwigAstContractTest.php`), the CI change-selection and
 lane-planning scripts (`tools/ci-changes.sh`, `tools/ci/plan_lanes.py`), the local verification runner and PHP
-surface extractor (`tools/check`, `tools/php-surface.php`, `tools/tests/check.test.mjs`), the companion package policy and metadata
+surface extractor (`tools/check`, `tools/php-surface.php`, `tools/tests/test_check.py`), the companion package policy and metadata
 (`tools/check_companions.py`, `tools/companions.json`), the project ontology (`tools/ontology.json`,
 `tools/ontology.py`, `tools/lib/ontology.py`), the kit release archive verifier (`tools/check_kit_archive.py`,
 `tools/tests/test_check_kit_archive.py`), and the contributing agent setup: the contributing skills in `.agents/`

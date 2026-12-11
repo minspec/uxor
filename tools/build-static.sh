@@ -112,7 +112,7 @@ fi
 # the sources against the saved pages: a recipe or a README example without its page fails
 coverage=(--site "$stage" --base-path="$base_path")
 if [ "$scope" != all ]; then coverage+=("--$scope"); fi
-node "$root/tools/fence-coverage.mjs" "${coverage[@]}"
+python3 -I -B "$root/tools/fence_coverage.py" "${coverage[@]}"
 
 if [ "$scope" != runtime-only ]; then
     # the discovery files: the sitemap lists every recipe page under the base path

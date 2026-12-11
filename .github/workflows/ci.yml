@@ -357,7 +357,7 @@ jobs:
             - name: Test inventory references
               id: tools-inventory
               if: ${{ !cancelled() }}
-              run: node tools/test-inventory.mjs
+              run: python3 -I -B tools/test_inventory.py
 
 
             - name: Every URL of the kit's repository is manifest.json's homepage
@@ -403,7 +403,7 @@ jobs:
                   fi
                   python3 -I -B -c '
                   import os, sys, unittest
-                  sys.path.insert(0, os.path.realpath(os.getcwd()))
+                  sys.path.append(os.path.realpath(os.getcwd()))
                   loader = unittest.TestLoader()
                   suite = unittest.TestSuite()
                   for rel in sys.argv[1:]:
@@ -458,7 +458,7 @@ jobs:
             - name: Every README example is one the test host reads
               id: contrast-fences
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
-              run: node tools/fence-coverage.mjs
+              run: python3 -I -B tools/fence_coverage.py
 
 
             - name: Each recipe README renders its manifest's dependencies and writes no version table
