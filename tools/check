@@ -615,7 +615,7 @@ run_selected_checks() {
     local total_start_ms total_end_ms total_ms
     total_start_ms=$(now_ms)
 
-    run_check security-policy    tools     false python3 -I -B tools/security_policy.py
+    run_check security-policy    tools     false python3 -I -S -B tools/security_policy.py
     run_check ontology           tools     false python3 -I -B tools/ontology.py --check
     run_check llms-txt           contrast  false python3 -I -B tools/llms_txt.py --check
     run_check test-inventory     tools     false python3 -I -B tools/test_inventory.py
