@@ -6,7 +6,6 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 case "${1:-}" in
     website)
         suite="$root"
-        image=$(node "$root/tests/e2e/playwright-image.mjs")
         ;;
     *)
         echo 'Usage: with-playwright-browser.sh website (--pull | command [arguments...])' >&2
@@ -14,14 +13,21 @@ case "${1:-}" in
         ;;
 esac
 shift
+cache_args=()
+if [ -n "${UXOR_CACHE_IMAGE:-}" ]; then
+    cache_args=(--cache-image "$UXOR_CACHE_IMAGE")
+elif [ -n "${GITHUB_REPOSITORY:-}" ]; then
+    cache_args=(--repo "$GITHUB_REPOSITORY")
+fi
 if [ "${1:-}" = --pull ]; then
     if [ "$#" -ne 1 ]; then
         echo 'Usage: with-playwright-browser.sh website (--pull | command [arguments...])' >&2
         exit 2
     fi
-    exec docker pull "$image"
+    exec python3 -I -S -B "$root/tools/ci/image_cache.py" pull-playwright --root "$suite" "${cache_args[@]}"
 fi
 [ "$#" -gt 0 ]
+image=$(python3 -I -S -B "$root/tools/ci/image_cache.py" resolve-playwright --root "$suite" "${cache_args[@]}")
 
 port=3000
 if [ -n "$(ss -Hltn "sport = :$port")" ]; then

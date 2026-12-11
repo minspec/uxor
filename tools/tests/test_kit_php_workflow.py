@@ -19,12 +19,12 @@ JOB = next(
     (
         text
         for text in re.split(r"\n(?= {4}[a-z0-9-]+:\n)", WORKFLOW)
-        if re.search(r"^ {4}php:\n {8}name: Kit PHP$", text, re.MULTILINE)
+        if re.search(r"^ {4}php:\n {8}name: Kit PHP and Runtime export$", text, re.MULTILINE)
     ),
     None,
 )
 if JOB is None:
-    raise AssertionError("ci.yml has a Kit PHP job")
+    raise AssertionError("ci.yml has a Kit PHP and Runtime export job")
 STEPS = re.split(r"\n(?= {12}- )", JOB)[1:]
 
 BROKEN = "<?php\nfunction (\n"
@@ -97,13 +97,13 @@ class KitPhpWorkflowTest(unittest.TestCase):
         self.assertRegex(twig["if"], r"!cancelled\(\)", "it runs after a failed step before it")
         self.assertRegex(
             twig["if"],
-            r"steps\.test-host-install\.outcome == 'success'",
+            r"steps\.php-test-host-install\.outcome == 'success'",
             "only once the test host is installed: it boots the test host's Twig",
         )
 
     def test_phpunit_and_phpstan_each_run_once_test_host_is_installed_independently(self) -> None:
         install = _named("Install the test host")
-        self.assertRegex(install["text"], re.compile(r"^ {14}id: test-host-install$", re.MULTILINE))
+        self.assertRegex(install["text"], re.compile(r"^ {14}id: php-test-host-install$", re.MULTILINE))
         self.assertRegex(
             install["if"],
             r"!cancelled\(\)",
@@ -112,23 +112,24 @@ class KitPhpWorkflowTest(unittest.TestCase):
         for name in ("PHPUnit", "Install PHPStan", "PHPStan"):
             step = _named(name)
             self.assertRegex(step["if"], r"!cancelled\(\)", f"{name} runs after a failed step before it")
-            self.assertRegex(step["if"], r"steps\.test-host-install\.outcome == 'success'", f"{name} needs the installed test host")
+            self.assertRegex(step["if"], r"steps\.php-test-host-install\.outcome == 'success'", f"{name} needs the installed test host")
             self.assertNotRegex(step["if"], re.compile(r"phpunit", re.IGNORECASE), f"{name} is not conditional on PHPUnit")
-        self.assertRegex(_named("PHPStan")["if"], r"steps\.phpstan-install\.outcome == 'success'", "PHPStan runs once installed")
+        self.assertRegex(_named("PHPStan")["if"], r"steps\.php-phpstan-install\.outcome == 'success'", "PHPStan runs once installed")
 
     def test_checks_after_php_setup_run_only_on_that_php(self) -> None:
         setup = next((i for i, step in enumerate(STEPS) if "uses: shivammathur/setup-php@" in step), -1)
         self.assertGreaterEqual(setup, 0, "Kit PHP sets PHP up")
-        self.assertRegex(STEPS[setup], re.compile(r"^ {14}id: php-setup$", re.MULTILINE))
+        self.assertRegex(STEPS[setup], re.compile(r"^ {14}id: setup-php$", re.MULTILINE))
         download = next((i for i, step in enumerate(STEPS) if "name: importmap-packages" in step), -1)
         self.assertGreaterEqual(download, 0, "Kit PHP downloads importmap packages")
         for what, step_text in (
             ("the importmap packages' download", STEPS[download]),
             ("Install the test host", _named("Install the test host")["text"]),
+            ("Build and check the runtime export", _named("Build and check the runtime export")["text"]),
         ):
             match = re.search(r"^ {14}if: (.+)$", step_text, re.MULTILINE)
             condition = match.group(1) if match else ""
-            self.assertRegex(condition, r"steps\.php-setup\.outcome == 'success'", f"{what} runs only after the PHP setup passed")
+            self.assertRegex(condition, r"steps\.setup-php\.outcome == 'success'", f"{what} runs only after the PHP setup passed")
 
     def test_phpstan_reads_paths_in_its_own_step_not_from_shared_file(self) -> None:
         phpstan = _named("PHPStan")
@@ -224,14 +225,14 @@ class KitPhpWorkflowTest(unittest.TestCase):
         self.assertRegex(composer["text"], re.compile(r"^ {14}working-directory: test-host$", re.MULTILINE))
         self.assertIn("composer validate --no-check-publish --strict", composer["text"])
         self.assertRegex(composer["if"], r"!cancelled\(\)")
-        self.assertRegex(composer["if"], r"steps\.php-setup\.outcome == 'success'")
+        self.assertRegex(composer["if"], r"steps\.setup-php\.outcome == 'success'")
         self.assertLess(composer["index"], _named("PHPUnit")["index"], "before PHPUnit")
 
         sync_parity = _named("sync-test-host copies what ux:install copies")
         self.assertRegex(sync_parity["text"], re.compile(r"^ {14}working-directory: test-host$", re.MULTILINE))
         self.assertIn("bash ../tools/tests/sync-test-host.sh", sync_parity["text"])
         self.assertRegex(sync_parity["if"], r"!cancelled\(\)")
-        self.assertRegex(sync_parity["if"], r"steps\.test-host-install\.outcome == 'success'")
+        self.assertRegex(sync_parity["if"], r"steps\.php-test-host-install\.outcome == 'success'")
         self.assertLess(sync_parity["index"], _named("PHPUnit")["index"], "before PHPUnit")
 
     def test_mate_guidance_check_compares_committed_extensions_list_with_discovery(self) -> None:
@@ -249,6 +250,140 @@ class KitPhpWorkflowTest(unittest.TestCase):
             {path: True for path in required},
             "the committed files the step compares after discovery",
         )
+
+    def test_summary_reports_independent_php_and_runtime_export_outcomes(self) -> None:
+        summary_script = _script(_named("Summary"))
+        ok = {"outcome": "success"}
+        fail = {"outcome": "failure"}
+        skip = {"outcome": "skipped"}
+        all_php_ok = {
+            "php-syntax": ok,
+            "php-composer-validate": ok,
+            "php-test-host-install": ok,
+            "php-mate": ok,
+            "php-sync-parity": ok,
+            "php-twig-syntax": ok,
+            "php-phpunit": ok,
+            "php-phpstan-install": ok,
+            "php-phpstan": ok,
+        }
+        cases = (
+            (
+                "both pass",
+                "run",
+                "run",
+                {"setup-php": ok, "setup-importmap": ok, **all_php_ok, "runtime-export-build": ok},
+                {"php": "success", "runtime-export": "success"},
+                0,
+            ),
+            (
+                "php fails while runtime-export passes",
+                "run",
+                "run",
+                {"setup-php": ok, "setup-importmap": ok, **all_php_ok, "php-phpunit": fail, "runtime-export-build": ok},
+                {"php": "failure", "runtime-export": "success"},
+                1,
+            ),
+            (
+                "php passes while runtime-export fails",
+                "run",
+                "run",
+                {"setup-php": ok, "setup-importmap": ok, **all_php_ok, "runtime-export-build": fail},
+                {"php": "success", "runtime-export": "failure"},
+                1,
+            ),
+            (
+                "php only",
+                "run",
+                "skip",
+                {"setup-php": ok, "setup-importmap": ok, **all_php_ok, "runtime-export-build": skip},
+                {"php": "success", "runtime-export": "skipped"},
+                0,
+            ),
+            (
+                "runtime-export only",
+                "skip",
+                "run",
+                {
+                    "setup-php": ok,
+                    "setup-importmap": ok,
+                    **{key: skip for key in all_php_ok},
+                    "runtime-export-build": ok,
+                },
+                {"php": "skipped", "runtime-export": "success"},
+                0,
+            ),
+            (
+                "setup failure leaves selected lanes incomplete",
+                "run",
+                "run",
+                {
+                    "setup-php": ok,
+                    "setup-importmap": fail,
+                    **{key: skip for key in all_php_ok},
+                    "runtime-export-build": skip,
+                },
+                {"php": "incomplete", "runtime-export": "incomplete"},
+                1,
+            ),
+        )
+        for label, run_php, run_rt, steps_map, expected_outputs, expected_code in cases:
+            with self.subTest(case=label):
+                scratch = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="kit-php-summary-")))
+                gh_out = scratch / "gh-out"
+                gh_sum = scratch / "gh-summary.md"
+                gh_out.write_text("", encoding="utf-8")
+                gh_sum.write_text("", encoding="utf-8")
+                res = _run(
+                    summary_script,
+                    scratch,
+                    {
+                        "STEPS": json.dumps(steps_map),
+                        "RUN_PHP": run_php,
+                        "RUN_RUNTIME_EXPORT": run_rt,
+                        "GITHUB_OUTPUT": str(gh_out),
+                        "GITHUB_STEP_SUMMARY": str(gh_sum),
+                    },
+                )
+                self.assertEqual(res.returncode, expected_code, f"{label}: {res.stdout}{res.stderr}")
+                actual = dict(
+                    line.split("=", 1) for line in gh_out.read_text(encoding="utf-8").splitlines() if "=" in line
+                )
+                self.assertEqual(actual, expected_outputs, label)
+
+    def test_runtime_export_rejects_tracked_mutations_from_prior_php_steps(self) -> None:
+        step = _named("Build and check the runtime export")
+        script = _script(step)
+        self.assertIn("git diff --quiet HEAD --", script)
+
+        directory, _ = self._repository(
+            {
+                "button/templates/components/Button.html.twig": "<button>ok</button>\n",
+                "tools/build-static.sh": "#!/usr/bin/env bash\necho RAN_BUILD_STATIC\n",
+            }
+        )
+        subprocess.run(["chmod", "+x", "tools/build-static.sh"], cwd=directory, check=True)
+        subprocess.run(["git", "add", "tools/build-static.sh"], cwd=directory, check=True)
+        env_git = {
+            **os.environ,
+            "GIT_AUTHOR_NAME": "xor",
+            "GIT_AUTHOR_EMAIL": "127287135+xormania@users.noreply.github.com",
+            "GIT_COMMITTER_NAME": "xor",
+            "GIT_COMMITTER_EMAIL": "127287135+xormania@users.noreply.github.com",
+        }
+        subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=directory, env=env_git, check=True)
+
+        # Clean tree passes the guard and runs build-static.sh.
+        clean = _run(script, directory, {"GITHUB_REPOSITORY": "xormania/uxor"})
+        self.assertEqual(clean.returncode, 0, clean.stdout + clean.stderr)
+        self.assertIn("RAN_BUILD_STATIC", clean.stdout)
+
+        # Tracked mutation left by a prior PHP step fails closed before build-static.sh runs.
+        (directory / "button/templates/components/Button.html.twig").write_text("<button>mutated</button>\n", encoding="utf-8")
+        dirty = _run(script, directory, {"GITHUB_REPOSITORY": "xormania/uxor"})
+        self.assertNotEqual(dirty.returncode, 0)
+        self.assertNotIn("RAN_BUILD_STATIC", dirty.stdout)
+        self.assertIn("tracked files were modified before Runtime export", dirty.stdout + dirty.stderr)
 
 
 if __name__ == "__main__":

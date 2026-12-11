@@ -16,7 +16,7 @@ JOB = next(
     (
         text
         for text in re.split(r"\n(?= {4}[a-z0-9-]+:\n)", WORKFLOW)
-        if re.search(r"^ {4}php:\n {8}name: Kit PHP$", text, re.MULTILINE)
+        if re.search(r"^ {4}php:\n {8}name: Kit PHP and Runtime export$", text, re.MULTILINE)
     ),
     None,
 )

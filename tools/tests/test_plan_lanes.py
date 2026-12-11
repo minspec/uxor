@@ -98,9 +98,8 @@ class PlanLanesTest(unittest.TestCase):
             "quick": {"result": "success", "outputs": {"tools": "success", "contrast": "success", "workflows": "skipped"}},
             "importmap": {"result": "success"},
             "lint-kit": {"result": "skipped"},
-            "php": {"result": "success"},
+            "php": {"result": "success", "outputs": {"php": "success", "runtime-export": "skipped"}},
             "static-site": {"result": "skipped"},
-            "runtime-export": {"result": "skipped"},
             "fresh-install": {"result": "skipped"},
             "docker-install": {"result": "skipped"},
             "prod-image": {"result": "skipped"},
@@ -116,6 +115,58 @@ class PlanLanesTest(unittest.TestCase):
         )
         self.assertFalse(skipped_selected["ok"])
         self.assertRegex("\n".join(skipped_selected["failures"]), r"Kit PHP expected success, got skipped")
+
+        missing_php_outputs = evaluate_verdict(
+            plan=plan,
+            needs={**passing_needs, "php": {"result": "success"}},
+            event="push",
+        )
+        self.assertFalse(missing_php_outputs["ok"])
+        self.assertRegex("\n".join(missing_php_outputs["failures"]), r"Kit PHP expected success, got missing")
+
+        both_plan = plan_lanes(
+            ref="refs/heads/feat/example",
+            event="push",
+            selection={**NONE_SELECTED, "php": True, "runtime-export": True},
+        )
+        both_ok = evaluate_verdict(
+            plan=both_plan,
+            needs={
+                **passing_needs,
+                "quick": {"result": "success", "outputs": {"tools": "success", "contrast": "skipped", "workflows": "skipped"}},
+                "php": {"result": "success", "outputs": {"php": "success", "runtime-export": "success"}},
+            },
+            event="push",
+        )
+        self.assertTrue(both_ok["ok"], "\n".join(both_ok["failures"]))
+
+        rt_failed = evaluate_verdict(
+            plan=both_plan,
+            needs={
+                **passing_needs,
+                "quick": {"result": "success", "outputs": {"tools": "success", "contrast": "skipped", "workflows": "skipped"}},
+                "php": {"result": "failure", "outputs": {"php": "success", "runtime-export": "failure"}},
+            },
+            event="push",
+        )
+        self.assertFalse(rt_failed["ok"])
+        self.assertRegex("\n".join(rt_failed["failures"]), r"Runtime export expected success, got failure")
+
+        rt_only_plan = plan_lanes(
+            ref="refs/heads/feat/example",
+            event="push",
+            selection={**NONE_SELECTED, "runtime-export": True},
+        )
+        rt_only_ok = evaluate_verdict(
+            plan=rt_only_plan,
+            needs={
+                **passing_needs,
+                "quick": {"result": "success", "outputs": {"tools": "success", "contrast": "skipped", "workflows": "skipped"}},
+                "php": {"result": "success", "outputs": {"php": "skipped", "runtime-export": "success"}},
+            },
+            event="push",
+        )
+        self.assertTrue(rt_only_ok["ok"], "\n".join(rt_only_ok["failures"]))
 
         failed_quick = evaluate_verdict(
             plan=plan,
@@ -141,7 +192,6 @@ class PlanLanesTest(unittest.TestCase):
             "lint-kit": {"result": "skipped"},
             "php": {"result": "skipped"},
             "static-site": {"result": "skipped"},
-            "runtime-export": {"result": "skipped"},
             "fresh-install": {"result": "success"},
             "docker-install": {"result": "success"},
             "prod-image": {"result": "skipped"},

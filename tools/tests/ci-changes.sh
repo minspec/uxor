@@ -223,7 +223,7 @@ check 'test-host'                      tabs/tests/tabs.spec.ts
 check 'test-host'                      playwright.config.ts tests/e2e/prepare-tests.mjs tests/e2e/prepare-tests.test.mjs tests/e2e/browser-request-failures.test.mjs tests/e2e/test-host-playwright-server.test.mjs
 check 'static-site test-host'          tests/e2e/playwright-image.mjs tools/playwright-image.json
 check 'static-site'               tools/ci/with-playwright-browser.sh
-check 'static-site test-host'          tools/ci/background.py
+check 'static-site test-host'          tools/ci/background.py tools/ci/image_cache.py
 check 'test-host'                 tests/e2e/playwright-image.test.mjs
 check 'test-host'                      alert/tests/screenshots/default-light.png
 check 'php'                            test-host/tests/Editor/EditorTypeTest.php
