@@ -241,11 +241,6 @@ jobs:
               working-directory: release-checks-target/test-host
               run: docker compose up --wait --no-build
 
-            - name: Sync recipes into the test host
-              id: sync
-              working-directory: release-checks-target/test-host
-              run: docker compose exec -T php php ../tools/sync-test-host
-
             # The browser runs in the Playwright image pinned by UXor (tools/playwright-image.json), as in CI
             - name: Install Playwright
               id: install
@@ -338,7 +333,6 @@ jobs:
                       Start pulling the Playwright image=${{ steps.pull.outcome }}
                       Build the test host image=${{ steps.image.outcome }}
                       Start the test host=${{ steps.start.outcome }}
-                      Sync recipes into the test host=${{ steps.sync.outcome }}
                       Install Playwright=${{ steps.install.outcome }}
                       Prepare the tests=${{ steps.prepare.outcome }}
                       Start the browser server=${{ steps.browser-server.outcome }}
@@ -512,11 +506,6 @@ jobs:
               working-directory: release-checks-target/test-host
               run: docker compose up --wait --no-build
 
-            - name: Sync recipes into the test host
-              id: sync
-              working-directory: release-checks-target/test-host
-              run: docker compose exec -T php php ../tools/sync-test-host
-
             - name: Install Playwright
               id: install
               env:
@@ -605,7 +594,6 @@ jobs:
                       Start pulling the Playwright image=${{ steps.pull.outcome }}
                       Build the test host image=${{ steps.image.outcome }}
                       Start the test host=${{ steps.start.outcome }}
-                      Sync recipes into the test host=${{ steps.sync.outcome }}
                       Install Playwright=${{ steps.install.outcome }}
                       Prepare the tests=${{ steps.prepare.outcome }}
                       Plan the shard's tests=${{ steps.plan.outcome }}

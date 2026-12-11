@@ -54,7 +54,7 @@ which bind-mounts the checkout and copies only `test-host/frankenphp/` files.
 
 | File | Change | Reason |
 |------|--------|--------|
-| `test-host/compose.override.yaml` | mounts the whole repository at `/app` and runs the test host from `/app/test-host` (`working_dir`, the `var/` volume, `SERVER_ROOT`) | the test host reads the kit from its parent directory (`app.kit_dir`), its stylesheet imports `kit.css` and scans the kit by relative path, and `tools/sync-test-host` runs in the container |
+| `test-host/compose.override.yaml` | mounts the whole repository at `/app` and runs the test host from `/app/test-host` (`working_dir`, the `var/` volume, `SERVER_ROOT`) | the test host loads recipes directly from its parent directory (`app.kit_dir`, `config/packages/uxor_recipes.php`), and its stylesheet imports `kit.css` and scans the kit by relative path |
 | `test-host/frankenphp/Caddyfile` | `root {$SERVER_ROOT:/app/public}` (was `root /app/public`) | the test host's public directory is `/app/test-host/public` in development; the image keeps `/app/public` |
 | `test-host/compose.yaml` | ports published on `127.0.0.1` only (`host_ip`) | the test host runs in development, with an open Mercure hub and the template's default JWT key: it must not answer on the machine's other network interfaces |
 | `test-host/Dockerfile` | `dunglas/frankenphp:1-php8.5` pinned by digest (`FROM <image>:<tag>@sha256:…`) | the test host builds from the same base image until a Dependabot pull request (`.github/dependabot.yml`, `docker`) moves the digest, instead of whatever the moving tag points to that day; a `template-sync` that changes this line must keep the digest |

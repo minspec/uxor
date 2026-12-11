@@ -817,6 +817,35 @@ jobs:
             self.assertIn("widget/src/shebang-script:3: unreviewed php-process-execution", output)
             self.assertEqual(len(problems), 5)
 
+    def test_scans_nested_tests_directories_under_shipped_recipe_code_while_skipping_recipe_tests_dir(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="uxor-nested-tests-policy-") as tmp:
+            root = Path(tmp)
+            fixture_files = {
+                "widget/manifest.json": json.dumps({"copy-files": {"templates/": "templates/", "assets/": "assets/"}}),
+                "widget/tests/foo.spec.ts": "eval('ignored in recipe tests');\n",
+                "widget/tests/helper.js": "eval('ignored in recipe tests');\n",
+                "widget/templates/tests/Payload.html.twig": "<div>{{ payload|raw }}</div>\n",
+                "widget/assets/tests/payload.js": "target.innerHTML = userInput;\n",
+            }
+            for rel_path, content in fixture_files.items():
+                abs_path = root / rel_path
+                abs_path.parent.mkdir(parents=True, exist_ok=True)
+                abs_path.write_text(content, encoding="utf-8")
+
+            files = security_files(root)
+            self.assertEqual(
+                sorted(item["path"] for item in files),
+                [
+                    "widget/assets/tests/payload.js",
+                    "widget/templates/tests/Payload.html.twig",
+                ],
+            )
+            problems = sink_problems(files, [])
+            output = "\n".join(problems)
+            self.assertIn("widget/templates/tests/Payload.html.twig:1: unreviewed twig-raw", output)
+            self.assertIn("widget/assets/tests/payload.js:1: unreviewed dom-html-write", output)
+            self.assertEqual(len(problems), 2)
+
     def test_finds_symfony_process_as_php_process_execution(self) -> None:
         files = [
             {
@@ -1012,7 +1041,7 @@ $other = buildHandler('unserialize')($arg);
             "tests/e2e/coverage.ts",
             "tests/e2e/new-e2e-helper.mjs",
             "tools/security_policy.py",
-            "tools/tests/fixtures/sync-test-host/widget/assets/controllers/widget_controller.js",
+            "widget/assets/controllers/widget_controller.js",
             "playwright.config.ts",
             "kit.js",
         ]

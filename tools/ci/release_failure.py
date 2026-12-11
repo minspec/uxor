@@ -22,7 +22,6 @@ NAMES: dict[str, str] = {
     "pull": "Start pulling the Playwright image",
     "image": "Build the test host image",
     "start": "Start the test host (composer install on first start)",
-    "sync": "Sync recipes into the test host",
     "install": "Install Playwright",
     "prepare": "Prepare the tests",
     "browser-server": "Start the browser server",

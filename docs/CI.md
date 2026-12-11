@@ -78,12 +78,12 @@ path defaults fail-closed to kit inputs, deletions count at their path, and rena
 |---|---|---|
 | *(always on)* | *Quick checks* (*Tool tests* step) | Every full CI run (security policy, ontology, test inventory, name check, kit archive, recipe contracts/imports, JS duplication, companion policy, Python tool tests) |
 | `lint-kit` | *Lint kit* (`locked`, `minimum`) | Kit files (`manifest.json`, recipes, `kit.css`, `kit.js`, `icon.svg`, `.gitattributes`), `test-host/composer.lock` |
-| `php` | *Kit PHP and Runtime export* | Recipes (code, manifests, READMEs), `kit.css`, `kit.js`, `test-host/**` (including `test-host/tests/*`, `phpunit.dist.xml`, Mate files), `tests/e2e/lab-pages.json`, `tools/phpstan.neon`, `tools/ci/phpstan/*`, `tools/tests/sync-test-host.sh`, `tools/security-sinks.json`, `tools/kit/*`, `tools/sync-test-host` |
+| `php` | *Kit PHP and Runtime export* | Recipes (code, manifests, READMEs), `kit.css`, `kit.js`, `test-host/**` (including `test-host/tests/*`, `phpunit.dist.xml`, Mate files), `tests/e2e/lab-pages.json`, `tools/phpstan.neon`, `tools/ci/phpstan/*`, `tools/security-sinks.json`, `tools/kit/*` |
 | `static-site` | *Static site* | `website/**`, every `file` listed in [`website/resources/guides.json`](../website/resources/guides.json), `llms.txt`, `tools/companions.json`, `tools/ontology.json`, `tools/lib/kit.py`, `tools/fence_coverage.py`, `tools/build-static.sh`, `tools/ci/{background.py,image_cache.py,with-playwright-browser.sh}`, `tools/kit/*`, `package*.json`, Playwright image pin, recipes (code/manifests/READMEs), `pages.yml`, `release.yml` |
-| `runtime-export` | *Kit PHP and Runtime export* | `test-host/` runtime files, recipes (code/manifests/READMEs), `kit.css`, `kit.js`, `tools/build-static.sh`, `tools/fence_coverage.py`, `tools/lib/kit.py`, `tools/kit/*`, `tools/sync-test-host`, `pages.yml`, `release.yml` |
+| `runtime-export` | *Kit PHP and Runtime export* | `test-host/` runtime files, recipes (code/manifests/READMEs), `kit.css`, `kit.js`, `tools/build-static.sh`, `tools/fence_coverage.py`, `tools/lib/kit.py`, `tools/kit/*`, `pages.yml`, `release.yml` |
 | `fresh-install` | *Fresh install*, *Fresh install (Symfony Docker)* | Shipped kit files (`.gitattributes`, `manifest.json`, `kit.css`, `kit.js`, recipes outside `README.md`/`tests/`), `test-host/compose.yaml`, `test-host/frankenphp/Caddyfile`, `tools/tests/{fresh-install,docker-install,check-fresh-app,install-scenario}.sh`, `tools/tests/live-action.php`, `tools/tests/fixtures/fresh-app/*`, `release.yml` (subject to feature-branch closure scoping below) |
 | `contrast` | *Quick checks* (*Contrast* step) | Any Markdown file outside `test-host/` (including all `docs/*`, `CONTRIBUTING.md`, `README.md`, `INSTALL.md`, `CHANGELOG.md`, recipe READMEs), any `<recipe>/templates/**`, `kit.css`, `manifest.json`, `llms.txt`, `website/resources/{guides,recipe-categories}.json`, `tools/contrast/*`, `tools/docs_lint.py`, `tools/icon_lint.py`, `tools/llms_txt.py`, `tools/fence_coverage.py`, `tools/readme_*.py`, `tools/php-surface.php`, `tools/lib/*` |
-| `test-host` | *Browser checks* (Chromium) | Recipes (code, manifests, READMEs, `*/tests/*`), `kit.css`, `kit.js`, `manifest.json`, `test-host/` runtime & Docker files (not `test-host/tests/*`), `tests/**` (except `release.*.spec.ts` and `tests/perf/baseline.json`), `playwright.config.ts`, `package*.json`, `tools/playwright-image.json`, `tools/ci/*` (shard/summary/background), `tools/test-host-php`, `tools/kit/*`, `tools/sync-test-host` |
+| `test-host` | *Browser checks* (Chromium) | Recipes (code, manifests, READMEs, `*/tests/*`), `kit.css`, `kit.js`, `manifest.json`, `test-host/` runtime & Docker files (not `test-host/tests/*`), `tests/**` (except `release.*.spec.ts` and `tests/perf/baseline.json`), `playwright.config.ts`, `package*.json`, `tools/playwright-image.json`, `tools/ci/*` (shard/summary/background), `tools/test-host-php`, `tools/kit/*` |
 | `workflows` | *Quick checks* (*Workflows* step) | Any `.github/workflows/*.yml`, `tools/release-plan.sh`, `tools/tests/release-plan.sh` |
 | `engines` | *Browser checks* (Firefox + WebKit) | `main` pushes, fork PRs targeting `main`, `dev` daily runs, manual `engines` / `engines_only` dispatches, or every `test-host` push when `ENGINES_ON=every-push` |
 
@@ -178,11 +178,10 @@ For heavier lanes that need PHP, Docker, or Playwright, `./tools/check --changed
 diff. Core lane commands from the repository root:
 
 ```sh
-# Kit PHP: dash-safe PHP syntax lint, Composer validate, sync parity, Twig syntax, PHPUnit, PHPStan
-{ git ls-files -z '*.php' ':(exclude)website/**'; git ls-files -z test-host/bin/console test-host/bin/phpunit tools/sync-test-host; } | xargs -0 -n1 php -l -f
+# Kit PHP: dash-safe PHP syntax lint, Composer validate, Twig syntax, PHPUnit, PHPStan
+{ git ls-files -z '*.php' ':(exclude)website/**'; git ls-files -z test-host/bin/console test-host/bin/phpunit; } | xargs -0 -n1 php -l -f
 (cd test-host && composer validate --no-check-publish --strict)
-php tools/sync-test-host && (cd test-host && php bin/console tailwind:build)
-bash tools/tests/sync-test-host.sh
+(cd test-host && php bin/console tailwind:build)
 (cd test-host && dirs=(templates); for m in ../*/manifest.json; do d="${m%/manifest.json}/templates"; [ -d "$d" ] && dirs+=("$d"); done; php bin/console lint:twig "${dirs[@]}")
 (cd test-host && CREATE_SNAPSHOTS=false bin/phpunit)
 dirs=(); for m in */manifest.json; do [ -d "${m%/manifest.json}/src" ] && dirs+=("${m%/manifest.json}/src"); done
@@ -229,9 +228,9 @@ while publishing independent per-lane `php` and `runtime-export` outputs to `CI 
 deterministic checks run ahead of PHPUnit (`!cancelled()` after `test-host` installs so all failures report together):
 
 1. **Syntax & Composer:** `php -l -f` on tracked PHP outside `website/` plus extensionless scripts
-   (`test-host/bin/console`, `test-host/bin/phpunit`, `tools/sync-test-host`), then `composer validate --no-check-publish --strict`.
-2. **Install, parity & Twig:** `tools/sync-test-host`, `composer install`, `tailwind:build`, `vendor/bin/mate discover`
-   diff check, `tools/tests/sync-test-host.sh` parity check, and `bin/console lint:twig` across `test-host/templates`
+   (`test-host/bin/console`, `test-host/bin/phpunit`), then `composer validate --no-check-publish --strict`.
+2. **Install, Mate & Twig:** `composer install`, `tailwind:build`, `vendor/bin/mate discover`
+   diff check, and `bin/console lint:twig` across `test-host/templates`
    and every `<recipe>/templates`.
 3. **PHPUnit & PHPStan:** `CREATE_SNAPSHOTS=false bin/phpunit`, and PHPStan level 8 (`tools/phpstan.neon`, installed
    from `tools/ci/phpstan/composer.lock`) across recipe `src/`, `test-host/src/DataTable`, and `test-host/tests`.
@@ -448,7 +447,7 @@ lists per-step outcomes, and each browser shard finishes with
 | *Quick checks* (*Tool tests* / *Contrast*) | Job summary step table & failed check log | `./tools/check` (or `./tools/check --fast`) |
 | *Quick checks* (*Workflows*) | `actionlint` or `release-plan.sh` output | `actionlint && bash tools/tests/release-plan.sh` |
 | *Lint kit* (`locked` / `minimum`) | Kit lint output on exported archive | Commit first, then export `git archive HEAD` and run `ux-toolkit-kit-lint` |
-| *Kit PHP and Runtime export* | Separate Syntax, Twig, Mate, Sync, PHPUnit, PHPStan, and Runtime export steps | `./tools/check --changed` `[php]` / `[runtime-export]` blocks |
+| *Kit PHP and Runtime export* | Separate Syntax, Twig, Mate, PHPUnit, PHPStan, and Runtime export steps | `./tools/check --changed` `[php]` / `[runtime-export]` blocks |
 | *Static site* | Website PHPUnit, `fence_coverage.py --site`, or `website.spec.ts` | `(cd website && vendor/bin/phpunit)` and `tools/build-static.sh _site --website-only --base-path=/uxor` |
 | *Browser checks* | *Playwright summary*, `failed-attempts.json`, `trace.zip` | `TEST_HOST_URL=https://localhost npx playwright test <spec> --project=smoke --workers=2` |
 | *Fresh install* (skeleton & Symfony Docker) | Resolved versions in log (`ok: Symfony ...`) | `tools/tests/fresh-install.sh` or `KIT_REF=<pushed-sha> tools/tests/docker-install.sh --smoke` |

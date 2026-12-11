@@ -6,10 +6,10 @@ use App\Kit\PreviewForms;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Output\OutputInterface;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Twig\Environment;
 use Twig\Markup;
 use Twig\TemplateWrapper;
+use UXor\Kit\KitReader;
 
 /**
  * Renders the components whose props shape the markup with hostile and ordinary values, as JSON, for
@@ -272,8 +272,7 @@ final class HostilePropsCommand
     public function __construct(
         private readonly Environment $twig,
         private readonly PreviewForms $forms,
-        #[Autowire('%kernel.project_dir%/templates/components')]
-        private readonly string $components,
+        private readonly KitReader $kit,
     ) {
     }
 
@@ -504,14 +503,8 @@ final class HostilePropsCommand
     {
         $covered = array_flip(array_column(self::ACTION_PROPS, 0));
         $missing = [];
-        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($this->components, \FilesystemIterator::SKIP_DOTS)) as $file) {
-            $path = $file->getPathname();
-            if (!str_ends_with($path, '.html.twig')) {
-                continue;
-            }
-            $source = (string) file_get_contents($path);
+        foreach ($this->componentTemplates() as $component => $source) {
             if (1 === preg_match('/<form\b[^>]*\bmethod\s*=\s*["\']post["\']/i', $source)) {
-                $component = str_replace(\DIRECTORY_SEPARATOR, ':', substr($path, \strlen($this->components) + 1, -\strlen('.html.twig')));
                 if (!isset($covered[$component])) {
                     $missing[] = $component;
                 }
@@ -572,10 +565,9 @@ final class HostilePropsCommand
     private function handlers(): array
     {
         $templates = [];
-        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($this->components, \FilesystemIterator::SKIP_DOTS)) as $file) {
-            $path = $file->getPathname();
-            if (str_ends_with($path, '.html.twig') && str_contains((string) file_get_contents($path), 'attributes')) {
-                $templates[] = str_replace(\DIRECTORY_SEPARATOR, ':', substr($path, \strlen($this->components) + 1, -\strlen('.html.twig')));
+        foreach ($this->componentTemplates() as $component => $source) {
+            if (str_contains($source, 'attributes')) {
+                $templates[] = $component;
             }
         }
         sort($templates);
@@ -716,6 +708,29 @@ final class HostilePropsCommand
             self::stringable('/from-an-object'),
             new Markup('/a?b=1&c=2', 'UTF-8'),
         ];
+    }
+
+    /**
+     * Component templates from the kit's recipes, keyed by component name (e.g. `Button`, `Accordion:Item`).
+     *
+     * @return array<string, string>
+     */
+    private function componentTemplates(): array
+    {
+        $templates = [];
+        foreach ($this->kit->getRecipes() as $recipe) {
+            foreach ($recipe->getFiles() as $file) {
+                $dest = str_replace('\\', '/', $file->destinationRelativePathName);
+                if (!str_starts_with($dest, 'templates/components/') || !str_ends_with($dest, '.html.twig')) {
+                    continue;
+                }
+                $component = str_replace('/', ':', substr($dest, \strlen('templates/components/'), -\strlen('.html.twig')));
+                $templates[$component] = (string) file_get_contents($recipe->absolutePath.'/'.$file->sourceRelativePathName);
+            }
+        }
+        ksort($templates);
+
+        return $templates;
     }
 
     /**

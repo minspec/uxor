@@ -2613,14 +2613,14 @@ def skill_files(root: str | os.PathLike[str]) -> list[dict[str, str]]:
     return files
 
 
-def _walk_no_symlinks(directory: str, excluded_directories: frozenset[str] = frozenset()) -> list[str]:
+def _walk_no_symlinks(directory: str, excluded_top_directories: frozenset[str] = frozenset()) -> list[str]:
     files: list[str] = []
     with os.scandir(directory) as it:
         entries = sorted(it, key=lambda item: item.name)
     for entry in entries:
         if entry.is_dir(follow_symlinks=False):
-            if entry.name not in excluded_directories:
-                files.extend(_walk_no_symlinks(entry.path, excluded_directories))
+            if entry.name not in excluded_top_directories:
+                files.extend(_walk_no_symlinks(entry.path))
         elif entry.is_file(follow_symlinks=False):
             files.append(entry.path)
     return files
@@ -2640,6 +2640,7 @@ def security_files(root: str | os.PathLike[str]) -> list[dict[str, Any]]:
         manifest = os.path.join(entry.path, "manifest.json")
         if os.path.islink(manifest) or not os.path.isfile(manifest):
             continue
+        # Only exclude the recipe's own depth-1 tests/ directory; nested tests/ under shipped code must be scanned.
         paths.extend(_walk_no_symlinks(entry.path, frozenset({"tests"})))
 
     for rel in ("kit.js", "test-host/templates/preview.html.twig"):

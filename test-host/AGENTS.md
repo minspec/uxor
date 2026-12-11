@@ -6,9 +6,10 @@ website lives in `website/`. Follow the
 [root contributor guidance](../AGENTS.md) and [project boundaries](../CONTRIBUTING.md#project-boundaries).
 
 - The application root is `test-host/`, with its own Composer dependencies, cache and PHP runtime.
-- Author recipes in the repository's top-level recipe directories. `tools/sync-test-host` copies them into this app;
-  [.gitignore](.gitignore) lists the copied paths. Edit the sources, then sync and rebuild using
-  [Setup](../CONTRIBUTING.md#setup).
+- Author recipes in the repository's top-level recipe directories. `config/packages/uxor_recipes.php` and
+  `composer.json` load recipe templates, assets, Stimulus controllers, and PHP directly from `../<recipe>/` without
+  copying files into `test-host/`. Edit the recipe sources directly and rebuild CSS when utilities change
+  ([Setup](../CONTRIBUTING.md#setup)).
 - Run diagnostics in the runtime serving this application. From `test-host/`, use
   `docker compose exec php vendor/bin/mate tools:list` for the Compose stack, or `vendor/bin/mate tools:list` for
   native PHP. The generated instructions below assume this application's working directory and runtime.

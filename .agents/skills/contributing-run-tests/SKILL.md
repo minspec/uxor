@@ -31,8 +31,8 @@ Check listening ports first (`ss -ltn` on Linux, `lsof -nP -iTCP -sTCP:LISTEN` o
 | `WEBSITE_PORT` | `8037` | Static website test server (`website/playwright.config.ts`) |
 | `COMPOSE_PROJECT_NAME`, `HTTP_PORT`, `HTTPS_PORT`, `HTTP3_PORT` | Compose defaults | Docker test host (`test-host/compose.yaml`; export all four together and match `TEST_HOST_URL`) |
 
-- **Docker host** (keep `XDEBUG_MODE=off`): `(cd test-host && docker compose up --wait && docker compose exec php php ../tools/sync-test-host && docker compose exec php bin/console tailwind:build)`
-- **Native PHP 8.4+**: `php tools/sync-test-host && (cd test-host && composer install && php bin/console tailwind:build)`
+- **Docker host** (keep `XDEBUG_MODE=off`): `(cd test-host && docker compose up --wait && docker compose exec php bin/console tailwind:build)`
+- **Native PHP 8.4+**: `(cd test-host && composer install && php bin/console tailwind:build)`
 - Delete stale `test-host/public/assets/` before testing live sources (or re-run `asset-map:compile` if testing compiled assets).
 
 ## 3. Lane suites (run what `./tools/check --changed` selects)
@@ -40,8 +40,7 @@ Check listening ports first (`ss -ltn` on Linux, `lsof -nP -iTCP -sTCP:LISTEN` o
 - **Kit PHP (`php` lane)**:
   ```bash
   (cd test-host && composer validate --no-check-publish --strict)
-  tools/tests/sync-test-host.sh
-  { git ls-files -z '*.php' ':(exclude)website/**'; git ls-files -z test-host/bin/console test-host/bin/phpunit tools/sync-test-host; } | xargs -0 -n1 php -l -f
+  { git ls-files -z '*.php' ':(exclude)website/**'; git ls-files -z test-host/bin/console test-host/bin/phpunit; } | xargs -0 -n1 php -l -f
   (cd test-host && dirs=(templates); for m in ../*/manifest.json; do d="${m%/manifest.json}/templates"; [ -d "$d" ] && dirs+=("$d"); done; php bin/console lint:twig "${dirs[@]}")
   (cd test-host && CREATE_SNAPSHOTS=false bin/phpunit)
   dirs=(); for m in */manifest.json; do [ -d "${m%/manifest.json}/src" ] && dirs+=("${m%/manifest.json}/src"); done

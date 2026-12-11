@@ -80,7 +80,6 @@ set -eu
 echo "$*" >> "$FIXTURE/php-calls"
 case "$1" in
     */website/bin/build) exec bash "$@" ;;
-    */tools/sync-test-host) test -d "$FIXTURE/test-host" ;;
     bin/console) exec bash "$@" ;;
     *) exit 1 ;;
 esac
@@ -168,7 +167,7 @@ if [ -n "${EXPORT_ALSO:-}" ]; then cp -R "$EXPORT_ALSO" "$dir/"; fi
         put("retired-guide", "")
         put("out/notes.txt", "unrelated output")
         success(build("out", ["--website-only"]))
-        self.assertNotRegex(read("php-calls") + read("composer-calls"), r"sync-test-host|bin/console|tailwind")
+        self.assertNotRegex(read("php-calls") + read("composer-calls"), r"bin/console|tailwind")
         self.assertRegex(read("php-calls"), r"--release=1\.2\.3 .*--latest-release=1\.2\.3")
         self.assertTrue((root / "out/retired/index.html").exists())
         self.assertFalse((root / "out/preview").exists())

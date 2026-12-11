@@ -7,15 +7,16 @@
 @import "../../../editor/assets/styles/uxor-editor.css";
 @import "./xor.css";
 
-/* Installed Toolkit recipes, shared host fragments, recipe previews, interaction labs, form and OAuth fixtures. */
-@source "../../templates/{base.html.twig,preview.html.twig,components/**/*,form/**/*,forms/**/*,lab/**/*,layouts/**/*,oauth/**/*,shared/**/*}";
-@source "../../src/{DataTable,Form,Kit,OAuth,UXor}/**/*.php";
+/* Shared host fragments, recipe previews, interaction labs, form and OAuth fixtures. */
+@source "../../templates/{base.html.twig,preview.html.twig,forms/**/*,lab/**/*,oauth/**/*,shared/**/*}";
+@source "../../src/{DataTable,Form,Kit,OAuth}/**/*.php";
 @source "../../src/Controller/{Forms,Home,Lab,LabLayouts,OAuthFixture,Preview}Controller.php";
-@source "../{controllers,lib}/**/*.js";
+@source "../controllers/**/*.js";
 /* The Toolkit form theme inherits these Symfony widgets. */
 @source "../../vendor/symfony/twig-bridge/Resources/views/Form/{tailwind_2_layout,form_div_layout}.html.twig";
 
-/* PreviewController renders the annotated Twig examples in recipe READMEs. */
+/* Kit recipes directly from the repository root (templates, PHP, JS, manifests, and README examples). */
+@source "../../../*/{templates,src/UXor,assets/controllers,assets/lib}/**/*.{twig,php,js}";
 @source "../../../*/README.md";
 @source not "../../README.md";
 @source "../../../*/manifest.json";
