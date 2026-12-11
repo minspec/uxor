@@ -13,7 +13,7 @@ on:
     push:
         branches: ['**']
     pull_request:
-        types: [opened, edited, synchronize, reopened, ready_for_review]
+        types: [opened, synchronize, reopened, ready_for_review, edited]
     schedule:
         - cron: '29 5 * * *'
     workflow_dispatch:
@@ -35,9 +35,9 @@ permissions:
     contents: read
 
 concurrency:
-    # the schedule's start, the daily run and an engines-only run in groups of their own: none cancels, or is cancelled by,
-    # a push; an engines-only run never cancels another (a second one waits)
-    group: ${{ github.event_name == 'schedule' && 'ci-schedule' || inputs.engines_only && format('ci-engines-{0}', github.ref) || inputs.daily && github.ref == 'refs/heads/dev' && 'ci-daily' || format('ci-{0}', github.ref) }}
+    # the schedule's start, the daily run, an engines-only run and title/body-only PR edits in groups of their own:
+    # none cancels, or is cancelled by, a push or active PR verification; an engines-only run never cancels another
+    group: ${{ github.event_name == 'schedule' && 'ci-schedule' || github.event_name == 'pull_request' && github.event.action == 'edited' && github.event.changes.base == null && format('ci-metadata-edit-{0}', github.ref) || inputs.engines_only && format('ci-engines-{0}', github.ref) || inputs.daily && github.ref == 'refs/heads/dev' && 'ci-daily' || format('ci-{0}', github.ref) }}
     cancel-in-progress: ${{ !(github.event_name == 'workflow_dispatch' && inputs.engines_only) }}
 
 env:
@@ -73,7 +73,7 @@ jobs:
     # workflow run every lane unconditionally fresh (no artifact-marker reuse).
     changes:
         name: Changes
-        if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
+        if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || (github.event.action == 'edited' && github.event.changes.base != null) || (github.event.action != 'edited' && github.event.pull_request.head.repo.full_name != github.repository))
         runs-on: ubuntu-24.04
         timeout-minutes: 5
         permissions:
@@ -96,6 +96,7 @@ jobs:
             browsers: ${{ steps.plan.outputs.browsers }}
             browser-matrix: ${{ steps.plan.outputs.browser-matrix }}
             browser-config: ${{ steps.plan.outputs.browser-config }}
+            browser-scope: ${{ steps.plan.outputs.browser-scope }}
             plan: ${{ steps.plan.outputs.plan }}
             base: ${{ steps.jobs.outputs.base }}
         steps:
@@ -211,18 +212,79 @@ jobs:
                   done
                   cat "$RUNNER_TEMP/jobs"
 
+            - name: Scope browser tests
+              id: scope
+              env:
+                  EVENT: ${{ github.event_name }}
+                  REF: ${{ github.ref }}
+                  PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+                  ENGINES: ${{ inputs.engines && 'true' || 'false' }}
+                  COMPARISON_BASE: ${{ steps.jobs.outputs.comparison-base }}
+              run: |
+                  if [ -x /usr/bin/python3 ]; then
+                      py_bin=/usr/bin/python3
+                  else
+                      py_bin=$(command -v python3)
+                  fi
+                  full_reason=''
+                  if [ "$EVENT" = workflow_dispatch ] || [ "$EVENT" = schedule ]; then
+                      full_reason="full suite required ($EVENT)"
+                  elif [ "$REF" = refs/heads/main ] || [ "$REF" = refs/heads/dev ] || [[ "$REF" == refs/heads/release/* ]]; then
+                      full_reason="full suite required ($REF)"
+                  elif [ "$EVENT" = pull_request ] && [ "$PR_BASE_REF" = main ]; then
+                      full_reason="full suite required (pull request targeting main)"
+                  elif [ "$ENGINES" = true ] || [ "$ENGINES_ON" = every-push ]; then
+                      full_reason="full suite required (cross-browser engines selected)"
+                  elif [ -z "$COMPARISON_BASE" ]; then
+                      full_reason="no verified comparison base"
+                  fi
+                  if [ -n "$full_reason" ]; then
+                      jq -nc --argjson shards "$CHROMIUM_SHARDS" --arg reason "$full_reason" \
+                          '{mode:"full",shards:$shards,reason:$reason,skip_fresh_install:false,fresh_install_reason:$reason}' \
+                          > "$RUNNER_TEMP/browser-scope.json"
+                      echo "Browser scope: full ($full_reason)"
+                  elif git show "$COMPARISON_BASE:tools/ci/select_browser_tests.py" > "$RUNNER_TEMP/select_browser_tests.py" 2>/dev/null; then
+                      git diff --name-status --no-renames "$COMPARISON_BASE" HEAD > "$RUNNER_TEMP/name-status"
+                      "$py_bin" -I -S -B "$RUNNER_TEMP/select_browser_tests.py" scope \
+                          --repo-root . \
+                          --base "$COMPARISON_BASE" \
+                          --name-status "$RUNNER_TEMP/name-status" \
+                          --timings tests/shard-timings.json \
+                          --default-shards "$CHROMIUM_SHARDS" \
+                          --out "$RUNNER_TEMP/browser-scope.json"
+                  else
+                      jq -nc --argjson shards "$CHROMIUM_SHARDS" \
+                          --arg reason "comparison base predates targeted browser selection" \
+                          '{mode:"full",shards:$shards,reason:$reason,skip_fresh_install:false,fresh_install_reason:$reason}' \
+                          > "$RUNNER_TEMP/browser-scope.json"
+                      echo "Browser scope: full (comparison base predates tools/ci/select_browser_tests.py)"
+                  fi
+
             - name: Plan the lanes
               id: plan
               env:
                   REF: ${{ github.ref }}
                   BASE_REF: ${{ github.event.pull_request.base.ref }}
                   ENGINES: ${{ inputs.engines && 'true' || 'false' }}
+                  COMPARISON_BASE: ${{ steps.jobs.outputs.comparison-base }}
                   PLAN_EVENT: ${{ github.event_name == 'pull_request' && 'pull_request' || github.event_name == 'workflow_dispatch' && (inputs.engines_only && 'engines' || inputs.daily && github.ref == 'refs/heads/dev' && 'daily' || 'dispatch') || 'push' }}
               run: |
-                  python3 tools/ci/plan_lanes.py plan \
+                  if [ -x /usr/bin/python3 ]; then
+                      py_bin=/usr/bin/python3
+                  else
+                      py_bin=$(command -v python3)
+                  fi
+                  planner=tools/ci/plan_lanes.py
+                  if [ -n "$COMPARISON_BASE" ] \
+                      && git cat-file -e "$COMPARISON_BASE:tools/ci/select_browser_tests.py" 2>/dev/null \
+                      && git show "$COMPARISON_BASE:tools/ci/plan_lanes.py" > "$RUNNER_TEMP/plan_lanes.py" 2>/dev/null; then
+                      planner="$RUNNER_TEMP/plan_lanes.py"
+                  fi
+                  "$py_bin" -I -S -B "$planner" plan \
                       --ref "$REF" --base-ref "$BASE_REF" --event "$PLAN_EVENT" \
                       --engines-on "$ENGINES_ON" --engines "$ENGINES" --chromium-shards "$CHROMIUM_SHARDS" \
-                      --selection "$RUNNER_TEMP/jobs" --github-output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY"
+                      --selection "$RUNNER_TEMP/jobs" --browser-scope "$RUNNER_TEMP/browser-scope.json" \
+                      --github-output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY"
 
     # Quick checks: Tool tests, Contrast and Workflows as steps of one job (one runner, one setup):
     #
@@ -247,7 +309,7 @@ jobs:
         name: Quick checks
         needs: changes
         # The dedicated engine dispatch publishes its own verdict. The push or full run still owns Tool tests.
-        if: github.event_name != 'schedule' && !inputs.engines_only && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
+        if: github.event_name != 'schedule' && !inputs.engines_only && (github.event_name != 'pull_request' || (github.event.action == 'edited' && github.event.changes.base != null) || (github.event.action != 'edited' && github.event.pull_request.head.repo.full_name != github.repository))
         runs-on: ubuntu-24.04
         timeout-minutes: 12
         env:
@@ -562,7 +624,6 @@ jobs:
             # archive honors .gitattributes export-ignore identically to `git archive`.
             - name: Export the kit as GitHub's archive would
               run: |
-                  python3 -I -B tools/check_kit_archive.py
                   mkdir "$RUNNER_TEMP/kit"
                   git archive HEAD | tar -x -C "$RUNNER_TEMP/kit"
                   echo "Exported:" && ls -A "$RUNNER_TEMP/kit"
@@ -669,9 +730,16 @@ jobs:
                   echo "$(grep -c '^No syntax errors detected' "$RUNNER_TEMP/php-lint.log") files without a syntax error"
                   exit "${status:-0}"
 
-            # the run's importmap packages (job importmap): the install below downloads none. From here on each check runs
-            # even when one before it failed (`!cancelled()`), so one run reports every kind of error; the job stays red.
-            # Never after a failed PHP setup: the runner's own PHP would run the checks, and pass them, on another version.
+            # From here on each check runs even when one before it failed (`!cancelled()`), so one run reports every kind
+            # of error; the job stays red. Never after a failed PHP setup: the runner's own PHP would run the checks, and
+            # pass them, on another version.
+            - name: The test host's composer.json and composer.lock are valid
+              id: composer-validate
+              if: ${{ !cancelled() && steps.php-setup.outcome == 'success' }}
+              working-directory: test-host
+              run: composer validate --no-check-publish --strict # also fails on a stale composer.lock
+
+            # the run's importmap packages (job importmap): the install below downloads none
             - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
               if: ${{ !cancelled() && steps.php-setup.outcome == 'success' }}
               with:
@@ -695,6 +763,12 @@ jobs:
                   test -f ../AGENTS.md
                   grep -Fqx '@../AGENTS.md' CLAUDE.md
                   grep -Eq '^@([.]/)?AGENTS[.]md$' CLAUDE.md
+
+            - name: sync-test-host copies what ux:install copies
+              id: sync-parity
+              if: ${{ !cancelled() && steps.test-host-install.outcome == 'success' }}
+              working-directory: test-host
+              run: bash ../tools/tests/sync-test-host.sh
 
             # Every template the test host compiles, its own and the recipes' (as tools/sync-test-host copied them; the paths below are
             # the recipes' originals, which give the error its source file), through the test host's Twig and its extensions:
@@ -778,7 +852,7 @@ jobs:
 
             - name: Start pulling the website Playwright image
               id: pull-website-browser
-              run: python3 tools/ci/background.py start website-browser -- bash tools/ci/with-playwright-browser.sh website --pull
+              run: python3 -I -S -B tools/ci/background.py start website-browser -- bash tools/ci/with-playwright-browser.sh website --pull
 
             - name: Check website PHP syntax
               run: git ls-files -z 'website/*.php' website/bin/build | xargs -0 -r -n1 php -l -f
@@ -800,7 +874,7 @@ jobs:
               id: wait-website-browser
               run: |
                   status=0
-                  python3 tools/ci/background.py wait website-browser --timeout 300 || status=$?
+                  python3 -I -S -B tools/ci/background.py wait website-browser --timeout 300 || status=$?
                   if [ "$status" -eq 2 ]; then
                       bash tools/ci/with-playwright-browser.sh website --pull
                   elif [ "$status" -ne 0 ]; then
@@ -1006,6 +1080,7 @@ jobs:
             BROWSER_SHARD: ${{ fromJSON(needs.changes.outputs.browser-config)[matrix.label].shard }}
             BROWSER_SHARD_COUNT: ${{ fromJSON(needs.changes.outputs.browser-config)[matrix.label].shards }}
             BROWSER_PROJECTS: ${{ fromJSON(needs.changes.outputs.browser-config)[matrix.label].projects }}
+            BROWSER_MODE: ${{ fromJSON(needs.changes.outputs.browser-config)[matrix.label].mode }}
         strategy:
             fail-fast: false
             # A single display label per variant keeps GitHub's generated job names readable.
@@ -1039,7 +1114,7 @@ jobs:
               id: pull
               run: |
                   image=$(node tests/e2e/playwright-image.mjs)
-                  python3 tools/ci/background.py start playwright-image -- docker pull "$image"
+                  python3 -I -S -B tools/ci/background.py start playwright-image -- docker pull "$image"
 
             # The test host image's build cache is an image in this repository's GitHub packages (ghcr.io/<owner>/<repo>-cache,
             # tags dev and main), not the GitHub Actions cache: a push run reads Actions caches only from its own branch
@@ -1111,8 +1186,8 @@ jobs:
               run: docker compose exec -T php php ../tools/sync-test-host
 
             # The copies sync-test-host writes are gitignored (test-host/.gitignore), so this cannot compare them with anything: it
-            # checks that the sync and the test host's start left every tracked file alone. tools/tests/sync-test-host.sh below
-            # checks that the copies are what ux:install writes. Deterministic checks run on one shard only (Chromium's 1).
+            # checks that the sync and the test host's start left every tracked file alone. Kit PHP runs
+            # tools/tests/sync-test-host.sh to verify the copies match ux:install. Deterministic checks run on one shard only (Chromium's 1).
             - name: The sync leaves tracked files unchanged
               id: tracked
               if: env.BROWSER_ARTIFACT_KEY == 'chromium' && env.BROWSER_SHARD == '1'
@@ -1123,18 +1198,6 @@ jobs:
                       exit 1
                   fi
 
-            - name: The test host's composer.json and composer.lock are valid
-              id: composer
-              if: env.BROWSER_ARTIFACT_KEY == 'chromium' && env.BROWSER_SHARD == '1'
-              working-directory: test-host
-              run: docker compose exec -T php composer validate --no-check-publish --strict   # also fails on a stale composer.lock
-
-            - name: sync-test-host copies what ux:install copies
-              id: sync-parity
-              if: env.BROWSER_ARTIFACT_KEY == 'chromium' && env.BROWSER_SHARD == '1'
-              working-directory: test-host
-              run: docker compose exec -T php bash ../tools/tests/sync-test-host.sh
-
             # The browser runs in the Playwright image pinned by UXor (see playwright.config.ts), so
             # screenshot comparisons use a reproducible browser environment and UXor's committed baselines. The image
             # holds the three browsers; the tests launch only the job's own.
@@ -1144,7 +1207,7 @@ jobs:
                   npm ci
                   # the pull started at the top of the job; pulled here when it was not started (exit status 2)
                   status=0
-                  python3 tools/ci/background.py wait playwright-image --timeout 300 || status=$?
+                  python3 -I -S -B tools/ci/background.py wait playwright-image --timeout 300 || status=$?
                   if [ "$status" -eq 2 ]; then
                       docker pull "$(node tests/e2e/playwright-image.mjs)"
                   elif [ "$status" -ne 0 ]; then
@@ -1181,20 +1244,66 @@ jobs:
               env:
                   TEST_HOST_URL: https://localhost
                   PLAN_DIR: ${{ runner.temp }}/shard-plan
+                  BROWSER_SCOPE: ${{ needs.changes.outputs.browser-scope }}
               # --list also prints every test: kept in a file, shown when the listing fails
               run: |
                   mkdir -p "$PLAN_DIR"
+                  if [ -x /usr/bin/python3 ]; then
+                      py_bin=/usr/bin/python3
+                  else
+                      py_bin=$(command -v python3)
+                  fi
+                  control_dir="$RUNNER_TEMP/ci-control"
+                  if [ -d "$control_dir" ]; then
+                      chmod -R u+w "$control_dir"
+                      rm -rf "$control_dir"
+                  fi
+                  mkdir -p "$control_dir"
+                  trap 'chmod -R u+w "$control_dir" 2>/dev/null || true' EXIT
+                  git show HEAD:tools/ci/select_browser_tests.py > "$control_dir/select_browser_tests.py"
+                  git show HEAD:tools/ci/shard_plan.py > "$control_dir/shard_plan.py"
+                  chmod 444 "$control_dir/select_browser_tests.py" "$control_dir/shard_plan.py"
+                  chmod 555 "$control_dir"
+                  assert_ci_tools_clean() {
+                      local status=''
+                      status=$(git status --porcelain -- tools/ci)
+                      if [ -n "$status" ] || ! git diff --quiet HEAD -- tools/ci; then
+                          echo "::error::candidate Playwright listing modified tools/ci: $status"
+                          exit 1
+                      fi
+                  }
+                  assert_ci_tools_clean
                   read -r -a projects <<< "$BROWSER_PROJECTS"
-                  PLAYWRIGHT_JSON_OUTPUT_FILE="$PLAN_DIR/all.json" npx playwright test --list --reporter=json "${projects[@]}" \
+                  env -u GITHUB_OUTPUT -u GITHUB_ENV -u GITHUB_PATH -u GITHUB_STATE \
+                      PLAYWRIGHT_JSON_OUTPUT_FILE="$PLAN_DIR/all.json" \
+                      npx playwright test --list --reporter=json "${projects[@]}" \
                       > "$PLAN_DIR/all.log" 2>&1 || { cat "$PLAN_DIR/all.log"; exit 1; }
-                  python3 tools/ci/shard_plan.py plan --list "$PLAN_DIR/all.json" --timings tests/shard-timings.json \
-                      --shard "$BROWSER_SHARD" --shards "$BROWSER_SHARD_COUNT" --out "$PLAN_DIR"
+                  assert_ci_tools_clean
+                  plan_list="$PLAN_DIR/all.json"
+                  plan_flags=()
+                  if [ "$BROWSER_MODE" = targeted ]; then
+                      printf '%s' "$BROWSER_SCOPE" > "$PLAN_DIR/scope.json"
+                      "$py_bin" -I -S -B "$control_dir/select_browser_tests.py" filter \
+                          --list "$PLAN_DIR/all.json" \
+                          --scope "$PLAN_DIR/scope.json" \
+                          --out "$PLAN_DIR/selected.json" \
+                          --repo-root .
+                      plan_list="$PLAN_DIR/selected.json"
+                      plan_flags=(--force-list)
+                  fi
+                  "$py_bin" -I -S -B "$control_dir/shard_plan.py" plan --list "$plan_list" --timings tests/shard-timings.json \
+                      --shard "$BROWSER_SHARD" --shards "$BROWSER_SHARD_COUNT" --out "$PLAN_DIR" "${plan_flags[@]}"
                   mkdir -p playwright-results
                   cp "$PLAN_DIR/plan.json" playwright-results/shard-plan.json
                   if [ -f "$PLAN_DIR/shard-$BROWSER_SHARD.txt" ]; then
-                      PLAYWRIGHT_JSON_OUTPUT_FILE="$PLAN_DIR/mine.json" npx playwright test --list --reporter=json "${projects[@]}" \
-                          --test-list "$PLAN_DIR/shard-$BROWSER_SHARD.txt" > "$PLAN_DIR/mine.log" 2>&1 || { cat "$PLAN_DIR/mine.log"; exit 1; }
-                      python3 tools/ci/shard_plan.py verify --plan "$PLAN_DIR/plan.json" --shard "$BROWSER_SHARD" --list "$PLAN_DIR/mine.json"
+                      env -u GITHUB_OUTPUT -u GITHUB_ENV -u GITHUB_PATH -u GITHUB_STATE \
+                          PLAYWRIGHT_JSON_OUTPUT_FILE="$PLAN_DIR/mine.json" \
+                          npx playwright test --list --reporter=json "${projects[@]}" \
+                          --test-list "$PLAN_DIR/shard-$BROWSER_SHARD.txt" \
+                          > "$PLAN_DIR/mine.log" 2>&1 || { cat "$PLAN_DIR/mine.log"; exit 1; }
+                      assert_ci_tools_clean
+                      "$py_bin" -I -S -B "$control_dir/shard_plan.py" verify \
+                          --plan "$PLAN_DIR/plan.json" --shard "$BROWSER_SHARD" --list "$PLAN_DIR/mine.json"
                   fi
 
             # The browser server on the runner's own network (the pinned image the Install step pulled), so the browser
@@ -1237,11 +1346,22 @@ jobs:
               id: tests
               env:
                   TEST_HOST_URL: https://localhost
+                  PLAN_DIR: ${{ runner.temp }}/shard-plan
+                  PLAN_MODE: ${{ steps.plan.outputs.mode }}
                   PW_BROWSER_WS_ENDPOINT: ws://127.0.0.1:3000/
                   PW_DIRECT_NETWORK: '1'
               run: |
                   read -r -a projects <<< "$BROWSER_PROJECTS"
-                  npx playwright test "${projects[@]}" ${{ steps.plan.outputs.args }} --workers=2
+                  if [ "$PLAN_MODE" = timings ] || [ "$PLAN_MODE" = list ]; then
+                      shard_args=(--test-list "$PLAN_DIR/shard-$BROWSER_SHARD.txt")
+                  elif [ "$PLAN_MODE" = count ] && [ "$BROWSER_MODE" != targeted ]; then
+                      shard_args=("--shard=$BROWSER_SHARD/$BROWSER_SHARD_COUNT")
+                  else
+                      echo "::error::unexpected shard plan mode '$PLAN_MODE' for browser mode '$BROWSER_MODE'"
+                      exit 1
+                  fi
+                  env -u GITHUB_OUTPUT -u GITHUB_ENV -u GITHUB_PATH -u GITHUB_STATE \
+                      npx playwright test "${projects[@]}" "${shard_args[@]}" --workers=2
 
             # What the shard's tests did, read from playwright-results/results.json (tools/ci/playwright_summary.py): the
             # counts, each failed and flaky (passed on retry) test with its error, the tested commit and versions, and
@@ -1266,8 +1386,6 @@ jobs:
                       Start the test host=${{ steps.start.outcome }}
                       Sync recipes into the test host=${{ steps.sync.outcome }}
                       The sync leaves tracked files unchanged=${{ steps.tracked.outcome }}
-                      The test host's composer.json and composer.lock are valid=${{ steps.composer.outcome }}
-                      sync-test-host copies what ux:install copies=${{ steps.sync-parity.outcome }}
                       Install Playwright=${{ steps.install.outcome }}
                       Playwright helper unit tests=${{ steps.playwright-unit-tests.outcome }}
                       Prepare the tests=${{ steps.prepare.outcome }}
@@ -1281,7 +1399,12 @@ jobs:
                           echo "PHP=", PHP_VERSION, "\nSymfony=", Symfony\Component\HttpKernel\Kernel::VERSION, "\nTurbo=", $m["@hotwired/turbo"]["version"] ?? "", "\n";') || true
                       export RUNTIME
                   fi
-                  python3 tools/ci/playwright_summary.py playwright-results/results.json
+                  if [ -x /usr/bin/python3 ]; then
+                      py_bin=/usr/bin/python3
+                  else
+                      py_bin=$(command -v python3)
+                  fi
+                  "$py_bin" -I -S -B tools/ci/playwright_summary.py playwright-results/results.json
 
             # Every shard keeps its results, green or red: results.json, durations.json, shard-plan.json and summary.md
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1319,8 +1442,8 @@ jobs:
     # One check for the branch rulesets to require. Requiring an individual shard would leave a pull request pending
     # when that shard is not selected. Every selected lane must run fresh and pass; no artifact markers or reuse.
     result:
-        name: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && 'CI result (push runs separately)' || github.event_name == 'workflow_dispatch' && inputs.engines_only && 'CI result (engines only)' || github.event_name == 'workflow_dispatch' && inputs.daily && github.ref == 'refs/heads/dev' && 'CI result (daily)' || 'CI result' }}
-        if: ${{ always() && github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository) }}
+        name: ${{ github.event_name == 'pull_request' && github.event.action == 'edited' && github.event.changes.base == null && 'CI result (metadata edit only)' || github.event_name == 'pull_request' && github.event.action != 'edited' && github.event.pull_request.head.repo.full_name == github.repository && 'CI result (push runs separately)' || github.event_name == 'workflow_dispatch' && inputs.engines_only && 'CI result (engines only)' || github.event_name == 'workflow_dispatch' && inputs.daily && github.ref == 'refs/heads/dev' && 'CI result (daily)' || 'CI result' }}
+        if: ${{ always() && github.event_name != 'schedule' && (github.event_name != 'pull_request' || (github.event.action == 'edited' && github.event.changes.base != null) || (github.event.action != 'edited' && github.event.pull_request.head.repo.full_name != github.repository)) }}
         needs: [changes, quick, importmap, lint-kit, php, static-site, runtime-export, fresh-install, docker-install, test-host, prod-image]
         runs-on: ubuntu-24.04
         outputs:
@@ -1346,7 +1469,7 @@ jobs:
                   PLAN_EVENT: ${{ github.event_name == 'pull_request' && 'pull_request' || github.event_name == 'workflow_dispatch' && (inputs.engines_only && 'engines' || inputs.daily && github.ref == 'refs/heads/dev' && 'daily' || 'dispatch') || 'push' }}
               run: |
                   printf '%s' "$NEEDS" > "$RUNNER_TEMP/needs.json"
-                  python3 tools/ci/plan_lanes.py verdict --needs "$RUNNER_TEMP/needs.json" --plan "$PLAN" --event "$PLAN_EVENT" \
+                  python3 -I -S -B tools/ci/plan_lanes.py verdict --needs "$RUNNER_TEMP/needs.json" --plan "$PLAN" --event "$PLAN_EVENT" \
                       --summary "$GITHUB_STEP_SUMMARY" --github-output "$GITHUB_OUTPUT"
 
     # The daily run's Firefox and WebKit verdict on one issue labeled engines, after the release checks' issue: a failure

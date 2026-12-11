@@ -55,6 +55,24 @@ _QUOTED_LITERAL_RE = re.compile(r"""'([^']+)'|"([^"]+)\"""")
 _FENCE_RE = re.compile(r"^```([a-z0-9_-]*)(?:[^\n]*)\n([\s\S]*?)^```", re.MULTILINE)
 
 _AS_LIVE_COMPONENT_RE = re.compile(r"#\[AsLiveComponent\b", re.ASCII)
+_PHP_NS_DECL_RE = re.compile(r"\bnamespace\s+([A-Za-z_][A-Za-z0-9_\\]*)\s*;", re.ASCII)
+_PHP_NS_REF_RE = re.compile(r"(?<![A-Za-z0-9_\\])\\?(App\\UXor\\[A-Za-z0-9_]+)\b", re.ASCII)
+_TWIG_TEMPLATE_REF_RE = re.compile(
+    r"""(?:\{%-?\s*(?:extends|include|use|embed|form_theme)\b[^%]*?|\binclude\s*\(\s*)['"]([^'"]+\.html\.twig)['"]""",
+    re.ASCII,
+)
+_UXOR_CTRL_IDENT_RE = re.compile(r"\b(uxor-[a-z0-9-]+)\b", re.ASCII)
+# Intentional optional/soft integration hooks in form-theme/templates/form/uxor_layout.html.twig:
+# those widget recipes depend on form-theme in their own manifest.json so form-theme stays standalone.
+_OPTIONAL_SOFT_RECIPE_REFS: frozenset[tuple[str, str]] = frozenset(
+    {
+        ("form-theme", "autocomplete"),
+        ("form-theme", "date-picker"),
+        ("form-theme", "dropzone"),
+        ("form-theme", "editor"),
+        ("form-theme", "markdown-editor"),
+    }
+)
 _DYNAMIC_QUERY_SELECTOR_RE = re.compile(r"\bquerySelector\s*\(\s*(this\.[A-Za-z_]\w*Value)\b", re.ASCII)
 _SAFE_ATTR_OR_URL_RE = re.compile(r"\|uxor_safe_(?:attributes|url)\b", re.ASCII)
 _FORM_LAYOUT_RE = re.compile(r"form/uxor_layout\.html\.twig")
@@ -789,10 +807,22 @@ def check_recipe_contracts(
     """
     problems: list[str] = []
 
-    # 1. Index every component -> owning recipe + parsed prop/CVA schema
+    # 1. Index every component, template, Stimulus controller, and PHP namespace -> owning recipe
     components: dict[str, dict[str, Any]] = {}
+    template_owners: dict[str, str] = {}
+    controller_owners: dict[str, str] = {}
+    php_ns_owners: dict[str, str] = {}
     for recipe_name, recipe in kit.items():
         for app_path, content in recipe["files"].items():
+            if app_path.startswith("templates/") and app_path.endswith(".html.twig"):
+                template_owners[app_path[len("templates/") :]] = recipe_name
+            if app_path.startswith("assets/controllers/") and app_path.endswith("_controller.js"):
+                ctrl_base = app_path.rsplit("/", 1)[-1]
+                controller_owners[ctrl_base[: -len("_controller.js")].replace("_", "-")] = recipe_name
+            if app_path.endswith(".php"):
+                ns_match = _PHP_NS_DECL_RE.search(content)
+                if ns_match is not None:
+                    php_ns_owners[ns_match.group(1)] = recipe_name
             comp_name = _component_name_from_template_path(app_path)
             if comp_name is not None:
                 components[comp_name] = {
@@ -858,6 +888,10 @@ def check_recipe_contracts(
             if app_path.endswith(".php"):
                 if _AS_LIVE_COMPONENT_RE.search(content) is not None:
                     needed_composer.add("symfony/ux-live-component")
+                for ns_ref in _PHP_NS_REF_RE.finditer(content):
+                    owner = php_ns_owners.get(ns_ref.group(1))
+                    if owner is not None and owner != recipe_name and (recipe_name, owner) not in _OPTIONAL_SOFT_RECIPE_REFS:
+                        needed_recipes.add(owner)
                 continue
             if app_path.endswith(".js"):
                 js = _strip_js_comments(content)
@@ -883,11 +917,19 @@ def check_recipe_contracts(
                     needed_recipes.add(owner)
                 _validate_tag_attrs(where, tag, allowlists)
 
-            # Direct filter / helper / icon / form-theme dependencies
+            # Direct filter / helper / icon / template / controller / form-theme dependencies
             if _SAFE_ATTR_OR_URL_RE.search(clean) is not None and recipe_name != "attributes":
                 needed_recipes.add("attributes")
             if _FORM_LAYOUT_RE.search(clean) is not None and recipe_name != "form-theme":
                 needed_recipes.add("form-theme")
+            for tmpl_match in _TWIG_TEMPLATE_REF_RE.finditer(clean):
+                owner = template_owners.get(tmpl_match.group(1))
+                if owner is not None and owner != recipe_name and (recipe_name, owner) not in _OPTIONAL_SOFT_RECIPE_REFS:
+                    needed_recipes.add(owner)
+            for ctrl_match in _UXOR_CTRL_IDENT_RE.finditer(clean):
+                owner = controller_owners.get(ctrl_match.group(1))
+                if owner is not None and owner != recipe_name and (recipe_name, owner) not in _OPTIONAL_SOFT_RECIPE_REFS:
+                    needed_recipes.add(owner)
             if _UX_ICON_RE.search(clean) is not None:
                 needed_composer.add("symfony/ux-icons")
             if _CVA_START_RE.search(clean) is not None:

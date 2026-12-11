@@ -907,14 +907,17 @@ CI's *Kit PHP* job runs, in order:
 1. **Syntax:** `php -l` on tracked PHP files outside `website/` (the recipes, the test host and its tests, the tools
    and their fixtures) and the PHP scripts without an extension (`bin/console`, `tools/sync-test-host`…), in about a second;
    it lists every file that fails, not only the first.
-2. **Install the test host:** `tools/sync-test-host`, `composer install`, the CSS.
-3. **Twig syntax:** `bin/console lint:twig` on the test host's templates and each recipe's, compiled by the test host's Twig with
+2. **Composer validation:** `composer validate --no-check-publish --strict` in `test-host/` (fails on a stale `composer.lock`).
+3. **Install the test host:** `tools/sync-test-host`, `composer install`, the CSS.
+4. **Mate guidance and sync parity:** `vendor/bin/mate discover` against the committed Mate files, and
+   `tools/tests/sync-test-host.sh` proving `tools/sync-test-host` copies exactly what `ux:install --force` copies.
+5. **Twig syntax:** `bin/console lint:twig` on the test host's templates and each recipe's, compiled by the test host's Twig with
    its extensions, in about 2 s. A syntax error, an unknown tag (a misspelled `props`), filter or function fails here.
    PHPUnit renders only some of the recipes' templates: an unclosed `{% if %}` in the modal's or the button group's
    template passed every PHPUnit test, and before this step first failed in the browser jobs. It compiles without
    rendering, so an HTML component tag naming no component (`<twig:NoSuch />`), a wrong prop or an error raised while
    rendering still fails only where the template is rendered (PHPUnit, the browser tests).
-4. **PHPUnit**, then **PHPStan** (level 8, `tools/phpstan.neon`, on the recipes' `src/`, `test-host/src/DataTable` and
+6. **PHPUnit**, then **PHPStan** (level 8, `tools/phpstan.neon`, on the recipes' `src/`, `test-host/src/DataTable` and
    `test-host/tests`).
 
 From the test host's install on, each step runs whatever one before it found (`!cancelled()`), so one run reports a syntax
@@ -1184,7 +1187,7 @@ What the build downloads is pinned but not all verified: the importmap packages 
 the Tailwind standalone binary by version, its checksum verified only when its release publishes one. The dev image's
 build downloads the same, with the same exposure.
 
-The *Production image* selector covers the Dockerfile, Compose configuration and image harness, the test host's
+The *Production image* selector covers the Dockerfile, Compose configuration, `test-host/.gitignore`, and image harness, the test host's
 runtime sources, `tools/sync-test-host`, the shared kit reader and the recipe files the image consumes. Root inputs
 include `manifest.json`, `kit.css`, `kit.js`, `LICENSE` and `NOTICE`. Website templates and the published guides
 belong to the *Static site* job. [The selection cases](../tools/tests/ci-changes.sh) list the expected jobs for

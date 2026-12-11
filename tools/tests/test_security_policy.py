@@ -1109,13 +1109,16 @@ $other = buildHandler('unserialize')($arg);
             "/tools/ontology.py",
             "/tools/check_kit_archive.py",
             "/tools/ci-changes.sh",
+            "/tools/ci/__init__.py",
             "/tools/ci/plan_lanes.py",
+            "/tools/ci/select_browser_tests.py",
             "/tools/php-surface.php",
             "/tools/security_policy.py",
             "/tools/security-sinks.json",
             "/tools/tests/test_check_kit_archive.py",
             "/tools/tests/test_check.py",
             "/tools/tests/test_security_policy.py",
+            "/tools/tests/test_select_browser_tests.py",
             "/tools/tests/test_workflow_yaml.py",
         ]
 
@@ -1179,11 +1182,14 @@ $other = buildHandler('unserialize')($arg);
             "/tools/lib/php-sinks.php",
             "/tools/lib/workflow_yaml.py",
             "/tools/ci-changes.sh",
+            "/tools/ci/__init__.py",
             "/tools/ci/plan_lanes.py",
+            "/tools/ci/select_browser_tests.py",
             "/tools/php-surface.php",
             "/tools/security_policy.py",
             "/tools/tests/test_check.py",
             "/tools/tests/test_security_policy.py",
+            "/tools/tests/test_select_browser_tests.py",
             "/tools/tests/test_workflow_yaml.py",
         )
         lines = source.split("\n")
