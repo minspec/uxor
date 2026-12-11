@@ -351,7 +351,7 @@ EOF
 
     if [ "${selected_map[test-host]:-false}" = true ]; then
         local local_hint=''
-        local_hint=$(printf '%s\n' "$changed_name_status" | python3 -I -B "$SELECT_BROWSER_SCRIPT" scope \
+        local_hint=$(printf '%s\n' "$changed_name_status" | python3 -I -S -B "$SELECT_BROWSER_SCRIPT" scope \
             --repo-root "$REPO_ROOT" \
             --base "$resolved_base" \
             --name-status - \
@@ -360,7 +360,7 @@ EOF
             --format local)
         printf '\n%s\n' "$local_hint"
     elif [ -n "$scope_json_file" ]; then
-        printf '%s\n' "$changed_name_status" | python3 -I -B "$SELECT_BROWSER_SCRIPT" scope \
+        printf '%s\n' "$changed_name_status" | python3 -I -S -B "$SELECT_BROWSER_SCRIPT" scope \
             --repo-root "$REPO_ROOT" \
             --base "$resolved_base" \
             --name-status - \
@@ -377,7 +377,7 @@ EOF
 EOF
         if [ -n "$scope_json_file" ] && [ -f "$scope_json_file" ]; then
             local fi_note=''
-            fi_note=$(python3 -I -B -c '
+            fi_note=$(python3 -I -S -B -c '
 import json, sys
 def _reject(token):
     raise ValueError(token)

@@ -414,6 +414,50 @@ export default class {
         }
         self.assertEqual(check_recipe_contracts(passing_kit), [])
 
+    def test_rejects_undeclared_cross_recipe_controller_template_and_php_namespace_refs(self) -> None:
+        kit = {
+            "attributes": BASE_ATTRIBUTES,
+            "turbo": {
+                "manifest": {"dependencies": {"recipe": [], "composer": []}},
+                "files": {
+                    "assets/controllers/uxor_change_cue_controller.js": "export default class {}\n",
+                },
+                "readme": None,
+            },
+            "layouts": {
+                "manifest": {"dependencies": {"recipe": [], "composer": []}},
+                "files": {
+                    "templates/layouts/base.html.twig": "<html>{% block body %}{% endblock %}</html>\n",
+                },
+                "readme": None,
+            },
+            "shared-php": {
+                "manifest": {"dependencies": {"recipe": [], "composer": []}},
+                "files": {
+                    "src/Shared/Helper.php": "<?php\nnamespace App\\UXor\\Shared;\nfinal class Helper {}\n",
+                },
+                "readme": None,
+            },
+            "consumer": {
+                "manifest": {"dependencies": {"recipe": [], "composer": ["symfony/ux-twig-component"]}},
+                "files": {
+                    "templates/components/Consumer.html.twig": (
+                        "{% extends 'layouts/base.html.twig' %}\n"
+                        '<div data-controller="uxor-change-cue"></div>\n'
+                    ),
+                    "src/Consumer/UseHelper.php": (
+                        "<?php\nnamespace App\\UXor\\Consumer;\n"
+                        "use App\\UXor\\Shared\\Helper;\nfinal class UseHelper {}\n"
+                    ),
+                },
+                "readme": None,
+            },
+        }
+        problems = check_recipe_contracts(kit)
+        self.assertIn('consumer/manifest.json: missing direct recipe dependency "layouts"', problems)
+        self.assertIn('consumer/manifest.json: missing direct recipe dependency "turbo"', problems)
+        self.assertIn('consumer/manifest.json: missing direct recipe dependency "shared-php"', problems)
+
     def test_the_real_kit_passes_all_recipe_contract_checks(self) -> None:
         kit = load_kit_contracts(REPO_ROOT)
         self.assertEqual(check_recipe_contracts(kit, locked_composer=load_locked_composer_versions(REPO_ROOT)), [])

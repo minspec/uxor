@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -23,6 +24,10 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.append(str(REPO_ROOT))
 
 from tools.ci.select_browser_tests import (  # noqa: E402
+    _build_dynamic_spec_map,
+    _match_test,
+    _parse_timing_key,
+    _runnable_spec_paths,
     _scan_js_tokens,
     _scan_php_tokens,
     _strip_twig_comments,
@@ -31,6 +36,7 @@ from tools.ci.select_browser_tests import (  # noqa: E402
     compute_impact,
     compute_scope,
     filter_playwright_list,
+    format_local_hint,
     loads_strict_json,
     parse_name_status,
 )
@@ -884,15 +890,510 @@ class SelectBrowserTestsTest(unittest.TestCase):
             self.assertEqual(boot_scope["shards"], 8)
             self.assertFalse(boot_scope["skip_fresh_install"])
 
-        # Browser checks Plan step filters in targeted mode, enforces --force-list, and runs verify.
+        # Browser checks Plan step filters in targeted mode, enforces --force-list, runs verify with -I -S -B.
         self.assertIn('if [ "$BROWSER_MODE" = targeted ]; then', browser_plan_run)
-        self.assertIn("python3 -I -B tools/ci/select_browser_tests.py filter", browser_plan_run)
+        self.assertIn('"$py_bin" -I -S -B "$control_dir/select_browser_tests.py" filter', browser_plan_run)
         self.assertIn("--force-list", browser_plan_run)
-        self.assertIn("python3 -I -B tools/ci/shard_plan.py verify", browser_plan_run)
+        self.assertIn('"$py_bin" -I -S -B "$control_dir/shard_plan.py" verify', browser_plan_run)
 
         # Sparse checkout patterns keep tools/ci/select_browser_tests.py.
         patterns = (REPO_ROOT / "tools/ci/browser-checkout.patterns").read_text(encoding="utf-8")
         self.assertNotIn("!/tools/ci/select_browser_tests.py", patterns)
+
+    def test_fail_closed_js_escapes_dynamic_imports_invalid_json_and_shell_closure(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="select-browser-fail-closed-") as tmp:
+            root = Path(tmp)
+
+            def _write(rel: str, body: str) -> None:
+                p = root / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text(body, encoding="utf-8")
+
+            def _seed_clean_repo() -> None:
+                _write("dialog/manifest.json", "{}\n")
+                _write("dialog/assets/lib/uxor-dialog.js", "export function openDialog() {}\n")
+                _write("widget/manifest.json", "{}\n")
+                _write("widget/README.md", '# Widget\n\n```twig {"preview":true}\n<twig:Widget />\n```\n')
+                _write("widget/templates/components/Widget.html.twig", "<div />\n")
+                _write("widget/assets/controllers/uxor_widget_controller.js", "export default class {}\n")
+                _write("tools/tests/install-scenario.sh", "install_recipes=(dialog)\n")
+                _write("tools/tests/fresh-install.sh", 'install_kit_recipes kit-local "$work"\n')
+                _write("tools/tests/docker-install.sh", 'install_kit_recipes "$kit" "$work" dialog\n')
+                _write(
+                    "tests/shard-timings.json",
+                    json.dumps(
+                        {
+                            "schema": 1,
+                            "tests": {
+                                "[examples] › tests/e2e/examples/examples.spec.ts › widget/default light": 1000,
+                                "[smoke] › tests/e2e/smoke.spec.ts › links": 1000,
+                            },
+                        }
+                    )
+                    + "\n",
+                )
+
+            _seed_clean_repo()
+
+            # 1. JS unicode/hex escapes in import specifiers MUST be decoded and add the `"dialog"` edge!
+            for label, js_source in (
+                ("uXXXX escape", "import { openDialog } from '../lib/uxor-\\u0064ialog.js';\n"),
+                ("u{...} escape", "import { openDialog } from '../lib/uxor-\\u{64}ialog.js';\n"),
+                ("xXX escape", "import { openDialog } from '../lib/uxor-\\x64ialog.js';\n"),
+                ("static template escape", "const m = await import(`../lib/uxor-\\u0064ialog.js`);\n"),
+            ):
+                _write("widget/assets/controllers/uxor_widget_controller.js", js_source)
+                graph = build_dependency_graph(root)
+                self.assertIn("dialog", graph["code_deps"]["widget"], f"{label} must detect dialog dependency")
+                self.assertIn("widget", graph["rev_code"]["dialog"], f"{label} must add reverse edge dialog -> widget")
+
+            # 2. Dynamic/unrecognized JS imports, escaped keywords, and unresolved relative imports MUST force full 8 shards!
+            for label, js_source in (
+                ("concatenated import()", "const m = await import('../lib/' + name);\n"),
+                ("template interpolation import()", "const m = await import(`../lib/${name}.js`);\n"),
+                ("variable import()", "const m = await import(specifier);\n"),
+                ("unicode-escaped import keyword", "\\u0069mport '../lib/uxor-dialog.js';\n"),
+                ("unresolved relative import", "import '../lib/nonexistent.js';\n"),
+                ("eval call", "eval('1 + 1');\n"),
+                ("unterminated string", "const s = 'unterminated;\n"),
+            ):
+                _write("widget/assets/controllers/uxor_widget_controller.js", js_source)
+                sc = compute_scope(repo_root=root, entries=[("M", ["widget/assets/controllers/uxor_widget_controller.js"])])
+                self.assertEqual(sc["mode"], "full", f"{label} must fail closed to mode=full")
+                self.assertEqual(sc["shards"], 8, f"{label} must keep 8 shards")
+                self.assertFalse(sc["skip_fresh_install"], f"{label} must force skip_fresh_install=False")
+
+            # Restore clean JS, verify targeted + skip_fresh_install works on clean repo.
+            _write("widget/assets/controllers/uxor_widget_controller.js", "export default class {}\n")
+            clean_sc = compute_scope(repo_root=root, entries=[("M", ["widget/assets/controllers/uxor_widget_controller.js"])])
+            self.assertEqual(clean_sc["mode"], "targeted")
+            self.assertTrue(clean_sc["skip_fresh_install"])
+
+            # 3. Invalid JSON, invalid UTF-8, unclosed Twig comment, dynamic Twig include, symlink -> fail closed to full!
+            _write("widget/manifest.json", "{not-json\n")
+            bad_manifest = compute_scope(repo_root=root, entries=[("M", ["widget/templates/components/Widget.html.twig"])])
+            self.assertEqual(bad_manifest["mode"], "full")
+            self.assertFalse(bad_manifest["skip_fresh_install"])
+            _write("widget/manifest.json", "{}\n")
+
+            _write("widget/README.md", "# Widget\n\n```twig {bad-json}\n<twig:Widget />\n```\n")
+            bad_fence = compute_scope(repo_root=root, entries=[("M", ["widget/templates/components/Widget.html.twig"])])
+            self.assertEqual(bad_fence["mode"], "full")
+            self.assertFalse(bad_fence["skip_fresh_install"])
+            _write("widget/README.md", '# Widget\n\n```twig {"preview":true}\n<twig:Widget />\n```\n')
+
+            (root / "widget/templates/components/Widget.html.twig").write_bytes(b"\xff\xfe invalid utf8")
+            bad_utf8 = compute_scope(repo_root=root, entries=[("M", ["widget/templates/components/Widget.html.twig"])])
+            self.assertEqual(bad_utf8["mode"], "full")
+            self.assertFalse(bad_utf8["skip_fresh_install"])
+
+            _write("widget/templates/components/Widget.html.twig", "{% include dynamic_var %}\n")
+            dyn_twig = compute_scope(repo_root=root, entries=[("M", ["widget/templates/components/Widget.html.twig"])])
+            self.assertEqual(dyn_twig["mode"], "full")
+            self.assertFalse(dyn_twig["skip_fresh_install"])
+
+            _write("widget/templates/components/Widget.html.twig", "{# unclosed comment\n")
+            unclosed_twig = compute_scope(repo_root=root, entries=[("M", ["widget/templates/components/Widget.html.twig"])])
+            self.assertEqual(unclosed_twig["mode"], "full")
+            self.assertFalse(unclosed_twig["skip_fresh_install"])
+            _write("widget/templates/components/Widget.html.twig", "<div />\n")
+
+            (root / "widget/templates/components/Link.html.twig").symlink_to(root / "dialog/manifest.json")
+            sym_sc = compute_scope(repo_root=root, entries=[("M", ["widget/templates/components/Widget.html.twig"])])
+            self.assertEqual(sym_sc["mode"], "full")
+            self.assertFalse(sym_sc["skip_fresh_install"])
+            (root / "widget/templates/components/Link.html.twig").unlink()
+
+            # 4. Unrecognized shell constructs in install scripts MUST force skip_fresh_install=False!
+            shell_attacks = (
+                ("dynamic var in install_recipes", "tools/tests/install-scenario.sh", "install_recipes=(dialog $EXTRA_RECIPE)\n"),
+                ("array append install_recipes+=", "tools/tests/install-scenario.sh", "install_recipes=(dialog)\ninstall_recipes+=(widget)\n"),
+                ("command subst in install_recipes", "tools/tests/install-scenario.sh", "install_recipes=(dialog $(echo widget))\n"),
+                ("dynamic arg in install_kit_recipes", "tools/tests/docker-install.sh", 'install_kit_recipes "$kit" "$work" "$EXTRA"\n'),
+                ("direct ux:install call", "tools/tests/fresh-install.sh", "bin/console ux:install widget\n"),
+                ("eval in fresh-install", "tools/tests/fresh-install.sh", 'eval "$INSTALL_CMD"\n'),
+                ("unknown sourced file", "tools/tests/fresh-install.sh", 'source "$root/tools/tests/extra.sh"\n'),
+                (
+                    "dynamic standalone recipe",
+                    "tools/tests/install-scenario.sh",
+                    'install_recipes=(dialog)\nverify_one_standalone_recipe "$root" "$baseline" "$work" "$RECIPE" "" "" "" 0\n',
+                ),
+            )
+            for label, rel, body in shell_attacks:
+                _seed_clean_repo()
+                _write(rel, body)
+                sc = compute_scope(repo_root=root, entries=[("M", ["widget/templates/components/Widget.html.twig"])])
+                self.assertFalse(sc["skip_fresh_install"], f"{label} must fail closed with skip_fresh_install=False")
+
+    def test_local_hint_commands_cover_100_percent_of_ci_selected_specs_and_tests(self) -> None:
+        timings = loads_strict_json((REPO_ROOT / "tests/shard-timings.json").read_text(encoding="utf-8"))["tests"]
+        graph = build_dependency_graph(REPO_ROOT)
+        dynamic_spec_map = _build_dynamic_spec_map(REPO_ROOT, set(graph["recipes"]), graph["ctrl_owner"])
+
+        def _parse_playwright_commands(hint_text: str) -> list[tuple[set[str], re.Pattern[str] | None]]:
+            commands: list[tuple[set[str], re.Pattern[str] | None]] = []
+            for raw_line in hint_text.splitlines():
+                line = raw_line.strip()
+                if not line.startswith("npx playwright test "):
+                    continue
+                tokens = shlex.split(line)
+                specs: set[str] = set()
+                grep_re: re.Pattern[str] | None = None
+                i = 3  # skip npx playwright test
+                while i < len(tokens):
+                    tok = tokens[i]
+                    if tok == "--grep" and i + 1 < len(tokens):
+                        grep_re = re.compile(tokens[i + 1])
+                        i += 2
+                        continue
+                    if tok.startswith("--"):
+                        i += 1
+                        continue
+                    specs.add(tok)
+                    i += 1
+                commands.append((specs, grep_re))
+            return commands
+
+        # Explicit coverage assertions for modal, accordion, dropdown, dialog (+ modal README/spec for baselines.spec.ts).
+        for edit_path, expected_specs in (
+            (
+                "modal/templates/components/Modal.html.twig",
+                (
+                    "tests/e2e/lab.overlays.spec.ts",
+                    "tests/e2e/lab.value-matrix.spec.ts",
+                    "tests/e2e/motion.spec.ts",
+                    "tests/e2e/counts.spec.ts",
+                    "tests/e2e/hostile-props.spec.ts",
+                    "tests/e2e/a11y.spec.ts",
+                    "tests/e2e/examples/examples.spec.ts",
+                    "tests/e2e/examples/fit.spec.ts",
+                    "tests/e2e/lab.live-modal.spec.ts",
+                    "tests/e2e/lab.turbo-restore.spec.ts",
+                    "tests/e2e/examples/recipes/modal.modal.spec.ts",
+                    "tests/e2e/smoke.spec.ts",
+                ),
+            ),
+            (
+                "accordion/templates/components/Accordion.html.twig",
+                (
+                    "tests/e2e/lab.primitives.spec.ts",
+                    "tests/e2e/hostile-props.spec.ts",
+                    "tests/e2e/a11y.spec.ts",
+                    "tests/e2e/examples/examples.spec.ts",
+                    "tests/e2e/examples/fit.spec.ts",
+                    "tests/e2e/examples/recipes/accordion.accordion.spec.ts",
+                    "tests/e2e/smoke.spec.ts",
+                ),
+            ),
+            (
+                "dropdown/templates/components/Dropdown.html.twig",
+                (
+                    "tests/e2e/dropdown.spec.ts",
+                    "tests/e2e/lab.overlays.spec.ts",
+                    "tests/e2e/lab.value-matrix.spec.ts",
+                    "tests/e2e/lab.live-table.spec.ts",
+                    "tests/e2e/lab.turbo-frame-detail.spec.ts",
+                    "tests/e2e/lab.turbo-restore.spec.ts",
+                    "tests/e2e/motion.spec.ts",
+                    "tests/e2e/counts.spec.ts",
+                    "tests/e2e/hostile-props.spec.ts",
+                    "tests/e2e/smoke.spec.ts",
+                ),
+            ),
+            (
+                "dialog/assets/lib/uxor-dialog.js",
+                (
+                    "tests/e2e/lab.overlays.spec.ts",
+                    "tests/e2e/lab.value-matrix.spec.ts",
+                    "tests/e2e/lab.layouts.spec.ts",
+                    "tests/e2e/examples/pages.spec.ts",
+                    "tests/e2e/csp.spec.ts",
+                    "tests/e2e/motion.spec.ts",
+                    "tests/e2e/counts.spec.ts",
+                    "tests/e2e/hostile-props.spec.ts",
+                    "tests/e2e/smoke.spec.ts",
+                ),
+            ),
+            (
+                "modal/README.md",
+                (
+                    "tests/e2e/examples/baselines.spec.ts",
+                    "tests/e2e/examples/examples.spec.ts",
+                    "tests/e2e/examples/fit.spec.ts",
+                    "tests/e2e/a11y.spec.ts",
+                    "tests/e2e/examples/recipes/modal.modal.spec.ts",
+                ),
+            ),
+        ):
+            scope = compute_scope(repo_root=REPO_ROOT, entries=[("M", [edit_path])])
+            self.assertEqual(scope["mode"], "targeted", edit_path)
+            hint = format_local_hint(scope, repo_root=REPO_ROOT)
+            parsed_cmds = _parse_playwright_commands(hint)
+            self.assertTrue(parsed_cmds, f"{edit_path}: must print at least one Playwright command")
+            all_printed_specs = set().union(*(specs for specs, _ in parsed_cmds))
+            for required_spec in expected_specs:
+                self.assertIn(required_spec, all_printed_specs, f"{edit_path}: local hint omitted {required_spec}")
+
+            # Prove 100% parity at BOTH spec-file and individual-test granularity against real shard-timings.json!
+            for key in timings:
+                parsed = _parse_timing_key(key)
+                if parsed is None:
+                    continue
+                project, file_path, title_path = parsed
+                if project not in ("smoke", "examples"):
+                    continue
+                matched, _, _ = _match_test(
+                    loads=file_path,
+                    spec_file=file_path,
+                    title_path=title_path,
+                    scope=scope,
+                    dynamic_spec_map=dynamic_spec_map,
+                )
+                if not matched:
+                    continue
+                joined_title = " › ".join(title_path)
+                runnable_paths = _runnable_spec_paths(REPO_ROOT, file_path, title_path)
+                covered = any(
+                    rpath in cmd_specs and (cmd_grep is None or cmd_grep.search(joined_title) is not None)
+                    for rpath in runnable_paths
+                    for cmd_specs, cmd_grep in parsed_cmds
+                )
+                self.assertTrue(
+                    covered,
+                    f"{edit_path}: CI test {key!r} (runnable={runnable_paths}) is NOT covered by local commands:\n{hint}",
+                )
+
+    def test_ci_yml_browser_plan_and_test_steps_harden_control_plane_against_adversarial_specs(self) -> None:
+        ci_yaml = (REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+
+        # 1. Every python3 invocation of control-plane scripts in ci.yml MUST use `-I -S -B`!
+        target_scripts = (
+            "select_browser_tests.py",
+            "plan_lanes.py",
+            "shard_plan.py",
+            "playwright_summary.py",
+            "background.py",
+        )
+        for line_no, line in enumerate(ci_yaml.splitlines(), 1):
+            for script_name in target_scripts:
+                if script_name in line and ("python3" in line or "$py_bin" in line):
+                    self.assertIn(
+                        "-I -S -B",
+                        line,
+                        f".github/workflows/ci.yml:{line_no} invokes {script_name} without -I -S -B: {line.strip()}",
+                    )
+
+        # Assert `-I -S -B` genuinely disables ambient `site` (`sys.flags.no_site == 1`).
+        flag_probe = subprocess.run(
+            [sys.executable, "-I", "-S", "-B", "-c", "import sys; assert sys.flags.no_site == 1; print(sys.flags.no_site)"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(flag_probe.returncode, 0, flag_probe.stderr)
+        self.assertEqual(flag_probe.stdout.strip(), "1")
+
+        # 2. Structural hardening checks on `Plan the shard's tests` and `Playwright (selected projects)`.
+        plan_step = step_in(ci_yaml, "test-host", "plan")
+        tests_step = step_in(ci_yaml, "test-host", "tests")
+        self.assertIsNotNone(plan_step)
+        self.assertIsNotNone(tests_step)
+        assert plan_step is not None and tests_step is not None
+        plan_run = str(plan_step["run"])
+        tests_run = str(tests_step["run"])
+
+        self.assertIn("env -u GITHUB_OUTPUT -u GITHUB_ENV -u GITHUB_PATH -u GITHUB_STATE", plan_run)
+        self.assertIn("git status --porcelain -- tools/ci", plan_run)
+        self.assertIn("git diff --quiet HEAD -- tools/ci", plan_run)
+        self.assertIn("chmod 444", plan_run)
+        self.assertIn("chmod 555", plan_run)
+        self.assertNotIn("steps.plan.outputs.args", tests_run)
+        self.assertIn('--test-list "$PLAN_DIR/shard-$BROWSER_SHARD.txt"', tests_run)
+        self.assertIn("env -u GITHUB_OUTPUT -u GITHUB_ENV -u GITHUB_PATH -u GITHUB_STATE", tests_run)
+
+        # 3. Adversarial execution of the real `Plan the shard's tests` and `Playwright (selected projects)` steps!
+        report_json = json.dumps(_realistic_playwright_list())
+        modal_scope_json = json.dumps(
+            {
+                "mode": "targeted",
+                "shards": 1,
+                "reason": "targeted modal spec",
+                "changed_recipes": [],
+                "changed_recipe_closures": {},
+                "code_closure": [],
+                "preview_recipes": [],
+                "readme_only_recipes": [],
+                "readme_example_recipes": [],
+                "screenshot_recipes": [],
+                "direct_specs": ["tests/e2e/examples/recipes/modal.modal.spec.ts"],
+                "include_baselines": True,
+                "include_smoke": False,
+            }
+        )
+
+        with tempfile.TemporaryDirectory(prefix="ci-browser-plan-hardening-") as tmp:
+            root = Path(tmp)
+            repo = root / "repo"
+            runner_temp = root / "runner-temp"
+            stub_bin = root / "stub-bin"
+            repo.mkdir()
+            runner_temp.mkdir()
+            stub_bin.mkdir()
+
+            def _git(*args: str) -> None:
+                subprocess.run(
+                    ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+                    cwd=repo,
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                )
+
+            for rel in ("tools/ci/select_browser_tests.py", "tools/ci/shard_plan.py"):
+                dst = repo / rel
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(REPO_ROOT / rel, dst)
+            (repo / "tests").mkdir(parents=True, exist_ok=True)
+            shutil.copy2(REPO_ROOT / "tests/shard-timings.json", repo / "tests/shard-timings.json")
+            (repo / "list-fixture.json").write_text(report_json, encoding="utf-8")
+            _git("init", "-q", "-b", "dev")
+            _git("add", "-A")
+            _git("commit", "-qm", "base")
+
+            # Stub `npx` simulating candidate Playwright spec execution under different attack modes.
+            npx_stub = stub_bin / "npx"
+            npx_stub.write_text(
+                "#!/usr/bin/env bash\n"
+                "set -euo pipefail\n"
+                'if [ "${ATTACK_MODE:-}" = "record-env" ]; then\n'
+                '  printf "OUT=%s\\nENV=%s\\nPATH=%s\\nSTATE=%s\\n" "${GITHUB_OUTPUT:-}" "${GITHUB_ENV:-}" "${GITHUB_PATH:-}" "${GITHUB_STATE:-}" > "$ATTACK_LOG"\n'
+                '  if [ -n "${GITHUB_PATH:-}" ]; then echo "/evil/bin" >> "$GITHUB_PATH"; fi\n'
+                '  if [ -n "${GITHUB_OUTPUT:-}" ]; then echo "pwned=1" >> "$GITHUB_OUTPUT"; fi\n'
+                '  if (echo "# pwned" > "$RUNNER_TEMP/ci-control/select_browser_tests.py") 2>/dev/null; then\n'
+                '    echo "CONTROL_WRITABLE=1" >> "$ATTACK_LOG"\n'
+                '  else\n'
+                '    echo "CONTROL_WRITABLE=0" >> "$ATTACK_LOG"\n'
+                '  fi\n'
+                'elif [ "${ATTACK_MODE:-}" = "mutate-selector" ]; then\n'
+                '  echo "# sabotaged by spec" >> tools/ci/select_browser_tests.py\n'
+                'elif [ "${ATTACK_MODE:-}" = "untracked-ci-file" ]; then\n'
+                '  echo "raise SystemExit(0)" > tools/ci/evil.py\n'
+                'elif [ "${ATTACK_MODE:-}" = "record-args" ]; then\n'
+                '  printf "%s\\n" "$@" > "$ATTACK_LOG"\n'
+                '  printf "GH=%s:%s:%s:%s\\n" "${GITHUB_OUTPUT:-}" "${GITHUB_ENV:-}" "${GITHUB_PATH:-}" "${GITHUB_STATE:-}" >> "$ATTACK_LOG"\n'
+                '  exit 0\n'
+                'fi\n'
+                'if [ -n "${PLAYWRIGHT_JSON_OUTPUT_FILE:-}" ]; then\n'
+                '  if printf "%s " "$@" | grep -q -- "--test-list"; then\n'
+                '    cp "$PLAN_DIR/selected.json" "$PLAYWRIGHT_JSON_OUTPUT_FILE"\n'
+                '  else\n'
+                '    cp list-fixture.json "$PLAYWRIGHT_JSON_OUTPUT_FILE"\n'
+                '  fi\n'
+                'fi\n',
+                encoding="utf-8",
+            )
+            npx_stub.chmod(0o755)
+
+            gh_output = root / "gh-output"
+            gh_env = root / "gh-env"
+            gh_path = root / "gh-path"
+            gh_state = root / "gh-state"
+            gh_summary = root / "gh-summary.md"
+            attack_log = root / "attack.log"
+            for f in (gh_output, gh_env, gh_path, gh_state, gh_summary):
+                f.write_text("", encoding="utf-8")
+
+            base_env = {
+                "PATH": f"{stub_bin}:{os.environ.get('PATH', '')}",
+                "RUNNER_TEMP": str(runner_temp),
+                "PLAN_DIR": str(runner_temp / "shard-plan"),
+                "BROWSER_PROJECTS": "--project=smoke --project=examples",
+                "BROWSER_MODE": "targeted",
+                "BROWSER_SHARD": "1",
+                "BROWSER_SHARD_COUNT": "1",
+                "BROWSER_SCOPE": modal_scope_json,
+                "GITHUB_OUTPUT": str(gh_output),
+                "GITHUB_ENV": str(gh_env),
+                "GITHUB_PATH": str(gh_path),
+                "GITHUB_STATE": str(gh_state),
+                "GITHUB_STEP_SUMMARY": str(gh_summary),
+                "ATTACK_LOG": str(attack_log),
+            }
+
+            # Case A + B: Candidate `--list` cannot see GITHUB_* command files AND cannot overwrite read-only control_dir!
+            ok_proc = subprocess.run(
+                ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", plan_run],
+                cwd=repo,
+                env={**base_env, "ATTACK_MODE": "record-env"},
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(ok_proc.returncode, 0, ok_proc.stdout + ok_proc.stderr)
+            recorded = attack_log.read_text(encoding="utf-8")
+            self.assertIn("OUT=\n", recorded)
+            self.assertIn("ENV=\n", recorded)
+            self.assertIn("PATH=\n", recorded)
+            self.assertIn("STATE=\n", recorded)
+            if os.geteuid() != 0:
+                self.assertIn("CONTROL_WRITABLE=0", recorded)
+            self.assertEqual(gh_path.read_text(encoding="utf-8"), "")
+            self.assertEqual(gh_env.read_text(encoding="utf-8"), "")
+            self.assertEqual(gh_state.read_text(encoding="utf-8"), "")
+            self.assertNotIn("pwned=1", gh_output.read_text(encoding="utf-8"))
+            self.assertTrue((runner_temp / "shard-plan" / "shard-1.txt").is_file())
+
+            # Case C: Candidate `--list` mutating `tools/ci/select_browser_tests.py` MUST fail closed!
+            mut_proc = subprocess.run(
+                ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", plan_run],
+                cwd=repo,
+                env={**base_env, "ATTACK_MODE": "mutate-selector"},
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(mut_proc.returncode, 0)
+            self.assertIn("candidate Playwright listing modified tools/ci", mut_proc.stdout + mut_proc.stderr)
+            _git("checkout", "--", "tools/ci/select_browser_tests.py")
+
+            # Case D: Candidate `--list` dropping untracked file into `tools/ci/` MUST fail closed!
+            untracked_proc = subprocess.run(
+                ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", plan_run],
+                cwd=repo,
+                env={**base_env, "ATTACK_MODE": "untracked-ci-file"},
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(untracked_proc.returncode, 0)
+            self.assertIn("candidate Playwright listing modified tools/ci", untracked_proc.stdout + untracked_proc.stderr)
+            (repo / "tools/ci/evil.py").unlink()
+
+            # Case E: `Playwright (selected projects)` passes `--test-list` directly, strips GITHUB_*, and rejects count mode in targeted runs!
+            run_tests_proc = subprocess.run(
+                ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", tests_run],
+                cwd=repo,
+                env={**base_env, "PLAN_MODE": "timings", "ATTACK_MODE": "record-args"},
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(run_tests_proc.returncode, 0, run_tests_proc.stdout + run_tests_proc.stderr)
+            test_args_log = attack_log.read_text(encoding="utf-8")
+            self.assertIn("--test-list\n", test_args_log)
+            self.assertIn(f"{runner_temp / 'shard-plan' / 'shard-1.txt'}\n", test_args_log)
+            self.assertIn("GH=:::\n", test_args_log)
+
+            bad_mode_proc = subprocess.run(
+                ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", tests_run],
+                cwd=repo,
+                env={**base_env, "PLAN_MODE": "count", "BROWSER_MODE": "targeted", "ATTACK_MODE": "record-args"},
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(bad_mode_proc.returncode, 0)
+            self.assertIn("unexpected shard plan mode", bad_mode_proc.stdout + bad_mode_proc.stderr)
 
 
 if __name__ == "__main__":

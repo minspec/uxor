@@ -13,18 +13,19 @@ Two subcommands:
           recipe/spec matches zero tests.
 
 Usage:
-  python3 -I -B tools/ci/select_browser_tests.py scope [options]
-  python3 -I -B tools/ci/select_browser_tests.py filter --list <all.json> --scope <scope.json> --out <selected.json>
+  python3 -I -S -B tools/ci/select_browser_tests.py scope [options]
+  python3 -I -S -B tools/ci/select_browser_tests.py filter --list <all.json> --scope <scope.json> --out <selected.json>
 """
 
 from __future__ import annotations
 
 import argparse
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 import json
 import math
 import os
 from pathlib import Path
+import posixpath
 import re
 import shlex
 import subprocess
@@ -92,9 +93,9 @@ _GENERATED_SPEC_RE = re.compile(r"^tests/e2e/examples/recipes/([a-z0-9-]+)\.(.+\
 
 # Dependency extraction patterns applied to lexed code/string tokens (never comments).
 _TWIG_COMP_RE = re.compile(r"<twig:([A-Za-z0-9_]+(?::[A-Za-z0-9_]+)*)\b")
-_TWIG_INCLUDE_RE = re.compile(
-    r"""(?:\{%-?\s*(?:extends|include|use|embed|form_theme)\b[^%]*?|\binclude\s*\(\s*)['"]([^'"]+\.html\.twig)['"]"""
-)
+_TWIG_TEMPLATE_TAG_RE = re.compile(r"\{%-?\s*(extends|include|use|embed|form_theme)\b([\s\S]*?)-?%\}")
+_TWIG_INCLUDE_FN_RE = re.compile(r"(?<![.\w])\binclude\s*\(([^)]*)\)")
+_TWIG_QUOTED_TEMPLATE_RE = re.compile(r"""['"]([^'"]+\.html\.twig)['"]""")
 _TWIG_FN_RE = re.compile(r"\b(uxor_[a-z0-9_]+)\b")
 _DATA_CTRL_RE = re.compile(r"""data-controller\s*=\s*['"]([^'"]+)['"]""")
 _UXOR_IDENT_RE = re.compile(r"\b(uxor-[a-z0-9-]+)\b")
@@ -102,16 +103,27 @@ _PHP_NS_DECL_RE = re.compile(r"\bnamespace\s+([A-Za-z_][A-Za-z0-9_\\]*)\s*;")
 _PHP_NS_REF_RE = re.compile(r"(?<![A-Za-z0-9_\\])\\?(App\\UXor\\[A-Za-z0-9_]+)\b")
 _PHP_TWIG_CTOR_RE = re.compile(r"\bnew\s+\\?(?:Twig\\)?Twig(?:Function|Filter)\s*\(\s*\Z")
 _PHP_TEMPLATE_STR_RE = re.compile(r"^(?:components|layouts|form)/[A-Za-z0-9_./-]+\.html\.twig\Z")
-_JS_IMPORT_CTX_RE = re.compile(r"(?:\bfrom|\bimport\s*\(?)\s*\Z")
+_JS_IMPORT_CTX_RE = re.compile(r"(?:(?<![.\w$])\bfrom|(?<![.\w$])\bimport(?:\s*\()?)\s*\Z")
+_JS_DYN_IMPORT_CALL_RE = re.compile(r"(?<![.\w$])\bimport\s*\(")
+_JS_DYN_EXEC_RE = re.compile(r"(?<![.\w$])\b(?:eval|require)\s*\(|\bnew\s+Function\s*\(")
+_JS_FROM_AT_END_RE = re.compile(r"(?:^|[;{}])\s*(?:import|export)\b[^;{}]*\bfrom\s*\Z")
+_JS_REGEX_BEFORE_KEYWORDS: frozenset[str] = frozenset(
+    {"return", "case", "throw", "typeof", "in", "instanceof", "void", "delete", "new", "yield", "await", "of", "else", "do"}
+)
+_JS_REGEX_BEFORE_PUNCT: frozenset[str] = frozenset("([{,;:!?&=|^~+-*%<>")
 _EXAMPLE_FENCE_RE = re.compile(
     r"^```(\S+)[ \t]+(\{[\s\S]*?\})[ \t]*\r?\n([\s\S]*?)\r?\n```[ \t]*\r?$",
     re.MULTILINE,
 )
 
-# Install-script parsing patterns for fresh-install closure scoping.
-_INSTALL_RECIPES_ARRAY_RE = re.compile(r"install_recipes=\(([^)]+)\)")
-_STANDALONE_CALL_RE = re.compile(r"verify_one_standalone_recipe\b[\s\S]*?(?=\n\s*\n|\n\s*#|\n\s*\}|\Z)")
-_INSTALL_KIT_CALL_RE = re.compile(r"install_kit_recipes\s+\S+\s+\S+([^\n]+)")
+# Install-script validation patterns for strictly fail-closed fresh-install closure scoping.
+_RECIPE_SLUG_RE = re.compile(r"^[a-z0-9-]+\Z")
+_SHELL_ALLOWED_SOURCE_RE = re.compile(r"""^["']?\$root/tools/tests/install-scenario\.sh["']?\Z""")
+_SHELL_HEREDOC_RE = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1(?:\s|\Z)")
+_SHELL_INSTALL_RECIPES_ASSIGN_RE = re.compile(r"^install_recipes=\(([^)]*)\)\s*\Z")
+_SHELL_CONTROL_OP_RE = re.compile(r"[;&|`]|(?:\$\()")
+_OVERLAY_RECIPES: frozenset[str] = frozenset({"drawer", "dropdown", "modal"})
+_FIT_SPECIAL_RECIPES: frozenset[str] = frozenset({"data-table", "pagination", "navbar", "stat-card", "dashboard-home", "layouts"})
 
 # Dedicated tests/e2e/<spec>.spec.ts -> impacted recipes.
 SPEC_RECIPES: dict[str, frozenset[str]] = {
@@ -123,24 +135,10 @@ SPEC_RECIPES: dict[str, frozenset[str]] = {
     "tests/e2e/dropdown.spec.ts": frozenset({"dropdown"}),
     "tests/e2e/dropzone.spec.ts": frozenset({"dropzone"}),
     "tests/e2e/editor.spec.ts": frozenset({"editor"}),
-    "tests/e2e/forms.spec.ts": frozenset(
-        {
-            "alert",
-            "autocomplete",
-            "button",
-            "calendar",
-            "checkbox",
-            "date-picker",
-            "dropzone",
-            "form-field",
-            "form-theme",
-            "input",
-            "label",
-            "radio",
-            "select",
-            "textarea",
-        }
-    ),
+    "tests/e2e/forms.spec.ts": frozenset({
+        "alert", "autocomplete", "button", "calendar", "checkbox", "date-picker", "dropzone",
+        "form-field", "form-theme", "input", "label", "radio", "select", "textarea",
+    }),
     "tests/e2e/lab.autocomplete.spec.ts": frozenset({"autocomplete"}),
     "tests/e2e/lab.calendar.spec.ts": frozenset({"calendar"}),
     "tests/e2e/lab.chart.spec.ts": frozenset({"chart"}),
@@ -152,28 +150,12 @@ SPEC_RECIPES: dict[str, frozenset[str]] = {
     "tests/e2e/lab.dropzone-options.spec.ts": frozenset({"dropzone"}),
     "tests/e2e/lab.dropzone.spec.ts": frozenset({"dropzone"}),
     "tests/e2e/lab.editor.spec.ts": frozenset({"editor"}),
-    "tests/e2e/lab.form-back.spec.ts": frozenset(
-        {"autocomplete", "calendar", "date-picker", "form-theme", "input", "label"}
-    ),
-    "tests/e2e/lab.layouts.spec.ts": frozenset(
-        {
-            "dashboard-home",
-            "forgot-password",
-            "layouts",
-            "login",
-            "mobile-nav",
-            "nav-menu",
-            "navbar",
-            "not-found",
-            "section-nav",
-            "settings-profile",
-            "side-nav",
-            "sidebar",
-            "signup",
-            "theme-toggle",
-            "toast",
-        }
-    ),
+    "tests/e2e/lab.form-back.spec.ts": frozenset({"autocomplete", "calendar", "date-picker", "form-theme", "input", "label"}),
+    "tests/e2e/lab.layouts.spec.ts": frozenset({
+        "dashboard-home", "forgot-password", "layouts", "login", "mobile-nav", "nav-menu",
+        "navbar", "not-found", "section-nav", "settings-profile", "side-nav", "sidebar",
+        "signup", "theme-toggle", "toast",
+    }),
     "tests/e2e/lab.live-drawer.spec.ts": frozenset({"drawer"}),
     "tests/e2e/lab.live-form.spec.ts": frozenset({"alert", "form-theme"}),
     "tests/e2e/lab.live-modal.spec.ts": frozenset({"modal"}),
@@ -183,18 +165,10 @@ SPEC_RECIPES: dict[str, frozenset[str]] = {
     "tests/e2e/lab.nav-menu.spec.ts": frozenset({"mobile-nav", "nav-menu", "navbar", "navigation"}),
     "tests/e2e/lab.permanent-plus-live.spec.ts": frozenset({"turbo"}),
     "tests/e2e/lab.popover.spec.ts": frozenset({"popover"}),
-    "tests/e2e/lab.primitives.spec.ts": frozenset(
-        {
-            "accordion",
-            "command-palette",
-            "confirm-dialog",
-            "copy-button",
-            "password-input",
-            "segmented-control",
-            "stepper",
-            "turbo",
-        }
-    ),
+    "tests/e2e/lab.primitives.spec.ts": frozenset({
+        "accordion", "command-palette", "confirm-dialog", "copy-button",
+        "password-input", "segmented-control", "stepper", "turbo",
+    }),
     "tests/e2e/lab.section-nav.spec.ts": frozenset({"navigation", "section-nav", "tabs"}),
     "tests/e2e/lab.side-nav.spec.ts": frozenset({"navigation", "side-nav"}),
     "tests/e2e/lab.tooltip.spec.ts": frozenset({"tooltip"}),
@@ -350,6 +324,30 @@ _LAYOUT_PAGE_RECIPES: dict[str, frozenset[str]] = {
     "error": frozenset({"layouts", "not-found"}),
 }
 
+_FIT_SUBSTRING_RULES: tuple[tuple[str, frozenset[str]], ...] = (
+    ("data table pager", frozenset({"data-table", "pagination"})),
+    ("the navbar keeps", frozenset({"navbar"})),
+    ("stat card example", frozenset({"stat-card"})),
+    ("dashboard-home example", frozenset({"dashboard-home", "stat-card"})),
+    ("layout fixture's dashboard", frozenset({"dashboard-home", "layouts", "stat-card"})),
+)
+
+# Shared granular title-rule specs: (spec_path, use_joined_title, rules, default_hit_on_unmatched)
+_TITLE_RULE_SPECS: dict[str, tuple[bool, tuple[tuple[re.Pattern[str], frozenset[str]], ...], bool]] = {
+    "tests/e2e/motion.spec.ts": (True, _MOTION_TITLE_RULES, True),
+    "tests/e2e/counts.spec.ts": (False, _COUNTS_TITLE_RULES, True),
+    "tests/e2e/csp.spec.ts": (True, _CSP_TITLE_RULES, False),
+    "tests/e2e/hostile-props.spec.ts": (False, _HOSTILE_PROPS_SPECIFIC, True),
+}
+_SPECIAL_GRANULAR_SPECS: frozenset[str] = frozenset({
+    "tests/e2e/a11y.spec.ts",
+    "tests/e2e/lab.value-matrix.spec.ts",
+    "tests/e2e/lab.overlays.spec.ts",
+    "tests/e2e/contrast.spec.ts",
+    "tests/e2e/smoke.spec.ts",
+    *_TITLE_RULE_SPECS,
+})
+
 _PREVIEW_TITLE_RE = re.compile(r"^([a-z0-9-]+)/")
 _FIT_390_RE = re.compile(r"^the README example ([a-z0-9-]+)/")
 _A11Y_PREVIEW_RE = re.compile(r"^a11y /preview/([a-z0-9-]+)/")
@@ -381,11 +379,11 @@ def _is_valid_int(value: Any) -> bool:
 
 
 def _strip_twig_comments(source: str) -> str:
-    """Deterministic Twig scanner that removes `{# ... #}` comments while preserving strings inside `{{ }}`/`{% %}`."""
+    """Deterministic fail-closed Twig scanner that removes `{# ... #}` comments while preserving strings in tags."""
     out: list[str] = []
     i = 0
     n = len(source)
-    in_tag: str | None = None  # "}}" or "%}"
+    in_tag: str | None = None
     quote: str | None = None
 
     while i < n:
@@ -393,7 +391,7 @@ def _strip_twig_comments(source: str) -> str:
             if source.startswith("{#", i):
                 end = source.find("#}", i + 2)
                 if end == -1:
-                    break
+                    raise ValueError("unclosed Twig comment `{#`")
                 i = end + 2
                 continue
             if source.startswith("{{", i):
@@ -435,13 +433,97 @@ def _strip_twig_comments(source: str) -> str:
     return "".join(out)
 
 
+_JS_SIMPLE_ESCAPES: dict[str, str] = {
+    "n": "\n",
+    "r": "\r",
+    "t": "\t",
+    "b": "\b",
+    "f": "\f",
+    "v": "\v",
+    "'": "'",
+    '"': '"',
+    "`": "`",
+    "\\": "\\",
+}
+
+
+def _decode_js_escape(source: str, pos: int) -> tuple[str, int]:
+    """Decode one JS string/template escape starting at `pos` (`source[pos] == '\\\\'`)."""
+    n = len(source)
+    if pos + 1 >= n:
+        raise ValueError("unterminated JS escape sequence")
+    ch = source[pos + 1]
+    if ch == "\n":
+        return "", pos + 2
+    if ch == "\r":
+        return "", pos + 3 if pos + 2 < n and source[pos + 2] == "\n" else pos + 2
+    if ch in _JS_SIMPLE_ESCAPES:
+        return _JS_SIMPLE_ESCAPES[ch], pos + 2
+    if ch == "0":
+        if pos + 2 < n and source[pos + 2].isdigit():
+            raise ValueError("unsupported legacy octal JS escape")
+        return "\0", pos + 2
+    if ch == "x":
+        hex2 = source[pos + 2 : pos + 4]
+        if len(hex2) != 2 or not all(c in "0123456789abcdefABCDEF" for c in hex2):
+            raise ValueError(f"malformed JS hex escape \\x{hex2}")
+        return chr(int(hex2, 16)), pos + 4
+    if ch == "u":
+        if pos + 2 < n and source[pos + 2] == "{":
+            close = source.find("}", pos + 3)
+            if close == -1:
+                raise ValueError("unterminated JS unicode code point escape")
+            hex_cp = source[pos + 3 : close]
+            if not hex_cp or not all(c in "0123456789abcdefABCDEF" for c in hex_cp):
+                raise ValueError(f"malformed JS unicode escape \\u{{{hex_cp}}}")
+            cp = int(hex_cp, 16)
+            if cp > 0x10FFFF:
+                raise ValueError(f"out-of-range JS unicode escape \\u{{{hex_cp}}}")
+            return chr(cp), close + 1
+        hex4 = source[pos + 2 : pos + 6]
+        if len(hex4) != 4 or not all(c in "0123456789abcdefABCDEF" for c in hex4):
+            raise ValueError(f"malformed JS unicode escape \\u{hex4}")
+        cp = int(hex4, 16)
+        next_pos = pos + 6
+        if 0xD800 <= cp <= 0xDBFF and source[next_pos : next_pos + 2] == "\\u":
+            low_hex = source[next_pos + 2 : next_pos + 6]
+            if len(low_hex) == 4 and all(c in "0123456789abcdefABCDEF" for c in low_hex):
+                low = int(low_hex, 16)
+                if 0xDC00 <= low <= 0xDFFF:
+                    return chr(0x10000 + ((cp - 0xD800) << 10) + (low - 0xDC00)), next_pos + 6
+        return chr(cp), next_pos
+    return ch, pos + 2
+
+
+def _can_start_js_regex(buf: list[str], tokens: list[tuple[str, str]]) -> bool:
+    tail = "".join(buf).rstrip()
+    if not tail:
+        if not tokens:
+            return True
+        prev_kind, prev_val = tokens[-1]
+        if prev_kind != "code":
+            return False
+        tail = prev_val.rstrip()
+        if not tail:
+            return True
+    if tail.endswith("++") or tail.endswith("--"):
+        return False
+    if tail[-1] in _JS_REGEX_BEFORE_PUNCT:
+        return True
+    word_m = re.search(r"([A-Za-z_$][A-Za-z0-9_$]*)\Z", tail)
+    return bool(word_m and word_m.group(1) in _JS_REGEX_BEFORE_KEYWORDS)
+
+
 def _scan_js_tokens(source: str) -> list[tuple[str, str]]:
-    """Deterministic JS lexer emitting `('code', text)` and `('string', content)` while dropping comments."""
+    """Fail-closed JS lexer emitting `code`, `string`, `template_part`, and `regex` tokens while dropping comments.
+
+    Decodes JS string/template escapes (`\\uXXXX`, `\\u{...}`, `\\xXX`) and raises `ValueError` on
+    unterminated strings, templates, regexes, block comments, or malformed escapes.
+    """
     tokens: list[tuple[str, str]] = []
     buf: list[str] = []
     i = 0
     n = len(source)
-    # Stack of brace depths for nested `${ ... }` expressions inside template literals.
     template_expr_braces: list[int] = []
 
     def _flush_code() -> None:
@@ -449,65 +531,96 @@ def _scan_js_tokens(source: str) -> list[tuple[str, str]]:
             tokens.append(("code", "".join(buf)))
             buf.clear()
 
-    def _scan_template_tail(pos: int) -> int:
+    def _scan_template(pos: int, *, interpolated_so_far: bool) -> int:
         chunk: list[str] = []
         while pos < n:
             ch = source[pos]
-            if ch == "\\" and pos + 1 < n:
-                chunk.append(source[pos + 1])
-                pos += 2
+            if ch == "\\":
+                decoded, pos = _decode_js_escape(source, pos)
+                chunk.append(decoded)
                 continue
             if ch == "`":
-                tokens.append(("string", "".join(chunk)))
+                kind = "template_part" if interpolated_so_far else "string"
+                tokens.append((kind, "".join(chunk)))
                 return pos + 1
             if ch == "$" and pos + 1 < n and source[pos + 1] == "{":
-                tokens.append(("string", "".join(chunk)))
+                tokens.append(("template_part", "".join(chunk)))
                 template_expr_braces.append(0)
                 return pos + 2
             chunk.append(ch)
             pos += 1
-        tokens.append(("string", "".join(chunk)))
-        return pos
+        raise ValueError("unterminated JS template literal")
 
     while i < n:
         ch = source[i]
-        # Line comment `// ...`
         if ch == "/" and i + 1 < n and source[i + 1] == "/":
             _flush_code()
             nl = source.find("\n", i + 2)
             i = n if nl == -1 else nl + 1
             continue
-        # Block comment `/* ... */`
         if ch == "/" and i + 1 < n and source[i + 1] == "*":
             _flush_code()
             end = source.find("*/", i + 2)
-            i = n if end == -1 else end + 2
+            if end == -1:
+                raise ValueError("unterminated JS block comment")
+            i = end + 2
             continue
-        # Single or double quoted string literal
+        if ch == "/" and _can_start_js_regex(buf, tokens):
+            _flush_code()
+            start = i
+            i += 1
+            in_class = False
+            closed = False
+            while i < n:
+                rc = source[i]
+                if rc == "\\" and i + 1 < n:
+                    i += 2
+                    continue
+                if rc in ("\n", "\r"):
+                    break
+                if rc == "[":
+                    in_class = True
+                elif rc == "]" and in_class:
+                    in_class = False
+                elif rc == "/" and not in_class:
+                    i += 1
+                    while i < n and source[i].isalpha():
+                        i += 1
+                    closed = True
+                    break
+                i += 1
+            if not closed:
+                raise ValueError("unterminated JS regex literal")
+            tokens.append(("regex", source[start:i]))
+            continue
         if ch in ("'", '"'):
             _flush_code()
             quote = ch
             i += 1
             str_buf: list[str] = []
+            closed = False
             while i < n:
                 c = source[i]
-                if c == "\\" and i + 1 < n:
-                    str_buf.append(source[i + 1])
-                    i += 2
+                if c == "\\":
+                    decoded, i = _decode_js_escape(source, i)
+                    str_buf.append(decoded)
                     continue
+                if c in ("\n", "\r"):
+                    break
                 if c == quote:
                     i += 1
+                    closed = True
                     break
                 str_buf.append(c)
                 i += 1
+            if not closed:
+                raise ValueError("unterminated JS string literal")
             tokens.append(("string", "".join(str_buf)))
             continue
-        # Template literal
         if ch == "`":
             _flush_code()
-            i = _scan_template_tail(i + 1)
+            i = _scan_template(i + 1, interpolated_so_far=False)
             continue
-        # Track nested braces inside `${ ... }` template interpolations
         if template_expr_braces:
             if ch == "{":
                 template_expr_braces[-1] += 1
@@ -515,22 +628,20 @@ def _scan_js_tokens(source: str) -> list[tuple[str, str]]:
                 if template_expr_braces[-1] == 0:
                     _flush_code()
                     template_expr_braces.pop()
-                    i = _scan_template_tail(i + 1)
+                    i = _scan_template(i + 1, interpolated_so_far=True)
                     continue
                 template_expr_braces[-1] -= 1
         buf.append(ch)
         i += 1
 
+    if template_expr_braces:
+        raise ValueError("unterminated JS template expression")
     _flush_code()
     return tokens
 
 
 def _scan_php_tokens(source: str) -> list[tuple[str, str]]:
-    """Deterministic PHP lexer emitting `('code', text)` and `('string', content)`.
-
-    Discards `//`, `#` (preserving PHP 8 `#[Attribute]` syntax), and `/* ... */` comments,
-    and handles single/double strings and heredoc/nowdoc blocks.
-    """
+    """Fail-closed PHP lexer emitting `('code', text)` and `('string', content)` while dropping comments."""
     tokens: list[tuple[str, str]] = []
     buf: list[str] = []
     i = 0
@@ -543,25 +654,23 @@ def _scan_php_tokens(source: str) -> list[tuple[str, str]]:
 
     while i < n:
         ch = source[i]
-        # Line comment `// ...`
         if ch == "/" and i + 1 < n and source[i + 1] == "/":
             _flush_code()
             nl = source.find("\n", i + 2)
             i = n if nl == -1 else nl + 1
             continue
-        # Hash comment `# ...` (but NOT PHP 8 attribute `#[`)
         if ch == "#" and not (i + 1 < n and source[i + 1] == "["):
             _flush_code()
             nl = source.find("\n", i + 1)
             i = n if nl == -1 else nl + 1
             continue
-        # Block comment `/* ... */`
         if ch == "/" and i + 1 < n and source[i + 1] == "*":
             _flush_code()
             end = source.find("*/", i + 2)
-            i = n if end == -1 else end + 2
+            if end == -1:
+                raise ValueError("unterminated PHP block comment")
+            i = end + 2
             continue
-        # Heredoc / Nowdoc: `<<<LABEL` or `<<<'LABEL'` or `<<<"LABEL"`
         if source.startswith("<<<", i):
             hm = re.match(r"<<<[ \t]*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1[ \t]*\r?\n", source[i:])
             if hm:
@@ -569,19 +678,17 @@ def _scan_php_tokens(source: str) -> list[tuple[str, str]]:
                 label = hm.group(2)
                 body_start = i + hm.end()
                 end_m = re.search(rf"^[ \t]*{re.escape(label)}(?=[^A-Za-z0-9_]|\Z)", source[body_start:], re.MULTILINE)
-                if end_m:
-                    tokens.append(("string", source[body_start : body_start + end_m.start()]))
-                    i = body_start + end_m.end()
-                else:
-                    tokens.append(("string", source[body_start:]))
-                    i = n
+                if not end_m:
+                    raise ValueError(f"unterminated PHP heredoc `{label}`")
+                tokens.append(("string", source[body_start : body_start + end_m.start()]))
+                i = body_start + end_m.end()
                 continue
-        # Single or double quoted string
         if ch in ("'", '"'):
             _flush_code()
             quote = ch
             i += 1
             str_buf: list[str] = []
+            closed = False
             while i < n:
                 c = source[i]
                 if c == "\\" and i + 1 < n:
@@ -590,9 +697,12 @@ def _scan_php_tokens(source: str) -> list[tuple[str, str]]:
                     continue
                 if c == quote:
                     i += 1
+                    closed = True
                     break
                 str_buf.append(c)
                 i += 1
+            if not closed:
+                raise ValueError("unterminated PHP string literal")
             tokens.append(("string", "".join(str_buf)))
             continue
         buf.append(ch)
@@ -608,7 +718,7 @@ def _committed_path(file_path: str) -> str:
 
 
 class _FsSource:
-    """Passive read-only view over a repository working directory (never follows symlinks)."""
+    """Passive fail-closed read-only view over a repository working directory (never follows symlinks)."""
 
     def __init__(self, repo_root: Path) -> None:
         self.root = repo_root
@@ -622,14 +732,18 @@ class _FsSource:
                 if entry.is_symlink() or not entry.is_dir(follow_symlinks=False):
                     continue
                 manifest = Path(entry.path) / "manifest.json"
-                if manifest.is_file() and not manifest.is_symlink():
+                if manifest.is_symlink():
+                    raise ValueError(f"symlinked manifest is not allowed: {entry.name}/manifest.json")
+                if manifest.is_file():
                     recipes.append(entry.name)
         recipes.sort()
         return recipes
 
     def list_files(self, rel_dir: str, *, suffix: str = "") -> list[str]:
         start = self.root / rel_dir if rel_dir else self.root
-        if not start.exists() or start.is_symlink() or not start.is_dir():
+        if start.is_symlink():
+            raise ValueError(f"symlinked directory is not allowed: {rel_dir}")
+        if not start.exists() or not start.is_dir():
             return []
         found: list[str] = []
 
@@ -637,9 +751,9 @@ class _FsSource:
             cur_abs = self.root / cur_rel if cur_rel else self.root
             with os.scandir(cur_abs) as entries:
                 for entry in entries:
-                    if entry.is_symlink():
-                        continue
                     rel = f"{cur_rel}/{entry.name}" if cur_rel else entry.name
+                    if entry.is_symlink():
+                        raise ValueError(f"symlink is not allowed: {rel}")
                     if entry.is_dir(follow_symlinks=False):
                         _walk(rel)
                     elif entry.is_file(follow_symlinks=False):
@@ -650,24 +764,31 @@ class _FsSource:
         found.sort()
         return found
 
-    def read_text(self, rel_path: str) -> str | None:
+    def read_text(self, rel_path: str, *, required: bool = False) -> str | None:
         target = self.root / rel_path
-        if not target.exists() or target.is_symlink() or not target.is_file():
+        if target.is_symlink():
+            raise ValueError(f"symlink is not allowed: {rel_path}")
+        if not target.exists():
+            if required:
+                raise ValueError(f"missing required file: {rel_path}")
             return None
+        if not target.is_file():
+            raise ValueError(f"not a regular file: {rel_path}")
         try:
             return target.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
-            return None
+        except (OSError, UnicodeDecodeError) as err:
+            raise ValueError(f"unreadable file {rel_path}: {err}") from err
 
 
 class _GitRefSource:
-    """Passive read-only view over a git commit/tree via `git ls-tree` + `git cat-file --batch`."""
+    """Passive fail-closed read-only view over a git commit/tree via `git ls-tree` + `git cat-file --batch`."""
 
     def __init__(self, repo_root: Path, ref: str) -> None:
         self.root = repo_root
         self.ref = ref
         self._blobs: dict[str, str] = {}
-        self._cache: dict[str, str | None] = {}
+        self._symlinks: set[str] = set()
+        self._cache: dict[str, str | Exception] = {}
         proc = subprocess.run(
             ["git", "-C", str(repo_root), "ls-tree", "-r", "-z", ref],
             capture_output=True,
@@ -685,14 +806,20 @@ class _GitRefSource:
             if len(parts) < 3:
                 continue
             mode, obj_type, sha = parts[0], parts[1], parts[2]
-            # Ignore symlinks (mode 120000) and submodules (160000).
+            rel = path_bytes.decode("utf-8", errors="surrogateescape")
+            if mode == "120000":
+                self._symlinks.add(rel)
+                continue
             if obj_type != "blob" or mode not in ("100644", "100755"):
                 continue
-            rel = path_bytes.decode("utf-8", errors="surrogateescape")
             self._blobs[rel] = sha
 
     def list_recipes(self) -> list[str]:
         recipes: list[str] = []
+        for rel in self._symlinks:
+            head, sep, rest = rel.partition("/")
+            if sep and rest == "manifest.json" and "/" not in head:
+                raise ValueError(f"symlinked manifest in {self.ref}: {rel}")
         for rel in self._blobs:
             head, sep, rest = rel.partition("/")
             if sep and rest == "manifest.json" and "/" not in head:
@@ -702,6 +829,9 @@ class _GitRefSource:
 
     def list_files(self, rel_dir: str, *, suffix: str = "") -> list[str]:
         prefix = f"{rel_dir.rstrip('/')}/" if rel_dir else ""
+        for sym in self._symlinks:
+            if sym == rel_dir or sym.startswith(prefix):
+                raise ValueError(f"symlink in {self.ref} is not allowed: {sym}")
         found = [
             rel
             for rel in self._blobs
@@ -728,37 +858,108 @@ class _GitRefSource:
         for rel in missing:
             nl = data.find(b"\n", pos)
             if nl == -1:
-                self._cache[rel] = None
+                self._cache[rel] = ValueError(f"truncated git cat-file output for {rel}")
                 break
             header = data[pos:nl].decode("ascii", errors="ignore").split()
             pos = nl + 1
             if len(header) >= 3 and header[1] == "blob":
                 size = int(header[2])
                 raw = data[pos : pos + size]
-                pos += size + 1  # trailing newline emitted by --batch
+                pos += size + 1
                 try:
                     self._cache[rel] = raw.decode("utf-8")
-                except UnicodeDecodeError:
-                    self._cache[rel] = None
+                except UnicodeDecodeError as err:
+                    self._cache[rel] = ValueError(f"invalid UTF-8 in {self.ref}:{rel}: {err}")
             else:
-                self._cache[rel] = None
+                self._cache[rel] = ValueError(f"unreadable git object {self.ref}:{rel}")
 
     def prefetch(self, paths: list[str]) -> None:
         self._batch_load(paths)
 
-    def read_text(self, rel_path: str) -> str | None:
+    def read_text(self, rel_path: str, *, required: bool = False) -> str | None:
+        if rel_path in self._symlinks:
+            raise ValueError(f"symlink in {self.ref} is not allowed: {rel_path}")
         if rel_path not in self._blobs:
+            if required:
+                raise ValueError(f"missing required file in {self.ref}: {rel_path}")
             return None
         if rel_path not in self._cache:
             self._batch_load([rel_path])
-        return self._cache.get(rel_path)
+        cached = self._cache.get(rel_path)
+        if isinstance(cached, Exception):
+            raise cached
+        return cached
+
+
+def _extract_js_refs(
+    *,
+    recipe: str,
+    rel: str,
+    source: str,
+    js_file_owner: Mapping[str, str],
+    ctrl_owner: Mapping[str, str],
+) -> set[str]:
+    """Fail-closed JS safety scan: decodes escapes, resolves relative imports, and rejects dynamic imports."""
+    tokens = _scan_js_tokens(source)
+    refs: set[str] = set()
+    rel_app_path = rel[len(recipe) + 1 :] if rel.startswith(f"{recipe}/") else rel
+
+    for idx, (kind, value) in enumerate(tokens):
+        if kind == "code":
+            if "\\u" in value:
+                raise ValueError(f"{rel}: unicode-escaped JS identifier/keyword is not supported")
+            if _JS_DYN_EXEC_RE.search(value):
+                raise ValueError(f"{rel}: dynamic JS eval/Function/require is not supported")
+            for call_m in _JS_DYN_IMPORT_CALL_RE.finditer(value):
+                # Only allow `import(<static-string>)` where `import(` sits right before a single static string literal.
+                trailing = value[call_m.end() :]
+                if trailing.strip():
+                    raise ValueError(f"{rel}: dynamic JS import() with non-literal argument")
+                nxt = tokens[idx + 1] if idx + 1 < len(tokens) else None
+                after = tokens[idx + 2] if idx + 2 < len(tokens) else None
+                if (
+                    nxt is None
+                    or nxt[0] != "string"
+                    or after is None
+                    or after[0] != "code"
+                    or not after[1].lstrip().startswith((")", ","))
+                ):
+                    raise ValueError(f"{rel}: dynamic JS import() with non-literal argument")
+            if _JS_FROM_AT_END_RE.search(value):
+                nxt = tokens[idx + 1] if idx + 1 < len(tokens) else None
+                if nxt is None or nxt[0] != "string":
+                    raise ValueError(f"{rel}: non-literal JS module specifier after from")
+            for m in _UXOR_IDENT_RE.finditer(value):
+                owner = ctrl_owner.get(m.group(1))
+                if owner and owner != recipe:
+                    refs.add(owner)
+        elif kind in ("string", "template_part"):
+            if kind == "string" and idx > 0 and tokens[idx - 1][0] == "code" and _JS_IMPORT_CTX_RE.search(tokens[idx - 1][1]):
+                if value.startswith(("./", "../")):
+                    target = posixpath.normpath(posixpath.join(posixpath.dirname(rel_app_path), value))
+                    if target == ".." or target.startswith("../") or target.startswith("/"):
+                        raise ValueError(f"{rel}: relative JS import escapes kit root: {value!r}")
+                    owner = js_file_owner.get(target)
+                    if owner is None:
+                        raise ValueError(f"{rel}: unresolved relative JS import {value!r} ({target})")
+                    if owner != recipe:
+                        refs.add(owner)
+            for m in _UXOR_IDENT_RE.finditer(value):
+                owner = ctrl_owner.get(m.group(1))
+                if owner and owner != recipe:
+                    refs.add(owner)
+    return refs
 
 
 def _build_graph_from_source(source: _FsSource | _GitRefSource) -> dict[str, Any]:
+    """Build the 2-layer reverse dependency graph.
+
+    `manifest.json` `dependencies.recipe` is the primary authoritative code graph, augmented by a
+    strictly fail-closed safety scan of Twig/JS/PHP files (including documented soft integration hooks).
+    """
     recipes = source.list_recipes()
     recipe_set = set(recipes)
 
-    # Collect all paths we will read (batch prefetch when backed by git).
     recipe_templates: dict[str, list[str]] = {}
     recipe_js: dict[str, list[str]] = {}
     recipe_php: dict[str, list[str]] = {}
@@ -782,7 +983,7 @@ def _build_graph_from_source(source: _FsSource | _GitRefSource) -> dict[str, Any
     comp_owner: dict[str, str] = {}
     tmpl_owner: dict[str, str] = {}
     ctrl_owner: dict[str, str] = {}
-    lib_owner: dict[str, str] = {}
+    js_file_owner: dict[str, str] = {}
     php_ns_owner: dict[str, str] = {}
     twig_fn_owner: dict[str, str] = {}
 
@@ -792,24 +993,21 @@ def _build_graph_from_source(source: _FsSource | _GitRefSource) -> dict[str, Any
             sub = rel[len(t_prefix) :]
             tmpl_owner[sub] = recipe
             if sub.startswith("components/") and sub.endswith(".html.twig"):
-                comp_name = sub[len("components/") : -len(".html.twig")].replace("/", ":")
-                comp_owner[comp_name] = recipe
+                comp_owner[sub[len("components/") : -len(".html.twig")].replace("/", ":")] = recipe
 
+        r_prefix = f"{recipe}/"
         for rel in recipe_js[recipe]:
+            app_path = rel[len(r_prefix) :]
+            js_file_owner[app_path] = recipe
             base = rel.rsplit("/", 1)[-1]
-            if f"/{'controllers'}/" in f"/{rel}" and base.endswith("_controller.js"):
-                ctrl_name = base[: -len("_controller.js")].replace("_", "-")
-                ctrl_owner[ctrl_name] = recipe
-            elif f"/{'lib'}/" in f"/{rel}":
-                lib_owner[base] = recipe
+            if "/controllers/" in f"/{rel}" and base.endswith("_controller.js"):
+                ctrl_owner[base[: -len("_controller.js")].replace("_", "-")] = recipe
 
         for rel in recipe_php[recipe]:
-            text = source.read_text(rel)
-            if not text:
-                continue
-            php_tokens = _scan_php_tokens(text)
+            text = source.read_text(rel, required=True)
+            assert text is not None
             prev_code = ""
-            for kind, value in php_tokens:
+            for kind, value in _scan_php_tokens(text):
                 if kind == "code":
                     ns_match = _PHP_NS_DECL_RE.search(value)
                     if ns_match:
@@ -820,17 +1018,29 @@ def _build_graph_from_source(source: _FsSource | _GitRefSource) -> dict[str, Any
                         twig_fn_owner[value] = recipe
                     prev_code = ""
 
-    def _extract_twig_refs(text: str) -> set[str]:
+    def _extract_twig_refs(text: str, *, where: str) -> set[str]:
         clean = _strip_twig_comments(text)
         refs: set[str] = set()
         for m in _TWIG_COMP_RE.finditer(clean):
             owner = comp_owner.get(m.group(1))
             if owner:
                 refs.add(owner)
-        for m in _TWIG_INCLUDE_RE.finditer(clean):
-            owner = tmpl_owner.get(m.group(1))
-            if owner:
-                refs.add(owner)
+        for tag_m in _TWIG_TEMPLATE_TAG_RE.finditer(clean):
+            literals = _TWIG_QUOTED_TEMPLATE_RE.findall(tag_m.group(2))
+            if not literals:
+                raise ValueError(f"{where}: dynamic or non-literal Twig {tag_m.group(1)} tag")
+            for tmpl in literals:
+                owner = tmpl_owner.get(tmpl)
+                if owner:
+                    refs.add(owner)
+        for fn_m in _TWIG_INCLUDE_FN_RE.finditer(clean):
+            literals = _TWIG_QUOTED_TEMPLATE_RE.findall(fn_m.group(1))
+            if not literals:
+                raise ValueError(f"{where}: dynamic or non-literal Twig include() call")
+            for tmpl in literals:
+                owner = tmpl_owner.get(tmpl)
+                if owner:
+                    refs.add(owner)
         for m in _TWIG_FN_RE.finditer(clean):
             owner = twig_fn_owner.get(m.group(1))
             if owner:
@@ -853,9 +1063,8 @@ def _build_graph_from_source(source: _FsSource | _GitRefSource) -> dict[str, Any
     readme_example_recipes: set[str] = set()
 
     for recipe in recipes:
-        raw_manifest = source.read_text(f"{recipe}/manifest.json")
-        if raw_manifest is None:
-            raise ValueError(f"unreadable manifest: {recipe}/manifest.json")
+        raw_manifest = source.read_text(f"{recipe}/manifest.json", required=True)
+        assert raw_manifest is not None
         parsed = loads_strict_json(raw_manifest)
         if not isinstance(parsed, dict):
             raise ValueError(f"invalid manifest object: {recipe}/manifest.json")
@@ -863,78 +1072,67 @@ def _build_graph_from_source(source: _FsSource | _GitRefSource) -> dict[str, Any
         declared: list[str] = []
         if isinstance(deps_field, dict):
             recipe_list = deps_field.get("recipe")
+            if recipe_list is not None and not isinstance(recipe_list, list):
+                raise ValueError(f"invalid dependencies.recipe list: {recipe}/manifest.json")
             if isinstance(recipe_list, list):
-                declared.extend(item for item in recipe_list if isinstance(item, str))
+                for item in recipe_list:
+                    if not isinstance(item, str):
+                        raise ValueError(f"invalid dependencies.recipe entry: {recipe}/manifest.json")
+                    declared.append(item)
         elif isinstance(deps_field, list):
-            declared.extend(item for item in deps_field if isinstance(item, str))
+            for item in deps_field:
+                if not isinstance(item, str):
+                    raise ValueError(f"invalid dependencies entry: {recipe}/manifest.json")
+                declared.append(item)
+        elif deps_field is not None:
+            raise ValueError(f"invalid dependencies field: {recipe}/manifest.json")
         for dep in declared:
             if dep in recipe_set and dep != recipe:
                 manifest_deps[recipe].add(dep)
                 code_deps[recipe].add(dep)
 
         for rel in recipe_templates[recipe]:
-            text = source.read_text(rel)
-            if text:
-                refs = _extract_twig_refs(text)
-                refs.discard(recipe)
-                code_deps[recipe].update(refs)
+            text = source.read_text(rel, required=True)
+            assert text is not None
+            refs = _extract_twig_refs(text, where=rel)
+            refs.discard(recipe)
+            code_deps[recipe].update(refs)
 
         for rel in recipe_js[recipe]:
-            text = source.read_text(rel)
-            if not text:
-                continue
-            js_tokens = _scan_js_tokens(text)
-            prev_code = ""
-            for kind, value in js_tokens:
-                if kind == "code":
-                    for m in _UXOR_IDENT_RE.finditer(value):
-                        owner = ctrl_owner.get(m.group(1))
-                        if owner and owner != recipe:
-                            code_deps[recipe].add(owner)
-                    prev_code = value
-                elif kind == "string":
-                    if _JS_IMPORT_CTX_RE.search(prev_code) and value.endswith(".js"):
-                        fname = value.rsplit("/", 1)[-1]
-                        if fname in lib_owner and lib_owner[fname] != recipe:
-                            code_deps[recipe].add(lib_owner[fname])
-                        elif fname.endswith("_controller.js"):
-                            ctrl_name = fname[: -len("_controller.js")].replace("_", "-")
-                            owner = ctrl_owner.get(ctrl_name)
-                            if owner and owner != recipe:
-                                code_deps[recipe].add(owner)
-                    for m in _UXOR_IDENT_RE.finditer(value):
-                        owner = ctrl_owner.get(m.group(1))
-                        if owner and owner != recipe:
-                            code_deps[recipe].add(owner)
-                    prev_code = ""
+            text = source.read_text(rel, required=True)
+            assert text is not None
+            code_deps[recipe].update(
+                _extract_js_refs(
+                    recipe=recipe,
+                    rel=rel,
+                    source=text,
+                    js_file_owner=js_file_owner,
+                    ctrl_owner=ctrl_owner,
+                )
+            )
 
         for rel in recipe_php[recipe]:
-            text = source.read_text(rel)
-            if not text:
-                continue
+            text = source.read_text(rel, required=True)
+            assert text is not None
             for kind, value in _scan_php_tokens(text):
                 if kind == "code":
                     for m in _PHP_NS_REF_RE.finditer(value):
                         owner = php_ns_owner.get(m.group(1))
                         if owner and owner != recipe:
                             code_deps[recipe].add(owner)
-                elif kind == "string":
-                    if _PHP_TEMPLATE_STR_RE.match(value):
-                        owner = tmpl_owner.get(value)
-                        if owner and owner != recipe:
-                            code_deps[recipe].add(owner)
+                elif kind == "string" and _PHP_TEMPLATE_STR_RE.match(value):
+                    owner = tmpl_owner.get(value)
+                    if owner and owner != recipe:
+                        code_deps[recipe].add(owner)
 
         readme_text = source.read_text(f"{recipe}/README.md")
-        if readme_text:
+        if readme_text is not None:
             for match in _EXAMPLE_FENCE_RE.finditer(readme_text):
-                try:
-                    options = loads_strict_json(match.group(2))
-                except ValueError:
-                    continue
+                options = loads_strict_json(match.group(2))
                 if not isinstance(options, dict):
-                    continue
+                    raise ValueError(f"{recipe}/README.md: example fence options must be a JSON object")
                 readme_example_recipes.add(recipe)
-                refs = _extract_twig_refs(match.group(3))
+                refs = _extract_twig_refs(match.group(3), where=f"{recipe}/README.md")
                 refs.discard(recipe)
                 readme_deps[recipe].update(refs)
 
@@ -1020,44 +1218,182 @@ def compute_impact(graph: Mapping[str, Any], seeds: list[str] | set[str]) -> tup
     return sorted(closure), sorted(preview)
 
 
+def _extract_shell_commands(path: str, text: str) -> list[str]:
+    """Extract logical non-comment shell lines while skipping heredoc bodies and joining `\\` continuations."""
+    lines = text.splitlines()
+    logical: list[str] = []
+    i = 0
+    n = len(lines)
+    in_heredoc: str | None = None
+    in_single_quote = False
+
+    def _toggle_single_quote(segment: str, state: bool) -> bool:
+        j = 0
+        while j < len(segment):
+            ch = segment[j]
+            if not state and ch == "\\" and j + 1 < len(segment):
+                j += 2
+                continue
+            if not state and ch == "#":
+                break
+            if ch == "'":
+                state = not state
+            j += 1
+        return state
+
+    while i < n:
+        raw = lines[i]
+        i += 1
+        if in_heredoc is not None:
+            if raw.strip() == in_heredoc:
+                in_heredoc = None
+            continue
+        if in_single_quote:
+            in_single_quote = _toggle_single_quote(raw, in_single_quote)
+            continue
+        stripped = raw.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        buf = raw
+        while buf.endswith("\\") and i < n:
+            buf = buf[:-1] + " " + lines[i].lstrip()
+            i += 1
+        hd_m = _SHELL_HEREDOC_RE.search(buf)
+        if hd_m:
+            in_heredoc = hd_m.group(2)
+        in_single_quote = _toggle_single_quote(buf, False)
+        if not in_single_quote:
+            logical.append(buf.strip())
+    return logical
+
+
+def _split_shell_simple_commands(line: str) -> list[list[str]]:
+    """Tokenize a shell line into simple commands split on `;`, `&&`, `||`, `|`, `{`, `}` (fail-closed on syntax error)."""
+    lexer = shlex.shlex(line, posix=True, punctuation_chars=";&|")
+    lexer.whitespace_split = True
+    lexer.commenters = "#"
+    raw_tokens = list(lexer)
+    commands: list[list[str]] = []
+    cur: list[str] = []
+    for tok in raw_tokens:
+        if tok in (";", "&&", "||", "|", "&", "{", "}", "then", "do", "else", "fi", "done"):
+            if cur:
+                commands.append(cur)
+                cur = []
+        else:
+            cur.append(tok)
+    if cur:
+        commands.append(cur)
+    return commands
+
+
 def _fresh_install_closure_from_source(
     source: _FsSource | _GitRefSource,
     graph: Mapping[str, Any],
 ) -> set[str]:
-    """Dynamically extract every recipe installed by fresh-install.sh, docker-install.sh,
-    and install-scenario.sh, plus its transitive recipe dependencies."""
+    """Strictly fail-closed parser extracting every recipe installed by fresh-install.sh,
+    docker-install.sh, and install-scenario.sh, plus its transitive recipe dependencies.
+
+    Raises `ValueError` on any missing/unreadable script or unrecognized command/variable/syntax
+    so callers fail closed (`skip_fresh_install = False`).
+    """
     recipe_set = set(graph["recipes"])
     roots: set[str] = set()
 
-    scenario_text = source.read_text("tools/tests/install-scenario.sh")
-    fresh_text = source.read_text("tools/tests/fresh-install.sh")
-    docker_text = source.read_text("tools/tests/docker-install.sh")
-    if not scenario_text or not fresh_text or not docker_text:
-        return set()
+    scripts: dict[str, str] = {}
+    for rel in (
+        "tools/tests/install-scenario.sh",
+        "tools/tests/fresh-install.sh",
+        "tools/tests/docker-install.sh",
+    ):
+        content = source.read_text(rel)
+        if not content:
+            raise ValueError(f"missing or empty fresh-install script: {rel}")
+        scripts[rel] = content
 
-    for m in _INSTALL_RECIPES_ARRAY_RE.finditer(scenario_text):
-        for tok in m.group(1).split():
-            cleaned = tok.strip("'\"")
-            if cleaned in recipe_set:
-                roots.add(cleaned)
+    for path, content in scripts.items():
+        is_scenario = path == "tools/tests/install-scenario.sh"
+        for line in _extract_shell_commands(path, content):
+            # Reject shell command substitution or backticks inside recipe-declaration lines.
+            assign_m = _SHELL_INSTALL_RECIPES_ASSIGN_RE.match(line)
+            if assign_m is not None:
+                if not is_scenario:
+                    raise ValueError(f"{path}: unexpected install_recipes assignment outside install-scenario.sh")
+                inner = assign_m.group(1)
+                if _SHELL_CONTROL_OP_RE.search(inner):
+                    raise ValueError(f"{path}: shell metacharacter inside install_recipes=(...)")
+                items = shlex.split(inner, comments=True)
+                if not items:
+                    raise ValueError(f"{path}: empty install_recipes=(...)")
+                for item in items:
+                    if not _RECIPE_SLUG_RE.match(item) or item not in recipe_set:
+                        raise ValueError(f"{path}: unrecognized install_recipes entry {item!r}")
+                    roots.add(item)
+                continue
 
-    for m in _STANDALONE_CALL_RE.finditer(scenario_text):
-        block = re.sub(r"\\\r?\n", " ", m.group(0))
-        for tok in re.findall(r"(?:^|\s)['\"]?([a-z0-9-]+)['\"]?(?=\s|\Z)", block):
-            if tok in recipe_set:
-                roots.add(tok)
+            if "install_recipes" in line:
+                # Only allow the exact fallback expansion inside install_kit_recipes() in install-scenario.sh.
+                if is_scenario and line == 'if [ "$#" -eq 0 ]; then set -- "${install_recipes[@]}"; fi':
+                    continue
+                raise ValueError(f"{path}: unrecognized install_recipes usage: {line}")
 
-    for script_text in (fresh_text, docker_text):
-        for m in _INSTALL_KIT_CALL_RE.finditer(script_text):
-            for tok in m.group(1).split():
-                cleaned = tok.strip("'\"")
-                if cleaned in recipe_set:
-                    roots.add(cleaned)
+            if line in ("install_kit_recipes() {", "verify_one_standalone_recipe() {", "verify_standalone_recipes() {"):
+                if not is_scenario:
+                    raise ValueError(f"{path}: unexpected helper definition: {line}")
+                continue
+
+            # Only parse shell commands relevant to control flow, sourcing, eval, or recipe installs.
+            if not any(
+                kw in line
+                for kw in ("eval", "source", ". ", "ux:install", "install_kit_recipes", "verify_one_standalone_recipe")
+            ):
+                continue
+
+            for cmd in _split_shell_simple_commands(line):
+                if not cmd:
+                    continue
+                head = cmd[0]
+                if head == "eval":
+                    raise ValueError(f"{path}: unrecognized eval command")
+                if head in ("source", "."):
+                    if is_scenario or len(cmd) != 2 or not _SHELL_ALLOWED_SOURCE_RE.match(cmd[1]):
+                        raise ValueError(f"{path}: unrecognized sourced script: {' '.join(cmd)}")
+                    continue
+                if "ux:install" in cmd:
+                    allowed_helper = is_scenario and (
+                        (len(cmd) >= 3 and cmd[0] == "app_console" and cmd[1] == "ux:install" and cmd[2] == "$recipe")
+                        or (
+                            len(cmd) >= 4
+                            and cmd[0] == "$php_bin"
+                            and cmd[1] == "bin/console"
+                            and cmd[2] == "ux:install"
+                            and cmd[3] == "$recipe"
+                        )
+                    )
+                    if not allowed_helper:
+                        raise ValueError(f"{path}: unrecognized ux:install invocation: {' '.join(cmd)}")
+                    continue
+                if head == "install_kit_recipes":
+                    if len(cmd) < 3:
+                        raise ValueError(f"{path}: malformed install_kit_recipes call: {' '.join(cmd)}")
+                    for extra in cmd[3:]:
+                        if not _RECIPE_SLUG_RE.match(extra) or extra not in recipe_set:
+                            raise ValueError(f"{path}: unrecognized install_kit_recipes recipe {extra!r}")
+                        roots.add(extra)
+                    continue
+                if head == "verify_one_standalone_recipe":
+                    if len(cmd) < 5:
+                        raise ValueError(f"{path}: malformed verify_one_standalone_recipe call: {' '.join(cmd)}")
+                    recipe_arg = cmd[4]
+                    if not _RECIPE_SLUG_RE.match(recipe_arg) or recipe_arg not in recipe_set:
+                        raise ValueError(f"{path}: unrecognized standalone recipe {recipe_arg!r}")
+                    roots.add(recipe_arg)
+                    continue
 
     if not roots:
-        return set()
+        raise ValueError("no recipes extracted from fresh-install scripts")
 
-    # Downward transitive closure across both manifest and code dependencies (fail-closed superset).
+    # Downward transitive closure across both manifest and safety-scan code dependencies (fail-closed superset).
     deps_map: Mapping[str, list[str]] = graph["code_deps"]
     installed: set[str] = set(roots)
     stack = list(roots)
@@ -1126,6 +1462,7 @@ def _evaluate_fresh_install_skip(
     recipes_changed_structure: bool,
     common_recipes: set[str],
     fresh_closure: set[str],
+    fresh_closure_error: str = "",
 ) -> tuple[bool, str]:
     if full_suite:
         return False, "full suite required"
@@ -1133,6 +1470,8 @@ def _evaluate_fresh_install_skip(
         return False, "no changed files provided"
     if recipes_changed_structure:
         return False, "recipe directory set changed"
+    if fresh_closure_error:
+        return False, f"fresh-install closure failed closed ({fresh_closure_error})"
     if not fresh_closure:
         return False, "could not compute fresh-install closure"
 
@@ -1187,18 +1526,20 @@ def _build_dynamic_spec_map(
         return found
 
     e2e_dir = repo_root / "tests" / "e2e"
-    if e2e_dir.is_dir() and not e2e_dir.is_symlink():
+    if e2e_dir.is_symlink():
+        raise ValueError("symlinked tests/e2e directory is not allowed")
+    if e2e_dir.is_dir():
         with os.scandir(e2e_dir) as entries:
             for entry in entries:
-                if entry.is_symlink() or not entry.is_file(follow_symlinks=False):
-                    continue
                 if not entry.name.endswith(".spec.ts") or entry.name.startswith("release."):
                     continue
                 rel = f"tests/e2e/{entry.name}"
+                if entry.is_symlink() or not entry.is_file(follow_symlinks=False):
+                    raise ValueError(f"symlinked or non-regular spec is not allowed: {rel}")
                 try:
                     text = Path(entry.path).read_text(encoding="utf-8")
-                except (OSError, UnicodeDecodeError):
-                    continue
+                except (OSError, UnicodeDecodeError) as err:
+                    raise ValueError(f"unreadable spec {rel}: {err}") from err
                 refs = _scan_text(text)
                 stem = entry.name[: -len(".spec.ts")]
                 if stem in recipes:
@@ -1209,22 +1550,25 @@ def _build_dynamic_spec_map(
 
     for recipe in sorted(recipes):
         tests_dir = repo_root / recipe / "tests"
-        if not tests_dir.is_dir() or tests_dir.is_symlink():
+        if tests_dir.is_symlink():
+            raise ValueError(f"symlinked recipe tests directory is not allowed: {recipe}/tests")
+        if not tests_dir.is_dir():
             continue
         with os.scandir(tests_dir) as entries:
             for entry in entries:
-                if entry.is_symlink() or not entry.is_file(follow_symlinks=False):
-                    continue
                 if not entry.name.endswith(".spec.ts"):
                     continue
+                rel = f"{recipe}/tests/{entry.name}"
+                if entry.is_symlink() or not entry.is_file(follow_symlinks=False):
+                    raise ValueError(f"symlinked or non-regular recipe spec is not allowed: {rel}")
                 gen_rel = f"tests/e2e/examples/recipes/{recipe}.{entry.name}"
                 refs = {recipe}
                 try:
                     refs.update(_scan_text(Path(entry.path).read_text(encoding="utf-8")))
-                except (OSError, UnicodeDecodeError):
-                    pass
+                except (OSError, UnicodeDecodeError) as err:
+                    raise ValueError(f"unreadable recipe spec {rel}: {err}") from err
                 dynamic[gen_rel] = refs
-                dynamic[f"{recipe}/tests/{entry.name}"] = refs
+                dynamic[rel] = refs
 
     return {k: frozenset(v) for k, v in dynamic.items()}
 
@@ -1288,24 +1632,11 @@ def _match_test(
     if spec_file == "tests/e2e/examples/fit.spec.ts" or loads == "tests/e2e/examples/fit.spec.ts":
         m = _FIT_390_RE.match(leaf_title)
         if m:
-            if m.group(1) in target_preview:
-                return True, {m.group(1)}, set()
-            return False, set(), set()
-        if "data table pager" in leaf_title:
-            hit = {"data-table", "pagination"} & target_preview
-            return (bool(hit), hit, set())
-        if "the navbar keeps" in leaf_title:
-            hit = {"navbar"} & target_preview
-            return (bool(hit), hit, set())
-        if "stat card example" in leaf_title:
-            hit = {"stat-card"} & target_preview
-            return (bool(hit), hit, set())
-        if "dashboard-home example" in leaf_title:
-            hit = {"dashboard-home", "stat-card"} & target_preview
-            return (bool(hit), hit, set())
-        if "layout fixture's dashboard" in leaf_title:
-            hit = {"dashboard-home", "layouts", "stat-card"} & target_preview
-            return (bool(hit), hit, set())
+            return (True, {m.group(1)}, set()) if m.group(1) in target_preview else (False, set(), set())
+        for needle, mapped in _FIT_SUBSTRING_RULES:
+            if needle in leaf_title:
+                hit = mapped & target_preview
+                return (bool(hit), hit, set())
         return (has_code_changes, set(), set())
 
     # 4. examples/baselines.spec.ts (0.3s sanity check on orphaned screenshots)
@@ -1409,65 +1740,35 @@ def _match_test(
     if spec_file == "tests/e2e/lab.overlays.spec.ts" or loads == "tests/e2e/lab.overlays.spec.ts":
         if not has_code_changes:
             return False, set(), set()
-        if top_title in ("drawer", "dropdown", "modal"):
+        if top_title in _OVERLAY_RECIPES:
             if top_title in code_closure:
                 return True, {top_title}, set()
             return False, set(), set()
         return True, set(), set()
 
-    # 10. motion.spec.ts
-    if spec_file == "tests/e2e/motion.spec.ts" or loads == "tests/e2e/motion.spec.ts":
+    # 10-14. Granular title-rule specs (motion, counts, csp, hostile-props)
+    rule_spec = spec_file if spec_file in _TITLE_RULE_SPECS else (loads if loads in _TITLE_RULE_SPECS else None)
+    if rule_spec is not None:
         if not has_code_changes:
             return False, set(), set()
-        for pat, mapped in _MOTION_TITLE_RULES:
-            if pat.search(joined_title):
+        if rule_spec == "tests/e2e/counts.spec.ts" and leaf_title.startswith("measure:"):
+            return False, set(), set()
+        use_joined, rules, default_hit = _TITLE_RULE_SPECS[rule_spec]
+        subject = joined_title if use_joined else leaf_title
+        for pat, mapped in rules:
+            if pat.search(subject):
                 hit = mapped & code_closure
                 return (bool(hit), hit, set())
-        return True, set(), set()
-
-    # 11. counts.spec.ts
-    if spec_file == "tests/e2e/counts.spec.ts" or loads == "tests/e2e/counts.spec.ts":
-        if not has_code_changes:
-            return False, set(), set()
-        if leaf_title.startswith("measure:"):
-            return False, set(), set()
-        for pat, mapped in _COUNTS_TITLE_RULES:
-            if pat.search(leaf_title):
-                hit = mapped & code_closure
-                return (bool(hit), hit, set())
-        return True, set(), set()
+        return (default_hit, set(), set())
 
     # 12. contrast.spec.ts
     if spec_file == "tests/e2e/contrast.spec.ts" or loads == "tests/e2e/contrast.spec.ts":
         cm = _CONTRAST_PAGER_RE.match(leaf_title)
         if cm:
-            if cm.group(1) in target_preview:
-                return True, {cm.group(1)}, set()
-            return False, set(), set()
+            return (True, {cm.group(1)}, set()) if cm.group(1) in target_preview else (False, set(), set())
         if "--uxor-brand" in leaf_title and "alert" in target_preview:
             return True, {"alert"}, set()
         return False, set(), set()
-
-    # 13. csp.spec.ts
-    if spec_file == "tests/e2e/csp.spec.ts" or loads == "tests/e2e/csp.spec.ts":
-        if not has_code_changes:
-            return False, set(), set()
-        for pat, mapped in _CSP_TITLE_RULES:
-            if pat.search(joined_title):
-                hit = mapped & code_closure
-                return (bool(hit), hit, set())
-        return False, set(), set()
-
-    # 14. hostile-props.spec.ts (kit-wide security tests always run on code changes; recipe-specific on match)
-    if spec_file == "tests/e2e/hostile-props.spec.ts" or loads == "tests/e2e/hostile-props.spec.ts":
-        if not has_code_changes:
-            return False, set(), set()
-        for pat, mapped in _HOSTILE_PROPS_SPECIFIC:
-            if pat.search(leaf_title):
-                hit = mapped & code_closure
-                return (bool(hit), hit, set())
-        # Kit-wide security test: runs on code changes, but does not satisfy per-recipe coverage on its own.
-        return True, set(), set()
 
     # 15. smoke.spec.ts: always included as lightweight sanity check when recipe code changed,
     #     or when a readme-only recipe has no preview examples and no dedicated spec.
@@ -1578,7 +1879,7 @@ def _full_scope(
     default_shards: int,
     reason: str,
     skip_fresh_install: bool = False,
-    fresh_install_reason: str = "",
+    fresh_install_reason: str | None = None,
 ) -> dict[str, Any]:
     return {
         "mode": "full",
@@ -1597,7 +1898,7 @@ def _full_scope(
         "include_baselines": False,
         "include_smoke": False,
         "skip_fresh_install": skip_fresh_install,
-        "fresh_install_reason": fresh_install_reason,
+        "fresh_install_reason": reason if fresh_install_reason is None else fresh_install_reason,
     }
 
 
@@ -1616,62 +1917,40 @@ def compute_scope(
         raise ValueError(f"default_shards must be an integer 1-20, got {default_shards}")
 
     root = Path(repo_root)
-
     if full_suite:
-        reason = full_reason or "full suite required"
-        return _full_scope(
-            default_shards=default_shards,
-            reason=reason,
-            skip_fresh_install=False,
-            fresh_install_reason=reason,
-        )
-
+        return _full_scope(default_shards=default_shards, reason=full_reason or "full suite required")
     if entries is None:
-        return _full_scope(
-            default_shards=default_shards,
-            reason="changed file status could not be parsed",
-            skip_fresh_install=False,
-            fresh_install_reason="changed file status could not be parsed",
-        )
-
+        return _full_scope(default_shards=default_shards, reason="changed file status could not be parsed")
     if not entries:
-        return _full_scope(
-            default_shards=default_shards,
-            reason="no changed files provided",
-            skip_fresh_install=False,
-            fresh_install_reason="no changed files provided",
-        )
+        return _full_scope(default_shards=default_shards, reason="no changed files provided")
 
     # Build dependency graph (union of HEAD and base_ref when base_ref is provided).
+    fresh_closure: set[str] = set()
+    fresh_closure_error = ""
     try:
         head_source = _FsSource(root)
         head_graph = _build_graph_from_source(head_source)
         head_recipes = set(head_graph["recipes"])
-        if base_ref:
-            base_source = _GitRefSource(root, base_ref)
-            base_graph = _build_graph_from_source(base_source)
+        head_example_recipes = set(head_graph["readme_example_recipes"])
+        base_source = _GitRefSource(root, base_ref) if base_ref else None
+        base_graph = _build_graph_from_source(base_source) if base_source is not None else None
+        if base_graph is not None:
             base_recipes = set(base_graph["recipes"])
             graph = _merge_graphs(head_graph, base_graph)
             common_recipes = head_recipes & base_recipes
             recipes_changed_structure = head_recipes != base_recipes
-            fresh_closure = _fresh_install_closure_from_source(head_source, head_graph) | _fresh_install_closure_from_source(
-                base_source, base_graph
-            )
-            head_example_recipes = set(head_graph["readme_example_recipes"])
         else:
-            graph = head_graph
-            common_recipes = head_recipes
-            recipes_changed_structure = False
-            fresh_closure = _fresh_install_closure_from_source(head_source, head_graph)
-            head_example_recipes = set(head_graph["readme_example_recipes"])
+            graph, common_recipes, recipes_changed_structure = head_graph, head_recipes, False
     except Exception as error:  # noqa: BLE001
-        msg = f"failed to build dependency graph ({error})"
-        return _full_scope(
-            default_shards=default_shards,
-            reason=msg,
-            skip_fresh_install=False,
-            fresh_install_reason=msg,
-        )
+        return _full_scope(default_shards=default_shards, reason=f"failed to build dependency graph ({error})")
+
+    try:
+        fresh_closure = _fresh_install_closure_from_source(head_source, head_graph)
+        if base_source is not None and base_graph is not None:
+            fresh_closure |= _fresh_install_closure_from_source(base_source, base_graph)
+    except Exception as error:  # noqa: BLE001
+        fresh_closure = set()
+        fresh_closure_error = str(error)
 
     skip_fresh, fresh_reason = _evaluate_fresh_install_skip(
         entries=entries,
@@ -1679,6 +1958,7 @@ def compute_scope(
         recipes_changed_structure=recipes_changed_structure,
         common_recipes=common_recipes,
         fresh_closure=fresh_closure,
+        fresh_closure_error=fresh_closure_error,
     )
 
     if recipes_changed_structure:
@@ -1743,17 +2023,7 @@ def compute_scope(
                 recipe = m_shot.group(1)
                 screenshot_recipes.add(recipe)
                 include_baselines = True
-                # Also include this recipe's own spec(s) in case the screenshot comes from testState().
-                tests_dir = root / recipe / "tests"
-                if tests_dir.is_dir() and not tests_dir.is_symlink():
-                    with os.scandir(tests_dir) as s_entries:
-                        for s_entry in s_entries:
-                            if (
-                                not s_entry.is_symlink()
-                                and s_entry.is_file(follow_symlinks=False)
-                                and s_entry.name.endswith(".spec.ts")
-                            ):
-                                direct_specs.add(f"tests/e2e/examples/recipes/{recipe}.{s_entry.name}")
+                direct_specs.update(_recipe_generated_specs(root, recipe))
                 continue
 
             # 4. Recipe code / manifest (<recipe>/templates|assets|src|config/** or <recipe>/manifest.json)
@@ -1823,9 +2093,8 @@ def compute_scope(
     # Read recorded timings (prefer trusted base_ref timings when available so PR cannot spoof shard count).
     timings_data: Any = None
     try:
-        if base_ref:
-            base_source_for_timings = _GitRefSource(root, base_ref)
-            raw_timings = base_source_for_timings.read_text("tests/shard-timings.json")
+        if base_source is not None:
+            raw_timings = base_source.read_text("tests/shard-timings.json")
             if raw_timings is not None:
                 timings_data = loads_strict_json(raw_timings)
         if timings_data is None:
@@ -1840,7 +2109,10 @@ def compute_scope(
     ):
         return _fallback("timings missing or invalid schema")
 
-    dynamic_spec_map = _build_dynamic_spec_map(root, known_recipes, graph["ctrl_owner"])
+    try:
+        dynamic_spec_map = _build_dynamic_spec_map(root, known_recipes, graph["ctrl_owner"])
+    except ValueError as error:
+        return _fallback(f"spec scan failed closed ({error})")
     est_seconds, est_tests = _estimate_targeted_runtime(
         scope=candidate_scope,
         timings_data=timings_data,
@@ -1876,6 +2148,17 @@ def compute_scope(
     return candidate_scope
 
 
+def _load_ctrl_owner(repo_root: Path) -> tuple[set[str], dict[str, str]]:
+    fs = _FsSource(repo_root)
+    recipes = set(fs.list_recipes())
+    ctrl_owner: dict[str, str] = {}
+    for recipe in recipes:
+        for rel in fs.list_files(f"{recipe}/assets/controllers", suffix="_controller.js"):
+            base = rel.rsplit("/", 1)[-1]
+            ctrl_owner[base[: -len("_controller.js")].replace("_", "-")] = recipe
+    return recipes, ctrl_owner
+
+
 def filter_playwright_list(
     *,
     report: Mapping[str, Any],
@@ -1902,13 +2185,7 @@ def filter_playwright_list(
         raise ValueError(f"filter expects scope mode 'targeted', got {scope.get('mode')!r}")
 
     root = Path(repo_root)
-    fs = _FsSource(root)
-    recipes = set(fs.list_recipes())
-    ctrl_owner: dict[str, str] = {}
-    for recipe in recipes:
-        for rel in fs.list_files(f"{recipe}/assets/controllers", suffix="_controller.js"):
-            base = rel.rsplit("/", 1)[-1]
-            ctrl_owner[base[: -len("_controller.js")].replace("_", "-")] = recipe
+    recipes, ctrl_owner = _load_ctrl_owner(root)
     dynamic_spec_map = _build_dynamic_spec_map(root, recipes, ctrl_owner)
 
     total_listed = 0
@@ -2002,7 +2279,142 @@ def filter_playwright_list(
     }
 
 
-def format_local_hint(scope: Mapping[str, Any], *, repo_root: str | os.PathLike[str]) -> str:
+def _recipe_generated_specs(root: Path, recipe: str) -> list[str]:
+    tdir = root / recipe / "tests"
+    if not tdir.is_dir() or tdir.is_symlink():
+        return []
+    found: list[str] = []
+    with os.scandir(tdir) as entries:
+        for entry in sorted(entries, key=lambda e: e.name):
+            if not entry.is_symlink() and entry.is_file(follow_symlinks=False) and entry.name.endswith(".spec.ts"):
+                found.append(f"tests/e2e/examples/recipes/{recipe}.{entry.name}")
+    return found
+
+
+def _runnable_spec_paths(root: Path, file_path: str, title_path: list[str]) -> list[str]:
+    m = _RECIPE_SPEC_RE.match(file_path)
+    if m:
+        return [f"tests/e2e/examples/recipes/{m.group(1)}.{m.group(2)}"]
+    if file_path == "tests/e2e/examples/fixtures.ts" and title_path:
+        fm = _FIXTURE_RECIPE_RE.match(title_path[0])
+        if fm:
+            return _recipe_generated_specs(root, fm.group(1))
+    return [file_path]
+
+
+def _select_local_specs(
+    scope: Mapping[str, Any],
+    *,
+    repo_root: Path,
+    timings_path: str | os.PathLike[str] | None = None,
+) -> tuple[list[str], str, list[str]]:
+    """Derive local Playwright spec commands using the exact same matching logic as `_match_test()`.
+
+    Returns `(grepped_preview_specs, grep_expr, full_specs)`. Every test selected by `_match_test()`
+    is guaranteed to run either inside `full_specs` or inside `grepped_preview_specs` matching `grep_expr`.
+    """
+    recipes, ctrl_owner = _load_ctrl_owner(repo_root)
+    dynamic_spec_map = _build_dynamic_spec_map(repo_root, recipes, ctrl_owner)
+
+    changed_recipes = set(scope.get("changed_recipes") or ())
+    code_closure = set(scope.get("code_closure") or ())
+    preview_recipes = set(scope.get("preview_recipes") or ())
+    readme_only = set(scope.get("readme_only_recipes") or ())
+    screenshot_recipes = set(scope.get("screenshot_recipes") or ())
+    target_preview = sorted(preview_recipes | readme_only | screenshot_recipes)
+    target_preview_set = set(target_preview)
+    target_recipe_specs = code_closure | readme_only | screenshot_recipes
+    non_example_readme = readme_only - set(scope.get("readme_example_recipes") or ())
+    has_code_changes = bool(changed_recipes)
+
+    grep_expr = "|".join(f"{re.escape(r)}/" for r in target_preview) if target_preview else ""
+    grep_re = re.compile(grep_expr) if grep_expr else None
+
+    grepped_preview_specs: set[str] = (
+        {"tests/e2e/examples/examples.spec.ts", "tests/e2e/examples/fit.spec.ts", "tests/e2e/a11y.spec.ts"}
+        if target_preview
+        else set()
+    )
+    full_specs: set[str] = set(scope.get("direct_specs") or ())
+
+    if scope.get("include_baselines"):
+        full_specs.add("tests/e2e/examples/baselines.spec.ts")
+    if has_code_changes or scope.get("include_smoke"):
+        full_specs.add("tests/e2e/smoke.spec.ts")
+    if has_code_changes:
+        full_specs.add("tests/e2e/hostile-props.spec.ts")
+        if any(mapped & code_closure for mapped in _LAYOUT_PAGE_RECIPES.values()):
+            full_specs.add("tests/e2e/examples/pages.spec.ts")
+        if _VALUE_MATRIX_ALL_RECIPES & code_closure:
+            full_specs.add("tests/e2e/lab.value-matrix.spec.ts")
+        if _OVERLAY_RECIPES & code_closure:
+            full_specs.add("tests/e2e/lab.overlays.spec.ts")
+        for spec_path, (_, rules, _) in _TITLE_RULE_SPECS.items():
+            if any(mapped & code_closure for _, mapped in rules):
+                full_specs.add(spec_path)
+        if any(mapped & code_closure for _, mapped in _A11Y_URL_RULES):
+            full_specs.add("tests/e2e/a11y.spec.ts")
+        if _FIT_SPECIAL_RECIPES & target_preview_set:
+            full_specs.add("tests/e2e/examples/fit.spec.ts")
+    if target_preview_set & {"alert", "data-table", "pagination"}:
+        full_specs.add("tests/e2e/contrast.spec.ts")
+
+    for recipe in sorted(target_recipe_specs):
+        full_specs.update(_recipe_generated_specs(repo_root, recipe))
+    for spec_path, mapped in sorted(SPEC_RECIPES.items()):
+        if (set(mapped) | set(dynamic_spec_map.get(spec_path, ()))) & (code_closure | non_example_readme):
+            full_specs.add(spec_path)
+    for spec_path, mapped in sorted(dynamic_spec_map.items()):
+        if _RECIPE_SPEC_RE.match(spec_path) or spec_path in SPEC_RECIPES or spec_path in _SPECIAL_GRANULAR_SPECS:
+            continue
+        gen_m = _GENERATED_SPEC_RE.match(spec_path)
+        if gen_m:
+            if (set(mapped) | {gen_m.group(1)}) & target_recipe_specs:
+                full_specs.add(spec_path)
+        elif (not mapped and has_code_changes) or (mapped & (code_closure | non_example_readme)):
+            full_specs.add(spec_path)
+
+    # Direct `_match_test()` pass over recorded Chromium timings guarantees 100% parity with CI filtering,
+    # including fail-closed rules for unrecognized routes/titles.
+    resolved_timings = Path(timings_path) if timings_path else (repo_root / "tests" / "shard-timings.json")
+    if resolved_timings.is_file() and not resolved_timings.is_symlink():
+        try:
+            timings_data = loads_strict_json(resolved_timings.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, ValueError):
+            timings_data = None
+        if isinstance(timings_data, Mapping) and isinstance(timings_data.get("tests"), Mapping):
+            for key in timings_data["tests"]:
+                parsed = _parse_timing_key(key)
+                if parsed is None:
+                    continue
+                project, file_path, title_path = parsed
+                if project not in ("smoke", "examples"):
+                    continue
+                matched, _, _ = _match_test(
+                    loads=file_path,
+                    spec_file=file_path,
+                    title_path=title_path,
+                    scope=scope,
+                    dynamic_spec_map=dynamic_spec_map,
+                )
+                if not matched:
+                    continue
+                joined_title = " › ".join(title_path)
+                for runnable in _runnable_spec_paths(repo_root, file_path, title_path):
+                    if runnable in grepped_preview_specs and grep_re is not None and grep_re.search(joined_title):
+                        continue
+                    full_specs.add(runnable)
+
+    grepped_preview_specs -= full_specs
+    return sorted(grepped_preview_specs), grep_expr, sorted(full_specs)
+
+
+def format_local_hint(
+    scope: Mapping[str, Any],
+    *,
+    repo_root: str | os.PathLike[str],
+    timings_path: str | os.PathLike[str] | None = None,
+) -> str:
     """Format human-readable local browser guidance for `tools/check --changed`."""
     mode = scope.get("mode", "full")
     shards = scope.get("shards", DEFAULT_SHARDS)
@@ -2041,57 +2453,19 @@ def format_local_hint(scope: Mapping[str, Any], *, repo_root: str | os.PathLike[
     lines.append("  php tools/sync-test-host")
     lines.append("  node --test 'tests/e2e/*.test.mjs'")
 
-    # Build concise, shell-safe copy-paste Playwright command(s).
-    root = Path(repo_root)
-    direct_specs = list(scope.get("direct_specs") or ())
-    changed = list(scope.get("changed_recipes") or ())
-    preview = sorted(
-        set(scope.get("preview_recipes") or ())
-        | set(scope.get("readme_only_recipes") or ())
-        | set(scope.get("screenshot_recipes") or ())
+    grepped_specs, grep_expr, full_specs = _select_local_specs(
+        scope,
+        repo_root=Path(repo_root),
+        timings_path=timings_path,
     )
-    closure = set(scope.get("code_closure") or ())
-
-    if direct_specs and not changed and not preview:
-        quoted = " ".join(shlex.quote(s) for s in direct_specs)
-        lines.append(f"  npx playwright test --project=smoke --project=examples --workers=2 {quoted}")
-    else:
-        if preview:
-            grep_expr = "|".join(f"{re.escape(r)}/" for r in preview)
-            preview_specs = [
-                "tests/e2e/examples/examples.spec.ts",
-                "tests/e2e/examples/fit.spec.ts",
-                "tests/e2e/a11y.spec.ts",
-            ]
-            quoted_specs = " ".join(shlex.quote(s) for s in preview_specs)
-            lines.append(
-                f"  npx playwright test --project=smoke --project=examples --workers=2 {quoted_specs} --grep {shlex.quote(grep_expr)}"
-            )
-        behavior_specs: list[str] = []
-        for s in direct_specs:
-            if s not in behavior_specs:
-                behavior_specs.append(s)
-        for recipe in sorted(closure | set(scope.get("readme_only_recipes") or ())):
-            tdir = root / recipe / "tests"
-            if tdir.is_dir() and not tdir.is_symlink():
-                with os.scandir(tdir) as t_entries:
-                    for t_entry in sorted(t_entries, key=lambda e: e.name):
-                        if (
-                            not t_entry.is_symlink()
-                            and t_entry.is_file(follow_symlinks=False)
-                            and t_entry.name.endswith(".spec.ts")
-                        ):
-                            gen = f"tests/e2e/examples/recipes/{recipe}.{t_entry.name}"
-                            if gen not in behavior_specs:
-                                behavior_specs.append(gen)
-        for spec_path, mapped in sorted(SPEC_RECIPES.items()):
-            if mapped & closure and spec_path not in behavior_specs:
-                behavior_specs.append(spec_path)
-        if changed and "tests/e2e/smoke.spec.ts" not in behavior_specs:
-            behavior_specs.append("tests/e2e/smoke.spec.ts")
-        if behavior_specs:
-            quoted_b = " ".join(shlex.quote(s) for s in behavior_specs)
-            lines.append(f"  npx playwright test --project=smoke --project=examples --workers=2 {quoted_b}")
+    if grepped_specs and grep_expr:
+        quoted_specs = " ".join(shlex.quote(s) for s in grepped_specs)
+        lines.append(
+            f"  npx playwright test --project=smoke --project=examples --workers=2 {quoted_specs} --grep {shlex.quote(grep_expr)}"
+        )
+    if full_specs:
+        quoted_full = " ".join(shlex.quote(s) for s in full_specs)
+        lines.append(f"  npx playwright test --project=smoke --project=examples --workers=2 {quoted_full}")
 
     lines.append("  # Full suite: npx playwright test --project=smoke --project=examples --workers=2")
     lines.append("  # Against Docker test host, prefix with TEST_HOST_URL=https://localhost (with XDEBUG_MODE=off).")
@@ -2099,32 +2473,16 @@ def format_local_hint(scope: Mapping[str, Any], *, repo_root: str | os.PathLike[
 
 
 def _cmd_scope(args: argparse.Namespace) -> int:
-    entries: list[tuple[str, list[str]]] | None = None
+    entries: list[tuple[str, list[str]]] | None = []
     if args.name_status is not None:
-        if args.name_status == "-":
-            raw = sys.stdin.read()
-        else:
-            try:
-                raw = Path(args.name_status).read_text(encoding="utf-8")
-            except (OSError, UnicodeDecodeError) as error:
-                print(f"select-browser-tests: cannot read {args.name_status}: {error}", file=sys.stderr)
-                raw = ""
-                entries = None
-                scope = compute_scope(
-                    repo_root=args.repo_root,
-                    entries=entries,
-                    base_ref=args.base,
-                    timings_path=args.timings,
-                    default_shards=args.default_shards,
-                    full_suite=args.full_suite,
-                    full_reason=args.full_reason,
-                )
-                return _emit_scope(scope, args)
-        entries = parse_name_status(raw)
+        try:
+            raw = sys.stdin.read() if args.name_status == "-" else Path(args.name_status).read_text(encoding="utf-8")
+            entries = parse_name_status(raw)
+        except (OSError, UnicodeDecodeError) as error:
+            print(f"select-browser-tests: cannot read {args.name_status}: {error}", file=sys.stderr)
+            entries = None
     elif args.files:
         entries = [("M", [f]) for f in args.files if f]
-    else:
-        entries = []
 
     scope = compute_scope(
         repo_root=args.repo_root,
@@ -2145,7 +2503,7 @@ def _emit_scope(scope: Mapping[str, Any], args: argparse.Namespace) -> int:
         out_path.write_text(dumps_strict_json(scope, compact=True) + "\n", encoding="utf-8")
 
     if args.format == "local":
-        print(format_local_hint(scope, repo_root=args.repo_root))
+        print(format_local_hint(scope, repo_root=args.repo_root, timings_path=args.timings))
     else:
         print(dumps_strict_json(scope, compact=False))
     return 0
