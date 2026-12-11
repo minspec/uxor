@@ -22,9 +22,11 @@
 /tools/check_kit_archive.py @xormania
 /tools/ci-changes.sh @xormania
 /tools/ci/plan_lanes.py @xormania
+/tools/ci/select_browser_tests.py @xormania
 /tools/php-surface.php @xormania
 /tools/security_policy.py @xormania
 /tools/security-sinks.json @xormania
 /tools/tests/test_check_kit_archive.py @xormania
 /tools/tests/test_check.py @xormania
 /tools/tests/test_security_policy.py @xormania
+/tools/tests/test_select_browser_tests.py @xormania

@@ -22,6 +22,7 @@ else
 fi
 
 CI_CHANGES_SCRIPT="$SCRIPT_DIR/ci-changes.sh"
+SELECT_BROWSER_SCRIPT="$SCRIPT_DIR/ci/select_browser_tests.py"
 
 TMP_DIR=''
 cleanup() {
@@ -143,15 +144,23 @@ resolve_base() {
 }
 
 changed_files=()
+changed_name_status=''
 collect_changed_files() {
     local resolved_base=$1
     local raw_list=''
     if [ "$committed" = true ]; then
         raw_list=$(git -C "$REPO_ROOT" diff --name-only --no-renames "$resolved_base" HEAD)
+        changed_name_status=$(git -C "$REPO_ROOT" diff --name-status --no-renames "$resolved_base" HEAD)
     else
         raw_list=$({
             git -C "$REPO_ROOT" diff --name-only --no-renames "$resolved_base"
             git -C "$REPO_ROOT" ls-files --others --exclude-standard
+        })
+        changed_name_status=$({
+            git -C "$REPO_ROOT" diff --name-status --no-renames "$resolved_base"
+            git -C "$REPO_ROOT" ls-files --others --exclude-standard | while IFS= read -r untracked; do
+                [ -n "$untracked" ] && printf 'A\t%s\n' "$untracked"
+            done
         })
     fi
 
@@ -176,6 +185,22 @@ verify_ci_changes_script() {
     fi
     if [ "$resolved_script" != "$SCRIPT_DIR/ci-changes.sh" ]; then
         printf 'tools/check: Refusing to run %s outside %s.\n' "$CI_CHANGES_SCRIPT" "$SCRIPT_DIR" >&2
+        exit 1
+    fi
+}
+
+verify_select_browser_script() {
+    if [ -L "$SELECT_BROWSER_SCRIPT" ] || [ ! -f "$SELECT_BROWSER_SCRIPT" ]; then
+        printf 'tools/check: Refusing to run %s (must be a regular non-symlink file).\n' "$SELECT_BROWSER_SCRIPT" >&2
+        exit 1
+    fi
+    local resolved_script
+    if ! resolved_script=$(realpath -- "$SELECT_BROWSER_SCRIPT" 2>/dev/null); then
+        printf 'tools/check: Could not resolve path for %s.\n' "$SELECT_BROWSER_SCRIPT" >&2
+        exit 1
+    fi
+    if [ "$resolved_script" != "$SCRIPT_DIR/ci/select_browser_tests.py" ]; then
+        printf 'tools/check: Refusing to run %s outside %s.\n' "$SELECT_BROWSER_SCRIPT" "$SCRIPT_DIR/ci" >&2
         exit 1
     fi
 }
@@ -315,15 +340,32 @@ EOF
 EOF
     fi
 
-    if [ "${selected_map[test-host]:-false}" = true ]; then
-        cat <<'EOF'
+    local scope_json_file=''
+    if [ "${selected_map[test-host]:-false}" = true ] || [ "${selected_map[fresh-install]:-false}" = true ]; then
+        verify_select_browser_script
+        if [ -z "$TMP_DIR" ]; then
+            TMP_DIR=$(mktemp -d)
+        fi
+        scope_json_file="$TMP_DIR/browser-scope.json"
+    fi
 
-[test-host] Toolkit browser verification (Playwright Chromium)
-  php tools/sync-test-host
-  node --test 'tests/e2e/*.test.mjs'
-  npx playwright test --project=smoke --project=examples --workers=2
-  # Against Docker test host, prefix with TEST_HOST_URL=https://localhost (with XDEBUG_MODE=off).
-EOF
+    if [ "${selected_map[test-host]:-false}" = true ]; then
+        local local_hint=''
+        local_hint=$(printf '%s\n' "$changed_name_status" | python3 -I -B "$SELECT_BROWSER_SCRIPT" scope \
+            --repo-root "$REPO_ROOT" \
+            --base "$resolved_base" \
+            --name-status - \
+            --timings "$REPO_ROOT/tests/shard-timings.json" \
+            --out "$scope_json_file" \
+            --format local)
+        printf '\n%s\n' "$local_hint"
+    elif [ -n "$scope_json_file" ]; then
+        printf '%s\n' "$changed_name_status" | python3 -I -B "$SELECT_BROWSER_SCRIPT" scope \
+            --repo-root "$REPO_ROOT" \
+            --base "$resolved_base" \
+            --name-status - \
+            --timings "$REPO_ROOT/tests/shard-timings.json" \
+            --out "$scope_json_file" >/dev/null
     fi
 
     if [ "${selected_map[fresh-install]:-false}" = true ]; then
@@ -333,6 +375,21 @@ EOF
   tools/tests/fresh-install.sh
   KIT_REF=<pushed-sha> tools/tests/docker-install.sh --smoke
 EOF
+        if [ -n "$scope_json_file" ] && [ -f "$scope_json_file" ]; then
+            local fi_note=''
+            fi_note=$(python3 -I -B -c '
+import json, sys
+def _reject(token):
+    raise ValueError(token)
+with open(sys.argv[1], encoding="utf-8") as fh:
+    data = json.load(fh, parse_constant=_reject)
+if data.get("skip_fresh_install") is True:
+    print(data.get("fresh_install_reason") or "only uninstalled recipe files changed")
+' "$scope_json_file")
+            if [ -n "$fi_note" ]; then
+                printf '  # Feature-branch CI skips fresh-install (%s); runs unconditionally on dev/main/release.\n' "$fi_note"
+            fi
+        fi
     fi
 
     if [ "${selected_map[prod-image]:-false}" = true ]; then
@@ -552,7 +609,9 @@ if result.testsRun == 0 or not result.wasSuccessful():
 }
 
 run_selected_checks() {
-    TMP_DIR=$(mktemp -d)
+    if [ -z "$TMP_DIR" ]; then
+        TMP_DIR=$(mktemp -d)
+    fi
     local total_start_ms total_end_ms total_ms
     total_start_ms=$(now_ms)
 

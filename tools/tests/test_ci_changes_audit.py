@@ -41,6 +41,7 @@ ALLOWED_TEST_HOST_NON_RECIPE_PATHS: frozenset[str] = frozenset(
         "tools/ci/plan_lanes.py",
         "tools/ci/playwright_summary.py",
         "tools/ci/run_provenance.py",
+        "tools/ci/select_browser_tests.py",
         "tools/ci/shard_plan.py",
         "tools/ci/wait_for_job.py",
         "tools/test-host-php",

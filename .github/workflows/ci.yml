@@ -96,6 +96,7 @@ jobs:
             browsers: ${{ steps.plan.outputs.browsers }}
             browser-matrix: ${{ steps.plan.outputs.browser-matrix }}
             browser-config: ${{ steps.plan.outputs.browser-config }}
+            browser-scope: ${{ steps.plan.outputs.browser-scope }}
             plan: ${{ steps.plan.outputs.plan }}
             base: ${{ steps.jobs.outputs.base }}
         steps:
@@ -211,18 +212,69 @@ jobs:
                   done
                   cat "$RUNNER_TEMP/jobs"
 
+            - name: Scope browser tests
+              id: scope
+              env:
+                  EVENT: ${{ github.event_name }}
+                  REF: ${{ github.ref }}
+                  PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+                  ENGINES: ${{ inputs.engines && 'true' || 'false' }}
+                  COMPARISON_BASE: ${{ steps.jobs.outputs.comparison-base }}
+              run: |
+                  full_reason=''
+                  if [ "$EVENT" = workflow_dispatch ] || [ "$EVENT" = schedule ]; then
+                      full_reason="full suite required ($EVENT)"
+                  elif [ "$REF" = refs/heads/main ] || [ "$REF" = refs/heads/dev ] || [[ "$REF" == refs/heads/release/* ]]; then
+                      full_reason="full suite required ($REF)"
+                  elif [ "$EVENT" = pull_request ] && [ "$PR_BASE_REF" = main ]; then
+                      full_reason="full suite required (pull request targeting main)"
+                  elif [ "$ENGINES" = true ] || [ "$ENGINES_ON" = every-push ]; then
+                      full_reason="full suite required (cross-browser engines selected)"
+                  elif [ -z "$COMPARISON_BASE" ]; then
+                      full_reason="no verified comparison base"
+                  fi
+                  if [ -n "$full_reason" ]; then
+                      jq -nc --argjson shards "$CHROMIUM_SHARDS" --arg reason "$full_reason" \
+                          '{mode:"full",shards:$shards,reason:$reason,skip_fresh_install:false,fresh_install_reason:$reason}' \
+                          > "$RUNNER_TEMP/browser-scope.json"
+                      echo "Browser scope: full ($full_reason)"
+                  elif git show "$COMPARISON_BASE:tools/ci/select_browser_tests.py" > "$RUNNER_TEMP/select_browser_tests.py" 2>/dev/null; then
+                      git diff --name-status --no-renames "$COMPARISON_BASE" HEAD > "$RUNNER_TEMP/name-status"
+                      python3 -I -B "$RUNNER_TEMP/select_browser_tests.py" scope \
+                          --repo-root . \
+                          --base "$COMPARISON_BASE" \
+                          --name-status "$RUNNER_TEMP/name-status" \
+                          --timings tests/shard-timings.json \
+                          --default-shards "$CHROMIUM_SHARDS" \
+                          --out "$RUNNER_TEMP/browser-scope.json"
+                  else
+                      jq -nc --argjson shards "$CHROMIUM_SHARDS" \
+                          --arg reason "comparison base predates targeted browser selection" \
+                          '{mode:"full",shards:$shards,reason:$reason,skip_fresh_install:false,fresh_install_reason:$reason}' \
+                          > "$RUNNER_TEMP/browser-scope.json"
+                      echo "Browser scope: full (comparison base predates tools/ci/select_browser_tests.py)"
+                  fi
+
             - name: Plan the lanes
               id: plan
               env:
                   REF: ${{ github.ref }}
                   BASE_REF: ${{ github.event.pull_request.base.ref }}
                   ENGINES: ${{ inputs.engines && 'true' || 'false' }}
+                  COMPARISON_BASE: ${{ steps.jobs.outputs.comparison-base }}
                   PLAN_EVENT: ${{ github.event_name == 'pull_request' && 'pull_request' || github.event_name == 'workflow_dispatch' && (inputs.engines_only && 'engines' || inputs.daily && github.ref == 'refs/heads/dev' && 'daily' || 'dispatch') || 'push' }}
               run: |
-                  python3 tools/ci/plan_lanes.py plan \
+                  planner=tools/ci/plan_lanes.py
+                  if [ -n "$COMPARISON_BASE" ] \
+                      && git cat-file -e "$COMPARISON_BASE:tools/ci/select_browser_tests.py" 2>/dev/null \
+                      && git show "$COMPARISON_BASE:tools/ci/plan_lanes.py" > "$RUNNER_TEMP/plan_lanes.py" 2>/dev/null; then
+                      planner="$RUNNER_TEMP/plan_lanes.py"
+                  fi
+                  python3 -I -B "$planner" plan \
                       --ref "$REF" --base-ref "$BASE_REF" --event "$PLAN_EVENT" \
                       --engines-on "$ENGINES_ON" --engines "$ENGINES" --chromium-shards "$CHROMIUM_SHARDS" \
-                      --selection "$RUNNER_TEMP/jobs" --github-output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY"
+                      --selection "$RUNNER_TEMP/jobs" --browser-scope "$RUNNER_TEMP/browser-scope.json" \
+                      --github-output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY"
 
     # Quick checks: Tool tests, Contrast and Workflows as steps of one job (one runner, one setup):
     #
@@ -1018,6 +1070,7 @@ jobs:
             BROWSER_SHARD: ${{ fromJSON(needs.changes.outputs.browser-config)[matrix.label].shard }}
             BROWSER_SHARD_COUNT: ${{ fromJSON(needs.changes.outputs.browser-config)[matrix.label].shards }}
             BROWSER_PROJECTS: ${{ fromJSON(needs.changes.outputs.browser-config)[matrix.label].projects }}
+            BROWSER_MODE: ${{ fromJSON(needs.changes.outputs.browser-config)[matrix.label].mode }}
         strategy:
             fail-fast: false
             # A single display label per variant keeps GitHub's generated job names readable.
@@ -1181,20 +1234,33 @@ jobs:
               env:
                   TEST_HOST_URL: https://localhost
                   PLAN_DIR: ${{ runner.temp }}/shard-plan
+                  BROWSER_SCOPE: ${{ needs.changes.outputs.browser-scope }}
               # --list also prints every test: kept in a file, shown when the listing fails
               run: |
                   mkdir -p "$PLAN_DIR"
                   read -r -a projects <<< "$BROWSER_PROJECTS"
                   PLAYWRIGHT_JSON_OUTPUT_FILE="$PLAN_DIR/all.json" npx playwright test --list --reporter=json "${projects[@]}" \
                       > "$PLAN_DIR/all.log" 2>&1 || { cat "$PLAN_DIR/all.log"; exit 1; }
-                  python3 tools/ci/shard_plan.py plan --list "$PLAN_DIR/all.json" --timings tests/shard-timings.json \
-                      --shard "$BROWSER_SHARD" --shards "$BROWSER_SHARD_COUNT" --out "$PLAN_DIR"
+                  plan_list="$PLAN_DIR/all.json"
+                  plan_flags=()
+                  if [ "$BROWSER_MODE" = targeted ]; then
+                      printf '%s' "$BROWSER_SCOPE" > "$PLAN_DIR/scope.json"
+                      python3 -I -B tools/ci/select_browser_tests.py filter \
+                          --list "$PLAN_DIR/all.json" \
+                          --scope "$PLAN_DIR/scope.json" \
+                          --out "$PLAN_DIR/selected.json" \
+                          --repo-root .
+                      plan_list="$PLAN_DIR/selected.json"
+                      plan_flags=(--force-list)
+                  fi
+                  python3 -I -B tools/ci/shard_plan.py plan --list "$plan_list" --timings tests/shard-timings.json \
+                      --shard "$BROWSER_SHARD" --shards "$BROWSER_SHARD_COUNT" --out "$PLAN_DIR" "${plan_flags[@]}"
                   mkdir -p playwright-results
                   cp "$PLAN_DIR/plan.json" playwright-results/shard-plan.json
                   if [ -f "$PLAN_DIR/shard-$BROWSER_SHARD.txt" ]; then
                       PLAYWRIGHT_JSON_OUTPUT_FILE="$PLAN_DIR/mine.json" npx playwright test --list --reporter=json "${projects[@]}" \
                           --test-list "$PLAN_DIR/shard-$BROWSER_SHARD.txt" > "$PLAN_DIR/mine.log" 2>&1 || { cat "$PLAN_DIR/mine.log"; exit 1; }
-                      python3 tools/ci/shard_plan.py verify --plan "$PLAN_DIR/plan.json" --shard "$BROWSER_SHARD" --list "$PLAN_DIR/mine.json"
+                      python3 -I -B tools/ci/shard_plan.py verify --plan "$PLAN_DIR/plan.json" --shard "$BROWSER_SHARD" --list "$PLAN_DIR/mine.json"
                   fi
 
             # The browser server on the runner's own network (the pinned image the Install step pulled), so the browser
@@ -1344,7 +1410,7 @@ jobs:
                   PLAN_EVENT: ${{ github.event_name == 'pull_request' && 'pull_request' || github.event_name == 'workflow_dispatch' && (inputs.engines_only && 'engines' || inputs.daily && github.ref == 'refs/heads/dev' && 'daily' || 'dispatch') || 'push' }}
               run: |
                   printf '%s' "$NEEDS" > "$RUNNER_TEMP/needs.json"
-                  python3 tools/ci/plan_lanes.py verdict --needs "$RUNNER_TEMP/needs.json" --plan "$PLAN" --event "$PLAN_EVENT" \
+                  python3 -I -B tools/ci/plan_lanes.py verdict --needs "$RUNNER_TEMP/needs.json" --plan "$PLAN" --event "$PLAN_EVENT" \
                       --summary "$GITHUB_STEP_SUMMARY" --github-output "$GITHUB_OUTPUT"
 
     # The daily run's Firefox and WebKit verdict on one issue labeled engines, after the release checks' issue: a failure
