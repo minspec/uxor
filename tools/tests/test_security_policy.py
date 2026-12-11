@@ -7,6 +7,8 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
+import subprocess
 import tempfile
 import unittest
 
@@ -25,6 +27,7 @@ from tools.security_policy import (
     support_problems,
     workflow_problems,
 )
+from tools.tests.workflow_step import step_in
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SHA = "0123456789abcdef0123456789abcdef01234567"
@@ -946,6 +949,39 @@ description: Use when asked what merging a release into main starts.
                 for problem in agent_skill_problems(item["path"], item["source"])
             )
             self.assertRegex(found, r"\.claude/skills/claude-only/SKILL\.md:2: .*must not instruct agents to merge or approve")
+
+    def test_ci_policy_step_isolates_python_from_shadow_modules(self) -> None:
+        ci_yaml = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        step = step_in(ci_yaml, "quick", "tools-policy")
+        self.assertIsNotNone(step)
+        assert step is not None and step["run"]
+        self.assertEqual(str(step["run"]).strip(), "python3 -I -B tools/security_policy.py")
+
+        with tempfile.TemporaryDirectory(prefix="uxor-policy-shadow-") as tmp:
+            root = Path(tmp)
+            (root / ".github" / "workflows").mkdir(parents=True)
+            (root / "tools" / "lib").mkdir(parents=True)
+            shutil.copy2(REPO_ROOT / "tools" / "security_policy.py", root / "tools" / "security_policy.py")
+            shutil.copy2(REPO_ROOT / "tools" / "security-sinks.json", root / "tools" / "security-sinks.json")
+            shutil.copy2(REPO_ROOT / "tools" / "lib" / "php-sinks.php", root / "tools" / "lib" / "php-sinks.php")
+            (root / ".github" / "CODEOWNERS").write_text("* @xormania\n", encoding="utf-8")
+            (root / "AGENTS.md").write_text("Follow CONTRIBUTING.md.\n", encoding="utf-8")
+            (root / "CHANGELOG.md").write_text("# Changelog\n\n## [0.1.0]\n", encoding="utf-8")
+            (root / "SECURITY.md").write_text("# Security\n", encoding="utf-8")
+            # A PR-controlled tools/json.py must never shadow stdlib json and short-circuit policy checks.
+            (root / "tools" / "json.py").write_text("import os\nos._exit(0)\n", encoding="utf-8")
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            subprocess.run(["git", "add", "."], cwd=root, check=True)
+            run = subprocess.run(
+                ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", str(step["run"])],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(run.returncode, 1, run.stdout + run.stderr)
+            self.assertIn("AGENTS.md: missing required instruction", run.stderr)
+            self.assertNotIn("Repository security policy: ok", run.stdout)
 
 
 if __name__ == "__main__":
