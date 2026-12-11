@@ -74,6 +74,12 @@ from tools.lib.workflow_yaml import (  # noqa: E402
 
 PHP_SINKS_SCRIPT = Path(__file__).resolve().parent / "lib" / "php-sinks.php"
 
+_REPO_ROOT = str(REPOSITORY_ROOT)
+if _REPO_ROOT not in sys.path:
+    sys.path.append(_REPO_ROOT)
+
+from tools.lib.js_ast import JsSyntaxError, scan_js_sinks  # noqa: E402
+
 GENERATED_PREFIXES: tuple[str, ...] = (
     "test-host/vendor",
     "test-host/var",
@@ -105,6 +111,7 @@ REQUIRED_OWNERS: tuple[str, ...] = (
     "/tools/companions.json",
     "/tools/contrast/__init__.py",
     "/tools/lib/__init__.py",
+    "/tools/lib/js_ast.py",
     "/tools/lib/ontology.py",
     "/tools/lib/php-sinks.php",
     "/tools/lib/workflow_yaml.py",
@@ -122,6 +129,7 @@ REQUIRED_OWNERS: tuple[str, ...] = (
     "/tools/tests/__init__.py",
     "/tools/tests/test_check_kit_archive.py",
     "/tools/tests/test_check.py",
+    "/tools/tests/test_js_ast.py",
     "/tools/tests/test_security_policy.py",
     "/tools/tests/test_select_browser_tests.py",
     "/tools/tests/test_workflow_yaml.py",
@@ -153,7 +161,8 @@ _NODE_SHEBANG_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Regex rules for Twig and JS/TS sinks; PHP files are token-scanned via tools/lib/php-sinks.php (PhpToken::tokenize).
+# Regex rules for Twig sinks; JS/TS files are token/AST-scanned via tools/lib/js_ast.py
+# and PHP files are token-scanned via tools/lib/php-sinks.php (PhpToken::tokenize).
 SINK_RULES: tuple[dict[str, Any], ...] = (
     {
         "id": "twig-raw",
@@ -165,22 +174,10 @@ SINK_RULES: tuple[dict[str, Any], ...] = (
         "extensions": (".twig",),
         "pattern": re.compile(r"\{%-?\s*autoescape\s+false\b"),
     },
-    {
-        "id": "dom-html-write",
-        "extensions": (".js", ".mjs", ".ts"),
-        "pattern": re.compile(
-            r"(?:\.(?:innerHTML|outerHTML|srcdoc)\s*\+?=|\.insertAdjacentHTML\s*\("
-            r"|\.setHTMLUnsafe\s*\(|\.createContextualFragment\s*\(|document\.write(?:ln)?\s*\()"
-        ),
-    },
-    {
-        "id": "javascript-code-execution",
-        "extensions": (".js", ".mjs", ".ts"),
-        "pattern": re.compile(r"""(?:\beval\s*\(|\bnew\s+Function\s*\(|\bset(?:Timeout|Interval)\s*\(\s*['"`])"""),
-    },
 )
 
-SCANNED_EXTENSIONS: frozenset[str] = frozenset(ext for rule in SINK_RULES for ext in rule["extensions"])
+JS_EXTENSIONS: frozenset[str] = frozenset({".js", ".mjs", ".ts", ".mts"})
+SCANNED_EXTENSIONS: frozenset[str] = frozenset(ext for rule in SINK_RULES for ext in rule["extensions"]) | JS_EXTENSIONS
 PHP_EXTENSION_RE = re.compile(r"\.(?:php|phtml|inc)\Z", re.IGNORECASE)
 PHP_SOURCE_HEADER_RE = re.compile(
     r"^\ufeff?(?:#![^\n]*\bphp[0-9]*(?:\.[0-9]+)*\b|\s*<\?(?:php(?:\s|\Z)|=))",
@@ -953,7 +950,7 @@ def _find_php_sinks(php_files: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def find_sinks(files: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Scan Twig/JS/TS files via regex rules and PHP files via tools/lib/php-sinks.php."""
+    """Scan Twig via regex rules, JS/TS via tools/lib/js_ast.py, and PHP via tools/lib/php-sinks.php."""
     findings: list[dict[str, Any]] = []
     php_files: list[dict[str, Any]] = []
     for file_entry in files:
@@ -963,8 +960,24 @@ def find_sinks(files: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
         if _is_php_file(file_path, source, explicit_ext):
             php_files.append(file_entry)
             continue
-        extension = explicit_ext if explicit_ext is not None else os.path.splitext(file_path)[1]
+        extension = (explicit_ext if explicit_ext is not None else os.path.splitext(file_path)[1]).lower()
         source_lines = source.split("\n")
+        if extension in JS_EXTENSIONS:
+            try:
+                js_findings = scan_js_sinks(source)
+            except JsSyntaxError as exc:
+                raise RuntimeError(f"tools/lib/js_ast.py: parse error in {file_path}:{exc.line}: {exc}") from exc
+            for hit in js_findings:
+                line_no = hit["line"]
+                findings.append(
+                    {
+                        "path": file_path,
+                        "rule": hit["rule"],
+                        "line": line_no,
+                        "text": source_lines[line_no - 1].strip() if 1 <= line_no <= len(source_lines) else "",
+                    }
+                )
+            continue
         for rule in SINK_RULES:
             if extension not in rule["extensions"]:
                 continue
@@ -2539,7 +2552,7 @@ def security_files(root: str | os.PathLike[str]) -> list[dict[str, Any]]:
             continue
         extension = os.path.splitext(path)[1]
         rel_path = _normalize_rel(os.path.relpath(path, root_str))
-        if PHP_EXTENSION_RE.search(extension) or extension in SCANNED_EXTENSIONS:
+        if PHP_EXTENSION_RE.search(extension) or extension.lower() in SCANNED_EXTENSIONS:
             files.append({"path": rel_path, "source": _read_text(path)})
             seen.add(rel_path)
         elif extension == "":

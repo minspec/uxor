@@ -16,7 +16,6 @@ from collections.abc import Mapping
 import os
 from pathlib import Path
 import posixpath
-import re
 import sys
 from typing import Any
 
@@ -24,73 +23,33 @@ _REPO_ROOT = str(Path(__file__).resolve().parent.parent)
 if _REPO_ROOT not in sys.path:
     sys.path.append(_REPO_ROOT)
 
+from tools.lib.js_ast import JsSyntaxError, extract_module_specifiers  # noqa: E402
 from tools.lib.kit import REPO_ROOT, list_recipes, load_strict_json, read_utf8  # noqa: E402
 
-# Static `import ... from '...'`, a bare `import '...'`, `export ... from '...'` and `import('...')`,
-# with a relative path (after decoding JS string escapes such as \uXXXX, \u{...}, and \xXX).
-_IMPORT_RE = re.compile(
-    r"""(?:\bimport\s*(?:[\w\s{},*$]+?\s*from\s*)?|\bexport\s*(?:\*(?:\s*as\s+\w+)?|\{[^}]*\})\s*from\s*)(['"`])((?:\\.|(?!\1)[^\\\n])+)\1"""
-    r"""|\bimport\s*\(\s*(['"`])((?:\\.|(?!\3)[^\\\n])+)\3\s*(?:,[^)]*)?\)""",
-    re.ASCII,
-)
-_DYNAMIC_IMPORT_RE = re.compile(r"(?<![.\w$])\bimport\s*\(([^)]*)\)", re.ASCII)
-_STATIC_IMPORT_ARG_RE = re.compile(r"""^\s*(?:(['"])((?:\\.|(?!\1)[^\\\n])*)\1|`((?:\\.|[^`\\$])*)`)\s*(?:,[\s\S]*)?\Z""")
-_JS_ESCAPE_RE = re.compile(r"\\(?:u\{([0-9a-fA-F]+)\}|u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|([nrtbfv0\\'\"`]))")
-_LINE_COMMENT_RE = re.compile(r"^\s*//.*$", re.MULTILINE)
-_BLOCK_COMMENT_RE = re.compile(r"/\*[\s\S]*?\*/")
-_JS_TS_RE = re.compile(r"\.(?:m?js|ts)\Z")
+_JS_TS_EXTENSIONS: tuple[str, ...] = (".js", ".mjs", ".ts", ".mts")
 
 
-def _decode_js_string(raw: str) -> str:
-    r"""Decode standard JS string escapes (\uXXXX, \u{...}, \xXX, simple escapes)."""
-    simple = {"n": "\n", "r": "\r", "t": "\t", "b": "\b", "f": "\f", "v": "\v", "0": "\0", "\\": "\\", "'": "'", '"': '"', "`": "`"}
-
-    def _replace(match: re.Match[str]) -> str:
-        braced, four, hex2, esc = match.groups()
-        if braced is not None:
-            cp = int(braced, 16)
-            if cp > 0x10FFFF:
-                raise ValueError(f"invalid unicode escape \\u{{{braced}}}")
-            return chr(cp)
-        if four is not None:
-            return chr(int(four, 16))
-        if hex2 is not None:
-            return chr(int(hex2, 16))
-        return simple.get(esc, esc)
-
-    return _JS_ESCAPE_RE.sub(_replace, raw)
-
-
-def _strip_comments(source: str) -> str:
-    return _BLOCK_COMMENT_RE.sub("", _LINE_COMMENT_RE.sub("", source))
+def _is_js_ts_path(path: str) -> bool:
+    return path.lower().endswith(_JS_TS_EXTENSIONS)
 
 
 def dynamic_imports(source: str) -> list[str]:
-    """Return any non-literal dynamic `import(...)` arguments in ``source``."""
-    code = _strip_comments(source)
-    bad: list[str] = []
-    for match in _DYNAMIC_IMPORT_RE.finditer(code):
-        arg = match.group(1).strip()
-        if _STATIC_IMPORT_ARG_RE.match(arg) is None:
-            bad.append(arg)
-    return bad
+    """Return any non-literal dynamic ``import(...)`` arguments in ``source``."""
+    return [
+        str(entry.get("raw", ""))
+        for entry in extract_module_specifiers(source)
+        if entry["kind"] == "dynamic" and entry["specifier"] is None
+    ]
 
 
 def relative_imports(source: str) -> list[str]:
-    """The relative paths a module imports, in order (with JS string escapes decoded)."""
-    # Strip line comments first: an import in a comment imports nothing.
-    code = _strip_comments(source)
-    found: list[str] = []
-    for match in _IMPORT_RE.finditer(code):
-        quote = match.group(1) or match.group(3)
-        raw = match.group(2) if match.group(1) is not None else match.group(4)
-        assert quote is not None and raw is not None
-        if quote == "`" and "${" in raw:
-            continue
-        decoded = _decode_js_string(raw)
-        if decoded.startswith(("./", "../")):
-            found.append(decoded)
-    return found
+    """The relative paths a module imports, in order."""
+    return [
+        entry["specifier"]
+        for entry in extract_module_specifiers(source)
+        if entry["specifier"] is not None
+        and (entry["specifier"].startswith("./") or entry["specifier"].startswith("../"))
+    ]
 
 
 def _escapes_root(posix_rel: str) -> bool:
@@ -120,14 +79,24 @@ def check_recipe_imports(recipes: Mapping[str, Mapping[str, Any]]) -> list[str]:
     for name, recipe in recipes.items():
         paths = _installed(name)
         for path, content in recipe["files"].items():
-            if _JS_TS_RE.search(path) is None:
+            if not _is_js_ts_path(path):
                 continue
-            for dyn in dynamic_imports(content):
-                problems.append(
-                    f"{name}: {path} uses non-literal dynamic import({dyn}): "
-                    "use a static relative or package import so dependencies can be verified statically."
-                )
-            for spec in relative_imports(content):
+            try:
+                entries = extract_module_specifiers(content)
+            except JsSyntaxError as exc:
+                problems.append(f"{name}: {path} could not be parsed as JavaScript: {exc}")
+                continue
+            for entry in entries:
+                spec = entry["specifier"]
+                if spec is None:
+                    raw = entry.get("raw", "")
+                    problems.append(
+                        f"{name}: {path}:{entry['line']} uses non-literal dynamic import({raw}): "
+                        "use a static relative or package import so dependencies can be verified statically."
+                    )
+                    continue
+                if not (spec.startswith("./") or spec.startswith("../")):
+                    continue
                 target = posixpath.normpath(posixpath.join(posixpath.dirname(path), spec))
                 if _escapes_root(target) or target not in paths:
                     problems.append(
@@ -171,7 +140,7 @@ def _walk_copy_files_strict(recipe: str, base_dir: Path) -> list[str]:
 
 
 def _read_copied_file(path: Path, rel_path: str) -> str:
-    if _JS_TS_RE.search(rel_path) is not None:
+    if _is_js_ts_path(rel_path):
         return read_utf8(path)
     with open(path, "r", encoding="utf-8", errors="replace", newline="") as fh:
         return fh.read()

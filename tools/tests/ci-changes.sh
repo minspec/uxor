@@ -228,7 +228,7 @@ check 'test-host'                      alert/tests/screenshots/default-light.png
 check 'php'                            test-host/tests/Editor/EditorTypeTest.php
 check 'php runtime-export test-host prod-image' test-host/src/Controller/LabController.php
 check 'static-site test-host'     package.json package-lock.json
-check 'contrast'                  tools/contrast/pairs.json tools/contrast/__init__.py tools/contrast/check.py tools/lib/__init__.py tools/lib/companions.py tools/lib/markdown.py tools/lib/ontology.py docs/ONTOLOGY.md
+check 'contrast'                  tools/contrast/pairs.json tools/contrast/__init__.py tools/contrast/check.py tools/lib/__init__.py tools/lib/companions.py tools/lib/js_ast.py tools/lib/markdown.py tools/lib/ontology.py docs/ONTOLOGY.md
 check 'static-site contrast'      tools/companions.json tools/ontology.json
 check 'static-site runtime-export contrast' tools/lib/kit.py
 check 'php runtime-export test-host prod-image' test-host/src/DataTable/DataTableCollector.php
@@ -248,7 +248,7 @@ check ''                          tools/tests/test_playwright_summary.py tools/t
 check 'php runtime-export test-host prod-image' tools/sync-test-host
 # tools Tool tests runs against the real kit or its own config, on every run
 check ''                          tools/check tools/tests/test_check.py
-check ''                          tools/security_policy.py tools/check_github_mentions.py tools/check_companions.py
+check ''                          tools/security_policy.py tools/check_github_mentions.py tools/check_companions.py tools/tests/test_js_ast.py
 check 'php'                       tools/security-sinks.json
 check ''                          tools/js_duplication.py tools/recipe_contracts.py tools/recipe_imports.py tools/tests/test_recipe_contracts.py
 check ''                          tools/plant-fault.py tools/test-host-router.php tools/planted-faults.json
