@@ -2,6 +2,9 @@
 
 namespace UXor\Website\Tests;
 
+use Symfony\Component\Filesystem\Filesystem;
+use UXor\Website\Website;
+
 final class GuidePageTest extends WebsiteTestCase
 {
     public function testEachRegisteredGuideHasOneTitleAndLinksItsMarkdown(): void
@@ -182,6 +185,60 @@ final class GuidePageTest extends WebsiteTestCase
                 self::assertStringContainsString($historical, $content, $page);
                 self::assertStringNotContainsString($rewritten, $content, $page);
             }
+        }
+    }
+
+    public function testGuideAndRecipeMarkdownStripRawHtmlAndBlockUnsafeLinks(): void
+    {
+        $fs = new Filesystem();
+        $tmp = sys_get_temp_dir().'/uxor-xss-'.bin2hex(random_bytes(8));
+        try {
+            $source = $tmp.'/source';
+            $output = $tmp.'/out';
+            $fs->mirror(self::source(), $source);
+
+            $payload = implode("\n\n", [
+                '<script>window.__xss = 1;</script>',
+                '<img src="x" onerror="window.__xss = 2">',
+                '<svg onload="window.__xss = 3"></svg>',
+                '[evil js](javascript:alert(1)) and [evil data](data:text/html,<script>alert(1)</script>)',
+                '[Safe link](https://example.com) and `<script>inline-code</script>`.',
+            ]);
+
+            $fs->dumpFile($source.'/handbook/nested/start.md', "# First steps\n\n".$payload."\n");
+            $fs->dumpFile(
+                $source.'/duplicate-snippets/README.md',
+                "# Duplicate snippets\n\nSummary.\n\n## Usage\n\n".$payload."\n",
+            );
+
+            (new Website($source, '/uxor', self::SITE, self::RELEASE, 'main', 'abc1234def', '0.3.7', self::LASTMOD))->build($output);
+
+            foreach ([
+                ['nested-start/index.html', '[data-testid="guide"]'],
+                ['r/duplicate-snippets/index.html', '[data-testid="recipe-doc"]'],
+            ] as [$page, $selector]) {
+                $html = $fs->readFile($output.'/'.$page);
+                $dom = \Dom\HTMLDocument::createFromString($html, LIBXML_NOERROR);
+                $container = $dom->querySelector($selector);
+                self::assertNotNull($container, $page);
+                self::assertCount(0, $container->querySelectorAll('script'), $page.': raw <script> stripped');
+                self::assertCount(0, $container->querySelectorAll('img'), $page.': raw <img> stripped');
+                self::assertCount(0, $container->querySelectorAll('svg'), $page.': raw <svg> stripped');
+                foreach ($container->querySelectorAll('*') as $node) {
+                    foreach ($node->attributes as $attr) {
+                        self::assertStringStartsNotWith('on', strtolower($attr->name), $page.': no inline event handler');
+                    }
+                }
+                foreach ($container->querySelectorAll('a[href]') as $link) {
+                    $href = strtolower(trim($link->getAttribute('href')));
+                    self::assertStringStartsNotWith('javascript:', $href, $page.': no javascript: href');
+                    self::assertStringStartsNotWith('data:', $href, $page.': no data: href');
+                }
+                self::assertNotNull($container->querySelector('a[href="https://example.com"]'), $page.': safe link kept');
+                self::assertStringContainsString('&lt;script&gt;inline-code&lt;/script&gt;', $html, $page.': inline code escaped');
+            }
+        } finally {
+            $fs->remove($tmp);
         }
     }
 }

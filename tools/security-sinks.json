@@ -67,14 +67,14 @@
         "rule": "twig-raw",
         "contains": "{{ doc|raw }}",
         "count": 1,
-        "reason": "The publisher renders repository-authored guide Markdown to HTML before inserting the complete guide body."
+        "reason": "GuideDocs renders guide Markdown through League CommonMark with html_input => 'strip' and allow_unsafe_links => false before inserting the complete guide body."
     },
     {
         "path": "website/templates/pages/recipe.html.twig",
         "rule": "twig-raw",
         "contains": "{{ doc|raw }}",
         "count": 1,
-        "reason": "The publisher renders recipe README and Toolkit documentation from the release checkout to HTML before inserting the recipe body."
+        "reason": "RecipeDocs renders recipe README and Toolkit documentation through League CommonMark with html_input => 'strip' and allow_unsafe_links => false before inserting the recipe body."
     },
     {
         "path": "website/templates/toolkit/markdown/alert.html.twig",
