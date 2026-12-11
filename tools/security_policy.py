@@ -170,6 +170,9 @@ def _is_node_interpreter_name(name: str) -> bool:
     return all(part.isascii() and part.isdigit() for part in parts)
 
 
+_ENV_VALUE_FLAGS: frozenset[str] = frozenset({"-u", "--unset", "-C", "--chdir"})
+
+
 def _has_node_shebang(first_line: str) -> bool:
     """Return True when a script's shebang line invokes Node.js in linear time (no regex backtracking)."""
     line = first_line.lstrip("\ufeff")
@@ -181,12 +184,20 @@ def _has_node_shebang(first_line: str) -> bool:
     idx = 0
     if tokens[0].rsplit("/", 1)[-1].lower() == "env":
         idx = 1
+        allow_options = True
         while idx < len(tokens):
             tok = tokens[idx]
-            if tok == "--":
+            if allow_options and tok in ("--", "-"):
                 idx += 1
-                break
-            if tok.startswith("-") or ("=" in tok and not tok.startswith("=")):
+                allow_options = False
+                continue
+            if allow_options and tok in _ENV_VALUE_FLAGS:
+                idx += 2
+                continue
+            if allow_options and tok.startswith("-"):
+                idx += 1
+                continue
+            if "=" in tok and not tok.startswith("="):
                 idx += 1
                 continue
             break

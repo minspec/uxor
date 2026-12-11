@@ -2200,6 +2200,9 @@ description: Use when asked what merging a release into main starts.
             "#!/usr/bin/env node\n",
             "#!/usr/bin/env -S NODE_ENV=test node22.1\n",
             "#!/usr/bin/env -- /usr/local/bin/nodejs20\n",
+            "#!/usr/bin/env -S -- NODE_ENV=test node\n",
+            "#!/usr/bin/env - FOO=1 node\n",
+            "#!/usr/bin/env -S -u PATH -- BAR=2 node\n",
             "\ufeff#! /bin/NODE\n",
         ):
             self.assertTrue(_has_node_shebang(positive), positive)
