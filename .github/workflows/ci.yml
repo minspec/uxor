@@ -90,7 +90,6 @@ jobs:
             contrast: ${{ steps.plan.outputs.contrast }}
             test-host: ${{ steps.plan.outputs.test-host }}
             workflows: ${{ steps.plan.outputs.workflows }}
-            prod-image: ${{ steps.plan.outputs.prod-image }}
             importmap: ${{ steps.plan.outputs.importmap }}
             engines: ${{ steps.plan.outputs.engines }}
             browsers: ${{ steps.plan.outputs.browsers }}
@@ -189,12 +188,12 @@ jobs:
                   echo "comparison-base=$from" >> "$GITHUB_OUTPUT"
                   if [ "$EVENT" = workflow_dispatch ] && [ "$ENGINES_ONLY" = true ]; then
                       echo "Firefox and WebKit only"
-                      for job in lint-kit php static-site runtime-export fresh-install contrast test-host workflows prod-image; do
+                      for job in lint-kit php static-site runtime-export fresh-install contrast test-host workflows; do
                           echo "$job=false"
                       done > "$RUNNER_TEMP/jobs"
                   elif [ "$EVENT" = workflow_dispatch ] && [ "$DAILY" = true ] && [ "$REF" = refs/heads/dev ]; then
                       echo "The daily run: fresh install checks and cross-browser engines"
-                      for job in lint-kit php static-site runtime-export fresh-install contrast test-host workflows prod-image; do
+                      for job in lint-kit php static-site runtime-export fresh-install contrast test-host workflows; do
                           case "$job" in fresh-install) echo "$job=true" ;; *) echo "$job=false" ;; esac
                       done > "$RUNNER_TEMP/jobs"
                   elif [ "$EVENT" = pull_request ] && [ "$PR_BASE_REF" = main ]; then
@@ -207,7 +206,7 @@ jobs:
                       echo "Everything runs fresh ($EVENT on $REF)"
                       : > "$RUNNER_TEMP/jobs"
                   fi
-                  for job in lint-kit php static-site runtime-export fresh-install contrast test-host workflows prod-image; do
+                  for job in lint-kit php static-site runtime-export fresh-install contrast test-host workflows; do
                       grep -q "^$job=" "$RUNNER_TEMP/jobs" || echo "$job=true" >> "$RUNNER_TEMP/jobs"
                   done
                   cat "$RUNNER_TEMP/jobs"
@@ -1021,50 +1020,6 @@ jobs:
                   UX_TOOLKIT_VERSION: ${{ env.UX_TOOLKIT_MINIMUM_VERSION }}
               run: tools/tests/docker-install.sh --smoke
 
-    # The test host's production image (test-host/Dockerfile, target frankenphp_prod), which no other job builds: built from the
-    # repository as the dev image is (the kit beside the test host, test-host/Dockerfile.dockerignore naming what it holds), for
-    # linux/amd64 only, then run by tools/tests/prod-image.sh: it refuses to boot without the explicit opt-in, holds no
-    # baked secret, development package or Xdebug, runs as www-data, turns healthy, serves the test host's pages and a live
-    # preview of each recipe in both themes, and holds nothing the allow-list leaves out. It runs when the image's build
-    # inputs change (tools/ci-changes.sh); it imports read-only layers from the shared build cache (frankenphp_base) while
-    # always building the production target and running its smoke checks fresh.
-    prod-image:
-        name: Production image
-        needs: changes
-        if: needs.changes.outputs.prod-image == 'run'
-        runs-on: ubuntu-24.04
-        timeout-minutes: 20
-        steps:
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              with:
-                  persist-credentials: false
-
-            - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-            - name: Name the build cache
-              id: cache
-              env:
-                  REPO: ${{ github.repository }}
-              run: |
-                  image="ghcr.io/${REPO,,}-cache"
-                  echo "image=$image" >> "$GITHUB_OUTPUT"
-
-            - name: Build the production image
-              id: build
-              run: |
-                  docker buildx build \
-                      --platform linux/amd64 \
-                      --target frankenphp_prod \
-                      --cache-from=type=registry,ref=${{ steps.cache.outputs.image }}:dev \
-                      --cache-from=type=registry,ref=${{ steps.cache.outputs.image }}:main \
-                      --load --progress plain \
-                      -t uxor-test-host-prod:ci \
-                      -f test-host/Dockerfile .
-
-            - name: Run the production image
-              id: prod-image
-              run: tools/tests/prod-image.sh uxor-test-host-prod:ci
-
     # The test host build cache. This is the only job that can write a package.
     # It runs only on dev and main, whose code changes through reviewed pull requests, and only builds images and
     # exports layers. It never decides CI result: a cache it fails to write only makes the next builds slower.
@@ -1539,7 +1494,7 @@ jobs:
     result:
         name: ${{ github.event_name == 'pull_request' && github.event.action == 'edited' && github.event.changes.base == null && 'CI result (metadata edit only)' || github.event_name == 'pull_request' && github.event.action != 'edited' && github.event.pull_request.head.repo.full_name == github.repository && 'CI result (push runs separately)' || github.event_name == 'workflow_dispatch' && inputs.engines_only && 'CI result (engines only)' || github.event_name == 'workflow_dispatch' && inputs.daily && github.ref == 'refs/heads/dev' && 'CI result (daily)' || 'CI result' }}
         if: ${{ always() && github.event_name != 'schedule' }}
-        needs: [changes, quick, importmap, lint-kit, php, static-site, fresh-install, docker-install, test-host, prod-image]
+        needs: [changes, quick, importmap, lint-kit, php, static-site, fresh-install, docker-install, test-host]
         runs-on: ubuntu-24.04-arm
         outputs:
             engines-status: ${{ steps.finish.outputs.engines-status }}

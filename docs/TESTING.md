@@ -1112,48 +1112,17 @@ Here: [`SecurityHeadersTest.php`](../test-host/tests/Security/SecurityHeadersTes
 **Catches:** an accidental public deployment of the dynamic fixture, a new route whose exposure was never decided,
 a read-only route accepting another method, or a public POST route with no named CSRF mechanism.
 
-The test host's kernel refuses production without an explicit opt-in and a unique secret. A kernel test tries the unsafe
-combinations and a real production boot. A second test reads the compiled route collection: every app controller's
-route carries one reviewed category, and its methods and CSRF mechanism agree with that category. The categories and
-the limit of the production opt-in are in [`TEST-HOST-SECURITY.md`](TEST-HOST-SECURITY.md).
+The test host's kernel unconditionally refuses production (`APP_ENV=prod`), and `test-host/Dockerfile` builds only the
+development image (`frankenphp_dev`). A kernel test proves `prod` always refuses to boot and that the Dockerfile keeps
+only digest-pinned development stages. A second test reads the compiled route collection: every app controller's route
+carries one reviewed category, and its methods and CSRF mechanism agree with that category. The trust boundary and
+route categories are in [`TEST-HOST-SECURITY.md`](TEST-HOST-SECURITY.md); real production verification of shipped UXor
+recipes (`composer install --no-dev`, `APP_ENV=prod`, and Symfony Docker) runs through
+[`tools/tests/fresh-install.sh`](../tools/tests/fresh-install.sh) and
+[`tools/tests/docker-install.sh`](../tools/tests/docker-install.sh).
 
 Here: [`ProductionConfigurationTest.php`](../test-host/tests/Security/ProductionConfigurationTest.php),
 [`RouteSecurityTest.php`](../test-host/tests/Security/RouteSecurityTest.php).
-
-## The production image
-
-**Catches:** a production image (`test-host/Dockerfile`, target `frankenphp_prod`) that no longer builds, boots without
-the opt-in, bakes a secret, ships a development package or Xdebug, or cannot serve the lab index, the layout
-fixture's pages and the recipe previews.
-
-CI and the release checks build the `frankenphp_prod` target for linux/amd64. The
-[image harness](../tools/tests/prod-image.sh) checks the opt-in and secret, health, PHP extensions,
-server root and locked runtime dependencies, and in a running container the lab index, the forms page, the
-layout fixture's pages and the recipe previews. It also checks the image excludes the website source.
-The website's own tests exercise its guides, catalog, HTML, Markdown and discovery
-metadata against the generated static files.
-
-The build context is the repository, read through `test-host/Dockerfile.dockerignore` alone, an allow-list at every level:
-the recipes' sources and READMEs, the shared kit reader, `tools/sync-test-host`, and from `test-host/`
-only the twelve entries the build and the pages use. Three rules keep it tight, each stated in the file: a re-include
-below the root starts with a letter or a digit (`![a-z0-9]*/…`, never `!*/…`, which once took `.git/config`); every
-exclusion names the directory and everything below it (`x` and `x/**`), since a file is judged by the last pattern
-matching its own path; and `test-host/` is admitted entry by entry (`!test-host/<entry>`), so a developer's secrets key, local
-env file or editor folder stays out. The context check admits `tools/sync-test-host` and `tools/kit/KitReader.php`,
-verifies the expected test-host files and detects leaked repository metadata, website sources, guide files,
-tests and machine-local files. It records whether the checkout is a clone or a linked worktree. A clone lets
-the harness inspect a real `.git/` directory. Every file in the
-context must be tracked by git or be a copy `tools/sync-test-host` writes. CI builds from a clone, which holds only tracked
-files; a developer's checkout can hold local files inside the admitted directories (a `config/packages/local.yaml`, a
-file a global gitignore hides), and the image copies those directories whole. Build it by hand from a clean clone, or
-run the context check first: `tools/tests/prod-image.sh no-such-image` checks the context without building.
-
-What the build downloads is pinned but not all verified: the importmap packages by version, not by a content hash;
-the Tailwind standalone binary by version, its checksum verified only when its release publishes one. The dev image's
-build downloads the same, with the same exposure.
-
-For CI lane triggers, registry cache policy, and three-way workflow parity (`tools/tests/test_prod_image_workflow.py`),
-see [CI and workflows](CI.md#build-cache-and-static-outputs).
 
 ## Accessibility
 
@@ -1400,8 +1369,8 @@ alive after `disconnect()` (one visit hides it, fifty show it), a transition tha
 query string, a Live prop value or a form post that makes the server fail or echo markup, a sequence of clicks, keys,
 Back, Forward and theme switches that throws or connects a controller twice, a sanitizer whose output changes when
 sanitized again, an overlay or an editor that breaks in the dark theme. Tier 3 release verification runs Chromium for
-`release`, `release-dark`, and `release-harsh` (alongside cross-browser Firefox/WebKit and `frankenphp_prod` on release
-PRs); see [CI and workflows — Release checks](CI.md#release-checks-workflow) for workflow triggers, frozen-SHA
+`release`, `release-dark`, and `release-harsh` (alongside cross-browser Firefox/WebKit on release PRs); see
+[CI and workflows — Release checks](CI.md#release-checks-workflow) for workflow triggers, frozen-SHA
 trust boundaries, parallel lane contracts, and daily issue handling.
 
 The layout fixture's timing scenario opens Settings through the keyboard, including after a warm-up has left it open

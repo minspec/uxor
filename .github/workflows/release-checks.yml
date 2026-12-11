@@ -5,7 +5,6 @@ name: Release checks
 # no prior-run pass borrowing, and no doc-only skipping:
 # - Release suite (`release`, `dark`, `harsh` in Chromium) + randomized PHPUnit property tests
 # - Cross-browser verification (`firefox` and `webkit` behavior suites, on every pull request into main)
-# - Production image (`frankenphp_prod` build and live smoke checks)
 # - Release plan dry-run (`tools/release-plan.sh --dry-run --expect/--expect-new`) and companion readiness (`tools/check_companions.py --live`) in parallel so suites run from day one
 # - Target branch guard on pull requests into main (same-repository dev or release/X.Y.Z only)
 #
@@ -650,64 +649,6 @@ jobs:
               run: |
                   cat playwright-results/summary.md 2>/dev/null || echo "No summary, the Read the results step did not run to the end"
 
-    # The test host's production image (test-host/Dockerfile, target frankenphp_prod) on the release target:
-    # always built and tested fresh with no CI pass borrowing.
-    prod-image:
-        name: Production image
-        needs: changed
-        runs-on: ubuntu-24.04
-        timeout-minutes: 20
-        permissions:
-            contents: read
-        defaults:
-            run:
-                working-directory: release-checks-target
-        steps:
-            - id: checkout
-              name: Check out the target
-              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              with:
-                  persist-credentials: false
-                  ref: ${{ github.sha }}
-                  path: release-checks-target
-
-            - name: Verify the tested revision
-              id: provenance
-              env:
-                  RESOLVED_SHA: ${{ needs.changed.outputs.ref }}
-              run: |
-                  tested=$(git rev-parse HEAD)
-                  if [ "$tested" != "$RESOLVED_SHA" ]; then
-                      echo "::error::Checkout $tested differs from resolved target $RESOLVED_SHA"
-                      exit 1
-                  fi
-
-            - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-            - name: Name the build cache
-              id: cache
-              env:
-                  REPO: ${{ github.repository }}
-              run: |
-                  image="ghcr.io/${REPO,,}-cache"
-                  echo "image=$image" >> "$GITHUB_OUTPUT"
-
-            - name: Build the production image
-              id: build
-              run: |
-                  docker buildx build \
-                      --platform linux/amd64 \
-                      --target frankenphp_prod \
-                      --cache-from=type=registry,ref=${{ steps.cache.outputs.image }}:dev \
-                      --cache-from=type=registry,ref=${{ steps.cache.outputs.image }}:main \
-                      --load --progress plain \
-                      -t uxor-test-host-prod:release \
-                      -f test-host/Dockerfile .
-
-            - name: Run the production image
-              id: prod-image
-              run: tools/tests/prod-image.sh uxor-test-host-prod:release
-
     complete:
         name: Complete release suite
         needs: [changed, checks]
@@ -759,7 +700,7 @@ jobs:
     # The required check (main's ruleset: *Release checks*): every release check runs fresh and must pass.
     verdict:
         name: ${{ github.event_name == 'pull_request' && 'Release checks' || inputs.daily && github.ref == 'refs/heads/dev' && 'Release checks (daily)' || 'Release checks (manual)' }}
-        needs: [changed, release-plan, checks, complete, prod-image, engines]
+        needs: [changed, release-plan, checks, complete, engines]
         if: ${{ always() && github.event_name != 'schedule' }}
         runs-on: ubuntu-24.04-arm
         timeout-minutes: 5
@@ -774,7 +715,6 @@ jobs:
                   RELEASE_PLAN: ${{ needs.release-plan.result }}
                   SUITE: ${{ needs.checks.result }}
                   COMPLETE: ${{ needs.complete.result }}
-                  PROD_IMAGE: ${{ needs.prod-image.result }}
                   ENGINES: ${{ needs.engines.result }}
               run: |
                   if [ "$CHANGED" != success ]; then
@@ -787,10 +727,6 @@ jobs:
                   fi
                   if [ "$EVENT" = pull_request ] && [ "$ENGINES" != success ]; then
                       echo "::error::Cross-browser verification (Firefox and WebKit) ended with ${ENGINES:-no result}"
-                      exit 1
-                  fi
-                  if [ "$PROD_IMAGE" != success ]; then
-                      echo "::error::The production image ended with ${PROD_IMAGE:-no result}"
                       exit 1
                   fi
                   if [ "$SUITE" != success ]; then
@@ -811,8 +747,8 @@ jobs:
     # a pass closes it. Pull requests and runs by hand show their result where they ran.
     issue:
         name: Release checks issue
-        needs: [changed, checks, complete, prod-image]
-        if: ${{ always() && inputs.daily && github.ref == 'refs/heads/dev' && needs.changed.result != 'cancelled' && needs.checks.result != 'cancelled' && needs.complete.result != 'cancelled' && needs.prod-image.result != 'cancelled' }}
+        needs: [changed, checks, complete]
+        if: ${{ always() && inputs.daily && github.ref == 'refs/heads/dev' && needs.changed.result != 'cancelled' && needs.checks.result != 'cancelled' && needs.complete.result != 'cancelled' }}
         runs-on: ubuntu-24.04-arm
         timeout-minutes: 5
         permissions:
@@ -825,7 +761,6 @@ jobs:
                   CHANGED: ${{ needs.changed.result }}
                   RESULT: ${{ needs.checks.result }}
                   COMPLETE: ${{ needs.complete.result }}
-                  PROD_IMAGE: ${{ needs.prod-image.result }}
                   COMMIT: ${{ needs.changed.outputs.ref }}
                   RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
               run: |
@@ -836,11 +771,8 @@ jobs:
                           RESULT=$COMPLETE
                       fi
                   fi
-                  if [ "$RESULT" = success ] && [ "$complete_ok" = true ] && [ "$PROD_IMAGE" != success ]; then
-                      RESULT="production image ${PROD_IMAGE:-no result}"
-                  fi
                   open=$(gh issue list --repo "$REPO" --label release-checks --state open --limit 1 --json number --jq '.[0].number // empty')
-                  if [ "$CHANGED" = success ] && [ "$RESULT" = success ] && [ "$complete_ok" = true ] && [ "$PROD_IMAGE" = success ]; then
+                  if [ "$CHANGED" = success ] && [ "$RESULT" = success ] && [ "$complete_ok" = true ]; then
                       if [ -n "$open" ]; then
                           gh issue close "$open" --repo "$REPO" --comment "The release checks passed on dev at $COMMIT: $RUN_URL"
                       fi

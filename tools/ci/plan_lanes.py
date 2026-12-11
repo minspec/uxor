@@ -26,7 +26,6 @@ LANES: tuple[str, ...] = (
     "contrast",
     "test-host",
     "workflows",
-    "prod-image",
     "engines",
 )
 DEFAULT_CHROMIUM_SHARDS = 8
@@ -356,7 +355,6 @@ def evaluate_verdict(
     check_job("Static site", lanes["static-site"], job_result("static-site"))
     check_job("Fresh install", lanes["fresh-install"], job_result("fresh-install"))
     check_job("Fresh install (Symfony Docker)", lanes["fresh-install"], job_result("docker-install"))
-    check_job("Production image", lanes["prod-image"], job_result("prod-image"))
     check_job("Browser checks", plan["browsers"], job_result("test-host"))
 
     summary = "\n".join(

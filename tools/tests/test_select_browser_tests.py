@@ -804,7 +804,6 @@ class SelectBrowserTestsTest(unittest.TestCase):
                         "contrast",
                         "test-host",
                         "workflows",
-                        "prod-image",
                     )
                 )
                 + "\n",

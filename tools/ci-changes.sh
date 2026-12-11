@@ -13,7 +13,7 @@
 
 set -euo pipefail
 
-jobs=(lint-kit php static-site runtime-export fresh-install contrast test-host workflows prod-image)
+jobs=(lint-kit php static-site runtime-export fresh-install contrast test-host workflows)
 declare -A run
 for job in "${jobs[@]}"; do run[$job]=false; done
 
@@ -40,8 +40,8 @@ while IFS= read -r path; do
         # (tools/ci/select_browser_tests.py) decide what runs: a change to any of them runs everything fresh
         .github/workflows/ci.yml | tools/ci-changes.sh | tools/ci/plan_lanes.py | tools/ci/select_browser_tests.py) all ;;
 
-        # The production image holds these too (test-host/Dockerfile.dockerignore).
-        LICENSE | NOTICE) on prod-image ;;
+        # Legal files shipped in the kit archive: checked by Tool tests (kit archive allowlist and bundled-guide checks).
+        LICENSE | NOTICE) ;;
 
         # Read by people and agents: Contrast checks the generated lists and what the markdown teaches.
         CHANGELOG.md | FOR-AGENTS.md | docs/* | CONTRIBUTING.md | AGENTS.md | CLAUDE.md | SECURITY.md | .agents/* | .claude/*) on contrast ;;
@@ -129,37 +129,29 @@ while IFS= read -r path; do
         tools/plant-fault.py | tools/test-host-router.php | tools/planted-faults.json) ;;
         # the PHP binary of the browser tests against a Docker test host (playwright.config.ts, PHP_BINARY)
         tools/test-host-php) on test-host ;;
-        # tools/sync-test-host also builds the production image: its builder copies the recipes into the test host with it
-        tools/kit/*) on php static-site runtime-export test-host prod-image ;;
-        tools/sync-test-host) on php runtime-export test-host prod-image ;;
-        # the production image's harness: only the prod-image job runs it
-        tools/tests/prod-image.sh) on prod-image ;;
+        tools/kit/*) on php static-site runtime-export test-host ;;
+        tools/sync-test-host) on php runtime-export test-host ;;
         tools/*) on php runtime-export test-host ;;
 
 
         # The remaining lab templates and OAuth fixture are exercised by the Toolkit projects.
         # The shared fallback still covers eagerly loaded controllers, including the lab's Dropzone listener.
-        test-host/templates/lab/* | test-host/templates/oauth/* | test-host/src/Controller/OAuthFixtureController.php) on php runtime-export test-host prod-image ;;
+        test-host/templates/lab/* | test-host/templates/oauth/* | test-host/src/Controller/OAuthFixtureController.php) on php runtime-export test-host ;;
 
         # Shared Symfony host and build inputs. docker-install.sh copies
-        # the test host's Compose file and Caddyfile into a fresh Symfony Docker project. The test host image's build inputs also
-        # run the production image's lane (test-host/Dockerfile, target frankenphp_prod, built and run by
-        # tools/tests/prod-image.sh), which no other job builds. Kit PHP's ProductionConfigurationTest reads test-host/Dockerfile.
-        test-host/Dockerfile) on php test-host prod-image ;;
-        test-host/compose.yaml | test-host/frankenphp/Caddyfile) on fresh-install test-host prod-image ;;
-        test-host/Dockerfile.dockerignore | test-host/compose.override.yaml | test-host/frankenphp/*) on test-host prod-image ;;
-        # tools/tests/prod-image.sh parses test-host/.gitignore directly; Browser checks' tracked-files check also relies on it.
-        test-host/.gitignore) on test-host prod-image ;;
+        # the test host's Compose file and Caddyfile into a fresh Symfony Docker project.
+        # Kit PHP's ProductionConfigurationTest reads test-host/Dockerfile.
+        test-host/Dockerfile) on php test-host ;;
+        test-host/compose.yaml | test-host/frankenphp/Caddyfile) on fresh-install test-host ;;
+        test-host/compose.override.yaml | test-host/frankenphp/*) on test-host ;;
+        # Browser checks' tracked-files check relies on test-host/.gitignore.
+        test-host/.gitignore) on test-host ;;
         test-host/.editorconfig) ;;
-        # what the production image installs and how it boots in prod: its packages and its configuration. Lint kit also
-        # installs the symfony/ux-toolkit version the lock holds (its locked lane reads it on each run)
-        test-host/composer.lock) on php runtime-export test-host prod-image lint-kit ;;
-        test-host/composer.json | test-host/config/*) on php runtime-export test-host prod-image ;;
+        # Lint kit installs the symfony/ux-toolkit version test-host/composer.lock holds (its locked lane reads it on each run).
+        test-host/composer.lock) on php runtime-export test-host lint-kit ;;
+        test-host/composer.json | test-host/config/*) on php runtime-export test-host ;;
         # PHPUnit tests, test-only env/config, and Mate guidance are checked exclusively by Kit PHP (Tool tests' inventory check runs unconditionally).
         test-host/tests/* | test-host/phpunit.dist.xml | test-host/.env.test | test-host/AGENTS.md | test-host/CLAUDE.md | test-host/mate/*) on php ;;
-        # the rest of what the image admits (test-host/Dockerfile.dockerignore): the app runs differently in prod (no
-        # development package, no Toolkit bundle), so a change to any of its files runs the image
-        test-host/bin/* | test-host/src/* | test-host/templates/* | test-host/assets/* | test-host/public/* | test-host/.env | test-host/importmap.php | test-host/symfony.lock) on php runtime-export test-host prod-image ;;
         test-host/*) on php runtime-export test-host ;;
 
         # A recipe's own specs and screenshot baselines: only the browser tests read them (Tool tests' inventory check runs unconditionally)
@@ -176,8 +168,8 @@ while IFS= read -r path; do
         icon.svg) on lint-kit ;;
 
         # The runtime and installs consume the root kit assets. The published website serves its own CSS and JS.
-        kit.css) on lint-kit php runtime-export fresh-install contrast test-host prod-image ;;
-        kit.js) on lint-kit php runtime-export fresh-install test-host prod-image ;;
+        kit.css) on lint-kit php runtime-export fresh-install contrast test-host ;;
+        kit.js) on lint-kit php runtime-export fresh-install test-host ;;
 
         # Anything else is part of the kit (recipes, manifest.json, .gitattributes...).
         # Contrast checks the theme's roles, what the markdown teaches and the palette colors of the recipes' templates
@@ -189,26 +181,11 @@ while IFS= read -r path; do
             # it, the test host and browser tests render its preview examples, Kit PHP checks those examples for known
             # recipes, and Contrast reads it; the installs never read it.
             if [[ $path =~ ^[^/]+/README\.md$ ]]; then
-                on lint-kit static-site runtime-export test-host contrast prod-image
+                on lint-kit static-site runtime-export test-host contrast
                 [ -f "${path%%/*}/manifest.json" ] && on php
                 continue
             fi
             on lint-kit php static-site runtime-export fresh-install test-host
-            # The production image holds what its allow-list names (test-host/Dockerfile.dockerignore) and renders it without
-            # the development packages: the runtime's root files (kit.css, kit.js, manifest.json), and from each
-            # recipe its manifest.json, README.md, templates/, assets/, src/ and
-            # config/. A change to any of them runs the image's lane, and so does a path in no known place (a new
-            # top-level directory, a new root file, a top-level directory deleted), which can need the list changed. A
-            # recipe's tests/ and anything else the list leaves out do not.
-            if [[ $path == */* ]]; then
-                if [ -f "${path%%/*}/manifest.json" ]; then
-                    [[ $path =~ ^[^/]+/(manifest\.json$|(templates|assets|src|config)/) ]] && on prod-image
-                else
-                    on prod-image
-                fi
-            else
-                on prod-image
-            fi
             case "$path" in
                 # manifest.json: llms.txt holds its description, name and homepage (tools/llms_txt.py)
                 */* | manifest.json) on contrast ;;

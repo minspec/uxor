@@ -108,13 +108,12 @@ The test host starts with Xdebug off. Enable it on demand with `XDEBUG_MODE=debu
 `develop`), and keep `develop` off when running browser tests because its 512-frame stack limit aborts deep Twig
 renders ([`docs/TESTING.md`](docs/TESTING.md#browsers)).
 
-- **Docker build context:** `test-host/compose.override.yaml` builds from `context: ..` with `dockerfile: test-host/Dockerfile`,
-  filtered by `test-host/Dockerfile.dockerignore`. Build manually from the root via
-  `docker buildx build -f test-host/Dockerfile --target frankenphp_dev .`. For `frankenphp_prod`, build from a clean
-  clone with `docker buildx build --platform linux/amd64 --target frankenphp_prod --load -t uxor-test-host-prod -f test-host/Dockerfile .`
-  and verify with `tools/tests/prod-image.sh uxor-test-host-prod` (`tools/tests/prod-image.sh no-such-image` checks
-  build context cleanliness without building). Production boot fails closed without `UXOR_TEST_HOST_ALLOW_PRODUCTION=1`
-  and a unique 32+ character `APP_SECRET` ([`docs/TEST-HOST-SECURITY.md`](docs/TEST-HOST-SECURITY.md)).
+- **Docker build context:** `test-host/compose.override.yaml` builds from `context: ..` with
+  `dockerfile: test-host/Dockerfile` (`target: frankenphp_dev`). Build manually from the root via
+  `docker buildx build -f test-host/Dockerfile --target frankenphp_dev .`. The test host is development- and test-only
+  and unconditionally refuses `APP_ENV=prod` ([`docs/TEST-HOST-SECURITY.md`](docs/TEST-HOST-SECURITY.md)); real
+  production verification of shipped recipes runs through `tools/tests/fresh-install.sh` and
+  `tools/tests/docker-install.sh`.
 - **Without Docker (PHP 8.4+ and Composer):** run `php tools/sync-test-host`, then
   `(cd test-host && composer install && php bin/console tailwind:build && php bin/console asset-map:compile)`, and serve
   with `php -S 127.0.0.1:8000 -t test-host/public tools/test-host-router.php`. Recompile when using compiled assets.
@@ -408,14 +407,14 @@ The maintainer chooses each release number (UXor is in `0.x` [Semantic Versionin
 need no headings or tags; prereleases are not yet supported by publication tooling).
 
 - **Ordinary releases (`dev` -> `main`):** keep a draft release PR open from `dev` to `main` during the cycle so merges
-  into `dev` get fresh cross-browser, production-image, and Tier 3 feedback. When ready to ship, land a release-cut PR
+  into `dev` get fresh cross-browser and Tier 3 feedback. When ready to ship, land a release-cut PR
   into `dev` moving `## [Unreleased]` entries to `## [X.Y.Z]` (no date in the heading), leaving an empty
   `## [Unreleased]`, updating compare links, and running `python3 -I -S -B tools/llms_txt.py`.
 - **Urgent hotfixes (`release/X.Y.Z` -> `main`):** branch from `main`, prepare the changelog heading and `llms.txt`,
   merge into `main`, and delete the branch.
 - **Required checks:** `main`'s ruleset requires `CI result`, `Release checks` (which runs
   `tools/release-plan.sh --dry-run` with `--expect-new` on `dev` or `--expect X.Y.Z` on `release/X.Y.Z`,
-  `check_companions.py --live`, Tier 3 suites, Firefox/WebKit, and `frankenphp_prod` fresh), `Mentions`, `CodeQL`,
+  `check_companions.py --live`, Tier 3 suites, and Firefox/WebKit fresh), `Mentions`, `CodeQL`,
   up-to-date branch, and maintainer approval.
 - **Automated publication:** after CI passes on `main`, [`.github/workflows/release.yml`](.github/workflows/release.yml)
   verifies a fresh Docker install (`tools/tests/docker-install.sh`), tags `X.Y.Z` and publishes the *Latest* GitHub

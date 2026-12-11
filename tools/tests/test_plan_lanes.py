@@ -63,7 +63,6 @@ class PlanLanesTest(unittest.TestCase):
                     "contrast=true",
                     "test-host=false",
                     "workflows=false",
-                    "prod-image=false",
                 ]
             )
         )
@@ -109,7 +108,6 @@ class PlanLanesTest(unittest.TestCase):
             "static-site": {"result": "skipped"},
             "fresh-install": {"result": "skipped"},
             "docker-install": {"result": "skipped"},
-            "prod-image": {"result": "skipped"},
             "test-host": {"result": "skipped"},
         }
         ok = evaluate_verdict(plan=plan, needs=passing_needs, event="push")
@@ -201,7 +199,6 @@ class PlanLanesTest(unittest.TestCase):
             "static-site": {"result": "skipped"},
             "fresh-install": {"result": "success"},
             "docker-install": {"result": "success"},
-            "prod-image": {"result": "skipped"},
             "test-host": {"result": "success"},
         }
         passed = evaluate_verdict(plan=plan, needs=base_needs, event="daily")
@@ -217,7 +214,7 @@ class PlanLanesTest(unittest.TestCase):
         self.assertEqual(failed["enginesStatus"], "failed")
 
     def test_feature_branch_targeted_browser_scope_and_fresh_install_closure_skip(self) -> None:
-        selection = {**NONE_SELECTED, "lint-kit": True, "php": True, "test-host": True, "fresh-install": True, "prod-image": True}
+        selection = {**NONE_SELECTED, "lint-kit": True, "php": True, "test-host": True, "fresh-install": True}
         scope = {
             "mode": "targeted",
             "shards": 1,
@@ -242,7 +239,6 @@ class PlanLanesTest(unittest.TestCase):
         )
         self.assertFalse(plan["fullSuiteRequired"])
         self.assertEqual(plan["lanes"]["test-host"], "run")
-        self.assertEqual(plan["lanes"]["prod-image"], "run", "prod-image stays enabled on recipe PRs")
         self.assertEqual(plan["lanes"]["fresh-install"], "skip", "uninstalled recipe edit skips fresh-install on feature branch")
         self.assertEqual(plan["browser-scope"]["mode"], "targeted")
         self.assertEqual(plan["browser-scope"]["shards"], 1)
@@ -300,7 +296,7 @@ class PlanLanesTest(unittest.TestCase):
             tmp_dir = Path(tmp)
             sel = tmp_dir / "jobs"
             sel.write_text(
-                "\n".join(f"{lane}={'true' if lane in ('test-host', 'fresh-install', 'prod-image') else 'false'}" for lane in LANES if lane != "engines")
+                "\n".join(f"{lane}={'true' if lane in ('test-host', 'fresh-install') else 'false'}" for lane in LANES if lane != "engines")
                 + "\n",
                 encoding="utf-8",
             )
@@ -351,7 +347,6 @@ class PlanLanesTest(unittest.TestCase):
             self.assertEqual(run.returncode, 0, run.stderr)
             out_lines = dict(line.split("=", 1) for line in gh_out.read_text(encoding="utf-8").splitlines() if "=" in line)
             self.assertEqual(out_lines["fresh-install"], "skip")
-            self.assertEqual(out_lines["prod-image"], "run")
             parsed_scope = json.loads(out_lines["browser-scope"])
             self.assertEqual(parsed_scope["mode"], "targeted")
             self.assertEqual(parsed_scope["shards"], 2)

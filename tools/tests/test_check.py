@@ -248,8 +248,6 @@ class CheckRunnerTest(unittest.TestCase):
             r"npx playwright test --project=smoke --project=examples --workers=2",
             r"\[fresh-install\] Fresh install",
             r"tools/tests/fresh-install\.sh",
-            r"\[prod-image\] Production image",
-            r"tools/tests/prod-image\.sh",
         ):
             self.assertRegex(working.stdout, expected)
         self.assertNotRegex(working.stdout, r"npm run check")
