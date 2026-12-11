@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+import json
 import os
 from pathlib import Path
 import re
@@ -67,6 +68,21 @@ RESERVED_TOP_LEVEL_NAMES: frozenset[str] = frozenset(
 _RECIPE_SLUG_RE = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*\Z", re.ASCII)
 _PASCAL_NAME_RE = re.compile(r"^[A-Z][A-Za-z0-9]*\Z", re.ASCII)
 _RECIPES_GROUP_RE = re.compile(r"^## (.+)\Z", re.MULTILINE)
+_FORBIDDEN_CONTROL_OR_BIDI_RE = re.compile(
+    r"[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]"
+)
+_FORBIDDEN_TEMPLATE_DELIMITERS: tuple[str, ...] = (
+    "{{",
+    "}}",
+    "{%",
+    "%}",
+    "{#",
+    "#}",
+    "<",
+    ">",
+    "```",
+    "~~~",
+)
 
 
 @dataclass(frozen=True)
@@ -172,6 +188,35 @@ def _default_summary(recipe_type: str, title: str) -> str:
     return f"A reusable {title.lower()} component styled with UXor theme roles."
 
 
+def _validate_display_text(value: str, label: str) -> str:
+    """Reject control/bidi chars and Twig/HTML/Markdown delimiter breakouts in single-line text."""
+    bad_char = _FORBIDDEN_CONTROL_OR_BIDI_RE.search(value)
+    if bad_char is not None:
+        codepoint = f"U+{ord(bad_char.group(0)):04X}"
+        raise ValueError(
+            f"Recipe {label} must be a single line without control or bidirectional characters (found {codepoint})."
+        )
+    cleaned = value.strip()
+    if not cleaned:
+        raise ValueError(f"Recipe {label} must be a non-empty single line.")
+    for token in _FORBIDDEN_TEMPLATE_DELIMITERS:
+        if token in cleaned:
+            raise ValueError(
+                f"Recipe {label} cannot contain template, HTML, or Markdown fence delimiter {token!r}."
+            )
+    return cleaned
+
+
+def _js_string(value: str) -> str:
+    """Encode ``value`` as a JavaScript/TypeScript double-quoted string literal."""
+    return json.dumps(value, ensure_ascii=False).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+
+
+def _twig_single_quoted(value: str) -> str:
+    """Encode ``value`` as a Twig single-quoted string literal (no ``#{...}`` interpolation)."""
+    return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'"
+
+
 def build_spec(
     slug: str,
     *,
@@ -204,13 +249,11 @@ def build_spec(
             f"Invalid component/class name {resolved_name!r}: use PascalCase ASCII letters and digits (for example 'StatusPill')."
         )
 
-    resolved_title = title.strip() if title is not None else slug_to_title(clean_slug)
-    if not resolved_title or "\n" in resolved_title or "\r" in resolved_title:
-        raise ValueError("Recipe title must be a non-empty single line.")
+    raw_title = title if title is not None else slug_to_title(clean_slug)
+    resolved_title = _validate_display_text(raw_title, "title")
 
-    resolved_summary = summary.strip() if summary is not None else _default_summary(clean_type, resolved_title)
-    if not resolved_summary or "\n" in resolved_summary or "\r" in resolved_summary:
-        raise ValueError("Recipe summary must be a non-empty single line.")
+    raw_summary = summary if summary is not None else _default_summary(clean_type, resolved_title)
+    resolved_summary = _validate_display_text(raw_summary, "summary")
 
     known_categories = read_recipe_categories(root)
     if category is None or not category.strip():
@@ -565,11 +608,15 @@ def _render_readme(spec: ScaffoldSpec, pages_url: str) -> str:
             ]
         )
     elif spec.recipe_type == "block":
+        needs_heading_var = '"' in spec.title or "\\" in spec.title
+        heading_lines = [f"{{% set heading = {_twig_single_quoted(spec.title)} %}}"] if needs_heading_var else []
+        heading_attr = ':heading="heading"' if needs_heading_var else f'heading="{spec.title}"'
         lines.extend(
             [
                 '```twig {"preview":true}',
+                *heading_lines,
                 '<div class="w-full max-w-2xl">',
-                f'    <twig:{spec.name} heading="{spec.title}" description="Supporting overview text.">',
+                f'    <twig:{spec.name} {heading_attr} description="Supporting overview text.">',
                 '        <p class="text-sm text-body">Block content goes here.</p>',
                 f"    </twig:{spec.name}>",
                 "</div>",
@@ -614,11 +661,15 @@ def _render_readme(spec: ScaffoldSpec, pages_url: str) -> str:
             ]
         )
     elif spec.recipe_type == "block":
+        needs_heading_var = '"' in spec.title or "\\" in spec.title
+        heading_lines = [f"{{% set heading = {_twig_single_quoted(spec.title)} %}}"] if needs_heading_var else []
+        heading_attr = ':heading="heading"' if needs_heading_var else f'heading="{spec.title}"'
         lines.extend(
             [
                 "```twig",
+                *heading_lines,
                 f"<twig:{spec.name}",
-                f'    heading="{spec.title}"',
+                f"    {heading_attr}",
                 '    description="Supporting overview text."',
                 '    variant="default | subtle"',
                 ">",
@@ -673,12 +724,14 @@ def _render_readme(spec: ScaffoldSpec, pages_url: str) -> str:
 
 def _render_test_stub(spec: ScaffoldSpec) -> str:
     if spec.recipe_type == "layout":
+        describe_label = _js_string(f"{spec.slug} layout")
+        test_label = _js_string(f"renders a page extending layouts/{spec.slug}.html.twig")
         return "\n".join(
             [
                 "import { expect, test } from '../../tests/e2e/fixtures';",
                 "",
-                f"test.describe('{spec.slug} layout', () => {{",
-                f"    test.fixme('renders a page extending layouts/{spec.slug}.html.twig', async ({{ page }}) => {{",
+                f"test.describe({describe_label}, () => {{",
+                f"    test.fixme({test_label}, async ({{ page }}) => {{",
                 "        // Wire a fixture route in test-host/ before enabling this test.",
                 "        await page.goto('/lab');",
                 "        await expect(page.locator('main')).toBeVisible();",
@@ -688,19 +741,23 @@ def _render_test_stub(spec: ScaffoldSpec) -> str:
             ]
         )
 
-    assertions = [f"        await expect(page.getByText('{spec.title}')).toBeVisible();"]
+    recipe_id = _js_string(f"uxor/{spec.slug}")
+    example_id = _js_string(f"uxor/{spec.slug}/default")
+    title_literal = _js_string(spec.title)
+    assertions = [f"        await expect(page.getByText({title_literal}, {{ exact: true }})).toBeVisible();"]
     if spec.stimulus:
+        selector = _js_string(f'[data-controller~="{spec.controller_id}"]')
         assertions.append(
-            f"        await expect(page.locator('[data-controller~=\"{spec.controller_id}\"]').first()).toHaveAttribute('data-state', 'inactive');"
+            f"        await expect(page.locator({selector}).first()).toHaveAttribute('data-state', 'inactive');"
         )
 
     return "\n".join(
         [
             "import { describeRecipe, expect, test } from '../../tests/e2e/examples/fixtures';",
             "",
-            f"describeRecipe('uxor/{spec.slug}', () => {{",
+            f"describeRecipe({recipe_id}, () => {{",
             "    test('renders the default example cleanly', async ({ page, gotoExample }) => {",
-            f"        await gotoExample('uxor/{spec.slug}/default');",
+            f"        await gotoExample({example_id});",
             "",
             *assertions,
             "    });",
@@ -813,7 +870,8 @@ def format_next_steps(
     step += 1
 
     star = " ✦" if spec.stimulus else ""
-    row = f"| [`{spec.slug}`](../{spec.slug}/README.md){star} | {spec.summary} |"
+    table_summary = spec.summary.replace("|", "\\|")
+    row = f"| [`{spec.slug}`](../{spec.slug}/README.md){star} | {table_summary} |"
     lines.append(
         f"  {step}. Register `{spec.slug}` in docs/RECIPES.md under `## {spec.category}`:"
     )
@@ -824,10 +882,13 @@ def format_next_steps(
 
     if spec.php:
         lines.append(
-            f"  {step}. Autoload the PHP namespace in test-host/composer.json (`autoload.psr-4`) "
-            f"and add `{spec.slug}/src` to mago.toml:"
+            f"  {step}. Autoload the PHP namespace in test-host/composer.json (`autoload.psr-4`), "
+            f"register it in test-host/config/services.yaml (`services`), and add `{spec.slug}/src` to mago.toml:"
         )
         lines.append(f'       "App\\\\UXor\\\\{spec.name}\\\\": "../{spec.slug}/src/UXor/{spec.name}/"')
+        lines.append("     In test-host/config/services.yaml (under `services:`):")
+        lines.append(f"       App\\UXor\\{spec.name}\\:")
+        lines.append(f"           resource: '../../{spec.slug}/src/UXor/{spec.name}/'")
         step += 1
 
     lines.append(f"  {step}. Sync into test-host and rebuild Tailwind CSS:")
