@@ -32,7 +32,6 @@ ALLOWED_TEST_HOST_NON_RECIPE_PATHS: frozenset[str] = frozenset(
         "test-host/importmap.php",
         "test-host/symfony.lock",
         "tests/shard-timings.json",
-        "tools/ci-changes.sh",
         "tools/ci/background.py",
         "tools/ci/browser-checkout.patterns",
         "tools/ci/firefox-override.json",

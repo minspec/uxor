@@ -28,7 +28,7 @@
         "audience": "contributor",
         "file": "CONTRIBUTING.md",
         "title": "Contributing to UXor",
-        "description": "Contribute to UXor: local Docker setup, architecture seams, ./tools/check verification, recipe conventions, pull requests, and releases."
+        "description": "Contribute to UXor: quick-start tracks (docs, recipes/PHP, E2E), ./tools/check, conventions, PRs, and releases."
     },
     "ci": {
         "section": "Contributing",
@@ -49,6 +49,6 @@
         "audience": "contributor",
         "file": "docs/AGENT-ASSURANCE.md",
         "title": "Agent assurance",
-        "description": "Repository trust boundaries, executable security policy gates, CODEOWNERS controls, and adversarial evaluation for coding agents."
+        "description": "Repository trust boundaries, review-aid security policy gates, CODEOWNERS seam protection, and adversarial evaluation for coding agents."
     }
 }

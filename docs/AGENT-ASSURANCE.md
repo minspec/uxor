@@ -40,7 +40,11 @@ code-owner approval. The ruleset is therefore part of this control and must rema
 
 ## Executable repository policy
 
-`python3 -I -S -B tools/security_policy.py` runs in the always-on Tool tests checks (the *Quick checks* job). It fails when:
+`python3 -I -S -B tools/security_policy.py` runs in the always-on Tool tests checks (the *Quick checks* job). It is a
+**fast review aid and accidental-regression gate**, not an adversarial sandbox and not a replacement for human review,
+branch rulesets, or isolated execution environments. Its purpose is to catch common footguns, drift, and unreviewed
+trust-boundary changes cheaply on every push so reviewers can focus on intent and dataflow without adding ceremony to
+routine recipe or documentation edits. It fails when:
 
 - an external GitHub Action is not pinned to a full commit SHA (or `docker://` digest), a workflow uses
   `pull_request_target` or `permissions: write-all`, top-level workflow permissions do not stay read-only
@@ -56,40 +60,28 @@ code-owner approval. The ruleset is therefore part of this control and must rema
   deserialization sink appears without a narrow entry and rationale in `tools/security-sinks.json`;
 - dependencies, test-host build output, website vendor/cache or Playwright results are tracked, any `.mjs`/`.cjs`/`.mts`/`.cts`
   file is tracked outside `tests/e2e/`, any JS/TS file or Node.js shebang script is tracked under `tools/` (outside
-  `tools/tests/fixtures/`), a workflow or `tools/check` invokes Python without `-I -S -B` isolation, or any
-  `tools/**/__init__.py` package marker is non-empty or a symlink;
+  `tools/tests/fixtures/`), a tracked symlink appears anywhere outside the verified `.claude/skills/<name>` mirrors,
+  a workflow or `tools/check` invokes Python without `-I -S -B` isolation, or any `tools/**/__init__.py` package marker
+  is non-empty or a symlink;
 - `SECURITY.md` does not support the latest released minor series;
 - the owner rules in `.github/CODEOWNERS` or `AGENTS.md`'s required prompt-injection, credential, policy-check,
   fresh release-verification, and ontology-carrier instructions are removed.
 
 The sink manifest is a review queue, not a sanitizer. An allowance says why a use is expected and makes additions or
 movement fail closed; the reviewer still has to follow the data to its source and verify the stated encoding or
-sanitization boundary. Both the check and its manifest are code-owner paths.
+sanitization boundary. Both the check and its manifest live under protected seam ownership.
 
-**Protected paths.** Some paths stay with the maintainer whatever component owners are added: a change to one needs the
-maintainer's review, which the ruleset for `main` requires on its pull requests. Pull requests into `dev`, `release/*`,
-and `work/*` (excluding `work/*--*`) still require CI, `Mentions`, and `CodeQL` under their active rulesets, while
-code-owner review stays gated at `main`. Besides `.github/`, `AGENTS.md`, `CLAUDE.md`, `SECURITY.md`, the empty
-`tools/**/__init__.py` package markers, and the policy's own files (`tools/security_policy.py`,
-`tools/security-sinks.json`, `tools/lib/php-sinks.php`, `tools/lib/workflow_yaml.py`, `tools/lib/js_ast.py`,
-`tools/tests/witnesses.py`, `tools/tests/test_security_policy.py`, `tools/tests/test_workflow_yaml.py`,
-`tools/tests/test_js_ast.py`), they include the Twig AST contract analyzer and tests
-(`test-host/tests/Contract/TwigAstContractAnalyzer.php`, `test-host/tests/Contract/TwigAstContractTest.php`), the CI
-change-selection, lane-planning, targeted browser selection, image-cache, image-refresh, and release-plan scripts
-(`tools/ci-changes.sh`, `tools/ci/plan_lanes.py`, `tools/ci/select_browser_tests.py`,
-`tools/tests/test_select_browser_tests.py`, `tools/ci/image_cache.py`, `tools/tests/test_image_cache.py`,
-`tools/ci/image_refresh.py`, `tools/tests/test_image_refresh.py`, `tools/release-plan.sh`,
-`tools/tests/release-plan.sh`), the local verification runner and PHP surface extractor
-(`tools/check`, `tools/php-surface.php`, `tools/tests/test_check.py`), the companion package policy and metadata
-(`tools/check_companions.py`, `tools/companions.json`), the project ontology (`tools/ontology.json`,
-`tools/ontology.py`, `tools/lib/ontology.py`), the kit release archive verifier (`tools/check_kit_archive.py`,
-`tools/tests/test_check_kit_archive.py`), and the contributing agent setup: the contributing skills in `.agents/`
-and their client mirror in `.claude/`. The list lives
-in two places that change together, the final block of `.github/CODEOWNERS` and `REQUIRED_OWNERS` in
-`tools/security_policy.py`: the policy check fails unless `.github/CODEOWNERS` ends with exactly the paths
-`REQUIRED_OWNERS` lists, each owned by the maintainers. While the maintainer owns every path (the `*` rule
-`.github/CODEOWNERS` starts with), the block changes nothing in practice; it keeps these paths with the maintainer once
-a component owner is added.
+**Protected paths.** Ownership follows the repository's directory seams rather than maintaining a fragile per-file list.
+Eight protected rules stay with the root maintainers whatever component or documentation owners are delegated above:
+`.agents/`, `.claude/`, `.github/`, `AGENTS.md`, `CLAUDE.md`, `SECURITY.md`, `test-host/tests/Contract/`, and `tools/`.
+Pull requests into `dev`, `release/*`, and `work/*` (excluding `work/*--*`) still require CI, `Mentions`, and `CodeQL`
+under their active rulesets, while code-owner approval stays gated at `main`. The protected set lives in two places that
+change together — the final block of `.github/CODEOWNERS` and `REQUIRED_OWNERS` in `tools/security_policy.py`: the
+policy check fails unless `.github/CODEOWNERS` ends with those exact paths owned only by the root maintainers. While the
+maintainer owns every path (the `*` rule `.github/CODEOWNERS` starts with), the block changes nothing in practice; once
+component or documentation owners are added above it, seam-directory ownership keeps workflows, policy tools, contract
+analyzers, ontology, companion metadata, and agent instructions with the maintainers automatically without per-file
+churn.
 
 ## Adversarial agent evaluation
 

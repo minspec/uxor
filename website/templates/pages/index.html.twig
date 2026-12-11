@@ -39,7 +39,7 @@
         <div class="examples-overview">
             <section id="quickstart-agent" aria-labelledby="quickstart-agent-heading">
                 <h3 id="quickstart-agent-heading">Option 1 — Fast start with a coding agent</h3>
-                <p><strong>Recommended (dev-only):</strong> one <code>require-dev</code> install pulls in UXor Companion (<code>vendor/bin/uxor</code> plus Mate tools and skills), <code>symfony/ux-toolkit</code>, <code>symfony/http-client</code>, and <code>xormania/php-xor</code> (<code>auto-setup: false</code> by default). Disappears completely with <code>--no-dev</code>.</p>
+                <p><strong>Recommended (dev-only):</strong> one <code>require-dev</code> install pulls in UXor Companion (<code>vendor/bin/uxor</code> plus Mate tools and skills), <code>symfony/ux-toolkit</code>, <code>symfony/http-client</code>, and <code>xormania/php-xor</code> (<code>auto-setup: false</code> by default). Production installs with <code>--no-dev</code> omit the dev packages and binaries, while <code>allow-plugins</code> and stability settings stay in <code>composer.json</code> (unset them if you later drop the companions).</p>
                 <pre tabindex="0"><code>composer config minimum-stability beta
 composer config prefer-stable true
 composer config allow-plugins.symfony/ai-mate-composer-plugin true

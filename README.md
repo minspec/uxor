@@ -36,7 +36,7 @@ composer config allow-plugins.xormania/php-xor true
 composer require --dev xormania/uxor
 ```
 
-One `require-dev` install brings in UXor Companion (`vendor/bin/uxor` plus Symfony AI Mate tools and skills), `symfony/ux-toolkit`, `symfony/http-client`, and `xormania/php-xor` (Mago static analysis, Serena PHP LSP/MCP, and headless browser diagnostics with Symfony Profiler correlation; `auto-setup: false` by default). It disappears completely with `--no-dev`.
+One `require-dev` install brings in UXor Companion (`vendor/bin/uxor` plus Symfony AI Mate tools and skills), `symfony/ux-toolkit`, `symfony/http-client`, and `xormania/php-xor` (Mago static analysis, Serena PHP LSP/MCP, and headless browser diagnostics with Symfony Profiler correlation; `auto-setup: false` by default). Production installs with `--no-dev` omit the dev packages and binaries, while `allow-plugins` and stability settings remain in `composer.json` (remove them with `composer config --unset` if you later drop the companions).
 
 Then tell your coding agent: *"Set up UXor in this Symfony app and build [your screen]."* The bundled skills (`uxor-setup`, `uxor-build`, `uxor-verify`) handle prerequisites, recipe planning and installation, wiring checks, and live verification.
 

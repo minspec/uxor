@@ -89,8 +89,9 @@ path defaults fail-closed to kit inputs, deletions count at their path, and rena
 
 Shared helper job *Importmap packages* (`importmap`) runs once whenever any of `php`, `runtime-export`, `test-host`, or
 `engines` is planned as `run`, sharing a single `importmap-packages` artifact across all consumers. Edits to
-`.github/workflows/ci.yml`, `tools/ci-changes.sh`, `tools/ci/plan_lanes.py`, or
-`tools/ci/select_browser_tests.py` force **all lanes** to run fresh.
+`.github/workflows/ci.yml`, `tools/ci/plan_lanes.py`, or `tools/ci/select_browser_tests.py` force **all lanes** to run
+fresh (edits to `tools/ci-changes.sh` itself are verified in unconditional *Tool tests* via `tools/tests/ci-changes.sh`
+and `tools/tests/test_ci_changes_audit.py` because *Changes* always executes the trusted base commit's copy).
 
 ### Comparison-base resolution and fresh release verification
 
@@ -145,9 +146,10 @@ Same scope engine locally: ./tools/check --changed
 - **Unconditional full-suite triggers (8 Chromium shards):** `dev`, `main`, `release/*`, PRs targeting `main`,
   `daily`/`dispatch`/`engines` runs; foundational recipes (`theme`, `layouts`, `theme-toggle`, `attributes`); any
   `<recipe>/assets/styles/*.css` (globally imported in `toolkit-fixtures.css`); shared files (`test-host/**`,
-  `tools/**`, `.github/**`, `tests/e2e/fixtures.ts`, `kit.css`, `kit.js`, `manifest.json`, `playwright.config.ts`,
-  `package*.json`); added or deleted recipes/specs; or any targeted selection exceeding the 3-shard budget (`650s`
-  recorded serial time).
+  `.github/workflows/ci.yml`, `tools/ci/**`, `tools/kit/**`, `tools/playwright-image.json`, `tools/test-host-php`,
+  `tools/sync-test-host`, unknown `tools/**` or `.github/**` paths, `tests/e2e/fixtures.ts`, `kit.css`, `kit.js`,
+  `manifest.json`, `playwright.config.ts`, `package*.json`); added or deleted recipes/specs; or any targeted selection
+  exceeding the 3-shard budget (`650s` recorded serial time).
 - **Zero-test fail-closed guard:** inside *Browser checks*, `select_browser_tests.py filter` filters `all.json` into
   `selected.json` covering matching `a11y.spec.ts` URLs, `examples.spec.ts` / `fit.spec.ts` recipe prefixes,
   `lab.value-matrix.spec.ts` describe groups, `<recipe>/tests/*.spec.ts`, `baselines.spec.ts`, `hostile-props.spec.ts`,

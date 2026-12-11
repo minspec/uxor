@@ -51,7 +51,7 @@ def _steps(text: str, job: str) -> list[dict[str, Any]]:
         if line.strip() and _indent(line) <= 8:
             break
         if line.startswith("            - "):
-            step = {"env": {}}
+            step = {"env": {}, "with": {}}
             result.append(step)
         key = re.match(r"^ {12}(?:- | {2})([a-z-]+):\s?(.*)$", line)
         if not key or step is None:
@@ -70,8 +70,8 @@ def _steps(text: str, job: str) -> list[dict[str, Any]]:
             while i + 1 < len(lines) and (not lines[i + 1].strip() or _indent(lines[i + 1]) > 14):
                 i += 1
                 entry = re.match(r"^\s+([A-Za-z_][A-Za-z0-9_-]*):\s*(.*)$", lines[i])
-                if entry and name == "env":
-                    step["env"][entry.group(1)] = _unquote(re.sub(r"\s+#.*$", "", entry.group(2)))
+                if entry:
+                    step[name][entry.group(1)] = _unquote(re.sub(r"\s+#.*$", "", entry.group(2)))
         else:
             step[name] = _unquote(re.sub(r"\s+#.*$", "", value))
         i += 1
@@ -95,13 +95,25 @@ def _job_outputs(text: str, job: str) -> dict[str, str]:
     return mapping
 
 
-def _expand(value: str, outputs: dict[str, dict[str, str]], needs: dict[str, str], release_commit: str) -> str:
+def _expand(
+    value: str,
+    outputs: dict[str, dict[str, str]],
+    needs: dict[str, str],
+    release_commit: str,
+    *,
+    event_name: str = "workflow_run",
+    repository: str = "xormania/uxor",
+) -> str:
     """Expand `${{ steps.<id>.outputs.<name> }}`, `${{ needs.check.outputs.<name> }}`, from outputs so far."""
 
     def replace(match: re.Match[str]) -> str:
         expression = match.group(1)
         if expression == "github.token":
             return "token"
+        if expression == "github.event_name":
+            return event_name
+        if expression == "github.repository":
+            return repository
         if expression == "github.event.workflow_run.head_sha || github.sha":
             return release_commit
         need = re.fullmatch(r"needs\.check\.outputs\.([a-z0-9_-]+)", expression)
@@ -252,6 +264,12 @@ done
         gh_stub.write_text(
             """#!/usr/bin/env bash
 set -euo pipefail
+if [ "$1" = api ] && [[ "$*" == *"actions/workflows/ci.yml/runs"* ]]; then
+    echo "gh $*" >> "$CALLS"
+    default_runs='{"workflow_runs":[]}'
+    printf '%s\n' "${GH_CI_RUNS_JSON:-$default_runs}"
+    exit 0
+fi
 case "$1 $2" in
     'release view') for v in ${GH_RELEASED:-} ${GH_RELEASED_LATE:-}; do [ "$v" = "$3" ] && exit 0; done; echo 'release not found' >&2; exit 1 ;;
     'release create')
@@ -285,6 +303,8 @@ exec {shlex.quote(REAL_GIT)} "$@"
         calls: Path,
         release_commit: str,
         needs: dict[str, str] | None = None,
+        *,
+        event_name: str = "workflow_run",
     ) -> dict[str, Any]:
         """One job's run steps in order, as GitHub runs them on a fresh runner: its failure, its outputs, the log."""
         temp = Path(tempfile.mkdtemp(prefix=f"{job}-temp-", dir=fx["dir"]))
@@ -296,14 +316,22 @@ exec {shlex.quote(REAL_GIT)} "$@"
             if not _holds(step.get("if"), outputs, failed):
                 continue
             if step.get("uses"):
-                continue  # the checkout (the scratch repository is checked out)
+                if str(step["uses"]).startswith("actions/checkout@") and "ref" in step["with"]:
+                    target_ref = _expand(
+                        step["with"]["ref"], outputs, resolved_needs, release_commit, event_name=event_name
+                    )
+                    _git(fx["repo"], "checkout", "-q", target_ref)
+                continue
             if not step.get("run"):
                 continue
             script = temp / f"step-{index}.sh"
             output = temp / f"output-{index}"
             script.write_text(step["run"], encoding="utf-8")
             output.write_text("", encoding="utf-8")
-            step_env = {k: _expand(v, outputs, resolved_needs, release_commit) for k, v in step["env"].items()}
+            step_env = {
+                k: _expand(v, outputs, resolved_needs, release_commit, event_name=event_name)
+                for k, v in step["env"].items()
+            }
             run = subprocess.run(
                 ["bash", "--noprofile", "--norc", "-eo", "pipefail", str(script)],
                 cwd=fx["repo"],
@@ -331,7 +359,7 @@ exec {shlex.quote(REAL_GIT)} "$@"
             if run.returncode != 0 and step.get("continue-on-error") != "true":
                 failed = True
         mapped = {
-            name: _expand(f"${{{{ {expression} }}}}", outputs, resolved_needs, release_commit)
+            name: _expand(f"${{{{ {expression} }}}}", outputs, resolved_needs, release_commit, event_name=event_name)
             for name, expression in _job_outputs(WORKFLOW, job).items()
         }
         return {"failed": failed, "outputs": mapped, "log": log, "temp": temp}
@@ -341,19 +369,23 @@ exec {shlex.quote(REAL_GIT)} "$@"
         fx: dict[str, Any],
         env: dict[str, str] | None = None,
         between: Callable[[], None] | None = None,
+        *,
+        event_name: str = "workflow_run",
     ) -> dict[str, Any]:
         calls = fx["dir"] / "calls"
         calls.write_text("", encoding="utf-8")
         run_env = env if env is not None else {}
         release_commit = _git(fx["repo"], "rev-parse", "main")
-        check = self._run_steps(fx, "check", run_env, calls, release_commit)
+        check = self._run_steps(fx, "check", run_env, calls, release_commit, event_name=event_name)
         log = check["log"]
         failed = check["failed"]
         release: dict[str, Any] | None = None
         if not check["failed"] and check["outputs"].get("versions", "") != "":
             if between is not None:
                 between()
-            release = self._run_steps(fx, "release", run_env, calls, release_commit, check["outputs"])
+            release = self._run_steps(
+                fx, "release", run_env, calls, release_commit, check["outputs"], event_name=event_name
+            )
             log += release["log"]
             failed = release["failed"]
         versions = check["outputs"].get("versions", "")
@@ -594,15 +626,41 @@ exec {quoted_git} "$@"
                 end += 1
             return "\n".join(lines[start:end])
 
-        self.assertRegex(job_text("check"), r"permissions:\s*\n\s+contents: read")
+        self.assertRegex(job_text("check"), r"permissions:\s*\n\s+contents: read\s*\n\s+actions: read")
         self.assertNotRegex(job_text("check"), r": write")
         for job in ("check", "release", "sync-dev"):
-            self.assertRegex(job_text(job), r"persist-credentials: false", f"{job}: the checkout keeps no credentials")
-            self.assertRegex(
-                job_text(job),
-                re.compile(r"^\s+ref: main\s*$", re.MULTILINE),
-                f"{job}: checks out main by name; the commit CI passed on is read as history",
-            )
+            checkouts = [s for s in _steps(WORKFLOW, job) if str(s.get("uses", "")).startswith("actions/checkout@")]
+            self.assertTrue(checkouts, f"{job}: declares at least one checkout")
+            for co in checkouts:
+                self.assertEqual(
+                    co["with"].get("persist-credentials"),
+                    "false",
+                    f"{job}: every checkout keeps no credentials",
+                )
+            self.assertEqual(checkouts[0]["with"].get("ref"), "main", f"{job}: verifies ancestry against main first")
+
+        check_steps = _steps(WORKFLOW, "check")
+        commit_idx = next(i for i, s in enumerate(check_steps) if s.get("id") == "commit")
+        check_plan_idx = next(i for i, s in enumerate(check_steps) if s.get("id") == "plan")
+        pinned_check = [
+            i
+            for i, s in enumerate(check_steps)
+            if str(s.get("uses", "")).startswith("actions/checkout@")
+            and s["with"].get("ref") == "${{ steps.commit.outputs.commit }}"
+        ]
+        self.assertEqual(len(pinned_check), 1, "check checks out exact immutable steps.commit.outputs.commit")
+        self.assertTrue(commit_idx < pinned_check[0] < check_plan_idx, "check pins checkout before release-plan.sh")
+
+        verify_idx = next(i for i, s in enumerate(release_steps) if s.get("id") == "verify-commit")
+        rel_plan_idx = next(i for i, s in enumerate(release_steps) if s.get("id") == "plan")
+        pinned_release = [
+            i
+            for i, s in enumerate(release_steps)
+            if str(s.get("uses", "")).startswith("actions/checkout@")
+            and s["with"].get("ref") == "${{ needs.check.outputs.commit }}"
+        ]
+        self.assertEqual(len(pinned_release), 1, "release checks out exact immutable needs.check.outputs.commit")
+        self.assertTrue(verify_idx < pinned_release[0] < rel_plan_idx, "release pins checkout before release-plan.sh")
         sync_dev = job_text("sync-dev")
         self.assertRegex(sync_dev, r"environment: release-sync", "sync-dev runs only in the release-sync environment")
         self.assertRegex(sync_dev, r"permissions:\s*\n\s+contents: read", "sync-dev holds no GITHUB_TOKEN write scope")
@@ -641,6 +699,85 @@ exec {quoted_git} "$@"
         self.assertRegex(job["log"], r"0\.2\.0: already released")
         self.assertFalse(job["failed"], job["log"])
         self.assertTrue(job["pages"])
+
+    def test_check_and_release_execute_release_plan_from_verified_commit_when_main_moves_ahead(self) -> None:
+        fx = self._fixture()
+        _git(fx["repo"], "tag", "-a", "0.1.0", fx["rel1"], "-m", "UXor 0.1.0")
+        # Advance main past rel2 with a broken tools/release-plan.sh to prove both jobs check out rel2, not moving main.
+        (fx["repo"] / "tools/release-plan.sh").write_text("#!/usr/bin/env bash\necho 'RAN MOVING MAIN' >&2\nexit 1\n", encoding="utf-8")
+        _git(fx["repo"], "commit", "-qam", "chore: later commit on main")
+
+        calls = fx["dir"] / "calls-immutable"
+        calls.write_text("", encoding="utf-8")
+        check = self._run_steps(fx, "check", {"GH_RELEASED": "0.1.0"}, calls, fx["rel2"])
+        self.assertFalse(check["failed"], check["log"])
+        self.assertEqual(check["outputs"]["commit"], fx["rel2"])
+        self.assertEqual(check["outputs"]["versions"], "0.2.0")
+        self.assertNotIn("RAN MOVING MAIN", check["log"])
+
+        release = self._run_steps(fx, "release", {"GH_RELEASED": "0.1.0"}, calls, fx["rel2"], check["outputs"])
+        self.assertFalse(release["failed"], release["log"])
+        self.assertNotIn("RAN MOVING MAIN", release["log"])
+        self.assertEqual(_git(fx["repo"], "rev-parse", "0.2.0^{commit}"), fx["rel2"])
+
+    def test_workflow_dispatch_requires_completed_successful_same_repo_ci_push_run_on_main(self) -> None:
+        fx = self._fixture()
+        _git(fx["repo"], "tag", "-a", "0.1.0", fx["rel1"], "-m", "UXor 0.1.0")
+
+        valid_run = {
+            "repository": {"full_name": "xormania/uxor"},
+            "head_repository": {"full_name": "xormania/uxor"},
+            "path": ".github/workflows/ci.yml",
+            "event": "push",
+            "head_branch": "main",
+            "head_sha": fx["rel2"],
+            "status": "completed",
+            "conclusion": "success",
+        }
+
+        rejected_cases = (
+            ("no runs", []),
+            ("failed CI run", [{**valid_run, "conclusion": "failure"}]),
+            ("in-progress CI run", [{**valid_run, "status": "in_progress"}]),
+            ("non-push event", [{**valid_run, "event": "workflow_dispatch"}]),
+            ("non-main branch", [{**valid_run, "head_branch": "dev"}]),
+            ("fork head repository", [{**valid_run, "head_repository": {"full_name": "attacker/uxor"}}]),
+            ("different commit SHA", [{**valid_run, "head_sha": fx["rel1"]}]),
+            ("different workflow path", [{**valid_run, "path": ".github/workflows/other.yml"}]),
+        )
+        for label, runs in rejected_cases:
+            with self.subTest(case=label):
+                job = self._run_job(
+                    fx,
+                    {"GH_RELEASED": "0.1.0", "GH_CI_RUNS_JSON": json.dumps({"workflow_runs": runs})},
+                    event_name="workflow_dispatch",
+                )
+                self.assertTrue(job["failed"], f"{label} must fail check:\n{job['log']}")
+                self.assertRegex(job["log"], r"::error::No completed successful CI push run on main for [0-9a-f]{40}")
+                self.assertEqual(_installs(job["calls"]), [], f"{label} must not run docker-install")
+                self.assertEqual([c for c in job["calls"] if c.startswith("git push")], [], f"{label} must not push tag")
+                self.assertEqual(_creates(job["calls"]), [], f"{label} must not create release")
+                self.assertFalse(job["pages"], f"{label} must not publish pages")
+
+        # Valid completed + successful same-repo CI push run on main for exact commit proceeds cleanly.
+        ok = self._run_job(
+            fx,
+            {"GH_RELEASED": "0.1.0", "GH_CI_RUNS_JSON": json.dumps({"workflow_runs": [valid_run]})},
+            event_name="workflow_dispatch",
+        )
+        self.assertFalse(ok["failed"], ok["log"])
+        self.assertTrue(
+            any(
+                c.startswith("gh api -X GET repos/xormania/uxor/actions/workflows/ci.yml/runs")
+                and f"head_sha={fx['rel2']}" in c
+                for c in ok["calls"]
+            ),
+            ok["calls"],
+        )
+        self.assertEqual(_installs(ok["calls"]), [f"docker-install {fx['rel2']}"], ok["log"])
+        self.assertEqual([c for c in ok["calls"] if c.startswith("git push")], ["git push origin refs/tags/0.2.0"], ok["log"])
+        self.assertEqual(len(_creates(ok["calls"])), 1, ok["log"])
+        self.assertTrue(ok["pages"])
 
     def test_sync_dev_fast_forwards_dev_to_tagged_main_merge_commit_without_pr(self) -> None:
         fx = self._fixture()

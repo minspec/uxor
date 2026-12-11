@@ -6,6 +6,19 @@
 
 {% block body %}
     <a class="guide-back" href="{{ path('app_index') }}#guides">All guides</a>
+    {% if audience|default('consumer') == 'contributor' %}
+        <nav class="guide-siblings" aria-label="Contributing guides">
+            <ul>
+                {% for slug, guide in guides %}
+                    {% if guide.audience == 'contributor' %}
+                        <li>
+                            <a href="{{ path('app_guide', {name: slug}) }}"{% if slug == name %} aria-current="page"{% endif %}>{{ guide.title }}</a>
+                        </li>
+                    {% endif %}
+                {% endfor %}
+            </ul>
+        </nav>
+    {% endif %}
     <div class="guide-layout">
         {% if guide_toc|length > 1 %}
             {% set contents %}
