@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const script = fileURLToPath(import.meta.url);
 const repositoryRoot = dirname(dirname(script));
+const phpSinksScript = join(dirname(script), 'lib/php-sinks.php');
 
 const generatedPrefixes = [
     'test-host/vendor',
@@ -35,10 +36,13 @@ const requiredOwners = [
     '/.github/',
     '/AGENTS.md',
     '/SECURITY.md',
+    '/test-host/tests/Contract/TwigAstContractAnalyzer.php',
+    '/test-host/tests/Contract/TwigAstContractTest.php',
     '/tools/check',
     '/tools/check-companions.mjs',
     '/tools/companions.json',
     '/tools/lib/ontology.mjs',
+    '/tools/lib/php-sinks.php',
     '/tools/ontology.json',
     '/tools/ontology.mjs',
     '/tools/check-kit-archive.mjs',
@@ -52,6 +56,7 @@ const requiredOwners = [
     '/tools/tests/security-policy.test.mjs',
 ];
 
+// Regex rules for Twig and JS/TS sinks; PHP files are token-scanned via tools/lib/php-sinks.php (PhpToken::tokenize).
 const sinkRules = [
     { id: 'twig-raw', extensions: ['.twig'], pattern: /\|\s*raw\b/g },
     { id: 'twig-autoescape-off', extensions: ['.twig'], pattern: /\{%-?\s*autoescape\s+false\b/g },
@@ -65,14 +70,19 @@ const sinkRules = [
         extensions: ['.js', '.mjs', '.ts'],
         pattern: /(?:\beval\s*\(|\bnew\s+Function\s*\(|\bset(?:Timeout|Interval)\s*\(\s*['"`])/g,
     },
-    {
-        id: 'php-process-execution',
-        extensions: ['.php'],
-        // the procedural functions, and Symfony Process (a Process or PhpProcess object, a shell command line)
-        pattern: /\b(?:eval|exec|shell_exec|system|passthru|popen|proc_open)\s*\(|\bnew\s+(?:Php)?Process\s*\(|\bProcess::fromShellCommandline\s*\(/g,
-    },
-    { id: 'php-unserialize', extensions: ['.php'], pattern: /\bunserialize\s*\(/g },
 ];
+
+const scannedExtensions = new Set(sinkRules.flatMap((rule) => rule.extensions));
+const phpExtensionPattern = /\.(?:php|phtml|inc)$/i;
+const phpSourceHeaderPattern = /^\uFEFF?(?:#![^\n]*\bphp\d*(?:\.\d+)*\b|\s*<\?(?:php(?:\s|$)|=))/i;
+
+function isPhpFile(path, source, explicitExtension) {
+    const extension = explicitExtension ?? extname(path);
+    if (phpExtensionPattern.test(extension)) {
+        return true;
+    }
+    return extension === '' && phpSourceHeaderPattern.test(source);
+}
 
 const normalize = (path) => path.split(sep).join('/');
 
@@ -581,10 +591,39 @@ function credentialProblems(file, lines) {
     return problems;
 }
 
+function findPhpSinks(phpFiles) {
+    if (phpFiles.length === 0) {
+        return [];
+    }
+    const payload = phpFiles.map(({ path, source }) => ({ path, source }));
+    const result = spawnSync('php', [phpSinksScript], {
+        input: JSON.stringify(payload),
+        encoding: 'utf8',
+        maxBuffer: 64 * 1024 * 1024,
+    });
+    if (result.error) {
+        throw new Error(`tools/lib/php-sinks.php failed to start: ${result.error.message}`);
+    }
+    if (result.status !== 0) {
+        throw new Error(`tools/lib/php-sinks.php exited with status ${result.status}: ${(result.stderr || result.stdout).trim()}`);
+    }
+    const parsed = JSON.parse(result.stdout);
+    if (!Array.isArray(parsed)) {
+        throw new Error('tools/lib/php-sinks.php returned a non-array payload');
+    }
+    return parsed;
+}
+
 export function findSinks(files) {
     const findings = [];
+    const phpFiles = [];
     for (const file of files) {
-        // a file may name its language when its path has no extension (an executable script)
+        // a file may name its language when its path has no extension (an executable script),
+        // and extensionless files starting with a PHP shebang or <?php tag are always scanned as PHP
+        if (isPhpFile(file.path, file.source, file.extension)) {
+            phpFiles.push(file);
+            continue;
+        }
         const extension = file.extension ?? extname(file.path);
         for (const rule of sinkRules.filter((candidate) => candidate.extensions.includes(extension))) {
             const pattern = new RegExp(rule.pattern.source, rule.pattern.flags);
@@ -594,6 +633,9 @@ export function findSinks(files) {
                 findings.push({ path: file.path, rule: rule.id, line, text });
             }
         }
+    }
+    if (phpFiles.length > 0) {
+        findings.push(...findPhpSinks(phpFiles));
     }
     return findings;
 }
@@ -878,13 +920,28 @@ export function securityFiles(root) {
             paths.push(...walk(join(root, directory)));
         }
     }
-    const files = paths
+    const files = [];
+    const seen = new Set();
+    for (const path of paths) {
         // Toolkit's Markdown templates emit document source. Its HTML templates emit markup for the website.
-        .filter((path) => !(path.startsWith(join(root, 'website/templates/toolkit/doc') + sep) && path.endsWith('.md.twig')))
-        .filter((path) => sinkRules.some((rule) => rule.extensions.includes(extname(path))))
-        .map((path) => ({ path: normalize(relative(root, path)), source: readFileSync(path, 'utf8') }));
+        if (path.startsWith(join(root, 'website/templates/toolkit/doc') + sep) && path.endsWith('.md.twig')) {
+            continue;
+        }
+        const extension = extname(path);
+        const relPath = normalize(relative(root, path));
+        if (phpExtensionPattern.test(extension) || scannedExtensions.has(extension)) {
+            files.push({ path: relPath, source: readFileSync(path, 'utf8') });
+            seen.add(relPath);
+        } else if (extension === '') {
+            const source = readFileSync(path, 'utf8');
+            if (phpSourceHeaderPattern.test(source)) {
+                files.push({ path: relPath, source, extension: '.php' });
+                seen.add(relPath);
+            }
+        }
+    }
     for (const path of ['website/bin/build']) {
-        if (existsSync(join(root, path))) {
+        if (!seen.has(path) && existsSync(join(root, path))) {
             files.push({ path, source: readFileSync(join(root, path), 'utf8'), extension: '.php' });
         }
     }
