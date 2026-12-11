@@ -50,7 +50,7 @@ python3 tools/plant-fault.py <fault-id> --judge --ref HEAD -- <spec> --project=<
 python3 tools/plant-fault.py <fault-id> --baseline --judge --ref HEAD -- <spec> --project=<proj> --workers=1 --retries=0
 ```
 
-`plant-fault.py` runs Playwright in a disposable clone (leaving your checkout untouched); for PHPUnit or website refactors, plant the fault in a temporary clone by hand. If keeping a new fault in the catalog, add its entry to `tools/planted-faults.json`, cover it in `tools/tests/planted-faults.test.mjs`, and document it in `docs/TESTING.md` (*Fault catalog*).
+`plant-fault.py` runs Playwright in a disposable clone (leaving your checkout untouched); for PHPUnit or website refactors, plant the fault in a temporary clone by hand. If keeping a new fault in the catalog, add its entry to `tools/planted-faults.json`, cover it in `tools/tests/test_planted_faults.py`, and document it in `docs/TESTING.md` (*Fault catalog*).
 
 ## 5. Implement, regenerate, and verify green
 
