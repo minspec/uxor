@@ -1238,6 +1238,7 @@ $other = buildHandler('unserialize')($arg);
             "/SECURITY.md",
             "/.agents/skills/contributing-pr-review/SKILL.md",
             "/.claude/skills/contributing-pr-review",
+            "/.devcontainer/devcontainer.json",
             "/.github/workflows/ci.yml",
             "/test-host/tests/Contract/TwigAstContractAnalyzer.php",
             "/test-host/tests/Contract/TwigAstContractTest.php",
