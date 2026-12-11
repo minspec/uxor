@@ -34,8 +34,6 @@ ALLOWED_TEST_HOST_NON_RECIPE_PATHS: frozenset[str] = frozenset(
         "tools/ci/wait_for_job.py",
         "tools/test-host-php",
         "tools/playwright-image.json",
-        "tools/playwright-image.mjs",
-        "tools/prepare-tests.mjs",
         "tools/sync-test-host",
         "tools/tests/ci-changes.sh",
         "tools/tests/prod-image.sh",

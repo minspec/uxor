@@ -6,7 +6,7 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 case "${1:-}" in
     website)
         suite="$root"
-        image=$(node "$root/tools/playwright-image.mjs")
+        image=$(node "$root/tests/e2e/playwright-image.mjs")
         ;;
     *)
         echo 'Usage: with-playwright-browser.sh website (--pull | command [arguments...])' >&2

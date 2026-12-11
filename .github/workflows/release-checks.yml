@@ -241,15 +241,15 @@ jobs:
               id: install
               run: |
                   npm ci
-                  # the image pinned by digest; fails when its tag is not the locked @playwright/test (tools/playwright-image.mjs)
-                  image=$(node tools/playwright-image.mjs)
+                  # the image pinned by digest; fails when its tag is not the locked @playwright/test (tests/e2e/playwright-image.mjs)
+                  image=$(node tests/e2e/playwright-image.mjs)
                   docker pull "$image"
 
             - name: Prepare the tests
               id: prepare
               env:
                   TEST_HOST_URL: https://localhost
-              run: node tools/prepare-tests.mjs
+              run: node tests/e2e/prepare-tests.mjs
 
             # One project per lane: release (timings, fuzz, long session) has one worker; dark and harsh have two.
             # Each job has its own machine, so behavior tests never compete with the timing measurements.
@@ -432,7 +432,7 @@ jobs:
             - name: Start pulling the Playwright image
               id: pull
               run: |
-                  image=$(node tools/playwright-image.mjs)
+                  image=$(node tests/e2e/playwright-image.mjs)
                   python3 "$RELEASE_TOOLS/background.py" start playwright-image -- docker pull "$image"
 
             - name: Name the build cache
@@ -478,7 +478,7 @@ jobs:
                   status=0
                   python3 "$RELEASE_TOOLS/background.py" wait playwright-image --timeout 300 || status=$?
                   if [ "$status" -eq 2 ]; then
-                      docker pull "$(node tools/playwright-image.mjs)"
+                      docker pull "$(node tests/e2e/playwright-image.mjs)"
                   elif [ "$status" -ne 0 ]; then
                       exit "$status"
                   fi
@@ -487,7 +487,7 @@ jobs:
               id: prepare
               env:
                   TEST_HOST_URL: https://localhost
-              run: node tools/prepare-tests.mjs
+              run: node tests/e2e/prepare-tests.mjs
 
             - name: Plan the shard's tests
               id: plan
@@ -515,7 +515,7 @@ jobs:
                   if ss -Hltn 'sport = :3000' | grep -q .; then
                       echo "::error::port 3000 is already in use: the browser server cannot start"; ss -ltnp 'sport = :3000'; exit 1
                   fi
-                  image=$(node tools/playwright-image.mjs)
+                  image=$(node tests/e2e/playwright-image.mjs)
                   version=$(node -p "require('@playwright/test/package.json').version")
                   mounts=() override=() rm=(--rm)
                   if [ "$BROWSER_NAME" = firefox ]; then

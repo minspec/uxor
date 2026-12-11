@@ -20,7 +20,7 @@ async function freePort() {
 }
 
 function configFixture(dir) {
-    for (const file of ['playwright.config.ts', 'tools/prepare-tests.mjs', 'tools/playwright-image.mjs', 'tools/test-host-router.php']) {
+    for (const file of ['playwright.config.ts', 'tests/e2e/prepare-tests.mjs', 'tests/e2e/playwright-image.mjs', 'tools/test-host-router.php']) {
         const path = join(dir, file);
         mkdirSync(dirname(path), { recursive: true });
         copyFileSync(join(root, file), path);

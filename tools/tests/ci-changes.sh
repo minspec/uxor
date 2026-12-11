@@ -142,7 +142,7 @@ check ''                          tools/ci/release_timings.py tools/ci/release_c
 check ''                          tests/perf/baseline.json
 check ''                          tools/tests/test_release_timings.py
 check 'contrast'                  tests/e2e/release.fuzz.spec.ts tests/e2e/release.long-session.spec.ts
-check ''                          tests/e2e/leak-detector.mjs tests/e2e/coverage.test.mjs tools/tests/leak-detector.test.mjs
+check 'test-host'                 tests/e2e/leak-detector.mjs tests/e2e/coverage.test.mjs tests/e2e/leak-detector.test.mjs
 # metadata.yml runs on its own events: actionlint; CODEOWNERS, the mentions' allowlist and the AI list: Tool tests
 check 'workflows'                 .github/workflows/metadata.yml
 check ''                          .github/CODEOWNERS .github/mention-allowlist .github/ai-credits
@@ -214,18 +214,18 @@ check 'contrast test-host'    tests/e2e/lab.side-nav.spec.ts
 check 'contrast test-host'             tests/e2e/lab.popover.spec.ts
 check 'test-host'                      tests/e2e/transitions.ts
 check 'contrast test-host'             tabs/tests/tabs.spec.ts
-check 'test-host'                      playwright.config.ts tools/prepare-tests.mjs tools/tests/prepare-tests.test.mjs
-check 'static-site test-host'          tools/playwright-image.mjs tools/playwright-image.json
+check 'test-host'                      playwright.config.ts tests/e2e/prepare-tests.mjs tests/e2e/prepare-tests.test.mjs tests/e2e/browser-request-failures.test.mjs tests/e2e/test-host-playwright-server.test.mjs
+check 'static-site test-host'          tests/e2e/playwright-image.mjs tools/playwright-image.json
 check 'static-site'               tools/ci/with-playwright-browser.sh
 check 'static-site test-host'          tools/ci/background.py
-check ''                          tools/tests/playwright-image.test.mjs
+check 'test-host'                 tests/e2e/playwright-image.test.mjs
 check 'test-host'                      alert/tests/screenshots/default-light.png
 check 'php runtime-export contrast test-host' test-host/tests/Editor/EditorTypeTest.php
 check 'php runtime-export test-host prod-image' test-host/src/Controller/LabController.php
 check 'static-site contrast test-host' package.json package-lock.json
 check 'contrast'                  tools/contrast/pairs.json tools/contrast/__init__.py tools/contrast/check.py tools/lib/__init__.py tools/lib/companions.py tools/lib/markdown.py tools/lib/ontology.py tools/ontology.py docs/ONTOLOGY.md
 check 'static-site contrast'      tools/companions.json tools/ontology.json
-check 'static-site runtime-export contrast' tools/lib/kit.mjs tools/lib/kit.py
+check 'static-site runtime-export contrast' tools/lib/kit.py
 check 'php runtime-export test-host prod-image' test-host/src/DataTable/DataTableCollector.php
 check 'php'                       tools/phpstan.neon tools/ci/phpstan/composer.json tools/ci/phpstan/composer.lock
 check 'fresh-install'             tools/tests/fresh-install.sh
@@ -244,7 +244,7 @@ check 'php runtime-export test-host prod-image' tools/sync-test-host
 # tools Tool tests runs against the real kit or its own config, on every run
 check ''                          tools/check tools/tests/test_check.py
 check ''                          tools/security_policy.py tools/security-sinks.json tools/check_github_mentions.py tools/check_companions.py
-check ''                          tools/js_duplication.py tools/recipe-contracts.mjs tools/recipe_imports.py
+check ''                          tools/js_duplication.py tools/recipe_contracts.py tools/recipe_imports.py tools/tests/test_recipe_contracts.py
 check ''                          tools/plant-fault.py tools/test-host-router.php tools/planted-faults.json
 check 'lint-kit'                  tools/check_kit_archive.py
 check 'test-host'                      tools/test-host-php
@@ -274,7 +274,7 @@ check "$kit_contrast prod-image"             button/templates/components/Button.
 check "$kit_contrast prod-image"             layouts/templates/layouts/app.html.twig
 # what the kit archive holds (.gitattributes): only archive-consuming jobs (lint-kit, fresh-install)
 check 'lint-kit fresh-install'    .gitattributes
-# tools/readme-pairing.mjs (Contrast) pairs a recipe's code with its README, tools/readme_versions.py its README with
+# tools/readme_pairing.py (Contrast) pairs a recipe's code with its README, tools/readme_versions.py its README with
 # its manifest: any file of a recipe runs Contrast, a README alone and a manifest alone too
 check "$kit_contrast prod-image"             alert/templates/components/Alert.html.twig
 check "$kit_contrast prod-image"             data-table/src/Table/DataTable.php
@@ -283,9 +283,9 @@ check "$kit_contrast prod-image"             alert/manifest.json
 check "$kit_contrast"             alert/docs/README.md
 check "$kit_contrast prod-image"             alert/assets/manifest.json
 check_git "$kit_contrast prod-image"         'mkdir -p alert/templates && echo a > alert/templates/x.html.twig && git add alert'
-check 'contrast'                  tools/readme-pairing.mjs tools/readme_versions.py
+check 'contrast'                  tools/readme_pairing.py tools/readme_versions.py
 check 'contrast'                  tools/php-surface.php
-check ''                          tools/tests/readme-pairing.test.mjs
+check ''                          tools/tests/test_readme_pairing.py
 check ''                          tools/tests/test_plan_lanes.py
 check 'lint-kit php runtime-export fresh-install contrast test-host prod-image' docs/NOTES.md kit.css
 

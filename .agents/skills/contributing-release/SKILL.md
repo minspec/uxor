@@ -40,10 +40,10 @@ authorized task. This skill gives the order; each step's facts are in the sectio
    - `python3 -I -B tools/security_policy.py`
    - `python3 -I -B tools/test_inventory.py`
    - `python3 -I -B tools/name_check.py`
-   - `node tools/recipe-contracts.mjs`
+   - `python3 -I -B tools/recipe_contracts.py`
    - `python3 -I -B tools/check_kit_archive.py`
-   - `node --test 'tools/tests/*.test.mjs' 'tests/e2e/*.test.mjs'`
-   - `tools/check` (runs the fast static checks, `node --test`, and isolated `python3 -I -B` tool tests)
+   - `node --test 'tests/e2e/*.test.mjs'`
+   - `tools/check` (runs the fast static checks and isolated `python3 -I -B` tool tests without Node.js)
    - `python3 -I -B tools/check_companions.py --live`
    - `python3 tools/check_github_mentions.py --redact --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits --commit HEAD`
    - `tools/release-plan.sh --dry-run --expect X.Y.Z` (or `--expect-new` for `dev` → `main`)

@@ -17,8 +17,8 @@
  * waits for the first and then finds nothing to do. A local lock whose process is gone is taken over.
  *
  * playwright.config.ts runs both: the specs when it loads (`--list` needs them), the CSS as its globalSetup (only
- * before tests run). By hand, or as CI's own step before the tests: `node tools/prepare-tests.mjs`.
- * Test: node --test tools/tests/prepare-tests.test.mjs
+ * before tests run). By hand, or as CI's own step before the tests: `node tests/e2e/prepare-tests.mjs`.
+ * Test: node --test tests/e2e/prepare-tests.test.mjs
  */
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
@@ -27,7 +27,7 @@ import { hostname } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const repository = fileURLToPath(new URL('..', import.meta.url));
+const repository = fileURLToPath(new URL('../..', import.meta.url));
 const LOCK_TIMEOUT_MS = 10 * 60_000;
 const CSS_ENTRYPOINTS = {
     'toolkit-fixtures': {
@@ -63,7 +63,7 @@ export function recipeSpecs(root = repository) {
         for (const file of readdirSync(testsDir).filter((name) => name.endsWith('.spec.ts')).sort()) {
             const source = readFileSync(join(testsDir, file), 'utf8');
             const spec = source.replace(/(['"])\.\.\/\.\.\/tests\/e2e\/examples\/fixtures\1/g, "'../fixtures'");
-            specs[`${entry.name}.${file}`] = `// Generated from ${entry.name}/tests/${file} by tools/prepare-tests.mjs: do not edit.\n${spec}`;
+            specs[`${entry.name}.${file}`] = `// Generated from ${entry.name}/tests/${file} by tests/e2e/prepare-tests.mjs: do not edit.\n${spec}`;
         }
     }
     return specs;
@@ -105,7 +105,7 @@ export function cssSourcesDigest(entrypoint, root = repository) {
     const { sources, readsExamples } = CSS_ENTRYPOINTS[entrypoint];
     const controls = ['.gitignore', '.gitattributes', '.ignore'];
     const paths = [
-        ...controls, 'kit.css', 'tools/sync-test-host', 'tools/prepare-tests.mjs',
+        ...controls, 'kit.css', 'tools/sync-test-host', 'tests/e2e/prepare-tests.mjs',
         'test-host/composer.json', 'test-host/composer.lock', 'test-host/importmap.php', 'test-host/symfony.lock',
         'test-host/config/packages/symfonycasts_tailwind.yaml', 'test-host/templates/shared', 'test-host/src/Form',
         'test-host/assets/styles/xor.css', `test-host/assets/styles/${entrypoint}.css`,

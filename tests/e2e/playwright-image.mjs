@@ -8,23 +8,23 @@
  *
  * Read by playwright.config.ts (the `docker run` of the browser server) and by the workflows (`docker pull`).
  *
- *   node tools/playwright-image.mjs            print the pinned image; fails when its tag is not the locked version
- *   node tools/playwright-image.mjs --refresh  pin the locked version's tag at the digest the registry gives now
- *                                              (docker buildx imagetools inspect: reads the registry, pulls nothing)
+ *   node tests/e2e/playwright-image.mjs            print the pinned image; fails when its tag is not the locked version
+ *   node tests/e2e/playwright-image.mjs --refresh  pin the locked version's tag at the digest the registry gives now
+ *                                                  (docker buildx imagetools inspect: reads the registry, pulls nothing)
  *
- * A @playwright/test bump (by hand: Dependabot leaves it alone, docs/NOTES.md) fails Tool tests and the browser jobs
+ * A @playwright/test bump (by hand: Dependabot leaves it alone, docs/NOTES.md) fails Browser checks
  * until `--refresh` is run and the new pin committed with the baselines the new browser changes.
- * Test: node --test tools/tests/playwright-image.test.mjs
+ * Test: node --test tests/e2e/playwright-image.test.mjs
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const repository = fileURLToPath(new URL('..', import.meta.url));
+const repository = fileURLToPath(new URL('../..', import.meta.url));
 export const IMAGE = 'mcr.microsoft.com/playwright';
 const PIN_FILE = 'tools/playwright-image.json';
-const REFRESH = 'node tools/playwright-image.mjs --refresh';
+const REFRESH = 'node tests/e2e/playwright-image.mjs --refresh';
 
 /** The tag the image has for a Playwright version. */
 export const tagFor = (version) => `${IMAGE}:v${version}-noble`;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { leakDetectorRuns } from '../../tests/e2e/leak-detector.mjs';
+import { leakDetectorRuns } from './leak-detector.mjs';
 
 function probeBrowser(version, { commandFails = false, rendererFails = false } = {}) {
     const events = [];

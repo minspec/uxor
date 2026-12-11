@@ -40,16 +40,6 @@ EXPECTED_STATIC_IDS: list[str] = [
 ]
 
 
-def _log_stub_js(name: str) -> str:
-    return "\n".join(
-        [
-            "import { appendFileSync } from 'node:fs';",
-            f"appendFileSync('invocations.log', {dumps_strict_json(name)} + ' ' + process.argv.slice(2).join(' ') + '\\n');",
-            "",
-        ]
-    )
-
-
 def _log_stub_py(name: str) -> str:
     return "\n".join(
         [
@@ -107,11 +97,13 @@ class CheckRunnerTest(unittest.TestCase):
             ("llms-txt", "tools/llms_txt.py"),
             ("test-inventory", "tools/test_inventory.py"),
             ("name-check", "tools/name_check.py"),
+            ("recipe-contracts", "tools/recipe_contracts.py"),
             ("check-kit-archive", "tools/check_kit_archive.py"),
             ("check-companions", "tools/check_companions.py"),
             ("icon-lint", "tools/icon_lint.py"),
             ("fence-coverage", "tools/fence_coverage.py"),
             ("readme-versions", "tools/readme_versions.py"),
+            ("readme-pairing", "tools/readme_pairing.py"),
             ("contrast", "tools/contrast/check.py"),
             ("recipe-imports", "tools/recipe_imports.py"),
             ("js-duplication", "tools/js_duplication.py"),
@@ -120,37 +112,8 @@ class CheckRunnerTest(unittest.TestCase):
         for check_id, rel in py_stubs:
             _write(rel, override_map.get(check_id, _log_stub_py(check_id)))
 
-        js_stubs = (
-            ("recipe-contracts", "tools/recipe-contracts.mjs"),
-            ("readme-pairing", "tools/readme-pairing.mjs"),
-        )
-        for check_id, rel in js_stubs:
-            _write(rel, override_map.get(check_id, _log_stub_js(check_id)))
-
         _write("tools/tests/release-plan.sh", override_map.get("release-plan-tests", _log_stub_sh("release-plan-tests")))
         _write("tools/tests/ci-changes.sh", override_map.get("ci-changes-tests", _log_stub_sh("ci-changes-tests")))
-        _write(
-            "tools/tests/sample.test.mjs",
-            "\n".join(
-                [
-                    "import { appendFileSync } from 'node:fs';",
-                    "import { test } from 'node:test';",
-                    "test('sample test', () => { appendFileSync('invocations.log', 'tool-test:sample\\n'); });",
-                    "",
-                ]
-            ),
-        )
-        _write(
-            "tests/e2e/sample.test.mjs",
-            "\n".join(
-                [
-                    "import { appendFileSync } from 'node:fs';",
-                    "import { test } from 'node:test';",
-                    "test('e2e sample', () => { appendFileSync('invocations.log', 'tool-test:e2e\\n'); });",
-                    "",
-                ]
-            ),
-        )
         _write(
             "tools/tests/test_sample.py",
             "\n".join(
@@ -280,6 +243,7 @@ class CheckRunnerTest(unittest.TestCase):
             r"\[runtime-export\] Runtime export",
             r"tools/build-static\.sh _site --runtime-only --base-path=/uxor",
             r"\[test-host\] Toolkit browser verification",
+            r"node --test 'tests/e2e/\*\.test\.mjs'",
             r"npx playwright test --project=smoke --project=examples --workers=2",
             r"\[fresh-install\] Fresh install",
             r"tools/tests/fresh-install\.sh",
@@ -297,7 +261,7 @@ class CheckRunnerTest(unittest.TestCase):
         self.assertNotRegex(committed_only.stdout, r"docs/untracked\.md")
         self.assertNotRegex(committed_only.stdout, r"\[workflows\]")
 
-    def test_runs_all_18_static_checks_with_fast_adds_tool_tests_and_python_tool_tests_and_forwards_base(
+    def test_runs_all_18_static_checks_with_fast_adds_python_tool_tests_without_node_and_forwards_base(
         self,
     ) -> None:
         repo_dir, _git, _write = self._create_stub_repo()
@@ -305,23 +269,30 @@ class CheckRunnerTest(unittest.TestCase):
         fast_res = self._run_check(["--fast", "--base", "HEAD"], root=repo_dir)
         self.assertEqual(fast_res.returncode, 0, fast_res.stdout + fast_res.stderr)
         self.assertRegex(fast_res.stdout, r"Summary: 18 passed, 0 failed, 0 skipped")
-        self.assertNotRegex(fast_res.stdout, re.compile(r"^tool-tests\b", re.MULTILINE))
         self.assertNotRegex(fast_res.stdout, re.compile(r"^python-tool-tests\b", re.MULTILINE))
 
         fast_log = read_utf8(repo_dir / "invocations.log").strip().split("\n")
         self.assertEqual([line.split(" ")[0] for line in fast_log], EXPECTED_STATIC_IDS)
         self.assertIn("readme-pairing --base HEAD", fast_log)
 
+        # Full run requires zero Node.js (prove with a failing node shim ahead of PATH).
+        no_node_tmp = tempfile.TemporaryDirectory(prefix="uxor-no-node-")
+        self.addCleanup(no_node_tmp.cleanup)
+        fake_node = Path(no_node_tmp.name) / "node"
+        fake_node.write_text("#!/usr/bin/env bash\necho 'node must not be invoked by tools/check' >&2\nexit 99\n", encoding="utf-8")
+        fake_node.chmod(0o755)
         (repo_dir / "invocations.log").write_text("", encoding="utf-8")
-        full_res = self._run_check([], root=repo_dir)
+        full_res = self._run_check(
+            [],
+            root=repo_dir,
+            env={"PATH": f"{no_node_tmp.name}:{os.environ.get('PATH', '')}"},
+        )
         self.assertEqual(full_res.returncode, 0, full_res.stdout + full_res.stderr)
-        self.assertRegex(full_res.stdout, re.compile(r"^tool-tests\s+PASS\b", re.MULTILINE))
+        self.assertNotRegex(full_res.stdout, re.compile(r"^tool-tests\b", re.MULTILINE))
         self.assertRegex(full_res.stdout, re.compile(r"^python-tool-tests\s+PASS\b", re.MULTILINE))
-        self.assertRegex(full_res.stdout, r"Summary: 20 passed, 0 failed, 0 skipped")
+        self.assertRegex(full_res.stdout, r"Summary: 19 passed, 0 failed, 0 skipped")
 
         full_log = read_utf8(repo_dir / "invocations.log")
-        self.assertRegex(full_log, r"tool-test:sample")
-        self.assertRegex(full_log, r"tool-test:e2e")
         self.assertRegex(full_log, r"py-test:tests")
         self.assertRegex(full_log, r"py-test:monthly")
 
@@ -463,78 +434,6 @@ class CheckRunnerTest(unittest.TestCase):
             self.assertNotIn(ref, res.stdout, f'raw metacharacter ref "{ref}" must not appear in output')
             self.assertNotIn(";echo_pwned", res.stdout)
             self.assertNotIn("$(id)", res.stdout)
-
-    def test_fails_closed_without_running_tool_tests_when_untracked_or_symlinked_test_mjs_exist(self) -> None:
-        repo_dir, git, write = self._create_stub_repo()
-        outside_tmp = tempfile.TemporaryDirectory(prefix="uxor-outside-")
-        self.addCleanup(outside_tmp.cleanup)
-        outside_dir = Path(outside_tmp.name)
-
-        # 1. Untracked .test.mjs fails closed and executes zero tests.
-        write(
-            "tools/tests/untracked.test.mjs",
-            "\n".join(
-                [
-                    "import { writeFileSync } from 'node:fs';",
-                    "import { test } from 'node:test';",
-                    "writeFileSync('pwned-untracked.log', 'executed');",
-                    "test('evil', () => {});",
-                    "",
-                ]
-            ),
-        )
-        untracked_res = self._run_check([], root=repo_dir)
-        self.assertEqual(untracked_res.returncode, 1, untracked_res.stdout + untracked_res.stderr)
-        self.assertRegex(untracked_res.stdout, r"--- FAIL: tool-tests \(exit 1\) ---")
-        self.assertRegex(
-            untracked_res.stdout,
-            r"untracked tool test file is not allowed: tools/tests/untracked\.test\.mjs",
-        )
-        self.assertFalse((repo_dir / "pwned-untracked.log").exists(), "untracked test must not execute")
-        self.assertNotRegex(
-            read_utf8(repo_dir / "invocations.log"),
-            r"tool-test:",
-            "zero tool tests may execute when failing closed",
-        )
-        (repo_dir / "tools/tests/untracked.test.mjs").unlink()
-
-        # 2. Outside-pointing symlink .test.mjs (both untracked and tracked) fails closed and executes zero tests.
-        outside_test = outside_dir / "escape.test.mjs"
-        outside_test.write_text(
-            "\n".join(
-                [
-                    "import { writeFileSync } from 'node:fs';",
-                    "import { test } from 'node:test';",
-                    f"writeFileSync({dumps_strict_json(str(repo_dir / 'pwned-symlink.log'))}, 'executed');",
-                    "test('evil symlink', () => {});",
-                    "",
-                ]
-            ),
-            encoding="utf-8",
-        )
-        (repo_dir / "tools/tests/escape.test.mjs").symlink_to(outside_test)
-
-        (repo_dir / "invocations.log").write_text("", encoding="utf-8")
-        untracked_symlink_res = self._run_check([], root=repo_dir)
-        self.assertEqual(untracked_symlink_res.returncode, 1, untracked_symlink_res.stdout + untracked_symlink_res.stderr)
-        self.assertRegex(
-            untracked_symlink_res.stdout,
-            r"symlinked tool test file is not allowed: tools/tests/escape\.test\.mjs",
-        )
-        self.assertFalse((repo_dir / "pwned-symlink.log").exists(), "untracked symlinked test must not execute")
-        self.assertNotRegex(read_utf8(repo_dir / "invocations.log"), r"tool-test:")
-
-        git("add", "tools/tests/escape.test.mjs")
-        git("commit", "-qm", "test: tracked outside symlink")
-        (repo_dir / "invocations.log").write_text("", encoding="utf-8")
-        tracked_symlink_res = self._run_check([], root=repo_dir)
-        self.assertEqual(tracked_symlink_res.returncode, 1, tracked_symlink_res.stdout + tracked_symlink_res.stderr)
-        self.assertRegex(
-            tracked_symlink_res.stdout,
-            r"symlinked tool test file is not allowed: tools/tests/escape\.test\.mjs",
-        )
-        self.assertFalse((repo_dir / "pwned-symlink.log").exists(), "tracked symlinked test must not execute")
-        self.assertNotRegex(read_utf8(repo_dir / "invocations.log"), r"tool-test:")
 
     def test_fails_closed_without_running_python_tool_tests_when_untracked_or_symlinked_test_py_exist(self) -> None:
         repo_dir, git, write = self._create_stub_repo()

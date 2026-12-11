@@ -14,6 +14,7 @@ import unittest
 
 from tools.security_policy import (
     ALLOWED_LEGACY_MJS,
+    SETUP_NODE_JOBS,
     _dumps_strict_json,
     _loads_strict_json,
     agent_instruction_problems,
@@ -735,17 +736,29 @@ $other = buildHandler('unserialize')($arg);
         self.assertIn("website/.phpunit.cache", composer)
         self.assertRegex(composer, re.compile(r"^vendor/autoload\.php: ", re.MULTILINE))
 
-    def test_mjs_ratchet_allows_e2e_and_legacy_set_and_rejects_new_or_stale_entries(self) -> None:
+    def test_mjs_ratchet_is_locked_at_zero_allows_e2e_and_rejects_new_or_stale_entries(self) -> None:
+        self.assertEqual(ALLOWED_LEGACY_MJS, ())
         baseline = [
-            *ALLOWED_LEGACY_MJS,
             "tests/e2e/browser-capture.mjs",
+            "tests/e2e/browser-diagnostics.d.mts",
+            "tests/e2e/coverage.ts",
             "tests/e2e/new-e2e-helper.mjs",
             "tools/security_policy.py",
+            "tools/tests/fixtures/sync-test-host/widget/assets/controllers/widget_controller.js",
+            "playwright.config.ts",
+            "kit.js",
         ]
         self.assertEqual(mjs_ratchet_problems(baseline), [])
 
-        # Adding a new .mjs file outside tests/e2e/ (including uppercase .MJS) fails
-        with_new = [*baseline, "tools/new-script.mjs", "scripts/rogue.MJS"]
+        # Adding any .mjs/.cjs/.mts/.cts file outside tests/e2e/ (case-insensitive) fails
+        with_new = [
+            *baseline,
+            "tools/new-script.mjs",
+            "scripts/rogue.MJS",
+            "scripts/rogue.cjs",
+            "tools/helper.mts",
+            "website/helper.CTS",
+        ]
         new_problems = "\n".join(mjs_ratchet_problems(with_new))
         self.assertIn(
             "tools/new-script.mjs: new .mjs file outside tests/e2e/ is not allowed; Node/npm is restricted to Playwright E2E",
@@ -755,20 +768,117 @@ $other = buildHandler('unserialize')($arg);
             "scripts/rogue.MJS: new .mjs file outside tests/e2e/ is not allowed; Node/npm is restricted to Playwright E2E",
             new_problems,
         )
+        self.assertIn("scripts/rogue.cjs: new .cjs file outside tests/e2e/ is not allowed", new_problems)
+        self.assertIn("tools/helper.mts: new .mts file outside tests/e2e/ is not allowed", new_problems)
+        self.assertIn("website/helper.CTS: new .cts file outside tests/e2e/ is not allowed", new_problems)
 
-        # Removing a tracked file without shrinking ALLOWED_LEGACY_MJS fails monotonically
-        shrunk_tracked = [p for p in baseline if p != ALLOWED_LEGACY_MJS[0]]
-        stale_problems = "\n".join(mjs_ratchet_problems(shrunk_tracked))
+        # Adding .js/.ts/.jsx/.tsx under tools/ (outside tools/tests/fixtures/) fails
+        with_tools_js = [
+            *baseline,
+            "tools/evil.js",
+            "tools/ci/evil.ts",
+            "tools/sub/app.jsx",
+            "tools/sub/app.TSX",
+        ]
+        tools_js_problems = "\n".join(mjs_ratchet_problems(with_tools_js))
+        self.assertIn("tools/evil.js: .js file under tools/ is not allowed", tools_js_problems)
+        self.assertIn("tools/ci/evil.ts: .ts file under tools/ is not allowed", tools_js_problems)
+        self.assertIn("tools/sub/app.jsx: .jsx file under tools/ is not allowed", tools_js_problems)
+        self.assertIn("tools/sub/app.TSX: .tsx file under tools/ is not allowed", tools_js_problems)
+
+        # Extensionless Node shebang scripts under tools/ (outside tools/tests/fixtures/) fail while bash/python/fixtures pass
+        with tempfile.TemporaryDirectory(prefix="uxor-node-shebang-") as tmp:
+            root = Path(tmp)
+            (root / "tools" / "tests" / "fixtures").mkdir(parents=True)
+            (root / "tools" / "node-env").write_text("#!/usr/bin/env node\nconsole.log(1)\n", encoding="utf-8")
+            (root / "tools" / "node-env-s").write_text("#!/usr/bin/env -S node --experimental-strip-types\n", encoding="utf-8")
+            (root / "tools" / "node-bin").write_text("#!/usr/bin/node\n", encoding="utf-8")
+            (root / "tools" / "ok-py").write_text("#!/usr/bin/env python3\nprint('node')\n", encoding="utf-8")
+            (root / "tools" / "ok-sh").write_text("#!/usr/bin/env bash\necho node\n", encoding="utf-8")
+            (root / "tools" / "tests" / "fixtures" / "fixture-script").write_text("#!/usr/bin/env node\n", encoding="utf-8")
+            shebang_tracked = [
+                "tools/node-env",
+                "tools/node-env-s",
+                "tools/node-bin",
+                "tools/ok-py",
+                "tools/ok-sh",
+                "tools/tests/fixtures/fixture-script",
+            ]
+            shebang_problems = "\n".join(mjs_ratchet_problems(shebang_tracked, root=root))
+            self.assertIn("tools/node-env: Node.js shebang under tools/ is not allowed", shebang_problems)
+            self.assertIn("tools/node-env-s: Node.js shebang under tools/ is not allowed", shebang_problems)
+            self.assertIn("tools/node-bin: Node.js shebang under tools/ is not allowed", shebang_problems)
+            self.assertNotIn("tools/ok-py", shebang_problems)
+            self.assertNotIn("tools/ok-sh", shebang_problems)
+            self.assertNotIn("fixture-script", shebang_problems)
+
+        # A stale entry in a custom allowlist fails monotonically when no longer tracked
+        stale_problems = "\n".join(mjs_ratchet_problems(baseline, allowlist=("tools/retired.mjs",)))
         self.assertIn("ALLOWED_LEGACY_MJS", stale_problems)
-        self.assertIn(ALLOWED_LEGACY_MJS[0], stale_problems)
+        self.assertIn("tools/retired.mjs", stale_problems)
 
         # Custom empty allowlist enforces zero legacy .mjs outside tests/e2e/
         self.assertEqual(mjs_ratchet_problems(["tests/e2e/leak-detector.mjs", "tools/check"], allowlist=()), [])
         self.assertEqual(len(mjs_ratchet_problems(["tools/legacy.mjs"], allowlist=())), 1)
 
-        # ALLOWED_LEGACY_MJS stays sorted, unique, and scoped strictly outside tests/e2e/
-        self.assertEqual(list(ALLOWED_LEGACY_MJS), sorted(set(ALLOWED_LEGACY_MJS)))
-        self.assertTrue(all(p.endswith(".mjs") and not p.startswith("tests/e2e/") for p in ALLOWED_LEGACY_MJS))
+    def test_workflow_restricts_setup_node_strictly_to_reviewed_playwright_jobs(self) -> None:
+        self.assertEqual(
+            SETUP_NODE_JOBS,
+            {
+                ".github/workflows/ci.yml": frozenset({"static-site", "test-host"}),
+                ".github/workflows/monthly.yml": frozenset({"browsers"}),
+                ".github/workflows/release-checks.yml": frozenset({"checks", "engines"}),
+            },
+        )
+
+        def _wf(job_name: str, uses_line: str) -> str:
+            return (
+                "name: Test\n"
+                "on: push\n"
+                "permissions:\n"
+                "  contents: read\n"
+                "jobs:\n"
+                f"  {job_name}:\n"
+                "    runs-on: ubuntu-24.04\n"
+                "    steps:\n"
+                f"      - uses: actions/checkout@{SHA}\n"
+                "        with:\n"
+                "          persist-credentials: false\n"
+                f"      - {uses_line}\n"
+            )
+
+        # Allowed Playwright jobs pass
+        self.assertEqual(
+            workflow_problems(".github/workflows/ci.yml", _wf("test-host", f"uses: actions/setup-node@{SHA}")),
+            [],
+        )
+        self.assertEqual(
+            workflow_problems(".github/workflows/ci.yml", _wf("static-site", f'uses: "actions/setup-node@{SHA}"')),
+            [],
+        )
+        self.assertEqual(
+            workflow_problems(".github/workflows/monthly.yml", _wf("browsers", f"uses: actions/setup-node@{SHA}")),
+            [],
+        )
+        self.assertEqual(
+            workflow_problems(".github/workflows/release-checks.yml", _wf("checks", f"uses: actions/setup-node@{SHA}")),
+            [],
+        )
+        self.assertEqual(
+            workflow_problems(".github/workflows/release-checks.yml", _wf("engines", f"uses: actions/setup-node@{SHA}")),
+            [],
+        )
+
+        # Unlisted jobs or workflows fail (including quoted and mixed-case variants)
+        for wf_path, job_name, uses_line in (
+            (".github/workflows/ci.yml", "quick", f"uses: actions/setup-node@{SHA}"),
+            (".github/workflows/ci.yml", "quick", f"uses: 'Actions/Setup-Node@{SHA}'"),
+            (".github/workflows/metadata.yml", "mentions", f"uses: actions/setup-node@{SHA}"),
+            (".github/workflows/monthly.yml", "php", f"uses: actions/setup-node@{SHA}"),
+            (".github/workflows/refresh-images.yml", "propose", f"uses: actions/setup-node@{SHA}"),
+        ):
+            found = "\n".join(workflow_problems(wf_path, _wf(job_name, uses_line)))
+            self.assertIn(f"job {job_name} may not use actions/setup-node", found)
 
     def test_strict_json_rejects_non_finite_constants(self) -> None:
         for bad in ("NaN", "Infinity", "-Infinity", "[1, NaN]"):
@@ -952,6 +1062,7 @@ description: Use when asked what merging a release into main starts.
 
     def test_ci_policy_step_isolates_python_from_shadow_modules(self) -> None:
         ci_yaml = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        self.assertIsNone(step_in(ci_yaml, "quick", "setup-node"), "Quick checks must not require actions/setup-node")
         step = step_in(ci_yaml, "quick", "tools-policy")
         self.assertIsNotNone(step)
         assert step is not None and step["run"]

@@ -25,7 +25,8 @@ Name the guarantee first, check `docs/TEST-INVENTORY.md` for existing coverage, 
 
 | Guarantee | Where to test | Command |
 |---|---|---|
-| Static repo tool, classifier, contract, or policy | `tools/tests/<tool>.test.mjs` | `node --test tools/tests/<tool>.test.mjs` |
+| Static repo tool, classifier, contract, or policy | `tools/tests/test_<tool>.py` | `python3 -I -B -m unittest tools/tests/test_<tool>.py` |
+| Playwright E2E helper or harness | `tests/e2e/<helper>.test.mjs` | `node --test tests/e2e/<helper>.test.mjs` |
 | PHP logic, Twig rendering, snapshots, Live requests, profiler call counts | `test-host/tests/<Area>/*Test.php` | `(cd test-host && CREATE_SNAPSHOTS=false bin/phpunit --filter <Name>)` |
 | Turbo lifecycle, Stimulus behavior, CSP, focus, a11y | `tests/e2e/` or `<recipe>/tests/*.spec.ts` | `npx playwright test <spec> --project=<proj> --workers=2` |
 | Static website pages, guides, discovery files | `website/tests/` | `(cd website && vendor/bin/phpunit)` / `website/playwright.config.ts` |

@@ -18,11 +18,7 @@ SCRIPT = REPO_ROOT / "tools/ci/playwright_summary.py"
 FIXTURES = REPO_ROOT / "tools/tests/fixtures/playwright-results"
 
 EXIT = {"valid": 0, "missing": 2, "invalid": 3, "notReached": 4}
-
-
-def _node_version() -> str:
-    proc = subprocess.run(["node", "-v"], capture_output=True, text=True, check=True)
-    return proc.stdout.strip()
+STUB_NODE_VERSION = "v26.0.0"
 
 
 def _annotations(stdout: str, kind: str) -> list[str]:
@@ -42,12 +38,17 @@ class PlaywrightSummaryTest(unittest.TestCase):
         output_file = directory / "output.txt"
         summary_file.write_text("", encoding="utf-8")
         output_file.write_text("", encoding="utf-8")
+        bin_dir = directory / "bin"
+        bin_dir.mkdir(parents=True, exist_ok=True)
+        node_stub = bin_dir / "node"
+        node_stub.write_text(f"#!/usr/bin/env bash\necho {STUB_NODE_VERSION}\n", encoding="utf-8")
+        node_stub.chmod(0o755)
         run = subprocess.run(
             [sys.executable, str(SCRIPT), str(report)],
             capture_output=True,
             text=True,
             env={
-                "PATH": os.environ.get("PATH", ""),
+                "PATH": f"{bin_dir}:{os.environ.get('PATH', '')}",
                 "GITHUB_ACTIONS": "true",
                 "GITHUB_STEP_SUMMARY": str(summary_file),
                 "GITHUB_OUTPUT": str(output_file),
@@ -91,7 +92,7 @@ class PlaywrightSummaryTest(unittest.TestCase):
         self.assertRegex(run["summary"], r"- Tested commit: unknown \(TESTED_SHA not supplied\)")
         self.assertRegex(run["summary"], r"- Event commit: `0123456789abcdef0123456789abcdef01234567` \(ci/evidence\)")
         self.assertRegex(run["summary"], r"smoke, examples")
-        for version in (f"Node {_node_version()}", "Playwright 1.58.2", "PHP 8.5.11", "Symfony 8.1.8", "Turbo 8.0.23"):
+        for version in (f"Node {STUB_NODE_VERSION}", "Playwright 1.58.2", "PHP 8.5.11", "Symfony 8.1.8", "Turbo 8.0.23"):
             self.assertIn(version, run["summary"], f"the summary names {version}")
         self.assertNotRegex(run["summary"], r"## Failed|## Flaky")
         self.assertEqual(

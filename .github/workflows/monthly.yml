@@ -262,15 +262,15 @@ jobs:
               id: install
               run: |
                   npm ci
-                  # the image pinned by digest; fails when its tag is not the locked @playwright/test (tools/playwright-image.mjs)
-                  image=$(node tools/playwright-image.mjs)
+                  # the image pinned by digest; fails when its tag is not the locked @playwright/test (tests/e2e/playwright-image.mjs)
+                  image=$(node tests/e2e/playwright-image.mjs)
                   docker pull "$image"
 
             - name: Prepare the tests
               id: prepare
               env:
                   TEST_HOST_URL: https://localhost
-              run: node tools/prepare-tests.mjs
+              run: node tests/e2e/prepare-tests.mjs
 
             # Balance browser shards with the same shard_plan.py planner as CI (coverage splits by recorded test time;
             # engines verifies discovery and falls back cleanly to count-based sharding until screenshot timings exist).
@@ -313,7 +313,7 @@ jobs:
                   if ss -Hltn 'sport = :3000' | grep -q .; then
                       echo "::error::port 3000 is already in use: the browser server cannot start"; ss -ltnp 'sport = :3000'; exit 1
                   fi
-                  image=$(node tools/playwright-image.mjs)
+                  image=$(node tests/e2e/playwright-image.mjs)
                   version=$(node -p "require('@playwright/test/package.json').version")
                   mounts=() override=() rm=(--rm)
                   if [ "$BROWSER_NAME" = firefox ]; then
