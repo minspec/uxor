@@ -1,0 +1,492 @@
+"""Repository verification documentation, archive link, companion policy, and relative link checks.
+
+Run: python3 -B -m unittest tools/tests/test_verification_docs.py
+"""
+
+from collections.abc import Callable
+from pathlib import Path
+import posixpath
+import re
+import shutil
+import subprocess
+import tempfile
+import unittest
+import urllib.parse
+
+from tools.check_companions import (
+    ALLOWED_LIVE_HOSTS,
+    COMPANION_POLICY,
+    companion_docs_policy_problems,
+    expand_packagist_p2_versions,
+    load_tracked_markdown,
+    parse_stable_semver,
+    validate_companion_live_state,
+)
+from tools.check_kit_archive import parse_tar_entries
+from tools.lib.kit import REPO_ROOT, read_utf8
+from tools.lib.markdown import broken_relative_markdown_links
+
+_MOVING_REF_URL_RE = re.compile(
+    r"https?://(?:github\.com/xormania/uxor/(?:blob|tree|raw)|raw\.githubusercontent\.com/xormania/uxor)/"
+    r"(?:main|master|dev|HEAD)(?:/|\b)",
+    re.IGNORECASE,
+)
+_INLINE_LINK_RE = re.compile(r"!?\[[^\]\n]+\]\(\s*(?:<([^>\n]+)>|([^\s)]+))")
+_EXTERNAL_OR_FRAGMENT_RE = re.compile(r"^(?:[#?]|//|[a-z][a-z0-9+.-]*:)", re.IGNORECASE)
+
+
+def _moving_ref_violations(files: list[tuple[str, str]]) -> list[str]:
+    violations: list[str] = []
+    for path, text in files:
+        for match in _MOVING_REF_URL_RE.finditer(text):
+            violations.append(f"{path}: {match.group(0)}")
+    return violations
+
+
+class VerificationDocsTest(unittest.TestCase):
+    def _clone_inventory_checkout(self) -> Path:
+        tmp = tempfile.TemporaryDirectory(prefix="uxor-inventory-test-")
+        self.addCleanup(tmp.cleanup)
+        checkout = Path(tmp.name) / "checkout"
+        subprocess.run(
+            ["git", "clone", "--quiet", "--shared", str(REPO_ROOT), str(checkout)],
+            check=True,
+            capture_output=True,
+        )
+        for rel in ("tools/test-inventory.mjs", "tools/lib/kit.mjs", "docs/TEST-INVENTORY.md", "FOR-AGENTS.md"):
+            dest = checkout / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(REPO_ROOT / rel, dest)
+        return checkout
+
+    def test_test_inventory_diagnoses_missing_cited_tool_script(self) -> None:
+        checkout = self._clone_inventory_checkout()
+
+        def _verify() -> subprocess.CompletedProcess[str]:
+            return subprocess.run(
+                ["node", "tools/test-inventory.mjs"],
+                cwd=checkout,
+                capture_output=True,
+                text=True,
+                timeout=15,
+                check=False,
+            )
+
+        baseline = _verify()
+        self.assertEqual(baseline.returncode, 0, baseline.stderr)
+
+        checks = ("tools/security_policy.py", "tools/tests/ci-changes.sh")
+        for rel in checks:
+            (checkout / rel).unlink()
+
+        absent = _verify()
+        self.assertNotEqual(absent.returncode, 0, "inventory verification rejects missing cited scripts")
+        for rel in checks:
+            self.assertIn(rel, absent.stderr, f"the diagnostic names {rel}:\n{absent.stderr}")
+
+    def test_test_inventory_names_uncited_browser_spec_or_test_host_phpunit_class(self) -> None:
+        checkout = self._clone_inventory_checkout()
+
+        def _verify() -> subprocess.CompletedProcess[str]:
+            return subprocess.run(
+                ["node", "tools/test-inventory.mjs"],
+                cwd=checkout,
+                capture_output=True,
+                text=True,
+                timeout=15,
+                check=False,
+            )
+
+        self.assertEqual(_verify().returncode, 0, "the inventory cites every test of the checkout")
+
+        # a lab spec, a spec whose name is a word of the inventory's prose, and a test host test class, none of them cited
+        (checkout / "tests/e2e/lab.uncited.spec.ts").write_text("", encoding="utf-8")
+        (checkout / "tests/e2e/states.spec.ts").write_text("", encoding="utf-8")
+        uncited_php = checkout / "test-host/tests/Uncited/UncitedTest.php"
+        uncited_php.parent.mkdir(parents=True, exist_ok=True)
+        uncited_php.write_text("<?php\n", encoding="utf-8")
+
+        result = _verify()
+        self.assertNotEqual(result.returncode, 0, "an uncited test fails the inventory")
+        for rel in ("tests/e2e/lab.uncited.spec.ts", "tests/e2e/states.spec.ts", "test-host/tests/Uncited/UncitedTest.php"):
+            self.assertIn(f"{rel} is cited nowhere", result.stderr, f"the diagnostic names {rel}:\n{result.stderr}")
+
+    def test_kit_archive_contains_relative_inline_link_and_image_targets_of_entry_pages(self) -> None:
+        tar_buffer = subprocess.run(
+            ["git", "archive", "--format=tar", "HEAD"],
+            cwd=REPO_ROOT,
+            check=True,
+            capture_output=True,
+        ).stdout
+        members: set[str] = set()
+        for entry in parse_tar_entries(tar_buffer):
+            name = entry["name"]
+            members.add(name)
+            members.add(name.rstrip("/"))
+            if entry["typeflag"] == "5":
+                members.add(name.rstrip("/") + "/")
+
+        broken: list[str] = []
+        for path in ("README.md", "INSTALL.md"):
+            self.assertIn(path, members, f"{path} ships in the archive")
+            markdown = read_utf8(REPO_ROOT / path)
+            for match in _INLINE_LINK_RE.finditer(markdown):
+                target = match.group(1) if match.group(1) is not None else match.group(2)
+                if _EXTERNAL_OR_FRAGMENT_RE.match(target) is not None:
+                    continue
+                rel_part = urllib.parse.unquote(re.split(r"[?#]", target, maxsplit=1)[0])
+                base_dir = posixpath.dirname(path) or "."
+                destination = posixpath.normpath(f"{base_dir}/{rel_part}")
+                if destination not in members and f"{destination}/" not in members:
+                    broken.append(f"{path} → {target}")
+        self.assertEqual(broken, [], "relative links and images work when browsing the distribution archive")
+
+    def test_top_level_readme_security_claims_stay_aligned_with_layouts_csp_and_trusted_input(self) -> None:
+        base_layout = read_utf8(REPO_ROOT / "layouts/templates/layouts/base.html.twig")
+        has_inline_layout_script = (
+            re.search(r"<script\b", base_layout) is not None or re.search(r"importmap\s*\(", base_layout) is not None
+        )
+        self.assertTrue(has_inline_layout_script, "layouts/base.html.twig still carries the inline theme/importmap scripts")
+
+        text = read_utf8(REPO_ROOT / "README.md")
+        self.assertNotRegex(
+            text,
+            re.compile(r"(?<!component )recipes emit (?:zero|no) inline scripts", re.IGNORECASE),
+            "README.md must scope inline-script claims to component recipes rather than all recipes",
+        )
+        self.assertRegex(text, r"csp_script_nonce", "README.md must disclose layouts CSP nonce setup")
+        self.assertRegex(text, r"layouts/README\.md#content-security-policy", "README.md must link to the layouts CSP contract")
+        self.assertRegex(
+            text,
+            re.compile(r"trusted input", re.IGNORECASE),
+            "README.md must disclose the trusted-input boundary for props and attribute names",
+        )
+        self.assertRegex(
+            text,
+            r"INSTALL\.md#security-and-trusted-input",
+            "README.md must link trusted-input guidance inside the shipped archive",
+        )
+
+    def test_shipped_kit_archive_markdown_contains_no_moving_ref_links(self) -> None:
+        tar_buffer = subprocess.run(
+            ["git", "archive", "--format=tar", "HEAD"],
+            cwd=REPO_ROOT,
+            check=True,
+            capture_output=True,
+        ).stdout
+        archived_markdown: list[tuple[str, str]] = []
+        for entry in parse_tar_entries(tar_buffer):
+            if entry["typeflag"] == "0" and entry["name"].endswith(".md") and entry["content"] is not None:
+                archived_markdown.append((entry["name"], entry["content"].decode("utf-8")))
+        self.assertTrue(any(name == "README.md" for name, _ in archived_markdown), "README.md is checked from archive")
+        self.assertTrue(any(name == "INSTALL.md" for name, _ in archived_markdown), "INSTALL.md is checked from archive")
+
+        # Also check working-tree README.md and INSTALL.md before commit so local edits fail immediately.
+        working_entry_docs = [(name, read_utf8(REPO_ROOT / name)) for name in ("README.md", "INSTALL.md")]
+        self.assertEqual(
+            _moving_ref_violations(working_entry_docs),
+            [],
+            "working-tree shipped entry docs must not link moving refs",
+        )
+        self.assertEqual(
+            _moving_ref_violations(archived_markdown),
+            [],
+            "exported archive markdown must not link moving refs",
+        )
+
+        samples = (
+            "https://github.com/xormania/uxor/blob/main/FOR-AGENTS.md",
+            "https://github.com/xormania/uxor/raw/main/docs/RECIPES.md",
+            "https://github.com/xormania/uxor/blob/dev/docs/GUIDE.md",
+            "https://github.com/xormania/uxor/blob/HEAD/SECURITY.md",
+            "https://raw.githubusercontent.com/xormania/uxor/main/docs/RECIPES.md",
+            "https://raw.githubusercontent.com/xormania/uxor/dev/FOR-AGENTS.md",
+            "https://raw.githubusercontent.com/xormania/uxor/HEAD/INSTALL.md",
+        )
+        for url in samples:
+            hits = _moving_ref_violations([("README.md", f"See [doc]({url}).\n")])
+            self.assertEqual(len(hits), 1, f"expected moving-ref rejection for {url}")
+
+    def test_companion_tooling_docs_bind_identity_disclosure_and_boundaries_without_volatile_pins(self) -> None:
+        volatile_keys = (
+            "pinnedSha",
+            "bundledReference",
+            "expectedMateTools",
+            "expectedBins",
+            "expectedPluginClass",
+            "capabilitiesPath",
+            "bundledIndexPath",
+            "provenancePatterns",
+        )
+        for entry in COMPANION_POLICY:
+            for key in volatile_keys:
+                self.assertNotIn(
+                    key,
+                    entry,
+                    f'tools/companions.json entry {entry["packageName"]} must not carry volatile pin "{key}"',
+                )
+        self.assertNotIn(
+            "raw.githubusercontent.com",
+            ALLOWED_LIVE_HOSTS,
+            "live companion checks must not scrape raw companion repository files",
+        )
+
+        docs_by_path = load_tracked_markdown(REPO_ROOT)
+        self.assertIn("AGENTS.md", docs_by_path, "tracked Markdown scan includes AGENTS.md")
+        self.assertIn("INSTALL.md", docs_by_path, "tracked Markdown scan includes INSTALL.md")
+        self.assertIn("SECURITY.md", docs_by_path, "tracked Markdown scan includes SECURITY.md")
+        self.assertEqual(companion_docs_policy_problems(docs_by_path), [])
+
+        def _mutate(path: str, transform: Callable[[str], str]) -> str:
+            copy_docs = dict(docs_by_path)
+            copy_docs[path] = transform(copy_docs[path])
+            return "\n".join(companion_docs_policy_problems(copy_docs))
+
+        self.assertRegex(
+            _mutate("INSTALL.md", lambda s: s.replace("https://github.com/xormania/uxor-companion", "https://example.invalid")),
+            r"row for xormania/uxor missing canonical source",
+        )
+        self.assertRegex(
+            _mutate("INSTALL.md", lambda s: s.replace("https://packagist.org/packages/xormania/php-xor", "https://example.invalid")),
+            r"row for xormania/php-xor missing Packagist registry",
+        )
+        self.assertRegex(
+            _mutate(
+                "INSTALL.md",
+                lambda s: s.replace("https://github.com/xormania/uxor-companion/security/advisories/new", "__SWAP__", 1)
+                .replace(
+                    "https://github.com/xormania/php-xor/security/advisories/new",
+                    "https://github.com/xormania/uxor-companion/security/advisories/new",
+                    1,
+                )
+                .replace("__SWAP__", "https://github.com/xormania/php-xor/security/advisories/new", 1),
+            ),
+            r"row for xormania/uxor missing private security disclosure",
+            "swapping URLs across companion rows must fail structural per-row verification",
+        )
+        self.assertRegex(
+            _mutate(
+                "SECURITY.md",
+                lambda s: s.replace("https://github.com/xormania/uxor-companion/security/advisories/new", "https://example.invalid"),
+            ),
+            r"entry for xormania/uxor missing private security disclosure",
+        )
+        self.assertRegex(
+            _mutate(
+                "SECURITY.md",
+                lambda s: s.replace(
+                    "https://github.com/xormania/uxor-companion/security/advisories/new",
+                    "https://evil.example/?next=https://github.com/xormania/uxor-companion/security/advisories/new",
+                ),
+            ),
+            r"entry for xormania/uxor missing private security disclosure",
+        )
+        self.assertRegex(_mutate("INSTALL.md", lambda s: s.replace("--no-dev", "removed")), r"boundary/trust field")
+        self.assertRegex(_mutate("INSTALL.md", lambda s: s.replace("--trust-project-code", "removed")), r"boundary/trust field")
+        self.assertRegex(
+            _mutate("INSTALL.md", lambda s: s.replace("all-in-one `require-dev` starter", "no install-time Composer plugin", 1)),
+            r"falsely claims no install-time Composer plugin",
+        )
+        self.assertEqual(
+            _mutate("FOR-AGENTS.md", lambda s: f"{s}\nMate tools (`uxor_plan`).\n"),
+            "",
+            "companion Mate tool inventories belong to the companion repository and must not fail kit checks",
+        )
+        self.assertRegex(
+            _mutate("README.md", lambda s: f"{s}\nUse the version-matched bundled references.\n"),
+            r"version-matched",
+        )
+        self.assertRegex(
+            _mutate("docs/TESTING.md", lambda _s: "Install `xormania/php-xor` to run browser diagnostics.\n"),
+            r"without linking its trust/security handoff",
+        )
+        self.assertRegex(
+            _mutate("AGENTS.md", lambda _s: "Install `xormania/php-xor` for Mago.\n"),
+            r"AGENTS\.md advertises executable companion tooling without linking",
+        )
+
+    def test_static_companion_live_readiness_validator_verifies_packagist_semver_and_pvr(self) -> None:
+        php_xor = next((entry for entry in COMPANION_POLICY if entry["packageName"] == "xormania/php-xor"), None)
+        uxor = next((entry for entry in COMPANION_POLICY if entry["packageName"] == "xormania/uxor"), None)
+        self.assertIsNotNone(php_xor)
+        self.assertIsNotNone(uxor)
+        assert php_xor is not None and uxor is not None
+
+        self.assertEqual(parse_stable_semver("0.1.0"), [0, 1, 0, 0])
+        self.assertEqual(parse_stable_semver("v1.2.3"), [1, 2, 3, 0])
+        self.assertIsNone(parse_stable_semver("dev-main"))
+        self.assertIsNone(parse_stable_semver("0.1.0-beta1"))
+        self.assertEqual(
+            [
+                [v.get("version"), (v.get("source") or {}).get("url")]
+                for v in expand_packagist_p2_versions(
+                    [
+                        {"version": "0.1.1", "source": {"url": "https://github.com/xormania/php-xor.git"}},
+                        {"version": "0.1.0"},
+                    ]
+                )
+            ],
+            [
+                ["0.1.1", "https://github.com/xormania/php-xor.git"],
+                ["0.1.0", "https://github.com/xormania/php-xor.git"],
+            ],
+        )
+
+        valid_php_xor = {
+            "packagistJson": {
+                "package": {
+                    "name": "xormania/php-xor",
+                    "repository": "https://github.com/xormania/php-xor.git",
+                    "abandoned": False,
+                }
+            },
+            "packagistP2Json": {
+                "packages": {
+                    "xormania/php-xor": [
+                        {"version": "0.1.0", "source": {"url": "https://github.com/xormania/php-xor.git"}},
+                    ]
+                }
+            },
+            "privateReportingJson": {"enabled": True},
+        }
+        self.assertEqual(validate_companion_live_state(php_xor, valid_php_xor), [])
+
+        self.assertRegex(
+            "\n".join(
+                validate_companion_live_state(
+                    php_xor,
+                    {
+                        **valid_php_xor,
+                        "packagistJson": {"package": {**valid_php_xor["packagistJson"]["package"], "name": "xormania/other-package"}},
+                    },
+                )
+            ),
+            r'Packagist package name is "xormania/other-package"',
+        )
+        self.assertRegex(
+            "\n".join(
+                validate_companion_live_state(
+                    php_xor,
+                    {
+                        **valid_php_xor,
+                        "packagistJson": {
+                            "package": {**valid_php_xor["packagistJson"]["package"], "repository": "https://github.com/xormania/other.git"}
+                        },
+                    },
+                )
+            ),
+            r"Packagist repository is",
+        )
+        self.assertRegex(
+            "\n".join(
+                validate_companion_live_state(
+                    php_xor,
+                    {
+                        **valid_php_xor,
+                        "packagistJson": {"package": {**valid_php_xor["packagistJson"]["package"], "abandoned": True}},
+                    },
+                )
+            ),
+            r"marked abandoned",
+        )
+        self.assertRegex(
+            "\n".join(
+                validate_companion_live_state(
+                    php_xor,
+                    {**valid_php_xor, "packagistP2Json": {"packages": {"xormania/php-xor": []}}},
+                )
+            ),
+            r"publishes no releases",
+        )
+        self.assertRegex(
+            "\n".join(
+                validate_companion_live_state(
+                    php_xor,
+                    {
+                        **valid_php_xor,
+                        "packagistP2Json": {
+                            "packages": {
+                                "xormania/php-xor": [
+                                    {"version": "dev-main", "source": {"url": "https://github.com/xormania/php-xor.git"}},
+                                    {"version": "0.2.0-beta1", "source": {"url": "https://github.com/xormania/php-xor.git"}},
+                                ]
+                            }
+                        },
+                    },
+                )
+            ),
+            r"no published stable Packagist release from https://github\.com/xormania/php-xor",
+        )
+        self.assertRegex(
+            "\n".join(
+                validate_companion_live_state(
+                    php_xor,
+                    {
+                        **valid_php_xor,
+                        "packagistP2Json": {
+                            "packages": {
+                                "xormania/php-xor": [
+                                    {"version": "0.1.0", "source": {"url": "https://github.com/xormania/uxor.git"}},
+                                ]
+                            }
+                        },
+                    },
+                )
+            ),
+            r"no published stable Packagist release from https://github\.com/xormania/php-xor",
+        )
+        self.assertRegex(
+            "\n".join(validate_companion_live_state(php_xor, {**valid_php_xor, "packagistJson": None})),
+            r"Packagist package metadata unavailable",
+        )
+        self.assertRegex(
+            "\n".join(validate_companion_live_state(php_xor, {**valid_php_xor, "privateReportingJson": {"enabled": False}})),
+            r"private vulnerability reporting is not enabled",
+        )
+
+        valid_uxor = {
+            "packagistJson": {"package": {"name": "xormania/uxor", "repository": "https://github.com/xormania/uxor-companion"}},
+            "packagistP2Json": {
+                "packages": {
+                    "xormania/uxor": [
+                        {"version": "0.1.0", "source": {"url": "https://github.com/xormania/uxor-companion.git"}},
+                    ]
+                }
+            },
+            "privateReportingJson": {"enabled": True},
+        }
+        self.assertEqual(validate_companion_live_state(uxor, valid_uxor), [])
+
+    def test_tracked_markdown_relative_links_and_heading_anchors_resolve_across_repository(self) -> None:
+        docs_by_path = load_tracked_markdown(REPO_ROOT)
+        self.assertEqual(
+            broken_relative_markdown_links(
+                docs_by_path,
+                file_exists=lambda rel: (REPO_ROOT / rel).exists(),
+                read_file=lambda rel: read_utf8(REPO_ROOT / rel),
+            ),
+            [],
+        )
+
+        broken_file = {"docs/a.md": "See [missing](missing.md).\n"}
+        self.assertRegex(
+            "\n".join(
+                broken_relative_markdown_links(broken_file, file_exists=lambda _p: False, read_file=lambda _p: "")
+            ),
+            r"missing target docs/missing\.md",
+        )
+
+        broken_anchor = {
+            "docs/a.md": "See [section](b.md#does-not-exist).\n",
+            "docs/b.md": "# Guide\n\n## Real Section\n",
+        }
+        self.assertRegex(
+            "\n".join(
+                broken_relative_markdown_links(broken_anchor, file_exists=lambda _p: False, read_file=lambda _p: "")
+            ),
+            r"missing anchor #does-not-exist in docs/b\.md",
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

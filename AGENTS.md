@@ -32,7 +32,7 @@ you are working on. UXor's contribution and publication policies do not govern a
 - Keep top-level `README.md` security claims accurate against `layouts/README.md` and `FOR-AGENTS.md`, and
   regenerate `llms.txt`, `FOR-AGENTS.md` recipe tables, `website/resources/recipe-categories.json`, recipe README
   notes, companion sections in `INSTALL.md` and `SECURITY.md`, and release links in `README.md` and `INSTALL.md`
-  (`node tools/llms-txt.mjs`) when changing recipe catalogs, companion metadata, or release headings. Current recipe
+  (`python3 -I -B tools/llms_txt.py`) when changing recipe catalogs, companion metadata, or release headings. Current recipe
   READMEs describe shipped behavior.
 - Distinguish hard boundaries from revisable engineering choices. Security trust boundaries, keeping Node.js out of the
   shipped kit runtime, legal/publication rules, human merge authority, and the project ontology are hard boundaries.

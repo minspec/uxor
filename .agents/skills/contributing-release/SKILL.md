@@ -29,22 +29,22 @@ authorized task. This skill gives the order; each step's facts are in the sectio
    - Review merged work since the previous tag (`git log --first-parent --oneline <prev>..HEAD`) and move entries under
      `## [Unreleased]` to `## [X.Y.Z]` (no date on the heading) in `CHANGELOG.md`, leaving an empty `## [Unreleased]`
      section and updating the compare links at the bottom.
-   - Regenerate derived indexes (`node tools/llms-txt.mjs`) and include their updated outputs in the same commit.
+   - Regenerate derived indexes (`python3 -I -B tools/llms_txt.py`) and include their updated outputs in the same commit.
    - If a late user-visible fix PR must land after `chore(release): X.Y.Z`, update `## [X.Y.Z]` in `CHANGELOG.md` (and
-     re-check `node tools/llms-txt.mjs --check`) in that PR so the release notes stay complete.
+     re-check `python3 -I -B tools/llms_txt.py --check`) in that PR so the release notes stay complete.
    - Use the authorized human Git identity; include zero AI/model/provider/harness attribution and zero unallowlisted
      `@` mentions.
 5. **Run local pre-flight checks before pushing:**
-   - `node tools/ontology.mjs --check`
-   - `node tools/llms-txt.mjs --check`
-   - `python3 tools/security_policy.py`
+   - `python3 -I -B tools/ontology.py --check`
+   - `python3 -I -B tools/llms_txt.py --check`
+   - `python3 -I -B tools/security_policy.py`
    - `node tools/test-inventory.mjs`
-   - `node tools/name-check.mjs`
+   - `python3 -I -B tools/name_check.py`
    - `node tools/recipe-contracts.mjs`
-   - `node tools/check-kit-archive.mjs`
+   - `python3 -I -B tools/check_kit_archive.py`
    - `node --test 'tools/tests/*.test.mjs' 'tests/e2e/*.test.mjs'`
    - `tools/check` (runs the fast static checks, `node --test`, and isolated `python3 -I -B` tool tests)
-   - `node tools/check-companions.mjs --live`
+   - `python3 -I -B tools/check_companions.py --live`
    - `python3 tools/check_github_mentions.py --redact --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits --commit HEAD`
    - `tools/release-plan.sh --dry-run --expect X.Y.Z` (or `--expect-new` for `dev` → `main`)
 6. **Update the Draft pull request description** with:

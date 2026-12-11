@@ -56,7 +56,7 @@ python3 tools/plant-fault.py <fault-id> --baseline --judge --ref HEAD -- <spec> 
 
 1. Write the fix and re-run the same test to capture the green output.
 2. Run `tools/check --changed --run` plus any PHP or Playwright commands `tools/check --changed` prints (`contributing-run-tests`).
-3. Regenerate derived files in the same commit as their source (`node tools/llms-txt.mjs` for catalog/guide/recipe README changes).
+3. Regenerate derived files in the same commit as their source (`python3 -I -B tools/llms_txt.py` for catalog/guide/recipe README changes).
 4. Commit intentional screenshot baseline updates (`--update-snapshots`) in a commit of their own after visually inspecting every changed PNG.
 5. Update `docs/TEST-INVENTORY.md` whenever coverage changes (`node tools/test-inventory.mjs`), and record both red and green outputs and affected guarantees in the pull request description.
 

@@ -18,8 +18,8 @@ tools/check --fast                    # all 18 fast static checks (~3 s)
 tools/check                           # all static checks + node --test 'tools/tests/*.test.mjs' 'tests/e2e/*.test.mjs' + python3 -m unittest
 ```
 
-- **Fresh worktrees without `node_modules`**: do not create untracked symlinks inside the worktree. Pass `NODE_PATH=<main-checkout>/node_modules tools/check` so `tools/contrast/check.mjs` and `tools/docs-lint.mjs` resolve `tailwindcss/theme.css`. Without it, `tools/check` fails closed on those two checks unless `--allow-missing-npm` is passed.
-- **Committed-tree checks**: `tools/check-kit-archive.mjs`, `tools/readme-pairing.mjs`, `tools/tests/verification-docs.test.mjs`, and `git archive HEAD` lint inspect `HEAD`. Re-run `tools/check` **after** committing any new file, recipe edit, or documentation link change.
+- **Fresh worktrees without `node_modules`**: do not create untracked symlinks inside the worktree. `tools/contrast/check.py` and `tools/docs_lint.py` read `tools/contrast/tailwind-palette.json` directly with Python stdlib and require no `node_modules`.
+- **Committed-tree checks**: `tools/check_kit_archive.py`, `tools/readme-pairing.mjs`, `tools/tests/test_verification_docs.py`, and `git archive HEAD` lint inspect `HEAD`. Re-run `tools/check` **after** committing any new file, recipe edit, or documentation link change.
 
 ## 2. Shared-machine ports and cleanup
 
@@ -60,7 +60,7 @@ Export all four Docker variables in every command when overriding Docker ports: 
   ```
 - **Kit archive lint** (`lint-kit` lane; commit first):
   ```bash
-  node tools/check-kit-archive.mjs
+  python3 -I -B tools/check_kit_archive.py
   tmp=$(mktemp -d) && git archive HEAD | tar -x -C "$tmp" && test-host/vendor/bin/ux-toolkit-kit-lint "$tmp" && rm -rf "$tmp"
   test-host/vendor/bin/ux-toolkit-kit-debug .
   ```

@@ -98,12 +98,12 @@ check 'contrast'                  docs/RECIPES.md docs/PROJECT-AGENTS-SNIPPET.md
 check 'contrast'                  docs/GUIDE.md
 check 'prod-image'                LICENSE
 check 'prod-image'                NOTICE
-check 'contrast'                  tools/docs-lint.mjs tools/llms-txt.mjs tools/lib/markdown.mjs
+check 'contrast'                  tools/docs_lint.py tools/llms_txt.py tools/lib/markdown.py
 # The standalone publisher exports llms.txt and Contrast checks its source.
 check 'static-site contrast' llms.txt
 check 'contrast'                  tools/test-inventory.mjs
-check 'contrast'                  tools/icon-lint.mjs
-check ''                          tools/tests/icon-lint.test.mjs
+check 'contrast'                  tools/icon_lint.py
+check ''                          tools/tests/test_icon_lint.py
 # What the lints read wherever it lies: a recipe's templates (icon-lint) and any markdown outside test-host/ (docs-lint,
 # icon-lint); the test host's copies of the recipes are not read
 check "$kit_contrast prod-image"     input/templates/components/Input.html.twig
@@ -200,9 +200,9 @@ check 'php runtime-export contrast test-host'   test-host/tests/Functional/TestH
 check 'php runtime-export test-host prod-image' tools/tests/prod-image.sh
 # the kit's manifest: llms.txt (Contrast) holds its name, homepage and description
 check "$kit_contrast prod-image"     manifest.json
-check 'contrast'                  tools/kit-identity.mjs
+check 'contrast'                  tools/kit_identity.py
 # the name check and its cases: Tool tests, on every run
-check ''                          tools/name-check.mjs tools/tests/name-check.test.mjs
+check ''                          tools/name_check.py tools/tests/test_name_check.py
 
 check "$all"                      tools/ci-changes.sh
 check 'workflows'                 tools/release-plan.sh
@@ -223,9 +223,9 @@ check 'test-host'                      alert/tests/screenshots/default-light.png
 check 'php runtime-export contrast test-host' test-host/tests/Editor/EditorTypeTest.php
 check 'php runtime-export test-host prod-image' test-host/src/Controller/LabController.php
 check 'static-site contrast test-host' package.json package-lock.json
-check 'contrast'                  tools/contrast/pairs.json tools/lib/companions.mjs tools/lib/markdown.mjs tools/lib/ontology.mjs tools/ontology.mjs docs/ONTOLOGY.md
+check 'contrast'                  tools/contrast/pairs.json tools/contrast/__init__.py tools/contrast/check.py tools/lib/__init__.py tools/lib/companions.py tools/lib/markdown.py tools/lib/ontology.py tools/ontology.py docs/ONTOLOGY.md
 check 'static-site contrast'      tools/companions.json tools/ontology.json
-check 'static-site runtime-export contrast' tools/lib/kit.mjs
+check 'static-site runtime-export contrast' tools/lib/kit.mjs tools/lib/kit.py
 check 'php runtime-export test-host prod-image' test-host/src/DataTable/DataTableCollector.php
 check 'php'                       tools/phpstan.neon tools/ci/phpstan/composer.json tools/ci/phpstan/composer.lock
 check 'fresh-install'             tools/tests/fresh-install.sh
@@ -243,10 +243,10 @@ check ''                          tools/tests/test_playwright_summary.py tools/t
 check 'php runtime-export test-host prod-image' tools/sync-test-host
 # tools Tool tests runs against the real kit or its own config, on every run
 check ''                          tools/check tools/tests/check.test.mjs
-check ''                          tools/security_policy.py tools/security-sinks.json tools/check_github_mentions.py tools/check-companions.mjs
+check ''                          tools/security_policy.py tools/security-sinks.json tools/check_github_mentions.py tools/check_companions.py
 check ''                          tools/js-duplication.mjs tools/recipe-contracts.mjs tools/recipe-imports.mjs
 check ''                          tools/plant-fault.py tools/test-host-router.php tools/planted-faults.json
-check 'lint-kit'                  tools/check-kit-archive.mjs
+check 'lint-kit'                  tools/check_kit_archive.py
 check 'test-host'                      tools/test-host-php
 check 'php runtime-export fresh-install test-host prod-image' test-host/compose.yaml
 check 'php runtime-export fresh-install test-host prod-image' test-host/frankenphp/Caddyfile
@@ -268,13 +268,13 @@ check "$kit_contrast prod-image"             side-nav/assets/controllers/uxor_si
 # Runtime export, Contrast, browser examples and the production image
 check 'lint-kit php static-site runtime-export contrast test-host prod-image' side-nav/README.md
 check 'lint-kit php runtime-export fresh-install contrast test-host prod-image' kit.css
-# the theme recipe's copy of kit.css (contrast check) and a recipe's template (tools/docs-lint.mjs: no palette color)
+# the theme recipe's copy of kit.css (contrast check) and a recipe's template (tools/docs_lint.py: no palette color)
 check "$kit_contrast prod-image"             theme/assets/styles/uxor.css
 check "$kit_contrast prod-image"             button/templates/components/Button.html.twig
 check "$kit_contrast prod-image"             layouts/templates/layouts/app.html.twig
 # what the kit archive holds (.gitattributes): only archive-consuming jobs (lint-kit, fresh-install)
 check 'lint-kit fresh-install'    .gitattributes
-# tools/readme-pairing.mjs (Contrast) pairs a recipe's code with its README, tools/readme-versions.mjs its README with
+# tools/readme-pairing.mjs (Contrast) pairs a recipe's code with its README, tools/readme_versions.py its README with
 # its manifest: any file of a recipe runs Contrast, a README alone and a manifest alone too
 check "$kit_contrast prod-image"             alert/templates/components/Alert.html.twig
 check "$kit_contrast prod-image"             data-table/src/Table/DataTable.php
@@ -283,7 +283,7 @@ check "$kit_contrast prod-image"             alert/manifest.json
 check "$kit_contrast"             alert/docs/README.md
 check "$kit_contrast prod-image"             alert/assets/manifest.json
 check_git "$kit_contrast prod-image"         'mkdir -p alert/templates && echo a > alert/templates/x.html.twig && git add alert'
-check 'contrast'                  tools/readme-pairing.mjs tools/readme-versions.mjs
+check 'contrast'                  tools/readme-pairing.mjs tools/readme_versions.py
 check 'contrast'                  tools/php-surface.php
 check ''                          tools/tests/readme-pairing.test.mjs
 check ''                          tools/tests/test_plan_lanes.py
