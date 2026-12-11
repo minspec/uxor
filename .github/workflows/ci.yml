@@ -412,25 +412,25 @@ jobs:
             - name: Test inventory references
               id: tools-inventory
               if: ${{ !cancelled() }}
-              run: python3 -I -B tools/test_inventory.py
+              run: python3 -I -S -B tools/test_inventory.py
 
 
             - name: Every URL of the kit's repository is manifest.json's homepage
               id: tools-names
               if: ${{ !cancelled() }}
-              run: python3 -I -B tools/name_check.py
+              run: python3 -I -S -B tools/name_check.py
 
 
             - name: Project ontology and retired vocabulary
               id: tools-ontology
               if: ${{ !cancelled() }}
-              run: python3 -I -B tools/ontology.py --check
+              run: python3 -I -S -B tools/ontology.py --check
 
 
             - name: Exported kit archive allowlist
               id: tools-kit-archive
               if: ${{ !cancelled() }}
-              run: python3 -I -B tools/check_kit_archive.py
+              run: python3 -I -S -B tools/check_kit_archive.py
 
 
             - name: Python tool tests
@@ -450,7 +450,7 @@ jobs:
                       echo "::error::expected tracked Python test suites under both tools/tests/test_*.py and tools/monthly/test_*.py"
                       exit 1
                   fi
-                  python3 -I -B -c '
+                  python3 -I -S -B -c '
                   import os, sys, unittest
                   sys.path.append(os.path.realpath(os.getcwd()))
                   loader = unittest.TestLoader()
@@ -483,37 +483,37 @@ jobs:
             - name: Token contrast (tools/contrast/pairs.json, both themes)
               id: contrast-tokens
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
-              run: python3 -I -B tools/contrast/check.py
+              run: python3 -I -S -B tools/contrast/check.py
 
 
             - name: llms.txt matches docs/RECIPES.md's recipe tables
               id: contrast-llms
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
-              run: python3 -I -B tools/llms_txt.py --check
+              run: python3 -I -S -B tools/llms_txt.py --check
 
 
             - name: The markdown teaches no palette color, inline handler or style
               id: contrast-docs-lint
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
-              run: python3 -I -B tools/docs_lint.py
+              run: python3 -I -S -B tools/docs_lint.py
 
 
             - name: Icons are lucide names written in full, in the recipes' templates and the markdown
               id: contrast-icons
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
-              run: python3 -I -B tools/icon_lint.py
+              run: python3 -I -S -B tools/icon_lint.py
 
 
             - name: Every README example is one the test host reads
               id: contrast-fences
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
-              run: python3 -I -B tools/fence_coverage.py
+              run: python3 -I -S -B tools/fence_coverage.py
 
 
             - name: Each recipe README renders its manifest's dependencies and writes no version table
               id: contrast-readme-versions
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
-              run: python3 -I -B tools/readme_versions.py
+              run: python3 -I -S -B tools/readme_versions.py
 
 
             # The Changes job's base: merge-base with main on release/*; none for main, dev or a run by hand, which compares nothing
@@ -522,7 +522,7 @@ jobs:
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
               env:
                   BASE: ${{ needs.changes.outputs.base }}
-              run: python3 -I -B tools/readme_pairing.py --base "$BASE"
+              run: python3 -I -S -B tools/readme_pairing.py --base "$BASE"
 
 
             # Each check's outcome, from its steps: the job's outputs (CI result reads them per lane) and the summary page

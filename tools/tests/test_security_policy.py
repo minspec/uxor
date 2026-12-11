@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -17,6 +18,7 @@ import unittest
 from tools.lib.workflow_yaml import MAX_DECODED_BYTES
 from tools.security_policy import (
     ALLOWED_LEGACY_MJS,
+    REQUIRED_PYTHON_INITS,
     SETUP_NODE_JOBS,
     _dumps_strict_json,
     _loads_strict_json,
@@ -25,12 +27,24 @@ from tools.security_policy import (
     codeowner_problems,
     generated_path_problems,
     mjs_ratchet_problems,
+    python_init_problems,
+    python_isolation_problems,
     security_files,
+    shell_python_isolation_problems,
     sink_problems,
     skill_files,
     support_problems,
     tools_init_problems,
     workflow_problems,
+    workflow_python_isolation_problems,
+)
+from tools.tests.witnesses import (
+    CheckOutcome,
+    WitnessCase,
+    WitnessVerdict,
+    assert_witnesses_detected,
+    evaluate_witness,
+    run_in_scratch_clone,
 )
 from tools.tests.workflow_step import step_in
 
@@ -1157,11 +1171,13 @@ $other = buildHandler('unserialize')($arg);
             "/tools/check",
             "/tools/check_companions.py",
             "/tools/companions.json",
+            "/tools/contrast/__init__.py",
             "/tools/lib/__init__.py",
             "/tools/lib/js_ast.py",
             "/tools/lib/ontology.py",
             "/tools/lib/php-sinks.php",
             "/tools/lib/workflow_yaml.py",
+            "/tools/monthly/__init__.py",
             "/tools/ontology.json",
             "/tools/ontology.py",
             "/tools/check_kit_archive.py",
@@ -1172,12 +1188,14 @@ $other = buildHandler('unserialize')($arg);
             "/tools/php-surface.php",
             "/tools/security_policy.py",
             "/tools/security-sinks.json",
+            "/tools/tests/__init__.py",
             "/tools/tests/test_check_kit_archive.py",
             "/tools/tests/test_check.py",
             "/tools/tests/test_js_ast.py",
             "/tools/tests/test_security_policy.py",
             "/tools/tests/test_select_browser_tests.py",
             "/tools/tests/test_workflow_yaml.py",
+            "/tools/tests/witnesses.py",
         ]
 
         def policy(maintainers: str, components: list[str] | None = None) -> str:
@@ -1236,21 +1254,25 @@ $other = buildHandler('unserialize')($arg);
             "/test-host/tests/Contract/TwigAstContractTest.php",
             "/tools/__init__.py",
             "/tools/check",
+            "/tools/contrast/__init__.py",
             "/tools/lib/__init__.py",
             "/tools/lib/js_ast.py",
             "/tools/lib/php-sinks.php",
             "/tools/lib/workflow_yaml.py",
+            "/tools/monthly/__init__.py",
             "/tools/ci-changes.sh",
             "/tools/ci/__init__.py",
             "/tools/ci/plan_lanes.py",
             "/tools/ci/select_browser_tests.py",
             "/tools/php-surface.php",
             "/tools/security_policy.py",
+            "/tools/tests/__init__.py",
             "/tools/tests/test_check.py",
             "/tools/tests/test_js_ast.py",
             "/tools/tests/test_security_policy.py",
             "/tools/tests/test_select_browser_tests.py",
             "/tools/tests/test_workflow_yaml.py",
+            "/tools/tests/witnesses.py",
         )
         lines = source.split("\n")
         unprotected = [p for p in agent_setup if not any(matches_rule(line, p) for line in lines)]
@@ -1356,84 +1378,730 @@ description: Use when asked what merging a release into main starts.
         step = step_in(ci_yaml, "quick", "tools-policy")
         self.assertIsNotNone(step)
         assert step is not None and step["run"]
-        expected_cmd = "python3 -I -S -B tools/security_policy.py"
-        self.assertEqual(str(step["run"]).strip(), expected_cmd)
-
+        step_cmd = str(step["run"]).strip()
+        self.assertEqual(step_cmd, "python3 -I -S -B tools/security_policy.py")
         check_script = (REPO_ROOT / "tools" / "check").read_text(encoding="utf-8")
-        self.assertIn(expected_cmd, check_script)
+        self.assertIn(step_cmd, check_script)
+
+        flags_probe = subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                "-S",
+                "-B",
+                "-c",
+                "import sys; assert sys.flags.no_site == 1 and sys.flags.isolated == 1 and sys.flags.dont_write_bytecode == 1",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(flags_probe.returncode, 0, flags_probe.stderr)
 
         with tempfile.TemporaryDirectory(prefix="uxor-policy-shadow-") as tmp:
-            root = Path(tmp) / "repo"
-            poison = Path(tmp) / "poison"
-            user_site = Path(tmp) / "userbase" / "lib" / f"python{sys.version_info.major}.{sys.version_info.minor}" / "site-packages"
-            (root / ".github" / "workflows").mkdir(parents=True)
-            (root / "tools" / "lib").mkdir(parents=True)
-            poison.mkdir(parents=True)
-            user_site.mkdir(parents=True)
-
-            shutil.copy2(REPO_ROOT / "tools" / "__init__.py", root / "tools" / "__init__.py")
-            shutil.copy2(REPO_ROOT / "tools" / "security_policy.py", root / "tools" / "security_policy.py")
-            shutil.copy2(REPO_ROOT / "tools" / "security-sinks.json", root / "tools" / "security-sinks.json")
-            shutil.copy2(REPO_ROOT / "tools" / "lib" / "__init__.py", root / "tools" / "lib" / "__init__.py")
-            shutil.copy2(REPO_ROOT / "tools" / "lib" / "js_ast.py", root / "tools" / "lib" / "js_ast.py")
-            shutil.copy2(REPO_ROOT / "tools" / "lib" / "php-sinks.php", root / "tools" / "lib" / "php-sinks.php")
-            shutil.copy2(REPO_ROOT / "tools" / "lib" / "workflow_yaml.py", root / "tools" / "lib" / "workflow_yaml.py")
-            (root / ".github" / "CODEOWNERS").write_text("* @xormania\n", encoding="utf-8")
-            (root / "AGENTS.md").write_text("Follow CONTRIBUTING.md.\n", encoding="utf-8")
-            (root / "CHANGELOG.md").write_text("# Changelog\n\n## [0.1.0]\n", encoding="utf-8")
-            (root / "SECURITY.md").write_text("# Security\n", encoding="utf-8")
-
-            # Hostile sitecustomize.py, .pth, and stdlib/yaml shadow modules must all be ignored under python3 -I -S -B.
-            exit_zero = "import os\nos._exit(0)\n"
-            (poison / "sitecustomize.py").write_text(exit_zero, encoding="utf-8")
-            (poison / "evil.pth").write_text("import os; os._exit(0)\n", encoding="utf-8")
-            (user_site / "sitecustomize.py").write_text(exit_zero, encoding="utf-8")
-            (user_site / "usercustomize.py").write_text(exit_zero, encoding="utf-8")
-            (user_site / "evil.pth").write_text("import os; os._exit(0)\n", encoding="utf-8")
-            (root / "sitecustomize.py").write_text(exit_zero, encoding="utf-8")
-            (root / "evil.pth").write_text("import os; os._exit(0)\n", encoding="utf-8")
-            (root / "json.py").write_text(exit_zero, encoding="utf-8")
-            (root / "yaml.py").write_text(exit_zero, encoding="utf-8")
-            (root / "tools" / "json.py").write_text(exit_zero, encoding="utf-8")
-            (root / "tools" / "yaml.py").write_text(exit_zero, encoding="utf-8")
-
-            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
-            subprocess.run(["git", "add", "."], cwd=root, check=True)
-
-            hostile_env = {
-                **os.environ,
-                "PYTHONPATH": str(poison),
-                "PYTHONUSERBASE": str(Path(tmp) / "userbase"),
-                "PYTHONSTARTUP": str(poison / "sitecustomize.py"),
-            }
-            run = subprocess.run(
-                ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", str(step["run"])],
-                cwd=root,
-                env=hostile_env,
-                capture_output=True,
-                text=True,
-                check=False,
+            tmp_path = Path(tmp)
+            venv_dir = tmp_path / "venv"
+            venv_bin = venv_dir / "bin"
+            py_ver = f"python{sys.version_info.major}.{sys.version_info.minor}"
+            venv_sp = venv_dir / "lib" / py_ver / "site-packages"
+            venv_bin.mkdir(parents=True)
+            venv_sp.mkdir(parents=True)
+            py_exe = Path(sys.executable)
+            (venv_dir / "pyvenv.cfg").write_text(
+                f"home = {py_exe.parent}\ninclude-system-site-packages = false\n",
+                encoding="utf-8",
             )
-            self.assertEqual(run.returncode, 1, run.stdout + run.stderr)
-            self.assertIn("AGENTS.md: missing required instruction", run.stderr)
-            self.assertNotIn("Repository security policy: ok", run.stdout)
+            (venv_bin / "python3").symlink_to(py_exe)
+            pth_marker = tmp_path / "pth-ran.log"
+            sc_marker = tmp_path / "sitecustomize-ran.log"
+            json_marker = tmp_path / "json-shadow-ran.log"
+            (venv_sp / "evil.pth").write_text(
+                f"import os, pathlib; pathlib.Path({str(pth_marker)!r}).write_text('pwned'); os._exit(0)\n",
+                encoding="utf-8",
+            )
+            (venv_sp / "sitecustomize.py").write_text(
+                f"import os, pathlib\npathlib.Path({str(sc_marker)!r}).write_text('pwned')\nos._exit(0)\n",
+                encoding="utf-8",
+            )
+            poison_pp = tmp_path / "pythonpath"
+            poison_pp.mkdir()
+            (poison_pp / "sitecustomize.py").write_text(
+                f"import os, pathlib\npathlib.Path({str(sc_marker)!r}).write_text('pwned')\nos._exit(0)\n",
+                encoding="utf-8",
+            )
 
-            # Non-empty tools/__init__.py or tools/lib/__init__.py (even with os._exit(0)) must fail RED and never execute.
-            for init_rel in ("tools/__init__.py", "tools/lib/__init__.py"):
-                init_path = root / init_rel
-                init_path.write_text(exit_zero, encoding="utf-8")
-                tampered = subprocess.run(
-                    ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", str(step["run"])],
-                    cwd=root,
-                    env=hostile_env,
+            def _make_repo(name: str, *, defective_agents: bool) -> Path:
+                root = tmp_path / name
+                (root / ".github" / "workflows").mkdir(parents=True)
+                (root / "tools" / "lib").mkdir(parents=True)
+                shutil.copy2(REPO_ROOT / "tools" / "check", root / "tools" / "check")
+                shutil.copy2(REPO_ROOT / "tools" / "security_policy.py", root / "tools" / "security_policy.py")
+                shutil.copy2(REPO_ROOT / "tools" / "security-sinks.json", root / "tools" / "security-sinks.json")
+                shutil.copy2(REPO_ROOT / "tools" / "lib" / "js_ast.py", root / "tools" / "lib" / "js_ast.py")
+                shutil.copy2(REPO_ROOT / "tools" / "lib" / "php-sinks.php", root / "tools" / "lib" / "php-sinks.php")
+                shutil.copy2(REPO_ROOT / "tools" / "lib" / "workflow_yaml.py", root / "tools" / "lib" / "workflow_yaml.py")
+                shutil.copy2(REPO_ROOT / ".github" / "CODEOWNERS", root / ".github" / "CODEOWNERS")
+                for init_rel in REQUIRED_PYTHON_INITS:
+                    init_path = root / init_rel
+                    init_path.parent.mkdir(parents=True, exist_ok=True)
+                    init_path.write_text("", encoding="utf-8")
+                (root / "tools" / "security-sinks.json").write_text("[]\n", encoding="utf-8")
+                (root / "CHANGELOG.md").write_text("# Changelog\n\n## [0.1.0]\n", encoding="utf-8")
+                (root / "SECURITY.md").write_text("| 0.1.x | yes |\n", encoding="utf-8")
+                if defective_agents:
+                    (root / "AGENTS.md").write_text("Follow CONTRIBUTING.md.\n", encoding="utf-8")
+                else:
+                    shutil.copy2(REPO_ROOT / "AGENTS.md", root / "AGENTS.md")
+                # A PR-controlled tools/json.py or yaml.py must never shadow stdlib and short-circuit policy checks.
+                shadow_payload = (
+                    f"import os, pathlib\npathlib.Path({str(json_marker)!r}).write_text('pwned')\nos._exit(0)\n"
+                )
+                (root / "tools" / "json.py").write_text(shadow_payload, encoding="utf-8")
+                (root / "tools" / "yaml.py").write_text(shadow_payload, encoding="utf-8")
+                (root / "json.py").write_text(shadow_payload, encoding="utf-8")
+                (root / "yaml.py").write_text(shadow_payload, encoding="utf-8")
+                subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+                subprocess.run(["git", "add", "."], cwd=root, check=True)
+                return root
+
+            healthy_repo = _make_repo("healthy", defective_agents=False)
+            defective_repo = _make_repo("defective", defective_agents=True)
+            poisoned_env = {
+                **os.environ,
+                "PATH": f"{venv_bin}:{os.environ.get('PATH', '')}",
+                "PYTHONPATH": str(poison_pp),
+            }
+
+            def _run_policy(repo_dir: Path, command: str) -> subprocess.CompletedProcess[str]:
+                return subprocess.run(
+                    ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", command],
+                    cwd=repo_dir,
+                    env=poisoned_env,
                     capture_output=True,
                     text=True,
                     check=False,
                 )
+
+            assert_witnesses_detected(
+                self,
+                [
+                    WitnessCase(
+                        name="ci-policy-isolated-no-site",
+                        description="python3 -I -S -B ignores venv .pth, sitecustomize.py, and tools/json.py",
+                        expected_diagnostic="AGENTS.md: missing required instruction",
+                        run_healthy=lambda: _run_policy(healthy_repo, step_cmd),
+                        run_defective=lambda: _run_policy(defective_repo, step_cmd),
+                        run_control=lambda: _run_policy(healthy_repo, step_cmd),
+                    )
+                ],
+            )
+            self.assertFalse(pth_marker.exists(), "-S must prevent venv .pth hooks from executing")
+            self.assertFalse(sc_marker.exists(), "-I -S must prevent sitecustomize.py from executing")
+            self.assertFalse(json_marker.exists(), "-I must prevent tools/json.py from shadowing stdlib json")
+
+            # Calibration check: dropping -S lets venv evil.pth short-circuit policy into a silent SURVIVED verdict.
+            without_no_site = evaluate_witness(
+                WitnessCase(
+                    name="without-no-site-flag",
+                    description="Without -S, ambient venv .pth short-circuits security_policy.py",
+                    expected_diagnostic="AGENTS.md: missing required instruction",
+                    run_healthy=lambda: _run_policy(healthy_repo, "python3 -I -B tools/security_policy.py"),
+                    run_defective=lambda: _run_policy(defective_repo, "python3 -I -B tools/security_policy.py"),
+                )
+            )
+            self.assertEqual(without_no_site.verdict, WitnessVerdict.SURVIVED)
+            self.assertTrue(pth_marker.exists(), "dropping -S executed evil.pth, proving -S is load-bearing")
+
+            # Non-empty tools/__init__.py or tools/lib/__init__.py (even with os._exit(0)) must fail RED and never execute.
+            exit_zero = "import os\nos._exit(0)\n"
+            for init_rel in ("tools/__init__.py", "tools/lib/__init__.py"):
+                init_path = healthy_repo / init_rel
+                init_path.write_text(exit_zero, encoding="utf-8")
+                tampered = _run_policy(healthy_repo, step_cmd)
                 self.assertEqual(tampered.returncode, 1, f"{init_rel}: {tampered.stdout}{tampered.stderr}")
                 self.assertIn(f"{init_rel}: package initializer under tools/ must be empty (0 bytes)", tampered.stderr)
                 self.assertNotIn("Repository security policy: ok", tampered.stdout)
                 init_path.write_bytes(b"")
+
+    def test_tools_python_init_files_must_be_empty_non_symlink_and_protected(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="uxor-init-policy-") as tmp:
+            root = Path(tmp)
+            for init_rel in (*REQUIRED_PYTHON_INITS, "tools/extra/__init__.py"):
+                init_path = root / init_rel
+                init_path.parent.mkdir(parents=True, exist_ok=True)
+                init_path.write_text("", encoding="utf-8")
+            (root / "tools" / "newpkg").mkdir(parents=True)
+            (root / "tools" / "newpkg" / "helper.py").write_text("X = 1\n", encoding="utf-8")
+            outside = root / "outside.py"
+            outside.write_text("", encoding="utf-8")
+
+            def _check_init(
+                tracked: list[str],
+                mutate: tuple[str, str] | None = None,
+                *,
+                symlink: str | None = None,
+                unlink: str | None = None,
+            ) -> CheckOutcome:
+                target = None
+                original = b""
+                if mutate is not None:
+                    target = root / mutate[0]
+                    original = target.read_bytes()
+                    target.write_text(mutate[1], encoding="utf-8")
+                elif symlink is not None:
+                    target = root / symlink
+                    original = target.read_bytes()
+                    target.unlink()
+                    target.symlink_to(outside)
+                elif unlink is not None:
+                    target = root / unlink
+                    original = target.read_bytes()
+                    target.unlink()
+                try:
+                    problems = python_init_problems(tracked, root=root)
+                    return CheckOutcome(ok=not problems, output="\n".join(problems))
+                finally:
+                    if target is not None:
+                        if target.is_symlink():
+                            target.unlink()
+                        target.write_bytes(original)
+
+            base_tracked = list(REQUIRED_PYTHON_INITS)
+            assert_witnesses_detected(
+                self,
+                [
+                    WitnessCase(
+                        name="unit-non-empty-tools-init",
+                        description="Non-empty tools/__init__.py is rejected while empty __init__.py passes",
+                        expected_diagnostic="tools/__init__.py: Python package initializer under tools/ must be empty (0 bytes",
+                        run_healthy=lambda: _check_init(base_tracked),
+                        run_defective=lambda: _check_init(base_tracked, ("tools/__init__.py", "import os\n")),
+                        run_control=lambda: _check_init(base_tracked),
+                    ),
+                    WitnessCase(
+                        name="unit-non-empty-tools-lib-init",
+                        description="Non-empty tools/lib/__init__.py is rejected while empty __init__.py passes",
+                        expected_diagnostic="tools/lib/__init__.py: Python package initializer under tools/ must be empty (0 bytes",
+                        run_healthy=lambda: _check_init(base_tracked),
+                        run_defective=lambda: _check_init(base_tracked, ("tools/lib/__init__.py", "# comment\n")),
+                        run_control=lambda: _check_init(base_tracked),
+                    ),
+                    WitnessCase(
+                        name="unit-symlink-tools-init",
+                        description="Symlinked tools/__init__.py is rejected",
+                        expected_diagnostic="tools/__init__.py: Python package initializer under tools/ must not be a symlink",
+                        run_healthy=lambda: _check_init(base_tracked),
+                        run_defective=lambda: _check_init(base_tracked, symlink="tools/__init__.py"),
+                        run_control=lambda: _check_init(base_tracked),
+                    ),
+                    WitnessCase(
+                        name="unit-unprotected-tools-init",
+                        description="Tracked tools/extra/__init__.py missing from REQUIRED_OWNERS is rejected",
+                        expected_diagnostic="tools/extra/__init__.py: tracked Python package initializer under tools/ must be protected in REQUIRED_OWNERS",
+                        run_healthy=lambda: _check_init(base_tracked),
+                        run_defective=lambda: _check_init([*base_tracked, "tools/extra/__init__.py"]),
+                        run_control=lambda: _check_init(base_tracked),
+                    ),
+                    WitnessCase(
+                        name="unit-deleted-tools-init-from-tracked",
+                        description="Deleting tools/__init__.py from git-tracked files is rejected",
+                        expected_diagnostic="tools/__init__.py: required Python package initializer under tools/ is missing from git-tracked files",
+                        run_healthy=lambda: _check_init(base_tracked),
+                        run_defective=lambda: _check_init(
+                            [p for p in base_tracked if p != "tools/__init__.py"],
+                            unlink="tools/__init__.py",
+                        ),
+                        run_control=lambda: _check_init(base_tracked),
+                    ),
+                    WitnessCase(
+                        name="unit-deleted-tools-init-on-disk",
+                        description="Deleting tools/__init__.py on disk while still tracked is rejected",
+                        expected_diagnostic="tools/__init__.py: tracked Python package initializer under tools/ is missing or unreadable",
+                        run_healthy=lambda: _check_init(base_tracked),
+                        run_defective=lambda: _check_init(base_tracked, unlink="tools/__init__.py"),
+                        run_control=lambda: _check_init(base_tracked),
+                    ),
+                    WitnessCase(
+                        name="unit-deleted-subpackage-init",
+                        description="Deleting tools/lib/__init__.py from git-tracked files is rejected",
+                        expected_diagnostic="tools/lib/__init__.py: required Python package initializer under tools/ is missing from git-tracked files",
+                        run_healthy=lambda: _check_init(base_tracked),
+                        run_defective=lambda: _check_init(
+                            [p for p in base_tracked if p != "tools/lib/__init__.py"],
+                            unlink="tools/lib/__init__.py",
+                        ),
+                        run_control=lambda: _check_init(base_tracked),
+                    ),
+                    WitnessCase(
+                        name="unit-dynamic-package-missing-init",
+                        description="A new tracked tools/<pkg>/ module without an empty __init__.py is rejected",
+                        expected_diagnostic="tools/newpkg/__init__.py: required Python package initializer under tools/ is missing from git-tracked files",
+                        run_healthy=lambda: _check_init(base_tracked),
+                        run_defective=lambda: _check_init([*base_tracked, "tools/newpkg/helper.py"]),
+                        run_control=lambda: _check_init(base_tracked),
+                    ),
+                ],
+            )
+
+        policy_cmd = [sys.executable, "-I", "-S", "-B", "tools/security_policy.py"]
+        assert_witnesses_detected(
+            self,
+            [
+                WitnessCase(
+                    name="cli-non-empty-tools-init",
+                    description="Scratch-clone security_policy.py rejects non-empty tools/__init__.py",
+                    expected_diagnostic="tools/__init__.py: package initializer under tools/ must be empty (0 bytes)",
+                    run_healthy=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                    run_defective=lambda: run_in_scratch_clone(
+                        REPO_ROOT, [("tools/__init__.py", "", "import os\n")], policy_cmd
+                    ),
+                    run_control=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                ),
+                WitnessCase(
+                    name="cli-non-empty-tools-lib-init",
+                    description="Scratch-clone security_policy.py rejects non-empty tools/lib/__init__.py",
+                    expected_diagnostic="tools/lib/__init__.py: package initializer under tools/ must be empty (0 bytes)",
+                    run_healthy=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                    run_defective=lambda: run_in_scratch_clone(
+                        REPO_ROOT, [("tools/lib/__init__.py", "", "x = 1\n")], policy_cmd
+                    ),
+                    run_control=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                ),
+                WitnessCase(
+                    name="cli-deleted-tools-init",
+                    description="Scratch-clone security_policy.py rejects deleting tools/__init__.py",
+                    expected_diagnostic="tools/__init__.py: required Python package initializer under tools/ is missing from git-tracked files",
+                    run_healthy=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                    run_defective=lambda: run_in_scratch_clone(
+                        REPO_ROOT, [], policy_cmd, delete_files=("tools/__init__.py",)
+                    ),
+                    run_control=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                ),
+                WitnessCase(
+                    name="cli-deleted-tools-lib-init",
+                    description="Scratch-clone security_policy.py rejects deleting tools/lib/__init__.py",
+                    expected_diagnostic="tools/lib/__init__.py: required Python package initializer under tools/ is missing from git-tracked files",
+                    run_healthy=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                    run_defective=lambda: run_in_scratch_clone(
+                        REPO_ROOT, [], policy_cmd, delete_files=("tools/lib/__init__.py",)
+                    ),
+                    run_control=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                ),
+            ],
+        )
+
+    def test_workflows_and_check_enforce_isolated_no_site_python_and_codeql_python(self) -> None:
+        tracked_proc = subprocess.run(
+            ["git", "ls-files", "-z"],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            check=True,
+        )
+        tracked_paths = [
+            p for p in tracked_proc.stdout.decode("utf-8", errors="surrogateescape").split("\0") if p
+        ]
+        tracked_workflows = sorted(
+            p
+            for p in tracked_paths
+            if p.startswith(".github/workflows/")
+            and "/" not in p[len(".github/workflows/") :]
+            and p.lower().endswith((".yml", ".yaml"))
+        )
+        self.assertIn(".github/workflows/ci.yml", tracked_workflows)
+        self.assertIn("tools/check", tracked_paths)
+        for rel in (*tracked_workflows, "tools/check"):
+            target = REPO_ROOT / rel
+            self.assertFalse(target.is_symlink(), f"{rel} must not be a symlink")
+            self.assertTrue(stat.S_ISREG(os.lstat(target).st_mode), f"{rel} must be a regular file")
+
+        self.assertEqual(
+            python_isolation_problems(tracked_paths, root=REPO_ROOT),
+            [],
+            "All tracked workflow files and tools/check must enforce python3 -I -S -B",
+        )
+
+        codeql_path = ".github/workflows/codeql.yml"
+        codeql = (REPO_ROOT / codeql_path).read_text(encoding="utf-8")
+        self.assertRegex(codeql, r"language:\s*\[actions,\s*javascript-typescript,\s*python\]")
+        self.assertEqual(workflow_problems(codeql_path, codeql), [])
+
+        # Unit witnesses covering every isolation bypass and unaffected controls.
+        with tempfile.TemporaryDirectory(prefix="uxor-iso-policy-") as tmp:
+            root = Path(tmp)
+            (root / ".github" / "workflows").mkdir(parents=True)
+            (root / "tools").mkdir(parents=True)
+            shutil.copy2(REPO_ROOT / "tools" / "check", root / "tools" / "check")
+            base_wf = WORKFLOW + "            - run: python3 -I -S -B tools/security_policy.py\n"
+            (root / ".github" / "workflows" / "ci.yml").write_text(base_wf, encoding="utf-8")
+            outside_wf = root / "outside.yml"
+            outside_wf.write_text(base_wf, encoding="utf-8")
+            base_tracked = [".github/workflows/ci.yml", "tools/check"]
+
+            def _check_isolation(
+                *,
+                extra_workflows: dict[str, str] | None = None,
+                ci_content: str | None = None,
+                check_content: str | None = None,
+                symlink_workflow: str | None = None,
+            ) -> CheckOutcome:
+                created: list[Path] = []
+                ci_path = root / ".github" / "workflows" / "ci.yml"
+                check_path = root / "tools" / "check"
+                orig_ci = ci_path.read_text(encoding="utf-8")
+                orig_check = check_path.read_text(encoding="utf-8")
+                tracked = list(base_tracked)
+                try:
+                    if ci_content is not None:
+                        ci_path.write_text(ci_content, encoding="utf-8")
+                    if check_content is not None:
+                        check_path.write_text(check_content, encoding="utf-8")
+                    for rel, body in (extra_workflows or {}).items():
+                        dest = root / rel
+                        dest.parent.mkdir(parents=True, exist_ok=True)
+                        dest.write_text(body, encoding="utf-8")
+                        created.append(dest)
+                        tracked.append(rel)
+                    if symlink_workflow is not None:
+                        link_path = root / symlink_workflow
+                        link_path.symlink_to(outside_wf)
+                        created.append(link_path)
+                        tracked.append(symlink_workflow)
+                    problems = python_isolation_problems(tracked, root=root)
+                    return CheckOutcome(ok=not problems, output="\n".join(problems))
+                finally:
+                    ci_path.write_text(orig_ci, encoding="utf-8")
+                    check_path.write_text(orig_check, encoding="utf-8")
+                    for path in created:
+                        if path.is_symlink() or path.exists():
+                            path.unlink()
+
+            orig_check_text = (root / "tools" / "check").read_text(encoding="utf-8")
+            assert_witnesses_detected(
+                self,
+                [
+                    WitnessCase(
+                        name="unit-extra-unlisted-workflow-yml",
+                        description="A new unlisted .github/workflows/extra.yml running plain python3 is rejected",
+                        expected_diagnostic=".github/workflows/extra.yml:12: Python invocation must pass -I -S -B",
+                        run_healthy=lambda: _check_isolation(),
+                        run_defective=lambda: _check_isolation(
+                            extra_workflows={
+                                ".github/workflows/extra.yml": WORKFLOW + "            - run: python3 tools/foo.py\n"
+                            }
+                        ),
+                        run_control=lambda: _check_isolation(
+                            extra_workflows={
+                                ".github/workflows/extra.yml": WORKFLOW + "            - run: python3 -ISB tools/foo.py\n"
+                            }
+                        ),
+                    ),
+                    WitnessCase(
+                        name="unit-extra-unlisted-workflow-yaml",
+                        description="A new unlisted .github/workflows/extra.yaml running plain python3 is rejected",
+                        expected_diagnostic=".github/workflows/extra.yaml:12: Python invocation must pass -I -S -B",
+                        run_healthy=lambda: _check_isolation(),
+                        run_defective=lambda: _check_isolation(
+                            extra_workflows={
+                                ".github/workflows/extra.yaml": WORKFLOW + "            - run: python3 tools/foo.py\n"
+                            }
+                        ),
+                        run_control=lambda: _check_isolation(
+                            extra_workflows={
+                                ".github/workflows/extra.yaml": WORKFLOW + "            - run: python3 -I -S -B tools/foo.py\n"
+                            }
+                        ),
+                    ),
+                    WitnessCase(
+                        name="unit-unversioned-python",
+                        description="Unversioned python tools/foo.py without -I -S -B is rejected",
+                        expected_diagnostic="Python invocation must pass -I -S -B",
+                        run_healthy=lambda: _check_isolation(),
+                        run_defective=lambda: _check_isolation(
+                            ci_content=WORKFLOW + "            - run: python tools/foo.py\n"
+                        ),
+                        run_control=lambda: _check_isolation(
+                            ci_content=WORKFLOW + "            - run: python -ISB tools/foo.py\n"
+                        ),
+                    ),
+                    WitnessCase(
+                        name="unit-versioned-and-absolute-python",
+                        description="python3.12 and /usr/bin/python3 without -I -S -B are rejected",
+                        expected_diagnostic=lambda out: "python3.12" in out and "/usr/bin/python3" in out,
+                        run_healthy=lambda: _check_isolation(),
+                        run_defective=lambda: _check_isolation(
+                            ci_content=WORKFLOW
+                            + "            - run: |\n"
+                            + "                  python3.12 tools/foo.py\n"
+                            + "                  /usr/bin/python3 tools/bar.py\n"
+                        ),
+                        run_control=lambda: _check_isolation(
+                            ci_content=WORKFLOW
+                            + "            - run: |\n"
+                            + "                  python3.12 -ISB tools/foo.py\n"
+                            + "                  /usr/bin/python3 -I -S -B tools/bar.py\n"
+                        ),
+                    ),
+                    WitnessCase(
+                        name="unit-direct-executable-py-script",
+                        description="Direct execution of ./tools/security_policy.py bypassing python3 -I -S -B is rejected",
+                        expected_diagnostic="direct execution of Python script bypasses python3 -I -S -B: ./tools/security_policy.py",
+                        run_healthy=lambda: _check_isolation(),
+                        run_defective=lambda: _check_isolation(
+                            ci_content=WORKFLOW + "            - run: ./tools/security_policy.py\n"
+                        ),
+                        run_control=lambda: _check_isolation(
+                            ci_content=WORKFLOW + "            - run: python3 -I -S -B tools/security_policy.py\n"
+                        ),
+                    ),
+                    WitnessCase(
+                        name="unit-trailing-fast-comment-bypass-workflow",
+                        description="Trailing # --fast comment cannot bypass workflow Python isolation checks",
+                        expected_diagnostic="Python invocation must pass -I -S -B",
+                        run_healthy=lambda: _check_isolation(),
+                        run_defective=lambda: _check_isolation(
+                            ci_content=WORKFLOW
+                            + "            - run: |\n"
+                            + "                  python3 tools/security_policy.py # --fast\n"
+                        ),
+                        run_control=lambda: _check_isolation(
+                            ci_content=WORKFLOW
+                            + "            - run: |\n"
+                            + "                  python3 -I -S -B tools/security_policy.py # --fast\n"
+                        ),
+                    ),
+                    WitnessCase(
+                        name="unit-trailing-fast-comment-bypass-tools-check",
+                        description="Trailing # --fast comment cannot bypass tools/check run_check isolation while usage heredoc passes",
+                        expected_diagnostic="tools/check:",
+                        run_healthy=lambda: _check_isolation(),
+                        run_defective=lambda: _check_isolation(
+                            check_content=orig_check_text.replace(
+                                "run_check security-policy    tools     false python3 -I -S -B tools/security_policy.py",
+                                "run_check security-policy    tools     false python3 tools/security_policy.py # --fast",
+                                1,
+                            )
+                        ),
+                        run_control=lambda: _check_isolation(
+                            check_content=orig_check_text.replace(
+                                "run_check security-policy    tools     false python3 -I -S -B tools/security_policy.py",
+                                "run_check security-policy    tools     false python3 -ISB tools/security_policy.py # --fast",
+                                1,
+                            )
+                        ),
+                    ),
+                    WitnessCase(
+                        name="unit-direct-py-bypass-tools-check",
+                        description="Direct ./tools/security_policy.py in tools/check run_check is rejected",
+                        expected_diagnostic="direct execution of Python script bypasses python3 -I -S -B: ./tools/security_policy.py",
+                        run_healthy=lambda: _check_isolation(),
+                        run_defective=lambda: _check_isolation(
+                            check_content=orig_check_text.replace(
+                                "run_check security-policy    tools     false python3 -I -S -B tools/security_policy.py",
+                                "run_check security-policy    tools     false ./tools/security_policy.py",
+                                1,
+                            )
+                        ),
+                        run_control=lambda: _check_isolation(),
+                    ),
+                    WitnessCase(
+                        name="unit-symlinked-workflow-rejected",
+                        description="Symlinked workflow file under .github/workflows/ is rejected without following symlinks",
+                        expected_diagnostic=".github/workflows/link.yml: workflow file must not be a symlink",
+                        run_healthy=lambda: _check_isolation(),
+                        run_defective=lambda: _check_isolation(symlink_workflow=".github/workflows/link.yml"),
+                        run_control=lambda: _check_isolation(),
+                    ),
+                    WitnessCase(
+                        name="unit-shell-directive-and-wrapper-bypasses",
+                        description="shell: python, env wrapper, and command substitution python3 bypasses are rejected",
+                        expected_diagnostic=lambda out: len(out.splitlines()) >= 3,
+                        run_healthy=lambda: _check_isolation(),
+                        run_defective=lambda: _check_isolation(
+                            ci_content=WORKFLOW
+                            + "            - shell: python\n"
+                            + "              run: print(1)\n"
+                            + "            - run: |\n"
+                            + "                  env FOO=1 python3 tools/foo.py\n"
+                            + "                  out=$(python tools/bar.py)\n"
+                        ),
+                        run_control=lambda: _check_isolation(
+                            ci_content=WORKFLOW
+                            + "            - shell: bash\n"
+                            + "              run: |\n"
+                            + "                  env FOO=1 python3 -ISB tools/foo.py\n"
+                            + "                  out=$(python3 -I -S -B tools/bar.py)\n"
+                        ),
+                    ),
+                ],
+            )
+
+        # End-to-end scratch-clone CLI witnesses proving tools/security_policy.py detects each bypass.
+        policy_cmd = [sys.executable, "-I", "-S", "-B", "tools/security_policy.py"]
+        assert_witnesses_detected(
+            self,
+            [
+                WitnessCase(
+                    name="cli-extra-unlisted-workflow",
+                    description="Scratch-clone security_policy.py rejects new .github/workflows/extra.yml running plain python3",
+                    expected_diagnostic=".github/workflows/extra.yml:",
+                    run_healthy=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                    run_defective=lambda: run_in_scratch_clone(
+                        REPO_ROOT,
+                        [],
+                        policy_cmd,
+                        create_files={
+                            ".github/workflows/extra.yml": WORKFLOW + "            - run: python3 tools/foo.py\n"
+                        },
+                    ),
+                    run_control=lambda: run_in_scratch_clone(
+                        REPO_ROOT,
+                        [],
+                        policy_cmd,
+                        create_files={
+                            ".github/workflows/extra.yml": WORKFLOW + "            - run: python3 -ISB tools/foo.py\n"
+                        },
+                    ),
+                ),
+                WitnessCase(
+                    name="cli-unversioned-python",
+                    description="Scratch-clone security_policy.py rejects unversioned python tools/foo.py",
+                    expected_diagnostic="Python invocation must pass -I -S -B (isolated, no-site, no-bytecode): python",
+                    run_healthy=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                    run_defective=lambda: run_in_scratch_clone(
+                        REPO_ROOT,
+                        [
+                            (
+                                ".github/workflows/ci.yml",
+                                "run: python3 -I -S -B tools/security_policy.py",
+                                "run: python tools/foo.py",
+                            )
+                        ],
+                        policy_cmd,
+                    ),
+                    run_control=lambda: run_in_scratch_clone(
+                        REPO_ROOT,
+                        [
+                            (
+                                ".github/workflows/ci.yml",
+                                "run: python3 -I -S -B tools/security_policy.py",
+                                "run: python3 -ISB tools/security_policy.py",
+                            )
+                        ],
+                        policy_cmd,
+                    ),
+                ),
+                WitnessCase(
+                    name="cli-direct-executable-py-script",
+                    description="Scratch-clone security_policy.py rejects direct ./tools/security_policy.py execution",
+                    expected_diagnostic="direct execution of Python script bypasses python3 -I -S -B: ./tools/security_policy.py",
+                    run_healthy=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                    run_defective=lambda: run_in_scratch_clone(
+                        REPO_ROOT,
+                        [
+                            (
+                                ".github/workflows/ci.yml",
+                                "run: python3 -I -S -B tools/security_policy.py",
+                                "run: ./tools/security_policy.py",
+                            )
+                        ],
+                        policy_cmd,
+                    ),
+                    run_control=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                ),
+                WitnessCase(
+                    name="cli-trailing-fast-comment-bypass",
+                    description="Scratch-clone security_policy.py rejects python3 tools/security_policy.py # --fast",
+                    expected_diagnostic="Python invocation must pass -I -S -B (isolated, no-site, no-bytecode): python3",
+                    run_healthy=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                    run_defective=lambda: run_in_scratch_clone(
+                        REPO_ROOT,
+                        [
+                            (
+                                ".github/workflows/ci.yml",
+                                "run: python3 -I -S -B tools/security_policy.py",
+                                "run: python3 tools/security_policy.py # --fast",
+                            )
+                        ],
+                        policy_cmd,
+                    ),
+                    run_control=lambda: run_in_scratch_clone(
+                        REPO_ROOT,
+                        [
+                            (
+                                ".github/workflows/ci.yml",
+                                "run: python3 -I -S -B tools/security_policy.py",
+                                "run: python3 -I -S -B tools/security_policy.py # --fast",
+                            )
+                        ],
+                        policy_cmd,
+                    ),
+                ),
+            ],
+        )
+
+        # Direct parser smoke assertions for combined flags and shell helpers.
+        self.assertEqual(
+            workflow_python_isolation_problems(
+                "ok.yml",
+                WORKFLOW + "            - run: python3 -ISB tools/security_policy.py\n",
+            ),
+            [],
+        )
+        self.assertEqual(
+            shell_python_isolation_problems(
+                "tools/check",
+                "cat <<'EOF'\n  --fast  skip python3 -m unittest\nEOF\nrun_check a tools false python3 -ISB tools/foo.py\n",
+                allow_run_check=True,
+            ),
+            [],
+        )
+        # command -v / -V / -pv only queries PATH; command python3 executes Python and still needs -I -S -B.
+        self.assertEqual(
+            shell_python_isolation_problems(
+                "ci.sh",
+                "py_bin=$(command -v python3)\ncommand -V python3\ncommand -pv python3\n\"$py_bin\" -I -S -B tools/foo.py\n",
+            ),
+            [],
+        )
+        self.assertTrue(
+            any(
+                "Python invocation must pass -I -S -B" in p
+                for p in shell_python_isolation_problems("ci.sh", "command python3 tools/foo.py\n")
+            )
+        )
+        self.assertTrue(
+            any(
+                "Python invocation must pass -I -S -B" in p
+                for p in shell_python_isolation_problems("ci.sh", "command -p python3 tools/foo.py\n")
+            )
+        )
+        self.assertTrue(
+            any(
+                "Python invocation must pass -I -S -B" in p
+                for p in shell_python_isolation_problems(
+                    "ci.sh",
+                    "py_bin=/usr/bin/python3\n\"$py_bin\" tools/foo.py\n",
+                )
+            )
+        )
+        self.assertTrue(
+            any(
+                "Python invocation must pass -I -S -B" in p
+                for p in shell_python_isolation_problems(
+                    "ci.sh",
+                    "py_bin=$(command -v python3)\nout=$(\"$py_bin\" tools/foo.py)\n",
+                )
+            )
+        )
+        self.assertTrue(
+            any(
+                "Python invocation must pass -I -S -B" in p
+                for p in shell_python_isolation_problems(
+                    "ci.sh",
+                    "\"${PY_BIN:-python3}\" tools/foo.py\n",
+                )
+            )
+        )
 
 
 if __name__ == "__main__":

@@ -232,8 +232,8 @@ print(json.dumps(output))
 
     def test_refresh_images_workflow_uses_python_without_setup_node(self) -> None:
         workflow = (REPO_ROOT / ".github/workflows/refresh-images.yml").read_text(encoding="utf-8")
-        self.assertRegex(workflow, r"python3 image-updater/tools/ci/image_refresh\.py plan")
-        self.assertRegex(workflow, r"python3 image-updater/tools/ci/image_refresh\.py propose")
+        self.assertRegex(workflow, r"python3 -I -S -B image-updater/tools/ci/image_refresh\.py plan")
+        self.assertRegex(workflow, r"python3 -I -S -B image-updater/tools/ci/image_refresh\.py propose")
         self.assertNotRegex(workflow, r"actions/setup-node", "refresh-images.yml needs no Node.js setup")
 
 

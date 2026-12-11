@@ -605,7 +605,7 @@ if suite.countTestCases() == 0:
 result = unittest.TextTestRunner(verbosity=2).run(suite)
 if result.testsRun == 0 or not result.wasSuccessful():
     raise SystemExit(1)'
-    run_check python-tool-tests tools false python3 -I -B -c "$py_runner" "${tracked[@]}"
+    run_check python-tool-tests tools false python3 -I -S -B -c "$py_runner" "${tracked[@]}"
 }
 
 run_selected_checks() {
@@ -616,25 +616,25 @@ run_selected_checks() {
     total_start_ms=$(now_ms)
 
     run_check security-policy    tools     false python3 -I -S -B tools/security_policy.py
-    run_check ontology           tools     false python3 -I -B tools/ontology.py --check
-    run_check llms-txt           contrast  false python3 -I -B tools/llms_txt.py --check
-    run_check test-inventory     tools     false python3 -I -B tools/test_inventory.py
-    run_check name-check         tools     false python3 -I -B tools/name_check.py
-    run_check recipe-contracts   tools     false python3 -I -B tools/recipe_contracts.py
-    run_check check-kit-archive  tools     false python3 -I -B tools/check_kit_archive.py
-    run_check check-companions   tools     false python3 -I -B tools/check_companions.py
-    run_check icon-lint          contrast  false python3 -I -B tools/icon_lint.py
-    run_check fence-coverage     contrast  false python3 -I -B tools/fence_coverage.py
-    run_check readme-versions    contrast  false python3 -I -B tools/readme_versions.py
+    run_check ontology           tools     false python3 -I -S -B tools/ontology.py --check
+    run_check llms-txt           contrast  false python3 -I -S -B tools/llms_txt.py --check
+    run_check test-inventory     tools     false python3 -I -S -B tools/test_inventory.py
+    run_check name-check         tools     false python3 -I -S -B tools/name_check.py
+    run_check recipe-contracts   tools     false python3 -I -S -B tools/recipe_contracts.py
+    run_check check-kit-archive  tools     false python3 -I -S -B tools/check_kit_archive.py
+    run_check check-companions   tools     false python3 -I -S -B tools/check_companions.py
+    run_check icon-lint          contrast  false python3 -I -S -B tools/icon_lint.py
+    run_check fence-coverage     contrast  false python3 -I -S -B tools/fence_coverage.py
+    run_check readme-versions    contrast  false python3 -I -S -B tools/readme_versions.py
     if [ "$base_set" = true ]; then
-        run_check readme-pairing contrast  false python3 -I -B tools/readme_pairing.py --base "$base"
+        run_check readme-pairing contrast  false python3 -I -S -B tools/readme_pairing.py --base "$base"
     else
-        run_check readme-pairing contrast  false python3 -I -B tools/readme_pairing.py
+        run_check readme-pairing contrast  false python3 -I -S -B tools/readme_pairing.py
     fi
-    run_check contrast           contrast  true  python3 -I -B tools/contrast/check.py
-    run_check recipe-imports     tools     false python3 -I -B tools/recipe_imports.py
-    run_check js-duplication     tools     false python3 -I -B tools/js_duplication.py
-    run_check docs-lint          contrast  true  python3 -I -B tools/docs_lint.py
+    run_check contrast           contrast  true  python3 -I -S -B tools/contrast/check.py
+    run_check recipe-imports     tools     false python3 -I -S -B tools/recipe_imports.py
+    run_check js-duplication     tools     false python3 -I -S -B tools/js_duplication.py
+    run_check docs-lint          contrast  true  python3 -I -S -B tools/docs_lint.py
     run_check release-plan-tests workflows false bash tools/tests/release-plan.sh
     run_check ci-changes-tests   tools     false bash tools/tests/ci-changes.sh
 

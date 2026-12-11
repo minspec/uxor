@@ -49,7 +49,7 @@ def _run_py(script: str, args: list[str], *, env_extra: dict[str, str] | None = 
     if env_extra:
         env.update(env_extra)
     return subprocess.run(
-        [sys.executable, str(HERE / script), *args],
+        [sys.executable, "-I", "-S", "-B", str(HERE / script), *args],
         capture_output=True,
         text=True,
         env=env,

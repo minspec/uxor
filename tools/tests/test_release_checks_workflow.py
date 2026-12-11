@@ -260,7 +260,7 @@ class ReleaseChecksWorkflowTest(unittest.TestCase):
         report = fx["dir"] / "playwright-results/results.json"
         output = fx["temp"] / "summary-output"
         summary = subprocess.run(
-            [sys.executable, str(REPO_ROOT / "tools/ci/playwright_summary.py"), str(report)],
+            [sys.executable, "-I", "-S", "-B", str(REPO_ROOT / "tools/ci/playwright_summary.py"), str(report)],
             cwd=fx["dir"],
             capture_output=True,
             text=True,
@@ -281,7 +281,7 @@ class ReleaseChecksWorkflowTest(unittest.TestCase):
             step = next((s for s in check if s.get("id") == step_id), {})
             self.assertNotEqual(step.get("continue-on-error"), "true", f"{step_id} must remain fatal")
         ev = subprocess.run(
-            [sys.executable, str(REPO_ROOT / "tools/ci/release_evidence.py"), "--project", "release", str(fx["dir"] / "missing.json")],
+            [sys.executable, "-I", "-S", "-B", str(REPO_ROOT / "tools/ci/release_evidence.py"), "--project", "release", str(fx["dir"] / "missing.json")],
             capture_output=True,
             text=True,
             check=False,
@@ -666,7 +666,7 @@ class ReleaseChecksWorkflowTest(unittest.TestCase):
         fx = self.scratch()
         output = fx["temp"] / "classification-output"
         run = subprocess.run(
-            [sys.executable, str(REPO_ROOT / "tools/ci/release_failure.py")],
+            [sys.executable, "-I", "-S", "-B", str(REPO_ROOT / "tools/ci/release_failure.py")],
             cwd=fx["dir"],
             capture_output=True,
             text=True,
@@ -707,7 +707,7 @@ class ReleaseChecksWorkflowTest(unittest.TestCase):
         )
         summary_output = fx["temp"] / "summary-output"
         summary = subprocess.run(
-            [sys.executable, str(REPO_ROOT / "tools/ci/playwright_summary.py"), "playwright-results/results.json"],
+            [sys.executable, "-I", "-S", "-B", str(REPO_ROOT / "tools/ci/playwright_summary.py"), "playwright-results/results.json"],
             cwd=fx["dir"],
             capture_output=True,
             text=True,
@@ -724,7 +724,7 @@ class ReleaseChecksWorkflowTest(unittest.TestCase):
         self.assertEqual(attempts["counts"], {"passed": 0, "failed": 0, "flaky": 0, "skipped": 0})
 
         classified = subprocess.run(
-            [sys.executable, str(REPO_ROOT / "tools/ci/release_failure.py")],
+            [sys.executable, "-I", "-S", "-B", str(REPO_ROOT / "tools/ci/release_failure.py")],
             cwd=fx["dir"],
             capture_output=True,
             text=True,
