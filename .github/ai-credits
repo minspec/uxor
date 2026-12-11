@@ -1,4 +1,4 @@
-# The AI assistants and tools that a credit line must not name, read by tools/check-github-mentions.mjs.
+# The AI assistants and tools that a credit line must not name, read by tools/check_github_mentions.py.
 # AGENTS.md (*UXor publication*) is the rule; this check is a net for the credit forms the listed clients write,
 # not a complete detector. A `<Word>-by:` trailer, or a "Generated with" footer (read
 # on the first line holding letters of the last paragraph, or of the one before it when the last is all trailers),

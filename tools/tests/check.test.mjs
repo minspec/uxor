@@ -57,14 +57,22 @@ function createStubRepo(overrides = {}) {
         '',
     ].join('\n');
 
+    const logStubPy = (name) => [
+        'import sys',
+        `with open('invocations.log', 'a', encoding='utf-8') as fh:`,
+        `    fh.write(${JSON.stringify(name)} + ' ' + ' '.join(sys.argv[1:]) + '\\n')`,
+        '',
+    ].join('\n');
+
     const logStubSh = (name) => [
         '#!/usr/bin/env bash',
         `printf '%s %s\\n' ${JSON.stringify(name)} "$*" >> invocations.log`,
         '',
     ].join('\n');
 
+    write('tools/security_policy.py', overrides['security-policy'] ?? logStubPy('security-policy'));
+
     const jsStubs = [
-        ['security-policy', 'tools/security-policy.mjs'],
         ['ontology', 'tools/ontology.mjs'],
         ['llms-txt', 'tools/llms-txt.mjs'],
         ['test-inventory', 'tools/test-inventory.mjs'],

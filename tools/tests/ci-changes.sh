@@ -243,7 +243,7 @@ check ''                          tools/tests/test_playwright_summary.py tools/t
 check 'php runtime-export test-host prod-image' tools/sync-test-host
 # tools Tool tests runs against the real kit or its own config, on every run
 check ''                          tools/check tools/tests/check.test.mjs
-check ''                          tools/security-policy.mjs tools/security-sinks.json tools/check-github-mentions.mjs tools/check-companions.mjs
+check ''                          tools/security_policy.py tools/security-sinks.json tools/check_github_mentions.py tools/check-companions.mjs
 check ''                          tools/js-duplication.mjs tools/recipe-contracts.mjs tools/recipe-imports.mjs
 check ''                          tools/plant-fault.py tools/test-host-router.php tools/planted-faults.json
 check 'lint-kit'                  tools/check-kit-archive.mjs

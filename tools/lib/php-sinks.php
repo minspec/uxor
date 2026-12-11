@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * PHP 8.4 token-based security sink scanner for tools/security-policy.mjs.
+ * PHP 8.4 token-based security sink scanner for tools/security_policy.py.
  *
  * Reads a JSON array of `[{"path": "...", "source": "..."}]` on STDIN and writes a JSON array
  * of `[{"path": "...", "rule": "...", "line": 1, "text": "..."}]` findings to STDOUT.
