@@ -47,7 +47,6 @@ ALLOWED_TEST_HOST_NON_RECIPE_PATHS: frozenset[str] = frozenset(
         "tools/test-host-php",
         "tools/playwright-image.json",
         "tools/sync-test-host",
-        "tools/tests/ci-changes.sh",
     }
 )
 

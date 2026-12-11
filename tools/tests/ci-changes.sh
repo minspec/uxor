@@ -210,6 +210,7 @@ check 'contrast'                  tools/kit_identity.py
 check ''                          tools/name_check.py tools/tests/test_name_check.py
 
 check "$all"                      tools/ci-changes.sh
+check ''                          tools/tests/ci-changes.sh
 check 'workflows'                 tools/release-plan.sh
 check 'workflows'                 tools/tests/release-plan.sh
 # tools/test_inventory.py runs unconditionally in Tool tests (Quick checks), so spec paths do not need Contrast.

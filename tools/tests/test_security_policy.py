@@ -1525,6 +1525,7 @@ description: Use when asked what merging a release into main starts.
                 shutil.copy2(REPO_ROOT / "tools" / "lib" / "php-sinks.php", root / "tools" / "lib" / "php-sinks.php")
                 shutil.copy2(REPO_ROOT / "tools" / "lib" / "workflow_yaml.py", root / "tools" / "lib" / "workflow_yaml.py")
                 shutil.copy2(REPO_ROOT / ".github" / "CODEOWNERS", root / ".github" / "CODEOWNERS")
+                shutil.copy2(REPO_ROOT / "CLAUDE.md", root / "CLAUDE.md")
                 for init_rel in REQUIRED_PYTHON_INITS:
                     init_path = root / init_rel
                     init_path.parent.mkdir(parents=True, exist_ok=True)
