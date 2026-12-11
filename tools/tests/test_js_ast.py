@@ -188,6 +188,8 @@ class JsAstSinkScannerTest(unittest.TestCase):
                 "window['setInterval'](`tick(${n})`, 100);",  # line 25
                 "setTimeout(prefix + '()', 0);",  # line 26
                 "eval.call(null, code);",  # line 27
+                "const x = {} / eval(location.hash.slice(1)) / 1;",  # line 28
+                "const y = {} / (el.innerHTML = html) / 1;",  # line 29
             ]
         )
         findings = [(hit["line"], hit["rule"]) for hit in scan_js_sinks(unsafe_source)]
@@ -219,6 +221,8 @@ class JsAstSinkScannerTest(unittest.TestCase):
                 (25, "javascript-code-execution"),
                 (26, "javascript-code-execution"),
                 (27, "javascript-code-execution"),
+                (28, "javascript-code-execution"),
+                (29, "dom-html-write"),
             ],
         )
 
