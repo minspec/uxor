@@ -1161,6 +1161,7 @@ class MonthlyToolsTest(unittest.TestCase):
         monthly = (REPO_ROOT / ".github/workflows/monthly.yml").read_text(encoding="utf-8")
         self.assertRegex(monthly, r"--with-uncovered")
         self.assertRegex(monthly, r"merge-multiple:\s*false[\s\S]*js_coverage\.py --shards 6")
+        self.assertRegex(monthly, r"format\('\{0\}/6',\s*matrix\.shard\)")
         self.assertRegex(monthly, r"timings\.py --repeats 5")
         self.assertRegex(monthly, r"counts\.spec\.ts --project=smoke --repeat-each=5 --workers=1 --retries=0")
         self.assertRegex(monthly, r"PW_DIRECT_NETWORK:\s*'1'")

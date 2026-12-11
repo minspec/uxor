@@ -601,7 +601,7 @@ jobs:
               id: results
               if: ${{ !cancelled() }}
               env:
-                  SHARD: ${{ matrix.shard }}/3
+                  SHARD: ${{ matrix.shard }}/${{ env.BROWSER_SHARD_COUNT }}
                   BROWSER: ${{ matrix.browser }}
                   RESULTS_ARTIFACT: release-engines-results-${{ matrix.browser }}-${{ matrix.shard }}
                   REPORT_ARTIFACT: release-engines-report-${{ matrix.browser }}-${{ matrix.shard }}

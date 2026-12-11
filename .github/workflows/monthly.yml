@@ -408,7 +408,7 @@ jobs:
               id: results
               if: ${{ !cancelled() }}
               env:
-                  SHARD: ${{ matrix.kind == 'timings' && '1/1' || format('{0}/3', matrix.shard) }}
+                  SHARD: ${{ matrix.kind == 'timings' && '1/1' || format('{0}/6', matrix.shard) }}
                   BROWSER: ${{ matrix.browser }}
                   RESULTS_ARTIFACT: monthly-playwright-results-${{ matrix.kind }}-${{ matrix.browser }}-${{ matrix.shard }}
                   TESTS_OUTCOME: ${{ matrix.kind == 'engines' && steps.screenshots.outcome || steps.tests.outcome }}
