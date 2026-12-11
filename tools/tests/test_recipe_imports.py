@@ -39,6 +39,31 @@ class RecipeImportsTest(unittest.TestCase):
             ["./a.js", "../side-effect.js", "./b.js", "./c.js", "./d.js"],
         )
 
+    def test_relative_imports_handles_multiline_regexes_strings_trailing_comments_and_fails_closed(self) -> None:
+        source = "\n".join(
+            [
+                "import",
+                "  { a, b }",
+                "  from './shared.js'; // import './trailing-comment.js';",
+                "export * as ns from './ns.js';",
+                "const s = \"import './in-string.js'\";",
+                "const r = /import '.\\/in-regex.js'/g;",
+                "obj.import('./method-not-import.js');",
+            ]
+        )
+        self.assertEqual(relative_imports(source), ["./shared.js", "./ns.js"])
+
+        broken = check_recipe_imports(
+            {
+                "menu": {
+                    "recipes": [],
+                    "files": {"assets/controllers/broken.js": "const s = 'unterminated"},
+                }
+            }
+        )
+        self.assertEqual(len(broken), 1)
+        self.assertIn("could not be parsed as JavaScript", broken[0])
+
     def test_import_of_file_installed_by_recipe_itself_passes(self) -> None:
         self.assertEqual(
             check_recipe_imports(

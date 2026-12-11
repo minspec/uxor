@@ -20,7 +20,6 @@ Usage:
 from collections.abc import Mapping
 import os
 from pathlib import Path
-import re
 import sys
 from typing import Any
 
@@ -28,6 +27,11 @@ _REPO_ROOT = str(Path(__file__).resolve().parent.parent)
 if _REPO_ROOT not in sys.path:
     sys.path.append(_REPO_ROOT)
 
+from tools.lib.js_ast import (  # noqa: E402
+    extract_declared_names,
+    extract_exported_declaration_names,
+    tokenize_js,
+)
 from tools.lib.kit import REPO_ROOT, list_recipe_files, read_utf8  # noqa: E402
 
 # The shortest run of tokens that counts as a copy (about four lines of code).
@@ -35,176 +39,19 @@ MIN_TOKENS = 40
 # The duplicated lines the kit's recipes hold today: the ones listed by `python3 -I -B tools/js_duplication.py`.
 BUDGET = 36
 
-# After these tokens a `/` starts a regular expression, after any other a division.
-_BEFORE_REGEX: frozenset[str] = frozenset(
-    {
-        "(",
-        ",",
-        "=",
-        ":",
-        "[",
-        "!",
-        "&",
-        "|",
-        "?",
-        "{",
-        "}",
-        ";",
-        "+",
-        "-",
-        "*",
-        "%",
-        "<",
-        ">",
-        "~",
-        "^",
-        "=>",
-        "&&",
-        "||",
-        "??",
-        "===",
-        "!==",
-        "==",
-        "!=",
-        "return",
-        "typeof",
-        "case",
-        "in",
-        "of",
-        "new",
-        "delete",
-        "void",
-        "throw",
-        "else",
-        "do",
-    }
-)
-_PUNCTUATORS: tuple[str, ...] = (
-    ">>>=",
-    "...",
-    "===",
-    "!==",
-    "**=",
-    "<<=",
-    ">>=",
-    ">>>",
-    "&&=",
-    "||=",
-    "??=",
-    "=>",
-    "==",
-    "!=",
-    "<=",
-    ">=",
-    "&&",
-    "||",
-    "??",
-    "?.",
-    "++",
-    "--",
-    "+=",
-    "-=",
-    "*=",
-    "/=",
-    "%=",
-    "&=",
-    "|=",
-    "^=",
-    "**",
-    "<<",
-    ">>",
-)
 
-_WORD_RE = re.compile(r"(?:[A-Za-z_$#][\w$]*|\d[\w.]*)", re.ASCII)
-_EXPORT_RE = re.compile(
-    r"^export\s+(?:async\s+)?(?:function\*?|const|let|var|class)\s+([\w$]+)",
-    re.MULTILINE | re.ASCII,
-)
-_COMMENT_LINE_RE = re.compile(r"^\s*(?://|\*|/\*)")
-_JS_FILE_RE = re.compile(r"\.m?js\Z")
-_SHARED_LIB_RE = re.compile(r"^[^/]+/assets/lib/")
+def _is_js_file(path: str) -> bool:
+    return path.endswith((".js", ".mjs"))
+
+
+def _is_shared_lib(path: str) -> bool:
+    parts = path.split("/")
+    return len(parts) >= 4 and parts[1] == "assets" and parts[2] == "lib"
 
 
 def tokenize(source: str) -> list[dict[str, Any]]:
     """The tokens of a module, each ``{'value': str, 'line': int}`` (1-based), without comments and spacing."""
-    tokens: list[dict[str, Any]] = []
-    line = 1
-    i = 0
-    length = len(source)
-
-    def _skip_quoted(quote: str) -> int:
-        # From the opening quote to the closing one, escapes skipped; a template literal's `${...}` is part of it.
-        j = i + 1
-        while j < length and source[j] != quote:
-            if source[j] == "\\":
-                j += 1
-            elif quote == "`" and source[j] == "$" and j + 1 < length and source[j + 1] == "{":
-                depth = 0
-                j += 1
-                while j < length:
-                    if source[j] == "{":
-                        depth += 1
-                    elif source[j] == "}":
-                        depth -= 1
-                        if depth == 0:
-                            break
-                    j += 1
-            j += 1
-        return j + 1
-
-    while i < length:
-        ch = source[i]
-        if ch == "\n":
-            line += 1
-            i += 1
-        elif ch.isspace():
-            i += 1
-        elif ch == "/" and i + 1 < length and source[i + 1] == "/":
-            while i < length and source[i] != "\n":
-                i += 1
-        elif ch == "/" and i + 1 < length and source[i + 1] == "*":
-            end = source.find("*/", i + 2)
-            stop = length if end == -1 else end + 2
-            line += source.count("\n", i, stop)
-            i = stop
-        elif ch in ('"', "'", "`"):
-            end = _skip_quoted(ch)
-            text = source[i:end]
-            tokens.append({"value": text, "line": line})
-            line += text.count("\n")
-            i = end
-        elif ch == "/" and (not tokens or tokens[-1]["value"] in _BEFORE_REGEX):
-            # A regular expression: up to the `/` outside a character class, then its flags.
-            j = i + 1
-            in_class = False
-            while j < length and source[j] != "\n":
-                if source[j] == "\\":
-                    j += 1
-                elif source[j] == "[":
-                    in_class = True
-                elif source[j] == "]":
-                    in_class = False
-                elif source[j] == "/" and not in_class:
-                    break
-                j += 1
-            j += 1
-            while j < length and source[j].isascii() and source[j].isalpha():
-                j += 1
-            tokens.append({"value": source[i:j], "line": line})
-            i = j
-        else:
-            word = _WORD_RE.match(source, i, i + 200)
-            if word is not None:
-                value = word.group(0)
-            else:
-                value = ch
-                for punctuator in _PUNCTUATORS:
-                    if source.startswith(punctuator, i):
-                        value = punctuator
-                        break
-            tokens.append({"value": value, "line": line})
-            i += len(value)
-    return tokens
+    return [{"value": token.value, "line": token.line} for token in tokenize_js(source)]
 
 
 def find_copies(files: Mapping[str, str], *, min_tokens: int = MIN_TOKENS) -> dict[str, Any]:
@@ -275,28 +122,24 @@ def find_copies(files: Mapping[str, str], *, min_tokens: int = MIN_TOKENS) -> di
 
 def exported_names(source: str) -> list[str]:
     """The names a module exports with ``export function``, ``export const``, ``export let`` or ``export class``."""
-    return [match.group(1) for match in _EXPORT_RE.finditer(source)]
+    return extract_exported_declaration_names(source)
 
 
 def find_redeclared(files: Mapping[str, str], shared: Mapping[str, str]) -> list[str]:
     """Find declarations in ``files`` of a name that a shared module exports (in any file except the module itself)."""
+    declared_by_file = {file_path: extract_declared_names(code) for file_path, code in files.items()}
     problems: list[str] = []
     for module, source in shared.items():
         for name in exported_names(source):
-            declaration = re.compile(
-                rf"(?:\bfunction\*?\s+|\b(?:const|let|var|class)\s+){re.escape(name)}\b",
-                re.ASCII,
-            )
-            for file_path, code in files.items():
+            for file_path, declared in declared_by_file.items():
                 if file_path == module:
                     continue
-                for idx, text in enumerate(code.split("\n")):
-                    if not _COMMENT_LINE_RE.match(text) and declaration.search(text):
-                        problems.append(
-                            f"{file_path}:{idx + 1} declares {name}, which {module} exports: "
-                            "import it from there instead of keeping a copy."
-                        )
-                        break
+                line_no = declared.get(name)
+                if line_no is not None:
+                    problems.append(
+                        f"{file_path}:{line_no} declares {name}, which {module} exports: "
+                        "import it from there instead of keeping a copy."
+                    )
     return problems
 
 
@@ -304,9 +147,9 @@ def load_recipe_scripts(root: str | os.PathLike[str] = REPO_ROOT) -> dict[str, d
     """The recipes' JavaScript, ``{'<recipe>/assets/...': '<source>'}``, and their shared modules (``assets/lib/``)."""
     root_path = Path(root)
     files: dict[str, str] = {}
-    for rel_path in list_recipe_files(root_path, "assets", lambda rel, _name: _JS_FILE_RE.search(rel) is not None):
+    for rel_path in list_recipe_files(root_path, "assets", lambda rel, _name: _is_js_file(rel)):
         files[rel_path] = read_utf8(root_path / rel_path)
-    shared = {path: source for path, source in files.items() if _SHARED_LIB_RE.match(path)}
+    shared = {path: source for path, source in files.items() if _is_shared_lib(path)}
     return {"files": files, "shared": shared}
 
 

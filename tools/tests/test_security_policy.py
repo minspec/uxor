@@ -466,6 +466,62 @@ jobs:
         self.assertIn("dom-html-write", output)
         self.assertIn("javascript-code-execution", output)
 
+    def test_js_ast_sink_scanner_ignores_comments_strings_and_catches_interpolations_brackets_and_multiline(self) -> None:
+        safe_files = [
+            {
+                "path": "widget/assets/safe_controller.js",
+                "source": (
+                    "// eval(x); el.innerHTML = y;\n"
+                    "/* new Function('return 1'); document.write(x); */\n"
+                    "const msg = 'document.write(x) eval(y) el.innerHTML = z';\n"
+                    "const tpl = `static eval(x) text`;\n"
+                    "const re = /el\\.innerHTML\\s*=|eval\\(/g;\n"
+                    "setTimeout(() => console.log('ok'), 100);\n"
+                ),
+            }
+        ]
+        self.assertEqual(sink_problems(safe_files, []), [])
+
+        unsafe_files = [
+            {
+                "path": "widget/assets/unsafe_controller.js",
+                "source": (
+                    "const a = `${eval(x)}`;\n"
+                    "el\n"
+                    "  .innerHTML = x;\n"
+                    "el['innerHTML'] = x;\n"
+                    "window['eval'](x);\n"
+                    "globalThis['Function']('return 1')();\n"
+                    "el?.insertAdjacentHTML('beforeend', x);\n"
+                    "range.createContextualFragment(x);\n"
+                    "document.writeln(x);\n"
+                    "eval\n"
+                    "  (x);\n"
+                ),
+            },
+            {
+                "path": "widget/assets/helper.mts",
+                "source": "const fn = Function('return 1');\n",
+            },
+        ]
+        problems = sink_problems(unsafe_files, [])
+        output = "\n".join(problems)
+        self.assertIn("unsafe_controller.js:1: unreviewed javascript-code-execution", output)
+        self.assertIn("unsafe_controller.js:3: unreviewed dom-html-write", output)
+        self.assertIn("unsafe_controller.js:4: unreviewed dom-html-write", output)
+        self.assertIn("unsafe_controller.js:5: unreviewed javascript-code-execution", output)
+        self.assertIn("unsafe_controller.js:6: unreviewed javascript-code-execution", output)
+        self.assertIn("unsafe_controller.js:7: unreviewed dom-html-write", output)
+        self.assertIn("unsafe_controller.js:8: unreviewed dom-html-write", output)
+        self.assertIn("unsafe_controller.js:9: unreviewed dom-html-write", output)
+        self.assertIn("unsafe_controller.js:10: unreviewed javascript-code-execution", output)
+        self.assertIn("helper.mts:1: unreviewed javascript-code-execution", output)
+        self.assertEqual(len(problems), 10)
+
+    def test_js_ast_sink_scanner_fails_closed_on_syntax_errors(self) -> None:
+        with self.assertRaisesRegex(RuntimeError, re.compile(r"parse error", re.IGNORECASE)):
+            sink_problems([{"path": "widget/assets/broken.js", "source": "const s = 'unterminated"}], [])
+
     def test_scans_standalone_publisher_and_ignores_markdown_source_templates_and_symlinks(self) -> None:
         with tempfile.TemporaryDirectory(prefix="uxor-website-policy-") as tmp:
             root = Path(tmp)
@@ -905,6 +961,7 @@ $other = buildHandler('unserialize')($arg);
             "/tools/check",
             "/tools/check_companions.py",
             "/tools/companions.json",
+            "/tools/lib/js_ast.py",
             "/tools/lib/ontology.py",
             "/tools/lib/php-sinks.php",
             "/tools/ontology.json",
@@ -917,6 +974,7 @@ $other = buildHandler('unserialize')($arg);
             "/tools/security-sinks.json",
             "/tools/tests/test_check_kit_archive.py",
             "/tools/tests/test_check.py",
+            "/tools/tests/test_js_ast.py",
             "/tools/tests/test_security_policy.py",
         ]
 
@@ -975,12 +1033,14 @@ $other = buildHandler('unserialize')($arg);
             "/test-host/tests/Contract/TwigAstContractAnalyzer.php",
             "/test-host/tests/Contract/TwigAstContractTest.php",
             "/tools/check",
+            "/tools/lib/js_ast.py",
             "/tools/lib/php-sinks.php",
             "/tools/ci-changes.sh",
             "/tools/ci/plan_lanes.py",
             "/tools/php-surface.php",
             "/tools/security_policy.py",
             "/tools/tests/test_check.py",
+            "/tools/tests/test_js_ast.py",
             "/tools/tests/test_security_policy.py",
         )
         lines = source.split("\n")
@@ -1072,6 +1132,9 @@ description: Use when asked what merging a release into main starts.
             root = Path(tmp)
             (root / ".github" / "workflows").mkdir(parents=True)
             (root / "tools" / "lib").mkdir(parents=True)
+            shutil.copy2(REPO_ROOT / "tools" / "__init__.py", root / "tools" / "__init__.py")
+            shutil.copy2(REPO_ROOT / "tools" / "lib" / "__init__.py", root / "tools" / "lib" / "__init__.py")
+            shutil.copy2(REPO_ROOT / "tools" / "lib" / "js_ast.py", root / "tools" / "lib" / "js_ast.py")
             shutil.copy2(REPO_ROOT / "tools" / "security_policy.py", root / "tools" / "security_policy.py")
             shutil.copy2(REPO_ROOT / "tools" / "security-sinks.json", root / "tools" / "security-sinks.json")
             shutil.copy2(REPO_ROOT / "tools" / "lib" / "php-sinks.php", root / "tools" / "lib" / "php-sinks.php")

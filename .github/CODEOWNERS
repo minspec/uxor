@@ -15,6 +15,7 @@
 /tools/check @xormania
 /tools/check_companions.py @xormania
 /tools/companions.json @xormania
+/tools/lib/js_ast.py @xormania
 /tools/lib/ontology.py @xormania
 /tools/lib/php-sinks.php @xormania
 /tools/ontology.json @xormania
@@ -27,4 +28,5 @@
 /tools/security-sinks.json @xormania
 /tools/tests/test_check_kit_archive.py @xormania
 /tools/tests/test_check.py @xormania
+/tools/tests/test_js_ast.py @xormania
 /tools/tests/test_security_policy.py @xormania

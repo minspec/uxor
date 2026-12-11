@@ -16,7 +16,6 @@ from collections.abc import Mapping
 import os
 from pathlib import Path
 import posixpath
-import re
 import sys
 from typing import Any
 
@@ -24,24 +23,24 @@ _REPO_ROOT = str(Path(__file__).resolve().parent.parent)
 if _REPO_ROOT not in sys.path:
     sys.path.append(_REPO_ROOT)
 
+from tools.lib.js_ast import JsSyntaxError, extract_module_specifiers  # noqa: E402
 from tools.lib.kit import REPO_ROOT, list_recipes, load_strict_json, read_utf8  # noqa: E402
 
-# Static `import ... from '...'`, a bare `import '...'`, `export ... from '...'` and `import('...')`,
-# with a relative path.
-_IMPORT_RE = re.compile(
-    r"""(?:\bimport\s*(?:[\w\s{},*$]+?\s*from\s*)?|\bexport\s*(?:\*(?:\s*as\s+\w+)?|\{[^}]*\})\s*from\s*|\bimport\s*\(\s*)['"`](\.{1,2}/[^'"`\n]+)['"`]""",
-    re.ASCII,
-)
-_LINE_COMMENT_RE = re.compile(r"^\s*//.*$", re.MULTILINE)
-_BLOCK_COMMENT_RE = re.compile(r"/\*[\s\S]*?\*/")
-_JS_TS_RE = re.compile(r"\.(?:m?js|ts)\Z")
+_JS_TS_EXTENSIONS: tuple[str, ...] = (".js", ".mjs", ".ts", ".mts")
+
+
+def _is_js_ts_path(path: str) -> bool:
+    return path.lower().endswith(_JS_TS_EXTENSIONS)
 
 
 def relative_imports(source: str) -> list[str]:
     """The relative paths a module imports, in order."""
-    # Strip line comments first: an import in a comment imports nothing.
-    code = _BLOCK_COMMENT_RE.sub("", _LINE_COMMENT_RE.sub("", source))
-    return [match.group(1) for match in _IMPORT_RE.finditer(code)]
+    return [
+        entry["specifier"]
+        for entry in extract_module_specifiers(source)
+        if entry["specifier"] is not None
+        and (entry["specifier"].startswith("./") or entry["specifier"].startswith("../"))
+    ]
 
 
 def _escapes_root(posix_rel: str) -> bool:
@@ -71,9 +70,14 @@ def check_recipe_imports(recipes: Mapping[str, Mapping[str, Any]]) -> list[str]:
     for name, recipe in recipes.items():
         paths = _installed(name)
         for path, content in recipe["files"].items():
-            if _JS_TS_RE.search(path) is None:
+            if not _is_js_ts_path(path):
                 continue
-            for spec in relative_imports(content):
+            try:
+                specs = relative_imports(content)
+            except JsSyntaxError as exc:
+                problems.append(f"{name}: {path} could not be parsed as JavaScript: {exc}")
+                continue
+            for spec in specs:
                 target = posixpath.normpath(posixpath.join(posixpath.dirname(path), spec))
                 if _escapes_root(target) or target not in paths:
                     problems.append(
@@ -117,7 +121,7 @@ def _walk_copy_files_strict(recipe: str, base_dir: Path) -> list[str]:
 
 
 def _read_copied_file(path: Path, rel_path: str) -> str:
-    if _JS_TS_RE.search(rel_path) is not None:
+    if _is_js_ts_path(rel_path):
         return read_utf8(path)
     with open(path, "r", encoding="utf-8", errors="replace", newline="") as fh:
         return fh.read()
