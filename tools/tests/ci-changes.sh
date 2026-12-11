@@ -244,7 +244,7 @@ check 'test-host'                      tools/ci/shard_plan.py
 check 'test-host'                      tests/shard-timings.json
 check ''                          tools/tests/test_shard_plan.py
 # tools' cases and their fixtures run in Tool tests, on every run: no other job
-check ''                          tools/tests/test_playwright_summary.py tools/tests/workflow_step.py tools/tests/__init__.py tools/__init__.py tools/tests/fixtures/playwright-results/timed.json tools/tests/fixtures/release-checks/projects.json
+check ''                          tools/tests/test_playwright_summary.py tools/tests/witnesses.py tools/tests/workflow_step.py tools/tests/__init__.py tools/__init__.py tools/tests/fixtures/playwright-results/timed.json tools/tests/fixtures/release-checks/projects.json
 check 'php runtime-export test-host prod-image' tools/sync-test-host
 # tools Tool tests runs against the real kit or its own config, on every run
 check ''                          tools/check tools/tests/test_check.py

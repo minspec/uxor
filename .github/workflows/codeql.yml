@@ -1,7 +1,8 @@
 name: CodeQL
 
-# Code scanning of the GitHub Actions workflows (script injection, untrusted checkouts, permissions) and of the
-# JavaScript and TypeScript (the Stimulus controllers, kit.js, the Playwright tests). CodeQL does not read Twig or PHP.
+# Code scanning of the GitHub Actions workflows (script injection, untrusted checkouts, permissions), the JavaScript
+# and TypeScript (the Stimulus controllers, kit.js, the Playwright tests), and the repository Python tooling (tools/).
+# CodeQL does not read Twig or PHP.
 # Results: Security › Code scanning, and annotations on pull requests.
 on:
     push:
@@ -25,7 +26,7 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                language: [actions, javascript-typescript]
+                language: [actions, javascript-typescript, python]
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:

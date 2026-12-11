@@ -161,7 +161,7 @@ sys.exit(int(scenario.get('runStatus') or 0))
             extra = dict(env or {})
             base_path = extra.pop("PATH", inherited.get("PATH", ""))
             return subprocess.run(
-                [sys.executable, str(runner), mode],
+                [sys.executable, "-I", "-S", "-B", str(runner), mode],
                 cwd=directory,
                 capture_output=True,
                 text=True,

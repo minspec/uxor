@@ -301,7 +301,7 @@ printf '%s' "$payload" | jq -r "$5" """,
                 step = step_in(METADATA, "mentions", step_id)
                 self.assertIsNotNone(step, f"the actual {step_id} step exists")
                 assert step is not None and step["run"]
-                self.assertIn("python3 -I -B tools/check_github_mentions.py", str(step["run"]))
+                self.assertIn("python3 -I -S -B tools/check_github_mentions.py", str(step["run"]))
                 env = {
                     **os.environ,
                     "PATH": f"{tmp_dir / 'bin'}:{os.environ.get('PATH', '')}",

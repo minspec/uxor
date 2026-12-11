@@ -24,7 +24,7 @@ SCRIPT = REPO_ROOT / "tools/ci/release_timings.py"
 
 def _run_cli(args: list[str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, str(SCRIPT), *args],
+        [sys.executable, "-I", "-S", "-B", str(SCRIPT), *args],
         capture_output=True,
         text=True,
         env={"PATH": os.environ.get("PATH", "")},

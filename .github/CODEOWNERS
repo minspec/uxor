@@ -16,11 +16,13 @@
 /tools/check @xormania
 /tools/check_companions.py @xormania
 /tools/companions.json @xormania
+/tools/contrast/__init__.py @xormania
 /tools/lib/__init__.py @xormania
 /tools/lib/js_ast.py @xormania
 /tools/lib/ontology.py @xormania
 /tools/lib/php-sinks.php @xormania
 /tools/lib/workflow_yaml.py @xormania
+/tools/monthly/__init__.py @xormania
 /tools/ontology.json @xormania
 /tools/ontology.py @xormania
 /tools/check_kit_archive.py @xormania
@@ -31,9 +33,11 @@
 /tools/php-surface.php @xormania
 /tools/security_policy.py @xormania
 /tools/security-sinks.json @xormania
+/tools/tests/__init__.py @xormania
 /tools/tests/test_check_kit_archive.py @xormania
 /tools/tests/test_check.py @xormania
 /tools/tests/test_js_ast.py @xormania
 /tools/tests/test_security_policy.py @xormania
 /tools/tests/test_select_browser_tests.py @xormania
 /tools/tests/test_workflow_yaml.py @xormania
+/tools/tests/witnesses.py @xormania

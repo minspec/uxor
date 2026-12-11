@@ -185,7 +185,7 @@ class WaitForJobTest(unittest.TestCase):
         self.assertTrue(any(j["id"] == "test-host" for j in waiting), "the browser job no longer needs the importmap job")
         for job_entry in waiting:
             steps = re.split(r"\n(?= {12}- )", job_entry["text"])
-            wait_idx = next((i for i, s in enumerate(steps) if re.search(r"run: python3 tools/ci/wait_for_job\.py", s)), -1)
+            wait_idx = next((i for i, s in enumerate(steps) if re.search(r"run: python3 -I -S -B tools/ci/wait_for_job\.py", s)), -1)
             download_idx = next((i for i, s in enumerate(steps) if "name: importmap-packages" in s), -1)
             self.assertTrue(wait_idx >= 0 and wait_idx < download_idx, f"{job_entry['id']}: waits before it downloads")
             self.assertIn(f"--name '{importmap['name']}'", steps[wait_idx], f"{job_entry['id']}: waits for \"{importmap['name']}\" by that name")
