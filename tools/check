@@ -275,7 +275,6 @@ EOF
         cat <<'EOF'
 
 [lint-kit] Lint kit (exported git archive)
-  python3 -I -B tools/check_kit_archive.py
   tmp=$(mktemp -d) && git archive HEAD | tar -x -C "$tmp" && test-host/vendor/bin/ux-toolkit-kit-lint "$tmp" && rm -rf "$tmp"
   test-host/vendor/bin/ux-toolkit-kit-debug .
   # git archive reads committed files only; commit first before linting the archive.
@@ -285,8 +284,10 @@ EOF
     if [ "${selected_map[php]:-false}" = true ]; then
         cat <<'EOF'
 
-[php] Kit PHP (PHP syntax, Twig lint, PHPUnit, PHPStan)
+[php] Kit PHP (PHP syntax, Composer validate, sync parity, Twig lint, PHPUnit, PHPStan)
+  (cd test-host && composer validate --no-check-publish --strict)
   php tools/sync-test-host && (cd test-host && php bin/console tailwind:build)
+  tools/tests/sync-test-host.sh
   { git ls-files -z '*.php' ':(exclude)website/**'; git ls-files -z test-host/bin/console test-host/bin/phpunit tools/sync-test-host; } | xargs -0 -n1 php -l -f
   (cd test-host && dirs=(templates); for m in ../*/manifest.json; do d="${m%/manifest.json}/templates"; [ -d "$d" ] && dirs+=("$d"); done; php bin/console lint:twig "${dirs[@]}")
   (cd test-host && CREATE_SNAPSHOTS=false bin/phpunit)
@@ -319,7 +320,6 @@ EOF
 
 [test-host] Toolkit browser verification (Playwright Chromium)
   php tools/sync-test-host
-  tools/tests/sync-test-host.sh
   node --test 'tests/e2e/*.test.mjs'
   npx playwright test --project=smoke --project=examples --workers=2
   # Against Docker test host, prefix with TEST_HOST_URL=https://localhost (with XDEBUG_MODE=off).

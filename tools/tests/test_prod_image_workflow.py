@@ -50,8 +50,9 @@ TRIGGERS = [
     "brand-new-dir/notes.txt",
     "NEW-ROOT-FILE.md",
     # the test host is the app the image runs, and its files behave differently in prod (no dev packages, no Toolkit bundle):
-    # every entry the image admits; the lane's own harness; a new directory whatever the file's name
+    # every entry the image admits; the lane's own harness (which parses test-host/.gitignore); a new directory whatever the file's name
     "tools/tests/prod-image.sh",
+    "test-host/.gitignore",
     "test-host/src/Controller/HomeController.php",
     "test-host/templates/base.html.twig",
     "test-host/.env",
@@ -354,8 +355,9 @@ class ProdImageWorkflowTest(unittest.TestCase):
         missing = [path for path in (probe(entry) for entry in sorted(allowed)) if "prod-image" not in _selected([path])]
         self.assertEqual(missing, [], "tools/ci-changes.sh does not run the production image for these admitted test-host paths")
 
-        # and the classifier names no test-host entry for the lane that the image does not admit, but the build's own definition
-        definition = {"Dockerfile", "Dockerfile.dockerignore", "compose.yaml", "compose.override.yaml"}
+        # and the classifier names no test-host entry for the lane that the image does not admit, except the build's
+        # own definition and harness inputs (tools/tests/prod-image.sh parses test-host/.gitignore directly)
+        definition = {"Dockerfile", "Dockerfile.dockerignore", "compose.yaml", "compose.override.yaml", ".gitignore"}
         ci_changes_lines = (REPO_ROOT / "tools/ci-changes.sh").read_text(encoding="utf-8").split("\n")
         named = {
             match.group(1)
