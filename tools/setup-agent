@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+#
+# Opt-in local MCP & Serena setup for UXor contributors (writes gitignored configs only).
+#
+#   ./tools/setup-agent --client=claude|codex|agy|cursor|custom [--dry-run] [--mate-only] [--serena-only] [--serena-writable] [--print]
+
+set -euo pipefail
+
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+exec python3 -I -S -B "$SCRIPT_DIR/lib/setup_agent.py" "$@"

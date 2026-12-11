@@ -94,7 +94,7 @@ while IFS= read -r path; do
         tools/ci/image_refresh* | tools/ci/__init__.py) ;;
         tools/lib/kit.py) on contrast static-site runtime-export ;;
         # tools/lib/php-sinks.php, scaffold, and contributor CLI libraries are covered by unconditional Tool tests.
-        tools/lib/php-sinks.php | tools/lib/scaffold.py | tools/lib/doctor.py | tools/lib/dev.py | tools/lib/commit_msg.py) ;;
+        tools/lib/php-sinks.php | tools/lib/scaffold.py | tools/lib/doctor.py | tools/lib/dev.py | tools/lib/commit_msg.py | tools/lib/setup_agent.py) ;;
         tools/companions.json | tools/ontology.json) on static-site contrast ;;
         tools/contrast/* | tools/lib/* | tools/llms_txt.py | tools/docs_lint.py) on contrast ;;
         llms.txt) on static-site contrast ;;

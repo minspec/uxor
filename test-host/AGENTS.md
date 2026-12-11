@@ -10,9 +10,11 @@ website lives in `website/`. Follow the
   `composer.json` load recipe templates, assets, Stimulus controllers, and PHP directly from `../<recipe>/` without
   copying files into `test-host/`. Edit the recipe sources directly and rebuild CSS when utilities change
   ([Setup](../CONTRIBUTING.md#setup)).
-- Run diagnostics in the runtime serving this application. From `test-host/`, use
-  `docker compose exec php vendor/bin/mate tools:list` for the Compose stack, or `vendor/bin/mate tools:list` for
-  native PHP. The generated instructions below assume this application's working directory and runtime.
+- Run diagnostics in the runtime serving this application. From the repository root, prefer `./tools/dev mate <args...>`
+  (auto-routes to the running Compose `php` container or native PHP; `./tools/dev mate serve` for MCP stdio). From
+  `test-host/`, use `docker compose exec php vendor/bin/mate tools:list` for the Compose stack, or
+  `vendor/bin/mate tools:list` for native PHP. The generated instructions below assume this application's working
+  directory and runtime.
 - Keep repository guidance outside the Mate-managed block.
 
 <!-- BEGIN AI_MATE_INSTRUCTIONS -->
