@@ -82,9 +82,12 @@ def _live_site(overrides: dict[str, str | None] | None = None) -> dict[str, str 
         "r/button/": page("r/button/"),
         "install/": page("install/"),
         "docs/": page("docs/"),
+        "application-testing/": page("application-testing/"),
         "changelog/": page("changelog/"),
         "contributing/": page("contributing/"),
         "ci/": page("ci/"),
+        "testing/": page("testing/"),
+        "agent-assurance/": page("agent-assurance/"),
         "preview/button/default/light/": '<meta name="robots" content="noindex">',
         "sitemap.xml": f"<urlset><url><loc>{url}/</loc></url><url><loc>{url}/r/button/</loc></url></urlset>",
         "robots.txt": f"User-agent: *\nAllow: /\nDisallow: /project/preview/\n\nSitemap: {url}/sitemap.xml\n",
@@ -328,9 +331,12 @@ cat "$SITE_DIR/$path"
                 r"/r/button/ does not name https://example\.github\.io/project/r/button/ as its canonical URL",
             ),
             ("a guide missing", _live_site({"docs/": None}), r"/docs/ does not answer"),
+            ("application-testing guide missing", _live_site({"application-testing/": None}), r"/application-testing/ does not answer"),
             ("changelog missing", _live_site({"changelog/": None}), r"/changelog/ does not answer"),
             ("contributing guide missing", _live_site({"contributing/": None}), r"/contributing/ does not answer"),
             ("ci guide missing", _live_site({"ci/": None}), r"/ci/ does not answer"),
+            ("testing guide missing", _live_site({"testing/": None}), r"/testing/ does not answer"),
+            ("agent-assurance guide missing", _live_site({"agent-assurance/": None}), r"/agent-assurance/ does not answer"),
             (
                 "a preview falling back to the site homepage",
                 _live_site({"preview/button/default/light/": "<h1>UXor</h1>"}),
@@ -374,6 +380,12 @@ cat "$SITE_DIR/$path"
         late_status, late_log = self._live_check(_live_site(), {"ATTEMPTS": "3", "READY_AFTER": "3"})
         self.assertEqual(late_status, 0, late_log)
         self.assertRegex(late_log, r"Attempt 1: release\.json does not answer[\s\S]*Attempt 2:")
+
+    def test_live_probe_checks_every_registered_guide(self) -> None:
+        guides = json.loads((REPO_ROOT / "website/resources/guides.json").read_text(encoding="utf-8"))
+        probe = step_in(WORKFLOW, "deploy", "live")["run"]
+        for slug in guides:
+            self.assertIn(f" {slug}/", probe, f"pages.yml live probe omits registered guide {slug!r}")
 
 
 if __name__ == "__main__":

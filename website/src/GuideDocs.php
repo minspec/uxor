@@ -92,12 +92,19 @@ final class GuideDocs
                 ];
             }
         }
-        $html = DocMarkup::resolveHtmlLinks(DocMarkup::focusableScrolling($result->getContent()), \dirname($this->guides[$name]['file']), fn (string $path): string => match (true) {
+        $siteUrl = fn (string $path): ?string => match (true) {
             null !== $page = $this->recipes->recipePageUrl($path) => $page,
             null !== $guide = $this->slugForFile($path) => $this->urls->generate('app_guide', ['name' => $guide]),
             'docs/RECIPES.md' === $path => $this->urls->generate('app_index').'#recipes',
-            default => $this->recipes->repositoryUrl($path, $ref),
-        }, $this->recipes->repositoryBlobPrefix());
+            default => null,
+        };
+        $html = DocMarkup::resolveHtmlLinks(
+            DocMarkup::focusableScrolling($result->getContent()),
+            \dirname($this->guides[$name]['file']),
+            fn (string $path): string => $siteUrl($path) ?? $this->recipes->repositoryUrl($path, $ref),
+            $this->recipes->repositoryBlobPrefix(),
+            $siteUrl,
+        );
 
         return ['doc' => $html, 'guide_toc' => $contents];
     }
@@ -107,11 +114,19 @@ final class GuideDocs
      */
     public function markdown(string $name, string $ref): string
     {
-        return DocMarkup::resolveMarkdownLinks($this->source($name, $ref), \dirname($this->guides[$name]['file']), fn (string $path): string => match (true) {
+        $siteUrl = fn (string $path): ?string => match (true) {
             null !== $recipe = $this->recipes->readmeRecipe($path) => 'r/'.$recipe.'.md',
             null !== $guide = $this->slugForFile($path) => $guide.'.md',
-            default => $this->recipes->repositoryUrl($path, $ref),
-        }, $this->recipes->repositoryBlobPrefix());
+            default => null,
+        };
+
+        return DocMarkup::resolveMarkdownLinks(
+            $this->source($name, $ref),
+            \dirname($this->guides[$name]['file']),
+            fn (string $path): string => $siteUrl($path) ?? $this->recipes->repositoryUrl($path, $ref),
+            $this->recipes->repositoryBlobPrefix(),
+            $siteUrl,
+        );
     }
 
     /**

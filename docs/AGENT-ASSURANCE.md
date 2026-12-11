@@ -40,7 +40,7 @@ code-owner approval. The ruleset is therefore part of this control and must rema
 
 ## Executable repository policy
 
-`python3 tools/security_policy.py` runs in the always-on Tool tests checks (the *Quick checks* job). It fails when:
+`python3 -I -S -B tools/security_policy.py` runs in the always-on Tool tests checks (the *Quick checks* job). It fails when:
 
 - an external GitHub Action is not pinned to a full commit SHA (or `docker://` digest), a workflow uses
   `pull_request_target` or `permissions: write-all`, top-level workflow permissions do not stay read-only
@@ -55,8 +55,9 @@ code-owner approval. The ruleset is therefore part of this control and must rema
 - a new Twig raw-output, browser HTML-insertion, dynamic JavaScript execution, PHP process-execution or PHP
   deserialization sink appears without a narrow entry and rationale in `tools/security-sinks.json`;
 - dependencies, test-host build output, website vendor/cache or Playwright results are tracked, any `.mjs`/`.cjs`/`.mts`/`.cts`
-  file is tracked outside `tests/e2e/`, or any JS/TS file or Node.js shebang script is tracked under `tools/` (outside
-  `tools/tests/fixtures/`);
+  file is tracked outside `tests/e2e/`, any JS/TS file or Node.js shebang script is tracked under `tools/` (outside
+  `tools/tests/fixtures/`), a workflow or `tools/check` invokes Python without `-I -S -B` isolation, or any
+  `tools/**/__init__.py` package marker is non-empty or a symlink;
 - `SECURITY.md` does not support the latest released minor series;
 - the owner rules in `.github/CODEOWNERS` or `AGENTS.md`'s required prompt-injection, credential, policy-check,
   fresh release-verification, and ontology-carrier instructions are removed.
@@ -68,12 +69,16 @@ sanitization boundary. Both the check and its manifest are code-owner paths.
 **Protected paths.** Some paths stay with the maintainer whatever component owners are added: a change to one needs the
 maintainer's review, which the ruleset for `main` requires on its pull requests. Pull requests into `dev`, `release/*`,
 and `work/*` (excluding `work/*--*`) still require CI, `Mentions`, and `CodeQL` under their active rulesets, while
-code-owner review stays gated at `main`. Besides `.github/`, `AGENTS.md`, `SECURITY.md` and the policy's own files (`tools/security_policy.py`,
-`tools/security-sinks.json`, `tools/lib/php-sinks.php`, `tools/tests/test_security_policy.py`), they include the Twig
-AST contract analyzer and tests (`test-host/tests/Contract/TwigAstContractAnalyzer.php`,
-`test-host/tests/Contract/TwigAstContractTest.php`), the CI change-selection and
-lane-planning scripts (`tools/ci-changes.sh`, `tools/ci/plan_lanes.py`), the local verification runner and PHP
-surface extractor (`tools/check`, `tools/php-surface.php`, `tools/tests/test_check.py`), the companion package policy and metadata
+code-owner review stays gated at `main`. Besides `.github/`, `AGENTS.md`, `CLAUDE.md`, `SECURITY.md`, the empty
+`tools/**/__init__.py` package markers, and the policy's own files (`tools/security_policy.py`,
+`tools/security-sinks.json`, `tools/lib/php-sinks.php`, `tools/lib/workflow_yaml.py`, `tools/lib/js_ast.py`,
+`tools/tests/witnesses.py`, `tools/tests/test_security_policy.py`, `tools/tests/test_workflow_yaml.py`,
+`tools/tests/test_js_ast.py`), they include the Twig AST contract analyzer and tests
+(`test-host/tests/Contract/TwigAstContractAnalyzer.php`, `test-host/tests/Contract/TwigAstContractTest.php`), the CI
+change-selection, lane-planning, targeted browser selection, and image-cache scripts (`tools/ci-changes.sh`,
+`tools/ci/plan_lanes.py`, `tools/ci/select_browser_tests.py`, `tools/tests/test_select_browser_tests.py`,
+`tools/ci/image_cache.py`, `tools/tests/test_image_cache.py`), the local verification runner and PHP surface extractor
+(`tools/check`, `tools/php-surface.php`, `tools/tests/test_check.py`), the companion package policy and metadata
 (`tools/check_companions.py`, `tools/companions.json`), the project ontology (`tools/ontology.json`,
 `tools/ontology.py`, `tools/lib/ontology.py`), the kit release archive verifier (`tools/check_kit_archive.py`,
 `tools/tests/test_check_kit_archive.py`), and the contributing agent setup: the contributing skills in `.agents/`

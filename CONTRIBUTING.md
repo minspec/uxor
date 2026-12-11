@@ -135,7 +135,7 @@ Each entry in [`website/resources/guides.json`](website/resources/guides.json) m
 file to its public URL slug, section, `audience` (`consumer` or `contributor`), and meta description. Register a guide
 once to publish HTML (`/<slug>/`), portable Markdown (`/<slug>.md`), Schema.org JSON-LD, sitemap entries, and
 `recipes.json` metadata. Edit recipe groupings in [`docs/RECIPES.md`](docs/RECIPES.md), then run
-`python3 -I -B tools/llms_txt.py` to refresh generated indexes and `python3 -I -B tools/llms_txt.py --check` to verify.
+`python3 -I -S -B tools/llms_txt.py` to refresh generated indexes and `python3 -I -S -B tools/llms_txt.py --check` to verify.
 
 ## Checks
 
@@ -239,10 +239,12 @@ Names read by branch rulesets, workflow triggers, evidence checks, and trend scr
 search for exact references and update consumers together when renaming.
 
 - **Workflows & jobs:** short sentence-case names (*Release checks*, *Lint kit*). Give skippable jobs a literal display
-  name and keep conditions at job level so skips allocate no runner.
+  name and keep conditions at job level so skips allocate no runner (the deliberate exception is `ci.yml`'s `result`
+  job, which stays active on `pull_request` with step-level skips on `ubuntu-24.04-arm` so GitHub evaluates its dynamic
+  check name instead of displaying the raw expression).
 - **Matrix variants:** append distinguishing inputs in parentheses — `(<suite> (<browser> <shard>/<total>))` for
-  browser shards (for example *Browser checks (Toolkit browser verification (chromium 2/8))*) and target/version for
-  other matrices (*Lint kit (locked)*).
+  browser shards (for example *Browser checks (Toolkit browser verification (chromium 2/8))*) and target/lane for
+  other matrices (*Release suite (dark)*, *composer audit (website)*).
 - **Steps & IDs:** step names begin with an action verb (*Verify the published release tag*); job and step IDs use
   `lower-kebab-case` and stay stable when display names change.
 - **Test titles:** present-tense expected behavior plus the condition that changes it (for example
@@ -283,7 +285,7 @@ discovery indexes.
    [`docs/TEST-INVENTORY.md`](docs/TEST-INVENTORY.md), and add any new color pair to `tools/contrast/pairs.json` (4.5:1
    text; 3:1 icons, bars, and focus rings).
 7. **Register and verify:** add the recipe to [`docs/RECIPES.md`](docs/RECIPES.md) (mark `✦` if it ships a controller),
-   run `python3 -I -B tools/llms_txt.py`, add a `CHANGELOG.md` entry under `## [Unreleased]`, commit, and run
+   run `python3 -I -S -B tools/llms_txt.py`, add a `CHANGELOG.md` entry under `## [Unreleased]`, commit, and run
    `./tools/check`, `./tools/check --changed`, kit lint, `ux-toolkit-kit-debug`, PHPUnit, and Playwright.
 
 **A test-host route** updates four places together: its `uxor_security` category (and `uxor_csrf` for non-`/lab` POST
@@ -339,7 +341,7 @@ Docs-waiver: alert class order only, nothing the README shows changes
 ```
 
 - **Renaming the kit:** `manifest.json` (`name`, `homepage`) is the single identity source; after updating it and
-  renaming the GitHub repo, run `python3 -I -B tools/llms_txt.py` and `python3 -I -B tools/name_check.py` (historical
+  renaming the GitHub repo, run `python3 -I -S -B tools/llms_txt.py` and `python3 -I -S -B tools/name_check.py` (historical
   `CHANGELOG.md` sections stay untouched).
 
 ## Screenshots
@@ -379,7 +381,7 @@ commits (no squash or rebase), and target every ordinary contribution at `dev`.
   commands in plain words. Check outgoing text before pushing:
 
 ```bash
-python3 -I -B tools/check_github_mentions.py --redact --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits <message-file>
+python3 -I -S -B tools/check_github_mentions.py --redact --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits <message-file>
 ```
 
 - **Stacked PRs:** base a follow-up branch on its parent branch and retarget once the parent merges; add fixup commits on
@@ -408,7 +410,7 @@ need no headings or tags; prereleases are not yet supported by publication tooli
 - **Ordinary releases (`dev` -> `main`):** keep a draft release PR open from `dev` to `main` during the cycle so merges
   into `dev` get fresh cross-browser, production-image, and Tier 3 feedback. When ready to ship, land a release-cut PR
   into `dev` moving `## [Unreleased]` entries to `## [X.Y.Z]` (no date in the heading), leaving an empty
-  `## [Unreleased]`, updating compare links, and running `python3 -I -B tools/llms_txt.py`.
+  `## [Unreleased]`, updating compare links, and running `python3 -I -S -B tools/llms_txt.py`.
 - **Urgent hotfixes (`release/X.Y.Z` -> `main`):** branch from `main`, prepare the changelog heading and `llms.txt`,
   merge into `main`, and delete the branch.
 - **Required checks:** `main`'s ruleset requires `CI result`, `Release checks` (which runs

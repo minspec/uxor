@@ -24,7 +24,7 @@ Name the guarantee first, check `docs/TEST-INVENTORY.md` for existing coverage, 
 | Turbo lifecycle, Stimulus behavior, CSP, focus, a11y | `tests/e2e/` or `<recipe>/tests/*.spec.ts` | `npx playwright test <spec> --project=<proj> --workers=2` |
 | Static website pages, guides, discovery files | `website/tests/` | `(cd website && vendor/bin/phpunit)` / `website/playwright.config.ts` |
 
-- Run `./tools/check` for isolated `-I -B` execution across all tracked Python tool tests (use `python3 -B -m unittest` directly, since `-I` omits the working directory from `sys.path`).
+- Run `./tools/check` for isolated `-I -S -B` execution across all tracked Python tool tests (use `python3 -B -m unittest` directly, since `-I` omits the working directory from `sys.path`).
 - For Playwright specs, confirm which projects run first with `npx playwright test --list <spec>` (`smoke`/`examples` run everything; Firefox/WebKit skip screenshot-tagged tests and `a11y.spec.ts`; release projects require `RELEASE_CHECKS=1`).
 - Use present-tense titles naming the condition; review PHPUnit snapshot diffs (`CREATE_SNAPSHOTS=true` / `UPDATE_SNAPSHOTS=true`) like code.
 
