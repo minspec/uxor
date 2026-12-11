@@ -15,6 +15,13 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.append(str(REPO_ROOT))
 
 from tools.ci.plan_lanes import LANES, evaluate_verdict, parse_selection, plan_lanes  # noqa: E402
+from tools.lib.workflow_yaml import (  # noqa: E402
+    MappingNode,
+    ScalarNode,
+    SequenceNode,
+    mapping_get,
+    parse_workflow_yaml,
+)
 
 NONE_SELECTED = {lane: False for lane in LANES if lane != "engines"}
 
@@ -353,43 +360,87 @@ class PlanLanesTest(unittest.TestCase):
             self.assertIn("`fresh-install-closure`: skipped (closure)", summary_text)
 
     def test_ci_workflow_runs_base_branch_edits_and_ignores_metadata_only_edits(self) -> None:
-        ci_lines = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8").splitlines()
+        ci_text = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        doc = parse_workflow_yaml(ci_text, file=".github/workflows/ci.yml", allow_aliases=False)
+        self.assertFalse(doc.fatal, f"Failed to parse ci.yml: {doc.problems}")
+        self.assertIsInstance(doc.root, MappingNode)
+        assert isinstance(doc.root, MappingNode)
 
-        def extract_field(section: str | None, key: str) -> str:
-            in_section = section is None
-            section_indent = -1
-            for line in ci_lines:
-                stripped = line.strip()
-                if not stripped or stripped.startswith("#"):
-                    continue
-                indent = len(line) - len(line.lstrip())
-                if section is not None:
-                    if not in_section:
-                        if stripped == f"{section}:":
-                            in_section = True
-                            section_indent = indent
-                        continue
-                    if indent <= section_indent:
-                        in_section = False
-                        continue
-                if stripped.startswith(f"{key}:"):
-                    value = stripped.split(":", 1)[1].strip()
-                    if value.startswith("${{") and value.endswith("}}"):
-                        value = value[3:-2].strip()
-                    return value
-            raise AssertionError(f"missing {section}.{key} in ci.yml")
+        def unwrap_expr(raw: str) -> str:
+            text = raw.strip()
+            if text.startswith("${{") and text.endswith("}}"):
+                return text[3:-2].strip()
+            return text
 
-        pr_types_raw = extract_field("pull_request", "types")
-        pr_types = [item.strip() for item in pr_types_raw.strip("[]").split(",") if item.strip()]
+        def scalar(mapping: MappingNode, key: str) -> str:
+            node = mapping_get(mapping, key)
+            self.assertIsInstance(node, ScalarNode, f"missing scalar {key}")
+            assert isinstance(node, ScalarNode)
+            return unwrap_expr(node.value)
+
+        on_node = mapping_get(doc.root, "on")
+        self.assertIsInstance(on_node, MappingNode)
+        assert isinstance(on_node, MappingNode)
+        pr_node = mapping_get(on_node, "pull_request")
+        self.assertIsInstance(pr_node, MappingNode)
+        assert isinstance(pr_node, MappingNode)
+        pr_types_node = mapping_get(pr_node, "types")
+        self.assertIsInstance(pr_types_node, SequenceNode)
+        assert isinstance(pr_types_node, SequenceNode)
+        pr_types = [item.value for item in pr_types_node.value if isinstance(item, ScalarNode)]
         self.assertIn("edited", pr_types)
 
-        group_expr = extract_field("concurrency", "group")
-        changes_if = extract_field("changes", "if")
-        quick_if = extract_field("quick", "if")
-        result_if = extract_field("result", "if")
-        result_name = extract_field("result", "name")
+        concurrency_node = mapping_get(doc.root, "concurrency")
+        self.assertIsInstance(concurrency_node, MappingNode)
+        assert isinstance(concurrency_node, MappingNode)
+        group_expr = scalar(concurrency_node, "group")
 
-        def eval_gha_expr(expr: str, ctx: dict[str, object]) -> object:
+        jobs_node = mapping_get(doc.root, "jobs")
+        self.assertIsInstance(jobs_node, MappingNode)
+        assert isinstance(jobs_node, MappingNode)
+
+        def job_map(job_id: str) -> MappingNode:
+            node = mapping_get(jobs_node, job_id)
+            self.assertIsInstance(node, MappingNode, f"missing job {job_id}")
+            assert isinstance(node, MappingNode)
+            return node
+
+        changes_if = scalar(job_map("changes"), "if")
+        quick_if = scalar(job_map("quick"), "if")
+        result_job = job_map("result")
+        result_if = scalar(result_job, "if")
+        result_name = scalar(result_job, "name")
+
+        result_steps_node = mapping_get(result_job, "steps")
+        self.assertIsInstance(result_steps_node, SequenceNode)
+        assert isinstance(result_steps_node, SequenceNode)
+        result_steps = [step for step in result_steps_node.value if isinstance(step, MappingNode)]
+        skipped_note_step = next(
+            (s for s in result_steps if isinstance(mapping_get(s, "id"), ScalarNode) and mapping_get(s, "id").value == "skipped-note"),
+            None,
+        )
+        checkout_step = next(
+            (
+                s
+                for s in result_steps
+                if isinstance(mapping_get(s, "uses"), ScalarNode)
+                and mapping_get(s, "uses").value.startswith("actions/checkout@")
+            ),
+            None,
+        )
+        finish_step = next(
+            (s for s in result_steps if isinstance(mapping_get(s, "id"), ScalarNode) and mapping_get(s, "id").value == "finish"),
+            None,
+        )
+        self.assertIsNotNone(skipped_note_step, "result job must record why skipped pull_request runs exit early")
+        self.assertIsNotNone(checkout_step, "result job must contain actions/checkout step")
+        self.assertIsNotNone(finish_step, "result job must contain finish step")
+        assert skipped_note_step is not None and checkout_step is not None and finish_step is not None
+        skipped_note_if = scalar(skipped_note_step, "if")
+        checkout_if = scalar(checkout_step, "if")
+        finish_if = scalar(finish_step, "if")
+
+        def eval_gha_expr(expr: str, ctx: dict[str, object], *, cancelled: bool = False) -> object:
             tokens: list[tuple[str, str]] = []
             i = 0
             n = len(expr)
@@ -505,6 +556,8 @@ class PlanLanesTest(unittest.TestCase):
                         consume(")")
                         if tok[1] == "always":
                             return True
+                        if tok[1] == "cancelled":
+                            return cancelled
                         if tok[1] == "format":
                             out = str(args[0])
                             for idx, arg in enumerate(args[1:]):
@@ -548,9 +601,34 @@ class PlanLanesTest(unittest.TestCase):
             }
             self.assertEqual(bool(eval_gha_expr(changes_if, ctx)), expected_run, f"{label}: changes.if")
             self.assertEqual(bool(eval_gha_expr(quick_if, ctx)), expected_run, f"{label}: quick.if")
-            self.assertEqual(bool(eval_gha_expr(result_if, ctx)), expected_run, f"{label}: result.if")
+            self.assertTrue(
+                bool(eval_gha_expr(result_if, ctx)),
+                f"{label}: result.if must run so GitHub evaluates result.name instead of showing the raw expression",
+            )
+            self.assertEqual(bool(eval_gha_expr(skipped_note_if, ctx)), not expected_run, f"{label}: skipped-note.if")
+            self.assertFalse(bool(eval_gha_expr(skipped_note_if, ctx, cancelled=True)), f"{label}: skipped-note.if when cancelled")
+            self.assertEqual(bool(eval_gha_expr(checkout_if, ctx)), expected_run, f"{label}: checkout.if")
+            self.assertEqual(bool(eval_gha_expr(finish_if, ctx)), expected_run, f"{label}: finish.if")
             self.assertEqual(eval_gha_expr(result_name, ctx), expected_name, f"{label}: result.name")
             self.assertEqual(eval_gha_expr(group_expr, ctx), expected_group, f"{label}: concurrency.group")
+
+        non_pr_cases = (
+            ("push", "push", "refs/heads/dev", {"daily": False, "engines_only": False}, True, "CI result"),
+            ("schedule", "schedule", "refs/heads/main", {"daily": False, "engines_only": False}, False, "CI result"),
+            ("dispatch full", "workflow_dispatch", "refs/heads/dev", {"daily": False, "engines_only": False}, True, "CI result"),
+            ("dispatch daily on dev", "workflow_dispatch", "refs/heads/dev", {"daily": True, "engines_only": False}, True, "CI result (daily)"),
+            ("dispatch engines only", "workflow_dispatch", "refs/heads/dev", {"daily": False, "engines_only": True}, True, "CI result (engines only)"),
+        )
+        for label, event_name, ref, inputs, expected_result_run, expected_name in non_pr_cases:
+            ctx = {
+                "github": {"event_name": event_name, "repository": repo, "ref": ref, "event": {}},
+                "inputs": inputs,
+            }
+            self.assertEqual(bool(eval_gha_expr(result_if, ctx)), expected_result_run, f"{label}: result.if")
+            self.assertFalse(bool(eval_gha_expr(skipped_note_if, ctx)), f"{label}: skipped-note.if")
+            self.assertEqual(bool(eval_gha_expr(checkout_if, ctx)), True, f"{label}: checkout.if")
+            self.assertEqual(bool(eval_gha_expr(finish_if, ctx)), True, f"{label}: finish.if")
+            self.assertEqual(eval_gha_expr(result_name, ctx), expected_name, f"{label}: result.name")
 
 
 if __name__ == "__main__":

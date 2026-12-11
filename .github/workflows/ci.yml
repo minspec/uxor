@@ -3,8 +3,8 @@ run-name: "${{ github.event_name == 'workflow_dispatch' && inputs.engines_only &
 
 # Every push to a branch runs CI, so a same-repository branch is green before its PR opens. Fork pull requests run
 # this workflow against their prospective merge without requiring the maintainer to copy the branch here.
-# A same-repository pull_request run skips the work and uses a different result name: its skipped check must never
-# satisfy CI result while the branch's push run is still running. Tag pushes do not run CI: release.yml checks a
+# A same-repository pull_request run skips the work and publishes a different result name so it can never satisfy
+# CI result while the branch's push run is still running. Tag pushes do not run CI: release.yml checks a
 # release's install before tagging it. Actions are pinned by commit; Dependabot proposes their updates.
 # Release branches (release/*), main, and pull requests targeting main run every verification lane unconditionally fresh.
 # Once a day the install jobs and cross-browser engines run on dev; the schedule on main only starts that daily run on dev.
@@ -1534,9 +1534,11 @@ jobs:
 
     # One check for the branch rulesets to require. Requiring an individual shard would leave a pull request pending
     # when that shard is not selected. Every selected lane must run fresh and pass; no artifact markers or reuse.
+    # Keep this job active on pull_request events so GitHub evaluates the dynamic name instead of displaying the raw
+    # expression on a skipped job; step-level guards skip checkout and verdict on same-repo and metadata-only runs.
     result:
         name: ${{ github.event_name == 'pull_request' && github.event.action == 'edited' && github.event.changes.base == null && 'CI result (metadata edit only)' || github.event_name == 'pull_request' && github.event.action != 'edited' && github.event.pull_request.head.repo.full_name == github.repository && 'CI result (push runs separately)' || github.event_name == 'workflow_dispatch' && inputs.engines_only && 'CI result (engines only)' || github.event_name == 'workflow_dispatch' && inputs.daily && github.ref == 'refs/heads/dev' && 'CI result (daily)' || 'CI result' }}
-        if: ${{ always() && github.event_name != 'schedule' && (github.event_name != 'pull_request' || (github.event.action == 'edited' && github.event.changes.base != null) || (github.event.action != 'edited' && github.event.pull_request.head.repo.full_name != github.repository)) }}
+        if: ${{ always() && github.event_name != 'schedule' }}
         needs: [changes, quick, importmap, lint-kit, php, static-site, fresh-install, docker-install, test-host, prod-image]
         runs-on: ubuntu-24.04-arm
         outputs:
@@ -1546,8 +1548,20 @@ jobs:
         permissions:
             contents: read
         steps:
+            - name: Record why this pull request run skipped duplicate work
+              id: skipped-note
+              if: ${{ !cancelled() && github.event_name == 'pull_request' && ((github.event.action == 'edited' && github.event.changes.base == null) || (github.event.action != 'edited' && github.event.pull_request.head.repo.full_name == github.repository)) }}
+              env:
+                  ACTION: ${{ github.event.action }}
+              run: |
+                  if [ "$ACTION" = edited ]; then
+                      echo "Metadata-only pull request edit (title or body); existing CI verdict remains authoritative." >> "$GITHUB_STEP_SUMMARY"
+                  else
+                      echo "Same-repository pull request; CI runs on the branch push event." >> "$GITHUB_STEP_SUMMARY"
+                  fi
+
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              if: ${{ always() }}
+              if: ${{ always() && (github.event_name != 'pull_request' || (github.event.action == 'edited' && github.event.changes.base != null) || (github.event.action != 'edited' && github.event.pull_request.head.repo.full_name != github.repository)) }}
               with:
                   persist-credentials: false
                   sparse-checkout: |
@@ -1555,7 +1569,7 @@ jobs:
 
             - name: Every selected lane passed fresh
               id: finish
-              if: ${{ always() }}
+              if: ${{ always() && (github.event_name != 'pull_request' || (github.event.action == 'edited' && github.event.changes.base != null) || (github.event.action != 'edited' && github.event.pull_request.head.repo.full_name != github.repository)) }}
               env:
                   NEEDS: ${{ toJSON(needs) }}
                   PLAN: ${{ needs.changes.outputs.plan }}
