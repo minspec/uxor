@@ -1,8 +1,8 @@
 # Contributing to UXor
 
 This guide covers contributions to UXor's Symfony UX Toolkit kit, whose recipe sources live at the repository root
-beside `manifest.json`. The optional companion Composer packages ([`xormania/uxor`](https://github.com/xormania/uxor-companion)
-and [`xormania/php-xor`](https://github.com/xormania/php-xor)) live in separate repositories
+beside `manifest.json`. The optional companion Composer packages ([`minspec/uxor-companion`](https://github.com/minspec/uxor-companion)
+and [`minspec/symple`](https://github.com/minspec/symple)) live in separate repositories
 ([Optional companion packages](INSTALL.md#optional-companion-packages)); to use the kit in a Symfony application, start
 with [INSTALL.md](INSTALL.md).
 
@@ -73,7 +73,7 @@ Use this index to find the canonical guide, local verification command, or task 
 ## Project boundaries
 
 This repository develops and ships UXor's Symfony UX Toolkit kit, its static documentation website, and its internal
-Symfony test host. Companion Composer packages (`xormania/uxor` and `xormania/php-xor`) keep independent repositories,
+Symfony test host. Companion Composer packages (`minspec/uxor-companion` and `minspec/symple`) keep independent repositories,
 release cycles, and private security disclosure channels ([SECURITY.md](SECURITY.md#companion-packages)). This guide
 governs UXor contributions only; consuming applications keep their own instructions, ownership, review, and release
 decisions.
@@ -408,7 +408,7 @@ commits (no squash or rebase), and target every ordinary contribution at `dev`.
     covered by the `work` ruleset (excluding `work/*--*`); track progress in a draft PR to `dev`.
   - `release/X.Y.Z`: optional short-lived hotfix cut from `main` or release freeze cut from `dev`, deleted after merge.
 - **Trying unreleased work:** consumer docs always pin a release tag; contributors can test unreleased commits with
-  `--kit=https://github.com/xormania/uxor:dev` or a 40-char commit SHA (branch names containing `/` are not supported by
+  `--kit=https://github.com/minspec/uxor:dev` or a 40-char commit SHA (branch names containing `/` are not supported by
   `ux:install`).
 - **Authorship, attribution, and mentions:** commit under your own authorized Git identity, preserve human authorship
   and legal notices, and never publish which AI model, assistant, provider, or version performed, reviewed, or routed

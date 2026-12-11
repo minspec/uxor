@@ -29,7 +29,7 @@ from tools.lib.kit import REPO_ROOT, load_strict_json, read_utf8
 from tools.lib.markdown import broken_relative_markdown_links, scan_markdown
 
 _MOVING_REF_URL_RE = re.compile(
-    r"https?://(?:github\.com/xormania/uxor/(?:blob|tree|raw)|raw\.githubusercontent\.com/xormania/uxor)/"
+    r"https?://(?:github\.com/minspec/uxor/(?:blob|tree|raw)|raw\.githubusercontent\.com/minspec/uxor)/"
     r"(?:main|master|dev|HEAD)(?:/|\b)",
     re.IGNORECASE,
 )
@@ -213,13 +213,13 @@ class VerificationDocsTest(unittest.TestCase):
         )
 
         samples = (
-            "https://github.com/xormania/uxor/blob/main/FOR-AGENTS.md",
-            "https://github.com/xormania/uxor/raw/main/docs/RECIPES.md",
-            "https://github.com/xormania/uxor/blob/dev/docs/GUIDE.md",
-            "https://github.com/xormania/uxor/blob/HEAD/SECURITY.md",
-            "https://raw.githubusercontent.com/xormania/uxor/main/docs/RECIPES.md",
-            "https://raw.githubusercontent.com/xormania/uxor/dev/FOR-AGENTS.md",
-            "https://raw.githubusercontent.com/xormania/uxor/HEAD/INSTALL.md",
+            "https://github.com/minspec/uxor/blob/main/FOR-AGENTS.md",
+            "https://github.com/minspec/uxor/raw/main/docs/RECIPES.md",
+            "https://github.com/minspec/uxor/blob/dev/docs/GUIDE.md",
+            "https://github.com/minspec/uxor/blob/HEAD/SECURITY.md",
+            "https://raw.githubusercontent.com/minspec/uxor/main/docs/RECIPES.md",
+            "https://raw.githubusercontent.com/minspec/uxor/dev/FOR-AGENTS.md",
+            "https://raw.githubusercontent.com/minspec/uxor/HEAD/INSTALL.md",
         )
         for url in samples:
             hits = _moving_ref_violations([("README.md", f"See [doc]({url}).\n")])
@@ -261,43 +261,43 @@ class VerificationDocsTest(unittest.TestCase):
             return "\n".join(companion_docs_policy_problems(copy_docs))
 
         self.assertRegex(
-            _mutate("INSTALL.md", lambda s: s.replace("https://github.com/xormania/uxor-companion", "https://example.invalid")),
-            r"row for xormania/uxor missing canonical source",
+            _mutate("INSTALL.md", lambda s: s.replace("https://github.com/minspec/uxor-companion", "https://example.invalid")),
+            r"row for minspec/uxor-companion missing canonical source",
         )
         self.assertRegex(
-            _mutate("INSTALL.md", lambda s: s.replace("https://packagist.org/packages/xormania/php-xor", "https://example.invalid")),
-            r"row for xormania/php-xor missing Packagist registry",
+            _mutate("INSTALL.md", lambda s: s.replace("https://packagist.org/packages/minspec/symple", "https://example.invalid")),
+            r"row for minspec/symple missing Packagist registry",
         )
         self.assertRegex(
             _mutate(
                 "INSTALL.md",
-                lambda s: s.replace("https://github.com/xormania/uxor-companion/security/advisories/new", "__SWAP__", 1)
+                lambda s: s.replace("https://github.com/minspec/uxor-companion/security/advisories/new", "__SWAP__", 1)
                 .replace(
-                    "https://github.com/xormania/php-xor/security/advisories/new",
-                    "https://github.com/xormania/uxor-companion/security/advisories/new",
+                    "https://github.com/minspec/symple/security/advisories/new",
+                    "https://github.com/minspec/uxor-companion/security/advisories/new",
                     1,
                 )
-                .replace("__SWAP__", "https://github.com/xormania/php-xor/security/advisories/new", 1),
+                .replace("__SWAP__", "https://github.com/minspec/symple/security/advisories/new", 1),
             ),
-            r"row for xormania/uxor missing private security disclosure",
+            r"row for minspec/uxor-companion missing private security disclosure",
             "swapping URLs across companion rows must fail structural per-row verification",
         )
         self.assertRegex(
             _mutate(
                 "SECURITY.md",
-                lambda s: s.replace("https://github.com/xormania/uxor-companion/security/advisories/new", "https://example.invalid"),
+                lambda s: s.replace("https://github.com/minspec/uxor-companion/security/advisories/new", "https://example.invalid"),
             ),
-            r"entry for xormania/uxor missing private security disclosure",
+            r"entry for minspec/uxor-companion missing private security disclosure",
         )
         self.assertRegex(
             _mutate(
                 "SECURITY.md",
                 lambda s: s.replace(
-                    "https://github.com/xormania/uxor-companion/security/advisories/new",
-                    "https://evil.example/?next=https://github.com/xormania/uxor-companion/security/advisories/new",
+                    "https://github.com/minspec/uxor-companion/security/advisories/new",
+                    "https://evil.example/?next=https://github.com/minspec/uxor-companion/security/advisories/new",
                 ),
             ),
-            r"entry for xormania/uxor missing private security disclosure",
+            r"entry for minspec/uxor-companion missing private security disclosure",
         )
         self.assertRegex(_mutate("INSTALL.md", lambda s: s.replace("--no-dev", "removed")), r"boundary/trust field")
         self.assertRegex(_mutate("INSTALL.md", lambda s: s.replace("--trust-project-code", "removed")), r"boundary/trust field")
@@ -315,20 +315,20 @@ class VerificationDocsTest(unittest.TestCase):
             r"version-matched",
         )
         self.assertRegex(
-            _mutate("docs/TESTING.md", lambda _s: "Install `xormania/php-xor` to run browser diagnostics.\n"),
+            _mutate("docs/TESTING.md", lambda _s: "Install `minspec/symple` to run browser diagnostics.\n"),
             r"without linking its trust/security handoff",
         )
         self.assertRegex(
-            _mutate("AGENTS.md", lambda _s: "Install `xormania/php-xor` for Mago.\n"),
+            _mutate("AGENTS.md", lambda _s: "Install `minspec/symple` for Mago.\n"),
             r"AGENTS\.md advertises executable companion tooling without linking",
         )
 
     def test_static_companion_live_readiness_validator_verifies_packagist_semver_and_pvr(self) -> None:
-        php_xor = next((entry for entry in COMPANION_POLICY if entry["packageName"] == "xormania/php-xor"), None)
-        uxor = next((entry for entry in COMPANION_POLICY if entry["packageName"] == "xormania/uxor"), None)
-        self.assertIsNotNone(php_xor)
-        self.assertIsNotNone(uxor)
-        assert php_xor is not None and uxor is not None
+        symple = next((entry for entry in COMPANION_POLICY if entry["packageName"] == "minspec/symple"), None)
+        uxor_companion = next((entry for entry in COMPANION_POLICY if entry["packageName"] == "minspec/uxor-companion"), None)
+        self.assertIsNotNone(symple)
+        self.assertIsNotNone(uxor_companion)
+        assert symple is not None and uxor_companion is not None
 
         self.assertEqual(parse_stable_semver("0.1.0"), [0, 1, 0, 0])
         self.assertEqual(parse_stable_semver("v1.2.3"), [1, 2, 3, 0])
@@ -339,56 +339,56 @@ class VerificationDocsTest(unittest.TestCase):
                 [v.get("version"), (v.get("source") or {}).get("url")]
                 for v in expand_packagist_p2_versions(
                     [
-                        {"version": "0.1.1", "source": {"url": "https://github.com/xormania/php-xor.git"}},
+                        {"version": "0.1.1", "source": {"url": "https://github.com/minspec/symple.git"}},
                         {"version": "0.1.0"},
                     ]
                 )
             ],
             [
-                ["0.1.1", "https://github.com/xormania/php-xor.git"],
-                ["0.1.0", "https://github.com/xormania/php-xor.git"],
+                ["0.1.1", "https://github.com/minspec/symple.git"],
+                ["0.1.0", "https://github.com/minspec/symple.git"],
             ],
         )
 
-        valid_php_xor = {
+        valid_symple = {
             "packagistJson": {
                 "package": {
-                    "name": "xormania/php-xor",
-                    "repository": "https://github.com/xormania/php-xor.git",
+                    "name": "minspec/symple",
+                    "repository": "https://github.com/minspec/symple.git",
                     "abandoned": False,
                 }
             },
             "packagistP2Json": {
                 "packages": {
-                    "xormania/php-xor": [
-                        {"version": "0.1.0", "source": {"url": "https://github.com/xormania/php-xor.git"}},
+                    "minspec/symple": [
+                        {"version": "0.1.0", "source": {"url": "https://github.com/minspec/symple.git"}},
                     ]
                 }
             },
             "privateReportingJson": {"enabled": True},
         }
-        self.assertEqual(validate_companion_live_state(php_xor, valid_php_xor), [])
+        self.assertEqual(validate_companion_live_state(symple, valid_symple), [])
 
         self.assertRegex(
             "\n".join(
                 validate_companion_live_state(
-                    php_xor,
+                    symple,
                     {
-                        **valid_php_xor,
-                        "packagistJson": {"package": {**valid_php_xor["packagistJson"]["package"], "name": "xormania/other-package"}},
+                        **valid_symple,
+                        "packagistJson": {"package": {**valid_symple["packagistJson"]["package"], "name": "minspec/other-package"}},
                     },
                 )
             ),
-            r'Packagist package name is "xormania/other-package"',
+            r'Packagist package name is "minspec/other-package"',
         )
         self.assertRegex(
             "\n".join(
                 validate_companion_live_state(
-                    php_xor,
+                    symple,
                     {
-                        **valid_php_xor,
+                        **valid_symple,
                         "packagistJson": {
-                            "package": {**valid_php_xor["packagistJson"]["package"], "repository": "https://github.com/xormania/other.git"}
+                            "package": {**valid_symple["packagistJson"]["package"], "repository": "https://github.com/minspec/other.git"}
                         },
                     },
                 )
@@ -398,10 +398,10 @@ class VerificationDocsTest(unittest.TestCase):
         self.assertRegex(
             "\n".join(
                 validate_companion_live_state(
-                    php_xor,
+                    symple,
                     {
-                        **valid_php_xor,
-                        "packagistJson": {"package": {**valid_php_xor["packagistJson"]["package"], "abandoned": True}},
+                        **valid_symple,
+                        "packagistJson": {"package": {**valid_symple["packagistJson"]["package"], "abandoned": True}},
                     },
                 )
             ),
@@ -410,8 +410,8 @@ class VerificationDocsTest(unittest.TestCase):
         self.assertRegex(
             "\n".join(
                 validate_companion_live_state(
-                    php_xor,
-                    {**valid_php_xor, "packagistP2Json": {"packages": {"xormania/php-xor": []}}},
+                    symple,
+                    {**valid_symple, "packagistP2Json": {"packages": {"minspec/symple": []}}},
                 )
             ),
             r"publishes no releases",
@@ -419,61 +419,61 @@ class VerificationDocsTest(unittest.TestCase):
         self.assertRegex(
             "\n".join(
                 validate_companion_live_state(
-                    php_xor,
+                    symple,
                     {
-                        **valid_php_xor,
+                        **valid_symple,
                         "packagistP2Json": {
                             "packages": {
-                                "xormania/php-xor": [
-                                    {"version": "dev-main", "source": {"url": "https://github.com/xormania/php-xor.git"}},
-                                    {"version": "0.2.0-beta1", "source": {"url": "https://github.com/xormania/php-xor.git"}},
+                                "minspec/symple": [
+                                    {"version": "dev-main", "source": {"url": "https://github.com/minspec/symple.git"}},
+                                    {"version": "0.2.0-beta1", "source": {"url": "https://github.com/minspec/symple.git"}},
                                 ]
                             }
                         },
                     },
                 )
             ),
-            r"no published stable Packagist release from https://github\.com/xormania/php-xor",
+            r"no published stable Packagist release from https://github\.com/minspec/symple",
         )
         self.assertRegex(
             "\n".join(
                 validate_companion_live_state(
-                    php_xor,
+                    symple,
                     {
-                        **valid_php_xor,
+                        **valid_symple,
                         "packagistP2Json": {
                             "packages": {
-                                "xormania/php-xor": [
-                                    {"version": "0.1.0", "source": {"url": "https://github.com/xormania/uxor.git"}},
+                                "minspec/symple": [
+                                    {"version": "0.1.0", "source": {"url": "https://github.com/minspec/uxor.git"}},
                                 ]
                             }
                         },
                     },
                 )
             ),
-            r"no published stable Packagist release from https://github\.com/xormania/php-xor",
+            r"no published stable Packagist release from https://github\.com/minspec/symple",
         )
         self.assertRegex(
-            "\n".join(validate_companion_live_state(php_xor, {**valid_php_xor, "packagistJson": None})),
+            "\n".join(validate_companion_live_state(symple, {**valid_symple, "packagistJson": None})),
             r"Packagist package metadata unavailable",
         )
         self.assertRegex(
-            "\n".join(validate_companion_live_state(php_xor, {**valid_php_xor, "privateReportingJson": {"enabled": False}})),
+            "\n".join(validate_companion_live_state(symple, {**valid_symple, "privateReportingJson": {"enabled": False}})),
             r"private vulnerability reporting is not enabled",
         )
 
-        valid_uxor = {
-            "packagistJson": {"package": {"name": "xormania/uxor", "repository": "https://github.com/xormania/uxor-companion"}},
+        valid_uxor_companion = {
+            "packagistJson": {"package": {"name": "minspec/uxor-companion", "repository": "https://github.com/minspec/uxor-companion"}},
             "packagistP2Json": {
                 "packages": {
-                    "xormania/uxor": [
-                        {"version": "0.1.0", "source": {"url": "https://github.com/xormania/uxor-companion.git"}},
+                    "minspec/uxor-companion": [
+                        {"version": "0.1.0", "source": {"url": "https://github.com/minspec/uxor-companion.git"}},
                     ]
                 }
             },
             "privateReportingJson": {"enabled": True},
         }
-        self.assertEqual(validate_companion_live_state(uxor, valid_uxor), [])
+        self.assertEqual(validate_companion_live_state(uxor_companion, valid_uxor_companion), [])
 
     def test_tracked_markdown_relative_links_and_heading_anchors_resolve_across_repository(self) -> None:
         docs_by_path = load_tracked_markdown(REPO_ROOT)
@@ -563,7 +563,7 @@ class VerificationDocsTest(unittest.TestCase):
 
     def test_bundled_kit_guides_omit_unversioned_pages_agent_indexes(self) -> None:
         omit_re = re.compile(r"\n?<!--\s*bundle:omit:start\s*-->(.*?)<!--\s*bundle:omit:end\s*-->\n?", re.S)
-        unversioned_re = re.compile(r"https://xormania\.github\.io/uxor/(?:llms(?:-full)?\.txt|recipes\.json)\b", re.I)
+        unversioned_re = re.compile(r"https://minspec\.github\.io/uxor/(?:llms(?:-full)?\.txt|recipes\.json)\b", re.I)
         forbidden_in_omit_re = re.compile(
             r"(?:^#{1,6}\s|security/advisories|trust-project-code|auto-setup|allow-plugins|trusted input)",
             re.M | re.I,

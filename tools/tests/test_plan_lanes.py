@@ -566,7 +566,7 @@ class PlanLanesTest(unittest.TestCase):
             self.assertEqual(pos, len(tokens), f"unparsed tokens in {expr!r}")
             return val
 
-        repo = "xormania/uxor"
+        repo = "minspec/uxor"
         cases = (
             # (label, head_repo, action, changes, expected_run, expected_result_name, expected_group)
             ("same-repo opened", repo, "opened", {}, False, "CI result (push runs separately)", "ci-refs/pull/42/merge"),

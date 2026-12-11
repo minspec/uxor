@@ -61,15 +61,15 @@ _INACCURATE_NO_DEV_RE = re.compile(
     re.IGNORECASE,
 )
 _COMPOSER_REQUIRE_LINE_RE = re.compile(r"\bcomposer\s+require\b", re.IGNORECASE)
-_XORMANIA_PKG_RE = re.compile(r"(?<![/\w.-])(xormania/[a-z0-9._-]+)(?![\w./-])", re.IGNORECASE)
+_MINSPEC_PKG_RE = re.compile(r"(?<![/\w.-])(minspec/[a-z0-9._-]+)(?![\w./-])", re.IGNORECASE)
 _ALLOW_PLUGIN_RE = re.compile(
-    r"\bcomposer\s+config\s+allow-plugins\.([a-z0-9._-]+/[a-z0-9._-]+)\s+true\b",
+    r"""\bcomposer\s+config\s+['"]?allow-plugins\.([a-z0-9._-]+/[a-z0-9._-]+)['"]?\s+true\b""",
     re.IGNORECASE,
 )
 _COMPANION_ACTION_RE = re.compile(
-    r"\b(?:xormania/php-xor|composer\s+require\b[^\n]*\bxormania/[a-z0-9._-]+|"
-    r"composer\s+config\s+allow-plugins\.[a-z0-9._-]+/[a-z0-9._-]+|"
-    r"vendor/bin/(?:uxor|php-xor)(?:-[a-z0-9-]+)?|extra\.php-xor\b|php_xor_[a-z0-9_]+)\b",
+    r"\b(?:minspec/symple|composer\s+require\b[^\n]*\bminspec/[a-z0-9._-]+|"
+    r"""composer\s+config\s+['"]?allow-plugins\.[a-z0-9._-]+/[a-z0-9._-]+['"]?|"""
+    r"vendor/bin/(?:uxor|symple)(?:-[a-z0-9-]+)?|extra\.symple\b|symple_[a-z0-9_]+)\b",
     re.IGNORECASE,
 )
 _VERSION_MATCHED_RE = re.compile(r"\b(?:version-matched|shared[- ]version)\b", re.IGNORECASE)
@@ -191,7 +191,7 @@ def _scan_command_snippet(
             req_match = _COMPOSER_REQUIRE_LINE_RE.search(stmt)
             if req_match is None:
                 continue
-            for pkg_match in _XORMANIA_PKG_RE.finditer(stmt[req_match.start() :]):
+            for pkg_match in _MINSPEC_PKG_RE.finditer(stmt[req_match.start() :]):
                 pkg_raw = pkg_match.group(1)
                 pkg_name = pkg_raw.lower()
                 if pkg_name not in policy_by_name:
@@ -776,7 +776,7 @@ def _fetch_json(url: str, *, token: str = "", accept: str | None = None) -> dict
     parsed = _assert_allowed_url(url)
     headers = {
         "Accept": accept or ("application/vnd.github+json" if parsed.hostname == "api.github.com" else "application/json"),
-        "User-Agent": "xormania-uxor-companion-check",
+        "User-Agent": "minspec-uxor-companion-check",
     }
     if parsed.hostname == "api.github.com" and token:
         headers["Authorization"] = f"Bearer {token}"

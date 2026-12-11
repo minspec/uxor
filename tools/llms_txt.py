@@ -83,16 +83,32 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     ref = ref_match.group(1)
 
-    # Once the release is tagged, its llms.txt is the one the tag holds
+    manifest = loads_strict_json(_read("manifest.json"))
+    kit = kit_identity(manifest)
+    raw = kit["raw"](ref)
+
+    # Once the release is tagged, its llms.txt is the one the tag holds — unless the kit's repository
+    # homepage changed since that tag (e.g. an organization transfer), in which case regenerate against
+    # the current homepage so links and website rewriting stay aligned.
+    released: str | None = None
     tagged = subprocess.run(
         ["git", "-C", str(root), "show", f"refs/tags/{ref}:llms.txt"],
         capture_output=True,
     )
-    released = tagged.stdout.decode("utf-8") if tagged.returncode == 0 else None
-
-    manifest = loads_strict_json(_read("manifest.json"))
-    kit = kit_identity(manifest)
-    raw = kit["raw"](ref)
+    if tagged.returncode == 0:
+        tagged_manifest_proc = subprocess.run(
+            ["git", "-C", str(root), "show", f"refs/tags/{ref}:manifest.json"],
+            capture_output=True,
+        )
+        same_homepage = True
+        if tagged_manifest_proc.returncode == 0:
+            try:
+                tagged_kit = kit_identity(loads_strict_json(tagged_manifest_proc.stdout.decode("utf-8")))
+                same_homepage = tagged_kit["homepage"] == kit["homepage"]
+            except Exception:
+                same_homepage = False
+        if same_homepage:
+            released = tagged.stdout.decode("utf-8")
     recipes = list_recipes(root)
 
     # docs/RECIPES.md: each "## Group" heading, then rows "| [`name`](../name/README.md) ... | description |"

@@ -91,12 +91,12 @@ final class RecipeDocsTest extends WebsiteTestCase
 
     public function testTheInstallStepNamesTheRelease(): void
     {
-        self::assertStringContainsString('ux:install badge --kit=https://github.com/xormania/uxor:0.4.0', self::recipeHtml('badge'));
+        self::assertStringContainsString('ux:install badge --kit=https://github.com/minspec/uxor:0.4.0', self::recipeHtml('badge'));
         self::assertStringNotContainsString('Find this recipe in the latest published catalog', self::recipeHtml('badge'));
         self::assertStringNotContainsString('Find this recipe in the latest published catalog', self::page('r/badge.md'));
         self::assertStringNotContainsString('recipe-source-note', self::page('r/duplicate-snippets.md'));
         self::assertStringNotContainsString('Find this recipe in the latest published catalog', self::recipeHtml('duplicate-snippets'));
-        self::assertStringContainsString("```shell\nphp bin/console ux:install badge --kit=https://github.com/xormania/uxor:0.4.0\n```", self::page('r/badge.md'));
+        self::assertStringContainsString("```shell\nphp bin/console ux:install badge --kit=https://github.com/minspec/uxor:0.4.0\n```", self::page('r/badge.md'));
     }
 
     public function testTheManualTabRegistersChartWithAssetMapper(): void
@@ -158,7 +158,7 @@ final class RecipeDocsTest extends WebsiteTestCase
             self::assertDoesNotMatchRegularExpression('/^```\S+\h+\{/m', $markdown, "$name: no render metadata in Markdown");
             self::assertStringNotContainsString('--kit '.basename(self::source()), $markdown, "$name: never Toolkit's own install line");
             if (str_contains((string) $recipe->doc, '::: installation')) {
-                self::assertStringContainsString("ux:install $name --kit=https://github.com/xormania/uxor:0.4.0", $markdown, $name);
+                self::assertStringContainsString("ux:install $name --kit=https://github.com/minspec/uxor:0.4.0", $markdown, $name);
             }
         }
     }

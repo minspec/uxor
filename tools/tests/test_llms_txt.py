@@ -187,6 +187,37 @@ class LlmsTxtTest(unittest.TestCase):
         self.assertEqual(check.returncode, 1)
         self.assertRegex(check.stderr, r"llms\.txt is stale")
 
+    def test_regenerates_llms_txt_when_repository_homepage_changes_after_tag(self) -> None:
+        k = self._kit("# Changelog\n\n## [Unreleased]\n\n## [1.2.0] - 2026-01-01\n")
+        k.git("init", "-q")
+        self.assertEqual(k.run().returncode, 0)
+        k.git("add", "-A")
+        k.git("commit", "-q", "-m", "release 1.2.0")
+        k.git("tag", "-a", "1.2.0", "-m", "Fixture 1.2.0")
+
+        # Transfer repository to a new organization while 1.2.0 remains the latest release tag.
+        k.write(
+            "manifest.json",
+            json.dumps(
+                {
+                    "name": "Fixture",
+                    "homepage": "https://github.com/neworg/kit",
+                    "description": "A fixture kit.",
+                }
+            ),
+        )
+        stale = k.run("--check")
+        self.assertEqual(stale.returncode, 1)
+        self.assertRegex(stale.stderr, r"llms\.txt is stale")
+
+        run = k.run()
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        llms = k.llms()
+        self.assertRegex(llms, r"--kit=https://github\.com/neworg/kit:1\.2\.0`")
+        self.assertRegex(llms, r"raw\.githubusercontent\.com/neworg/kit/1\.2\.0/button/README\.md")
+        self.assertNotIn("example/kit", llms)
+        self.assertEqual(k.run("--check").returncode, 0)
+
     def test_website_category_index_preserves_order_and_fails_checks_on_missing_or_stale_output(self) -> None:
         k = self._kit(UNRELEASED)
         categories = "website/resources/recipe-categories.json"

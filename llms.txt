@@ -4,150 +4,150 @@
 
 The UXor Symfony UX Toolkit supplies recipes that copy source files directly into your Symfony application. Each recipe documents its use and any component API.
 
-The links below point at release `0.4.0`, the version this file was written for: install recipes directly with `--kit=https://github.com/xormania/uxor:0.4.0` (zero dev companion packages) or start with an optional `require-dev` companion package listed below.
+The links below point at release `0.4.0`, the version this file was written for: install recipes directly with `--kit=https://github.com/minspec/uxor:0.4.0` (zero dev companion packages) or start with an optional `require-dev` companion package listed below.
 
 ## Start here
 
 ### Getting started
 
-- [Set up the toolkit](https://raw.githubusercontent.com/xormania/uxor/0.4.0/INSTALL.md): Two-lane quick start: fast coding-agent setup with xormania/uxor (require-dev) or recipes-only Symfony UX Toolkit setup with Tailwind CSS v4 and AssetMapper.
-- [Use and update recipes](https://raw.githubusercontent.com/xormania/uxor/0.4.0/docs/GUIDE.md): Install recipes, adapt the files in your application, and use them with Turbo and Live Components.
+- [Set up the toolkit](https://raw.githubusercontent.com/minspec/uxor/0.4.0/INSTALL.md): Two-lane quick start: fast agent setup with minspec/uxor-companion (require-dev) or recipes-only UX Toolkit setup with Tailwind CSS v4 and AssetMapper.
+- [Use and update recipes](https://raw.githubusercontent.com/minspec/uxor/0.4.0/docs/GUIDE.md): Install recipes, adapt the files in your application, and use them with Turbo and Live Components.
 
 ### Guides & reference
 
-- [Test a recipe in your application](https://raw.githubusercontent.com/xormania/uxor/0.4.0/docs/APPLICATION-TESTING.md): Verify installation, exercise a user journey and record what passed in your Symfony application.
-- [Changelog](https://raw.githubusercontent.com/xormania/uxor/0.4.0/CHANGELOG.md): Release history, breaking changes and upgrade notes for every UXor version.
+- [Test a recipe in your application](https://raw.githubusercontent.com/minspec/uxor/0.4.0/docs/APPLICATION-TESTING.md): Verify installation, exercise a user journey and record what passed in your Symfony application.
+- [Changelog](https://raw.githubusercontent.com/minspec/uxor/0.4.0/CHANGELOG.md): Release history, breaking changes and upgrade notes for every UXor version.
 
 ### Repository and agent references
 
-- [For agents](https://raw.githubusercontent.com/xormania/uxor/0.4.0/FOR-AGENTS.md): use UXor in the selected Symfony application
-- [Project agents snippet](https://raw.githubusercontent.com/xormania/uxor/0.4.0/docs/PROJECT-AGENTS-SNIPPET.md): optional application guidance when existing project or package-managed instructions need a short UXor entry
-- [README](https://raw.githubusercontent.com/xormania/uxor/0.4.0/README.md): what the kit is, how to install it, requirements
-- [Recipes](https://raw.githubusercontent.com/xormania/uxor/0.4.0/docs/RECIPES.md): every recipe, one line each
+- [For agents](https://raw.githubusercontent.com/minspec/uxor/0.4.0/FOR-AGENTS.md): use UXor in the selected Symfony application
+- [Project agents snippet](https://raw.githubusercontent.com/minspec/uxor/0.4.0/docs/PROJECT-AGENTS-SNIPPET.md): optional application guidance when existing project or package-managed instructions need a short UXor entry
+- [README](https://raw.githubusercontent.com/minspec/uxor/0.4.0/README.md): what the kit is, how to install it, requirements
+- [Recipes](https://raw.githubusercontent.com/minspec/uxor/0.4.0/docs/RECIPES.md): every recipe, one line each
 
 ## Theme
 
-- [theme](https://raw.githubusercontent.com/xormania/uxor/0.4.0/theme/README.md): UXor's light and dark color roles (derived from `--uxor-brand`), on-fill text roles (`fg-on-*`), chart series, motion tokens, and low-specificity base form-control styles as one stylesheet (`uxor.css`) for Tailwind CSS v4.
-- [theme-toggle](https://raw.githubusercontent.com/xormania/uxor/0.4.0/theme-toggle/README.md): A button switching between the light and dark themes, remembered in `localStorage` and following the system preference until the user chooses.
+- [theme](https://raw.githubusercontent.com/minspec/uxor/0.4.0/theme/README.md): UXor's light and dark color roles (derived from `--uxor-brand`), on-fill text roles (`fg-on-*`), chart series, motion tokens, and low-specificity base form-control styles as one stylesheet (`uxor.css`) for Tailwind CSS v4.
+- [theme-toggle](https://raw.githubusercontent.com/minspec/uxor/0.4.0/theme-toggle/README.md): A button switching between the light and dark themes, remembered in `localStorage` and following the system preference until the user chooses.
 
 ## Shared code
 
-- [attributes](https://raw.githubusercontent.com/xormania/uxor/0.4.0/attributes/README.md): Shared Twig filters (`uxor_safe_attributes`, `uxor_safe_url`, including `same_origin` POST form action validation) enforcing UXor's HTML attribute and URL policy across all Twig component recipes. Copies PHP classes into `src/UXor/`.
-- [dialog](https://raw.githubusercontent.com/xormania/uxor/0.4.0/dialog/README.md): Shared `DialogController` base class and native `<dialog>` entrance and exit transitions for `modal`, `drawer`, `command-palette`, and `confirm-dialog`, one JavaScript module using the Web Animations API and respecting `prefers-reduced-motion`.
-- [floating](https://raw.githubusercontent.com/xormania/uxor/0.4.0/floating/README.md): The positioning shared by `dropdown`, `popover` (so `date-picker`) and `tooltip`, one JavaScript module: a floating element placed next to the element it belongs to, flipped to the other side when it does not fit, kept in the viewport and following it on scroll and resize.
-- [navigation](https://raw.githubusercontent.com/xormania/uxor/0.4.0/navigation/README.md): What the navigation recipes (`nav-menu`, `sidebar`, `side-nav`, `section-nav`, `mobile-nav`) share, one JavaScript module: the current page's link marked `aria-current="page"`, whether a click on a link navigates this tab, a navigation opened over the page closed once the screen grows.
-- [turbo](https://raw.githubusercontent.com/xormania/uxor/0.4.0/turbo/README.md): Two JavaScript modules (`uxor-turbo.js`, `uxor-pending.js`) and two Stimulus controllers (`uxor-change-cue`, `uxor-ephemeral`) for Turbo cache and promoted-frame detection, scoped pending cues, single-record change emphasis, and ephemeral secret cleanup across Turbo snapshots and native bfcache.
+- [attributes](https://raw.githubusercontent.com/minspec/uxor/0.4.0/attributes/README.md): Shared Twig filters (`uxor_safe_attributes`, `uxor_safe_url`, including `same_origin` POST form action validation) enforcing UXor's HTML attribute and URL policy across all Twig component recipes. Copies PHP classes into `src/UXor/`.
+- [dialog](https://raw.githubusercontent.com/minspec/uxor/0.4.0/dialog/README.md): Shared `DialogController` base class and native `<dialog>` entrance and exit transitions for `modal`, `drawer`, `command-palette`, and `confirm-dialog`, one JavaScript module using the Web Animations API and respecting `prefers-reduced-motion`.
+- [floating](https://raw.githubusercontent.com/minspec/uxor/0.4.0/floating/README.md): The positioning shared by `dropdown`, `popover` (so `date-picker`) and `tooltip`, one JavaScript module: a floating element placed next to the element it belongs to, flipped to the other side when it does not fit, kept in the viewport and following it on scroll and resize.
+- [navigation](https://raw.githubusercontent.com/minspec/uxor/0.4.0/navigation/README.md): What the navigation recipes (`nav-menu`, `sidebar`, `side-nav`, `section-nav`, `mobile-nav`) share, one JavaScript module: the current page's link marked `aria-current="page"`, whether a click on a link navigates this tab, a navigation opened over the page closed once the screen grows.
+- [turbo](https://raw.githubusercontent.com/minspec/uxor/0.4.0/turbo/README.md): Two JavaScript modules (`uxor-turbo.js`, `uxor-pending.js`) and two Stimulus controllers (`uxor-change-cue`, `uxor-ephemeral`) for Turbo cache and promoted-frame detection, scoped pending cues, single-record change emphasis, and ephemeral secret cleanup across Turbo snapshots and native bfcache.
 
 ## Basic components
 
-- [alert](https://raw.githubusercontent.com/xormania/uxor/0.4.0/alert/README.md): A message for information, success, a warning or an error, optionally dismissible.
-- [avatar](https://raw.githubusercontent.com/xormania/uxor/0.4.0/avatar/README.md): A user's picture, with a fallback, in several sizes, round or with rounded corners.
-- [badge](https://raw.githubusercontent.com/xormania/uxor/0.4.0/badge/README.md): A small label or count next to other content, such as a number of comments.
-- [button](https://raw.githubusercontent.com/xormania/uxor/0.4.0/button/README.md): A button, or a link that looks like one, in several colors, sizes and styles.
-- [button-group](https://raw.githubusercontent.com/xormania/uxor/0.4.0/button-group/README.md): Several buttons or links joined into one control.
-- [card](https://raw.githubusercontent.com/xormania/uxor/0.4.0/card/README.md): A box grouping related content: text, images, a form.
-- [checkbox](https://raw.githubusercontent.com/xormania/uxor/0.4.0/checkbox/README.md): A square box to select one or more options.
-- [dropdown](https://raw.githubusercontent.com/xormania/uxor/0.4.0/dropdown/README.md): A menu that opens from a button and closes when the user clicks or focuses outside it.
-- [indicator](https://raw.githubusercontent.com/xormania/uxor/0.4.0/indicator/README.md): A dot or number placed on another element: a status, a count, a loading label.
-- [input](https://raw.githubusercontent.com/xormania/uxor/0.4.0/input/README.md): A single-line field for any input type: text, email, number, password, URL…
-- [kbd](https://raw.githubusercontent.com/xormania/uxor/0.4.0/kbd/README.md): A keyboard key or shortcut shown in text.
-- [label](https://raw.githubusercontent.com/xormania/uxor/0.4.0/label/README.md): A text element that identifies form controls and other content.
-- [modal](https://raw.githubusercontent.com/xormania/uxor/0.4.0/modal/README.md): A dialog over the page, as a native `<dialog>`, with a close button.
-- [pagination](https://raw.githubusercontent.com/xormania/uxor/0.4.0/pagination/README.md): Links to the pages of a long list.
-- [radio](https://raw.githubusercontent.com/xormania/uxor/0.4.0/radio/README.md): A round button to choose one option among several.
-- [select](https://raw.githubusercontent.com/xormania/uxor/0.4.0/select/README.md): A list to choose one or more options.
-- [skeleton](https://raw.githubusercontent.com/xormania/uxor/0.4.0/skeleton/README.md): Placeholders shaped like the content that is loading.
-- [spinner](https://raw.githubusercontent.com/xormania/uxor/0.4.0/spinner/README.md): A spinning indicator for a loading state.
-- [table](https://raw.githubusercontent.com/xormania/uxor/0.4.0/table/README.md): Rows and columns of data.
-- [tabs](https://raw.githubusercontent.com/xormania/uxor/0.4.0/tabs/README.md): Tabs that switch between panels in place, in a row or a column, with the arrow keys of the WAI-ARIA tabs pattern.
-- [textarea](https://raw.githubusercontent.com/xormania/uxor/0.4.0/textarea/README.md): A multi-line text field, for a comment or a description.
-- [toggle](https://raw.githubusercontent.com/xormania/uxor/0.4.0/toggle/README.md): A switch for an on/off setting.
+- [alert](https://raw.githubusercontent.com/minspec/uxor/0.4.0/alert/README.md): A message for information, success, a warning or an error, optionally dismissible.
+- [avatar](https://raw.githubusercontent.com/minspec/uxor/0.4.0/avatar/README.md): A user's picture, with a fallback, in several sizes, round or with rounded corners.
+- [badge](https://raw.githubusercontent.com/minspec/uxor/0.4.0/badge/README.md): A small label or count next to other content, such as a number of comments.
+- [button](https://raw.githubusercontent.com/minspec/uxor/0.4.0/button/README.md): A button, or a link that looks like one, in several colors, sizes and styles.
+- [button-group](https://raw.githubusercontent.com/minspec/uxor/0.4.0/button-group/README.md): Several buttons or links joined into one control.
+- [card](https://raw.githubusercontent.com/minspec/uxor/0.4.0/card/README.md): A box grouping related content: text, images, a form.
+- [checkbox](https://raw.githubusercontent.com/minspec/uxor/0.4.0/checkbox/README.md): A square box to select one or more options.
+- [dropdown](https://raw.githubusercontent.com/minspec/uxor/0.4.0/dropdown/README.md): A menu that opens from a button and closes when the user clicks or focuses outside it.
+- [indicator](https://raw.githubusercontent.com/minspec/uxor/0.4.0/indicator/README.md): A dot or number placed on another element: a status, a count, a loading label.
+- [input](https://raw.githubusercontent.com/minspec/uxor/0.4.0/input/README.md): A single-line field for any input type: text, email, number, password, URL…
+- [kbd](https://raw.githubusercontent.com/minspec/uxor/0.4.0/kbd/README.md): A keyboard key or shortcut shown in text.
+- [label](https://raw.githubusercontent.com/minspec/uxor/0.4.0/label/README.md): A text element that identifies form controls and other content.
+- [modal](https://raw.githubusercontent.com/minspec/uxor/0.4.0/modal/README.md): A dialog over the page, as a native `<dialog>`, with a close button.
+- [pagination](https://raw.githubusercontent.com/minspec/uxor/0.4.0/pagination/README.md): Links to the pages of a long list.
+- [radio](https://raw.githubusercontent.com/minspec/uxor/0.4.0/radio/README.md): A round button to choose one option among several.
+- [select](https://raw.githubusercontent.com/minspec/uxor/0.4.0/select/README.md): A list to choose one or more options.
+- [skeleton](https://raw.githubusercontent.com/minspec/uxor/0.4.0/skeleton/README.md): Placeholders shaped like the content that is loading.
+- [spinner](https://raw.githubusercontent.com/minspec/uxor/0.4.0/spinner/README.md): A spinning indicator for a loading state.
+- [table](https://raw.githubusercontent.com/minspec/uxor/0.4.0/table/README.md): Rows and columns of data.
+- [tabs](https://raw.githubusercontent.com/minspec/uxor/0.4.0/tabs/README.md): Tabs that switch between panels in place, in a row or a column, with the arrow keys of the WAI-ARIA tabs pattern.
+- [textarea](https://raw.githubusercontent.com/minspec/uxor/0.4.0/textarea/README.md): A multi-line text field, for a comment or a description.
+- [toggle](https://raw.githubusercontent.com/minspec/uxor/0.4.0/toggle/README.md): A switch for an on/off setting.
 
 ## More components
 
-- [accordion](https://raw.githubusercontent.com/xormania/uxor/0.4.0/accordion/README.md): Vertically stacked disclosure sections that expand and collapse in place, with single or multiple open modes and keyboard navigation.
-- [breadcrumb](https://raw.githubusercontent.com/xormania/uxor/0.4.0/breadcrumb/README.md): A trail of links showing where the current page sits in the site hierarchy.
-- [calendar](https://raw.githubusercontent.com/xormania/uxor/0.4.0/calendar/README.md): Pick a date, several dates or a range inline: keyboard navigation, disabled dates and bounds, several months, locales, right to left, hidden inputs for forms and a `model` prop for Live Components.
-- [chart](https://raw.githubusercontent.com/xormania/uxor/0.4.0/chart/README.md): Charts with Symfony UX Chart.js in the theme's colors, light and dark, each with its data as a table; from arrays or `ChartBuilderInterface`, updated in place by Live Components.
-- [command-palette](https://raw.githubusercontent.com/xormania/uxor/0.4.0/command-palette/README.md): A `Cmd+K` / `Ctrl+K` quick-search and command modal built on native `<dialog>`, with live client filtering and keyboard navigation.
-- [confirm-dialog](https://raw.githubusercontent.com/xormania/uxor/0.4.0/confirm-dialog/README.md): A native `<dialog>` confirmation prompt with brand and danger variants and optional `Turbo.config.forms.confirm` integration.
-- [copy-button](https://raw.githubusercontent.com/xormania/uxor/0.4.0/copy-button/README.md): A one-click clipboard button with check feedback, screen-reader live announcement, and Turbo cache cleanup.
-- [data-table](https://raw.githubusercontent.com/xormania/uxor/0.4.0/data-table/README.md): A server-driven table: search, filters, sortable columns, page size and pages in a Turbo Frame, with Back and Forward through each state. Copies PHP classes into `src/UXor/`.
-- [data-table-live](https://raw.githubusercontent.com/xormania/uxor/0.4.0/data-table-live/README.md): `data-table` as a Live Component: search while typing, filters, sorting, pages and row selection for bulk actions, its state in the URL. Copies PHP classes into `src/UXor/`.
-- [date-picker](https://raw.githubusercontent.com/xormania/uxor/0.4.0/date-picker/README.md): A date or a range picked in a calendar that opens from a button or a typed field; a `DateType` opts in through the form theme.
-- [drawer](https://raw.githubusercontent.com/xormania/uxor/0.4.0/drawer/README.md): A panel sliding over one side of the page, for navigation, filters or details, as a native `<dialog>`.
-- [empty-state](https://raw.githubusercontent.com/xormania/uxor/0.4.0/empty-state/README.md): What a list or page shows when it has nothing yet, with a way forward.
-- [mobile-nav](https://raw.githubusercontent.com/xormania/uxor/0.4.0/mobile-nav/README.md): The app's navigation on small screens: a menu button in the navbar opening a modal drawer that holds the side nav, closed by a link, Escape, the backdrop and every Turbo visit.
-- [nav-menu](https://raw.githubusercontent.com/xormania/uxor/0.4.0/nav-menu/README.md): The navbar's menu: links and buttons opening submenus of links, nested at any depth, as a disclosure navigation; the current page and its submenus are marked, and the same menu opens in place in a mobile nav's drawer.
-- [navbar](https://raw.githubusercontent.com/xormania/uxor/0.4.0/navbar/README.md): The bar on top of the app: brand, navigation menu, search, actions, and the menu button opening the sidebar or a mobile nav on small screens.
-- [oauth-provider-button](https://raw.githubusercontent.com/xormania/uxor/0.4.0/oauth-provider-button/README.md): A Google, Facebook, GitHub or custom provider sign-in link with an enforced full browser handoff and no Turbo prefetch; Google uses its official local light and dark artwork.
-- [page-header](https://raw.githubusercontent.com/xormania/uxor/0.4.0/page-header/README.md): The top of a page: its title, a short description and the page's actions.
-- [popover](https://raw.githubusercontent.com/xormania/uxor/0.4.0/popover/README.md): Free content anchored to a button (text, links, a small form) in a non-modal dialog that closes on Escape, a click outside or when the focus leaves it.
-- [progress](https://raw.githubusercontent.com/xormania/uxor/0.4.0/progress/README.md): A bar showing how far a task has come.
-- [section-nav](https://raw.githubusercontent.com/xormania/uxor/0.4.0/section-nav/README.md): Vertical tabs that navigate: one link per page of a group of pages (settings), the current one marked, a column on large screens and a strip that scrolls sideways on small ones.
-- [segmented-control](https://raw.githubusercontent.com/xormania/uxor/0.4.0/segmented-control/README.md): An exclusive pill switcher with roving-tabindex keyboard navigation, RTL support, optional hidden input binding, and change events.
-- [side-nav](https://raw.githubusercontent.com/xormania/uxor/0.4.0/side-nav/README.md): A multi-level navigation tree: links in branches that open and close, at any depth, with the keyboard of an ARIA tree view; the open branches hold across Turbo visits, and the branch of the current page opens.
-- [sidebar](https://raw.githubusercontent.com/xormania/uxor/0.4.0/sidebar/README.md): The app's main navigation: grouped links with icons and counts, collapsible to icons, opened over the page on small screens.
-- [stat-card](https://raw.githubusercontent.com/xormania/uxor/0.4.0/stat-card/README.md): A key figure with its label and, optionally, how it changed over a period.
-- [stepper](https://raw.githubusercontent.com/xormania/uxor/0.4.0/stepper/README.md): A multi-step progress indicator supporting horizontal and vertical layouts, linkable steps, and interactive client-side panels.
-- [toast](https://raw.githubusercontent.com/xormania/uxor/0.4.0/toast/README.md): Short-lived notifications in a fixed region, added on page load or by Turbo Streams, dismissed after a timeout or by the user.
-- [tooltip](https://raw.githubusercontent.com/xormania/uxor/0.4.0/tooltip/README.md): A short text shown while a control is hovered or focused, also announced as its description.
+- [accordion](https://raw.githubusercontent.com/minspec/uxor/0.4.0/accordion/README.md): Vertically stacked disclosure sections that expand and collapse in place, with single or multiple open modes and keyboard navigation.
+- [breadcrumb](https://raw.githubusercontent.com/minspec/uxor/0.4.0/breadcrumb/README.md): A trail of links showing where the current page sits in the site hierarchy.
+- [calendar](https://raw.githubusercontent.com/minspec/uxor/0.4.0/calendar/README.md): Pick a date, several dates or a range inline: keyboard navigation, disabled dates and bounds, several months, locales, right to left, hidden inputs for forms and a `model` prop for Live Components.
+- [chart](https://raw.githubusercontent.com/minspec/uxor/0.4.0/chart/README.md): Charts with Symfony UX Chart.js in the theme's colors, light and dark, each with its data as a table; from arrays or `ChartBuilderInterface`, updated in place by Live Components.
+- [command-palette](https://raw.githubusercontent.com/minspec/uxor/0.4.0/command-palette/README.md): A `Cmd+K` / `Ctrl+K` quick-search and command modal built on native `<dialog>`, with live client filtering and keyboard navigation.
+- [confirm-dialog](https://raw.githubusercontent.com/minspec/uxor/0.4.0/confirm-dialog/README.md): A native `<dialog>` confirmation prompt with brand and danger variants and optional `Turbo.config.forms.confirm` integration.
+- [copy-button](https://raw.githubusercontent.com/minspec/uxor/0.4.0/copy-button/README.md): A one-click clipboard button with check feedback, screen-reader live announcement, and Turbo cache cleanup.
+- [data-table](https://raw.githubusercontent.com/minspec/uxor/0.4.0/data-table/README.md): A server-driven table: search, filters, sortable columns, page size and pages in a Turbo Frame, with Back and Forward through each state. Copies PHP classes into `src/UXor/`.
+- [data-table-live](https://raw.githubusercontent.com/minspec/uxor/0.4.0/data-table-live/README.md): `data-table` as a Live Component: search while typing, filters, sorting, pages and row selection for bulk actions, its state in the URL. Copies PHP classes into `src/UXor/`.
+- [date-picker](https://raw.githubusercontent.com/minspec/uxor/0.4.0/date-picker/README.md): A date or a range picked in a calendar that opens from a button or a typed field; a `DateType` opts in through the form theme.
+- [drawer](https://raw.githubusercontent.com/minspec/uxor/0.4.0/drawer/README.md): A panel sliding over one side of the page, for navigation, filters or details, as a native `<dialog>`.
+- [empty-state](https://raw.githubusercontent.com/minspec/uxor/0.4.0/empty-state/README.md): What a list or page shows when it has nothing yet, with a way forward.
+- [mobile-nav](https://raw.githubusercontent.com/minspec/uxor/0.4.0/mobile-nav/README.md): The app's navigation on small screens: a menu button in the navbar opening a modal drawer that holds the side nav, closed by a link, Escape, the backdrop and every Turbo visit.
+- [nav-menu](https://raw.githubusercontent.com/minspec/uxor/0.4.0/nav-menu/README.md): The navbar's menu: links and buttons opening submenus of links, nested at any depth, as a disclosure navigation; the current page and its submenus are marked, and the same menu opens in place in a mobile nav's drawer.
+- [navbar](https://raw.githubusercontent.com/minspec/uxor/0.4.0/navbar/README.md): The bar on top of the app: brand, navigation menu, search, actions, and the menu button opening the sidebar or a mobile nav on small screens.
+- [oauth-provider-button](https://raw.githubusercontent.com/minspec/uxor/0.4.0/oauth-provider-button/README.md): A Google, Facebook, GitHub or custom provider sign-in link with an enforced full browser handoff and no Turbo prefetch; Google uses its official local light and dark artwork.
+- [page-header](https://raw.githubusercontent.com/minspec/uxor/0.4.0/page-header/README.md): The top of a page: its title, a short description and the page's actions.
+- [popover](https://raw.githubusercontent.com/minspec/uxor/0.4.0/popover/README.md): Free content anchored to a button (text, links, a small form) in a non-modal dialog that closes on Escape, a click outside or when the focus leaves it.
+- [progress](https://raw.githubusercontent.com/minspec/uxor/0.4.0/progress/README.md): A bar showing how far a task has come.
+- [section-nav](https://raw.githubusercontent.com/minspec/uxor/0.4.0/section-nav/README.md): Vertical tabs that navigate: one link per page of a group of pages (settings), the current one marked, a column on large screens and a strip that scrolls sideways on small ones.
+- [segmented-control](https://raw.githubusercontent.com/minspec/uxor/0.4.0/segmented-control/README.md): An exclusive pill switcher with roving-tabindex keyboard navigation, RTL support, optional hidden input binding, and change events.
+- [side-nav](https://raw.githubusercontent.com/minspec/uxor/0.4.0/side-nav/README.md): A multi-level navigation tree: links in branches that open and close, at any depth, with the keyboard of an ARIA tree view; the open branches hold across Turbo visits, and the branch of the current page opens.
+- [sidebar](https://raw.githubusercontent.com/minspec/uxor/0.4.0/sidebar/README.md): The app's main navigation: grouped links with icons and counts, collapsible to icons, opened over the page on small screens.
+- [stat-card](https://raw.githubusercontent.com/minspec/uxor/0.4.0/stat-card/README.md): A key figure with its label and, optionally, how it changed over a period.
+- [stepper](https://raw.githubusercontent.com/minspec/uxor/0.4.0/stepper/README.md): A multi-step progress indicator supporting horizontal and vertical layouts, linkable steps, and interactive client-side panels.
+- [toast](https://raw.githubusercontent.com/minspec/uxor/0.4.0/toast/README.md): Short-lived notifications in a fixed region, added on page load or by Turbo Streams, dismissed after a timeout or by the user.
+- [tooltip](https://raw.githubusercontent.com/minspec/uxor/0.4.0/tooltip/README.md): A short text shown while a control is hovered or focused, also announced as its description.
 
 ## Forms
 
-- [form-theme](https://raw.githubusercontent.com/xormania/uxor/0.4.0/form-theme/README.md): A Symfony form theme that renders every row through `FormField` and every control through the kit's `Input`, `Select`, `Textarea`, `Checkbox`, `Radio`, `Label` and `Button` components.
-- [form-field](https://raw.githubusercontent.com/xormania/uxor/0.4.0/form-field/README.md): A labelled form control with its help text and error message, wired by id (used by the form theme).
-- [password-input](https://raw.githubusercontent.com/xormania/uxor/0.4.0/password-input/README.md): A password field with an accessible show/hide toggle, optional live strength meter, and automatic re-masking before Turbo caches the page.
-- [autocomplete](https://raw.githubusercontent.com/xormania/uxor/0.4.0/autocomplete/README.md): Searchable selects with Symfony UX Autocomplete (Tom Select), styled with the theme: one choice, several, values typed by the user, options searched on the server. Works through the form theme (`'autocomplete' => true`) and as an `Autocomplete` component outside forms.
-- [dropzone](https://raw.githubusercontent.com/xormania/uxor/0.4.0/dropzone/README.md): File uploads with Symfony UX Dropzone, styled with the theme: drag and drop or browse, a preview of the picked image, several files that add up across picks, keyboard focus kept after a pick or a removal; a `DropzoneType` renders as one through the form theme.
-- [editor](https://raw.githubusercontent.com/xormania/uxor/0.4.0/editor/README.md): A rich text editor (Tiptap) that stores restricted HTML: paragraphs, bold, italic, strike, code, headings, lists, quotes, links; a keyboard-friendly toolbar, a link dialog, a counter. `EditorType` sanitizes every submit (symfony/html-sanitizer), and `uxor_editor_html` prints stored HTML.
-- [markdown-editor](https://raw.githubusercontent.com/xormania/uxor/0.4.0/markdown-editor/README.md): A Markdown field: a native textarea with a small toolbar, and a Preview tab rendered on the server (a Live Component) exactly as the stored Markdown will print; raw HTML, images and unsafe links never reach the page. `MarkdownType` limits the source, and `uxor_markdown_html` prints it.
+- [form-theme](https://raw.githubusercontent.com/minspec/uxor/0.4.0/form-theme/README.md): A Symfony form theme that renders every row through `FormField` and every control through the kit's `Input`, `Select`, `Textarea`, `Checkbox`, `Radio`, `Label` and `Button` components.
+- [form-field](https://raw.githubusercontent.com/minspec/uxor/0.4.0/form-field/README.md): A labelled form control with its help text and error message, wired by id (used by the form theme).
+- [password-input](https://raw.githubusercontent.com/minspec/uxor/0.4.0/password-input/README.md): A password field with an accessible show/hide toggle, optional live strength meter, and automatic re-masking before Turbo caches the page.
+- [autocomplete](https://raw.githubusercontent.com/minspec/uxor/0.4.0/autocomplete/README.md): Searchable selects with Symfony UX Autocomplete (Tom Select), styled with the theme: one choice, several, values typed by the user, options searched on the server. Works through the form theme (`'autocomplete' => true`) and as an `Autocomplete` component outside forms.
+- [dropzone](https://raw.githubusercontent.com/minspec/uxor/0.4.0/dropzone/README.md): File uploads with Symfony UX Dropzone, styled with the theme: drag and drop or browse, a preview of the picked image, several files that add up across picks, keyboard focus kept after a pick or a removal; a `DropzoneType` renders as one through the form theme.
+- [editor](https://raw.githubusercontent.com/minspec/uxor/0.4.0/editor/README.md): A rich text editor (Tiptap) that stores restricted HTML: paragraphs, bold, italic, strike, code, headings, lists, quotes, links; a keyboard-friendly toolbar, a link dialog, a counter. `EditorType` sanitizes every submit (symfony/html-sanitizer), and `uxor_editor_html` prints stored HTML.
+- [markdown-editor](https://raw.githubusercontent.com/minspec/uxor/0.4.0/markdown-editor/README.md): A Markdown field: a native textarea with a small toolbar, and a Preview tab rendered on the server (a Live Component) exactly as the stored Markdown will print; raw HTML, images and unsafe links never reach the page. `MarkdownType` limits the source, and `uxor_markdown_html` prints it.
 
 ## Authentication
 
-- [oauth](https://raw.githubusercontent.com/xormania/uxor/0.4.0/oauth/README.md): Symfony OAuth2/OIDC authentication, provider adapters, expiring attempts and explicit account connections, with an authentication layout.
+- [oauth](https://raw.githubusercontent.com/minspec/uxor/0.4.0/oauth/README.md): Symfony OAuth2/OIDC authentication, provider adapters, expiring attempts and explicit account connections, with an authentication layout.
 
 ## Layouts
 
-- [layouts](https://raw.githubusercontent.com/xormania/uxor/0.4.0/layouts/README.md): Page layouts to extend: an app shell with sidebar, navbar with its menu, and mobile nav, a centered column for login, signup and password reset, settings, errors and a blank page.
+- [layouts](https://raw.githubusercontent.com/minspec/uxor/0.4.0/layouts/README.md): Page layouts to extend: an app shell with sidebar, navbar with its menu, and mobile nav, a centered column for login, signup and password reset, settings, errors and a blank page.
 
 ## Blocks
 
-- [dashboard-home](https://raw.githubusercontent.com/xormania/uxor/0.4.0/dashboard-home/README.md): A dashboard home: page header, key figures, two cards and a table of recent orders.
-- [resource-index](https://raw.githubusercontent.com/xormania/uxor/0.4.0/resource-index/README.md): A collection index screen with breadcrumb, page header, optional KPI strip, toolbar, list area and built-in empty state.
-- [resource-detail](https://raw.githubusercontent.com/xormania/uxor/0.4.0/resource-detail/README.md): A resource detail screen with breadcrumb, status badge, metadata card, main content area and responsive aside column.
-- [form-page](https://raw.githubusercontent.com/xormania/uxor/0.4.0/form-page/README.md): A create or edit screen wrapping a Symfony form in a card with header, feedback alert, Save/Cancel footer and danger slot.
-- [danger-zone](https://raw.githubusercontent.com/xormania/uxor/0.4.0/danger-zone/README.md): A danger-bordered destructive action card with confirmation dialog, CSRF POST form and explicit disabled-state explanations.
-- [user-menu](https://raw.githubusercontent.com/xormania/uxor/0.4.0/user-menu/README.md): An application shell user menu with avatar trigger, identity header, links and CSRF-protected POST sign-out form.
-- [notification-center](https://raw.githubusercontent.com/xormania/uxor/0.4.0/notification-center/README.md): A navbar notification bell with unread indicator, popover feed, mark-all-read POST action and automatic empty state.
-- [login](https://raw.githubusercontent.com/xormania/uxor/0.4.0/login/README.md): A sign-in card rendering a Symfony login form through the form theme, with the last authentication error.
-- [social-login](https://raw.githubusercontent.com/xormania/uxor/0.4.0/social-login/README.md): Provider login or registration choices, safe feedback and an optional password-form slot in one authentication card.
-- [signup](https://raw.githubusercontent.com/xormania/uxor/0.4.0/signup/README.md): A registration card rendering a Symfony form through the form theme.
-- [forgot-password](https://raw.githubusercontent.com/xormania/uxor/0.4.0/forgot-password/README.md): A card asking for an email address to send a password reset link, then confirming it was sent.
-- [reset-password](https://raw.githubusercontent.com/xormania/uxor/0.4.0/reset-password/README.md): A password reset card rendering a Symfony form through the form theme, with an expired-token state.
-- [verify-email](https://raw.githubusercontent.com/xormania/uxor/0.4.0/verify-email/README.md): An email verification prompt card with CSRF-protected resend POST form, cooldown feedback and sign-out option.
-- [settings-profile](https://raw.githubusercontent.com/xormania/uxor/0.4.0/settings-profile/README.md): A profile settings card: avatar, name and a Symfony form rendered through the form theme.
-- [settings-password](https://raw.githubusercontent.com/xormania/uxor/0.4.0/settings-password/README.md): A password-change settings card rendering a Symfony form through the form theme.
-- [settings-notifications](https://raw.githubusercontent.com/xormania/uxor/0.4.0/settings-notifications/README.md): A grouped notification preferences card with `Toggle` switches, CSRF POST saving and read-only explanations.
-- [team-members](https://raw.githubusercontent.com/xormania/uxor/0.4.0/team-members/README.md): A workspace team card with invite form, member roles, last-owner protection, `ConfirmDialog` removal and pending invitations.
-- [settings-api-tokens](https://raw.githubusercontent.com/xormania/uxor/0.4.0/settings-api-tokens/README.md): An API token settings card with generation form, one-time secret `CopyButton` reveal, active token table and `ConfirmDialog` revocation.
-- [connected-accounts](https://raw.githubusercontent.com/xormania/uxor/0.4.0/connected-accounts/README.md): Connected provider identities with distinct CSRF-protected POST connection and disconnection forms, and explanations for unavailable actions.
-- [billing-overview](https://raw.githubusercontent.com/xormania/uxor/0.4.0/billing-overview/README.md): A billing settings screen combining current plan card, quota meters, portal actions and invoice history table.
-- [pricing-table](https://raw.githubusercontent.com/xormania/uxor/0.4.0/pricing-table/README.md): A responsive multi-tier pricing section with featured plan emphasis, feature checklists, CTA links and billing header slot.
-- [faq-section](https://raw.githubusercontent.com/xormania/uxor/0.4.0/faq-section/README.md): An expandable frequently asked questions section built on `Accordion` with an optional contact support prompt.
-- [onboarding-checklist](https://raw.githubusercontent.com/xormania/uxor/0.4.0/onboarding-checklist/README.md): A workspace setup card with automatic completion `Progress` bar, ordered step items, action links and dismiss form.
-- [not-found](https://raw.githubusercontent.com/xormania/uxor/0.4.0/not-found/README.md): The content of a 404 (or any error) page: status, title, explanation and a way back.
+- [dashboard-home](https://raw.githubusercontent.com/minspec/uxor/0.4.0/dashboard-home/README.md): A dashboard home: page header, key figures, two cards and a table of recent orders.
+- [resource-index](https://raw.githubusercontent.com/minspec/uxor/0.4.0/resource-index/README.md): A collection index screen with breadcrumb, page header, optional KPI strip, toolbar, list area and built-in empty state.
+- [resource-detail](https://raw.githubusercontent.com/minspec/uxor/0.4.0/resource-detail/README.md): A resource detail screen with breadcrumb, status badge, metadata card, main content area and responsive aside column.
+- [form-page](https://raw.githubusercontent.com/minspec/uxor/0.4.0/form-page/README.md): A create or edit screen wrapping a Symfony form in a card with header, feedback alert, Save/Cancel footer and danger slot.
+- [danger-zone](https://raw.githubusercontent.com/minspec/uxor/0.4.0/danger-zone/README.md): A danger-bordered destructive action card with confirmation dialog, CSRF POST form and explicit disabled-state explanations.
+- [user-menu](https://raw.githubusercontent.com/minspec/uxor/0.4.0/user-menu/README.md): An application shell user menu with avatar trigger, identity header, links and CSRF-protected POST sign-out form.
+- [notification-center](https://raw.githubusercontent.com/minspec/uxor/0.4.0/notification-center/README.md): A navbar notification bell with unread indicator, popover feed, mark-all-read POST action and automatic empty state.
+- [login](https://raw.githubusercontent.com/minspec/uxor/0.4.0/login/README.md): A sign-in card rendering a Symfony login form through the form theme, with the last authentication error.
+- [social-login](https://raw.githubusercontent.com/minspec/uxor/0.4.0/social-login/README.md): Provider login or registration choices, safe feedback and an optional password-form slot in one authentication card.
+- [signup](https://raw.githubusercontent.com/minspec/uxor/0.4.0/signup/README.md): A registration card rendering a Symfony form through the form theme.
+- [forgot-password](https://raw.githubusercontent.com/minspec/uxor/0.4.0/forgot-password/README.md): A card asking for an email address to send a password reset link, then confirming it was sent.
+- [reset-password](https://raw.githubusercontent.com/minspec/uxor/0.4.0/reset-password/README.md): A password reset card rendering a Symfony form through the form theme, with an expired-token state.
+- [verify-email](https://raw.githubusercontent.com/minspec/uxor/0.4.0/verify-email/README.md): An email verification prompt card with CSRF-protected resend POST form, cooldown feedback and sign-out option.
+- [settings-profile](https://raw.githubusercontent.com/minspec/uxor/0.4.0/settings-profile/README.md): A profile settings card: avatar, name and a Symfony form rendered through the form theme.
+- [settings-password](https://raw.githubusercontent.com/minspec/uxor/0.4.0/settings-password/README.md): A password-change settings card rendering a Symfony form through the form theme.
+- [settings-notifications](https://raw.githubusercontent.com/minspec/uxor/0.4.0/settings-notifications/README.md): A grouped notification preferences card with `Toggle` switches, CSRF POST saving and read-only explanations.
+- [team-members](https://raw.githubusercontent.com/minspec/uxor/0.4.0/team-members/README.md): A workspace team card with invite form, member roles, last-owner protection, `ConfirmDialog` removal and pending invitations.
+- [settings-api-tokens](https://raw.githubusercontent.com/minspec/uxor/0.4.0/settings-api-tokens/README.md): An API token settings card with generation form, one-time secret `CopyButton` reveal, active token table and `ConfirmDialog` revocation.
+- [connected-accounts](https://raw.githubusercontent.com/minspec/uxor/0.4.0/connected-accounts/README.md): Connected provider identities with distinct CSRF-protected POST connection and disconnection forms, and explanations for unavailable actions.
+- [billing-overview](https://raw.githubusercontent.com/minspec/uxor/0.4.0/billing-overview/README.md): A billing settings screen combining current plan card, quota meters, portal actions and invoice history table.
+- [pricing-table](https://raw.githubusercontent.com/minspec/uxor/0.4.0/pricing-table/README.md): A responsive multi-tier pricing section with featured plan emphasis, feature checklists, CTA links and billing header slot.
+- [faq-section](https://raw.githubusercontent.com/minspec/uxor/0.4.0/faq-section/README.md): An expandable frequently asked questions section built on `Accordion` with an optional contact support prompt.
+- [onboarding-checklist](https://raw.githubusercontent.com/minspec/uxor/0.4.0/onboarding-checklist/README.md): A workspace setup card with automatic completion `Progress` bar, ordered step items, action links and dismiss form.
+- [not-found](https://raw.githubusercontent.com/minspec/uxor/0.4.0/not-found/README.md): The content of a 404 (or any error) page: status, title, explanation and a way back.
 
 ## Optional companion packages
 
-Independent `require-dev` Composer packages with their own repositories, release schedules, and security boundaries (see [Optional companion packages](https://raw.githubusercontent.com/xormania/uxor/0.4.0/INSTALL.md#optional-companion-packages)):
+Independent `require-dev` Composer packages with their own repositories, release schedules, and security boundaries (see [Optional companion packages](https://raw.githubusercontent.com/minspec/uxor/0.4.0/INSTALL.md#optional-companion-packages)):
 
-- **UXor Companion** (`xormania/uxor`, Composer `library`): Recommended all-in-one dev starter (require-dev, stripped by --no-dev) bundling UXor recipe search, offline documentation references, static wiring checks, and Symfony AI Mate tools and skills — pulling in symfony/ux-toolkit, symfony/http-client, and xormania/php-xor. [Docs](https://xormania.github.io/uxor-companion/) · [llms.txt](https://xormania.github.io/uxor-companion/llms.txt) · [llms-full.txt](https://xormania.github.io/uxor-companion/llms-full.txt) · [GitHub](https://github.com/xormania/uxor-companion) · [Packagist](https://packagist.org/packages/xormania/uxor)
-- **php-xor** (`xormania/php-xor`, Composer `composer-plugin`): Independent dev-only Symfony Composer plugin providing Mago static analysis, Serena PHP LSP/MCP navigation, headless browser diagnostics with Symfony profiler correlation, and Mate workflows for any Symfony application. [Docs](https://xormania.github.io/php-xor/) · [llms.txt](https://xormania.github.io/php-xor/llms.txt) · [llms-full.txt](https://xormania.github.io/php-xor/llms-full.txt) · [GitHub](https://github.com/xormania/php-xor) · [Packagist](https://packagist.org/packages/xormania/php-xor)
+- **UXor Companion** (`minspec/uxor-companion`, Composer `library`): Recommended all-in-one dev starter (require-dev; packages and binaries omitted by --no-dev) bundling UXor recipe search, offline documentation references, static wiring checks, and Symfony AI Mate tools and skills — pulling in symfony/ux-toolkit, symfony/http-client, and minspec/symple. [Docs](https://minspec.github.io/uxor-companion/) · [llms.txt](https://minspec.github.io/uxor-companion/llms.txt) · [llms-full.txt](https://minspec.github.io/uxor-companion/llms-full.txt) · [GitHub](https://github.com/minspec/uxor-companion) · [Packagist](https://packagist.org/packages/minspec/uxor-companion)
+- **Symple** (`minspec/symple`, Composer `composer-plugin`): Independent dev-only Symfony Composer plugin providing Mago static analysis, Serena PHP LSP/MCP navigation, headless browser diagnostics with Symfony profiler correlation, and Mate workflows for any Symfony application. [Docs](https://minspec.github.io/symple/) · [llms.txt](https://minspec.github.io/symple/llms.txt) · [llms-full.txt](https://minspec.github.io/symple/llms-full.txt) · [GitHub](https://github.com/minspec/symple) · [Packagist](https://packagist.org/packages/minspec/symple)
 
 ## Terminology and boundaries
 
-Canonical project boundaries and terms (full ontology in [docs/ONTOLOGY.md](https://raw.githubusercontent.com/xormania/uxor/0.4.0/docs/ONTOLOGY.md)):
+Canonical project boundaries and terms (full ontology in [docs/ONTOLOGY.md](https://raw.githubusercontent.com/minspec/uxor/0.4.0/docs/ONTOLOGY.md)):
 
 - **Shipped kit vs. repository tooling:** Only recipe directories and kit metadata exported by `git archive HEAD` ship to applications via `ux:install`; `test-host/`, `website/`, `tools/`, `tests/`, and `docs/` are contributor and publishing infrastructure excluded via `.gitattributes` `export-ignore`.
 - **Internal test host vs. public demo app:** `test-host/` is this repository's internal Symfony fixture host for PHPUnit, Playwright, and preview export; the public showcase application lives in a separate repository (`xormania/uxor-demo-app`).
@@ -169,12 +169,12 @@ Canonical project boundaries and terms (full ontology in [docs/ONTOLOGY.md](http
 
 ## Contributing
 
-- [Contributing to UXor](https://raw.githubusercontent.com/xormania/uxor/0.4.0/CONTRIBUTING.md): Contribute to UXor: local Docker setup, architecture seams, ./tools/check verification, recipe conventions, pull requests, and releases.
-- [CI and workflows](https://raw.githubusercontent.com/xormania/uxor/0.4.0/docs/CI.md): Reference for UXor GitHub Actions workflows, change-based lanes, targeted browser shards, caches, audits, release checks, and local runs.
-- [Testing patterns](https://raw.githubusercontent.com/xormania/uxor/0.4.0/docs/TESTING.md): Playwright, Turbo, Live Component, PHPUnit, profiler, CSP, accessibility, and fault-injection testing patterns from UXor's test host.
-- [Agent assurance](https://raw.githubusercontent.com/xormania/uxor/0.4.0/docs/AGENT-ASSURANCE.md): Repository trust boundaries, executable security policy gates, CODEOWNERS controls, and adversarial evaluation for coding agents.
+- [Contributing to UXor](https://raw.githubusercontent.com/minspec/uxor/0.4.0/CONTRIBUTING.md): Contribute to UXor: quick-start tracks (docs, recipes/PHP, E2E), ./tools/check, conventions, PRs, and releases.
+- [CI and workflows](https://raw.githubusercontent.com/minspec/uxor/0.4.0/docs/CI.md): Reference for UXor GitHub Actions workflows, change-based lanes, targeted browser shards, caches, audits, release checks, and local runs.
+- [Testing patterns](https://raw.githubusercontent.com/minspec/uxor/0.4.0/docs/TESTING.md): Playwright, Turbo, Live Component, PHPUnit, profiler, CSP, accessibility, and fault-injection testing patterns from UXor's test host.
+- [Agent assurance](https://raw.githubusercontent.com/minspec/uxor/0.4.0/docs/AGENT-ASSURANCE.md): Repository trust boundaries, review-aid security policy gates, CODEOWNERS seam protection, and adversarial evaluation for coding agents.
 
 ## Optional
 
-- [Security](https://raw.githubusercontent.com/xormania/uxor/0.4.0/SECURITY.md): reporting a vulnerability
-- [Ontology](https://raw.githubusercontent.com/xormania/uxor/0.4.0/docs/ONTOLOGY.md): canonical project terms, boundaries, relationships, and retired vocabulary
+- [Security](https://raw.githubusercontent.com/minspec/uxor/0.4.0/SECURITY.md): reporting a vulnerability
+- [Ontology](https://raw.githubusercontent.com/minspec/uxor/0.4.0/docs/ONTOLOGY.md): canonical project terms, boundaries, relationships, and retired vocabulary

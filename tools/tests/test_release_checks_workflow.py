@@ -729,19 +729,19 @@ class ReleaseChecksWorkflowTest(unittest.TestCase):
             self.assertFalse(_holds(policy["if"], {"github": {"event_name": event}}), f"branch policy runs only on pull_request, not {event}")
         fx = self.scratch()
         cases = [
-            ("dev", "xormania/uxor", 0),
-            ("release/0.4.0", "xormania/uxor", 0),
-            ("release/1.2.3", "xormania/uxor", 0),
-            ("feat/my-fix", "xormania/uxor", 1),
-            ("work/ux-css", "xormania/uxor", 1),
-            ("release/v0.4.0", "xormania/uxor", 1),
-            ("release/0.4.0-rc.1", "xormania/uxor", 1),
-            ("release/next", "xormania/uxor", 1),
+            ("dev", "minspec/uxor", 0),
+            ("release/0.4.0", "minspec/uxor", 0),
+            ("release/1.2.3", "minspec/uxor", 0),
+            ("feat/my-fix", "minspec/uxor", 1),
+            ("work/ux-css", "minspec/uxor", 1),
+            ("release/v0.4.0", "minspec/uxor", 1),
+            ("release/0.4.0-rc.1", "minspec/uxor", 1),
+            ("release/next", "minspec/uxor", 1),
             ("dev", "fork/uxor", 1),
             ("release/0.4.0", "fork/uxor", 1),
         ]
         for head_ref, head_repo, expected in cases:
-            run = self.shell(policy["run"], fx, {"HEAD_REF": head_ref, "HEAD_REPO": head_repo, "REPO": "xormania/uxor", "PR_NUMBER": "421"})
+            run = self.shell(policy["run"], fx, {"HEAD_REF": head_ref, "HEAD_REPO": head_repo, "REPO": "minspec/uxor", "PR_NUMBER": "421"})
             self.assertEqual(run.returncode, expected, f"{head_repo}:{head_ref}: {run.stdout}{run.stderr}")
             if expected == 1:
                 self.assertRegex(run.stdout + run.stderr, r"gh pr edit 421 --base dev")

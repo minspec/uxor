@@ -14,7 +14,7 @@ A provider sign-in link that starts the application's OAuth flow with a full bro
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=oauth-provider-button#recipes). To install `oauth-provider-button` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://minspec.github.io/uxor/?recipe=oauth-provider-button#recipes). To install `oauth-provider-button` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 ## Usage
 

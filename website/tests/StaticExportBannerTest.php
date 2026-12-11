@@ -14,7 +14,7 @@ final class StaticExportBannerTest extends WebsiteTestCase
     {
         foreach (['index.html', 'r/button/index.html'] as $page) {
             foreach (['dev' => null, self::RELEASE => self::RELEASE] as $ref => $release) {
-                self::assertMatchesRegularExpression('#--kit=https://github\.com/xormania/uxor:'.preg_quote($ref, '#').'\s*<#', self::page($page, $release, 'dev'));
+                self::assertMatchesRegularExpression('#--kit=https://github\.com/minspec/uxor:'.preg_quote($ref, '#').'\s*<#', self::page($page, $release, 'dev'));
             }
         }
     }
@@ -27,7 +27,7 @@ final class StaticExportBannerTest extends WebsiteTestCase
             [self::RELEASE, null, self::RELEASE],
             [null, null, 'dev'],
         ] as [$release, $commit, $expected]) {
-            $root = 'https://github.com/xormania/uxor';
+            $root = 'https://github.com/minspec/uxor';
             $guide = self::page('nested-start/index.html', $release, 'dev', $commit);
             $recipe = self::page('r/button/index.html', $release, 'dev', $commit);
             $links = [
@@ -47,9 +47,9 @@ final class StaticExportBannerTest extends WebsiteTestCase
     public function testTheFooterLinksTheReleasesReadmeAndChangelog(): void
     {
         foreach (['README.md', 'CHANGELOG.md'] as $name) {
-            self::assertStringContainsString('https://github.com/xormania/uxor/blob/0.4.0/'.$name.'"', self::page('index.html'));
-            self::assertStringContainsString('https://github.com/xormania/uxor/blob/main/'.$name.'"', self::page('index.html', null, 'dev'));
+            self::assertStringContainsString('https://github.com/minspec/uxor/blob/0.4.0/'.$name.'"', self::page('index.html'));
+            self::assertStringContainsString('https://github.com/minspec/uxor/blob/main/'.$name.'"', self::page('index.html', null, 'dev'));
         }
-        self::assertStringContainsString('https://github.com/xormania/uxor/blob/main/SECURITY.md"', self::page('index.html'));
+        self::assertStringContainsString('https://github.com/minspec/uxor/blob/main/SECURITY.md"', self::page('index.html'));
     }
 }

@@ -37,23 +37,23 @@ class CheckCompanionsTemplateAndQuickStartTest(unittest.TestCase):
         stale_plugin = self._mutate(
             landing,
             lambda s: s.replace(
-                "composer config allow-plugins.xormania/php-xor true",
-                "composer config allow-plugins.xormania/php-xor true\ncomposer config allow-plugins.carthage-software/mago true",
+                "composer config allow-plugins.minspec/symple true",
+                "composer config allow-plugins.minspec/symple true\ncomposer config allow-plugins.carthage-software/mago true",
             ),
         )
         self.assertRegex(stale_plugin, r"website/templates/pages/index\.html\.twig configures undeclared or stale Composer plugin allow-plugins\.carthage-software/mago")
 
         missing_plugin = self._mutate(
             landing,
-            lambda s: s.replace("composer config allow-plugins.xormania/php-xor true\n", ""),
+            lambda s: s.replace("composer config allow-plugins.minspec/symple true\n", ""),
         )
-        self.assertRegex(missing_plugin, r"website/templates/pages/index\.html\.twig runs composer require for xormania/uxor without configuring required allow-plugins\.xormania/php-xor")
+        self.assertRegex(missing_plugin, r"website/templates/pages/index\.html\.twig runs composer require for minspec/uxor-companion without configuring required allow-plugins\.minspec/symple")
 
         undeclared_pkg = self._mutate(
             landing,
-            lambda s: s.replace("composer require --dev xormania/uxor", "composer require --dev xormania/nonexistent"),
+            lambda s: s.replace("composer require --dev minspec/uxor-companion", "composer require --dev minspec/nonexistent"),
         )
-        self.assertRegex(undeclared_pkg, r"website/templates/pages/index\.html\.twig runs composer require for undeclared companion package xormania/nonexistent")
+        self.assertRegex(undeclared_pkg, r"website/templates/pages/index\.html\.twig runs composer require for undeclared companion package minspec/nonexistent")
 
         missing_handoff = self._mutate(
             landing,
@@ -78,17 +78,17 @@ class CheckCompanionsTemplateAndQuickStartTest(unittest.TestCase):
                 stale = self._mutate(
                     path,
                     lambda s: s.replace(
-                        "composer config allow-plugins.xormania/php-xor true",
-                        "composer config allow-plugins.xormania/php-xor true\ncomposer config allow-plugins.vendor/obsolete true",
+                        "composer config allow-plugins.minspec/symple true",
+                        "composer config allow-plugins.minspec/symple true\ncomposer config allow-plugins.vendor/obsolete true",
                     ),
                 )
                 self.assertRegex(stale, r"configures undeclared or stale Composer plugin allow-plugins\.vendor/obsolete")
 
                 undeclared = self._mutate(
                     path,
-                    lambda s: s.replace("composer require --dev xormania/uxor", "composer require --dev xormania/stale-pkg"),
+                    lambda s: s.replace("composer require --dev minspec/uxor-companion", "composer require --dev minspec/stale-pkg"),
                 )
-                self.assertRegex(undeclared, r"runs composer require for undeclared companion package xormania/stale-pkg")
+                self.assertRegex(undeclared, r"runs composer require for undeclared companion package minspec/stale-pkg")
 
     def test_rejects_comment_hidden_approvals_and_handoff_links_in_template_and_markdown(self) -> None:
         landing = "website/templates/pages/index.html.twig"
@@ -96,37 +96,37 @@ class CheckCompanionsTemplateAndQuickStartTest(unittest.TestCase):
         twig_commented_approval = self._mutate(
             landing,
             lambda s: s.replace(
-                "composer config allow-plugins.xormania/php-xor true",
-                "{# composer config allow-plugins.xormania/php-xor true #}",
+                "composer config allow-plugins.minspec/symple true",
+                "{# composer config allow-plugins.minspec/symple true #}",
             ),
         )
         self.assertRegex(
             twig_commented_approval,
-            r"runs composer require for xormania/uxor without configuring required allow-plugins\.xormania/php-xor before composer require",
+            r"runs composer require for minspec/uxor-companion without configuring required allow-plugins\.minspec/symple before composer require",
         )
 
         html_commented_approval = self._mutate(
             landing,
             lambda s: s.replace(
-                "composer config allow-plugins.xormania/php-xor true",
-                "<!-- composer config allow-plugins.xormania/php-xor true -->",
+                "composer config allow-plugins.minspec/symple true",
+                "<!-- composer config allow-plugins.minspec/symple true -->",
             ),
         )
         self.assertRegex(
             html_commented_approval,
-            r"runs composer require for xormania/uxor without configuring required allow-plugins\.xormania/php-xor before composer require",
+            r"runs composer require for minspec/uxor-companion without configuring required allow-plugins\.minspec/symple before composer require",
         )
 
         shell_commented_approval = self._mutate(
             landing,
             lambda s: s.replace(
-                "composer config allow-plugins.xormania/php-xor true",
-                "# composer config allow-plugins.xormania/php-xor true",
+                "composer config allow-plugins.minspec/symple true",
+                "# composer config allow-plugins.minspec/symple true",
             ),
         )
         self.assertRegex(
             shell_commented_approval,
-            r"runs composer require for xormania/uxor without configuring required allow-plugins\.xormania/php-xor before composer require",
+            r"runs composer require for minspec/uxor-companion without configuring required allow-plugins\.minspec/symple before composer require",
         )
 
         # Hide every handoff link in index.html.twig inside Twig or HTML comments.
@@ -162,18 +162,18 @@ class CheckCompanionsTemplateAndQuickStartTest(unittest.TestCase):
                 "composer config minimum-stability beta\n"
                 "composer config prefer-stable true\n"
                 "composer config allow-plugins.symfony/ai-mate-composer-plugin true\n"
-                "composer config allow-plugins.xormania/php-xor true\n"
-                "composer require --dev xormania/uxor\n"
+                "composer config allow-plugins.minspec/symple true\n"
+                "composer require --dev minspec/uxor-companion\n"
                 "```",
                 "<!--\n```bash\n"
                 "composer config allow-plugins.symfony/ai-mate-composer-plugin true\n"
-                "composer config allow-plugins.xormania/php-xor true\n"
-                "```\n-->\n\n```bash\ncomposer require --dev xormania/uxor\n```",
+                "composer config allow-plugins.minspec/symple true\n"
+                "```\n-->\n\n```bash\ncomposer require --dev minspec/uxor-companion\n```",
             ),
         )
         self.assertRegex(
             md_commented_fence,
-            r"README\.md runs composer require for xormania/uxor without configuring required allow-plugins\.xormania/php-xor before composer require",
+            r"README\.md runs composer require for minspec/uxor-companion without configuring required allow-plugins\.minspec/symple before composer require",
         )
 
         md_commented_handoff = self._mutate(
@@ -194,58 +194,58 @@ class CheckCompanionsTemplateAndQuickStartTest(unittest.TestCase):
         reversed_landing = self._mutate(
             landing,
             lambda s: s.replace(
-                "composer config allow-plugins.xormania/php-xor true\ncomposer require --dev xormania/uxor",
-                "composer require --dev xormania/uxor\ncomposer config allow-plugins.xormania/php-xor true",
+                "composer config allow-plugins.minspec/symple true\ncomposer require --dev minspec/uxor-companion",
+                "composer require --dev minspec/uxor-companion\ncomposer config allow-plugins.minspec/symple true",
             ),
         )
         self.assertRegex(
             reversed_landing,
-            r"website/templates/pages/index\.html\.twig runs composer require for xormania/uxor without configuring required allow-plugins\.xormania/php-xor before composer require",
+            r"website/templates/pages/index\.html\.twig runs composer require for minspec/uxor-companion without configuring required allow-plugins\.minspec/symple before composer require",
         )
 
         chained_reversed_landing = self._mutate(
             landing,
             lambda s: s.replace(
-                "composer config allow-plugins.xormania/php-xor true\ncomposer require --dev xormania/uxor",
-                "composer require --dev xormania/uxor && composer config allow-plugins.xormania/php-xor true",
+                "composer config allow-plugins.minspec/symple true\ncomposer require --dev minspec/uxor-companion",
+                "composer require --dev minspec/uxor-companion && composer config allow-plugins.minspec/symple true",
             ),
         )
         self.assertRegex(
             chained_reversed_landing,
-            r"website/templates/pages/index\.html\.twig runs composer require for xormania/uxor without configuring required allow-plugins\.xormania/php-xor before composer require",
+            r"website/templates/pages/index\.html\.twig runs composer require for minspec/uxor-companion without configuring required allow-plugins\.minspec/symple before composer require",
         )
 
         reversed_md = self._mutate(
             "INSTALL.md",
             lambda s: s.replace(
-                "composer config allow-plugins.xormania/php-xor true\ncomposer require --dev xormania/uxor",
-                "composer require --dev xormania/uxor\ncomposer config allow-plugins.xormania/php-xor true",
+                "composer config allow-plugins.minspec/symple true\ncomposer require --dev minspec/uxor-companion",
+                "composer require --dev minspec/uxor-companion\ncomposer config allow-plugins.minspec/symple true",
             ),
         )
         self.assertRegex(
             reversed_md,
-            r"INSTALL\.md runs composer require for xormania/uxor without configuring required allow-plugins\.xormania/php-xor before composer require",
+            r"INSTALL\.md runs composer require for minspec/uxor-companion without configuring required allow-plugins\.minspec/symple before composer require",
         )
 
         # Approval placed in an earlier separate section cannot satisfy a later section's composer require.
         cross_section_md = self._mutate(
             "README.md",
             lambda s: s.replace(
-                "composer config allow-plugins.xormania/php-xor true\ncomposer require --dev xormania/uxor",
-                "composer config allow-plugins.xormania/php-xor true\n```\n\n#### Install step\n\n```bash\ncomposer require --dev xormania/uxor",
+                "composer config allow-plugins.minspec/symple true\ncomposer require --dev minspec/uxor-companion",
+                "composer config allow-plugins.minspec/symple true\n```\n\n#### Install step\n\n```bash\ncomposer require --dev minspec/uxor-companion",
             ),
         )
         self.assertRegex(
             cross_section_md,
-            r"README\.md runs composer require for xormania/uxor without configuring required allow-plugins\.xormania/php-xor before composer require",
+            r"README\.md runs composer require for minspec/uxor-companion without configuring required allow-plugins\.minspec/symple before composer require",
         )
 
         # Valid two-block setup within the same visible section (approval block before require block) is accepted.
         split_same_section_md = self._mutate(
             "README.md",
             lambda s: s.replace(
-                "composer config allow-plugins.xormania/php-xor true\ncomposer require --dev xormania/uxor",
-                "composer config allow-plugins.xormania/php-xor true\n```\n\nThen install:\n\n```bash\ncomposer require --dev xormania/uxor",
+                "composer config allow-plugins.minspec/symple true\ncomposer require --dev minspec/uxor-companion",
+                "composer config allow-plugins.minspec/symple true\n```\n\nThen install:\n\n```bash\ncomposer require --dev minspec/uxor-companion",
             ),
         )
         self.assertEqual(split_same_section_md, "")
@@ -253,8 +253,8 @@ class CheckCompanionsTemplateAndQuickStartTest(unittest.TestCase):
         split_same_section_landing = self._mutate(
             landing,
             lambda s: s.replace(
-                "composer config allow-plugins.xormania/php-xor true\ncomposer require --dev xormania/uxor",
-                "composer config allow-plugins.xormania/php-xor true</code></pre><p>Then install:</p><pre><code>composer require --dev xormania/uxor",
+                "composer config allow-plugins.minspec/symple true\ncomposer require --dev minspec/uxor-companion",
+                "composer config allow-plugins.minspec/symple true</code></pre><p>Then install:</p><pre><code>composer require --dev minspec/uxor-companion",
             ),
         )
         self.assertEqual(split_same_section_landing, "")

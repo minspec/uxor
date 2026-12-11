@@ -12,7 +12,7 @@ require_once dirname(__DIR__).'/vendor/autoload.php';
 
 abstract class WebsiteTestCase extends TestCase
 {
-    protected const SITE = 'https://xormania.github.io/uxor';
+    protected const SITE = 'https://minspec.github.io/uxor';
     protected const RELEASE = '0.4.0';
     protected const LASTMOD = '2026-12-04';
     protected const GUIDES = [
@@ -75,7 +75,7 @@ abstract class WebsiteTestCase extends TestCase
         // Append the synthetic recipe to the copied llms.txt; the two synthetic nested guides stay absent to test
         // Website::llms()'s branch safeguard for guides added after a frozen release index.
         $llms = $fs->readFile($root.'/llms.txt');
-        $llms .= "\n- [duplicate-snippets](https://raw.githubusercontent.com/xormania/uxor/0.3.8/duplicate-snippets/README.md): Fixture.\n";
+        $llms .= "\n- [duplicate-snippets](https://raw.githubusercontent.com/minspec/uxor/0.3.8/duplicate-snippets/README.md): Fixture.\n";
         $fs->dumpFile($root.'/llms.txt', $llms);
 
         // Exercise a Windows checkout through the actual Markdown renderer and the runtime's preview catalog.

@@ -21,7 +21,7 @@ DEFAULT_RECIPE_SCHEMA = (
     "https://raw.githubusercontent.com/symfony/ux/"
     "f152d0ba5b403e8086e90ce8f09bcade1405e217/src/Toolkit/schema-kit-recipe-v1.json"
 )
-DEFAULT_PAGES_URL = "https://xormania.github.io/uxor/"
+DEFAULT_PAGES_URL = "https://minspec.github.io/uxor/"
 
 RECIPE_TYPES: tuple[str, ...] = ("component", "block", "layout")
 

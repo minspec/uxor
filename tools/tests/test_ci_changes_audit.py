@@ -153,7 +153,7 @@ class CiChangesAuditTest(unittest.TestCase):
         self.assertIsNotNone(filter_match, "extracts the jq target-branch filter from ci.yml")
         assert filter_match is not None
         jq_filter = filter_match.group(1)
-        repo = "xormania/uxor"
+        repo = "minspec/uxor"
 
         def _pr(head: str, base: str, association: str = "OWNER", head_repo: str = repo) -> dict[str, Any]:
             return {

@@ -3,7 +3,7 @@
     "name": "UXor",
     "description": "UXor components, layouts, blocks and a form theme for Symfony UX, styled with Tailwind CSS v4, with Stimulus behavior for Turbo and Live Components.",
     "license": "MIT",
-    "homepage": "https://github.com/xormania/uxor",
+    "homepage": "https://github.com/minspec/uxor",
     "color": "hsl(221,79%,48%)",
     "icon": "icon.svg"
 }
