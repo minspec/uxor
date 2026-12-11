@@ -16,6 +16,7 @@ use Twig\Node\CaptureNode;
 use Twig\Node\DoNode;
 use Twig\Node\EmbedNode;
 use Twig\Node\Expression\ArrayExpression;
+use Twig\Node\Expression\BlockReferenceExpression;
 use Twig\Node\Expression\Binary\AndBinary;
 use Twig\Node\Expression\Binary\ConcatBinary;
 use Twig\Node\Expression\Binary\ElvisBinary;
@@ -69,12 +70,16 @@ use Twig\Source;
  * @phpstan-type FormActionVariant array{actions: list<list<TagPart>>, inlineAssumptions: list<Assumption>}
  * @phpstan-type FormContext array{line: int, isPostCapable: bool, unconditionallyOpen: bool, id: ?string, actionVariants: list<FormActionVariant>, postActionVariants: list<FormActionVariant>, hasActionProblems: bool}
  * @phpstan-type RawBranch array{parts: list<TagPart>, assumptions: list<Assumption>}
- * @phpstan-type RawTarget array{expr: Node, assumptions: list<Assumption>, line: int}
+ * @phpstan-type RawExpansion array{branches: list<RawBranch>, overflow: bool, unverifiableReasons: list<string>}
+ * @phpstan-type RawTarget array{expr: Node, assumptions: list<Assumption>, line: int, conditional: bool}
+ * @phpstan-type ComponentNameResolution array{names: list<string>, unresolved: bool, reason: ?string}
+ * @phpstan-type UnresolvedComponentRef array{line: int, reason: string}
  * @phpstan-type IncludeRef array{template: string, ignoreMissing: bool}
  * @phpstan-type TemplateDependencies array{
  *     functions: list<string>,
  *     filters: list<string>,
  *     components: list<string>,
+ *     unresolvedComponents: list<UnresolvedComponentRef>,
  *     hasProps: bool,
  *     extends: list<string>,
  *     uses: list<string>,
@@ -85,12 +90,23 @@ use Twig\Source;
  */
 final class TwigAstContractAnalyzer
 {
+    private const int MAX_RAW_BRANCHES = 16;
+
     private int $nextVersion = 0;
 
-    /** @var 'forms'|'icons' */
+    /** @var 'forms'|'icons'|'deps' */
     private string $walkMode = 'forms';
 
     private bool $autoescapeOff = false;
+
+    /** @var array<string, true> */
+    private array $activeBlocks = [];
+
+    /** @var array<string, true> */
+    private array $depComponents = [];
+
+    /** @var array<string, UnresolvedComponentRef> */
+    private array $depUnresolvedComponents = [];
 
     public function __construct(
         private readonly Environment $twig,
@@ -156,6 +172,7 @@ final class TwigAstContractAnalyzer
         $this->nextVersion = 0;
         $this->walkMode = 'forms';
         $this->autoescapeOff = false;
+        $this->activeBlocks = [];
         $checked = 0;
         $problems = [];
         /** @var VersionBindings $versionBindings */
@@ -187,6 +204,7 @@ final class TwigAstContractAnalyzer
         $this->nextVersion = 0;
         $this->walkMode = 'icons';
         $this->autoescapeOff = false;
+        $this->activeBlocks = [];
         $checked = 0;
         $problems = [];
         /** @var VersionBindings $versionBindings */
@@ -229,7 +247,6 @@ final class TwigAstContractAnalyzer
             $module,
             $functions,
             $filters,
-            $components,
             $hasProps,
             $extends,
             $uses,
@@ -238,6 +255,24 @@ final class TwigAstContractAnalyzer
             $includesByKey,
             $embedIndices,
         );
+
+        $this->nextVersion = 0;
+        $this->walkMode = 'deps';
+        $this->autoescapeOff = false;
+        $this->activeBlocks = [];
+        $this->depComponents = [];
+        $this->depUnresolvedComponents = [];
+        $checked = 0;
+        $problems = [];
+        /** @var VersionBindings $versionBindings */
+        $versionBindings = [];
+        $this->walkModule($module, '', [], $versionBindings, [], [], [], $checked, $problems);
+
+        foreach (array_keys($this->depComponents) as $compName) {
+            $components[$compName] = true;
+        }
+        $unresolvedComponents = array_values($this->depUnresolvedComponents);
+        usort($unresolvedComponents, static fn (array $a, array $b): int => ($a['line'] <=> $b['line']) ?: ($a['reason'] <=> $b['reason']));
 
         $fnList = array_keys($functions);
         sort($fnList);
@@ -259,6 +294,7 @@ final class TwigAstContractAnalyzer
             'functions' => $fnList,
             'filters' => $filterList,
             'components' => $componentList,
+            'unresolvedComponents' => $unresolvedComponents,
             'hasProps' => $hasProps,
             'extends' => $extendsList,
             'uses' => $usesList,
@@ -405,6 +441,15 @@ final class TwigAstContractAnalyzer
                 );
             }
         }
+        foreach ($deps['unresolvedComponents'] as $unresolved) {
+            $problems[] = \sprintf(
+                '%s:%d (%s/manifest.json): dynamic component() name cannot be statically resolved for dependency audit (%s)',
+                $templatePath,
+                $unresolved['line'],
+                $recipeName,
+                $unresolved['reason'],
+            );
+        }
 
         return [
             'requiredComposer' => $requiredComposerList,
@@ -550,29 +595,45 @@ final class TwigAstContractAnalyzer
 
         // Visit any blocks defined on this module that were not already visited through a BlockReferenceNode
         // (for example `<twig:block name="confirm">` inside an embedded component or blocks in extending templates).
+        // Walk entry blocks before helper blocks that are invoked via local `block('name')` calls so caller
+        // SSA variable bindings reach helper blocks first.
         $blocks = $module->getNode('blocks');
-        foreach ($blocks as $blockName => $blockBody) {
-            $key = (string) $blockName;
-            if (isset($visitedBlocks[$key])) {
-                continue;
+        /** @var array<string, true> $locallyCalledBlocks */
+        $locallyCalledBlocks = [];
+        foreach ($blocks as $blockBody) {
+            foreach ($this->collectLocalBlockCallNames($blockBody) as $calledName) {
+                if ($blocks->hasNode($calledName)) {
+                    $locallyCalledBlocks[$calledName] = true;
+                }
             }
-            $visitedBlocks[$key] = true;
-            $blockVersions = $bodyVersions;
-            $blockFormStack = $formStack;
-            $this->walkSequence(
-                $this->flattenSequence($blockBody),
-                $module,
-                $templatePath,
-                $blockVersions,
-                $versionBindings,
-                $assumptions,
-                $blockFormStack,
-                $embeddedByIndex,
-                $visitedEmbedded,
-                $visitedBlocks,
-                $checked,
-                $problems,
-            );
+        }
+        foreach ([false, true] as $includeLocallyCalled) {
+            foreach ($blocks as $blockName => $blockBody) {
+                $key = (string) $blockName;
+                if (isset($visitedBlocks[$key])) {
+                    continue;
+                }
+                if (!$includeLocallyCalled && isset($locallyCalledBlocks[$key])) {
+                    continue;
+                }
+                $visitedBlocks[$key] = true;
+                $blockVersions = $bodyVersions;
+                $blockFormStack = $formStack;
+                $this->walkSequence(
+                    $this->flattenSequence($blockBody),
+                    $module,
+                    $templatePath,
+                    $blockVersions,
+                    $versionBindings,
+                    $assumptions,
+                    $blockFormStack,
+                    $embeddedByIndex,
+                    $visitedEmbedded,
+                    $visitedBlocks,
+                    $checked,
+                    $problems,
+                );
+            }
         }
 
         $macros = $module->getNode('macros');
@@ -667,9 +728,7 @@ final class TwigAstContractAnalyzer
             }
 
             if ($stmt instanceof PrintNode) {
-                if ('icons' === $this->walkMode) {
-                    $this->scanExpressionForIcons($stmt->getNode('expr'), $templatePath, $versions, $versionBindings, $assumptions, $checked, $problems);
-                } else {
+                if ('forms' === $this->walkMode) {
                     $handledAsRaw = $this->auditRawPrintExpression(
                         $stmt->getNode('expr'),
                         $stmt->getTemplateLine(),
@@ -689,16 +748,24 @@ final class TwigAstContractAnalyzer
                             'versions' => $versions,
                         ];
                     }
+                    $this->walkLocalBlockCalls($stmt->getNode('expr'), $currentModule, $templatePath, $versions, $versionBindings, $assumptions, $formStack, $embeddedByIndex, $visitedEmbedded, $visitedBlocks, $checked, $problems);
+                } else {
+                    $this->scanExpressionForMode($stmt->getNode('expr'), $currentModule, $templatePath, $versions, $versionBindings, $assumptions, $formStack, $embeddedByIndex, $visitedEmbedded, $visitedBlocks, $checked, $problems);
                 }
                 $this->invalidateInlineAssignments($stmt->getNode('expr'), $versions, $versionBindings);
                 continue;
             }
 
             if ($stmt instanceof DoNode) {
-                if ('icons' === $this->walkMode) {
-                    $this->scanExpressionForIcons($stmt->getNode('expr'), $templatePath, $versions, $versionBindings, $assumptions, $checked, $problems);
-                }
+                $this->scanExpressionForMode($stmt->getNode('expr'), $currentModule, $templatePath, $versions, $versionBindings, $assumptions, [], $embeddedByIndex, $visitedEmbedded, $visitedBlocks, $checked, $problems);
                 $this->invalidateInlineAssignments($stmt->getNode('expr'), $versions, $versionBindings);
+                continue;
+            }
+
+            if ($stmt instanceof PropsNode) {
+                foreach ($stmt as $child) {
+                    $this->scanExpressionForMode($child, $currentModule, $templatePath, $versions, $versionBindings, $assumptions, [], $embeddedByIndex, $visitedEmbedded, $visitedBlocks, $checked, $problems);
+                }
                 continue;
             }
 
@@ -738,9 +805,7 @@ final class TwigAstContractAnalyzer
                         $values[] = $rawValues;
                     }
                     foreach ($values as $valueNode) {
-                        if ('icons' === $this->walkMode) {
-                            $this->scanExpressionForIcons($valueNode, $templatePath, $rhsVersions, $versionBindings, $assumptions, $checked, $problems);
-                        }
+                        $this->scanExpressionForMode($valueNode, $currentModule, $templatePath, $rhsVersions, $versionBindings, $assumptions, [], $embeddedByIndex, $visitedEmbedded, $visitedBlocks, $checked, $problems);
                         $this->invalidateInlineAssignments($valueNode, $versions, $versionBindings);
                     }
                     foreach ($assignedNames as $idx => $varName) {
@@ -772,6 +837,11 @@ final class TwigAstContractAnalyzer
             if ($stmt instanceof ComponentNode) {
                 if ('icons' === $this->walkMode) {
                     $this->scanComponentNodeForIcons($stmt, $templatePath, $versions, $versionBindings, $assumptions, $checked, $problems);
+                } elseif ('deps' === $this->walkMode) {
+                    $this->scanComponentNodeForDeps($stmt, $versions, $versionBindings, $assumptions);
+                }
+                if ($stmt->hasNode('props')) {
+                    $this->walkLocalBlockCalls($stmt->getNode('props'), $currentModule, $templatePath, $versions, $versionBindings, $assumptions, [], $embeddedByIndex, $visitedEmbedded, $visitedBlocks, $checked, $problems);
                 }
                 if ($stmt->hasAttribute('embedded_index')) {
                     $index = $stmt->getAttribute('embedded_index');
@@ -783,12 +853,33 @@ final class TwigAstContractAnalyzer
                 continue;
             }
 
-            if ($stmt instanceof EmbedNode && $stmt->hasAttribute('index')) {
-                $index = $stmt->getAttribute('index');
-                if ((\is_int($index) || \is_string($index)) && isset($embeddedByIndex[$index])) {
-                    $visitedEmbedded[$index] = true;
-                    $this->walkModule($embeddedByIndex[$index], $templatePath, $versions, $versionBindings, $assumptions, $formStack, $embeddedByIndex, $checked, $problems);
+            if ($stmt instanceof EmbedNode) {
+                if ($stmt->hasNode('variables')) {
+                    $this->scanExpressionForMode($stmt->getNode('variables'), $currentModule, $templatePath, $versions, $versionBindings, $assumptions, [], $embeddedByIndex, $visitedEmbedded, $visitedBlocks, $checked, $problems);
                 }
+                if ($stmt->hasAttribute('index')) {
+                    $index = $stmt->getAttribute('index');
+                    if ((\is_int($index) || \is_string($index)) && isset($embeddedByIndex[$index])) {
+                        $visitedEmbedded[$index] = true;
+                        $this->walkModule($embeddedByIndex[$index], $templatePath, $versions, $versionBindings, $assumptions, $formStack, $embeddedByIndex, $checked, $problems);
+                    }
+                }
+                continue;
+            }
+
+            if ($stmt instanceof IncludeNode) {
+                if ($stmt->hasNode('expr')) {
+                    $this->scanExpressionForMode($stmt->getNode('expr'), $currentModule, $templatePath, $versions, $versionBindings, $assumptions, [], $embeddedByIndex, $visitedEmbedded, $visitedBlocks, $checked, $problems);
+                }
+                if ($stmt->hasNode('variables')) {
+                    $this->scanExpressionForMode($stmt->getNode('variables'), $currentModule, $templatePath, $versions, $versionBindings, $assumptions, [], $embeddedByIndex, $visitedEmbedded, $visitedBlocks, $checked, $problems);
+                }
+                continue;
+            }
+
+            if ($stmt instanceof BlockReferenceExpression) {
+                $this->scanExpressionForMode($stmt, $currentModule, $templatePath, $versions, $versionBindings, $assumptions, $formStack, $embeddedByIndex, $visitedEmbedded, $visitedBlocks, $checked, $problems);
+                $this->invalidateInlineAssignments($stmt, $versions, $versionBindings);
                 continue;
             }
 
@@ -917,9 +1008,7 @@ final class TwigAstContractAnalyzer
             $body = $tests->getNode((string) ($i + 1));
 
             $condVersions = $entryVersions;
-            if ('icons' === $this->walkMode) {
-                $this->scanExpressionForIcons($condition, $templatePath, $condVersions, $versionBindings, $priorFalseAssumptions, $checked, $problems);
-            }
+            $this->scanExpressionForMode($condition, $currentModule, $templatePath, $condVersions, $versionBindings, $priorFalseAssumptions, [], $embeddedByIndex, $visitedEmbedded, $visitedBlocks, $checked, $problems);
             $branchVersions = $entryVersions;
             $branchFormStack = $entryFormStack;
             $this->invalidateInlineAssignments($condition, $branchVersions, $versionBindings);
@@ -1004,9 +1093,7 @@ final class TwigAstContractAnalyzer
         array &$problems,
     ): void {
         if ($forNode->hasNode('seq')) {
-            if ('icons' === $this->walkMode) {
-                $this->scanExpressionForIcons($forNode->getNode('seq'), $templatePath, $versions, $versionBindings, $assumptions, $checked, $problems);
-            }
+            $this->scanExpressionForMode($forNode->getNode('seq'), $currentModule, $templatePath, $versions, $versionBindings, $assumptions, [], $embeddedByIndex, $visitedEmbedded, $visitedBlocks, $checked, $problems);
             $this->invalidateInlineAssignments($forNode->getNode('seq'), $versions, $versionBindings);
         }
 
@@ -1142,9 +1229,7 @@ final class TwigAstContractAnalyzer
 
         if ($withNode->hasNode('variables')) {
             $varsNode = $withNode->getNode('variables');
-            if ('icons' === $this->walkMode) {
-                $this->scanExpressionForIcons($varsNode, $templatePath, $outerVersions, $versionBindings, $assumptions, $checked, $problems);
-            }
+            $this->scanExpressionForMode($varsNode, $currentModule, $templatePath, $outerVersions, $versionBindings, $assumptions, [], $embeddedByIndex, $visitedEmbedded, $visitedBlocks, $checked, $problems);
             $this->invalidateInlineAssignments($varsNode, $versions, $versionBindings);
 
             if ($varsNode instanceof ArrayExpression) {
@@ -1189,6 +1274,154 @@ final class TwigAstContractAnalyzer
             $checked,
             $problems,
         );
+    }
+
+    /**
+     * Scan an evaluated Twig expression for the active walk mode (`icons` or `deps`) and follow
+     * any local `block('name')` invocations with the caller's SSA variable versions.
+     *
+     * @param VersionMap $versions
+     * @param VersionBindings $versionBindings
+     * @param list<Assumption> $assumptions
+     * @param list<FormContext> $formStack
+     * @param array<int|string, ModuleNode> $embeddedByIndex
+     * @param array<int|string, true> $visitedEmbedded
+     * @param array<string, true> $visitedBlocks
+     * @param list<string> $problems
+     */
+    private function scanExpressionForMode(
+        Node $expr,
+        ModuleNode $currentModule,
+        string $templatePath,
+        array $versions,
+        array &$versionBindings,
+        array $assumptions,
+        array $formStack,
+        array $embeddedByIndex,
+        array &$visitedEmbedded,
+        array &$visitedBlocks,
+        int &$checked,
+        array &$problems,
+    ): void {
+        if ('icons' === $this->walkMode) {
+            $this->scanExpressionForIcons($expr, $templatePath, $versions, $versionBindings, $assumptions, $checked, $problems);
+        } elseif ('deps' === $this->walkMode) {
+            $this->scanExpressionForComponentDeps($expr, $versions, $versionBindings, $assumptions);
+        }
+
+        $this->walkLocalBlockCalls(
+            $expr,
+            $currentModule,
+            $templatePath,
+            $versions,
+            $versionBindings,
+            $assumptions,
+            $formStack,
+            $embeddedByIndex,
+            $visitedEmbedded,
+            $visitedBlocks,
+            $checked,
+            $problems,
+        );
+    }
+
+    /**
+     * Follow local `block('literal_name')` function invocations in the current module using the
+     * caller's SSA variable bindings (guarded against recursive block cycles).
+     *
+     * @param VersionMap $versions
+     * @param VersionBindings $versionBindings
+     * @param list<Assumption> $assumptions
+     * @param list<FormContext> $formStack
+     * @param array<int|string, ModuleNode> $embeddedByIndex
+     * @param array<int|string, true> $visitedEmbedded
+     * @param array<string, true> $visitedBlocks
+     * @param list<string> $problems
+     */
+    private function walkLocalBlockCalls(
+        Node $expr,
+        ModuleNode $currentModule,
+        string $templatePath,
+        array $versions,
+        array &$versionBindings,
+        array $assumptions,
+        array $formStack,
+        array $embeddedByIndex,
+        array &$visitedEmbedded,
+        array &$visitedBlocks,
+        int &$checked,
+        array &$problems,
+    ): void {
+        $blocks = $currentModule->getNode('blocks');
+        foreach ($this->collectLocalBlockCallNames($expr) as $blockName) {
+            if (!$blocks->hasNode($blockName) || isset($this->activeBlocks[$blockName])) {
+                continue;
+            }
+            $visitedBlocks[$blockName] = true;
+            $this->activeBlocks[$blockName] = true;
+            try {
+                $blockVersions = $versions;
+                $blockFormStack = $formStack;
+                $this->walkSequence(
+                    $this->flattenSequence($blocks->getNode($blockName)),
+                    $currentModule,
+                    $templatePath,
+                    $blockVersions,
+                    $versionBindings,
+                    $assumptions,
+                    $blockFormStack,
+                    $embeddedByIndex,
+                    $visitedEmbedded,
+                    $visitedBlocks,
+                    $checked,
+                    $problems,
+                );
+            } finally {
+                unset($this->activeBlocks[$blockName]);
+            }
+        }
+    }
+
+    /**
+     * Collect local block names invoked via `block('literal_name')` (without a template argument).
+     *
+     * @return list<string>
+     */
+    private function collectLocalBlockCallNames(Node $node): array
+    {
+        /** @var array<string, true> $names */
+        $names = [];
+        $this->gatherLocalBlockCallNames($node, $names);
+
+        return array_keys($names);
+    }
+
+    /**
+     * @param array<string, true> $names
+     */
+    private function gatherLocalBlockCallNames(Node $node, array &$names): void
+    {
+        if ($node instanceof BlockReferenceExpression) {
+            if (!$node->hasNode('template') && $node->hasNode('name')) {
+                $nameArg = $node->getNode('name');
+                if ($nameArg instanceof ConstantExpression && \is_string($nameArg->getAttribute('value'))) {
+                    $names[$nameArg->getAttribute('value')] = true;
+                }
+            }
+        } elseif ($node instanceof FunctionExpression && 'block' === (string) $node->getAttribute('name')) {
+            $args = $node->getNode('arguments');
+            $hasTemplateArg = $args->hasNode('1') || $args->hasNode('template');
+            $nameArg = $args->hasNode('0')
+                ? $args->getNode('0')
+                : ($args->hasNode('name') ? $args->getNode('name') : null);
+            if (!$hasTemplateArg && $nameArg instanceof ConstantExpression && \is_string($nameArg->getAttribute('value'))) {
+                $names[$nameArg->getAttribute('value')] = true;
+            }
+        }
+
+        foreach ($node as $child) {
+            $this->gatherLocalBlockCallNames($child, $names);
+        }
     }
 
     /**
@@ -3561,6 +3794,12 @@ final class TwigAstContractAnalyzer
      * lookup maps, and string filters, then running the resulting HTML stream through the same POST
      * `<form>`, submit-control, and CSRF `<input>` validators used for literal `TextNode`s.
      *
+     * Fails closed whenever:
+     * - a conditional/multi-branch `|raw` expression leaves an unclosed/split `<form>`/`<button>`/`<input>`
+     *   open-tag state or inconsistent `<form>` nesting state across branches,
+     * - static branch expansion exceeds `MAX_RAW_BRANCHES`, or
+     * - an output-producing filter feeding `|raw` cannot be verified statically.
+     *
      * @param OpenTag|null $openTag
      * @param VersionMap $versions
      * @param VersionBindings $versionBindings
@@ -3580,32 +3819,52 @@ final class TwigAstContractAnalyzer
         int &$checked,
         array &$problems,
     ): bool {
-        $rawTargets = $this->collectRawTargets($expr, $versions, []);
+        $rawTargets = $this->collectRawTargets($expr, $versions, [], false);
         if ([] === $rawTargets && $this->autoescapeOff) {
-            $rawTargets = [['expr' => $expr, 'assumptions' => [], 'line' => $line]];
+            $rawTargets = [['expr' => $expr, 'assumptions' => [], 'line' => $line, 'conditional' => false]];
         }
         if ([] === $rawTargets) {
             return false;
         }
 
-        $consumedAnyText = false;
+        $handledAny = false;
         foreach ($rawTargets as $target) {
-            $branches = $this->expandRawExpression($target['expr'], $versions, $versionBindings, $target['assumptions']);
-            $textBranches = [];
-            foreach ($branches as $branch) {
-                if ($this->rawPartsContainText($branch['parts'])) {
-                    $textBranches[] = $branch;
-                }
+            $targetLine = $target['line'] > 0 ? $target['line'] : $line;
+            $expansion = $this->expandRawExpression($target['expr'], $versions, $versionBindings, $target['assumptions']);
+            $branches = $expansion['branches'];
+
+            if ($expansion['overflow']) {
+                $handledAny = true;
+                $problems[] = \sprintf(
+                    '%s:%d: |raw expression exceeds static branch expansion budget (%d) and cannot be verified safe',
+                    $templatePath,
+                    $targetLine,
+                    self::MAX_RAW_BRANCHES,
+                );
             }
-            if ([] === $textBranches) {
+            foreach ($expansion['unverifiableReasons'] as $reason) {
+                $handledAny = true;
+                $problems[] = \sprintf('%s:%d: %s', $templatePath, $targetLine, $reason);
+            }
+
+            if ([] === $branches) {
                 continue;
             }
 
-            $consumedAnyText = true;
-            if (1 === \count($textBranches) && [] === $textBranches[0]['assumptions']) {
+            $isMultiBranch = $target['conditional']
+                || [] !== $target['assumptions']
+                || \count($branches) > 1
+                || [] !== $branches[0]['assumptions'];
+
+            if (!$isMultiBranch) {
+                $branchParts = $branches[0]['parts'];
+                if (!$this->rawPartsContainText($branchParts) && null === $openTag) {
+                    continue;
+                }
+                $handledAny = true;
                 $this->consumeHtmlParts(
-                    $textBranches[0]['parts'],
-                    $target['line'] > 0 ? $target['line'] : $line,
+                    $branchParts,
+                    $targetLine,
                     $openTag,
                     $templatePath,
                     $versionBindings,
@@ -3617,16 +3876,24 @@ final class TwigAstContractAnalyzer
                 continue;
             }
 
+            $anyBranchHasText = $this->rawExpansionContainsText($expansion);
+            if (!$anyBranchHasText && null === $openTag) {
+                continue;
+            }
+
+            $handledAny = true;
+            $entryOpenTag = $openTag;
             $entryFormStack = $formStack;
-            /** @var list<list<FormContext>> $exitStacks */
-            $exitStacks = [];
-            foreach ($textBranches as $branch) {
-                $branchOpenTag = $openTag;
+            /** @var list<array{openTag: OpenTag|null, formStack: list<FormContext>}> $exitStates */
+            $exitStates = [];
+
+            foreach ($branches as $branch) {
+                $branchOpenTag = $entryOpenTag;
                 $branchFormStack = $entryFormStack;
                 $branchAssumptions = array_merge($assumptions, $branch['assumptions']);
                 $this->consumeHtmlParts(
                     $branch['parts'],
-                    $target['line'] > 0 ? $target['line'] : $line,
+                    $targetLine,
                     $branchOpenTag,
                     $templatePath,
                     $versionBindings,
@@ -3635,49 +3902,103 @@ final class TwigAstContractAnalyzer
                     $checked,
                     $problems,
                 );
-                $exitStacks[] = $branchFormStack;
+                $exitStates[] = [
+                    'openTag' => $branchOpenTag,
+                    'formStack' => $branchFormStack,
+                ];
             }
-            if (1 === \count($textBranches) && \count($branches) > 1) {
-                $exitStacks[] = $entryFormStack;
+            if ($target['conditional'] || [] !== $target['assumptions']) {
+                $exitStates[] = [
+                    'openTag' => $entryOpenTag,
+                    'formStack' => $entryFormStack,
+                ];
             }
+
+            /** @var OpenTag|null $anyUnclosedOpenTag */
+            $anyUnclosedOpenTag = null;
+            $firstOpenTag = $exitStates[0]['openTag'];
+            $firstFormStack = $exitStates[0]['formStack'];
+            $openTagsMatch = true;
+            $formStacksMatch = true;
+            /** @var list<list<FormContext>> $exitStacks */
+            $exitStacks = [];
+
+            foreach ($exitStates as $state) {
+                if (null === $anyUnclosedOpenTag && null !== $state['openTag']) {
+                    $anyUnclosedOpenTag = $state['openTag'];
+                }
+                if ($state['openTag'] !== $firstOpenTag) {
+                    $openTagsMatch = false;
+                }
+                if ($state['formStack'] !== $firstFormStack) {
+                    $formStacksMatch = false;
+                }
+                $exitStacks[] = $state['formStack'];
+            }
+
+            if (null !== $anyUnclosedOpenTag) {
+                $problems[] = \sprintf(
+                    '%s:%d: conditional |raw expression leaves an unclosed/split <%s> tag state across branches',
+                    $templatePath,
+                    $targetLine,
+                    $anyUnclosedOpenTag['tag'],
+                );
+            }
+            if (!$formStacksMatch) {
+                $problems[] = \sprintf(
+                    '%s:%d: conditional |raw expression leaves inconsistent <form> nesting state across branches',
+                    $templatePath,
+                    $targetLine,
+                );
+            }
+
             $formStack = $this->mergeBranchFormStacks($entryFormStack, $exitStacks);
+            if ($openTagsMatch) {
+                $openTag = $firstOpenTag;
+            } elseif (null !== $anyUnclosedOpenTag) {
+                $openTag = $anyUnclosedOpenTag;
+            } else {
+                $openTag = null;
+            }
         }
 
-        return $consumedAnyText;
+        return $handledAny;
     }
 
     /**
      * Collect every `|raw` filter target inside an expression while preserving inline branch
-     * polarity from enclosing ternaries / Elvis operators.
+     * polarity and conditional-evaluation status from enclosing ternaries, Elvis, null coalescing,
+     * and `|default` operators.
      *
      * @param VersionMap $versions
      * @param list<Assumption> $branchAssumptions
      * @return list<RawTarget>
      */
-    private function collectRawTargets(Node $node, array $versions, array $branchAssumptions): array
+    private function collectRawTargets(Node $node, array $versions, array $branchAssumptions, bool $inConditional): array
     {
         if ($node instanceof FilterExpression && 'raw' === $this->filterName($node)) {
             return [[
                 'expr' => $node->getNode('node'),
                 'assumptions' => $branchAssumptions,
                 'line' => $node->getTemplateLine(),
+                'conditional' => $inConditional,
             ]];
         }
 
         if ($node instanceof ConditionalTernary) {
             $test = $node->getNode('test');
-            $out = $this->collectRawTargets($test, $versions, $branchAssumptions);
+            $out = $this->collectRawTargets($test, $versions, $branchAssumptions, $inConditional);
             if ($node->hasNode('left')) {
                 $trueAssumptions = $branchAssumptions;
                 $trueAssumptions[] = ['expr' => $test, 'truthy' => true, 'versions' => $versions];
-                foreach ($this->collectRawTargets($node->getNode('left'), $versions, $trueAssumptions) as $target) {
+                foreach ($this->collectRawTargets($node->getNode('left'), $versions, $trueAssumptions, true) as $target) {
                     $out[] = $target;
                 }
             }
             if ($node->hasNode('right')) {
                 $falseAssumptions = $branchAssumptions;
                 $falseAssumptions[] = ['expr' => $test, 'truthy' => false, 'versions' => $versions];
-                foreach ($this->collectRawTargets($node->getNode('right'), $versions, $falseAssumptions) as $target) {
+                foreach ($this->collectRawTargets($node->getNode('right'), $versions, $falseAssumptions, true) as $target) {
                     $out[] = $target;
                 }
             }
@@ -3687,18 +4008,18 @@ final class TwigAstContractAnalyzer
 
         if ($node instanceof ConditionalExpression) {
             $test = $node->getNode('expr1');
-            $out = $this->collectRawTargets($test, $versions, $branchAssumptions);
+            $out = $this->collectRawTargets($test, $versions, $branchAssumptions, $inConditional);
             if ($node->hasNode('expr2')) {
                 $trueAssumptions = $branchAssumptions;
                 $trueAssumptions[] = ['expr' => $test, 'truthy' => true, 'versions' => $versions];
-                foreach ($this->collectRawTargets($node->getNode('expr2'), $versions, $trueAssumptions) as $target) {
+                foreach ($this->collectRawTargets($node->getNode('expr2'), $versions, $trueAssumptions, true) as $target) {
                     $out[] = $target;
                 }
             }
             if ($node->hasNode('expr3')) {
                 $falseAssumptions = $branchAssumptions;
                 $falseAssumptions[] = ['expr' => $test, 'truthy' => false, 'versions' => $versions];
-                foreach ($this->collectRawTargets($node->getNode('expr3'), $versions, $falseAssumptions) as $target) {
+                foreach ($this->collectRawTargets($node->getNode('expr3'), $versions, $falseAssumptions, true) as $target) {
                     $out[] = $target;
                 }
             }
@@ -3714,14 +4035,32 @@ final class TwigAstContractAnalyzer
             $falseAssumptions[] = ['expr' => $left, 'truthy' => false, 'versions' => $versions];
 
             return array_merge(
-                $this->collectRawTargets($left, $versions, $trueAssumptions),
-                $this->collectRawTargets($node->getNode('right'), $versions, $falseAssumptions),
+                $this->collectRawTargets($left, $versions, $trueAssumptions, true),
+                $this->collectRawTargets($node->getNode('right'), $versions, $falseAssumptions, true),
+            );
+        }
+
+        if ($node instanceof NullCoalesceBinary) {
+            return array_merge(
+                $this->collectRawTargets($node->getNode('left'), $versions, $branchAssumptions, true),
+                $this->collectRawTargets($node->getNode('right'), $versions, $branchAssumptions, true),
+            );
+        }
+
+        if ($node instanceof DefaultFilter) {
+            return $this->collectRawTargets($node->getNode('node'), $versions, $branchAssumptions, true);
+        }
+
+        if ($node instanceof FilterExpression && 'default' === $this->filterName($node)) {
+            return array_merge(
+                $this->collectRawTargets($node->getNode('node'), $versions, $branchAssumptions, true),
+                $this->collectRawTargets($node->getNode('arguments'), $versions, $branchAssumptions, true),
             );
         }
 
         $out = [];
         foreach ($node as $child) {
-            foreach ($this->collectRawTargets($child, $versions, $branchAssumptions) as $target) {
+            foreach ($this->collectRawTargets($child, $versions, $branchAssumptions, $inConditional) as $target) {
                 $out[] = $target;
             }
         }
@@ -3730,13 +4069,14 @@ final class TwigAstContractAnalyzer
     }
 
     /**
-     * Expand an expression feeding `|raw` into candidate HTML/expression streams.
+     * Expand an expression feeding `|raw` into candidate HTML/expression streams, tracking explicit
+     * branch-budget overflow and unverifiable output-producing filter reasons so callers fail closed.
      *
      * @param VersionMap $versions
      * @param VersionBindings $versionBindings
      * @param list<Assumption> $branchAssumptions
      * @param array<string, true> $visitedKeys
-     * @return list<RawBranch>
+     * @return RawExpansion
      */
     private function expandRawExpression(
         Node $expr,
@@ -3748,24 +4088,36 @@ final class TwigAstContractAnalyzer
         if ($expr instanceof ConstantExpression) {
             $val = $expr->getAttribute('value');
             if (\is_string($val)) {
-                return [['parts' => [['kind' => 'text', 'text' => $val]], 'assumptions' => $branchAssumptions]];
+                return [
+                    'branches' => [['parts' => [['kind' => 'text', 'text' => $val]], 'assumptions' => $branchAssumptions]],
+                    'overflow' => false,
+                    'unverifiableReasons' => [],
+                ];
             }
 
-            return [['parts' => [], 'assumptions' => $branchAssumptions]];
+            return [
+                'branches' => [['parts' => [], 'assumptions' => $branchAssumptions]],
+                'overflow' => false,
+                'unverifiableReasons' => [],
+            ];
         }
 
         if ($expr instanceof EscapeFilter) {
-            return [[
-                'parts' => [['kind' => 'expr', 'node' => $this->unwrapAutoEscape($expr), 'versions' => $versions]],
-                'assumptions' => $branchAssumptions,
-            ]];
+            return [
+                'branches' => [[
+                    'parts' => [['kind' => 'expr', 'node' => $this->unwrapAutoEscape($expr), 'versions' => $versions]],
+                    'assumptions' => $branchAssumptions,
+                ]],
+                'overflow' => false,
+                'unverifiableReasons' => [],
+            ];
         }
 
         if ($expr instanceof ConcatBinary) {
-            $leftBranches = $this->expandRawExpression($expr->getNode('left'), $versions, $versionBindings, $branchAssumptions, $visitedKeys);
-            $rightBranches = $this->expandRawExpression($expr->getNode('right'), $versions, $versionBindings, $branchAssumptions, $visitedKeys);
+            $left = $this->expandRawExpression($expr->getNode('left'), $versions, $versionBindings, $branchAssumptions, $visitedKeys);
+            $right = $this->expandRawExpression($expr->getNode('right'), $versions, $versionBindings, $branchAssumptions, $visitedKeys);
 
-            return $this->combineRawBranches($leftBranches, $rightBranches);
+            return $this->combineRawBranches($left, $right);
         }
 
         if ($expr instanceof ConditionalTernary) {
@@ -3775,18 +4127,18 @@ final class TwigAstContractAnalyzer
             $falseAssumptions = $branchAssumptions;
             $falseAssumptions[] = ['expr' => $test, 'truthy' => false, 'versions' => $versions];
 
-            $leftBranches = $this->expandRawExpression(
+            $left = $this->expandRawExpression(
                 $expr->hasNode('left') ? $expr->getNode('left') : $test,
                 $versions,
                 $versionBindings,
                 $trueAssumptions,
                 $visitedKeys,
             );
-            $rightBranches = $expr->hasNode('right')
+            $right = $expr->hasNode('right')
                 ? $this->expandRawExpression($expr->getNode('right'), $versions, $versionBindings, $falseAssumptions, $visitedKeys)
-                : [['parts' => [], 'assumptions' => $falseAssumptions]];
+                : ['branches' => [['parts' => [], 'assumptions' => $falseAssumptions]], 'overflow' => false, 'unverifiableReasons' => []];
 
-            return \array_slice(array_merge($leftBranches, $rightBranches), 0, 16);
+            return $this->mergeRawExpansions($left, $right);
         }
 
         if ($expr instanceof ConditionalExpression) {
@@ -3796,38 +4148,38 @@ final class TwigAstContractAnalyzer
             $falseAssumptions = $branchAssumptions;
             $falseAssumptions[] = ['expr' => $test, 'truthy' => false, 'versions' => $versions];
 
-            $leftBranches = $this->expandRawExpression(
+            $left = $this->expandRawExpression(
                 $expr->hasNode('expr2') ? $expr->getNode('expr2') : $test,
                 $versions,
                 $versionBindings,
                 $trueAssumptions,
                 $visitedKeys,
             );
-            $rightBranches = $expr->hasNode('expr3')
+            $right = $expr->hasNode('expr3')
                 ? $this->expandRawExpression($expr->getNode('expr3'), $versions, $versionBindings, $falseAssumptions, $visitedKeys)
-                : [['parts' => [], 'assumptions' => $falseAssumptions]];
+                : ['branches' => [['parts' => [], 'assumptions' => $falseAssumptions]], 'overflow' => false, 'unverifiableReasons' => []];
 
-            return \array_slice(array_merge($leftBranches, $rightBranches), 0, 16);
+            return $this->mergeRawExpansions($left, $right);
         }
 
         if ($expr instanceof ElvisBinary) {
-            $left = $expr->getNode('left');
+            $leftNode = $expr->getNode('left');
             $trueAssumptions = $branchAssumptions;
-            $trueAssumptions[] = ['expr' => $left, 'truthy' => true, 'versions' => $versions];
+            $trueAssumptions[] = ['expr' => $leftNode, 'truthy' => true, 'versions' => $versions];
             $falseAssumptions = $branchAssumptions;
-            $falseAssumptions[] = ['expr' => $left, 'truthy' => false, 'versions' => $versions];
+            $falseAssumptions[] = ['expr' => $leftNode, 'truthy' => false, 'versions' => $versions];
 
-            $leftBranches = $this->expandRawExpression($left, $versions, $versionBindings, $trueAssumptions, $visitedKeys);
-            $rightBranches = $this->expandRawExpression($expr->getNode('right'), $versions, $versionBindings, $falseAssumptions, $visitedKeys);
+            $left = $this->expandRawExpression($leftNode, $versions, $versionBindings, $trueAssumptions, $visitedKeys);
+            $right = $this->expandRawExpression($expr->getNode('right'), $versions, $versionBindings, $falseAssumptions, $visitedKeys);
 
-            return \array_slice(array_merge($leftBranches, $rightBranches), 0, 16);
+            return $this->mergeRawExpansions($left, $right);
         }
 
         if ($expr instanceof NullCoalesceBinary) {
-            $leftBranches = $this->expandRawExpression($expr->getNode('left'), $versions, $versionBindings, $branchAssumptions, $visitedKeys);
-            $rightBranches = $this->expandRawExpression($expr->getNode('right'), $versions, $versionBindings, $branchAssumptions, $visitedKeys);
+            $left = $this->expandRawExpression($expr->getNode('left'), $versions, $versionBindings, $branchAssumptions, $visitedKeys);
+            $right = $this->expandRawExpression($expr->getNode('right'), $versions, $versionBindings, $branchAssumptions, $visitedKeys);
 
-            return \array_slice(array_merge($leftBranches, $rightBranches), 0, 16);
+            return $this->mergeRawExpansions($left, $right);
         }
 
         if ($expr instanceof DefaultFilter) {
@@ -3837,70 +4189,79 @@ final class TwigAstContractAnalyzer
         if ($expr instanceof FilterExpression) {
             $name = $this->filterName($expr);
             if ('e' === $name || 'escape' === $name) {
-                return [[
-                    'parts' => [['kind' => 'expr', 'node' => $this->unwrapAutoEscape($expr->getNode('node')), 'versions' => $versions]],
-                    'assumptions' => $branchAssumptions,
-                ]];
+                return [
+                    'branches' => [[
+                        'parts' => [['kind' => 'expr', 'node' => $this->unwrapAutoEscape($expr->getNode('node')), 'versions' => $versions]],
+                        'assumptions' => $branchAssumptions,
+                    ]],
+                    'overflow' => false,
+                    'unverifiableReasons' => [],
+                ];
+            }
+            if ('uxor_safe_url' === $name) {
+                return [
+                    'branches' => [[
+                        'parts' => [['kind' => 'expr', 'node' => $expr, 'versions' => $versions]],
+                        'assumptions' => $branchAssumptions,
+                    ]],
+                    'overflow' => false,
+                    'unverifiableReasons' => [],
+                ];
             }
             if ('default' === $name) {
                 $out = $this->expandRawExpression($expr->getNode('node'), $versions, $versionBindings, $branchAssumptions, $visitedKeys);
                 $args = $expr->getNode('arguments');
                 $defaultNode = $args->hasNode('0') ? $args->getNode('0') : ($args->hasNode('default') ? $args->getNode('default') : null);
                 if (null !== $defaultNode) {
-                    $out = array_merge($out, $this->expandRawExpression($defaultNode, $versions, $versionBindings, $branchAssumptions, $visitedKeys));
-                }
-
-                return \array_slice($out, 0, 16);
-            }
-            if ('join' === $name) {
-                $inner = $expr->getNode('node');
-                if ($inner instanceof ArrayExpression) {
-                    $sep = '';
-                    $args = $expr->getNode('arguments');
-                    if ($args->hasNode('0')) {
-                        $sepNode = $args->getNode('0');
-                        if ($sepNode instanceof ConstantExpression && \is_string($sepNode->getAttribute('value'))) {
-                            $sep = $sepNode->getAttribute('value');
-                        }
-                    }
-                    /** @var list<RawBranch> $acc */
-                    $acc = [['parts' => [], 'assumptions' => $branchAssumptions]];
-                    $first = true;
-                    foreach ($inner->getKeyValuePairs() as $pair) {
-                        if (!$first && '' !== $sep) {
-                            $acc = $this->combineRawBranches($acc, [['parts' => [['kind' => 'text', 'text' => $sep]], 'assumptions' => $branchAssumptions]]);
-                        }
-                        $first = false;
-                        $valBranches = $this->expandRawExpression($pair['value'], $versions, $versionBindings, $branchAssumptions, $visitedKeys);
-                        $acc = $this->combineRawBranches($acc, $valBranches);
-                    }
-
-                    return $acc;
-                }
-            }
-            if (\in_array($name, ['raw', 'trim', 'lower', 'upper', 'nl2br', 'spaceless', 'replace', 'format'], true)) {
-                return $this->expandRawExpression($expr->getNode('node'), $versions, $versionBindings, $branchAssumptions, $visitedKeys);
-            }
-        }
-
-        if ($expr instanceof GetAttrExpression) {
-            $container = $expr->getNode('node');
-            $arrays = $this->resolveStaticArrays($container, $versions, $versionBindings, $visitedKeys);
-            if ([] !== $arrays) {
-                /** @var list<RawBranch> $out */
-                $out = [];
-                foreach ($arrays as $arrayInfo) {
-                    foreach ($arrayInfo['array']->getKeyValuePairs() as $pair) {
-                        foreach ($this->expandRawExpression($pair['value'], $arrayInfo['versions'], $versionBindings, $branchAssumptions, $visitedKeys) as $branch) {
-                            $out[] = $branch;
-                            if (\count($out) >= 16) {
-                                return $out;
-                            }
-                        }
-                    }
+                    $out = $this->mergeRawExpansions(
+                        $out,
+                        $this->expandRawExpression($defaultNode, $versions, $versionBindings, $branchAssumptions, $visitedKeys),
+                    );
                 }
 
                 return $out;
+            }
+            if ('join' === $name) {
+                return $this->expandJoinRawFilter($expr, $versions, $versionBindings, $branchAssumptions, $visitedKeys);
+            }
+            if ('format' === $name) {
+                return $this->expandFormatRawFilter($expr, $versions, $versionBindings, $branchAssumptions, $visitedKeys);
+            }
+            if ('replace' === $name) {
+                return $this->expandReplaceRawFilter($expr, $versions, $versionBindings, $branchAssumptions, $visitedKeys);
+            }
+            if (\in_array($name, ['raw', 'trim', 'lower', 'upper', 'nl2br', 'spaceless'], true)) {
+                return $this->expandRawExpression($expr->getNode('node'), $versions, $versionBindings, $branchAssumptions, $visitedKeys);
+            }
+
+            return [
+                'branches' => [],
+                'overflow' => false,
+                'unverifiableReasons' => [\sprintf('unverifiable filter "|%s" feeding |raw output', '' !== $name ? $name : 'unknown')],
+            ];
+        }
+
+        if ($expr instanceof GetAttrExpression) {
+            $container = $this->unwrapAutoEscape($expr->getNode('node'));
+            if ($container instanceof ArrayExpression && $this->arrayContainsSpread($container)) {
+                return [
+                    'branches' => [],
+                    'overflow' => false,
+                    'unverifiableReasons' => ['unverifiable spread lookup map feeding |raw output'],
+                ];
+            }
+            $arrays = $this->resolveStaticArrays($container, $versions, $versionBindings, $visitedKeys);
+            if ([] !== $arrays) {
+                /** @var RawExpansion $acc */
+                $acc = ['branches' => [], 'overflow' => false, 'unverifiableReasons' => []];
+                foreach ($arrays as $arrayInfo) {
+                    foreach ($arrayInfo['array']->getKeyValuePairs() as $pair) {
+                        $sub = $this->expandRawExpression($pair['value'], $arrayInfo['versions'], $versionBindings, $branchAssumptions, $visitedKeys);
+                        $acc = $this->mergeRawExpansions($acc, $sub);
+                    }
+                }
+
+                return $acc;
             }
         }
 
@@ -3913,20 +4274,399 @@ final class TwigAstContractAnalyzer
             }
         }
 
-        return [[
-            'parts' => [['kind' => 'expr', 'node' => $expr, 'versions' => $versions]],
-            'assumptions' => $branchAssumptions,
-        ]];
+        return [
+            'branches' => [[
+                'parts' => [['kind' => 'expr', 'node' => $expr, 'versions' => $versions]],
+                'assumptions' => $branchAssumptions,
+            ]],
+            'overflow' => false,
+            'unverifiableReasons' => [],
+        ];
     }
 
     /**
-     * Expand an SSA variable key ONLY if its binding can produce static HTML text chunks (preserving
-     * plain value variables like `_action` as `expr` parts so POST-action guards match them).
+     * Expand `|join(glue = '', and = null)` feeding `|raw`, modeling all array entries and both
+     * separator operands while failing closed on non-static array targets or dynamic separators.
+     *
+     * @param VersionMap $versions
+     * @param VersionBindings $versionBindings
+     * @param list<Assumption> $branchAssumptions
+     * @param array<string, true> $visitedKeys
+     * @return RawExpansion
+     */
+    private function expandJoinRawFilter(
+        FilterExpression $expr,
+        array $versions,
+        array $versionBindings,
+        array $branchAssumptions,
+        array $visitedKeys,
+    ): array {
+        $arrays = $this->resolveStaticArrays($expr->getNode('node'), $versions, $versionBindings, $visitedKeys);
+        if ([] === $arrays) {
+            return [
+                'branches' => [],
+                'overflow' => false,
+                'unverifiableReasons' => ['unverifiable "|join" filter target feeding |raw output'],
+            ];
+        }
+
+        $args = $expr->getNode('arguments');
+        /** @var list<string> $reasons */
+        $reasons = [];
+        foreach ($args as $argNode) {
+            if ($argNode instanceof SpreadUnary) {
+                $reasons[] = 'unverifiable spread arguments in "|join" filter feeding |raw output';
+            }
+        }
+
+        $glueNode = $args->hasNode('0') ? $args->getNode('0') : ($args->hasNode('glue') ? $args->getNode('glue') : null);
+        $andNode = $args->hasNode('1') ? $args->getNode('1') : ($args->hasNode('and') ? $args->getNode('and') : null);
+
+        if (null !== $glueNode) {
+            $glueExp = $this->expandRawExpression($glueNode, $versions, $versionBindings, $branchAssumptions, $visitedKeys);
+            if ($glueExp['overflow'] || [] !== $glueExp['unverifiableReasons'] || !$this->rawExpansionIsPureStaticText($glueExp)) {
+                $reasons = $this->mergeUniqueStrings($reasons, array_merge(
+                    $glueExp['unverifiableReasons'],
+                    ['unverifiable dynamic separator in "|join" filter feeding |raw output'],
+                ));
+            }
+        } else {
+            $glueExp = [
+                'branches' => [['parts' => [['kind' => 'text', 'text' => '']], 'assumptions' => $branchAssumptions]],
+                'overflow' => false,
+                'unverifiableReasons' => [],
+            ];
+        }
+
+        /** @var RawExpansion|null $andExp */
+        $andExp = null;
+        if (null !== $andNode && !$this->isNullConstant($andNode)) {
+            $andExp = $this->expandRawExpression($andNode, $versions, $versionBindings, $branchAssumptions, $visitedKeys);
+            if ($andExp['overflow'] || [] !== $andExp['unverifiableReasons'] || !$this->rawExpansionIsPureStaticText($andExp)) {
+                $reasons = $this->mergeUniqueStrings($reasons, array_merge(
+                    $andExp['unverifiableReasons'],
+                    ['unverifiable dynamic final separator in "|join" filter feeding |raw output'],
+                ));
+            }
+        }
+
+        /** @var RawExpansion $result */
+        $result = ['branches' => [], 'overflow' => $glueExp['overflow'] || (null !== $andExp && $andExp['overflow']), 'unverifiableReasons' => $reasons];
+        foreach ($arrays as $arrayInfo) {
+            $pairs = $arrayInfo['array']->getKeyValuePairs();
+            $pairCount = \count($pairs);
+            /** @var RawExpansion $acc */
+            $acc = [
+                'branches' => [['parts' => [], 'assumptions' => $branchAssumptions]],
+                'overflow' => false,
+                'unverifiableReasons' => [],
+            ];
+            foreach ($pairs as $idx => $pair) {
+                if ($idx > 0) {
+                    $sepExp = ($idx === $pairCount - 1 && null !== $andExp) ? $andExp : $glueExp;
+                    $acc = $this->combineRawBranches($acc, $sepExp);
+                }
+                $valExp = $this->expandRawExpression($pair['value'], $arrayInfo['versions'], $versionBindings, $branchAssumptions, $visitedKeys);
+                $acc = $this->combineRawBranches($acc, $valExp);
+            }
+            $result = $this->mergeRawExpansions($result, $acc);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Expand `|format(...)` feeding `|raw`, modeling the format string and every format argument
+     * (substituting sequential `%s` / `%%` when statically provable, and failing closed otherwise).
+     *
+     * @param VersionMap $versions
+     * @param VersionBindings $versionBindings
+     * @param list<Assumption> $branchAssumptions
+     * @param array<string, true> $visitedKeys
+     * @return RawExpansion
+     */
+    private function expandFormatRawFilter(
+        FilterExpression $expr,
+        array $versions,
+        array $versionBindings,
+        array $branchAssumptions,
+        array $visitedKeys,
+    ): array {
+        $fmtExp = $this->expandRawExpression($expr->getNode('node'), $versions, $versionBindings, $branchAssumptions, $visitedKeys);
+        $argsNode = $expr->getNode('arguments');
+        /** @var list<RawExpansion> $argExps */
+        $argExps = [];
+        /** @var list<string> $reasons */
+        $reasons = $fmtExp['unverifiableReasons'];
+        $overflow = $fmtExp['overflow'];
+        $hasInvalidArgs = false;
+
+        foreach ($argsNode as $argKey => $argNode) {
+            if (\is_string($argKey) || $argNode instanceof SpreadUnary) {
+                $hasInvalidArgs = true;
+                $reasons = $this->mergeUniqueStrings($reasons, ['unverifiable "|format" filter arguments feeding |raw output']);
+                continue;
+            }
+            $argExp = $this->expandRawExpression($argNode, $versions, $versionBindings, $branchAssumptions, $visitedKeys);
+            $overflow = $overflow || $argExp['overflow'];
+            $reasons = $this->mergeUniqueStrings($reasons, $argExp['unverifiableReasons']);
+            $argExps[] = $argExp;
+        }
+
+        /** @var RawExpansion $out */
+        $out = ['branches' => [], 'overflow' => $overflow, 'unverifiableReasons' => $reasons];
+        if ($hasInvalidArgs) {
+            foreach ($argExps as $argExp) {
+                $out = $this->mergeRawExpansions($out, $argExp);
+            }
+
+            return $out;
+        }
+
+        foreach ($fmtExp['branches'] as $fmtBranch) {
+            $fmtText = $this->extractStaticTextFromRawParts($fmtBranch['parts']);
+            if (null === $fmtText) {
+                $out['unverifiableReasons'] = $this->mergeUniqueStrings(
+                    $out['unverifiableReasons'],
+                    ['unverifiable dynamic format string in "|format" filter feeding |raw output'],
+                );
+                foreach ($argExps as $argExp) {
+                    $out = $this->mergeRawExpansions($out, $argExp);
+                }
+                continue;
+            }
+
+            $len = \strlen($fmtText);
+            $argIdx = 0;
+            $literalBuf = '';
+            $specValid = true;
+            /** @var list<array{kind: 'text', text: string}|array{kind: 'arg', index: int}> $segments */
+            $segments = [];
+
+            for ($i = 0; $i < $len; ++$i) {
+                if ('%' !== $fmtText[$i]) {
+                    $literalBuf .= $fmtText[$i];
+                    continue;
+                }
+                if ($i + 1 >= $len) {
+                    $specValid = false;
+                    break;
+                }
+                $next = $fmtText[$i + 1];
+                if ('%' === $next) {
+                    $literalBuf .= '%';
+                    ++$i;
+                    continue;
+                }
+                if ('s' === $next) {
+                    if ('' !== $literalBuf) {
+                        $segments[] = ['kind' => 'text', 'text' => $literalBuf];
+                        $literalBuf = '';
+                    }
+                    $segments[] = ['kind' => 'arg', 'index' => $argIdx];
+                    ++$argIdx;
+                    ++$i;
+                    continue;
+                }
+                $specValid = false;
+                break;
+            }
+            if ('' !== $literalBuf) {
+                $segments[] = ['kind' => 'text', 'text' => $literalBuf];
+            }
+
+            if (!$specValid || $argIdx !== \count($argExps)) {
+                $out['unverifiableReasons'] = $this->mergeUniqueStrings(
+                    $out['unverifiableReasons'],
+                    ['unverifiable specifier or argument count in "|format" filter feeding |raw output'],
+                );
+                foreach ($argExps as $argExp) {
+                    $out = $this->mergeRawExpansions($out, $argExp);
+                }
+                continue;
+            }
+
+            /** @var RawExpansion $branchAcc */
+            $branchAcc = [
+                'branches' => [['parts' => [], 'assumptions' => $fmtBranch['assumptions']]],
+                'overflow' => false,
+                'unverifiableReasons' => [],
+            ];
+            foreach ($segments as $segment) {
+                if ('text' === $segment['kind']) {
+                    $branchAcc = $this->combineRawBranches($branchAcc, [
+                        'branches' => [['parts' => [['kind' => 'text', 'text' => $segment['text']]], 'assumptions' => []]],
+                        'overflow' => false,
+                        'unverifiableReasons' => [],
+                    ]);
+                } else {
+                    $branchAcc = $this->combineRawBranches($branchAcc, $argExps[$segment['index']]);
+                }
+            }
+            $out = $this->mergeRawExpansions($out, $branchAcc);
+        }
+
+        return $out;
+    }
+
+    /**
+     * Expand `|replace(from)` feeding `|raw`, modeling the input string and every replacement map
+     * value with exact `strtr` evaluation when static and failing closed on dynamic inputs or maps.
+     *
+     * @param VersionMap $versions
+     * @param VersionBindings $versionBindings
+     * @param list<Assumption> $branchAssumptions
+     * @param array<string, true> $visitedKeys
+     * @return RawExpansion
+     */
+    private function expandReplaceRawFilter(
+        FilterExpression $expr,
+        array $versions,
+        array $versionBindings,
+        array $branchAssumptions,
+        array $visitedKeys,
+    ): array {
+        $inputExp = $this->expandRawExpression($expr->getNode('node'), $versions, $versionBindings, $branchAssumptions, $visitedKeys);
+        $argsNode = $expr->getNode('arguments');
+        $mapNode = $argsNode->hasNode('0') ? $argsNode->getNode('0') : ($argsNode->hasNode('from') ? $argsNode->getNode('from') : null);
+
+        if (null === $mapNode || $mapNode instanceof SpreadUnary) {
+            return [
+                'branches' => $inputExp['branches'],
+                'overflow' => $inputExp['overflow'],
+                'unverifiableReasons' => $this->mergeUniqueStrings($inputExp['unverifiableReasons'], ['unverifiable "|replace" filter arguments feeding |raw output']),
+            ];
+        }
+
+        $arrays = $this->resolveStaticArrays($mapNode, $versions, $versionBindings, $visitedKeys);
+        if ([] === $arrays) {
+            return [
+                'branches' => $inputExp['branches'],
+                'overflow' => $inputExp['overflow'],
+                'unverifiableReasons' => $this->mergeUniqueStrings($inputExp['unverifiableReasons'], ['unverifiable dynamic replacement map in "|replace" filter feeding |raw output']),
+            ];
+        }
+
+        /** @var list<string> $reasons */
+        $reasons = $inputExp['unverifiableReasons'];
+        $overflow = $inputExp['overflow'];
+
+        /** @var list<array{text: string, assumptions: list<Assumption>}> $staticInputs */
+        $staticInputs = [];
+        $allInputsStatic = [] !== $inputExp['branches'];
+        foreach ($inputExp['branches'] as $inputBranch) {
+            $inputText = $this->extractStaticTextFromRawParts($inputBranch['parts']);
+            if (null === $inputText) {
+                $allInputsStatic = false;
+                break;
+            }
+            $staticInputs[] = ['text' => $inputText, 'assumptions' => $inputBranch['assumptions']];
+        }
+        if (!$allInputsStatic) {
+            $reasons = $this->mergeUniqueStrings($reasons, ['unverifiable dynamic input in "|replace" filter feeding |raw output']);
+        }
+
+        /** @var RawExpansion $out */
+        $out = ['branches' => [], 'overflow' => $overflow, 'unverifiableReasons' => $reasons];
+
+        foreach ($arrays as $arrayInfo) {
+            /** @var list<array{map: array<string, string>, assumptions: list<Assumption>}> $candidateMaps */
+            $candidateMaps = [['map' => [], 'assumptions' => []]];
+            $mapStatic = true;
+
+            foreach ($arrayInfo['array']->getKeyValuePairs() as $pair) {
+                $keyNode = $this->unwrapAutoEscape($pair['key']);
+                $valExp = $this->expandRawExpression($pair['value'], $arrayInfo['versions'], $versionBindings, $branchAssumptions, $visitedKeys);
+                $out['overflow'] = $out['overflow'] || $valExp['overflow'];
+                $out['unverifiableReasons'] = $this->mergeUniqueStrings($out['unverifiableReasons'], $valExp['unverifiableReasons']);
+
+                $rawKey = $keyNode instanceof ConstantExpression ? $keyNode->getAttribute('value') : null;
+                if (!\is_string($rawKey) && !\is_int($rawKey)) {
+                    $mapStatic = false;
+                    $out['unverifiableReasons'] = $this->mergeUniqueStrings(
+                        $out['unverifiableReasons'],
+                        ['unverifiable dynamic key in "|replace" filter feeding |raw output'],
+                    );
+                    $out = $this->mergeRawExpansions($out, $valExp);
+                    continue;
+                }
+                $keyStr = (string) $rawKey;
+
+                /** @var list<array{text: string, assumptions: list<Assumption>}> $valTexts */
+                $valTexts = [];
+                $allValsStatic = [] !== $valExp['branches'];
+                foreach ($valExp['branches'] as $valBranch) {
+                    $valText = $this->extractStaticTextFromRawParts($valBranch['parts']);
+                    if (null === $valText) {
+                        $allValsStatic = false;
+                        break;
+                    }
+                    $valTexts[] = ['text' => $valText, 'assumptions' => $valBranch['assumptions']];
+                }
+                if (!$allValsStatic) {
+                    $mapStatic = false;
+                    $out['unverifiableReasons'] = $this->mergeUniqueStrings(
+                        $out['unverifiableReasons'],
+                        ['unverifiable dynamic replacement value in "|replace" filter feeding |raw output'],
+                    );
+                    $out = $this->mergeRawExpansions($out, $valExp);
+                    continue;
+                }
+
+                if (!$mapStatic) {
+                    continue;
+                }
+
+                /** @var list<array{map: array<string, string>, assumptions: list<Assumption>}> $nextMaps */
+                $nextMaps = [];
+                foreach ($candidateMaps as $existing) {
+                    foreach ($valTexts as $valItem) {
+                        if (\count($nextMaps) >= self::MAX_RAW_BRANCHES) {
+                            $out['overflow'] = true;
+                            break 2;
+                        }
+                        $updatedMap = $existing['map'];
+                        $updatedMap[$keyStr] = $valItem['text'];
+                        $nextMaps[] = [
+                            'map' => $updatedMap,
+                            'assumptions' => array_merge($existing['assumptions'], $valItem['assumptions']),
+                        ];
+                    }
+                }
+                $candidateMaps = $nextMaps;
+            }
+
+            if (!$allInputsStatic || !$mapStatic) {
+                continue;
+            }
+
+            foreach ($staticInputs as $inputItem) {
+                foreach ($candidateMaps as $mapItem) {
+                    $replaced = strtr($inputItem['text'], $mapItem['map']);
+                    $out = $this->mergeRawExpansions($out, [
+                        'branches' => [[
+                            'parts' => [['kind' => 'text', 'text' => $replaced]],
+                            'assumptions' => array_merge($inputItem['assumptions'], $mapItem['assumptions']),
+                        ]],
+                        'overflow' => false,
+                        'unverifiableReasons' => [],
+                    ]);
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Expand an SSA variable key ONLY if its binding can produce static HTML text chunks, overflow,
+     * or unverifiable filter output (preserving plain value variables like `_action` as `expr` parts
+     * so POST-action guards match them).
      *
      * @param VersionBindings $versionBindings
      * @param list<Assumption> $branchAssumptions
      * @param array<string, true> $visitedKeys
-     * @return list<RawBranch>|null
+     * @return RawExpansion|null
      */
     private function expandRawVariableKey(
         string $key,
@@ -3942,68 +4682,204 @@ final class TwigAstContractAnalyzer
         $binding = $versionBindings[$key];
 
         if ('expr' === $binding['kind']) {
-            $branches = $this->expandRawExpression($binding['expr'], $binding['versions'], $versionBindings, $branchAssumptions, $visitedKeys);
-            foreach ($branches as $branch) {
-                if ($this->rawPartsContainText($branch['parts'])) {
-                    return $branches;
-                }
+            $expansion = $this->expandRawExpression($binding['expr'], $binding['versions'], $versionBindings, $branchAssumptions, $visitedKeys);
+            if ($expansion['overflow'] || [] !== $expansion['unverifiableReasons'] || $this->rawExpansionContainsText($expansion)) {
+                return $expansion;
             }
 
             return null;
         }
 
         if ('phi' === $binding['kind']) {
-            /** @var list<RawBranch> $combined */
-            $combined = [];
-            $hasAnyText = false;
+            /** @var RawExpansion $combined */
+            $combined = ['branches' => [], 'overflow' => false, 'unverifiableReasons' => []];
+            $hasInteresting = false;
             foreach ($binding['keys'] as $branchKey) {
                 $sub = $this->expandRawVariableKey($branchKey, $versionBindings, $branchAssumptions, $visitedKeys);
                 if (null === $sub) {
+                    $combined = $this->mergeRawExpansions($combined, [
+                        'branches' => [['parts' => [], 'assumptions' => $branchAssumptions]],
+                        'overflow' => false,
+                        'unverifiableReasons' => [],
+                    ]);
                     continue;
                 }
-                foreach ($sub as $branch) {
-                    if ($this->rawPartsContainText($branch['parts'])) {
-                        $hasAnyText = true;
-                    }
-                    $combined[] = $branch;
-                    if (\count($combined) >= 16) {
-                        return $hasAnyText ? $combined : null;
-                    }
+                if ($sub['overflow'] || [] !== $sub['unverifiableReasons'] || $this->rawExpansionContainsText($sub)) {
+                    $hasInteresting = true;
                 }
+                $combined = $this->mergeRawExpansions($combined, $sub);
             }
 
-            return $hasAnyText ? $combined : null;
+            return $hasInteresting ? $combined : null;
         }
 
         return null;
     }
 
     /**
-     * @param list<RawBranch> $left
-     * @param list<RawBranch> $right
-     * @return list<RawBranch>
+     * Merge alternative `RawExpansion` branches without silently dropping reachable paths when
+     * exceeding `MAX_RAW_BRANCHES`.
+     *
+     * @param RawExpansion $left
+     * @param RawExpansion $right
+     * @return RawExpansion
+     */
+    private function mergeRawExpansions(array $left, array $right): array
+    {
+        $reasons = $this->mergeUniqueStrings($left['unverifiableReasons'], $right['unverifiableReasons']);
+        $overflow = $left['overflow'] || $right['overflow'];
+        $branches = $left['branches'];
+
+        foreach ($right['branches'] as $branch) {
+            if (\count($branches) >= self::MAX_RAW_BRANCHES) {
+                $overflow = true;
+                break;
+            }
+            $branches[] = $branch;
+        }
+
+        return [
+            'branches' => $branches,
+            'overflow' => $overflow,
+            'unverifiableReasons' => $reasons,
+        ];
+    }
+
+    /**
+     * @param RawExpansion $left
+     * @param RawExpansion $right
+     * @return RawExpansion
      */
     private function combineRawBranches(array $left, array $right): array
     {
-        if ([] === $left) {
-            return $right;
+        $reasons = $this->mergeUniqueStrings($left['unverifiableReasons'], $right['unverifiableReasons']);
+        $overflow = $left['overflow'] || $right['overflow'];
+
+        if ([] === $left['branches']) {
+            return [
+                'branches' => $right['branches'],
+                'overflow' => $overflow,
+                'unverifiableReasons' => $reasons,
+            ];
         }
-        if ([] === $right) {
-            return $left;
+        if ([] === $right['branches']) {
+            return [
+                'branches' => $left['branches'],
+                'overflow' => $overflow,
+                'unverifiableReasons' => $reasons,
+            ];
         }
 
         /** @var list<RawBranch> $out */
         $out = [];
-        foreach ($left as $l) {
-            foreach ($right as $r) {
+        foreach ($left['branches'] as $l) {
+            foreach ($right['branches'] as $r) {
+                if (\count($out) >= self::MAX_RAW_BRANCHES) {
+                    $overflow = true;
+                    break 2;
+                }
                 $out[] = [
                     'parts' => array_merge($l['parts'], $r['parts']),
                     'assumptions' => array_merge($l['assumptions'], $r['assumptions']),
                 ];
-                if (\count($out) >= 16) {
-                    return $out;
-                }
             }
+        }
+
+        return [
+            'branches' => $out,
+            'overflow' => $overflow,
+            'unverifiableReasons' => $reasons,
+        ];
+    }
+
+    /**
+     * @param list<string> $left
+     * @param list<string> $right
+     * @return list<string>
+     */
+    private function mergeUniqueStrings(array $left, array $right): array
+    {
+        if ([] === $right) {
+            return $left;
+        }
+        foreach ($right as $item) {
+            if (!\in_array($item, $left, true)) {
+                $left[] = $item;
+            }
+        }
+
+        return $left;
+    }
+
+    /**
+     * @param RawExpansion $expansion
+     */
+    private function rawExpansionContainsText(array $expansion): bool
+    {
+        foreach ($expansion['branches'] as $branch) {
+            if ($this->rawPartsContainText($branch['parts'])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param RawExpansion $expansion
+     */
+    private function rawExpansionIsPureStaticText(array $expansion): bool
+    {
+        if ([] === $expansion['branches']) {
+            return false;
+        }
+        foreach ($expansion['branches'] as $branch) {
+            if (null === $this->extractStaticTextFromRawParts($branch['parts'])) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @param list<TagPart> $parts
+     */
+    private function extractStaticTextFromRawParts(array $parts): ?string
+    {
+        $text = '';
+        foreach ($parts as $part) {
+            if ('text' !== $part['kind']) {
+                return null;
+            }
+            $text .= $part['text'];
+        }
+
+        return $text;
+    }
+
+    /**
+     * @param list<TagPart> $parts
+     * @return list<TagPart>
+     */
+    private function coalesceTagParts(array $parts): array
+    {
+        /** @var list<TagPart> $out */
+        $out = [];
+        $textBuf = '';
+        foreach ($parts as $part) {
+            if ('text' === $part['kind']) {
+                $textBuf .= $part['text'];
+                continue;
+            }
+            if ('' !== $textBuf) {
+                $out[] = ['kind' => 'text', 'text' => $textBuf];
+                $textBuf = '';
+            }
+            $out[] = $part;
+        }
+        if ('' !== $textBuf) {
+            $out[] = ['kind' => 'text', 'text' => $textBuf];
         }
 
         return $out;
@@ -4045,9 +4921,24 @@ final class TwigAstContractAnalyzer
         int &$checked,
         array &$problems,
     ): void {
-        foreach ($parts as $part) {
+        $coalesced = $this->coalesceTagParts($parts);
+        $count = \count($coalesced);
+        for ($i = 0; $i < $count; ++$i) {
+            $part = $coalesced[$i];
             if ('text' === $part['kind']) {
                 $this->consumeHtmlText($part['text'], $line, $openTag, $templatePath, $versionBindings, $assumptions, $formStack, $checked, $problems);
+                if (
+                    null === $openTag
+                    && $i + 1 < $count
+                    && 'text' !== $coalesced[$i + 1]['kind']
+                    && 1 === preg_match('/<\/?[a-zA-Z]*\z/', $part['text'])
+                ) {
+                    $problems[] = \sprintf(
+                        '%s:%d: dynamic HTML tag name inside |raw output cannot be verified safe',
+                        $templatePath,
+                        $line,
+                    );
+                }
                 continue;
             }
             if (null !== $openTag) {
@@ -4283,11 +5174,25 @@ final class TwigAstContractAnalyzer
         array &$problems,
     ): void {
         $compExpr = $node->getNode('component');
-        if ($compExpr instanceof ConstantExpression && 'ux:icon' === $compExpr->getAttribute('value')) {
+        $resolved = $this->resolveComponentNameExpression($compExpr, $versions, $versionBindings, $assumptions);
+        $propsNode = $node->hasNode('props') ? $node->getNode('props') : null;
+        $audited = false;
+
+        if (\in_array('ux:icon', $resolved['names'], true)) {
             ++$checked;
-            $propsNode = $node->hasNode('props') ? $node->getNode('props') : null;
-            $nameExpr = $this->extractNamedPropExpression($propsNode, 'name');
-            $this->validateIconExpression($nameExpr, $node->getTemplateLine(), $templatePath, $versions, $versionBindings, $assumptions, $problems);
+            $audited = true;
+            $this->auditComponentIconProps($propsNode, $node->getTemplateLine(), $templatePath, $versions, $versionBindings, $assumptions, $problems);
+        }
+        if ($resolved['unresolved']) {
+            if (!$audited) {
+                ++$checked;
+            }
+            $problems[] = \sprintf(
+                '%s:%d: dynamic component name cannot be statically verified not to render ux:icon (%s)',
+                $templatePath,
+                $node->getTemplateLine(),
+                $resolved['reason'] ?? 'unresolvable expression',
+            );
         }
 
         if ($node->hasNode('props')) {
@@ -4319,13 +5224,39 @@ final class TwigAstContractAnalyzer
                     ? $args->getNode('0')
                     : ($args->hasNode('name') ? $args->getNode('name') : null);
                 $this->validateIconExpression($nameExpr, $node->getTemplateLine(), $templatePath, $versions, $versionBindings, $assumptions, $problems);
-            } elseif ('component' === $fnName && $args->hasNode('0')) {
-                $compArg = $args->getNode('0');
-                if ($compArg instanceof ConstantExpression && 'ux:icon' === $compArg->getAttribute('value')) {
+            } elseif ('component' === $fnName) {
+                $compArg = $args->hasNode('0')
+                    ? $args->getNode('0')
+                    : ($args->hasNode('name') ? $args->getNode('name') : null);
+                $propsNode = $args->hasNode('1')
+                    ? $args->getNode('1')
+                    : ($args->hasNode('props') ? $args->getNode('props') : null);
+                if (null === $compArg) {
                     ++$checked;
-                    $propsNode = $args->hasNode('1') ? $args->getNode('1') : null;
-                    $nameExpr = $this->extractNamedPropExpression($propsNode, 'name');
-                    $this->validateIconExpression($nameExpr, $node->getTemplateLine(), $templatePath, $versions, $versionBindings, $assumptions, $problems);
+                    $problems[] = \sprintf(
+                        '%s:%d: dynamic component() call without a component name cannot be verified not to render ux:icon',
+                        $templatePath,
+                        $node->getTemplateLine(),
+                    );
+                } else {
+                    $resolved = $this->resolveComponentNameExpression($compArg, $versions, $versionBindings, $assumptions);
+                    $audited = false;
+                    if (\in_array('ux:icon', $resolved['names'], true)) {
+                        ++$checked;
+                        $audited = true;
+                        $this->auditComponentIconProps($propsNode, $node->getTemplateLine(), $templatePath, $versions, $versionBindings, $assumptions, $problems);
+                    }
+                    if ($resolved['unresolved']) {
+                        if (!$audited) {
+                            ++$checked;
+                        }
+                        $problems[] = \sprintf(
+                            '%s:%d: dynamic component() name cannot be statically verified not to render ux:icon (%s)',
+                            $templatePath,
+                            $node->getTemplateLine(),
+                            $resolved['reason'] ?? 'unresolvable expression',
+                        );
+                    }
                 }
             }
         }
@@ -4335,19 +5266,391 @@ final class TwigAstContractAnalyzer
         }
     }
 
-    private function extractNamedPropExpression(?Node $propsNode, string $propName): ?Node
+    /**
+     * Audit the `name` prop passed to a `<twig:ux:icon>` or `component('ux:icon', ...)` invocation,
+     * supporting both inline array literals and SSA variables holding static prop maps.
+     *
+     * @param VersionMap $versions
+     * @param VersionBindings $versionBindings
+     * @param list<Assumption> $assumptions
+     * @param list<string> $problems
+     */
+    private function auditComponentIconProps(
+        ?Node $propsNode,
+        int $line,
+        string $templatePath,
+        array $versions,
+        array $versionBindings,
+        array $assumptions,
+        array &$problems,
+    ): void {
+        $resolvedProps = $this->resolveNamedPropExpressions($propsNode, 'name', $versions, $versionBindings);
+        if (null === $resolvedProps) {
+            $this->validateIconExpression(null, $line, $templatePath, $versions, $versionBindings, $assumptions, $problems);
+
+            return;
+        }
+        foreach ($resolvedProps as $propInfo) {
+            $this->validateIconExpression($propInfo['expr'], $line, $templatePath, $propInfo['versions'], $versionBindings, $assumptions, $problems);
+        }
+    }
+
+    /**
+     * Extract all reachable expressions for a named prop from a static array literal or SSA variable
+     * holding static arrays; returns null when the props expression cannot be resolved statically.
+     *
+     * @param VersionMap $versions
+     * @param VersionBindings $versionBindings
+     * @return list<array{expr: ?Node, versions: VersionMap}>|null
+     */
+    private function resolveNamedPropExpressions(?Node $propsNode, string $propName, array $versions, array $versionBindings): ?array
     {
-        if (!$propsNode instanceof ArrayExpression) {
+        if (null === $propsNode) {
             return null;
         }
-        foreach ($propsNode->getKeyValuePairs() as $pair) {
-            $key = $pair['key'];
-            if ($key instanceof ConstantExpression && $propName === $key->getAttribute('value')) {
-                return $pair['value'];
+
+        $arrays = $this->resolveStaticArrays($propsNode, $versions, $versionBindings);
+        if ([] === $arrays) {
+            return null;
+        }
+
+        /** @var list<array{expr: ?Node, versions: VersionMap}> $out */
+        $out = [];
+        foreach ($arrays as $arrayInfo) {
+            $found = null;
+            foreach ($arrayInfo['array']->getKeyValuePairs() as $pair) {
+                $key = $pair['key'];
+                if ($key instanceof ConstantExpression && $propName === $key->getAttribute('value')) {
+                    $found = $pair['value'];
+                    break;
+                }
+            }
+            $out[] = ['expr' => $found, 'versions' => $arrayInfo['versions']];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Resolve component names from a `<twig:...>` `ComponentNode` for dependency auditing.
+     *
+     * @param VersionMap $versions
+     * @param VersionBindings $versionBindings
+     * @param list<Assumption> $assumptions
+     */
+    private function scanComponentNodeForDeps(
+        ComponentNode $node,
+        array $versions,
+        array $versionBindings,
+        array $assumptions,
+    ): void {
+        $resolved = $this->resolveComponentNameExpression($node->getNode('component'), $versions, $versionBindings, $assumptions);
+        $this->recordResolvedComponentDeps($resolved, $node->getTemplateLine(), true);
+
+        if ($node->hasNode('props')) {
+            $this->scanExpressionForComponentDeps($node->getNode('props'), $versions, $versionBindings, $assumptions);
+        }
+    }
+
+    /**
+     * Resolve component names from any `component(...)` calls inside an expression for dependency auditing.
+     *
+     * @param VersionMap $versions
+     * @param VersionBindings $versionBindings
+     * @param list<Assumption> $assumptions
+     */
+    private function scanExpressionForComponentDeps(
+        Node $node,
+        array $versions,
+        array $versionBindings,
+        array $assumptions,
+    ): void {
+        if ($node instanceof FunctionExpression && 'component' === (string) $node->getAttribute('name')) {
+            $args = $node->getNode('arguments');
+            $compArg = $args->hasNode('0')
+                ? $args->getNode('0')
+                : ($args->hasNode('name') ? $args->getNode('name') : null);
+            if (null === $compArg) {
+                $this->recordUnresolvedComponentDep($node->getTemplateLine(), 'component() called without a name argument');
+            } else {
+                $resolved = $this->resolveComponentNameExpression($compArg, $versions, $versionBindings, $assumptions);
+                $this->recordResolvedComponentDeps($resolved, $node->getTemplateLine(), false);
             }
         }
 
-        return null;
+        foreach ($node as $child) {
+            $this->scanExpressionForComponentDeps($child, $versions, $versionBindings, $assumptions);
+        }
+    }
+
+    /**
+     * @param ComponentNameResolution $resolved
+     */
+    private function recordResolvedComponentDeps(array $resolved, int $line, bool $filterHtmlLikeNames): void
+    {
+        foreach ($resolved['names'] as $compName) {
+            if ('' === $compName) {
+                continue;
+            }
+            if (!$filterHtmlLikeNames || 'ux:icon' === $compName || ctype_upper($compName[0])) {
+                $this->depComponents[$compName] = true;
+            }
+        }
+        if ($resolved['unresolved']) {
+            $this->recordUnresolvedComponentDep($line, $resolved['reason'] ?? 'unresolvable expression');
+        }
+    }
+
+    private function recordUnresolvedComponentDep(int $line, string $reason): void
+    {
+        $key = $line.'|'.$reason;
+        $this->depUnresolvedComponents[$key] = [
+            'line' => $line,
+            'reason' => $reason,
+        ];
+    }
+
+    /**
+     * Statically resolve all reachable component names from a Twig expression (constants, conditionals,
+     * Elvis `a ?: b`, null coalescing `a ?? b`, `|default`, static lookup maps, and SSA variables).
+     * Reports `unresolved: true` whenever any reachable path is dynamic, unbound, opaque, or invalid.
+     *
+     * @param VersionMap $versions
+     * @param VersionBindings $versionBindings
+     * @param list<Assumption> $assumptions
+     * @param array<string, true> $visitedKeys
+     * @return ComponentNameResolution
+     */
+    private function resolveComponentNameExpression(
+        Node $expr,
+        array $versions,
+        array $versionBindings,
+        array $assumptions,
+        bool $nonNullGuarded = false,
+        array $visitedKeys = [],
+    ): array {
+        $expr = $this->unwrapAutoEscape($expr);
+
+        if ($expr instanceof ConstantExpression) {
+            $value = $expr->getAttribute('value');
+            if ((null === $value || '' === $value) && $nonNullGuarded) {
+                return ['names' => [], 'unresolved' => false, 'reason' => null];
+            }
+            if (\is_string($value) && '' !== trim($value)) {
+                return ['names' => [$value], 'unresolved' => false, 'reason' => null];
+            }
+
+            return [
+                'names' => [],
+                'unresolved' => true,
+                'reason' => \sprintf('non-string or empty component name (%s)', json_encode($value)),
+            ];
+        }
+
+        if ($expr instanceof ConditionalTernary) {
+            $left = $this->resolveComponentNameExpression(
+                $expr->hasNode('left') ? $expr->getNode('left') : $expr->getNode('test'),
+                $versions,
+                $versionBindings,
+                $assumptions,
+                $nonNullGuarded,
+                $visitedKeys,
+            );
+            $right = $expr->hasNode('right')
+                ? $this->resolveComponentNameExpression($expr->getNode('right'), $versions, $versionBindings, $assumptions, $nonNullGuarded, $visitedKeys)
+                : ['names' => [], 'unresolved' => true, 'reason' => 'ternary component name missing false branch'];
+
+            return $this->mergeComponentNameResolutions($left, $right);
+        }
+
+        if ($expr instanceof ConditionalExpression) {
+            $left = $this->resolveComponentNameExpression(
+                $expr->hasNode('expr2') ? $expr->getNode('expr2') : $expr->getNode('expr1'),
+                $versions,
+                $versionBindings,
+                $assumptions,
+                $nonNullGuarded,
+                $visitedKeys,
+            );
+            $right = $expr->hasNode('expr3')
+                ? $this->resolveComponentNameExpression($expr->getNode('expr3'), $versions, $versionBindings, $assumptions, $nonNullGuarded, $visitedKeys)
+                : ['names' => [], 'unresolved' => true, 'reason' => 'conditional component name missing false branch'];
+
+            return $this->mergeComponentNameResolutions($left, $right);
+        }
+
+        if ($expr instanceof ElvisBinary) {
+            $left = $this->resolveComponentNameExpression($expr->getNode('left'), $versions, $versionBindings, $assumptions, true, $visitedKeys);
+            $right = $this->resolveComponentNameExpression($expr->getNode('right'), $versions, $versionBindings, $assumptions, $nonNullGuarded, $visitedKeys);
+
+            return $this->mergeComponentNameResolutions($left, $right);
+        }
+
+        if ($expr instanceof NullCoalesceBinary) {
+            $left = $this->resolveComponentNameExpression($expr->getNode('left'), $versions, $versionBindings, $assumptions, true, $visitedKeys);
+            $right = $this->resolveComponentNameExpression($expr->getNode('right'), $versions, $versionBindings, $assumptions, $nonNullGuarded, $visitedKeys);
+
+            return $this->mergeComponentNameResolutions($left, $right);
+        }
+
+        if ($expr instanceof DefaultFilter) {
+            return $this->resolveComponentNameExpression($expr->getNode('node'), $versions, $versionBindings, $assumptions, $nonNullGuarded, $visitedKeys);
+        }
+
+        if ($expr instanceof FilterExpression) {
+            $filterName = $this->filterName($expr);
+            if ('default' === $filterName) {
+                $left = $this->resolveComponentNameExpression($expr->getNode('node'), $versions, $versionBindings, $assumptions, true, $visitedKeys);
+                $args = $expr->getNode('arguments');
+                $defaultArg = $args->hasNode('0')
+                    ? $args->getNode('0')
+                    : ($args->hasNode('default') ? $args->getNode('default') : null);
+                $right = null !== $defaultArg
+                    ? $this->resolveComponentNameExpression($defaultArg, $versions, $versionBindings, $assumptions, $nonNullGuarded, $visitedKeys)
+                    : ['names' => [], 'unresolved' => true, 'reason' => 'component name |default without fallback value'];
+
+                return $this->mergeComponentNameResolutions($left, $right);
+            }
+
+            return [
+                'names' => [],
+                'unresolved' => true,
+                'reason' => \sprintf('component name transformed by filter "|%s"', '' !== $filterName ? $filterName : 'unknown'),
+            ];
+        }
+
+        if ($expr instanceof GetAttrExpression) {
+            $arrays = $this->resolveStaticArrays($expr->getNode('node'), $versions, $versionBindings, $visitedKeys);
+            if ([] === $arrays) {
+                return [
+                    'names' => [],
+                    'unresolved' => true,
+                    'reason' => 'component lookup target is not a statically verifiable map',
+                ];
+            }
+            /** @var ComponentNameResolution $acc */
+            $acc = ['names' => [], 'unresolved' => false, 'reason' => null];
+            foreach ($arrays as $arrayInfo) {
+                $pairs = $arrayInfo['array']->getKeyValuePairs();
+                if ([] === $pairs) {
+                    $acc = $this->mergeComponentNameResolutions($acc, [
+                        'names' => [],
+                        'unresolved' => true,
+                        'reason' => 'component lookup map is empty',
+                    ]);
+                    continue;
+                }
+                foreach ($pairs as $pair) {
+                    $sub = $this->resolveComponentNameExpression(
+                        $pair['value'],
+                        $arrayInfo['versions'],
+                        $versionBindings,
+                        $assumptions,
+                        $nonNullGuarded,
+                        $visitedKeys,
+                    );
+                    $acc = $this->mergeComponentNameResolutions($acc, $sub);
+                }
+            }
+
+            return $acc;
+        }
+
+        $varName = $this->variableName($expr);
+        if (null !== $varName) {
+            $key = $this->varKey($varName, $versions);
+            $guarded = $nonNullGuarded || $this->isVariableGuarded(
+                $this->canonicalVarKey($key, $versionBindings),
+                $assumptions,
+                $versionBindings,
+            );
+
+            return $this->resolveComponentNameVariableKey($key, $varName, $versionBindings, $assumptions, $guarded, $visitedKeys);
+        }
+
+        return [
+            'names' => [],
+            'unresolved' => true,
+            'reason' => \sprintf('dynamic component name expression (%s)', $expr::class),
+        ];
+    }
+
+    /**
+     * @param VersionBindings $versionBindings
+     * @param list<Assumption> $assumptions
+     * @param array<string, true> $visitedKeys
+     * @return ComponentNameResolution
+     */
+    private function resolveComponentNameVariableKey(
+        string $key,
+        string $varName,
+        array $versionBindings,
+        array $assumptions,
+        bool $nonNullGuarded,
+        array $visitedKeys,
+    ): array {
+        if (!isset($versionBindings[$key])) {
+            return [
+                'names' => [],
+                'unresolved' => true,
+                'reason' => \sprintf('unbound variable "%s"', $varName),
+            ];
+        }
+        if (isset($visitedKeys[$key])) {
+            return ['names' => [], 'unresolved' => false, 'reason' => null];
+        }
+
+        $visitedKeys[$key] = true;
+        $binding = $versionBindings[$key];
+
+        if ('expr' === $binding['kind']) {
+            return $this->resolveComponentNameExpression(
+                $binding['expr'],
+                $binding['versions'],
+                $versionBindings,
+                $assumptions,
+                $nonNullGuarded,
+                $visitedKeys,
+            );
+        }
+
+        if ('phi' === $binding['kind']) {
+            if ([] === $binding['keys']) {
+                return [
+                    'names' => [],
+                    'unresolved' => true,
+                    'reason' => \sprintf('variable "%s" has no statically verifiable component name', $varName),
+                ];
+            }
+            /** @var ComponentNameResolution $acc */
+            $acc = ['names' => [], 'unresolved' => false, 'reason' => null];
+            foreach ($binding['keys'] as $branchKey) {
+                $sub = $this->resolveComponentNameVariableKey($branchKey, $varName, $versionBindings, $assumptions, $nonNullGuarded, $visitedKeys);
+                $acc = $this->mergeComponentNameResolutions($acc, $sub);
+            }
+
+            return $acc;
+        }
+
+        return [
+            'names' => [],
+            'unresolved' => true,
+            'reason' => \sprintf('opaque variable "%s"', $varName),
+        ];
+    }
+
+    /**
+     * @param ComponentNameResolution $left
+     * @param ComponentNameResolution $right
+     * @return ComponentNameResolution
+     */
+    private function mergeComponentNameResolutions(array $left, array $right): array
+    {
+        return [
+            'names' => $this->mergeUniqueStrings($left['names'], $right['names']),
+            'unresolved' => $left['unresolved'] || $right['unresolved'],
+            'reason' => $left['reason'] ?? $right['reason'],
+        ];
     }
 
     /**
@@ -4578,6 +5881,10 @@ final class TwigAstContractAnalyzer
     ): array {
         $node = $this->unwrapAutoEscape($node);
         if ($node instanceof ArrayExpression) {
+            if ($this->arrayContainsSpread($node)) {
+                return [];
+            }
+
             return [['array' => $node, 'versions' => $versions]];
         }
 
@@ -4587,6 +5894,17 @@ final class TwigAstContractAnalyzer
         }
 
         return $this->resolveStaticArraysFromKey($this->varKey($varName, $versions), $versionBindings, $visitedKeys);
+    }
+
+    private function arrayContainsSpread(ArrayExpression $array): bool
+    {
+        foreach ($array->getKeyValuePairs() as $pair) {
+            if ($pair['value'] instanceof SpreadUnary) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -4662,7 +5980,6 @@ final class TwigAstContractAnalyzer
     /**
      * @param array<string, true> $functions
      * @param array<string, true> $filters
-     * @param array<string, true> $components
      * @param array<string, true> $extends
      * @param array<string, true> $uses
      * @param array<string, true> $embeds
@@ -4674,7 +5991,6 @@ final class TwigAstContractAnalyzer
         Node $node,
         array &$functions,
         array &$filters,
-        array &$components,
         bool &$hasProps,
         array &$extends,
         array &$uses,
@@ -4685,27 +6001,11 @@ final class TwigAstContractAnalyzer
     ): void {
         if ($node instanceof PropsNode) {
             $hasProps = true;
-        } elseif ($node instanceof ComponentNode) {
-            $compExpr = $node->getNode('component');
-            if ($compExpr instanceof ConstantExpression && \is_string($compExpr->getAttribute('value'))) {
-                $compName = $compExpr->getAttribute('value');
-                if ('ux:icon' === $compName || ('' !== $compName && ctype_upper($compName[0]))) {
-                    $components[$compName] = true;
-                }
-            }
         } elseif ($node instanceof FunctionExpression) {
             $fnName = (string) $node->getAttribute('name');
             $functions[$fnName] = true;
             $args = $node->getNode('arguments');
-            if ('component' === $fnName && $args->hasNode('0')) {
-                $compArg = $args->getNode('0');
-                if ($compArg instanceof ConstantExpression && \is_string($compArg->getAttribute('value'))) {
-                    $compName = $compArg->getAttribute('value');
-                    if ('ux:icon' === $compName || ('' !== $compName && ctype_upper($compName[0]))) {
-                        $components[$compName] = true;
-                    }
-                }
-            } elseif ('include' === $fnName && $args->hasNode('0')) {
+            if ('include' === $fnName && $args->hasNode('0')) {
                 $ignoreMissing = $this->isIncludeFunctionIgnoreMissing($args);
                 foreach ($this->extractStringLiterals($args->getNode('0')) as $lit) {
                     $key = $lit.'|'.($ignoreMissing ? '1' : '0');
@@ -4746,7 +6046,6 @@ final class TwigAstContractAnalyzer
                 $child,
                 $functions,
                 $filters,
-                $components,
                 $hasProps,
                 $extends,
                 $uses,
@@ -4769,7 +6068,6 @@ final class TwigAstContractAnalyzer
                     $subModule,
                     $functions,
                     $filters,
-                    $components,
                     $hasProps,
                     $extends,
                     $uses,

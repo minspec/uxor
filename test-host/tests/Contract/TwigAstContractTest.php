@@ -707,6 +707,119 @@ final class TwigAstContractTest extends KernelTestCase
             TWIG,
             'CSRF token <input>',
         ];
+
+        yield 'conditional ternary split |raw POST form fragment fails closed' => [
+            <<<'TWIG'
+            {{ (enabled ? '<form method="post" action="' : '')|raw }}{{ action }}{{ (enabled ? '"></form>' : '')|raw }}
+            TWIG,
+            'unclosed/split <form> tag',
+        ];
+
+        yield 'ternary with |raw inside arm splitting POST form fragment fails closed' => [
+            <<<'TWIG'
+            {{ enabled ? '<form method="post" action="'|raw : '' }}{{ action }}{{ enabled ? '"></form>'|raw : '' }}
+            TWIG,
+            'unclosed/split <form> tag',
+        ];
+
+        yield 'Elvis split |raw POST form fragment fails closed' => [
+            <<<'TWIG'
+            {{ (prefix ?: '<form method="post" action="')|raw }}{{ action }}{{ (suffix ?: '"></form>')|raw }}
+            TWIG,
+            'unclosed/split <form> tag',
+        ];
+
+        yield 'null-coalescing split |raw POST form fragment fails closed' => [
+            <<<'TWIG'
+            {{ (prefix ?? '<form method="post" action="')|raw }}{{ action }}{{ (suffix ?? '"></form>')|raw }}
+            TWIG,
+            'unclosed/split <form> tag',
+        ];
+
+        yield 'null-coalescing with |raw inside right arm splitting POST form fragment fails closed' => [
+            <<<'TWIG'
+            {{ prefix ?? '<form method="post" action="'|raw }}{{ action }}{{ suffix ?? '"></form>'|raw }}
+            TWIG,
+            'unclosed/split <form> tag',
+        ];
+
+        yield 'conditional |raw fragment opening a <form> on only one branch fails closed' => [
+            <<<'TWIG'
+            {{ (enabled ? '<form method="post" action="' ~ path('app_ok') ~ '">' : '')|raw }}
+            TWIG,
+            'inconsistent <form> nesting state',
+        ];
+
+        yield '17-entry lookup map feeding |raw overflows branch budget and fails closed' => [
+            <<<'TWIG'
+            {%- set _map = {
+                k1: '<p>1</p>', k2: '<p>2</p>', k3: '<p>3</p>', k4: '<p>4</p>',
+                k5: '<p>5</p>', k6: '<p>6</p>', k7: '<p>7</p>', k8: '<p>8</p>',
+                k9: '<p>9</p>', k10: '<p>10</p>', k11: '<p>11</p>', k12: '<p>12</p>',
+                k13: '<p>13</p>', k14: '<p>14</p>', k15: '<p>15</p>', k16: '<p>16</p>',
+                k17: '<form method="post" action="/evil"></form>'
+            } -%}
+            {{ _map[key]|raw }}
+            TWIG,
+            'branch expansion budget',
+        ];
+
+        yield 'Cartesian-product 5x5 overflow feeding |raw fails closed' => [
+            <<<'TWIG'
+            {%- set _left = {
+                a1: '<p>', a2: '<div>', a3: '<span>', a4: '<section>',
+                a5: '<form method="post" action="/evil">'
+            } -%}
+            {%- set _right = {
+                b1: '</p>', b2: '</div>', b3: '</span>', b4: '</section>',
+                b5: '</form>'
+            } -%}
+            {{ (_left[k1] ~ _right[k2])|raw }}
+            TWIG,
+            'branch expansion budget',
+        ];
+
+        yield '|format filter injecting POST form via format argument into |raw is rejected' => [
+            <<<'TWIG'
+            {{ '%s'|format('<form method="post" action="/evil"></form>')|raw }}
+            TWIG,
+            'single Twig expression',
+        ];
+
+        yield '|format filter injecting unsanitized action into POST form |raw is rejected' => [
+            <<<'TWIG'
+            {{ '<form method="post" action="%s"></form>'|format(action)|raw }}
+            TWIG,
+            'uxor_safe_url',
+        ];
+
+        yield '|replace filter injecting POST form via replacement map value into |raw is rejected' => [
+            <<<'TWIG'
+            {{ 'X'|replace({'X': '<form method="post" action="/evil"></form>'})|raw }}
+            TWIG,
+            'single Twig expression',
+        ];
+
+        yield '|join filter with dynamic separator and POST form fragments into |raw is rejected' => [
+            <<<'TWIG'
+            {{ ['<form method="post" action="/evil">', '</form>']|join(sep)|raw }}
+            TWIG,
+            'dynamic separator',
+        ];
+
+        yield '|join filter with dynamic separator between benign strings into |raw fails closed' => [
+            <<<'TWIG'
+            {{ ['<p>a</p>', '<p>b</p>']|join(sep)|raw }}
+            TWIG,
+            'dynamic separator',
+        ];
+
+        yield 'unrecognized filter feeding |raw fails closed' => [
+            <<<'TWIG'
+            {{ '>/mrof<>"live/"=noitca "tsop"=dohtem mrof<'|reverse|raw }}
+            TWIG,
+            'unverifiable filter "|reverse"',
+        ];
     }
 
     #[DataProvider('safePostFormFixtures')]
@@ -967,6 +1080,38 @@ final class TwigAstContractTest extends KernelTestCase
             {{ _separator|raw }}
             TWIG,
         ];
+
+        yield 'conditional non-form static HTML emitted via |raw is accepted' => [
+            <<<'TWIG'
+            {{ (enabled ? '<span class="a">A</span>' : '<span class="b">B</span>')|raw }}
+            TWIG,
+        ];
+
+        yield 'conditional balanced valid POST form emitted via |raw is accepted' => [
+            <<<'TWIG'
+            {{ (enabled ? '<form method="post" action="' ~ path('app_ok') ~ '"></form>' : '<p>Safe</p>')|raw }}
+            TWIG,
+        ];
+
+        yield '16-entry benign lookup map within static branch budget is accepted' => [
+            <<<'TWIG'
+            {%- set _map = {
+                k1: '<p>1</p>', k2: '<p>2</p>', k3: '<p>3</p>', k4: '<p>4</p>',
+                k5: '<p>5</p>', k6: '<p>6</p>', k7: '<p>7</p>', k8: '<p>8</p>',
+                k9: '<p>9</p>', k10: '<p>10</p>', k11: '<p>11</p>', k12: '<p>12</p>',
+                k13: '<p>13</p>', k14: '<p>14</p>', k15: '<p>15</p>', k16: '<p>16</p>'
+            } -%}
+            {{ _map[key]|raw }}
+            TWIG,
+        ];
+
+        yield 'benign static |format, |replace, and |join feeding |raw are accepted' => [
+            <<<'TWIG'
+            {{ '<span class="%s">ok</span>'|format('muted')|raw }}
+            {{ 'a|b'|replace({'|': '\\|'})|raw }}
+            {{ ['<span>a</span>', '<span>b</span>']|join(' ')|raw }}
+            TWIG,
+        ];
     }
 
     public function testEveryRecipeIconResolvesStaticallyToLucideViaTwigAst(): void
@@ -1076,6 +1221,21 @@ final class TwigAstContractTest extends KernelTestCase
             '<twig:ux:icon class="size-4" />',
             'icon without a name',
         ];
+
+        yield 'variable-driven component(icon_cmp) holding ux:icon with non-lucide icon is rejected' => [
+            "{%- set icon_cmp = 'ux:icon' -%}{{ component(icon_cmp, {name: 'tabler:skull'}) }}",
+            'tabler:skull',
+        ];
+
+        yield 'conditional branch variable component(icon_cmp) holding ux:icon with non-lucide icon is rejected' => [
+            "{%- set icon_cmp = flag ? 'ux:icon' : 'Button' -%}{{ component(icon_cmp, {name: 'tabler:skull'}) }}",
+            'tabler:skull',
+        ];
+
+        yield 'unresolved dynamic component(unknown_var) fails closed in icon audit' => [
+            '{{ component(unknown_var) }}',
+            'unbound variable "unknown_var"',
+        ];
     }
 
     #[DataProvider('safeIconFixtures')]
@@ -1125,6 +1285,16 @@ final class TwigAstContractTest extends KernelTestCase
             {# <form method="post" action="/evil"></form> {{ ux_icon('tabler:skull') }} <twig:ux:icon name="heroicons:fire" /> {{ html_cva() }} #}
             <p>{{ "ux_icon('tabler:skull') <twig:ux:icon name='heroicons:fire' />" }}</p>
             TWIG,
+            0,
+        ];
+
+        yield 'variable-driven component(icon_cmp) holding ux:icon with valid lucide icon is accepted' => [
+            "{%- set icon_cmp = 'ux:icon' -%}{{ component(icon_cmp, {name: 'lucide:check'}) }}",
+            1,
+        ];
+
+        yield 'variable-driven non-icon component(cmp) is accepted by icon audit' => [
+            "{%- set cmp = 'Button' -%}{{ component(cmp) }}",
             0,
         ];
     }
@@ -1322,6 +1492,99 @@ final class TwigAstContractTest extends KernelTestCase
         self::assertSame([], $controlDepAudit['problems']);
         self::assertSame([], $analyzer->postFormProblems($controlAst, 'sample/templates/components/Control.html.twig'));
         self::assertSame(['checked' => 0, 'problems' => []], $analyzer->auditIcons($controlAst, 'sample/templates/components/Control.html.twig'));
+
+        // Variable-driven component(cmp): missing direct recipe dependency IS detected.
+        $varCompAst = $analyzer->parse("{%- set cmp = 'Button' -%}{{ component(cmp) }}", 'sample/templates/pages/var_comp.html.twig');
+        $varCompMissing = $analyzer->auditManifestDependencies(
+            $varCompAst,
+            'sample/templates/pages/var_comp.html.twig',
+            'sample',
+            [],
+            [],
+            $componentOwners,
+            $templateOwners,
+        );
+        self::assertSame(['button'], $varCompMissing['requiredRecipes']);
+        self::assertCount(1, $varCompMissing['problems']);
+        self::assertStringContainsString('missing direct recipe dependency "button"', $varCompMissing['problems'][0]);
+
+        $varCompHealthy = $analyzer->auditManifestDependencies(
+            $varCompAst,
+            'sample/templates/pages/var_comp.html.twig',
+            'sample',
+            [],
+            ['button'],
+            $componentOwners,
+            $templateOwners,
+        );
+        self::assertSame([], $varCompHealthy['problems']);
+
+        // Variable-driven component(icon_cmp) holding ux:icon requires symfony/ux-icons.
+        $varIconCompAst = $analyzer->parse("{%- set icon_cmp = 'ux:icon' -%}{{ component(icon_cmp, {name: 'lucide:check'}) }}", 'sample/templates/pages/var_icon.html.twig');
+        $varIconMissing = $analyzer->auditManifestDependencies(
+            $varIconCompAst,
+            'sample/templates/pages/var_icon.html.twig',
+            'sample',
+            [],
+            [],
+            $componentOwners,
+            $templateOwners,
+        );
+        self::assertSame(['symfony/ux-icons'], $varIconMissing['requiredComposer']);
+        self::assertCount(1, $varIconMissing['problems']);
+        self::assertStringContainsString('symfony/ux-icons', $varIconMissing['problems'][0]);
+
+        // Unresolved dynamic component(unknown_var) fails closed in manifest dependency audit.
+        $unknownCompAst = $analyzer->parse('{{ component(unknown_var) }}', 'sample/templates/pages/unknown_comp.html.twig');
+        $unknownCompAudit = $analyzer->auditManifestDependencies(
+            $unknownCompAst,
+            'sample/templates/pages/unknown_comp.html.twig',
+            'sample',
+            [],
+            [],
+            $componentOwners,
+            $templateOwners,
+        );
+        self::assertNotSame([], $unknownCompAudit['problems']);
+        self::assertStringContainsString('unbound variable "unknown_var"', $unknownCompAudit['problems'][0]);
+
+        // Real form-theme uxor_layout.html.twig resolves {{ component(_control, _attrs) }} through
+        // local block('uxor_control') callers: dropping input, checkbox, or radio fails RED.
+        $formThemeSource = file_get_contents($this->repoRoot().'/form-theme/templates/form/uxor_layout.html.twig');
+        self::assertIsString($formThemeSource);
+        $formThemeAst = $analyzer->parse($formThemeSource, 'form-theme/templates/form/uxor_layout.html.twig');
+        $formThemeOwners = [
+            'FormField' => 'form-field',
+            'Input' => 'input',
+            'Select' => 'select',
+            'Textarea' => 'textarea',
+            'Checkbox' => 'checkbox',
+            'Radio' => 'radio',
+            'Label' => 'label',
+            'Button' => 'button',
+        ];
+        $formThemeMissingDynamic = $analyzer->auditManifestDependencies(
+            $formThemeAst,
+            'form-theme/templates/form/uxor_layout.html.twig',
+            'form-theme',
+            ['symfony/form', 'tales-from-a-dev/twig-tailwind-extra:^1.3.0'],
+            ['attributes', 'form-field', 'select', 'textarea', 'label', 'button'],
+            $formThemeOwners,
+            [],
+            [
+                'form/uxor_date_picker_widget.html.twig',
+                'form/uxor_dropzone_widget.html.twig',
+                'form/uxor_editor_widget.html.twig',
+                'form/uxor_markdown_widget.html.twig',
+            ],
+        );
+        self::assertContains('input', $formThemeMissingDynamic['requiredRecipes']);
+        self::assertContains('checkbox', $formThemeMissingDynamic['requiredRecipes']);
+        self::assertContains('radio', $formThemeMissingDynamic['requiredRecipes']);
+        self::assertCount(3, $formThemeMissingDynamic['problems']);
+        self::assertStringContainsString('"checkbox"', implode("\n", $formThemeMissingDynamic['problems']));
+        self::assertStringContainsString('"input"', implode("\n", $formThemeMissingDynamic['problems']));
+        self::assertStringContainsString('"radio"', implode("\n", $formThemeMissingDynamic['problems']));
     }
 
     public function testRawFilterAndAutoescapeAstDetectionHandlesWhitespaceEmbeddedBlocksAndComments(): void
