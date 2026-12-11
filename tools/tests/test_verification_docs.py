@@ -561,6 +561,32 @@ class VerificationDocsTest(unittest.TestCase):
 
         self.assertEqual(len(set(descriptions.values())), len(descriptions), "guides.json descriptions must be unique")
 
+    def test_bundled_kit_guides_omit_unversioned_pages_agent_indexes(self) -> None:
+        omit_re = re.compile(r"\n?<!--\s*bundle:omit:start\s*-->.*?<!--\s*bundle:omit:end\s*-->\n?", re.S)
+        unversioned_re = re.compile(r"https://xormania\.github\.io/uxor/(?:llms(?:-full)?\.txt|recipes\.json)\b", re.I)
+        bundled_guides = [
+            "README.md",
+            "INSTALL.md",
+            "FOR-AGENTS.md",
+            "docs/GUIDE.md",
+            "docs/APPLICATION-TESTING.md",
+            "docs/RECIPES.md",
+            "docs/PROJECT-AGENTS-SNIPPET.md",
+            "LICENSE",
+            "NOTICE",
+        ] + sorted(str(p.relative_to(REPO_ROOT)) for p in REPO_ROOT.glob("*/README.md"))
+
+        violations: list[str] = []
+        for rel in bundled_guides:
+            stripped = omit_re.sub("\n", read_utf8(REPO_ROOT / rel))
+            for match in unversioned_re.finditer(stripped):
+                violations.append(f"{rel}: {match.group(0)}")
+        self.assertEqual(
+            violations,
+            [],
+            "bundled guides must wrap unversioned GitHub Pages llms.txt/recipes.json links in bundle:omit markers",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

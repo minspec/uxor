@@ -13,7 +13,6 @@ Run these commands from your Symfony application root:
 composer config minimum-stability beta
 composer config prefer-stable true
 composer config allow-plugins.symfony/ai-mate-composer-plugin true
-composer config allow-plugins.carthage-software/mago true
 composer config allow-plugins.xormania/php-xor true
 composer require --dev xormania/uxor
 ```
@@ -40,8 +39,10 @@ php bin/console ux:install theme --kit=https://github.com/xormania/uxor:<version
 php bin/console ux:install button --kit=https://github.com/xormania/uxor:<version>
 ```
 
+<!-- bundle:omit:start -->
 Agents working without Composer companions can read [`llms.txt`](https://xormania.github.io/uxor/llms.txt) and
 [`recipes.json`](https://xormania.github.io/uxor/recipes.json) directly.
+<!-- bundle:omit:end -->
 
 ## Requirements
 
@@ -96,7 +97,7 @@ See [Choosing a revision](#choosing-a-revision) for a new installation, an updat
 /* @import './theme.css'; */
 ```
 
-2. Choose a recipe from [the toolkit catalog](https://github.com/xormania/uxor/blob/0.3.9/docs/RECIPES.md). After installing it, run
+2. Choose a recipe from [the toolkit catalog](https://github.com/xormania/uxor/blob/0.4.0/docs/RECIPES.md). After installing it, run
    the `composer require` and `importmap:require` commands that Toolkit prints for its dependencies.
 
 ```bash
@@ -169,8 +170,8 @@ normal workflow; review the resulting diff and reconcile customizations.
 When integrating the optional `xormania/uxor` companion package ([Optional companion packages](#optional-companion-packages)),
 preserve the application's own instructions and check `resources/uxor/index.json` in the installed package if you
 need to confirm which kit release its bundled references represent. For kit-only use, adapt the
-[optional project snippet](https://github.com/xormania/uxor/blob/0.3.9/docs/PROJECT-AGENTS-SNIPPET.md)
+[optional project snippet](https://github.com/xormania/uxor/blob/0.4.0/docs/PROJECT-AGENTS-SNIPPET.md)
 if you want to keep UXor guidance alongside your application's existing instructions.
 
 Verify the installed components in their application context using
-[application testing](https://github.com/xormania/uxor/blob/0.3.9/docs/APPLICATION-TESTING.md).
+[application testing](https://github.com/xormania/uxor/blob/0.4.0/docs/APPLICATION-TESTING.md).

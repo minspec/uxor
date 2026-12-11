@@ -43,7 +43,6 @@
                 <pre tabindex="0"><code>composer config minimum-stability beta
 composer config prefer-stable true
 composer config allow-plugins.symfony/ai-mate-composer-plugin true
-composer config allow-plugins.carthage-software/mago true
 composer config allow-plugins.xormania/php-xor true
 composer require --dev xormania/uxor</code></pre>
                 <p>Then tell your coding agent: <em>"Set up UXor in this Symfony app and build [your screen]."</em> The bundled skills (<code>uxor-setup</code>, <code>uxor-build</code>, <code>uxor-verify</code>) handle prerequisites, recipe planning and installation, wiring checks, and live verification. Review compatibility, plugin controls, and security boundaries in <a href="{{ path('app_guide', {name: 'install'}) }}#optional-companion-packages">Optional companion packages</a>.</p>

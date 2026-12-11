@@ -8,7 +8,6 @@
         "composerType": "library",
         "requiredComposerPlugins": [
             "symfony/ai-mate-composer-plugin",
-            "carthage-software/mago",
             "xormania/php-xor"
         ],
         "role": "Recommended all-in-one dev starter (require-dev, stripped by --no-dev) bundling UXor recipe search, offline documentation references, static wiring checks, and Symfony AI Mate tools and skills — pulling in symfony/ux-toolkit, symfony/http-client, and xormania/php-xor.",
@@ -43,8 +42,7 @@
         "defaultBranch": "main",
         "composerType": "composer-plugin",
         "requiredComposerPlugins": [
-            "symfony/ai-mate-composer-plugin",
-            "carthage-software/mago"
+            "symfony/ai-mate-composer-plugin"
         ],
         "role": "Independent dev-only Symfony Composer plugin providing Mago static analysis, Serena PHP LSP/MCP navigation, headless browser diagnostics with Symfony profiler correlation, and Mate workflows for any Symfony application.",
         "boundaries": [

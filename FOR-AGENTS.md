@@ -12,7 +12,6 @@ Run these commands from the Symfony application root:
 composer config minimum-stability beta
 composer config prefer-stable true
 composer config allow-plugins.symfony/ai-mate-composer-plugin true
-composer config allow-plugins.carthage-software/mago true
 composer config allow-plugins.xormania/php-xor true
 composer require --dev xormania/uxor
 ```
@@ -38,8 +37,12 @@ php bin/console ux:install theme --kit=https://github.com/xormania/uxor:<version
 php bin/console ux:install button --kit=https://github.com/xormania/uxor:<version>
 ```
 
-Use [the documentation index](llms.txt) (or published [`llms.txt`](https://xormania.github.io/uxor/llms.txt) and
-[`recipes.json`](https://xormania.github.io/uxor/recipes.json)) to find guides, recipes, props, and dependencies.
+Use [the documentation index](llms.txt) to find guides, recipes, props, and dependencies.
+
+<!-- bundle:omit:start -->
+Published latest-release site indexes are also available at [`llms.txt`](https://xormania.github.io/uxor/llms.txt) and
+[`recipes.json`](https://xormania.github.io/uxor/recipes.json).
+<!-- bundle:omit:end -->
 
 ## What you get
 
