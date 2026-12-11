@@ -863,7 +863,13 @@ jobs:
             - name: Build and check the runtime export
               id: runtime-export-build
               if: ${{ !cancelled() && needs.changes.outputs.runtime-export == 'run' && steps.setup-php.outcome == 'success' && steps.setup-importmap.outcome == 'success' }}
-              run: tools/build-static.sh _site --runtime-only --base-path="/${GITHUB_REPOSITORY#*/}"
+              run: |
+                  if ! git diff --quiet HEAD --; then
+                      echo '::error::tracked files were modified before Runtime export'
+                      git status --short --untracked-files=no
+                      exit 1
+                  fi
+                  tools/build-static.sh _site --runtime-only --base-path="/${GITHUB_REPOSITORY#*/}"
 
             # Each lane's outcome from its steps: the job's outputs (CI result reads them per lane) and the summary page
             - name: Summary
@@ -1185,6 +1191,7 @@ jobs:
 
             - name: Pull prebuilt test host image
               id: dev-image
+              if: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/heads/release/') && github.base_ref != 'main' }}
               env:
                   CACHE_IMAGE: ${{ steps.cache.outputs.image }}
               run: python3 -I -S -B tools/ci/image_cache.py pull-dev --root . --cache-image "$CACHE_IMAGE" --target-tag app-php-dev --platform linux/amd64 --github-output "$GITHUB_OUTPUT"

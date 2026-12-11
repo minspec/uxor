@@ -77,6 +77,14 @@ class ImageCacheModuleTest(unittest.TestCase):
             "FROM dunglas/frankenphp:1-php8.5@sha256:" + "a" * 64 + " AS frankenphp_upstream\n",
             encoding="utf-8",
         )
+        (root / "test-host/compose.yaml").write_text(
+            "services:\n  php:\n    build:\n      context: ..\n      dockerfile: test-host/Dockerfile\n",
+            encoding="utf-8",
+        )
+        (root / "test-host/compose.override.yaml").write_text(
+            "services:\n  php:\n    image: ${IMAGES_PREFIX:-}app-php-dev\n    build:\n      target: frankenphp_dev\n",
+            encoding="utf-8",
+        )
         (root / "test-host/frankenphp/Caddyfile").write_text(":80 {}\n", encoding="utf-8")
         (root / "test-host/frankenphp/docker-entrypoint.sh").write_text("#!/bin/sh\nexec \"$@\"\n", encoding="utf-8")
         (root / "test-host/frankenphp/conf.d/10-app.ini").write_text("expose_php=0\n", encoding="utf-8")
@@ -104,6 +112,20 @@ class ImageCacheModuleTest(unittest.TestCase):
             self.assertRegex(h1, r"^[0-9a-f]{64}$")
             tag = dev_image_tag(root)
             self.assertEqual(tag, f"dev-{h1[:16]}")
+
+            # Editing Compose files (target, Dockerfile, build args) changes the hash.
+            h_before_compose = dev_image_hash(root)
+            (root / "test-host/compose.yaml").write_text(
+                "services:\n  php:\n    build:\n      context: ..\n      dockerfile: test-host/Dockerfile\n      args:\n        EXTRA: '1'\n",
+                encoding="utf-8",
+            )
+            h_after_compose = dev_image_hash(root)
+            self.assertNotEqual(h_after_compose, h_before_compose)
+            (root / "test-host/compose.override.yaml").write_text(
+                "services:\n  php:\n    image: ${IMAGES_PREFIX:-}app-php-dev\n    build:\n      target: frankenphp_prod\n",
+                encoding="utf-8",
+            )
+            self.assertNotEqual(dev_image_hash(root), h_after_compose)
 
             # Editing any file under test-host/frankenphp/** changes the hash.
             (root / "test-host/frankenphp/conf.d/20-app.dev.ini").write_text("display_errors=0\n", encoding="utf-8")
@@ -391,26 +413,40 @@ class WorkflowRunnerTopologyTest(unittest.TestCase):
                 _, jobs = _load_workflow(wf_name)
                 job = _job_map(jobs, job_id)
 
-                # Prebuilt dev image pull + conditional buildx/bake fallback.
+                # Prebuilt dev image pull is used on ci.yml (non-release refs) and monthly.yml;
+                # release-checks.yml always builds frankenphp_dev locally rather than pulling a mutable tag.
                 dev_step = _step_by_id(job, "dev-image")
-                self.assertIsNotNone(dev_step, f"{wf_name}/{job_id} pulls prebuilt dev image")
-                assert dev_step is not None
-                dev_run = _scalar(dev_step, "run")
-                self.assertIn("image_cache.py", dev_run)
-                self.assertIn("pull-dev", dev_run)
-                self.assertIn("--target-tag app-php-dev", dev_run)
-                self.assertIn("-I -S -B", dev_run)
+                if wf_name == "release-checks.yml":
+                    self.assertIsNone(dev_step, f"{wf_name}/{job_id} must build frankenphp_dev locally, not pull mutable dev tag")
+                    for local_id in ("buildx", "image"):
+                        step = _step_by_id(job, local_id)
+                        self.assertIsNotNone(step, f"{wf_name}/{job_id} retains unconditional {local_id} step")
+                        assert step is not None
+                        self.assertEqual(_scalar(step, "if"), "", f"{wf_name}/{job_id} {local_id} must not be gated on dev-image")
+                else:
+                    self.assertIsNotNone(dev_step, f"{wf_name}/{job_id} pulls prebuilt dev image")
+                    assert dev_step is not None
+                    dev_run = _scalar(dev_step, "run")
+                    self.assertIn("image_cache.py", dev_run)
+                    self.assertIn("pull-dev", dev_run)
+                    self.assertIn("--target-tag app-php-dev", dev_run)
+                    self.assertIn("-I -S -B", dev_run)
+                    if wf_name == "ci.yml":
+                        dev_if = _scalar(dev_step, "if")
+                        self.assertIn("refs/heads/main", dev_if)
+                        self.assertIn("refs/heads/release/", dev_if)
+                        self.assertIn("github.base_ref != 'main'", dev_if)
+
+                    for fallback_id in ("buildx", "image"):
+                        fb = _step_by_id(job, fallback_id)
+                        self.assertIsNotNone(fb, f"{wf_name}/{job_id} retains {fallback_id} fallback step")
+                        assert fb is not None
+                        self.assertIn("steps.dev-image.outputs.hit != 'true'", _scalar(fb, "if"))
 
                 start_step = _step_by_id(job, "start")
                 self.assertIsNotNone(start_step, f"{wf_name}/{job_id} starts compose host")
                 assert start_step is not None
                 self.assertIn("docker compose up --wait --no-build", _scalar(start_step, "run"))
-
-                for fallback_id in ("buildx", "image"):
-                    fb = _step_by_id(job, fallback_id)
-                    self.assertIsNotNone(fb, f"{wf_name}/{job_id} retains {fallback_id} fallback step")
-                    assert fb is not None
-                    self.assertIn("steps.dev-image.outputs.hit != 'true'", _scalar(fb, "if"))
 
                 # Background Playwright pull via background.py + image_cache.py.
                 pull_step = _step_by_id(job, "pull")

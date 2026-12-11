@@ -351,6 +351,40 @@ class KitPhpWorkflowTest(unittest.TestCase):
                 )
                 self.assertEqual(actual, expected_outputs, label)
 
+    def test_runtime_export_rejects_tracked_mutations_from_prior_php_steps(self) -> None:
+        step = _named("Build and check the runtime export")
+        script = _script(step)
+        self.assertIn("git diff --quiet HEAD --", script)
+
+        directory, _ = self._repository(
+            {
+                "button/templates/components/Button.html.twig": "<button>ok</button>\n",
+                "tools/build-static.sh": "#!/usr/bin/env bash\necho RAN_BUILD_STATIC\n",
+            }
+        )
+        subprocess.run(["chmod", "+x", "tools/build-static.sh"], cwd=directory, check=True)
+        subprocess.run(["git", "add", "tools/build-static.sh"], cwd=directory, check=True)
+        env_git = {
+            **os.environ,
+            "GIT_AUTHOR_NAME": "xor",
+            "GIT_AUTHOR_EMAIL": "127287135+xormania@users.noreply.github.com",
+            "GIT_COMMITTER_NAME": "xor",
+            "GIT_COMMITTER_EMAIL": "127287135+xormania@users.noreply.github.com",
+        }
+        subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=directory, env=env_git, check=True)
+
+        # Clean tree passes the guard and runs build-static.sh.
+        clean = _run(script, directory, {"GITHUB_REPOSITORY": "xormania/uxor"})
+        self.assertEqual(clean.returncode, 0, clean.stdout + clean.stderr)
+        self.assertIn("RAN_BUILD_STATIC", clean.stdout)
+
+        # Tracked mutation left by a prior PHP step fails closed before build-static.sh runs.
+        (directory / "button/templates/components/Button.html.twig").write_text("<button>mutated</button>\n", encoding="utf-8")
+        dirty = _run(script, directory, {"GITHUB_REPOSITORY": "xormania/uxor"})
+        self.assertNotEqual(dirty.returncode, 0)
+        self.assertNotIn("RAN_BUILD_STATIC", dirty.stdout)
+        self.assertIn("tracked files were modified before Runtime export", dirty.stdout + dirty.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -192,8 +192,8 @@ jobs:
               with:
                   node-version: 26
 
-            # reads the prebuilt dev image and cache CI writes for dev and main (ci.yml, *Name the build cache*: a
-            # public package, so no login); writes none
+            # reads the BuildKit layer cache and digest-verified Playwright mirror CI writes for dev and main
+            # (ci.yml, *Name the build cache*: a public package, so no login); writes none
             - name: Name the build cache
               id: cache
               env:
@@ -202,17 +202,11 @@ jobs:
                   image="ghcr.io/${REPO,,}-cache"
                   echo "image=$image" >> "$GITHUB_OUTPUT"
 
-            - name: Pull prebuilt test host image
-              id: dev-image
-              env:
-                  CACHE_IMAGE: ${{ steps.cache.outputs.image }}
-              run: python3 -I -S -B "$RELEASE_TOOLS/image_cache.py" pull-dev --root . --cache-image "$CACHE_IMAGE" --target-tag app-php-dev --platform linux/amd64 --github-output "$GITHUB_OUTPUT"
-
             # The test host runs in Symfony Docker (test-host/compose.yaml): FrankenPHP in worker mode, PHP 8.5.
-            # Buildx is set up only when the prebuilt dev-<hash> image missed and the fallback bake runs.
+            # Release checks always build frankenphp_dev locally from the checked-out Dockerfile rather than pulling
+            # a mutable prebuilt dev-<hash> tag; Playwright uses the digest-verified GHCR mirror.
             - name: Set up Buildx
               id: buildx
-              if: ${{ steps.dev-image.outputs.hit != 'true' }}
               uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
             - name: Start pulling the Playwright image
@@ -225,7 +219,6 @@ jobs:
 
             - name: Build the test host image
               id: image
-              if: ${{ steps.dev-image.outputs.hit != 'true' }}
               uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
               env:
                   DOCKER_BUILD_SUMMARY: 'false' # no build summary and no .dockerbuild record artifact per build
@@ -486,15 +479,8 @@ jobs:
                   image="ghcr.io/${REPO,,}-cache"
                   echo "image=$image" >> "$GITHUB_OUTPUT"
 
-            - name: Pull prebuilt test host image
-              id: dev-image
-              env:
-                  CACHE_IMAGE: ${{ steps.cache.outputs.image }}
-              run: python3 -I -S -B "$RELEASE_TOOLS/image_cache.py" pull-dev --root . --cache-image "$CACHE_IMAGE" --target-tag app-php-dev --platform linux/amd64 --github-output "$GITHUB_OUTPUT"
-
             - name: Set up Buildx
               id: buildx
-              if: ${{ steps.dev-image.outputs.hit != 'true' }}
               uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
             - name: Start pulling the Playwright image
@@ -507,7 +493,6 @@ jobs:
 
             - name: Build the test host image
               id: image
-              if: ${{ steps.dev-image.outputs.hit != 'true' }}
               uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
               env:
                   DOCKER_BUILD_SUMMARY: 'false'

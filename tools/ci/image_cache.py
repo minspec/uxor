@@ -29,6 +29,10 @@ from typing import Any
 PLAYWRIGHT_UPSTREAM = "mcr.microsoft.com/playwright"
 PLAYWRIGHT_PIN_FILE = "tools/playwright-image.json"
 DEV_DOCKERFILE = "test-host/Dockerfile"
+DEV_COMPOSE_FILES: tuple[str, ...] = (
+    "test-host/compose.yaml",
+    "test-host/compose.override.yaml",
+)
 DEV_FRANKENPHP_DIR = "test-host/frankenphp"
 DEFAULT_DEV_TARGET_TAG = "app-php-dev"
 DEFAULT_DEV_PLATFORM = "linux/amd64"
@@ -101,9 +105,12 @@ def resolve_cache_image(*, cache_image: str | None = None, repo: str | None = No
 
 
 def _collect_dev_input_files(root: Path) -> list[tuple[str, Path]]:
-    """Collect `test-host/Dockerfile` and every regular file under `test-host/frankenphp/` in sorted order."""
+    """Collect Dockerfile, Compose files, and every regular file under `test-host/frankenphp/` in sorted order."""
     root_real = os.path.realpath(root)
-    files: list[tuple[str, Path]] = [(DEV_DOCKERFILE, _regular_file(root, DEV_DOCKERFILE))]
+    files: list[tuple[str, Path]] = [
+        (rel, _regular_file(root, rel))
+        for rel in sorted((DEV_DOCKERFILE, *DEV_COMPOSE_FILES))
+    ]
 
     frankenphp_dir = root / DEV_FRANKENPHP_DIR
     try:
