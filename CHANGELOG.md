@@ -21,11 +21,13 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
   public-surface README pairing check (`tools/readme_pairing.py`), and shared cross-harness contributor guides
   (`AGENTS.md`, `CLAUDE.md`, `.agents/skills/contributing-*`, and `.claude/skills` symlinks).
 - Canonical CI reference ([`docs/CI.md`](docs/CI.md)) and synced GitHub Pages publishing for contributor guides
-  (`CONTRIBUTING.md`, `docs/CI.md`, `docs/TESTING.md`, `docs/TEST-INVENTORY.md`) with `audience: "contributor"`
+  (`CONTRIBUTING.md`, `docs/CI.md`, `docs/TESTING.md`, `docs/AGENT-ASSURANCE.md`) with `audience: "contributor"`
   metadata, `TechArticle` + `BreadcrumbList` JSON-LD, and live Pages URL checks.
 - Targeted browser test selection (`tools/ci/select_browser_tests.py`) with 1–3 targeted Chromium shards and
   `fresh-install` closure skipping on eligible feature branches, plus content-addressed `frankenphp_dev` image
-  caching (`tools/ci/image_cache.py`), GHCR Playwright mirroring, and ARM64 runner support.
+  caching (`tools/ci/image_cache.py`), digest-verified GHCR Playwright mirroring with read-only `node_modules`
+  bind-mounts, consolidated *Lint kit* and *Kit PHP and Runtime export* jobs, gated *Complete release suite*
+  (`record=true`), and selective ARM64 (`ubuntu-24.04-arm`) runner support.
 - Shared AST/lexer ports and reusable verification harness: pure-stdlib YAML 1.2 AST (`tools/lib/workflow_yaml.py`),
   shared ES2022 JS lexer/AST (`tools/lib/js_ast.py`), real `twig/twig` AST contract analysis
   (`TwigAstContractAnalyzer.php`), `PhpToken`-based PHP sink/surface scanners, reusable negative-witness harness
@@ -40,6 +42,11 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 - Completed Node.js / `.mjs` purge across repository tooling and CI: every repository script, checker, and test now
   runs on isolated Python 3 stdlib or PHP, confining Node.js and `.mjs` strictly to Playwright E2E tests (`tests/e2e/`).
 - Preserved Tailwind CSS copyright attribution for `tools/contrast/tailwind-palette.json` in `NOTICE`.
+- Refreshed `tests/shard-timings.json` (`3,917` tests timed with full Firefox and WebKit coverage), doubled
+  cross-browser Firefox and WebKit shards (`3` -> `6`) across `ci.yml`, `release-checks.yml`, and `monthly.yml`,
+  doubled Monthly Chromium V8 JS-coverage shards (`3` -> `6`), and raised `release-harsh` to 3 workers.
+- Removed the non-plugin `allow-plugins.carthage-software/mago` entry from Quick Start documentation, the website,
+  and `tools/companions.json`.
 - Updated locked Composer, PHPStan (`2.4.0` / `phpstan-phpunit` `2.1.10`), website, and `test-host/importmap.php`
   dependencies (including `guzzlehttp/guzzle` `7.18.0` clearing `PKSA-3vmw-783p-b41f` and `PKSA-qbjw-g7cw-56zd`,
   `symfony/*` `8.2.1`, and `phpunit/phpunit` `13.5.2`).
@@ -54,6 +61,14 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 - Wrapped unversioned GitHub Pages `llms.txt` / `recipes.json` links in `README.md`, `INSTALL.md`, and `FOR-AGENTS.md`
   with `<!-- bundle:omit:start -->` markers so `xormania/uxor-companion` offline reference generation stays cleanly
   version-pinned.
+- Replaced `_NODE_SHEBANG_RE` in `tools/security_policy.py` with linear-time token parsing (fixing CodeQL `py/redos`)
+  and cleared CodeQL Python taint false positives in `tools/recipe_contracts.py` and `tools/security_policy.py`.
+- Kept `ci.yml`'s `result` job active with step-level skips on same-repository and metadata-only `pull_request` runs
+  so GitHub evaluates `CI result (push runs separately)` and `CI result (metadata edit only)` instead of displaying
+  the raw expression string.
+- Preserved historical pinned GitHub blob links (such as `blob/0.3.7/packages/uxor/README.md` in `CHANGELOG.md`) when
+  rendering GitHub Pages guides, portable Markdown, and `llms-full.txt`, rather than rewriting them to the current
+  release ref.
 
 ## [0.3.9]
 

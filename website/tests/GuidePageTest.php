@@ -168,4 +168,20 @@ final class GuidePageTest extends WebsiteTestCase
         self::assertStringContainsString('uxor-setup', $install);
         self::assertStringContainsString('Option 2 — Recipes only', $install);
     }
+
+    public function testHistoricalPinnedRepositoryLinksInChangelogKeepTheirOriginalReleaseRef(): void
+    {
+        $source = file_get_contents(self::source().'/CHANGELOG.md');
+        self::assertIsString($source);
+        preg_match_all('#https://github\.com/xormania/uxor/blob/0\.3\.7/[^\s)]+#', $source, $matches);
+        self::assertNotEmpty($matches[0], 'CHANGELOG.md contains historical 0.3.7 blob links');
+        foreach (array_unique($matches[0]) as $historical) {
+            $rewritten = str_replace('/blob/0.3.7/', '/blob/'.self::RELEASE.'/', $historical);
+            foreach (['changelog/index.html', 'changelog.md', 'llms-full.txt'] as $page) {
+                $content = self::page($page);
+                self::assertStringContainsString($historical, $content, $page);
+                self::assertStringNotContainsString($rewritten, $content, $page);
+            }
+        }
+    }
 }

@@ -32,7 +32,7 @@ ci.yml: Changes (ci-changes.sh + select_browser_tests.py + plan_lanes.py)
   |
   +---> Quick checks (Tool tests always; Contrast & Workflows when selected)
   +---> Lint kit (locked + minimum)
-  +---> Importmap packages ---> Kit PHP / Runtime export / Browser checks (1-3 targeted or 8 full Chromium; + 6x Firefox & WebKit)
+  +---> Importmap packages ---> Kit PHP and Runtime export / Browser checks (1-3 targeted or 8 full Chromium; + 6x Firefox & WebKit)
   +---> Static site (website PHPUnit + build + website.spec.ts)
   +---> Fresh install (Symfony 7.4 skeleton) & Fresh install (Symfony Docker 8.1)
   +---> Production image (frankenphp_prod, linux/amd64)
@@ -59,7 +59,7 @@ release target runs all verification lanes unconditionally fresh without reusing
 | `type/short-topic` (same-repo push) | Ordinary feature/fix/docs branches created from `dev` | Diffed from merge-base with `dev` (or verified green ancestor on active `work/*` or `release/X.Y.Z`); targeted browser scope when eligible; `CI result` |
 | `work/<initiative>` and `work/<initiative>--<slice>` | Long-running multi-release integration branch and its slice branches | `work/*` diffs against `dev`; maintainer slice branches diff against their active `work/*` parent; `CI result` |
 | `release/X.Y.Z` | Short-lived hotfix cut from `main` or optional release freeze (deleted after merge) | Pushes run all lanes unconditionally fresh (Chromium-only in `ci.yml`); PR into `main` adds `release-checks.yml` cross-browser Firefox/WebKit; `CI result` + `Release checks` |
-| Same-repo `pull_request` | Pull request whose head lives in `xormania/uxor` | Skips duplicate work and publishes `CI result (push runs separately)` (or `CI result (metadata edit only)` on title/body edits) so the branch push's `CI result` remains the required verdict; base-branch edits (`changes.base != null`) run fresh CI |
+| Same-repo `pull_request` | Pull request whose head lives in `xormania/uxor` | Runs `result` with step-level skips (no checkout or verdict) to publish `CI result (push runs separately)` (or `CI result (metadata edit only)` on title/body edits) so the branch push's `CI result` remains the required verdict; base-branch edits (`changes.base != null`) run fresh CI |
 | Fork `pull_request` | Pull request from a contributor fork | Runs selected lanes fresh on the proposed merge commit; first-time contributors may require maintainer workflow approval; `CI result` |
 | Daily / `engines_only` dispatch | Scheduled `dev` run or manual cross-browser dispatch | Publishes `CI result (daily)` or `CI result (engines only)` so partial/scheduled runs never satisfy required `CI result` |
 
@@ -80,7 +80,7 @@ path defaults fail-closed to kit inputs, deletions count at their path, and rena
 | *(always on)* | *Quick checks* (*Tool tests* step) | Every full CI run (security policy, ontology, test inventory, name check, kit archive, recipe contracts/imports, JS duplication, companion policy, Python tool tests) |
 | `lint-kit` | *Lint kit* (`locked`, `minimum`) | Kit files (`manifest.json`, recipes, `kit.css`, `kit.js`, `icon.svg`, `.gitattributes`), `test-host/composer.lock` |
 | `php` | *Kit PHP and Runtime export* | Recipes (code, manifests, READMEs), `kit.css`, `kit.js`, `test-host/**` (including `test-host/tests/*`, `phpunit.dist.xml`, Mate files), `tests/e2e/lab-pages.json`, `tools/phpstan.neon`, `tools/ci/phpstan/*`, `tools/tests/sync-test-host.sh`, `tools/security-sinks.json`, `tools/kit/*`, `tools/sync-test-host` |
-| `static-site` | *Static site* | `website/**`, every `file` listed in [`website/resources/guides.json`](../website/resources/guides.json), `llms.txt`, `tools/companions.json`, `tools/ontology.json`, `tools/lib/kit.py`, `tools/fence_coverage.py`, `tools/build-static.sh`, `tools/kit/*`, `package*.json`, Playwright image pin, recipes (code/manifests/READMEs), `pages.yml`, `release.yml` |
+| `static-site` | *Static site* | `website/**`, every `file` listed in [`website/resources/guides.json`](../website/resources/guides.json), `llms.txt`, `tools/companions.json`, `tools/ontology.json`, `tools/lib/kit.py`, `tools/fence_coverage.py`, `tools/build-static.sh`, `tools/ci/{background.py,image_cache.py,with-playwright-browser.sh}`, `tools/kit/*`, `package*.json`, Playwright image pin, recipes (code/manifests/READMEs), `pages.yml`, `release.yml` |
 | `runtime-export` | *Kit PHP and Runtime export* | `test-host/` runtime files, recipes (code/manifests/READMEs), `kit.css`, `kit.js`, `tools/build-static.sh`, `tools/fence_coverage.py`, `tools/lib/kit.py`, `tools/kit/*`, `tools/sync-test-host`, `pages.yml`, `release.yml` |
 | `fresh-install` | *Fresh install*, *Fresh install (Symfony Docker)* | Shipped kit files (`.gitattributes`, `manifest.json`, `kit.css`, `kit.js`, recipes outside `README.md`/`tests/`), `test-host/compose.yaml`, `test-host/frankenphp/Caddyfile`, `tools/tests/{fresh-install,docker-install,check-fresh-app,install-scenario}.sh`, `tools/tests/live-action.php`, `tools/tests/fixtures/fresh-app/*`, `release.yml` (subject to feature-branch closure scoping below) |
 | `contrast` | *Quick checks* (*Contrast* step) | Any Markdown file outside `test-host/` (including all `docs/*`, `CONTRIBUTING.md`, `README.md`, `INSTALL.md`, `CHANGELOG.md`, recipe READMEs), any `<recipe>/templates/**`, `kit.css`, `manifest.json`, `llms.txt`, `website/resources/{guides,recipe-categories}.json`, `tools/contrast/*`, `tools/docs_lint.py`, `tools/icon_lint.py`, `tools/llms_txt.py`, `tools/fence_coverage.py`, `tools/readme_*.py`, `tools/php-surface.php`, `tools/lib/*` |
@@ -224,8 +224,10 @@ Python `unittest`), then *Contrast* (contrast pairs, `llms_txt.py --check`, `doc
 
 ### Kit PHP and Lint kit
 
-*Kit PHP* runs deterministic checks ahead of PHPUnit (`!cancelled()` after `test-host` installs so all failures report
-together):
+*Kit PHP and Runtime export* (`php` job) runs both the `php` and `runtime-export` lanes on one `ubuntu-24.04-arm`
+runner sharing checkout, PHP 8.4, the `importmap-packages` artifact, `composer install`, and the Tailwind CLI binary,
+while publishing independent per-lane `php` and `runtime-export` outputs to `CI result`. Within the `php` lane,
+deterministic checks run ahead of PHPUnit (`!cancelled()` after `test-host` installs so all failures report together):
 
 1. **Syntax & Composer:** `php -l -f` on tracked PHP outside `website/` plus extensionless scripts
    (`test-host/bin/console`, `test-host/bin/phpunit`, `tools/sync-test-host`), then `composer validate --no-check-publish --strict`.
@@ -234,10 +236,14 @@ together):
    and every `<recipe>/templates`.
 3. **PHPUnit & PHPStan:** `CREATE_SNAPSHOTS=false bin/phpunit`, and PHPStan level 8 (`tools/phpstan.neon`, installed
    from `tools/ci/phpstan/composer.lock`) across recipe `src/`, `test-host/src/DataTable`, and `test-host/tests`.
+4. **Runtime export (`runtime-export` lane):** verifies `git diff --quiet HEAD --` before running
+   `tools/build-static.sh _site --runtime-only --base-path=/uxor` so `php` steps cannot pollute the exported previews,
+   and verifies every README light/dark preview.
 
-*Lint kit* lints `git archive HEAD` (honoring `.gitattributes` `export-ignore`) on one runner against both `locked`
-(the `symfony/ux-toolkit` version in `test-host/composer.lock`) and `minimum` (`UX_TOOLKIT_MINIMUM_VERSION: 3.8.0`).
-Any unexpected top-level directory remaining in the archive fails the lint.
+*Lint kit* lints `git archive HEAD` (honoring `.gitattributes` `export-ignore`) on one `ubuntu-24.04-arm` runner in
+isolated scratch directories against both `locked` (the `symfony/ux-toolkit` version in `test-host/composer.lock`) and
+`minimum` (`UX_TOOLKIT_MINIMUM_VERSION: 3.8.0`). Any unexpected top-level directory remaining in the archive fails the
+lint.
 
 ### Browsers and shard balance
 
@@ -256,7 +262,7 @@ artifact using bounded backoff in [`tools/ci/wait_for_job.py`](../tools/ci/wait_
 
 ```sh
 gh run download <run-id> --pattern 'playwright-results-*' --dir /tmp/shards
-python3 -I -B tools/ci/shard_plan.py timings --shards /tmp/shards --previous tests/shard-timings.json --out tests/shard-timings.json
+python3 -I -S -B tools/ci/shard_plan.py timings --shards /tmp/shards --previous tests/shard-timings.json --out tests/shard-timings.json
 ```
 
 - **Worker budget:** each CI browser shard runs `--workers=2` on GitHub's 4-vCPU `ubuntu-24.04` runners, leaving CPU
@@ -273,24 +279,47 @@ python3 -I -B tools/ci/shard_plan.py timings --shards /tmp/shards --previous tes
 
 ### Build cache and static outputs
 
-- **Build cache & image pulls:** `ghcr.io/xormania/uxor-cache` (`dev` and `main` tags) is written only by `ci.yml`'s
+- **Runner topology (`ubuntu-24.04-arm` vs. `ubuntu-24.04`):** architecture-independent PHP, Python, shell, and API
+  jobs run on `ubuntu-24.04-arm` (`ci.yml`: `start`, `changes`, `lint-kit`, `importmap`, `php` [*Kit PHP and Runtime
+  export*], `fresh-install`, `result`, `engines-issue`; all jobs in `audit.yml` and `metadata.yml`; `monthly.yml`:
+  `start`, `eligible`, `php`, `report`; `release-checks.yml`: `start`, `changed`, `release-plan`, `complete`,
+  `verdict`, `issue`; `release.yml`: `release`, `sync-dev`). Jobs with pinned x86_64 binaries, `linux/amd64` Docker
+  builds, or Playwright browsers stay on `ubuntu-24.04` (`ci.yml`: `quick`, `static-site`, `docker-install`,
+  `prod-image`, `cache`, `test-host`; `release-checks.yml`: `checks`, `engines`, `prod-image`; `monthly.yml`:
+  `browsers`; `release.yml`: `check`; `codeql.yml`; `pages.yml`; `refresh-images.yml`).
+- **Build cache, prebuilt dev image & Playwright mirror:** `ghcr.io/xormania/uxor-cache` is written only by `ci.yml`'s
   *Build cache* job (on `dev`/`main` pushes, job-scoped `packages: write`) and read by PRs, `release-checks.yml`, and
-  `monthly.yml` ([`tools/tests/test_workflow_cache.py`](../tools/tests/test_workflow_cache.py)). Browser jobs pull the
-  digest-pinned `mcr.microsoft.com/playwright` image (`tools/playwright-image.json`) in the background via
-  [`tools/ci/background.py`](../tools/ci/background.py) while the test host builds and starts.
+  `monthly.yml` ([`tools/tests/test_workflow_cache.py`](../tools/tests/test_workflow_cache.py),
+  [`tools/tests/test_image_cache.py`](../tools/tests/test_image_cache.py)). Alongside the `:dev`/`:main` BuildKit
+  layer cache, [`tools/ci/image_cache.py`](../tools/ci/image_cache.py) publishes:
+  1. a content-addressed `linux/amd64` prebuilt `frankenphp_dev` image (`ghcr.io/xormania/uxor-cache:dev-<16-hex>`,
+     hashed over `test-host/Dockerfile`, `test-host/compose.yaml`, `test-host/compose.override.yaml`, and
+     `test-host/frankenphp/**`) that non-release `ci.yml` browser shards and `monthly.yml` pull as `app-php-dev`
+     (skipping Buildx setup and `bake --load` on hit, falling back to local build on miss; `main`, `release/*`, PRs
+     targeting `main`, and `release-checks.yml` always build locally);
+  2. a digest-verified mirror of the pinned Playwright image (`ghcr.io/xormania/uxor-cache:playwright-<short12>`) that
+     all browser jobs (`ci.yml`, `release-checks.yml`, `monthly.yml`, and `tools/ci/with-playwright-browser.sh`) pull
+     in the background via [`tools/ci/background.py`](../tools/ci/background.py) with 2-attempt pinned MCR fallback.
+  Browser servers bind-mount local `node_modules` read-only (`node /opt/browser/node_modules/playwright/cli.js
+  run-server`) instead of running `npx -y`.
 - **Static site & Runtime export:** *Static site* checks `website/` PHP syntax, runs `website/vendor/bin/phpunit`,
   builds with `tools/build-static.sh _site --website-only --base-path=/uxor`, verifies `fence_coverage.py --site` and
   all five discovery files (`sitemap.xml`, `robots.txt`, `llms.txt`, `llms-full.txt`, `recipes.json`), and runs
-  `website/tests/browser/website.spec.ts`. *Runtime export* downloads `importmap-packages`, builds compiled CSS/assets,
-  exports static light/dark previews (`--runtime-only`), and verifies every README example preview.
+  `website/tests/browser/website.spec.ts`. *Runtime export* runs inside *Kit PHP and Runtime export* (`php` job) using
+  the shared `importmap-packages` artifact and Tailwind build.
 - **Production image:** builds `test-host/Dockerfile` (`target: frankenphp_prod`, `linux/amd64`, repo-root context
   filtered by `test-host/Dockerfile.dockerignore`) and runs [`tools/tests/prod-image.sh`](../tools/tests/prod-image.sh)
   ([`tools/tests/test_prod_image_workflow.py`](../tools/tests/test_prod_image_workflow.py) enforces three-way parity
   with `Dockerfile.dockerignore` and `tools/ci-changes.sh`).
-- **CI result verdict:** runs `tools/ci/plan_lanes.py verdict` (`if: always()`), requiring every planned `run` lane
-  (including *Quick checks*' individual outputs and both *Fresh install* jobs) to succeed and every `skip` lane to stay
-  skipped. Non-blocking runs (`daily`, `engines_only`, same-repo `pull_request`, title/body-only `edited`) publish
-  distinct verdict names so they can never satisfy required `CI result`.
+- **CI result verdict:** stays active at job level on `pull_request` events (`if: always() && github.event_name !=
+  'schedule'` on `ubuntu-24.04-arm`) so GitHub evaluates its dynamic check name cleanly instead of displaying the raw
+  expression string on skipped jobs. On same-repository and title/body-only `pull_request` runs, step-level guards skip
+  `actions/checkout` and `plan_lanes.py verdict` and run only a lightweight `skipped-note` summary step, publishing
+  `CI result (push runs separately)` or `CI result (metadata edit only)`. On full runs, `tools/ci/plan_lanes.py
+  verdict` requires every planned `run` lane (including *Quick checks*' individual outputs, *Kit PHP and Runtime
+  export*'s independent `php` and `runtime-export` outputs, and both *Fresh install* jobs) to succeed and every `skip`
+  lane to stay skipped; `daily` and `engines_only` dispatches publish distinct verdict names so they can never satisfy
+  required `CI result`.
 
 ## Locked and moving lanes
 
@@ -301,7 +330,7 @@ what a new user hits today. Check resolved dependency versions in a moving lane'
 |---|---|---|
 | *Quick checks* | PHP 8.4 (`PHP_VERSION`), actionlint & ShellCheck by version + SHA-256 | PHP 8.4 patch release |
 | *Importmap packages* | `test-host/importmap.php`, `test-host/composer.lock` | CDN download (3 attempts; shared as artifact) |
-| *Kit PHP*, *Runtime export* | `test-host/composer.lock`, PHP 8.4, `tools/ci/phpstan/composer.lock` | PHP 8.4 patch release |
+| *Kit PHP and Runtime export* | `test-host/composer.lock`, PHP 8.4, `tools/ci/phpstan/composer.lock` | PHP 8.4 patch release |
 | *Static site* | `website/composer.lock`, `package-lock.json`, pinned Playwright image digest | PHP 8.4 and Node 26 patch releases |
 | *Browser checks* | `test-host/composer.lock`, `importmap.php`, `package-lock.json`, Playwright image digest, `test-host/Dockerfile` base digests | Debian packages & PHP extensions when build cache misses |
 | *Lint kit* | `locked`: `test-host/composer.lock` Toolkit version; `minimum`: `UX_TOOLKIT_MINIMUM_VERSION` (`3.8.0`) | Transitive Toolkit dependencies |
@@ -321,10 +350,10 @@ what a new user hits today. Check resolved dependency versions in a moving lane'
   `UXOR_IMAGE_REFRESH_APP_CLIENT_ID` and the `main`-only `image-refresh` secret `UXOR_IMAGE_REFRESH_APP_PRIVATE_KEY`
   (or records a summary without the App). Dependabot updates run monthly against `dev` (7-day cooldown; security updates
   immediate).
-- **CodeQL & Metadata:** [`.github/workflows/codeql.yml`](../.github/workflows/codeql.yml) scans `actions` and
-  `javascript-typescript` on `main`/`dev` pushes, every PR, and weekly Tuesdays with no `paths:` filter (required by
-  branch rulesets). [`.github/workflows/metadata.yml`](../.github/workflows/metadata.yml) runs required *Mentions* on PR
-  titles, descriptions, and new commits (verifying Dependabot exemptions via GitHub's merged-PR API).
+- **CodeQL & Metadata:** [`.github/workflows/codeql.yml`](../.github/workflows/codeql.yml) scans `actions`,
+  `javascript-typescript`, and `python` on `main`/`dev` pushes, every PR, and weekly Tuesdays with no `paths:` filter
+  (required by branch rulesets). [`.github/workflows/metadata.yml`](../.github/workflows/metadata.yml) runs required
+  *Mentions* on PR titles, descriptions, and new commits (verifying Dependabot exemptions via GitHub's merged-PR API).
 
 ## Release checks, monthly reports, releases, and GitHub Pages
 
@@ -339,15 +368,15 @@ GitHub Release publication, and GitHub Pages deployment.
 
 - *What to check* rejects PRs targeting `main` unless head is same-repository `dev` or `release/X.Y.Z`.
 - *Release plan and companions* runs in parallel (`tools/release-plan.sh --dry-run` with `--expect-new` for `dev` or
-  `--expect X.Y.Z` for `release/X.Y.Z`, plus `python3 -I -B tools/check_companions.py --live`) so draft release PRs
+  `--expect X.Y.Z` for `release/X.Y.Z`, plus `python3 -I -S -B tools/check_companions.py --live`) so draft release PRs
   still receive full test feedback while gating the verdict.
 - *Release suite* splits Tier 3 across three parallel Chromium lanes (`release` at 1 worker for timings, long-session,
-  fuzzing, and randomized PHPUnit properties; `dark` and `harsh` at 2 workers each), verified by
+  fuzzing, and randomized PHPUnit properties; `dark` at 2 workers; and `harsh` at 3 workers), verified by
   [`tools/ci/release_checks.py`](../tools/ci/release_checks.py) and [`tools/ci/release_evidence.py`](../tools/ci/release_evidence.py)
   (deriving the expected contract independently from `RELEASE_LANE` and uploading `release-checks-{results,report}-<lane>`).
-- *Cross-browser verification* (3 Firefox + 3 WebKit shards on PRs into `main`), *Production image* (`frankenphp_prod`
-  fresh), and *Complete release suite* (publishing `release-baseline` only on manual `record=true` runs after verifying
-  `HARNESS` in [`tools/ci/release_timings.py`](../tools/ci/release_timings.py)).
+- *Cross-browser verification* (6 Firefox + 6 WebKit shards on PRs into `main`), *Production image* (`frankenphp_prod`
+  fresh), and *Complete release suite* (gated at job level on manual `workflow_dispatch` with `record=true`, publishing
+  `release-baseline` after verifying `HARNESS` in [`tools/ci/release_timings.py`](../tools/ci/release_timings.py)).
 - *Release checks* (required on `main`; daily/manual runs publish `Release checks (daily)` / `Release checks (manual)`)
   gates on every required job; daily failures manage the `release-checks` issue, and daily fixes take effect once merged
   to `dev`. For Tier 3 test mechanics, seed replay, and local runs, see [Testing patterns — Release checks](TESTING.md#release-checks).
@@ -360,9 +389,9 @@ run), and on manual dispatch (checking the branch it starts from, 90-day artifac
 
 - *PHP coverage and mutants:* PCOV line/method coverage and Infection MSI / surviving mutants scoped to recipe `src/`
   via [`tools/monthly/php-scope.php`](../tools/monthly/php-scope.php).
-- *Browsers:* 3 Chromium V8 JS-coverage shards (`JS_COVERAGE`, mapped to `<recipe>/assets/controllers/*.js` via
-  `tools/monthly/js_coverage.py`), 3 Firefox + 3 WebKit `@screenshot` diff shards (`PW_SCREENSHOTS=all`, no retries),
-  and 1 Chromium timing shard running `counts.spec.ts` 5 times (`PW_TIMINGS`).
+- *Browsers:* 6 Chromium V8 JS-coverage shards (`JS_COVERAGE`, mapped to `<recipe>/assets/controllers/*.js` and
+  `<recipe>/assets/lib/*.js` via `tools/monthly/js_coverage.py`), 6 Firefox + 6 WebKit `@screenshot` diff shards
+  (`PW_SCREENSHOTS=all`, no retries), and 1 Chromium timing shard running `counts.spec.ts` 5 times (`PW_TIMINGS`).
 - *Monthly report:* merges shards into `trends.md` / `monthly.json` against the last green run on the same ref (missing
   or empty reports fail loudly instead of printing 0%).
 
@@ -371,12 +400,12 @@ Run locally (outputs land in gitignored `coverage/`; clear `coverage/js/raw/` be
 ```sh
 php tools/monthly/php-scope.php coverage/php
 (cd test-host && CREATE_SNAPSHOTS=false bin/phpunit --configuration ../coverage/php/phpunit.xml --coverage-clover ../coverage/php/clover.xml)
-python3 -I -B tools/monthly/php_coverage.py --out coverage/php coverage/php/clover.xml
+python3 -I -S -B tools/monthly/php_coverage.py --out coverage/php coverage/php/clover.xml
 (cd test-host && php /path/to/infection.phar --configuration=../coverage/php/infection.json5 --threads=max)
-python3 -I -B tools/monthly/infection.py --out coverage/php coverage/php/infection/infection.json
+python3 -I -S -B tools/monthly/infection.py --out coverage/php coverage/php/infection/infection.json
 JS_COVERAGE="$PWD/coverage/js/raw" TEST_HOST_URL=https://localhost npx playwright test --project=smoke --project=examples
-python3 -I -B tools/monthly/js_coverage.py --out coverage/js coverage/js/raw
-python3 -I -B tools/monthly/trends.py --out coverage/trends --php coverage/php/php-coverage.json \
+python3 -I -S -B tools/monthly/js_coverage.py --out coverage/js coverage/js/raw
+python3 -I -S -B tools/monthly/trends.py --out coverage/trends --php coverage/php/php-coverage.json \
     --infection coverage/php/infection-summary.json --js coverage/js/js-coverage.json
 ```
 
@@ -393,8 +422,10 @@ Once `CI` succeeds on `main`, [`.github/workflows/release.yml`](../.github/workf
    latest stable non-prerelease tag from the Releases API alone (no input picks the checkout), builds that tag commit
    with `tools/build-static.sh _site --base-path="/${GITHUB_REPOSITORY#*/}" --release-from-tags --branch=main`, writes
    `release.json`, re-verifies freshness before deploying (`github-pages`), and probes the live site (`release.json`,
-   `recipes.json`, canonical URLs for `/`, `/r/button/`, `/install/`, `/docs/`, `/changelog/`, `/contributing/`, `/ci/`,
-   `/preview/button/default/light/`, `sitemap.xml`, `robots.txt`, `llms.txt`, `llms-full.txt`, and `r/button.md`).
+   `recipes.json`, canonical URLs for `/`, `/r/button/`, and every guide in `website/resources/guides.json`
+   (`/install/`, `/docs/`, `/application-testing/`, `/changelog/`, `/contributing/`, `/ci/`, `/testing/`,
+   `/agent-assurance/`), `/preview/button/default/light/`, `sitemap.xml`, `robots.txt`, `llms.txt`, `llms-full.txt`,
+   and `r/button.md`).
 4. *Sync main into dev* (`release-sync` environment): fast-forwards `dev` or opens `sync/X.Y.Z`.
 
 ## Diagnosing CI failures
@@ -411,7 +442,7 @@ lists per-step outcomes, and each browser shard finishes with
   `playwright-report-<browser>-<shard>` (7 days) keeps traces on failures or flakes. `playwright_summary.py` exits `0`
   when a report parsed (Playwright's exit code decides pass/fail), `2` missing report, `3` invalid report, `4` setup
   failure (*tests not reached*). Run locally after `CI=1 npx playwright test` with
-  `python3 -I -B tools/ci/playwright_summary.py`.
+  `python3 -I -S -B tools/ci/playwright_summary.py`.
 - **Browser profiler traces:** for local browser debugging with Symfony profiler correlation, use
   `npm run test:e2e:diagnostics -- <spec>` ([Browser request profiles](TESTING.md#browser-request-profiles)).
 
@@ -420,11 +451,11 @@ lists per-step outcomes, and each browser shard finishes with
 | *Quick checks* (*Tool tests* / *Contrast*) | Job summary step table & failed check log | `./tools/check` (or `./tools/check --fast`) |
 | *Quick checks* (*Workflows*) | `actionlint` or `release-plan.sh` output | `actionlint && bash tools/tests/release-plan.sh` |
 | *Lint kit* (`locked` / `minimum`) | Kit lint output on exported archive | Commit first, then export `git archive HEAD` and run `ux-toolkit-kit-lint` |
-| *Kit PHP* | Separate Syntax, Twig, Mate, Sync, PHPUnit, PHPStan steps | `./tools/check --changed` `[php]` block |
-| *Static site* / *Runtime export* | Website PHPUnit, `fence_coverage.py --site`, or `website.spec.ts` | `(cd website && vendor/bin/phpunit)` and `tools/build-static.sh` |
+| *Kit PHP and Runtime export* | Separate Syntax, Twig, Mate, Sync, PHPUnit, PHPStan, and Runtime export steps | `./tools/check --changed` `[php]` / `[runtime-export]` blocks |
+| *Static site* | Website PHPUnit, `fence_coverage.py --site`, or `website.spec.ts` | `(cd website && vendor/bin/phpunit)` and `tools/build-static.sh _site --website-only --base-path=/uxor` |
 | *Browser checks* | *Playwright summary*, `failed-attempts.json`, `trace.zip` | `TEST_HOST_URL=https://localhost npx playwright test <spec> --project=smoke --workers=2` |
 | *Fresh install* / *Production image* | Resolved versions in log (`ok: Symfony ...`) or `prod-image.sh` step | `tools/tests/fresh-install.sh` or `tools/tests/prod-image.sh` |
-| *Metadata* (*Mentions*) | Redacted surface name (`pull-request-title`, `commit <sha>`) | `python3 -I -B tools/check_github_mentions.py --redact --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits --commit HEAD` |
+| *Metadata* (*Mentions*) | Redacted surface name (`pull-request-title`, `commit <sha>`) | `python3 -I -S -B tools/check_github_mentions.py --redact --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits --commit HEAD` |
 
 ## Naming standard and changing CI lanes safely
 

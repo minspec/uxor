@@ -16,7 +16,7 @@ Follow `AGENTS.md` and the authorized task. This skill gives the order; each ste
    [*Commits and pull requests*](../../../CONTRIBUTING.md#commits-and-pull-requests): branch `type/short-topic` from
    `dev` and target `dev` for ordinary contributions (or target `work/<initiative>` for slices of a long-running
    initiative); never target `main` for ordinary pull requests.
-3. Write each commit title and body as "Commit titles" in the same section describes.
+3. Write each commit title and body as "Commit format" in the same section describes.
 4. Before each commit or GitHub write, remove any default client credit lines, review against the public attribution
    rule, and run the syntax check on every commit message and outbound draft:
    ```bash
@@ -33,7 +33,7 @@ Follow `AGENTS.md` and the authorized task. This skill gives the order; each ste
 7. Add the changelog entry the change needs ("Changelog" in
    [*Commits and pull requests*](../../../CONTRIBUTING.md#commits-and-pull-requests)).
 8. Push only if the task gives you that role. Open the pull request as a draft with the title, template, and test
-   evidence that "Pull request titles" describes.
+   evidence that "Commit format" describes.
 9. For a pull request stacked on another, or a commit already reviewed, follow the stacking paragraph of
    [*Commits and pull requests*](../../../CONTRIBUTING.md#commits-and-pull-requests).
 10. On GitHub, never approve or merge your own change

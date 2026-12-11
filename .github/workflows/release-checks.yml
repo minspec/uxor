@@ -291,7 +291,7 @@ jobs:
                   echo "::error::the browser server did not answer on port 3000"; docker logs playwright-browser 2>&1 | tail -50 || true
                   docker rm -f playwright-browser > /dev/null 2>&1 || true; exit 1
 
-            # One project per lane: release (timings, fuzz, long session) has one worker; dark and harsh have two.
+            # One project per lane: release (timings, fuzz, long session) has one worker; dark has two, and harsh has three.
             # Each job has its own machine, so behavior tests never compete with the timing measurements.
             - name: Playwright (release checks)
               id: tests

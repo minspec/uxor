@@ -900,8 +900,8 @@ bin/phpunit --filter testAPagePastTheEnd     # by name
 
 They render the recipes as the test host has them: run `tools/sync-test-host` first, and `bin/console tailwind:build`
 for the page tests (a page links the built CSS). PHPStan checks the tests with its PHPUnit and Symfony extensions
-(`tools/phpstan.neon`). For CI's *Kit PHP* step order (PHP syntax, Composer validation, Mate discovery, sync parity,
-`lint:twig`, PHPUnit, and PHPStan) and local copy-paste commands, see [CI and workflows](CI.md#kit-php-and-lint-kit)
+(`tools/phpstan.neon`). For CI's *Kit PHP and Runtime export* step order (PHP syntax, Composer validation, Mate discovery, sync parity,
+`lint:twig`, PHPUnit, PHPStan, and Runtime export) and local copy-paste commands, see [CI and workflows](CI.md#kit-php-and-lint-kit)
 and `./tools/check --changed`.
 
 ### A Live Component through real Live requests
@@ -1226,8 +1226,9 @@ the manifest is an inventory, not a sanitizer. Unit cases plant each class of fa
 manifest, tests, workflows and agent rules when the branch ruleset requires code-owner approval.
 
 Here: [`security_policy.py`](../tools/security_policy.py),
-[`security-sinks.json`](../tools/security-sinks.json),
-[`test_security_policy.py`](../tools/tests/test_security_policy.py),
+[`workflow_yaml.py`](../tools/lib/workflow_yaml.py), [`js_ast.py`](../tools/lib/js_ast.py),
+[`php-sinks.php`](../tools/lib/php-sinks.php), [`security-sinks.json`](../tools/security-sinks.json),
+[`test_security_policy.py`](../tools/tests/test_security_policy.py), [`witnesses.py`](../tools/tests/witnesses.py),
 [`AGENT-ASSURANCE.md`](AGENT-ASSURANCE.md). For dependency audits (`audit.yml`) and locked vs. moving CI inputs, see
 [CI and workflows](CI.md#locked-and-moving-lanes).
 
@@ -1239,7 +1240,7 @@ native `<dialog>` transitions, or attribute/URL sanitization) instead of importi
 
 `tools/js_duplication.py` reads every recipe's JavaScript, comments and spacing left out, and counts the lines of each
 run of 40 tokens or more found in two places, in two recipes or twice in one. The total must stay within its `BUDGET`,
-the level the kit is at; the copies left are listed by `python3 -I -B tools/js_duplication.py`. A name a shared module exports
+the level the kit is at; the copies left are listed by `python3 -I -S -B tools/js_duplication.py`. A name a shared module exports
 (`isPromotedFrameCache`) declared in another file fails too: a helper that short is under 40 tokens. The cases, and the
 kit with a copy of `markCurrentLinks()` pasted into a controller (red), are in `tools/tests/test_js_duplication.py`, which
 *Tool tests* runs on every push. No behavior change comes with a move onto a shared module: the recipes' specs, the lab
@@ -1253,9 +1254,10 @@ template invariants.
 
 Here: [`js_duplication.py`](../tools/js_duplication.py), [`test_js_duplication.py`](../tools/tests/test_js_duplication.py),
 [`recipe_imports.py`](../tools/recipe_imports.py) (checking that each recipe installs the shared JS module it
-imports, including `dialog`), and [`recipe_contracts.py`](../tools/recipe_contracts.py) /
+imports, including `dialog`), [`recipe_contracts.py`](../tools/recipe_contracts.py) /
 [`test_recipe_contracts.py`](../tools/tests/test_recipe_contracts.py) (checking direct template, `attributes`, and
-manifest contracts).
+manifest contracts), and [`TwigAstContractAnalyzer.php`](../test-host/tests/Contract/TwigAstContractAnalyzer.php) /
+[`TwigAstContractTest.php`](../test-host/tests/Contract/TwigAstContractTest.php) (real Twig AST verification).
 
 ## Fault catalog
 
@@ -1276,10 +1278,10 @@ with `--baseline`). The original checkout and its running test host stay availab
 The temporary clone is removed after success, failure or Ctrl-C.
 
 ```sh
-python3 tools/plant-fault.py --list
-python3 tools/plant-fault.py calendar-silent-removal --confirm-only
-python3 tools/plant-fault.py calendar-silent-removal --ref HEAD -- tests/e2e/calendar.spec.ts --project=smoke --retries=0
-python3 tools/plant-fault.py copy-button-stale-fallback --judge --ref HEAD -- tests/e2e/examples/recipes/copy-button.copy-button.spec.ts --project=examples --workers=1 --retries=0
+python3 -I -S -B tools/plant-fault.py --list
+python3 -I -S -B tools/plant-fault.py calendar-silent-removal --confirm-only
+python3 -I -S -B tools/plant-fault.py calendar-silent-removal --ref HEAD -- tests/e2e/calendar.spec.ts --project=smoke --retries=0
+python3 -I -S -B tools/plant-fault.py copy-button-stale-fallback --judge --ref HEAD -- tests/e2e/examples/recipes/copy-button.copy-button.spec.ts --project=examples --workers=1 --retries=0
 ```
 
 [The fault catalog](../tools/planted-faults.json) covers calendar picking and change events, dropzone remove labels,
@@ -1298,7 +1300,7 @@ the broad axe scans of `a11y.spec.ts`. Component-specific scans can still run in
 Playwright uses two projects per browser. Chromium has `smoke` for Toolkit behavior and labs, the layout fixture
 among them, and `examples` for Toolkit recipe previews, recipe specs and the layout fixture's page screenshots.
 Firefox appends `-firefox` to those names and WebKit appends `-webkit`.
-The static recipe previews are checked separately by *Runtime export*. The documentation website has its own checks
+The static recipe previews are checked in the *Runtime export* lane of *Kit PHP and Runtime export*. The documentation website has its own checks
 under `website/`. A test that compares
 pixels, with a baseline or two screenshots with each other, is tagged `@screenshot` (`screenshotAnnotation()` in
 `tests/e2e/examples/fixtures.ts` tags every baseline test, `testState()` included; `forms.spec.ts`' parity test and
@@ -1455,8 +1457,8 @@ RELEASE_CHECKS=1 FUZZ_BUDGET_MS=60000 npx playwright test tests/e2e/release.fuzz
 (cd test-host && SEED=$RANDOM PROPERTY_RUNS=2000 bin/phpunit --group property)
 # the timings against the baseline, and a baseline recorded from them (one worker: the timings are the point)
 RELEASE_CHECKS=1 PLAYWRIGHT_JSON_OUTPUT_NAME=test-results/timings.json npx playwright test tests/e2e/release.timings.spec.ts --project=release --workers=1 --reporter=json
-python3 tools/ci/release_timings.py --baseline tests/perf/baseline.json test-results/timings.json
-python3 tools/ci/release_timings.py --record tests/perf/baseline.json --commit "$(git rev-parse HEAD)" test-results/timings.json
+python3 -I -S -B tools/ci/release_timings.py --baseline tests/perf/baseline.json test-results/timings.json
+python3 -I -S -B tools/ci/release_timings.py --record tests/perf/baseline.json --commit "$(git rev-parse HEAD)" test-results/timings.json
 ```
 
 **Recording a baseline.** Run the workflow by hand on `dev` with `record` checked: the `release-baseline` artifact is

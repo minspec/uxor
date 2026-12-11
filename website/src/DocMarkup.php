@@ -22,19 +22,31 @@ final class DocMarkup
 
     /**
      * Each relative link of rendered HTML (`<a href="../spinner/README.md#usage">`), resolved from the repository's
-     * root by $url. A supplied repository link prefix also identifies paths from the repository root.
+     * root by $url. A supplied repository link prefix also identifies paths from the repository root; when $pinnedUrl
+     * is provided, links matching $repositoryPrefix use it and remain unchanged whenever it returns null.
      *
-     * @param string                  $dir the directory of the documentation's file in the repository ('' for its root)
-     * @param \Closure(string): string $url the URL of a file, given its path from the repository's root
+     * @param string                     $dir       the directory of the documentation's file in the repository ('' for its root)
+     * @param \Closure(string): string   $url       the URL of a file, given its path from the repository's root
+     * @param ?\Closure(string): ?string $pinnedUrl optional resolver for links already pointing to $repositoryPrefix
      */
-    public static function resolveHtmlLinks(string $html, string $dir, \Closure $url, ?string $repositoryPrefix = null): string
-    {
+    public static function resolveHtmlLinks(
+        string $html,
+        string $dir,
+        \Closure $url,
+        ?string $repositoryPrefix = null,
+        ?\Closure $pinnedUrl = null,
+    ): string {
         return preg_replace_callback(
             '#<a href="([^"\#]+)(\#[^"]*)?"#i',
-            static function (array $match) use ($dir, $url, $repositoryPrefix): string {
-                $path = self::linkPath(html_entity_decode($match[1]), $dir, $repositoryPrefix);
+            static function (array $match) use ($dir, $url, $repositoryPrefix, $pinnedUrl): string {
+                $resolved = self::linkPath(html_entity_decode($match[1]), $dir, $repositoryPrefix);
+                if (null === $resolved) {
+                    return $match[0];
+                }
+                [$path, $fromPrefix] = $resolved;
+                $target = ($fromPrefix && null !== $pinnedUrl) ? $pinnedUrl($path) : $url($path);
 
-                return null === $path ? $match[0] : \sprintf('<a href="%s%s"', htmlspecialchars($url($path), \ENT_QUOTES), $match[2] ?? '');
+                return null === $target ? $match[0] : \sprintf('<a href="%s%s"', htmlspecialchars($target, \ENT_QUOTES), $match[2] ?? '');
             },
             $html,
         ) ?? $html;
@@ -43,10 +55,16 @@ final class DocMarkup
     /**
      * The same in Markdown (`](../spinner/README.md#usage)`), outside its code blocks: a link there is an example's.
      *
-     * @param \Closure(string): string $url
+     * @param \Closure(string): string   $url
+     * @param ?\Closure(string): ?string $pinnedUrl
      */
-    public static function resolveMarkdownLinks(string $markdown, string $dir, \Closure $url, ?string $repositoryPrefix = null): string
-    {
+    public static function resolveMarkdownLinks(
+        string $markdown,
+        string $dir,
+        \Closure $url,
+        ?string $repositoryPrefix = null,
+        ?\Closure $pinnedUrl = null,
+    ): string {
         $fence = null;
         $lines = [];
         foreach (explode("\n", $markdown) as $line) {
@@ -59,10 +77,15 @@ final class DocMarkup
             } elseif (null === $fence) {
                 $line = preg_replace_callback(
                     '/\]\(([^)\s#]+)(#[^)\s]*)?\)/',
-                    static function (array $match) use ($dir, $url, $repositoryPrefix): string {
-                        $path = self::linkPath($match[1], $dir, $repositoryPrefix);
+                    static function (array $match) use ($dir, $url, $repositoryPrefix, $pinnedUrl): string {
+                        $resolved = self::linkPath($match[1], $dir, $repositoryPrefix);
+                        if (null === $resolved) {
+                            return $match[0];
+                        }
+                        [$path, $fromPrefix] = $resolved;
+                        $target = ($fromPrefix && null !== $pinnedUrl) ? $pinnedUrl($path) : $url($path);
 
-                        return null === $path ? $match[0] : ']('.$url($path).($match[2] ?? '').')';
+                        return null === $target ? $match[0] : ']('.$target.($match[2] ?? '').')';
                     },
                     $line,
                 ) ?? $line;
@@ -73,8 +96,10 @@ final class DocMarkup
         return implode("\n", $lines);
     }
 
-    private static function linkPath(string $target, string $dir, ?string $repositoryPrefix): ?string
+    /** @return array{0: string, 1: bool}|null [repositoryPath, fromRepositoryPrefix] */
+    private static function linkPath(string $target, string $dir, ?string $repositoryPrefix): ?array
     {
+        $fromPrefix = false;
         if (null !== $repositoryPrefix && str_starts_with($target, $repositoryPrefix)) {
             $rest = substr($target, \strlen($repositoryPrefix));
             if (str_ends_with($repositoryPrefix, '/blob/')) {
@@ -85,11 +110,12 @@ final class DocMarkup
             }
             $dir = '';
             $target = $rest;
+            $fromPrefix = true;
         } elseif (preg_match('#^(?:[a-z][a-z0-9+.-]*:|/)#i', $target)) {
             return null;
         }
 
-        return self::repositoryPath($dir, $target);
+        return [self::repositoryPath($dir, $target), $fromPrefix];
     }
 
     /**
