@@ -1,0 +1,59 @@
+// Optional contributor devcontainer for UXor (excluded from the shipped kit archive via .gitattributes).
+// Provides PHP 8.4 + Composer (matching test-host/composer.json and mago.toml), Python 3 for ./tools/check
+// and tools/scaffold-recipe.py, Node.js 26 strictly for Playwright E2E tests (never used in test-host/ or
+// shipped recipes), and Docker-outside-of-Docker for `test-host/compose.yaml` (FrankenPHP) and the pinned
+// Playwright browser container (tools/playwright-image.json).
+//
+// Optional Mago note: repository PHP analysis/formatting config lives in `mago.toml` (version 1.61.0, PHP 8.4).
+// Install Mago separately from its official release package or container if you want local Mago checks; this
+// devcontainer intentionally avoids curl-pipe-shell installers during container creation.
+{
+    "name": "UXor",
+    "image": "mcr.microsoft.com/devcontainers/php:1-8.4-bookworm",
+    "features": {
+        "ghcr.io/devcontainers/features/python:1": {
+            "version": "os-provided"
+        },
+        "ghcr.io/devcontainers/features/node:1": {
+            "version": "26",
+            "nodeGypDependencies": false
+        },
+        "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {
+            "moby": false,
+            "dockerDashComposeVersion": "v2"
+        }
+    },
+    "forwardPorts": [8000, 8001, 443],
+    "portsAttributes": {
+        "8000": {
+            "label": "Native PHP test host",
+            "onAutoForward": "notify"
+        },
+        "8001": {
+            "label": "Static site preview",
+            "onAutoForward": "silent"
+        },
+        "443": {
+            "label": "FrankenPHP Docker test host",
+            "protocol": "https",
+            "onAutoForward": "silent"
+        }
+    },
+    "postCreateCommand": "composer install --working-dir=test-host --no-interaction && php tools/sync-test-host && ./tools/check --fast",
+    "remoteUser": "vscode",
+    "customizations": {
+        "vscode": {
+            "extensions": [
+                "bmewburn.vscode-intelephense-client",
+                "mblode.twig-language-2",
+                "bradlc.vscode-tailwindcss",
+                "ms-python.python"
+            ],
+            "settings": {
+                "editor.insertSpaces": true,
+                "editor.tabSize": 4,
+                "files.trimTrailingWhitespace": true
+            }
+        }
+    }
+}
