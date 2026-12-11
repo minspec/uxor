@@ -302,6 +302,17 @@ class PlanLanesTest(unittest.TestCase):
             self.assertIn("`browser-scope`: `targeted` (2 Chromium shards)", summary_text)
             self.assertIn("`fresh-install-closure`: skipped (closure)", summary_text)
 
+    def test_ci_workflow_runs_base_branch_edits_and_ignores_metadata_only_edits(self) -> None:
+        ci_yaml = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        self.assertRegex(ci_yaml, r"types:\s*\[[^\]]*\bedited\b[^\]]*\]")
+        self.assertIn("github.event.action == 'edited' && github.event.changes.base == null && format('ci-metadata-edit-{0}', github.ref)", ci_yaml)
+        self.assertIn("github.event.action == 'edited' && github.event.changes.base == null && 'CI result (metadata edit only)'", ci_yaml)
+        self.assertEqual(
+            ci_yaml.count("(github.event.action != 'edited' || github.event.changes.base != null)"),
+            3,
+            "changes, quick, and result must all allow base-branch edits and skip metadata-only edits",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
