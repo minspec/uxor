@@ -38,7 +38,7 @@ while IFS= read -r path; do
         website/*) on static-site ;;
         # The workflow, this script, the lane planner (tools/ci/plan_lanes.py), and the browser selector
         # (tools/ci/select_browser_tests.py) decide what runs: a change to any of them runs everything fresh
-        .github/workflows/ci.yml | tools/ci-changes.sh | tools/tests/ci-changes.sh | tools/ci/plan_lanes.py | tools/ci/select_browser_tests.py) all ;;
+        .github/workflows/ci.yml | tools/ci-changes.sh | tools/ci/plan_lanes.py | tools/ci/select_browser_tests.py) all ;;
 
         # The production image holds these too (test-host/Dockerfile.dockerignore).
         LICENSE | NOTICE) on prod-image ;;
@@ -117,7 +117,7 @@ while IFS= read -r path; do
         tools/ci/*) on test-host ;;
         # Tools' cases and their fixtures, and the monthly report tools: Tool tests runs them on every run
         # The name check, ontology check, test inventory, and kit archive allowlist also run unconditionally in Tool tests
-        tools/tests/test_*.py | tools/tests/witnesses.py | tools/tests/workflow_step.py | tools/tests/__init__.py | tools/tests/fixtures/playwright-results/* | tools/tests/fixtures/release-checks/* | tools/monthly/* | tools/__init__.py) ;;
+        tools/tests/test_*.py | tools/tests/ci-changes.sh | tools/tests/witnesses.py | tools/tests/workflow_step.py | tools/tests/__init__.py | tools/tests/fixtures/playwright-results/* | tools/tests/fixtures/release-checks/* | tools/monthly/* | tools/__init__.py) ;;
         tools/name_check.py | tools/ontology.py | tools/test_inventory.py | tools/check_kit_archive.py) ;;
         # release.yml's plan: Workflows runs its cases and its dry run
         tools/release-plan.sh | tools/tests/release-plan.sh) on workflows ;;
