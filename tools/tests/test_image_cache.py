@@ -436,6 +436,9 @@ class WorkflowRunnerTopologyTest(unittest.TestCase):
                         self.assertIn("refs/heads/main", dev_if)
                         self.assertIn("refs/heads/release/", dev_if)
                         self.assertIn("github.base_ref != 'main'", dev_if)
+                    elif wf_name == "monthly.yml":
+                        dev_if = _scalar(dev_step, "if")
+                        self.assertIn("github.base_ref != 'main'", dev_if)
 
                     for fallback_id in ("buildx", "image"):
                         fb = _step_by_id(job, fallback_id)

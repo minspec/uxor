@@ -237,6 +237,7 @@ jobs:
 
             - name: Pull prebuilt test host image
               id: dev-image
+              if: ${{ github.event_name != 'pull_request' || github.base_ref != 'main' }}
               env:
                   CACHE_IMAGE: ${{ steps.cache.outputs.image }}
               run: python3 -I -S -B tools/ci/image_cache.py pull-dev --root . --cache-image "$CACHE_IMAGE" --target-tag app-php-dev --platform linux/amd64 --github-output "$GITHUB_OUTPUT"

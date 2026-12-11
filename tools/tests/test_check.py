@@ -347,50 +347,22 @@ class CheckRunnerTest(unittest.TestCase):
         self.assertIn("contrast", docs_executed)
         self.assertNotIn("release-plan-tests", docs_executed)
 
-    def test_fails_closed_on_missing_tailwindcss_by_default_skips_with_allow_missing_npm_and_keeps_real_errors(
+    def test_contrast_and_docs_lint_failures_report_directly_and_reject_removed_allow_missing_npm_flag(
         self,
     ) -> None:
-        missing_tw_stub = "\n".join(
-            [
-                "import sys",
-                'print("Error: Cannot find module \'tailwindcss/theme.css\'", file=sys.stderr)',
-                "sys.exit(1)",
-                "",
-            ]
-        )
-        repo_dir, _git, write = self._create_stub_repo(
-            {"contrast": missing_tw_stub, "docs-lint": missing_tw_stub}
-        )
+        fail_stub = "import sys\nprint('contrast ratio 2.10 < 4.50', file=sys.stderr)\nsys.exit(1)\n"
+        repo_dir, _git, _write = self._create_stub_repo({"contrast": fail_stub, "docs-lint": fail_stub})
 
-        # Default: fails closed with clear hint, still running all remaining checks.
-        fail_closed = self._run_check(["--fast"], root=repo_dir)
-        self.assertEqual(fail_closed.returncode, 1)
-        self.assertRegex(fail_closed.stdout, r"--- FAIL: contrast \(exit 1\) ---")
-        self.assertRegex(fail_closed.stdout, r"--- FAIL: docs-lint \(exit 1\) ---")
-        self.assertRegex(fail_closed.stdout, r"tailwindcss/theme\.css not found")
-        self.assertRegex(fail_closed.stdout, r"Summary: 16 passed, 2 failed, 0 skipped")
+        res = self._run_check(["--fast"], root=repo_dir)
+        self.assertEqual(res.returncode, 1)
+        self.assertRegex(res.stdout, r"--- FAIL: contrast \(exit 1\) ---")
+        self.assertRegex(res.stdout, r"--- FAIL: docs-lint \(exit 1\) ---")
+        self.assertRegex(res.stdout, r"contrast ratio 2\.10 < 4\.50")
+        self.assertRegex(res.stdout, r"Summary: 16 passed, 2 failed, 0 skipped")
 
-        # With --allow-missing-npm: skips only the two missing-Tailwind checks and exits 0.
-        allowed = self._run_check(["--fast", "--allow-missing-npm"], root=repo_dir)
-        self.assertEqual(allowed.returncode, 0, allowed.stdout + allowed.stderr)
-        self.assertRegex(allowed.stdout, re.compile(r"^contrast\s+SKIP\b", re.MULTILINE))
-        self.assertRegex(allowed.stdout, re.compile(r"^docs-lint\s+SKIP\b", re.MULTILINE))
-        self.assertRegex(
-            allowed.stdout,
-            r"SKIP contrast: skipped: tailwindcss/theme\.css not found \(--allow-missing-npm\)",
-        )
-        self.assertRegex(allowed.stdout, r"Summary: 16 passed, 0 failed, 2 skipped")
-
-        # A real contrast failure still fails even when --allow-missing-npm is passed.
-        write(
-            "tools/contrast/check.py",
-            "import sys\nprint('contrast ratio 2.10 < 4.50', file=sys.stderr)\nsys.exit(1)\n",
-        )
-        real_fail = self._run_check(["--fast", "--allow-missing-npm"], root=repo_dir)
-        self.assertEqual(real_fail.returncode, 1)
-        self.assertRegex(real_fail.stdout, r"--- FAIL: contrast \(exit 1\) ---")
-        self.assertRegex(real_fail.stdout, r"contrast ratio 2\.10 < 4\.50")
-        self.assertRegex(real_fail.stdout, r"Summary: 16 passed, 1 failed, 1 skipped")
+        removed = self._run_check(["--fast", "--allow-missing-npm"], root=repo_dir)
+        self.assertEqual(removed.returncode, 64)
+        self.assertRegex(removed.stderr, r"Unknown option: --allow-missing-npm")
 
     def test_changed_never_executes_candidate_uxor_check_root_ci_changes_sh(self) -> None:
         repo_dir, git, write = self._create_stub_repo()

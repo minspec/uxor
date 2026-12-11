@@ -1186,15 +1186,19 @@ $other = buildHandler('unserialize')($arg);
             "/tools/ci-changes.sh",
             "/tools/ci/__init__.py",
             "/tools/ci/image_cache.py",
+            "/tools/ci/image_refresh.py",
             "/tools/ci/plan_lanes.py",
             "/tools/ci/select_browser_tests.py",
             "/tools/php-surface.php",
+            "/tools/release-plan.sh",
             "/tools/security_policy.py",
             "/tools/security-sinks.json",
             "/tools/tests/__init__.py",
+            "/tools/tests/release-plan.sh",
             "/tools/tests/test_check_kit_archive.py",
             "/tools/tests/test_check.py",
             "/tools/tests/test_image_cache.py",
+            "/tools/tests/test_image_refresh.py",
             "/tools/tests/test_js_ast.py",
             "/tools/tests/test_security_policy.py",
             "/tools/tests/test_select_browser_tests.py",
@@ -1965,15 +1969,15 @@ description: Use when asked what merging a release into main starts.
                         run_healthy=lambda: _check_isolation(),
                         run_defective=lambda: _check_isolation(
                             check_content=orig_check_text.replace(
-                                "run_check security-policy    tools     false python3 -I -S -B tools/security_policy.py",
-                                "run_check security-policy    tools     false python3 tools/security_policy.py # --fast",
+                                "run_check security-policy    tools     python3 -I -S -B tools/security_policy.py",
+                                "run_check security-policy    tools     python3 tools/security_policy.py # --fast",
                                 1,
                             )
                         ),
                         run_control=lambda: _check_isolation(
                             check_content=orig_check_text.replace(
-                                "run_check security-policy    tools     false python3 -I -S -B tools/security_policy.py",
-                                "run_check security-policy    tools     false python3 -ISB tools/security_policy.py # --fast",
+                                "run_check security-policy    tools     python3 -I -S -B tools/security_policy.py",
+                                "run_check security-policy    tools     python3 -ISB tools/security_policy.py # --fast",
                                 1,
                             )
                         ),
@@ -1985,8 +1989,8 @@ description: Use when asked what merging a release into main starts.
                         run_healthy=lambda: _check_isolation(),
                         run_defective=lambda: _check_isolation(
                             check_content=orig_check_text.replace(
-                                "run_check security-policy    tools     false python3 -I -S -B tools/security_policy.py",
-                                "run_check security-policy    tools     false ./tools/security_policy.py",
+                                "run_check security-policy    tools     python3 -I -S -B tools/security_policy.py",
+                                "run_check security-policy    tools     ./tools/security_policy.py",
                                 1,
                             )
                         ),
@@ -2139,7 +2143,7 @@ description: Use when asked what merging a release into main starts.
         self.assertEqual(
             shell_python_isolation_problems(
                 "tools/check",
-                "cat <<'EOF'\n  --fast  skip python3 -m unittest\nEOF\nrun_check a tools false python3 -ISB tools/foo.py\n",
+                "cat <<'EOF'\n  --fast  skip python3 -m unittest\nEOF\nrun_check a tools python3 -ISB tools/foo.py\n",
                 allow_run_check=True,
             ),
             [],
@@ -2199,16 +2203,28 @@ description: Use when asked what merging a release into main starts.
             "#!/usr/bin/node\n",
             "#!/usr/bin/env node\n",
             "#!/usr/bin/env -S NODE_ENV=test node22.1\n",
+            "#!/usr/bin/env -Snode\n",
+            "#!/usr/bin/env -iSnode --experimental\n",
+            "#!/usr/bin/env --split-string=node\n",
+            "#!/usr/bin/env --split-string=\"FOO=1 /usr/bin/node22\"\n",
+            "#!/usr/bin/env -S 'node'\n",
+            "#!/usr/bin/env -S \"FOO=1 node\"\n",
+            "#!/usr/bin/env -S 'node\n",
             "#!/usr/bin/env -- /usr/local/bin/nodejs20\n",
             "#!/usr/bin/env -S -- NODE_ENV=test node\n",
             "#!/usr/bin/env - FOO=1 node\n",
             "#!/usr/bin/env -S -u PATH -- BAR=2 node\n",
+            "#!/usr/bin/env -S \"env -S node\"\n",
             "\ufeff#! /bin/NODE\n",
         ):
             self.assertTrue(_has_node_shebang(positive), positive)
 
         for negative in (
             "#!/usr/bin/env python3\n",
+            "#!/usr/bin/env -S python3 -I -S -B\n",
+            "#!/usr/bin/env --split-string=\"python3 -B\"\n",
+            "#!/usr/bin/env -S 'python3'\n",
+            "#!/usr/bin/env -uS python3\n",
             "#!/usr/bin/env nodemon\n",
             "#!/usr/bin/env node-script\n",
             "#!/usr/bin/env node.\n",

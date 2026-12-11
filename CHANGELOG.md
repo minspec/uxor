@@ -37,8 +37,6 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 
 ### Changed
 
-- `dashboard-home`: added `turbo` to recipe dependencies in `dashboard-home/manifest.json` so `ux:install
-  dashboard-home` brings in `uxor-change-cue` and Turbo helpers automatically.
 - Completed Node.js / `.mjs` purge across repository tooling and CI: every repository script, checker, and test now
   runs on isolated Python 3 stdlib or PHP, confining Node.js and `.mjs` strictly to Playwright E2E tests (`tests/e2e/`).
 - Preserved Tailwind CSS copyright attribution for `tools/contrast/tailwind-palette.json` in `NOTICE`.
@@ -53,8 +51,11 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 
 ### Fixed
 
+- `dashboard-home`: added missing `turbo` dependency to `dashboard-home/manifest.json` so `ux:install
+  dashboard-home` brings in `uxor-change-cue` and Turbo helpers automatically.
 - Hardened Monthly CI reliability (`monthly.yml`): fail on non-visual screenshot errors, strict shard checks, UTF-16
-  code-unit mapping for V8 JS coverage, and early baseline fetch.
+  code-unit mapping for V8 JS coverage, early baseline fetch, and local `frankenphp_dev` builds on release PRs
+  targeting `main`.
 - Kept targeted browser scoping and `fresh-install` closure skipping intact when recipe PRs also edit non-browser
   companion files (`CHANGELOG.md`, `docs/*`, `llms.txt`, `website/*`, `test-host/tests/*`), and moved
   `tools/tests/ci-changes.sh` off the unconditional full-CI trigger.
