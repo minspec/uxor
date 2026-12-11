@@ -1160,7 +1160,8 @@ class MonthlyToolsTest(unittest.TestCase):
     def test_monthly_workflow_invariants_and_previous_baseline_query(self) -> None:
         monthly = (REPO_ROOT / ".github/workflows/monthly.yml").read_text(encoding="utf-8")
         self.assertRegex(monthly, r"--with-uncovered")
-        self.assertRegex(monthly, r"merge-multiple:\s*false[\s\S]*js_coverage\.py --shards 3")
+        self.assertRegex(monthly, r"merge-multiple:\s*false[\s\S]*js_coverage\.py --shards 6")
+        self.assertRegex(monthly, r"format\('\{0\}/6',\s*matrix\.shard\)")
         self.assertRegex(monthly, r"timings\.py --repeats 5")
         self.assertRegex(monthly, r"counts\.spec\.ts --project=smoke --repeat-each=5 --workers=1 --retries=0")
         self.assertRegex(monthly, r"PW_DIRECT_NETWORK:\s*'1'")
@@ -1175,7 +1176,7 @@ class MonthlyToolsTest(unittest.TestCase):
         self.assertNotRegex(report_job, r"actions/setup-node", "report job needs no Node.js setup")
         self.assertNotRegex(report_job, r"continue-on-error:\s*true")
         self.assertNotRegex(report_job, r"no screenshot report[\s\S]{0,120}exit 0")
-        self.assertRegex(report_job, r"screenshots\.py --merge --browsers firefox,webkit --shards 3")
+        self.assertRegex(report_job, r"screenshots\.py --merge --browsers firefox,webkit --shards 6")
         self.assertTrue(
             0 < report_job.index("id: previous") < report_job.index("uses: actions/checkout@"),
             "report fetches previous baseline with GH_TOKEN before actions/checkout or running candidate code",

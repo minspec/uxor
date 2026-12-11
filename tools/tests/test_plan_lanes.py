@@ -38,7 +38,7 @@ class PlanLanesTest(unittest.TestCase):
 
         main_plan = plan_lanes(ref="refs/heads/main", event="push", selection=NONE_SELECTED)
         self.assertEqual(main_plan["lanes"]["engines"], "run", "main push runs Firefox and WebKit fresh")
-        self.assertEqual(len(main_plan["browser-matrix"]["label"]), 8 + 3 + 3)
+        self.assertEqual(len(main_plan["browser-matrix"]["label"]), 8 + 6 + 6)
 
         release_branch_plan = plan_lanes(ref="refs/heads/release/0.3.8", event="push", selection=NONE_SELECTED)
         self.assertEqual(release_branch_plan["lanes"]["test-host"], "run")
@@ -80,12 +80,12 @@ class PlanLanesTest(unittest.TestCase):
         self.assertEqual(daily["lanes"]["engines"], "run")
         self.assertEqual(daily["lanes"]["test-host"], "skip")
         self.assertEqual(daily["importmap"], "run")
-        self.assertEqual(len(daily["browser-matrix"]["label"]), 6)
+        self.assertEqual(len(daily["browser-matrix"]["label"]), 12)
 
         engines_only = plan_lanes(ref="refs/heads/release/0.3.8", event="engines", selection=NONE_SELECTED)
         self.assertEqual(engines_only["lanes"]["engines"], "run")
         self.assertEqual(engines_only["lanes"]["test-host"], "skip")
-        self.assertEqual(len(engines_only["browser-matrix"]["label"]), 8)
+        self.assertEqual(len(engines_only["browser-matrix"]["label"]), 12)
 
     def test_verdict_passes_when_selected_lanes_succeeded_and_fails_closed_otherwise(self) -> None:
         plan = plan_lanes(

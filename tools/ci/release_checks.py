@@ -9,8 +9,8 @@ Run from the target checkout, even when this script comes from a separate immuta
   python3 tools/ci/release_checks.py run
   python3 tools/ci/release_checks.py evidence
 RELEASE_LANE=release|dark|harsh partitions the three projects for independent hosted jobs. The
-release lane has one worker (isolated measurements); the behavior lanes have two. Without it, run
-the whole suite serially.
+release lane has one worker (isolated measurements), dark has two, and harsh has three (throttled
+CPU/network tests). Without it, run the whole suite serially.
 run records the exact selection before executing; evidence derives its required contract from the
 caller's lane, using this control checkout's checker. Missing or unreadable evidence fails.
 Exit statuses from Playwright are preserved; an invalid contract exits 1, bad usage 64.
@@ -275,7 +275,8 @@ def run() -> int:
             fh.write(f"selection-sha256={_sha256(content)}\n")
     print(f"Release selection: {', '.join(chosen['projects'])}, {len(cases)} tests")
 
-    workers = 2 if _lane() in ("dark", "harsh") else 1
+    lane = _lane()
+    workers = 3 if lane == "harsh" else (2 if lane == "dark" else 1)
     args = ["test", *selected_projects, f"--workers={workers}", "--reporter=list,html,json"]
     run_env = {**env, "PLAYWRIGHT_JSON_OUTPUT_FILE": str(results_file), "PLAYWRIGHT_HTML_OPEN": "never"}
     # Choose the fuzz seed once per release run so Playwright retries replay the exact failing input.

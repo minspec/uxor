@@ -46,7 +46,7 @@ env:
     # takes the newest version the test host runs, read at run time; the fresh installs use this one.
     UX_TOOLKIT_MINIMUM_VERSION: '3.8.0'
     # The browser tests (docs/TESTING.md, *Browsers*): Chromium in CHROMIUM_SHARDS shards on every push that selects them;
-    # Firefox and WebKit, three shards each (four in a dedicated run), as ENGINES_ON says. `daily`: on dev's daily run,
+    # Firefox and WebKit, six shards each, as ENGINES_ON says. `daily`: on dev's daily run,
     # on main, when a manual run asks for them (the `engines` input), and unconditionally fresh in Release checks on
     # pull requests targeting main; other pushes defer them. `every-push`: on every push.
     CHROMIUM_SHARDS: '8'
