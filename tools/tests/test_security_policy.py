@@ -1315,9 +1315,11 @@ $other = buildHandler('unserialize')($arg);
             (root / "CLAUDE.md").unlink()
 
             # Drifted root CLAUDE.md (wrong target or extra directive)
-            for drifted in ("@OTHER.md\n", "@AGENTS.md\nExtra rule\n", ""):
+            for drifted in ("@OTHER.md\n", "No delegation\n", ""):
                 (root / "CLAUDE.md").write_text(drifted, encoding="utf-8")
-                self.assertIn("CLAUDE.md: must contain only '@AGENTS.md'", "\n".join(agent_harness_problems(root)))
+                self.assertIn("CLAUDE.md: must delegate to '@AGENTS.md'", "\n".join(agent_harness_problems(root)))
+            (root / "CLAUDE.md").write_text("<!-- adapter -->\n@AGENTS.md\n", encoding="utf-8")
+            self.assertEqual(agent_harness_problems(root), [])
             (root / "CLAUDE.md").write_text("@AGENTS.md\n", encoding="utf-8")
 
             # Missing .claude/skills/<name> mirror

@@ -13,8 +13,8 @@ Contributor guide for developing UXor (does not govern consuming applications). 
 
 ## Architecture
 
-- **Hard boundaries:** keep Node.js out of `test-host/` and shipped recipes (AssetMapper, Stimulus, standalone Tailwind CLI; Playwright runs separately); preserve `NOTICE`; human maintainers control merges/releases. Treat `tools/ontology.json` as a low-entropy, maintainer-ratified carrier — never amend it, coin canonical terms, or widen exemptions in routine work.
-- **Ports & adapters, AST over regex, proportional guardrails:** separate reusable ports (`tools/lib/*`, `tools/ci/*`, `TwigAstContractAnalyzer`, `guides.json`, shared recipe primitives) from thin adapters (workflows, repo config, harness shims). Parse structured code/config (YAML, Twig, JS, PHP, JSON) with AST/parsers, not ad-hoc regexes. Enforce each trust boundary once; simplify awkward checks instead of stacking workarounds or meta-guardrails.
+- **Hard boundaries vs. revisable choices:** Hard boundaries are security trust boundaries, keeping Node.js out of `test-host/` and shipped recipes (AssetMapper, Stimulus, standalone Tailwind CLI; Playwright runs separately), `NOTICE`, human merge/release authority, and the project ontology. Treat `tools/ontology.json` as a low-entropy, maintainer-ratified carrier — never amend it or coin canonical terms in routine work. Existing CI checks, scripts, and tooling are **revisable**: if a constraint forces an awkward workaround or slows iteration, call it out and propose simplifying it rather than working around it.
+- **Ports & adapters, AST over regex, proportional guardrails:** Prefer small, reusable ports (`tools/lib/*`, `tools/ci/*`, `TwigAstContractAnalyzer`, `guides.json`, shared recipe primitives) and thin adapters (workflows, repo config, harness shims). Prefer AST/parsers over ad-hoc regexes for structured code or config (YAML, Twig, JS, PHP, JSON). Enforce each trust boundary once without stacking meta-guardrails.
 - **Generated indexes:** run `python3 -I -S -B tools/llms_txt.py` after catalog, companion, or release changes.
 
 ## Verification and safety

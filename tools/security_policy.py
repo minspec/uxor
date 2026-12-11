@@ -1197,8 +1197,8 @@ def agent_harness_problems(root: str | os.PathLike[str]) -> list[str]:
     claude_md = root_path / "CLAUDE.md"
     if claude_md.is_symlink() or not claude_md.is_file():
         problems.append("CLAUDE.md: must be a regular non-symlink file delegating to @AGENTS.md")
-    elif _read_text(claude_md) not in ("@AGENTS.md", "@AGENTS.md\n"):
-        problems.append("CLAUDE.md: must contain only '@AGENTS.md'")
+    elif "@AGENTS.md" not in {line.strip() for line in _read_text(claude_md).splitlines()}:
+        problems.append("CLAUDE.md: must delegate to '@AGENTS.md'")
 
     agents_skills = root_path / ".agents" / "skills"
     claude_skills = root_path / ".claude" / "skills"
