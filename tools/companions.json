@@ -5,34 +5,16 @@
         "repo": "xormania/uxor-companion",
         "docsUrl": "https://xormania.github.io/uxor-companion/",
         "defaultBranch": "main",
-        "pinnedSha": "b7b9e677159753b3ae7be9671518836527d7563f",
         "composerType": "library",
-        "expectedBins": [
-            "bin/uxor"
-        ],
-        "expectedPluginClass": null,
         "requiredComposerPlugins": [
-            "symfony/ai-mate-composer-plugin"
+            "symfony/ai-mate-composer-plugin",
+            "xormania/php-xor"
         ],
-        "expectedMateTools": [
-            "uxor_catalog",
-            "uxor_component",
-            "uxor_doctor",
-            "uxor_project",
-            "uxor_reference",
-            "uxor_workflow"
-        ],
-        "bundledIndexPath": "resources/uxor/index.json",
-        "capabilitiesPath": "src/Mate/Capabilities.php",
-        "bundledReference": {
-            "kitRef": "0.3.7",
-            "inputsSha256": "8b97b4840de16afc623d01156f801ff0740479b9ea5b9bd8e8c96c91405b7906"
-        },
-        "role": "Dev-only Composer library bundling offline UXor recipe search, release-pinned documentation references, static component wiring checks, and Symfony AI Mate tools and skills — with zero runtime lock-in.",
+        "role": "Recommended all-in-one dev starter (require-dev, stripped by --no-dev) bundling UXor recipe search, offline documentation references, static wiring checks, and Symfony AI Mate tools and skills — pulling in symfony/ux-toolkit, symfony/http-client, and xormania/php-xor.",
         "boundaries": [
-            "Stays in `require-dev` and disappears with `--no-dev`; installs no recipes and modifies no application files.",
-            "Requires `symfony/ai-mate-composer-plugin` to expose Symfony AI Mate tools and skills.",
-            "Ships from its own repository and release schedule; check `resources/uxor/index.json` for bundled kit reference provenance."
+            "Stays in `require-dev` and disappears completely with `--no-dev`; installs no recipes and modifies no application files.",
+            "Pulls in `symfony/ux-toolkit`, `symfony/http-client`, and `xormania/php-xor` (`extra.php-xor.auto-setup: false` by default), and requires `symfony/ai-mate-composer-plugin` to register Symfony AI Mate tools and skills.",
+            "To use UXor Companion without `xormania/php-xor`, disable the `xormania/php-xor` plugin or replace it in `composer.json`. Ships from its own repository and release schedule."
         ],
         "docsLinks": [
             { "label": "Install & overview", "path": "install/" },
@@ -40,15 +22,16 @@
             { "label": "Coding agent guide", "path": "instructions/" },
             { "label": "llms.txt", "path": "llms.txt" }
         ],
-        "installQualifier": "installs no recipes; requires `symfony/ai-mate-composer-plugin` to register Mate extensions",
+        "installQualifier": "all-in-one `require-dev` starter; installs no recipes; requires `symfony/ai-mate-composer-plugin`; pulls in `xormania/php-xor` with `auto-setup: false` by default",
         "testedCompatibility": "PHP 8.4+ and Symfony 7.4 LTS / 8.x (`symfony/ux-toolkit` `^3.8`)",
-        "installSummary": "Bundles offline kit references whose `resources/uxor/index.json` records `source.ref` and `source.inputs_sha256` (currently kit ref `{{kitRef}}`, `inputs_sha256` `{{inputsSha256}}`).",
-        "securitySummary": "providing offline kit references, wiring checks, and Mate tools",
-        "provenancePatterns": [
-            "resources/uxor/index\\.json",
+        "installSummary": "Pulls in `symfony/ux-toolkit`, `symfony/http-client`, `xormania/php-xor`, and offline UXor references, wiring checks, and Mate tools & skills; disable or replace `xormania/php-xor` if you do not want it. Disappears with `--no-dev`.",
+        "securitySummary": "all-in-one dev starter providing offline kit references, wiring checks, Mate tools & skills, and pulling in `symfony/ux-toolkit`, `symfony/http-client`, and `xormania/php-xor`",
+        "boundaryPatterns": [
+            "require-dev",
+            "--no-dev",
             "symfony/ai-mate-composer-plugin",
-            "kit ref `\\d+\\.\\d+\\.\\d+`",
-            "`inputs_sha256` `[0-9a-f]{64}`"
+            "xormania/php-xor",
+            "auto-setup:\\s*false"
         ]
     },
     {
@@ -57,24 +40,13 @@
         "repo": "xormania/php-xor",
         "docsUrl": "https://xormania.github.io/php-xor/",
         "defaultBranch": "main",
-        "pinnedSha": "af0e8b0699fa205973e86f0ac870d70227359619",
         "composerType": "composer-plugin",
-        "expectedBins": [
-            "bin/php-xor",
-            "bin/php-xor-mago",
-            "bin/php-xor-browser"
-        ],
-        "expectedPluginClass": "Xormania\\PhpXor\\Composer\\Plugin",
         "requiredComposerPlugins": [
             "symfony/ai-mate-composer-plugin"
         ],
-        "expectedMateTools": null,
-        "bundledIndexPath": null,
-        "capabilitiesPath": null,
-        "bundledReference": null,
-        "role": "Independent dev-only Symfony Composer plugin providing Mago static analysis, Serena PHP LSP/MCP navigation, headless browser diagnostics with Symfony profiler correlation, and Mate workflows.",
+        "role": "Independent dev-only Symfony Composer plugin providing Mago static analysis, Serena PHP LSP/MCP navigation, headless browser diagnostics with Symfony profiler correlation, and Mate workflows for any Symfony application.",
         "boundaries": [
-            "Works in any Symfony application (independent of UXor) and stays under `require-dev`.",
+            "Works standalone in any Symfony application (independent of UXor) and stays under `require-dev`, stripped by `--no-dev`.",
             "Opt-in by default (`extra.php-xor.auto-setup: false`); application-code commands require explicit `--trust-project-code` and `--write` gates.",
             "Paths, MCP server keys, and enabled modules are configurable via `extra.php-xor` to avoid collisions."
         ],
@@ -86,11 +58,11 @@
             { "label": "Coding agent guide", "path": "instructions/" },
             { "label": "llms.txt", "path": "llms.txt" }
         ],
-        "installQualifier": "`extra.php-xor.auto-setup: false` by default; also requires `symfony/ai-mate-composer-plugin`",
+        "installQualifier": "standalone for any Symfony app; `extra.php-xor.auto-setup: false` by default; requires the `symfony/ai-mate-composer-plugin` Composer plugin",
         "testedCompatibility": "PHP 8.4+ and Symfony 7.4 LTS / 8.x",
-        "installSummary": "Provides optional Mago/Serena static analysis and headless browser diagnostics; commands that execute project code require explicit `--trust-project-code`.",
+        "installSummary": "Provides optional Mago/Serena static analysis and headless browser diagnostics with Symfony Profiler correlation; commands that execute project code require explicit `--trust-project-code`.",
         "securitySummary": "providing optional Mago/Serena static analysis and headless browser diagnostics",
-        "provenancePatterns": [
+        "boundaryPatterns": [
             "extra\\.php-xor\\.auto-setup:\\s*false",
             "symfony/ai-mate-composer-plugin",
             "--trust-project-code"

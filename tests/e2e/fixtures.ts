@@ -60,6 +60,16 @@ const fromTurboPrefetch = (stack: string, baseURL: string | undefined) => {
 };
 
 /**
+ * Playwright's WebKit screenshot preparation (`inPagePrepareForScreenshots(..., syncAnimations = true)`) appends a
+ * nonce-less `<style>body {}</style>` to `document.head` on every `screenshot()` / `toHaveScreenshot()` (Chromium and
+ * Firefox do not toggle a stylesheet). Under the test host's strict `style-src 'self' 'nonce-...'` policy, WebKit logs
+ * a `style-src` CSP console error and fires `securitypolicyviolation`. Excused strictly in WebKit when
+ * `PW_SCREENSHOTS=all` (cross-browser screenshot comparison runs), never on behavior tests or in Chromium/Firefox.
+ */
+const WEBKIT_SYNC_STYLE_CONSOLE = /^Refused to apply (?:a stylesheet|inline style) because .*\bstyle-src(?:-elem)?\b.*Content Security Policy\.?$/;
+const WEBKIT_SYNC_STYLE_CSP = /^style-src(?:-elem)? blocked inline on \S+(?:: body \{\})?$/;
+
+/**
  * Records every Content Security Policy violation of the page and its frames. The test host enforces a strict policy
  * (test-host/src/EventListener/SecurityHeadersListener.php): a violation means some markup needs `'unsafe-inline'`.
  * Chromium also logs each one as a console error.
@@ -130,6 +140,7 @@ export async function guardPage(page: Page, baseURL: string | undefined) {
     let pendingDocument: Request | null = null;
     const engine = page.context().browser()?.browserType().name();
     const webkit = 'webkit' === engine;
+    const webkitScreenshotSyncStyle = webkit && 'all' === process.env.PW_SCREENSHOTS;
     // in order of the events: local prefetch requests (when each ended, cancelled or not), main-frame navigation
     // requests and documents (commits), and Turbo's prefetch rejections (PREFETCH_CANCELLED_BY_UNLOAD) with the request
     // each one ends, if any, and the last commit before it; check() asks for the full load after that commit
@@ -196,6 +207,9 @@ export async function guardPage(page: Page, baseURL: string | undefined) {
         const url = message.location().url;
         // a blocked request leaving the test host logs its failure at its own URL
         if ('error' !== message.type() || (url && !isLocal(url))) {
+            return;
+        }
+        if (webkitScreenshotSyncStyle && WEBKIT_SYNC_STYLE_CONSOLE.test(message.text())) {
             return;
         }
         const failedLoad = message.text().match(/^Failed to load resource: the server responded with a status of (\d+)/);
@@ -280,7 +294,9 @@ export async function guardPage(page: Page, baseURL: string | undefined) {
             const unexpected = [
                 ...errors.filter((error) => !isAllowed(error)).map(({ message }) => message),
                 ...unmatchedRejections.map(() => `pageerror: ${PREFETCH_CANCELLED_BY_UNLOAD}`),
-                ...cspViolations.map((violation) => `csp: ${violation}`),
+                ...cspViolations
+                    .filter((violation) => !(webkitScreenshotSyncStyle && WEBKIT_SYNC_STYLE_CSP.test(violation)))
+                    .map((violation) => `csp: ${violation}`),
                 ...cancelledImages
                     .filter((cancelled) => !requestedAgain(cancelled))
                     .map(({ request }) => `requestfailed: ${request.method()} ${request.url()} ${request.failure()?.errorText}`),
@@ -310,8 +326,15 @@ export const guardedTest = base.extend<{
             if (documentStatus !== undefined) guard.allowHttpError('document', documentStatus);
             const stopCoverage = await startJsCoverage(page, testInfo); // JS_COVERAGE only (monthly job)
             await use(guard);
-            await stopCoverage();
-            guard.check();
+            let guardFailed = false;
+            try {
+                guard.check();
+            } catch (error) {
+                guardFailed = true;
+                throw error;
+            } finally {
+                await stopCoverage(guardFailed ? 'failed' : undefined);
+            }
         },
         { auto: true },
     ],

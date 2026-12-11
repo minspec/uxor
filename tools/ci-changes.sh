@@ -33,16 +33,18 @@ while IFS= read -r path; do
     fi
     case "$path" in
         # The standalone website owns its templates, dependencies, static browser tests and assets.
+        # tools/llms_txt.py (Contrast) reads website/resources/guides.json and verifies website/resources/recipe-categories.json.
+        website/resources/guides.json | website/resources/recipe-categories.json) on static-site contrast ;;
         website/*) on static-site ;;
-        # The workflow, this script and the lane planner (tools/ci/plan-lanes.mjs) decide what runs: a change to any of
-        # them runs everything fresh
-        .github/workflows/ci.yml | tools/ci-changes.sh | tools/tests/ci-changes.sh | tools/ci/plan-lanes.mjs) all ;;
+        # The workflow, this script, the lane planner (tools/ci/plan_lanes.py), and the browser selector
+        # (tools/ci/select_browser_tests.py) decide what runs: a change to any of them runs everything fresh
+        .github/workflows/ci.yml | tools/ci-changes.sh | tools/ci/plan_lanes.py | tools/ci/select_browser_tests.py) all ;;
 
         # The production image holds these too (test-host/Dockerfile.dockerignore).
         LICENSE | NOTICE) on prod-image ;;
 
         # Read by people and agents: Contrast checks the generated lists and what the markdown teaches.
-        CHANGELOG.md | FOR-AGENTS.md | docs/* | CONTRIBUTING.md | AGENTS.md | SECURITY.md | .agents/* | .claude/*) on contrast ;;
+        CHANGELOG.md | FOR-AGENTS.md | docs/* | CONTRIBUTING.md | AGENTS.md | CLAUDE.md | SECURITY.md | .agents/* | .claude/*) on contrast ;;
         .github/pull_request_template.md) on contrast ;;
         .github/dependabot.yml) ;;
 
@@ -53,7 +55,7 @@ while IFS= read -r path; do
         .github/workflows/release.yml) on static-site runtime-export fresh-install workflows ;;
         .github/workflows/audit.yml | .github/workflows/codeql.yml) on workflows ;;
         # refresh-images.yml runs on its schedule and by hand, never on a push: actionlint only. Its updater's cases
-        # (tools/ci/image-refresh.mjs) run in Tool tests, on every run
+        # (tools/ci/image_refresh.py) run in Tool tests, on every run
         .github/workflows/refresh-images.yml) on workflows ;;
         # monthly.yml runs on its schedule and by hand on dev, never on a push, and no job here runs what it runs (the
         # browser tests' opt-in coverage, tests/e2e/coverage.ts, is part of the browser tests below)
@@ -68,67 +70,70 @@ while IFS= read -r path; do
         .github/CODEOWNERS | .github/mention-allowlist | .github/ai-credits) ;;
         .github/*) all ;;
 
-        # The browser tests and their tools. tools/test-inventory.mjs (Contrast) reads which specs and PHPUnit tests
-        # exist and which recipes ship a controller.
+        # The browser tests and their tools. tools/test_inventory.py runs unconditionally in Tool tests
+        # (Quick checks), so browser spec paths do not need to select Contrast.
         # Kit PHP's LabPageInventoryTest and the browser accessibility scan read the same list of lab pages.
         tests/e2e/lab-pages.json) on php test-host ;;
-        # The release checks' own specs and their leak detector run in the release projects only (playwright.config.ts,
-        # with RELEASE_CHECKS: release-checks.yml), never in CI's browser job; the inventory names the specs, and the
-        # detector's cases run in Tool tests
-        tests/e2e/release.*.spec.ts) on contrast ;;
-        tests/e2e/leak-detector.mjs | tests/perf/baseline.json) ;;
-        tests/e2e/*.spec.ts) on contrast test-host ;;
-        # tools/playwright-image.*: the browser image the browser job pulls and playwright.config.ts runs (its cases run
-        # in Tool tests, on every run)
-        tests/* | playwright.config.ts | tools/prepare-tests.mjs) on test-host ;;
-        tools/playwright-image.mjs | tools/playwright-image.json) on static-site test-host ;;
-        package.json | package-lock.json) on static-site contrast test-host ;;
+        # The release checks' own specs run in the release projects only (playwright.config.ts, with RELEASE_CHECKS:
+        # release-checks.yml), never in CI's browser job; Tool tests' inventory check runs on every push.
+        # Playwright helper unit tests (tests/e2e/*.test.mjs) and leak-detector.mjs run in Browser checks (shard 1).
+        tests/e2e/release.*.spec.ts) ;;
+        tests/perf/baseline.json) ;;
+        # tests/e2e/playwright-image.mjs and tools/playwright-image.json pin the browser image used by static-site and test-host
+        tests/e2e/playwright-image.mjs | tools/playwright-image.json) on static-site test-host ;;
+        tests/e2e/leak-detector.mjs | tests/e2e/*.test.mjs | tests/e2e/prepare-tests.mjs) on test-host ;;
+        tests/* | playwright.config.ts) on test-host ;;
+        # Quick checks runs pure Python + PHP without Node.js; only Playwright jobs install npm dependencies.
+        package.json | package-lock.json) on static-site test-host ;;
 
         # Repository tools, each with the jobs that run it
-        tools/ci/image-refresh*) ;;
-        tools/lib/kit.mjs) on contrast static-site runtime-export ;;
+        tools/ci/image_refresh* | tools/ci/__init__.py) ;;
+        tools/lib/kit.py) on contrast static-site runtime-export ;;
+        # tools/lib/php-sinks.php is executed only by tools/security_policy.py in unconditional Tool tests.
+        tools/lib/php-sinks.php) ;;
         tools/companions.json | tools/ontology.json) on static-site contrast ;;
-        tools/contrast/* | tools/lib/* | tools/llms-txt.mjs | tools/ontology.mjs | tools/docs-lint.mjs | tools/test-inventory.mjs) on contrast ;;
+        tools/contrast/* | tools/lib/* | tools/llms_txt.py | tools/docs_lint.py) on contrast ;;
         llms.txt) on static-site contrast ;;
-        # The kit's name and repository from manifest.json: llms-txt (Contrast) writes them, name-check reads them; the
+        # The kit's name and repository from manifest.json: llms_txt (Contrast) writes them, name_check reads them; the
         # test-host reads manifest.json itself
-        tools/kit-identity.mjs) on contrast ;;
-        # icon-lint runs in Contrast; its cases in Tool tests, on every run
-        tools/icon-lint.mjs) on contrast ;;
-        tools/fence-coverage.mjs) on contrast static-site runtime-export ;;
+        tools/kit_identity.py) on contrast ;;
+        # icon_lint runs in Contrast; its cases in Tool tests, on every run
+        tools/icon_lint.py) on contrast ;;
+        tools/fence_coverage.py) on contrast static-site runtime-export ;;
         # The README checks: Contrast runs them and their cases
-        tools/readme-versions.mjs | tools/readme-pairing.mjs) on contrast ;;
+        tools/readme_versions.py | tools/readme_pairing.py | tools/php-surface.php) on contrast ;;
         tools/build-static.sh) on static-site runtime-export ;;
         tools/tests/fresh-install.sh | tools/tests/check-fresh-app.sh | tools/tests/docker-install.sh) on fresh-install ;;
         tools/tests/install-scenario.sh) on fresh-install ;;
         tools/tests/live-action.php | tools/tests/fixtures/fresh-app/*) on fresh-install ;;
-        tools/tests/sync-test-host.sh | tools/tests/fixtures/sync-test-host/*) on test-host ;;
+        # Kit PHP runs tools/tests/sync-test-host.sh against its fixture kit.
+        tools/tests/sync-test-host.sh | tools/tests/fixtures/sync-test-host/*) on php ;;
         tools/phpstan.neon | tools/ci/phpstan/composer.json | tools/ci/phpstan/composer.lock) on php ;;
         # The release checks' tools: no CI push job runs them, so their cases (Tool tests) check them
-        tools/ci/release-checks.mjs | tools/ci/release-evidence.mjs | tools/ci/release-failure.mjs | tools/ci/release-timings.mjs) ;;
+        tools/ci/release_checks.py | tools/ci/release_evidence.py | tools/ci/release_failure.py | tools/ci/release_timings.py) ;;
         tools/ci/with-playwright-browser.sh) on static-site ;;
-        tools/ci/background.mjs) on static-site test-host ;;
-        # the shard plan and the results summary (run-provenance.mjs is its import) decide the browser job's verdict
+        tools/ci/background.py | tools/ci/image_cache.py) on static-site test-host ;;
+        # the shard plan and the results summary (run_provenance.py is its import) decide the browser job's verdict
         tools/ci/*) on test-host ;;
         # Tools' cases and their fixtures, and the monthly report tools: Tool tests runs them on every run
-        # The name check reads every file, so Tool tests runs it on every run too
-        tools/tests/*.test.mjs | tools/tests/workflow-step.mjs | tools/tests/fixtures/playwright-results/* | tools/monthly/*) ;;
-        tools/name-check.mjs) ;;
+        # The name check, ontology check, test inventory, and kit archive allowlist also run unconditionally in Tool tests
+        tools/tests/test_*.py | tools/tests/ci-changes.sh | tools/tests/witnesses.py | tools/tests/workflow_step.py | tools/tests/__init__.py | tools/tests/fixtures/playwright-results/* | tools/tests/fixtures/release-checks/* | tools/monthly/* | tools/__init__.py) ;;
+        tools/name_check.py | tools/ontology.py | tools/test_inventory.py | tools/check_kit_archive.py) ;;
         # release.yml's plan: Workflows runs its cases and its dry run
         tools/release-plan.sh | tools/tests/release-plan.sh) on workflows ;;
         # Tool tests runs each of these against the real kit or its own config, on every run, and nothing else does
-        tools/check-companions.mjs | tools/check-github-mentions.mjs | tools/js-duplication.mjs) ;;
-        tools/recipe-contracts.mjs | tools/recipe-imports.mjs | tools/security-policy.mjs | tools/security-sinks.json) ;;
+        tools/check | tools/check_companions.py | tools/check_github_mentions.py | tools/js_duplication.py) ;;
+        tools/recipe_contracts.py | tools/recipe_imports.py | tools/security_policy.py) ;;
+        # Kit PHP's TwigAstContractTest verifies exact |raw parity against tools/security-sinks.json (Tool tests also checks it).
+        tools/security-sinks.json) on php ;;
         tools/plant-fault.py | tools/test-host-router.php | tools/planted-faults.json) ;;
-        # The kit archive allowlist runs in Quick checks on every run and in Lint kit
-        tools/check-kit-archive.mjs) on lint-kit ;;
         # the PHP binary of the browser tests against a Docker test host (playwright.config.ts, PHP_BINARY)
         tools/test-host-php) on test-host ;;
         # tools/sync-test-host also builds the production image: its builder copies the recipes into the test host with it
         tools/kit/*) on php static-site runtime-export test-host prod-image ;;
         tools/sync-test-host) on php runtime-export test-host prod-image ;;
-        # the production image's harness: a change to it runs it
-        tools/tests/prod-image.sh) on php runtime-export test-host prod-image ;;
+        # the production image's harness: only the prod-image job runs it
+        tools/tests/prod-image.sh) on prod-image ;;
         tools/*) on php runtime-export test-host ;;
 
 
@@ -139,22 +144,25 @@ while IFS= read -r path; do
         # Shared Symfony host and build inputs. docker-install.sh copies
         # the test host's Compose file and Caddyfile into a fresh Symfony Docker project. The test host image's build inputs also
         # run the production image's lane (test-host/Dockerfile, target frankenphp_prod, built and run by
-        # tools/tests/prod-image.sh), which no other job builds.
-        test-host/compose.yaml | test-host/frankenphp/Caddyfile) on php runtime-export test-host fresh-install prod-image ;;
-        test-host/Dockerfile | test-host/Dockerfile.dockerignore | test-host/compose.override.yaml | test-host/frankenphp/*) on php runtime-export test-host prod-image ;;
+        # tools/tests/prod-image.sh), which no other job builds. Kit PHP's ProductionConfigurationTest reads test-host/Dockerfile.
+        test-host/Dockerfile) on php test-host prod-image ;;
+        test-host/compose.yaml | test-host/frankenphp/Caddyfile) on fresh-install test-host prod-image ;;
+        test-host/Dockerfile.dockerignore | test-host/compose.override.yaml | test-host/frankenphp/*) on test-host prod-image ;;
+        # tools/tests/prod-image.sh parses test-host/.gitignore directly; Browser checks' tracked-files check also relies on it.
+        test-host/.gitignore) on test-host prod-image ;;
+        test-host/.editorconfig) ;;
         # what the production image installs and how it boots in prod: its packages and its configuration. Lint kit also
         # installs the symfony/ux-toolkit version the lock holds (its locked lane reads it on each run)
         test-host/composer.lock) on php runtime-export test-host prod-image lint-kit ;;
         test-host/composer.json | test-host/config/*) on php runtime-export test-host prod-image ;;
-        test-host/tests/*) on php runtime-export test-host contrast ;;
+        # PHPUnit tests, test-only env/config, and Mate guidance are checked exclusively by Kit PHP (Tool tests' inventory check runs unconditionally).
+        test-host/tests/* | test-host/phpunit.dist.xml | test-host/.env.test | test-host/AGENTS.md | test-host/CLAUDE.md | test-host/mate/*) on php ;;
         # the rest of what the image admits (test-host/Dockerfile.dockerignore): the app runs differently in prod (no
         # development package, no Toolkit bundle), so a change to any of its files runs the image
         test-host/bin/* | test-host/src/* | test-host/templates/* | test-host/assets/* | test-host/public/* | test-host/.env | test-host/importmap.php | test-host/symfony.lock) on php runtime-export test-host prod-image ;;
         test-host/*) on php runtime-export test-host ;;
 
-        # A recipe's own specs and screenshot baselines: only the browser tests read them, and the
-        # inventory check which specs exist
-        */tests/*.spec.ts) on contrast test-host ;;
+        # A recipe's own specs and screenshot baselines: only the browser tests read them (Tool tests' inventory check runs unconditionally)
         */tests/*) on test-host ;;
 
         # The kit's README.md is read by people and agents and by Contrast (what the markdown teaches);
@@ -173,8 +181,8 @@ while IFS= read -r path; do
 
         # Anything else is part of the kit (recipes, manifest.json, .gitattributes...).
         # Contrast checks the theme's roles, what the markdown teaches and the palette colors of the recipes' templates
-        # (tools/docs-lint.mjs), the recipe tables and the controllers' rows; it reads every file in a directory (a
-        # recipe: tools/readme-pairing.mjs pairs its code with its README, tools/readme-versions.mjs its README with its
+        # (tools/docs_lint.py), the recipe tables and the controllers' rows; it reads every file in a directory (a
+        # recipe: tools/readme_pairing.py pairs its code with its README, tools/readme_versions.py its README with its
         # manifest) and the root files below
         *)
             # A recipe's README.md (one level down): the toolkit's lint checks its headings, the website's page renders
@@ -202,14 +210,14 @@ while IFS= read -r path; do
                 on prod-image
             fi
             case "$path" in
-                # manifest.json: llms.txt holds its description, name and homepage (tools/llms-txt.mjs)
+                # manifest.json: llms.txt holds its description, name and homepage (tools/llms_txt.py)
                 */* | manifest.json) on contrast ;;
             esac
             ;;
     esac
 
-    # What Contrast's lints read wherever it lies: any markdown outside test-host/ (tools/docs-lint.mjs, tools/icon-lint.mjs)
-    # and a recipe's templates (tools/docs-lint.mjs, tools/icon-lint.mjs). The test host's copies of the recipes are not read.
+    # What Contrast's lints read wherever it lies: any markdown outside test-host/ (tools/docs_lint.py, tools/icon_lint.py)
+    # and a recipe's templates (tools/docs_lint.py, tools/icon_lint.py). The test host's copies of the recipes are not read.
     if [[ $path != test-host/* && ( $path == *.md || ( $path != website/* && $path =~ ^[^/]+/templates/ ) ) ]]; then on contrast; fi
 done
 

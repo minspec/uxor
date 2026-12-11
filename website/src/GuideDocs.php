@@ -15,7 +15,8 @@ use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 /**
- * The consumer guides the website publishes from the repository's own files, as HTML and portable Markdown.
+ * The public guides (consumer and contributor) the website publishes from the repository's own files,
+ * as HTML and portable Markdown.
  *
  * Their links name files in the repository: a recipe's README becomes its website page (r/<recipe>.md in Markdown),
  * another published guide becomes its page, the recipe list becomes the catalog section, and any other file points
@@ -23,7 +24,11 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
  */
 final class GuideDocs
 {
-    /** @var array<string, array{section: string, file: string, title: string, description: string}> */
+    public const AUDIENCE_CONSUMER = 'consumer';
+    public const AUDIENCE_CONTRIBUTOR = 'contributor';
+    private const VALID_AUDIENCES = [self::AUDIENCE_CONSUMER, self::AUDIENCE_CONTRIBUTOR];
+
+    /** @var array<string, array{section: string, file: string, title: string, description: string, audience: string}> */
     private readonly array $guides;
 
     public function __construct(
@@ -32,16 +37,22 @@ final class GuideDocs
         private readonly UrlGeneratorInterface $urls,
     ) {
         $guides = json_decode((new Filesystem())->readFile($kitDir.'/website/resources/guides.json'), true, flags: \JSON_THROW_ON_ERROR);
+        $normalized = [];
         foreach ($guides as $slug => $guide) {
+            $audience = $guide['audience'] ?? self::AUDIENCE_CONSUMER;
             if (!preg_match('/^[a-z][a-z0-9-]*$/D', (string) $slug) || in_array($slug, ['r', 'preview', 'assets', 'website-assets'], true)
-                || !isset($guide['file'], $guide['title'], $guide['description'], $guide['section']) || !is_string($guide['section']) || '' === trim($guide['section'])) {
+                || !isset($guide['file'], $guide['title'], $guide['description'], $guide['section'])
+                || !is_string($guide['section']) || '' === trim($guide['section'])
+                || !is_string($audience) || !in_array($audience, self::VALID_AUDIENCES, true)) {
                 throw new \InvalidArgumentException('Invalid public guide entry: '.$slug);
             }
+            $guide['audience'] = $audience;
+            $normalized[$slug] = $guide;
         }
-        $this->guides = $guides;
+        $this->guides = $normalized;
     }
 
-    /** @return array<string, array{section: string, file: string, title: string, description: string}> */
+    /** @return array<string, array{section: string, file: string, title: string, description: string, audience: string}> */
     public function all(): array
     {
         return $this->guides;
@@ -66,7 +77,11 @@ final class GuideDocs
      */
     public function render(string $name, string $ref): array
     {
-        $environment = new Environment(['heading_permalink' => ['insert' => 'none', 'apply_id_to_heading' => true, 'id_prefix' => '', 'fragment_prefix' => '']]);
+        $environment = new Environment([
+            'html_input' => 'strip',
+            'allow_unsafe_links' => false,
+            'heading_permalink' => ['insert' => 'none', 'apply_id_to_heading' => true, 'id_prefix' => '', 'fragment_prefix' => ''],
+        ]);
         $environment->addExtension(new CommonMarkCoreExtension());
         $environment->addExtension(new TableExtension());
         $environment->addExtension(new HeadingPermalinkExtension());
@@ -81,12 +96,19 @@ final class GuideDocs
                 ];
             }
         }
-        $html = DocMarkup::resolveHtmlLinks(DocMarkup::focusableScrolling($result->getContent()), \dirname($this->guides[$name]['file']), fn (string $path): string => match (true) {
+        $siteUrl = fn (string $path): ?string => match (true) {
             null !== $page = $this->recipes->recipePageUrl($path) => $page,
             null !== $guide = $this->slugForFile($path) => $this->urls->generate('app_guide', ['name' => $guide]),
             'docs/RECIPES.md' === $path => $this->urls->generate('app_index').'#recipes',
-            default => $this->recipes->repositoryUrl($path, $ref),
-        }, $this->recipes->repositoryBlobPrefix());
+            default => null,
+        };
+        $html = DocMarkup::resolveHtmlLinks(
+            DocMarkup::focusableScrolling($result->getContent()),
+            \dirname($this->guides[$name]['file']),
+            fn (string $path): string => $siteUrl($path) ?? $this->recipes->repositoryUrl($path, $ref),
+            $this->recipes->repositoryBlobPrefix(),
+            $siteUrl,
+        );
 
         return ['doc' => $html, 'guide_toc' => $contents];
     }
@@ -96,11 +118,19 @@ final class GuideDocs
      */
     public function markdown(string $name, string $ref): string
     {
-        return DocMarkup::resolveMarkdownLinks($this->source($name, $ref), \dirname($this->guides[$name]['file']), fn (string $path): string => match (true) {
+        $siteUrl = fn (string $path): ?string => match (true) {
             null !== $recipe = $this->recipes->readmeRecipe($path) => 'r/'.$recipe.'.md',
             null !== $guide = $this->slugForFile($path) => $guide.'.md',
-            default => $this->recipes->repositoryUrl($path, $ref),
-        }, $this->recipes->repositoryBlobPrefix());
+            default => null,
+        };
+
+        return DocMarkup::resolveMarkdownLinks(
+            $this->source($name, $ref),
+            \dirname($this->guides[$name]['file']),
+            fn (string $path): string => $siteUrl($path) ?? $this->recipes->repositoryUrl($path, $ref),
+            $this->recipes->repositoryBlobPrefix(),
+            $siteUrl,
+        );
     }
 
     /**

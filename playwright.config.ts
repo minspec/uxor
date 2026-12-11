@@ -4,8 +4,8 @@ import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, devices } from '@playwright/test';
-import { playwrightImage } from './tools/playwright-image.mjs';
-import { syncRecipeSpecs } from './tools/prepare-tests.mjs';
+import { playwrightImage } from './tests/e2e/playwright-image.mjs';
+import { syncRecipeSpecs } from './tests/e2e/prepare-tests.mjs';
 
 const require = createRequire(import.meta.url);
 const { version } = require('@playwright/test/package.json');
@@ -27,7 +27,7 @@ const shellQuote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 /*
  * The browser runs in UXor's pinned Playwright image so screenshot comparisons use a reproducible browser runtime.
  * tools/playwright-image.json pins its digest; the tag must match this @playwright/test version
- * (tools/playwright-image.mjs). UXor maintains its own tests and screenshot baselines.
+ * (tests/e2e/playwright-image.mjs). UXor maintains its own tests and screenshot baselines.
  * PW_BROWSER_SERVER overrides the managed command. PW_BROWSER_WS_ENDPOINT selects an already running server.
  */
 const browserPort = Number(process.env.PW_BROWSER_PORT ?? 3000);
@@ -53,7 +53,7 @@ const browserServer =
     ].join(' ');
 
 /*
- * tools/prepare-tests.mjs prepares what the tests need, safely when several Playwright processes share this checkout:
+ * tests/e2e/prepare-tests.mjs prepares what the tests need, safely when several Playwright processes share this checkout:
  * the recipe specs' runnable copies in tests/e2e/examples/recipes/ (gitignored), which discovery (`--list`) needs, here
  * in the main process (workers load this config too; nothing is written when nothing changed), and the test host's CSS,
  * rebuilt when its sources changed, as the globalSetup: before the tests run, never for `--list`.
@@ -114,7 +114,7 @@ function browserProjects(browser: keyof typeof desktop) {
             fullyParallel: true,
             // the broad axe scans (a11y.spec.ts) run in Chromium only: Firefox and WebKit run the behavior; the
             // release checks' own specs (release.*.spec.ts) run in the `release` project only (below)
-            testIgnore: ['examples/**', 'release.*.spec.ts', ...(other ? ['a11y.spec.ts'] : [])],
+            testIgnore: ['examples/**', 'release.*.spec.ts', '**/*.test.mjs', ...(other ? ['a11y.spec.ts'] : [])],
             ...toolkitSelection,
             use: { ...devices[desktop[browser]] },
         },
@@ -187,7 +187,7 @@ const releaseProjects = [
 ];
 
 export default defineConfig({
-    globalSetup: './tools/prepare-tests.mjs',
+    globalSetup: './tests/e2e/prepare-tests.mjs',
     forbidOnly: isCI,
     retries: isCI ? 1 : 0,
     // Baselines are committed: never write screenshots unless asked with --update-snapshots.

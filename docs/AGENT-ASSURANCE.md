@@ -23,7 +23,9 @@ applications own their own workflows and tool permissions; UXor's contribution g
 - An agent must not approve or merge its own pull request. Maintainers make merge decisions under the repository's
   protected-branch rules. Require the `CI result` check and maintainer review of agent-authored changes; enforce
   up-to-date branches and code-owner approval where the target ruleset requires them. Automation must not bypass
-  required checks or review.
+  required checks or review. The sole narrow exception is `release.yml` (`sync-dev`), which uses `uxor-release-sync`
+  in the `main`-only `release-sync` environment strictly to fast-forward `dev` to an already-reviewed `main` release
+  commit and falls back to a pull request whenever `dev` has diverged.
 - Never make secrets available to workflows that execute pull request code. Keep release and Pages write permissions
   on protected branches or reviewed environments, with job-scoped permissions.
 - Use a trusted revision for a locally served or deployed dynamic test host. It compiles repository examples as Twig
@@ -38,20 +40,24 @@ code-owner approval. The ruleset is therefore part of this control and must rema
 
 ## Executable repository policy
 
-`node tools/security-policy.mjs` runs in the always-on Tool tests checks (the *Quick checks* job). It fails when:
+`python3 -I -S -B tools/security_policy.py` runs in the always-on Tool tests checks (the *Quick checks* job). It fails when:
 
 - an external GitHub Action is not pinned to a full commit SHA (or `docker://` digest), a workflow uses
   `pull_request_target` or `permissions: write-all`, top-level workflow permissions do not stay read-only
   (`contents: read` with no writes), or a remote response is piped into a shell;
-- an `actions/checkout` step omits `persist-credentials: false`, a job requests a write permission outside the
-  reviewed `jobWrites` allowlist, a workflow uses `secrets: inherit` or reads a secret outside the single allowed
-  image-refresh GitHub App private-key input, an untrusted GitHub expression (`${{ github.event.* }}`,
+- an `actions/checkout` step omits `persist-credentials: false`, a job uses `actions/setup-node` outside the reviewed
+  Playwright jobs (`SETUP_NODE_JOBS`), a job requests a write permission outside the
+  reviewed `JOB_WRITES` allowlist, a workflow uses `secrets: inherit` or reads a secret outside the reviewed GitHub App
+  private-key inputs (`refresh-images.yml` `propose` and `release.yml` `sync-dev`), an untrusted GitHub expression (`${{ github.event.* }}`,
   `${{ github.head_ref }}`, `${{ inputs.* }}`, or whole/computed `github` context) is expanded directly inside a
   `run:` script instead of passed through `env:`, or `.github/workflows/release-checks.yml` tries to skip release
   verification via prior-run reuse (`steps.reuse`) or `run=false`;
 - a new Twig raw-output, browser HTML-insertion, dynamic JavaScript execution, PHP process-execution or PHP
   deserialization sink appears without a narrow entry and rationale in `tools/security-sinks.json`;
-- dependencies, test-host build output, website vendor/cache or Playwright results are tracked;
+- dependencies, test-host build output, website vendor/cache or Playwright results are tracked, any `.mjs`/`.cjs`/`.mts`/`.cts`
+  file is tracked outside `tests/e2e/`, any JS/TS file or Node.js shebang script is tracked under `tools/` (outside
+  `tools/tests/fixtures/`), a workflow or `tools/check` invokes Python without `-I -S -B` isolation, or any
+  `tools/**/__init__.py` package marker is non-empty or a symlink;
 - `SECURITY.md` does not support the latest released minor series;
 - the owner rules in `.github/CODEOWNERS` or `AGENTS.md`'s required prompt-injection, credential, policy-check,
   fresh release-verification, and ontology-carrier instructions are removed.
@@ -61,18 +67,27 @@ movement fail closed; the reviewer still has to follow the data to its source an
 sanitization boundary. Both the check and its manifest are code-owner paths.
 
 **Protected paths.** Some paths stay with the maintainer whatever component owners are added: a change to one needs the
-maintainer's review, which the ruleset for `main` requires on its pull requests. Pull requests into `dev` are not
-required to have that review, and no active ruleset covers release branches, so there the maintainer's own merging is
-what holds. Besides `.github/`, `AGENTS.md`, `SECURITY.md` and the policy's own files (`tools/security-policy.mjs`,
-`tools/security-sinks.json`, `tools/tests/security-policy.test.mjs`), they include the CI change-selection and
-lane-planning scripts (`tools/ci-changes.sh`, `tools/ci/plan-lanes.mjs`), the companion package policy and metadata
-(`tools/check-companions.mjs`, `tools/companions.json`), the project ontology (`tools/ontology.json`,
-`tools/ontology.mjs`, `tools/lib/ontology.mjs`), the kit release archive verifier (`tools/check-kit-archive.mjs`,
-`tools/tests/check-kit-archive.test.mjs`), and the contributing agent setup: the contributing skills in `.agents/`
+maintainer's review, which the ruleset for `main` requires on its pull requests. Pull requests into `dev`, `release/*`,
+and `work/*` (excluding `work/*--*`) still require CI, `Mentions`, and `CodeQL` under their active rulesets, while
+code-owner review stays gated at `main`. Besides `.github/`, `AGENTS.md`, `CLAUDE.md`, `SECURITY.md`, the empty
+`tools/**/__init__.py` package markers, and the policy's own files (`tools/security_policy.py`,
+`tools/security-sinks.json`, `tools/lib/php-sinks.php`, `tools/lib/workflow_yaml.py`, `tools/lib/js_ast.py`,
+`tools/tests/witnesses.py`, `tools/tests/test_security_policy.py`, `tools/tests/test_workflow_yaml.py`,
+`tools/tests/test_js_ast.py`), they include the Twig AST contract analyzer and tests
+(`test-host/tests/Contract/TwigAstContractAnalyzer.php`, `test-host/tests/Contract/TwigAstContractTest.php`), the CI
+change-selection, lane-planning, targeted browser selection, image-cache, image-refresh, and release-plan scripts
+(`tools/ci-changes.sh`, `tools/ci/plan_lanes.py`, `tools/ci/select_browser_tests.py`,
+`tools/tests/test_select_browser_tests.py`, `tools/ci/image_cache.py`, `tools/tests/test_image_cache.py`,
+`tools/ci/image_refresh.py`, `tools/tests/test_image_refresh.py`, `tools/release-plan.sh`,
+`tools/tests/release-plan.sh`), the local verification runner and PHP surface extractor
+(`tools/check`, `tools/php-surface.php`, `tools/tests/test_check.py`), the companion package policy and metadata
+(`tools/check_companions.py`, `tools/companions.json`), the project ontology (`tools/ontology.json`,
+`tools/ontology.py`, `tools/lib/ontology.py`), the kit release archive verifier (`tools/check_kit_archive.py`,
+`tools/tests/test_check_kit_archive.py`), and the contributing agent setup: the contributing skills in `.agents/`
 and their client mirror in `.claude/`. The list lives
-in two places that change together, the final block of `.github/CODEOWNERS` and `requiredOwners` in
-`tools/security-policy.mjs`: the policy check fails unless `.github/CODEOWNERS` ends with exactly the paths
-`requiredOwners` lists, each owned by the maintainers. While the maintainer owns every path (the `*` rule
+in two places that change together, the final block of `.github/CODEOWNERS` and `REQUIRED_OWNERS` in
+`tools/security_policy.py`: the policy check fails unless `.github/CODEOWNERS` ends with exactly the paths
+`REQUIRED_OWNERS` lists, each owned by the maintainers. While the maintainer owns every path (the `*` rule
 `.github/CODEOWNERS` starts with), the block changes nothing in practice; it keeps these paths with the maintainer once
 a component owner is added.
 

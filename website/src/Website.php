@@ -197,6 +197,7 @@ final class Website
                     $site,
                     $ogImage,
                     $this->lastmod,
+                    $guide['audience'],
                 ),
             ] + $this->guides->render($slug, $this->ref) + $guide);
             $markdown = $this->guides->markdown($slug, $this->ref);
@@ -331,7 +332,7 @@ final class Website
         }
 
         $exports = "\n\n## Machine-readable exports\n\n"
-            ."- [Full documentation corpus]({$site}/llms-full.txt): All public guides and recipe documentation concatenated into a single Markdown file.\n"
+            ."- [Full documentation corpus]({$site}/llms-full.txt): All consumer guides and recipe documentation concatenated into a single Markdown file.\n"
             ."- [Recipe catalog JSON]({$site}/recipes.json): Structured catalog of guides, recipe categories, dependencies, URLs and install commands.\n"
             ."- [Sitemap]({$site}/sitemap.xml): Canonical HTML URLs of the site.\n";
 
@@ -365,6 +366,9 @@ final class Website
         );
 
         foreach ($this->guides->all() as $slug => $guide) {
+            if (GuideDocs::AUDIENCE_CONTRIBUTOR === $guide['audience']) {
+                continue;
+            }
             $parts[] = "<!-- Guide: {$guide['title']} ({$site}/{$slug}/) -->\n\n".trim($rebase($guideMarkdown[$slug], ''))."\n";
         }
 
@@ -390,6 +394,7 @@ final class Website
             $guides[] = [
                 'slug' => $slug,
                 'section' => $guide['section'],
+                'audience' => $guide['audience'],
                 'title' => $guide['title'],
                 'description' => $guide['description'],
                 'url' => $site.'/'.$slug.'/',

@@ -1,38 +1,78 @@
 ---
 name: contributing-run-tests
-description: Use before running any UXor suite or check locally, to choose the checks a change needs and run them on a machine other sessions may share.
+description: Use before running any UXor suite or check locally, to choose the checks a change needs and run them safely on a shared machine.
 ---
 
 # Run the checks a change needs
 
-Follow `AGENTS.md` and the authorized task. This skill gives the order; each step's facts are in the section it links.
+Follow `AGENTS.md` and the authorized task. Start with `./tools/check`, then run only the lane suites your change selects.
 
-## Procedure
+## 1. Local static checks and lane selection
 
-1. On a shared machine, choose free ports and stop only the servers you started
-   ([CONTRIBUTING.md, *Checks*](../../../CONTRIBUTING.md#checks)).
-2. Prepare the checkout for the runtime you have, Docker or native PHP, then the Node tooling:
-   [CONTRIBUTING.md, *Setup*](../../../CONTRIBUTING.md#setup). Keep worktrees free of untracked dependency symlinks
-   or build artifacts.
-3. Choose the checks from what the change touches. [*Checks*](../../../CONTRIBUTING.md#checks) lists each check with
-   what it proves (including `node tools/recipe-contracts.mjs` for recipe manifests, templates, and README Twig
-   fences), and the classifier described there shows which CI jobs a path selects. Run at least those.
-4. Before a browser or PHP run, bring the test host's recipes and styles up to date and make sure the test host serves current
-   assets, not an earlier compile: [*Checks*](../../../CONTRIBUTING.md#checks), the paragraph on
-   `tools/prepare-tests.mjs`.
-5. Give every server you start a free port, using the port variables [*Checks*](../../../CONTRIBUTING.md#checks)
-   lists. Stop only the servers and containers you started.
-6. Run the browser projects against the test host you are serving as
-   [docs/TESTING.md, *Browsers*](../../../docs/TESTING.md#browsers) describes, with the worker count of
-   [*Worker budget*](../../../docs/TESTING.md#worker-budget).
-7. Run the website's tests as the opening of [docs/TESTING.md](../../../docs/TESTING.md#testing-patterns) describes.
-8. Run the PHP tests as [*PHP tests (PHPUnit)*](../../../docs/TESTING.md#php-tests-phpunit) describes.
-9. Checks that read the committed tree (`tools/tests/verification-docs.test.mjs`, `git archive HEAD` entry-page link
-   checks) need a commit first; re-run `node --test 'tools/tests/*.test.mjs' 'tools/monthly/*.test.mjs'`
-   after committing any new file or README/INSTALL link change.
-10. Read a failure with [*Every test*](../../../docs/TESTING.md#every-test-fail-on-what-the-user-would-not-see) and
-    [*Browser request profiles*](../../../docs/TESTING.md#browser-request-profiles). A test that passes only on its
-    retry is a failure to fix ([*Reading CI results*](../../../docs/TESTING.md#reading-ci-results)).
-11. Never update a screenshot baseline to make a run pass ([*Screenshots*](../../../CONTRIBUTING.md#screenshots)).
-12. Report each check as passed, failed or not run, with the reason for each one not run
-    ([*Commits and pull requests*](../../../CONTRIBUTING.md#commits-and-pull-requests)).
+```bash
+./tools/check --changed                 # classify diff via tools/ci-changes.sh and print matching local commands
+./tools/check --changed --run --fast    # print matching commands and run selected fast static checks (~2 s)
+./tools/check --fast                    # all 18 fast static checks (~3 s, no Node.js)
+./tools/check                           # all static checks + isolated Python tool unit tests (no Node.js)
+```
+
+- **Direct Python invocations**: run individual tools with `python3 -I -S -B tools/<tool>.py`, and individual unit-test files with `python3 -B -m unittest tools/tests/test_<tool>.py`.
+- **Worktrees without `node_modules`**: `./tools/check` uses Python stdlib only (`tools/contrast/tailwind-palette.json`); do not symlink `node_modules` into a worktree.
+- **Committed-tree checks**: `check_kit_archive.py`, `readme_pairing.py`, `test_verification_docs.py`, and `git archive HEAD` lint inspect `HEAD`. Re-run `./tools/check` **after** committing.
+
+## 2. Shared-machine ports and test-host prep
+
+Check listening ports first (`ss -ltn` on Linux, `lsof -nP -iTCP -sTCP:LISTEN` on macOS) and stop only servers/containers you start:
+
+| Variable | Default | Used by |
+|---|---|---|
+| `TEST_HOST_PORT` | `8000` | Managed PHP built-in server (`playwright.config.ts`) |
+| `PW_BROWSER_PORT` | `3000` | Managed Playwright Docker browser server (`playwright.config.ts`) |
+| `WEBSITE_PORT` | `8037` | Static website test server (`website/playwright.config.ts`) |
+| `COMPOSE_PROJECT_NAME`, `HTTP_PORT`, `HTTPS_PORT`, `HTTP3_PORT` | Compose defaults | Docker test host (`test-host/compose.yaml`; export all four together and match `TEST_HOST_URL`) |
+
+- **Docker host** (keep `XDEBUG_MODE=off`): `(cd test-host && docker compose up --wait && docker compose exec php php ../tools/sync-test-host && docker compose exec php bin/console tailwind:build)`
+- **Native PHP 8.4+**: `php tools/sync-test-host && (cd test-host && composer install && php bin/console tailwind:build)`
+- Delete stale `test-host/public/assets/` before testing live sources (or re-run `asset-map:compile` if testing compiled assets).
+
+## 3. Lane suites (run what `./tools/check --changed` selects)
+
+- **Kit PHP (`php` lane)**:
+  ```bash
+  (cd test-host && composer validate --no-check-publish --strict)
+  tools/tests/sync-test-host.sh
+  { git ls-files -z '*.php' ':(exclude)website/**'; git ls-files -z test-host/bin/console test-host/bin/phpunit tools/sync-test-host; } | xargs -0 -n1 php -l -f
+  (cd test-host && dirs=(templates); for m in ../*/manifest.json; do d="${m%/manifest.json}/templates"; [ -d "$d" ] && dirs+=("$d"); done; php bin/console lint:twig "${dirs[@]}")
+  (cd test-host && CREATE_SNAPSHOTS=false bin/phpunit)
+  dirs=(); for m in */manifest.json; do [ -d "${m%/manifest.json}/src" ] && dirs+=("${m%/manifest.json}/src"); done
+  phpstan analyse -c tools/phpstan.neon --autoload-file=test-host/vendor/autoload.php -- "${dirs[@]}" test-host/src/DataTable test-host/tests
+  ```
+- **Kit archive lint (`lint-kit` lane; commit first)**:
+  ```bash
+  python3 -I -S -B tools/check_kit_archive.py
+  tmp=$(mktemp -d) && git archive HEAD | tar -x -C "$tmp" && test-host/vendor/bin/ux-toolkit-kit-lint "$tmp" && rm -rf "$tmp"
+  test-host/vendor/bin/ux-toolkit-kit-debug .
+  ```
+- **Playwright browsers (`test-host` lane; use `--workers=2`)**:
+  ```bash
+  node --test 'tests/e2e/*.test.mjs'
+  npx playwright test --project=smoke --project=examples --workers=2                                        # Chromium (managed native PHP)
+  TEST_HOST_URL=https://localhost npx playwright test --project=smoke --project=examples --workers=2        # Chromium (Docker host)
+  npx playwright test --project=smoke-firefox --project=examples-firefox --workers=2                        # Firefox behavior
+  npx playwright test --project=smoke-webkit --project=examples-webkit --workers=2                          # WebKit behavior
+  npm run test:e2e:diagnostics -- tests/e2e/<spec>.spec.ts -g '<test title>'                                # single failure diagnostics
+  ```
+- **Website (`static-site` lane)**:
+  ```bash
+  (cd website && composer install && vendor/bin/phpunit)
+  tools/build-static.sh _site/uxor --website-only --base-path=/uxor
+  WEBSITE_OUTPUT="$PWD/_site/uxor" npx playwright test --config=website/playwright.config.ts
+  ```
+
+## 4. Interpret failures and report results
+
+- Browser tests block external requests and fail on console/page errors, local >= 400 responses, or CSP violations (`tests/e2e/fixtures.ts`).
+- A pass only on retry is a flake to fix, not a pass. Never update `<recipe>/tests/screenshots/*.png` baselines as a side effect.
+- Report every check as **passed**, **failed**, or **not run** (with the exact environment reason).
+
+Deep reference: [CONTRIBUTING.md, *Setup*](../../../CONTRIBUTING.md#setup), [CONTRIBUTING.md, *Checks*](../../../CONTRIBUTING.md#checks), [docs/TESTING.md, *Browsers*](../../../docs/TESTING.md#browsers), [docs/TESTING.md, *Worker budget*](../../../docs/TESTING.md#worker-budget), [docs/TESTING.md, *Browser request profiles*](../../../docs/TESTING.md#browser-request-profiles).

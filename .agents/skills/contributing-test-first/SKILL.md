@@ -5,31 +5,46 @@ description: Use when writing or changing a test for a UXor change, so the test 
 
 # Write the test first
 
-Follow `AGENTS.md` and the authorized task. Writing the test first is recommended, not required: it helps a pull
-request through review ([*Test first*](../../../CONTRIBUTING.md#test-first)). This skill gives the order; each
-step's facts are in the section it links.
+Follow `AGENTS.md` and the authorized task. Writing the test first is recommended, not required: proving a test fails on the defect and passes after the fix speeds up review.
 
-## Procedure
+## 1. Port-vs-adapter and prove-red checkpoint
 
-1. List the Playwright projects that actually run the spec before trusting any red or green: a project can leave
-   tagged cases out ([CONTRIBUTING.md, *Checks*](../../../CONTRIBUTING.md#checks), on the projects).
-2. Name the guarantee the change gives or protects. Find the pattern whose *Catches* line matches it in
-   [docs/TESTING.md](../../../docs/TESTING.md#testing-patterns) and the row that covers it in `docs/TEST-INVENTORY.md`.
-3. Write or change the test on its own, before any code, and title it as
-   [*CI and test names*](../../../CONTRIBUTING.md#ci-and-test-names) requires. Which commit holds the test and which
-   the code: [*Test first*](../../../CONTRIBUTING.md#test-first).
-4. Run it against the code as it stands (`contributing-run-tests`) and keep the output. Check that the failure is the
-   kind [*Test first*](../../../CONTRIBUTING.md#test-first) describes. A test that cannot fail that way does not yet
-   show the defect.
-5. When the change gives the test nothing new to see, such as a refactor or a value moved to one home, prove the test
-   with a planted fault instead: [*Test first*](../../../CONTRIBUTING.md#test-first) and
-   [*Fault catalog*](../../../docs/TESTING.md#fault-catalog).
-6. Write the code, then run the same test and the checks the change selects, and keep the green output.
-7. Regenerate generated files in the commit whose source changed
-   ([*Repository layout*](../../../CONTRIBUTING.md#repository-layout)).
-8. A new or changed screenshot baseline is a commit of its own, looked at before it is committed:
-   [*Screenshots*](../../../CONTRIBUTING.md#screenshots).
-9. To keep a fault in the catalog, follow [*Test first*](../../../CONTRIBUTING.md#test-first).
-10. Put each red and its green in the pull request description, with the guarantees and tests it changes:
-    [*Commits and pull requests*](../../../CONTRIBUTING.md#commits-and-pull-requests), and `docs/TEST-INVENTORY.md`
-    when the coverage map changes.
+- Prefer separating reusable **ports** from thin **adapters** and reusing existing AST/CI/recipe ports (`tools/lib/workflow_yaml.py`, `tools/lib/js_ast.py`, `TwigAstContractAnalyzer.php`, `tools/lib/php-sinks.php`, strict `json.loads`, `tools/check`, recipe primitives) over ad-hoc structured-language regexes, duplicated repo-config lists, or extra meta-guardrails. When an existing check gets in the way of clean work, call it out and propose simplifying it.
+- Prove-red pattern: **baseline green** -> **defect fails with the expected guarantee diagnostic** (expected vs received, not a timeout, syntax, or setup error) -> **safe control still passes**.
+
+## 2. Place the test at the right layer
+
+Name the guarantee first, check `docs/TEST-INVENTORY.md` for existing coverage, and pick the fastest layer that proves it:
+
+| Guarantee | Where to test | Command |
+|---|---|---|
+| Static repo tool, classifier, contract, or policy | `tools/tests/test_<tool>.py` | `python3 -B -m unittest tools/tests/test_<tool>.py` |
+| Playwright E2E helper or harness | `tests/e2e/<helper>.test.mjs` | `node --test tests/e2e/<helper>.test.mjs` |
+| PHP logic, Twig rendering, snapshots, Live requests, profiler counts | `test-host/tests/<Area>/*Test.php` | `(cd test-host && CREATE_SNAPSHOTS=false bin/phpunit --filter <Name>)` |
+| Turbo lifecycle, Stimulus behavior, CSP, focus, a11y | `tests/e2e/` or `<recipe>/tests/*.spec.ts` | `npx playwright test <spec> --project=<proj> --workers=2` |
+| Static website pages, guides, discovery files | `website/tests/` | `(cd website && vendor/bin/phpunit)` / `website/playwright.config.ts` |
+
+- Run `./tools/check` for isolated `-I -S -B` execution across all tracked Python tool tests (use `python3 -B -m unittest` directly, since `-I` omits the working directory from `sys.path`).
+- For Playwright specs, confirm which projects run first with `npx playwright test --list <spec>` (`smoke`/`examples` run everything; Firefox/WebKit skip screenshot-tagged tests and `a11y.spec.ts`; release projects require `RELEASE_CHECKS=1`).
+- Use present-tense titles naming the condition; review PHPUnit snapshot diffs (`CREATE_SNAPSHOTS=true` / `UPDATE_SNAPSHOTS=true`) like code.
+
+## 3. Prove red, or plant a fault for refactors
+
+1. Write or update the test before touching production code (commit the failing test first when practical), run it against unmodified code, and confirm the failure is the guarantee assertion.
+2. For behavior-preserving refactors where existing tests see nothing new, verify regression detection with a catalog fault (`tools/planted-faults.json`):
+   ```bash
+   python3 -I -S -B tools/plant-fault.py --list
+   python3 -I -S -B tools/plant-fault.py <fault-id> --confirm-only
+   python3 -I -S -B tools/plant-fault.py <fault-id> --judge --ref HEAD -- <spec> --project=<proj> --workers=1 --retries=0
+   python3 -I -S -B tools/plant-fault.py <fault-id> --baseline --judge --ref HEAD -- <spec> --project=<proj> --workers=1 --retries=0
+   ```
+   For PHPUnit or website refactors, plant the fault in a disposable clone by hand.
+
+## 4. Implement, regenerate, and verify green
+
+1. Implement the fix and re-run the targeted test to confirm green (plus safe control cases).
+2. Run `./tools/check --changed --run` plus any selected lane commands (`contributing-run-tests`), then re-run `./tools/check` after committing.
+3. Regenerate derived files in the same commit (`python3 -I -S -B tools/llms_txt.py` for catalog/guide/README changes), keep intentional screenshot baseline updates in their own commit, and update `docs/TEST-INVENTORY.md` when coverage changes (`python3 -I -S -B tools/test_inventory.py`).
+4. Record both red and green outputs and affected guarantees in the pull request description.
+
+Deep reference: [CONTRIBUTING.md, *Test first*](../../../CONTRIBUTING.md#test-first), [CONTRIBUTING.md, *CI and test names*](../../../CONTRIBUTING.md#ci-and-test-names), [docs/TESTING.md, *Testing patterns*](../../../docs/TESTING.md#testing-patterns), [docs/TESTING.md, *Fault catalog*](../../../docs/TESTING.md#fault-catalog).

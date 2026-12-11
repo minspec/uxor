@@ -66,7 +66,7 @@ final class SecurityHeadersTest extends WebTestCase
         self::assertContains("'strict-dynamic'", $policy['script-src']);
         self::assertCount(2, $policy['style-src'] ?? [], 'style-src');
         self::assertContains("'self'", $policy['style-src']);
-        // style attributes: none at all, README previews included (tools/docs-lint.mjs keeps them out of the examples)
+        // style attributes: none at all, README previews included (tools/docs_lint.py keeps them out of the examples)
         self::assertArrayNotHasKey('style-src-attr', $policy);
         $script = self::nonce($policy['script-src']);
         $style = self::nonce($policy['style-src']);

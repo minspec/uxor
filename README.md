@@ -16,9 +16,60 @@
 
 <p align="center">
   <a href="https://xormania.github.io/uxor/">
-    <img src="https://github.com/xormania/uxor/blob/0.3.9/docs/images/demo-dashboard.png?raw=1" width="900" alt="UXor dark-mode demo application on desktop and mobile, showing sidebar navigation, interactive charts, pill tabs, calendar, alerts, and stat cards">
+    <img src="https://github.com/xormania/uxor/blob/0.4.0/docs/images/demo-dashboard.png?raw=1" width="900" alt="UXor dark-mode demo application on desktop and mobile, showing sidebar navigation, interactive charts, pill tabs, calendar, alerts, and stat cards">
   </a>
 </p>
+
+---
+
+## Quick start
+
+Choose the lane that fits your workflow — both install the exact same UXor recipes into your Symfony app with zero runtime lock-in:
+
+### Option 1 — Fast start with a coding agent (Recommended, dev-only)
+
+```bash
+composer config minimum-stability beta
+composer config prefer-stable true
+composer config allow-plugins.symfony/ai-mate-composer-plugin true
+composer config allow-plugins.xormania/php-xor true
+composer require --dev xormania/uxor
+```
+
+One `require-dev` install brings in UXor Companion (`vendor/bin/uxor` plus Symfony AI Mate tools and skills), `symfony/ux-toolkit`, `symfony/http-client`, and `xormania/php-xor` (Mago static analysis, Serena PHP LSP/MCP, and headless browser diagnostics with Symfony Profiler correlation; `auto-setup: false` by default). It disappears completely with `--no-dev`.
+
+Then tell your coding agent: *"Set up UXor in this Symfony app and build [your screen]."* The bundled skills (`uxor-setup`, `uxor-build`, `uxor-verify`) handle prerequisites, recipe planning and installation, wiring checks, and live verification.
+
+Review compatibility, plugin opt-in controls (including how to disable or replace `xormania/php-xor`), and security boundaries in [Optional companion packages](INSTALL.md#optional-companion-packages).
+
+### Option 2 — Recipes only (Zero dev companion packages)
+
+Follow **[Set up the toolkit](INSTALL.md#requirements)** to enable Tailwind CSS v4, AssetMapper, StimulusBundle, and `symfony/ux-toolkit`, then install recipes directly:
+
+```bash
+php bin/console ux:install theme --kit=https://github.com/xormania/uxor:<version>
+php bin/console ux:install button --kit=https://github.com/xormania/uxor:<version>
+```
+
+Render components with standard Twig syntax and put your project's brand overrides in `assets/styles/theme.css` (imported after `uxor.css` in `assets/styles/app.css`):
+
+```twig
+<twig:Button variant="brand">Save changes</twig:Button>
+<twig:Button variant="outline">Cancel</twig:Button>
+```
+
+```css
+/* assets/styles/theme.css */
+:root {
+    --uxor-brand: #0f766e;
+}
+```
+
+Changing `--uxor-brand` automatically derives all light and dark brand fills, hover states, soft badges, borders, focus rings, checkboxes, radios, sliders, and Turbo progress bar colors via CSS `color-mix(in oklch, ...)`.
+
+<!-- bundle:omit:start -->
+Agents working without Composer companions can read [`llms.txt`](https://xormania.github.io/uxor/llms.txt) and [`recipes.json`](https://xormania.github.io/uxor/recipes.json) directly.
+<!-- bundle:omit:end -->
 
 ---
 
@@ -29,7 +80,7 @@
 - **One-line light &amp; dark re-theming.** Semantic color roles in [`theme`](theme/README.md) (`uxor.css`) pass 82 automated WCAG AA contrast checks across light and dark modes. Override `--uxor-brand` once in your own stylesheet (`theme.css`) to re-theme buttons, hovers, badges, focus rings, checkboxes, radios, sliders, and Turbo progress bars — while keeping `uxor.css` untouched for clean upgrades.
 - **Built for Turbo &amp; Live Components from day one.** Every interactive recipe — modals, drawers, dropdowns, popovers, tooltips, tabs, sidebars, data tables, calendars, rich-text editors, dropzones, and toasts — connects and cleans up properly across Turbo Drive visits, Frames, Streams, Back/Forward cache, and Live re-renders.
 - **Strict CSP &amp; defense-in-depth hardening.** Component recipes emit no inline scripts, inline styles, or inline event handlers, enforce tag allowlists (`as`), safe URL schemes (`href`, `src`, `formaction`), and `same_origin` POST form action validation on CSRF-bearing blocks, block `on…`, `srcset`, and `ping` attributes, and clear ephemeral secrets across Turbo snapshots and native browser bfcache (`uxor-ephemeral`, `password-input`). The [`layouts`](layouts/README.md#content-security-policy) base template supports strict CSP via per-request `csp_script_nonce` and `csp_style_nonce` values for its theme bootstrap and `importmap()` scripts; `as` and attribute names remain [trusted input](INSTALL.md#security-and-trusted-input) (never pass unchecked request data).
-- **Optional Composer companions.** Independently released companion packages provide offline recipe search and wiring checks ([`xormania/uxor`](https://github.com/xormania/uxor-companion)) and Mago/Serena static analysis plus headless browser diagnostics ([`xormania/php-xor`](https://github.com/xormania/php-xor)). Review their source, compatibility, provenance, and security boundaries in [Optional companion packages](INSTALL.md#optional-companion-packages).
+- **Optional Composer companions.** Independently released `require-dev` packages provide an all-in-one coding-agent starter ([`xormania/uxor`](https://github.com/xormania/uxor-companion), pulling in `symfony/ux-toolkit`, `symfony/http-client`, and `xormania/php-xor`) and standalone Symfony Mago/Serena static analysis plus headless browser diagnostics ([`xormania/php-xor`](https://github.com/xormania/php-xor)). Review their source, compatibility, and security boundaries in [Optional companion packages](INSTALL.md#optional-companion-packages).
 
 ---
 
@@ -46,42 +97,7 @@ Install only the recipes your application needs — dependencies are pulled auto
 | **Auth, Layouts &amp; Blocks** | 26 | [`oauth`](oauth/README.md), [`layouts`](layouts/README.md) (`app`, `auth`, `settings`, `error`, `blank`); **CRUD &amp; shell:** [`dashboard-home`](dashboard-home/README.md), [`resource-index`](resource-index/README.md), [`resource-detail`](resource-detail/README.md), [`form-page`](form-page/README.md), [`danger-zone`](danger-zone/README.md), [`user-menu`](user-menu/README.md), [`notification-center`](notification-center/README.md); **Auth:** [`login`](login/README.md), [`social-login`](social-login/README.md), [`signup`](signup/README.md), [`forgot-password`](forgot-password/README.md), [`reset-password`](reset-password/README.md), [`verify-email`](verify-email/README.md); **Settings:** [`settings-profile`](settings-profile/README.md), [`settings-password`](settings-password/README.md), [`settings-notifications`](settings-notifications/README.md), [`team-members`](team-members/README.md), [`settings-api-tokens`](settings-api-tokens/README.md), [`connected-accounts`](connected-accounts/README.md); **SaaS &amp; errors:** [`billing-overview`](billing-overview/README.md), [`pricing-table`](pricing-table/README.md), [`faq-section`](faq-section/README.md), [`onboarding-checklist`](onboarding-checklist/README.md), [`not-found`](not-found/README.md) |
 | **Shared Code** | 5 | [`attributes`](attributes/README.md) (`|uxor_safe_attributes`, `|uxor_safe_url` including `same_origin`), [`dialog`](dialog/README.md) (`DialogController` and transitions), [`floating`](floating/README.md), [`navigation`](navigation/README.md), [`turbo`](turbo/README.md) (`uxor-turbo.js`, `uxor-pending.js`, `uxor-change-cue`, `uxor-ephemeral`) |
 
-Browse the full catalog in [RECIPES.md](https://github.com/xormania/uxor/blob/0.3.9/docs/RECIPES.md) or try every component in light and dark mode in the [live recipe catalog](https://xormania.github.io/uxor/#recipes).
-
----
-
-## Quick start
-
-### 1. Prepare your Symfony application
-
-Follow **[Set up Symfony UX Toolkit](INSTALL.md)** to enable Tailwind CSS v4, AssetMapper, StimulusBundle, and `symfony/ux-toolkit` in your Symfony app.
-
-Want offline recipe search, Mate tools and skills, and static wiring checks, or Mago/Serena and headless browser diagnostics? Review [Optional companion packages](INSTALL.md#optional-companion-packages) for the independent `xormania/uxor` and `xormania/php-xor` repositories, Packagist packages, provenance, and security routes.
-
-### 2. Install a recipe and customize your brand
-
-```bash
-php bin/console ux:install theme --kit=https://github.com/xormania/uxor:<version>
-php bin/console ux:install button --kit=https://github.com/xormania/uxor:<version>
-```
-
-Render components with standard Twig syntax:
-
-```twig
-<twig:Button variant="brand">Save changes</twig:Button>
-<twig:Button variant="outline">Cancel</twig:Button>
-```
-
-Import `uxor.css` after Tailwind in `assets/styles/app.css`, and put your project's overrides in your own `assets/styles/theme.css`:
-
-```css
-/* assets/styles/theme.css */
-:root {
-    --uxor-brand: #0f766e;
-}
-```
-
-Changing `--uxor-brand` automatically derives all light and dark brand fills, hover states, soft badges, borders, focus rings, checkboxes, radios, sliders, and Turbo progress bar colors via CSS `color-mix(in oklch, ...)`.
+Browse the full catalog in [RECIPES.md](https://github.com/xormania/uxor/blob/0.4.0/docs/RECIPES.md) or try every component in light and dark mode in the [live recipe catalog](https://xormania.github.io/uxor/#recipes).
 
 ---
 
@@ -99,13 +115,13 @@ See [INSTALL.md](INSTALL.md#requirements) for full version constraints and setup
 | What you want to do | Read |
 | --- | --- |
 | Explore live components &amp; pages | [UXor Docs](https://xormania.github.io/uxor/) · [Live Demo App](https://xormania.github.io/uxor-demo-app/) |
-| Install recipes with UX Toolkit | [Toolkit Setup](INSTALL.md) · [Using &amp; Updating Recipes](https://github.com/xormania/uxor/blob/0.3.9/docs/GUIDE.md) |
-| Browse all 89 recipes | [Recipe Directory](https://github.com/xormania/uxor/blob/0.3.9/docs/RECIPES.md) |
-| Work with coding agents &amp; test an app | [For Agents](https://github.com/xormania/uxor/blob/0.3.9/FOR-AGENTS.md) · [Application Testing](https://github.com/xormania/uxor/blob/0.3.9/docs/APPLICATION-TESTING.md) · [Optional Project Snippet](https://github.com/xormania/uxor/blob/0.3.9/docs/PROJECT-AGENTS-SNIPPET.md) |
-| Contribute to UXor | [Contributor Guide](https://github.com/xormania/uxor/blob/0.3.9/CONTRIBUTING.md) · [Changelog](https://github.com/xormania/uxor/blob/0.3.9/CHANGELOG.md) · [Security Policy](https://github.com/xormania/uxor/blob/0.3.9/SECURITY.md) |
+| Install recipes with UX Toolkit | [Toolkit Setup](INSTALL.md) · [Using &amp; Updating Recipes](https://github.com/xormania/uxor/blob/0.4.0/docs/GUIDE.md) |
+| Browse all 89 recipes | [Recipe Directory](https://github.com/xormania/uxor/blob/0.4.0/docs/RECIPES.md) |
+| Work with coding agents &amp; test an app | [For Agents](https://github.com/xormania/uxor/blob/0.4.0/FOR-AGENTS.md) · [Application Testing](https://github.com/xormania/uxor/blob/0.4.0/docs/APPLICATION-TESTING.md) · [Optional Project Snippet](https://github.com/xormania/uxor/blob/0.4.0/docs/PROJECT-AGENTS-SNIPPET.md) |
+| Contribute to UXor | [Contributor Guide](https://github.com/xormania/uxor/blob/0.4.0/CONTRIBUTING.md) · [Changelog](https://github.com/xormania/uxor/blob/0.4.0/CHANGELOG.md) · [Security Policy](https://github.com/xormania/uxor/blob/0.4.0/SECURITY.md) |
 
 <!-- bundle:omit:start -->
-Published site machine-readable indexes (latest release): [`llms.txt`](https://xormania.github.io/uxor/llms.txt) · [`llms-full.txt`](https://xormania.github.io/uxor/llms-full.txt) · [`recipes.json`](https://xormania.github.io/uxor/recipes.json). Projects using the independent [`xormania/uxor`](https://github.com/xormania/uxor-companion) companion can read its bundled references via `uxor://reference/` and `uxor_catalog` and verify the synced kit tag and digest in `resources/uxor/index.json` ([Optional companion packages](INSTALL.md#optional-companion-packages)).
+Published site machine-readable indexes (latest release): [`llms.txt`](https://xormania.github.io/uxor/llms.txt) · [`llms-full.txt`](https://xormania.github.io/uxor/llms-full.txt) · [`recipes.json`](https://xormania.github.io/uxor/recipes.json). Projects using the independent [`xormania/uxor`](https://github.com/xormania/uxor-companion) companion can search recipes and read bundled references offline through its CLI and Symfony AI Mate tools ([Optional companion packages](INSTALL.md#optional-companion-packages)).
 <!-- bundle:omit:end -->
 
 ---

@@ -55,7 +55,7 @@ export type Measured = { counts: Counts; bytes: number; durationMs: number; inpM
  */
 export type RendererMetrics = { recalcStyleMs: number; layoutMs: number; scriptMs: number };
 
-/** One timed step as the `timing` annotation records it (tools/monthly/timings.mjs, tools/ci/release-timings.mjs read it). */
+/** One timed step as the `timing` annotation records it (tools/monthly/timings.py, tools/ci/release_timings.py read it). */
 export type Timing = { step: string; durationMs: number; inpMs: number | null; metrics?: Partial<Record<'tbtMs' | keyof RendererMetrics, number>> };
 
 /*
@@ -173,7 +173,7 @@ const sorted = (counts: Record<string, number>) => Object.fromEntries(Object.ent
  * passed, and read. `expect(name, action, expected)` measures the step and fails, naming it, on any count that differs
  * and on bytes over the budget. `warmUp(...actions)` runs steps uncounted. `measure` is the one place a step is
  * observed, its timings included: with PW_TIMINGS set, `expect` records each step's as a `timing` annotation of the
- * test, which the monthly job's timings report reads (tools/monthly/timings.mjs); they never fail a test.
+ * test, which the monthly job's timings report reads (tools/monthly/timings.py); they never fail a test.
  */
 export async function trackCounts(page: Page) {
     await trackListeners(page);

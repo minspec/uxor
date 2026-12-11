@@ -2,6 +2,9 @@
 
 namespace UXor\Website\Tests;
 
+use Symfony\Component\Filesystem\Filesystem;
+use UXor\Website\Website;
+
 final class GuidePageTest extends WebsiteTestCase
 {
     public function testEachRegisteredGuideHasOneTitleAndLinksItsMarkdown(): void
@@ -99,6 +102,20 @@ final class GuidePageTest extends WebsiteTestCase
         self::assertStringContainsString('href="/uxor/#recipes"', $install);
         self::assertStringContainsString('href="https://github.com/xormania/uxor/releases"', $install);
         self::assertStringContainsString('href="/uxor/application-testing/"', $install);
+
+        $contributing = self::page('contributing/index.html');
+        self::assertStringContainsString('href="/uxor/ci/"', $contributing);
+        self::assertStringContainsString('href="/uxor/testing/"', $contributing);
+        self::assertStringContainsString('href="/uxor/agent-assurance/"', $contributing);
+        self::assertStringContainsString('href="https://github.com/xormania/uxor/blob/0.4.0/tools/check"', $contributing);
+        $ci = self::page('ci/index.html');
+        self::assertStringContainsString('href="/uxor/contributing/"', $ci);
+        self::assertStringContainsString('href="/uxor/testing/#release-checks"', $ci);
+        self::assertStringContainsString('href="https://github.com/xormania/uxor/blob/0.4.0/.github/workflows/ci.yml"', $ci);
+        self::assertStringContainsString('](ci.md)', self::page('contributing.md'));
+        self::assertStringContainsString('](https://github.com/xormania/uxor/blob/0.4.0/tools/check)', self::page('contributing.md'));
+        self::assertStringContainsString('](contributing.md)', self::page('ci.md'));
+        self::assertStringContainsString('](https://github.com/xormania/uxor/blob/0.4.0/.github/workflows/ci.yml)', self::page('ci.md'));
     }
 
     public function testNestedGuidesResolveSiblingAndRootLinksInHtmlAndMarkdown(): void
@@ -127,5 +144,101 @@ final class GuidePageTest extends WebsiteTestCase
             self::assertStringContainsString('](https://github.com/xormania/uxor/blob/0.4.0/'.$document.')', $install);
         }
         self::assertStringContainsString('](https://github.com/xormania/uxor/releases)', $install);
+    }
+
+    public function testTheHomeAndInstallPagesOfferBothQuickStartLanes(): void
+    {
+        $home = self::page('index.html');
+        $homeDom = \Dom\HTMLDocument::createFromString($home, LIBXML_NOERROR);
+        $agentLane = $homeDom->querySelector('#quickstart-agent');
+        $recipesLane = $homeDom->querySelector('#install');
+        self::assertNotNull($agentLane, 'homepage exposes Option 1 coding-agent quick start');
+        self::assertNotNull($recipesLane, 'homepage exposes Option 2 recipes-only quick start');
+        self::assertStringContainsString('composer require --dev xormania/uxor', $agentLane->textContent);
+        self::assertStringContainsString('allow-plugins.xormania/php-xor true', $agentLane->textContent);
+        self::assertNotNull($agentLane->querySelector('a[href="/uxor/install/#optional-companion-packages"]'));
+        self::assertCount(1, $recipesLane->querySelectorAll('pre'), '#install keeps one code block for copy-button checks');
+        self::assertStringContainsString('php bin/console ux:install theme --kit=https://github.com/xormania/uxor:'.self::RELEASE, $recipesLane->textContent);
+        self::assertNotNull($recipesLane->querySelector('a[href="/uxor/install/"]'));
+        self::assertNotNull($recipesLane->querySelector('a[href="/uxor/llms.txt"]'));
+        self::assertNotNull($recipesLane->querySelector('a[href="/uxor/recipes.json"]'));
+
+        preg_match_all('/(?<![\w-])id="([^"]+)"/', $home, $ids);
+        self::assertSame(array_unique($ids[1]), $ids[1], 'homepage keeps unique ids');
+
+        $install = self::page('install/index.html');
+        self::assertStringContainsString('composer require --dev xormania/uxor', $install);
+        self::assertStringContainsString('uxor-setup', $install);
+        self::assertStringContainsString('Option 2 — Recipes only', $install);
+    }
+
+    public function testHistoricalPinnedRepositoryLinksInChangelogKeepTheirOriginalReleaseRef(): void
+    {
+        $source = file_get_contents(self::source().'/CHANGELOG.md');
+        self::assertIsString($source);
+        preg_match_all('#https://github\.com/xormania/uxor/blob/0\.3\.7/[^\s)]+#', $source, $matches);
+        self::assertNotEmpty($matches[0], 'CHANGELOG.md contains historical 0.3.7 blob links');
+        foreach (array_unique($matches[0]) as $historical) {
+            $rewritten = str_replace('/blob/0.3.7/', '/blob/'.self::RELEASE.'/', $historical);
+            foreach (['changelog/index.html', 'changelog.md', 'llms-full.txt'] as $page) {
+                $content = self::page($page);
+                self::assertStringContainsString($historical, $content, $page);
+                self::assertStringNotContainsString($rewritten, $content, $page);
+            }
+        }
+    }
+
+    public function testGuideAndRecipeMarkdownStripRawHtmlAndBlockUnsafeLinks(): void
+    {
+        $fs = new Filesystem();
+        $tmp = sys_get_temp_dir().'/uxor-xss-'.bin2hex(random_bytes(8));
+        try {
+            $source = $tmp.'/source';
+            $output = $tmp.'/out';
+            $fs->mirror(self::source(), $source);
+
+            $payload = implode("\n\n", [
+                '<script>window.__xss = 1;</script>',
+                '<img src="x" onerror="window.__xss = 2">',
+                '<svg onload="window.__xss = 3"></svg>',
+                '[evil js](javascript:alert(1)) and [evil data](data:text/html,<script>alert(1)</script>)',
+                '[Safe link](https://example.com) and `<script>inline-code</script>`.',
+            ]);
+
+            $fs->dumpFile($source.'/handbook/nested/start.md', "# First steps\n\n".$payload."\n");
+            $fs->dumpFile(
+                $source.'/duplicate-snippets/README.md',
+                "# Duplicate snippets\n\nSummary.\n\n## Usage\n\n".$payload."\n",
+            );
+
+            (new Website($source, '/uxor', self::SITE, self::RELEASE, 'main', 'abc1234def', '0.3.7', self::LASTMOD))->build($output);
+
+            foreach ([
+                ['nested-start/index.html', '[data-testid="guide"]'],
+                ['r/duplicate-snippets/index.html', '[data-testid="recipe-doc"]'],
+            ] as [$page, $selector]) {
+                $html = $fs->readFile($output.'/'.$page);
+                $dom = \Dom\HTMLDocument::createFromString($html, LIBXML_NOERROR);
+                $container = $dom->querySelector($selector);
+                self::assertNotNull($container, $page);
+                self::assertCount(0, $container->querySelectorAll('script'), $page.': raw <script> stripped');
+                self::assertCount(0, $container->querySelectorAll('img'), $page.': raw <img> stripped');
+                self::assertCount(0, $container->querySelectorAll('svg'), $page.': raw <svg> stripped');
+                foreach ($container->querySelectorAll('*') as $node) {
+                    foreach ($node->attributes as $attr) {
+                        self::assertStringStartsNotWith('on', strtolower($attr->name), $page.': no inline event handler');
+                    }
+                }
+                foreach ($container->querySelectorAll('a[href]') as $link) {
+                    $href = strtolower(trim($link->getAttribute('href')));
+                    self::assertStringStartsNotWith('javascript:', $href, $page.': no javascript: href');
+                    self::assertStringStartsNotWith('data:', $href, $page.': no data: href');
+                }
+                self::assertNotNull($container->querySelector('a[href="https://example.com"]'), $page.': safe link kept');
+                self::assertStringContainsString('&lt;script&gt;inline-code&lt;/script&gt;', $html, $page.': inline code escaped');
+            }
+        } finally {
+            $fs->remove($tmp);
+        }
     }
 }

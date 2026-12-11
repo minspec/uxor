@@ -10,7 +10,7 @@ import { layoutPages } from './inventory';
  * on a fresh page, every step timed by the interaction-count harness (tests/e2e/counts.ts, `time`): its duration until
  * the update it waits for has landed, its longest interaction (INP), its total blocking time and, in Chromium, the
  * renderer's style, layout and script time. Report only: each step leaves a `timing` annotation that
- * tools/ci/release-timings.mjs reads (median over the runs, against tests/perf/baseline.json); no timing fails a test.
+ * tools/ci/release_timings.py reads (median over the runs, against tests/perf/baseline.json); no timing fails a test.
  * The steps' behavior still does: a step that does not complete fails.
  *
  * Links are followed from the keyboard, as in counts.spec.ts: a pointer over a link makes Turbo prefetch it.

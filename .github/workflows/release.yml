@@ -110,7 +110,7 @@ jobs:
         name: Tag and publish new versions
         needs: check
         if: needs.check.outputs.versions != ''
-        runs-on: ubuntu-24.04
+        runs-on: ubuntu-24.04-arm
         timeout-minutes: 10
         outputs:
             versions: ${{ needs.check.outputs.versions }}
@@ -229,3 +229,207 @@ jobs:
             # the version this release cuts, which pages.yml resolves to its published Release and its tag's commit
             # (never the commit this run's CI passed on, which can be a later one)
             release: ${{ needs.check.outputs.newest }}
+
+    # Fast-forward dev to the newly tagged release commit on main (never force-push). When dev has already diverged
+    # (for example after an urgent hotfix release or a concurrent merge to dev), fall back to opening or updating a
+    # checked sync/<version> pull request into dev. Retryable on fresh runs after release already succeeded; skips
+    # cleanly on forks or when the App variable is not configured, and exits cleanly when dev already contains main.
+    sync-dev:
+        name: Sync main into dev
+        needs: [check, release]
+        if: >-
+            always()
+            && !cancelled()
+            && github.repository == 'xormania/uxor'
+            && needs.check.result == 'success'
+            && (needs.release.result == 'success' || needs.release.result == 'skipped')
+            && needs.check.outputs.newest != ''
+            && vars.UXOR_RELEASE_SYNC_APP_CLIENT_ID != ''
+        runs-on: ubuntu-24.04-arm
+        timeout-minutes: 5
+        environment: release-sync
+        concurrency:
+            group: release-sync-dev
+            cancel-in-progress: false
+        permissions:
+            contents: read
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  ref: main
+                  fetch-depth: 0
+                  persist-credentials: false
+
+            - id: app-token
+              uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
+              with:
+                  client-id: ${{ vars.UXOR_RELEASE_SYNC_APP_CLIENT_ID }}
+                  private-key: ${{ secrets.UXOR_RELEASE_SYNC_APP_PRIVATE_KEY }}
+                  permission-contents: write
+                  permission-pull-requests: write
+
+            - name: Fast-forward dev or open a sync pull request
+              id: sync
+              env:
+                  GH_TOKEN: ${{ steps.app-token.outputs.token }}
+                  APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+                  COMMIT: ${{ needs.check.outputs.commit }}
+                  VERSION: ${{ needs.check.outputs.newest }}
+                  REPO: ${{ github.repository }}
+                  REPO_OWNER: ${{ github.repository_owner }}
+              run: |
+                  if [ -z "$VERSION" ] || ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+                      echo "::error::Invalid or missing release version: ${VERSION:-<empty>}"
+                      exit 1
+                  fi
+                  git merge-base --is-ancestor "$COMMIT" HEAD || { echo "::error::$COMMIT is not on main"; exit 1; }
+                  auth_header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+                  git_remote() {
+                      GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
+                          GIT_CONFIG_VALUE_0="$auth_header" \
+                          git "$@"
+                  }
+
+                  summary_file="${GITHUB_STEP_SUMMARY:-/dev/null}"
+                  err_dir="${RUNNER_TEMP:-/tmp}"
+                  git_remote fetch --no-tags origin refs/heads/dev:refs/remotes/origin/dev
+                  dev_sha=$(git rev-parse refs/remotes/origin/dev)
+
+                  if git merge-base --is-ancestor "$COMMIT" "$dev_sha"; then
+                      echo "dev (${dev_sha:0:8}) already contains $VERSION (${COMMIT:0:8}); nothing to sync." | tee -a "$summary_file"
+                      exit 0
+                  fi
+
+                  if git merge-base --is-ancestor "$dev_sha" "$COMMIT"; then
+                      ff_err_file="$err_dir/sync-ff.err"
+                      if git_remote push origin "$COMMIT:refs/heads/dev" 2>"$ff_err_file"; then
+                          echo "Fast-forwarded dev from ${dev_sha:0:8} to ${COMMIT:0:8} ($VERSION)." | tee -a "$summary_file"
+                          exit 0
+                      fi
+                      cat "$ff_err_file" >&2
+                      if grep -qiE 'workflow|workflows.*permission|refusing to allow a GitHub App' "$ff_err_file"; then
+                          {
+                              echo "::error::Cannot fast-forward dev to main ($VERSION, ${COMMIT:0:8}) because uxor-release-sync intentionally lacks workflows: write permission."
+                              echo "A maintainer should merge origin/main into dev locally."
+                          } | tee -a "$summary_file" >&2
+                          exit 1
+                      fi
+                      echo "Fast-forward push to dev was declined (dev moved concurrently); falling back to a sync pull request."
+                      git_remote fetch --no-tags origin refs/heads/dev:refs/remotes/origin/dev
+                      dev_sha=$(git rev-parse refs/remotes/origin/dev)
+                      if git merge-base --is-ancestor "$COMMIT" "$dev_sha"; then
+                          echo "dev (${dev_sha:0:8}) now contains $VERSION (${COMMIT:0:8}); nothing to sync." | tee -a "$summary_file"
+                          exit 0
+                      fi
+                  fi
+
+                  owner="${REPO_OWNER:-${REPO%%/*}}"
+                  repo_name="${REPO#*/}"
+                  branch="sync/$VERSION"
+
+                  find_open_sync_pr() {
+                      local expected_sha="$1"
+                      gh api --method GET "repos/${REPO}/pulls" \
+                          -f state=open -f base=dev -f "head=${owner}:${branch}" \
+                          | jq -r \
+                              --arg repo "$REPO" \
+                              --arg owner "$owner" \
+                              --arg repo_name "$repo_name" \
+                              --arg branch "$branch" \
+                              --arg sha "$expected_sha" \
+                              '[.[] | select(
+                                  .state == "open"
+                                  and .base.ref == "dev"
+                                  and .head.ref == $branch
+                                  and (.head.repo.full_name // "") == $repo
+                                  and (.head.repo.owner.login // "") == $owner
+                                  and (.head.repo.name // "") == $repo_name
+                                  and ($sha == "" or .head.sha == $sha)
+                              )][0] | if . == null then "" else "\(.html_url)\t\(.head.sha)" end'
+                  }
+
+                  remote_sync_sha=$(git_remote ls-remote --heads origin "refs/heads/$branch" | awk -v ref="refs/heads/$branch" '$2 == ref { print $1; exit }')
+                  if [ -n "$remote_sync_sha" ]; then
+                      git_remote fetch --no-tags origin "refs/heads/$branch:refs/remotes/origin/$branch"
+                      remote_sync_sha=$(git rev-parse "refs/remotes/origin/$branch")
+                  fi
+
+                  bot_name="${APP_SLUG:-uxor-release-sync}[bot]"
+                  bot_id=$(gh api "users/${bot_name}" --jq .id 2>/dev/null || true)
+                  [[ "$bot_id" =~ ^[0-9]+$ ]] || bot_id='41898282'
+                  git config user.name "$bot_name"
+                  git config user.email "${bot_id}+${bot_name}@users.noreply.github.com"
+
+                  git checkout -B "$branch" "$dev_sha"
+                  if ! git merge --no-ff "$COMMIT" -m "chore(release): merge main ($VERSION) into dev"; then
+                      git merge --abort || true
+                      echo "::warning::Could not merge main ($VERSION, ${COMMIT:0:8}) into dev (${dev_sha:0:8}) cleanly; merge main into dev manually." | tee -a "$summary_file"
+                      exit 1
+                  fi
+                  merge_sha=$(git rev-parse HEAD)
+                  merge_tree=$(git rev-parse 'HEAD^{tree}')
+
+                  existing_pr=$(find_open_sync_pr "")
+                  existing_url=""
+                  existing_sha=""
+                  if [ -n "$existing_pr" ]; then
+                      IFS=$'\t' read -r existing_url existing_sha <<< "$existing_pr"
+                  fi
+
+                  if [ -n "$existing_url" ] && [ -n "$remote_sync_sha" ] \
+                      && [ "$existing_sha" = "$remote_sync_sha" ] \
+                      && git merge-base --is-ancestor "$COMMIT" "$existing_sha" \
+                      && git merge-base --is-ancestor "$dev_sha" "$existing_sha" \
+                      && [ "$(git rev-parse "${existing_sha}^{tree}")" = "$merge_tree" ]; then
+                      echo "Sync pull request already open for $VERSION (${existing_sha:0:8}): $existing_url" | tee -a "$summary_file"
+                      exit 0
+                  fi
+
+                  workflow_changes=$(git diff --name-only "$dev_sha" "$merge_sha" -- .github/workflows/)
+                  if [ -z "$workflow_changes" ]; then
+                      workflow_changes=$(git log --format= --name-only "$dev_sha..$merge_sha" -- .github/workflows/ | sort -u)
+                  fi
+                  if [ -n "$workflow_changes" ]; then
+                      {
+                          echo "::error::Cannot push sync branch $branch for $VERSION because merging main (${COMMIT:0:8}) into dev (${dev_sha:0:8}) modifies .github/workflows/."
+                          echo "The uxor-release-sync GitHub App intentionally lacks workflows: write permission."
+                          echo "A maintainer should merge origin/main into dev locally (for example: git checkout -b $branch origin/dev && git merge --no-ff origin/main)."
+                      } | tee -a "$summary_file" >&2
+                      exit 1
+                  fi
+
+                  push_err_file="$err_dir/sync-push.err"
+                  push_ok=true
+                  if [ -n "$remote_sync_sha" ]; then
+                      git_remote push --force-with-lease="refs/heads/$branch:$remote_sync_sha" origin "$merge_sha:refs/heads/$branch" 2>"$push_err_file" || push_ok=false
+                  else
+                      git_remote push origin "$merge_sha:refs/heads/$branch" 2>"$push_err_file" || push_ok=false
+                  fi
+                  if [ "$push_ok" != true ]; then
+                      cat "$push_err_file" >&2
+                      if grep -qiE 'workflow|workflows.*permission|refusing to allow a GitHub App' "$push_err_file"; then
+                          {
+                              echo "::error::GitHub rejected pushing $branch because uxor-release-sync intentionally lacks workflows: write permission."
+                              echo "A maintainer should merge origin/main into dev locally (for example: git checkout -b $branch origin/dev && git merge --no-ff origin/main)."
+                          } | tee -a "$summary_file" >&2
+                      else
+                          echo "::error::Failed to push sync branch $branch (${merge_sha:0:8}) to origin." | tee -a "$summary_file" >&2
+                      fi
+                      exit 1
+                  fi
+
+                  verified_pr=$(find_open_sync_pr "$merge_sha")
+                  if [ -n "$verified_pr" ]; then
+                      IFS=$'\t' read -r verified_url _ <<< "$verified_pr"
+                      echo "Updated sync pull request for $VERSION (${merge_sha:0:8}): $verified_url" | tee -a "$summary_file"
+                      exit 0
+                  fi
+                  if [ -n "$existing_url" ]; then
+                      echo "::error::Existing sync pull request ($existing_url) did not update to pushed commit ${merge_sha:0:8}; verify the pull request manually." | tee -a "$summary_file" >&2
+                      exit 1
+                  fi
+
+                  pr_url=$(gh pr create --repo "$REPO" --base dev --head "$branch" \
+                      --title "chore(release): merge main ($VERSION) into dev" \
+                      --body "Syncs the tagged \`$VERSION\` release commit (\`${COMMIT:0:8}\`) from \`main\` into \`dev\` after publication because \`dev\` had diverged from \`main\`.")
+                  echo "Opened sync pull request for $VERSION (${merge_sha:0:8}): $pr_url" | tee -a "$summary_file"

@@ -38,7 +38,7 @@ return [
         'version' => '2.7.0',
     ],
     '@orchidjs/sifter' => [
-        'version' => '1.1.0',
+        'version' => '1.2.0',
     ],
     '@orchidjs/unicode-variants' => [
         'version' => '1.2.2',
@@ -47,91 +47,91 @@ return [
         'path' => './vendor/symfony/ux-chartjs/assets/dist/controller.js',
     ],
     'chart.js' => [
-        'version' => '4.6.2',
+        'version' => '4.6.3',
     ],
     '@kurkle/color' => [
         'version' => '0.6.6',
     ],
     '@tiptap/core' => [
-        'version' => '3.35.0',
+        'version' => '3.35.2',
     ],
     '@tiptap/core/jsx-runtime' => [
-        'version' => '3.35.0',
+        'version' => '3.35.2',
     ],
     '@tiptap/extension-blockquote' => [
-        'version' => '3.35.0',
+        'version' => '3.35.2',
     ],
     '@tiptap/extension-bold' => [
-        'version' => '3.35.0',
+        'version' => '3.35.2',
     ],
     '@tiptap/extension-code' => [
-        'version' => '3.35.0',
+        'version' => '3.35.2',
     ],
     '@tiptap/extension-document' => [
-        'version' => '3.35.0',
+        'version' => '3.35.2',
     ],
     '@tiptap/extension-hard-break' => [
-        'version' => '3.35.0',
+        'version' => '3.35.2',
     ],
     '@tiptap/extension-heading' => [
-        'version' => '3.35.0',
+        'version' => '3.35.2',
     ],
     '@tiptap/extension-horizontal-rule' => [
-        'version' => '3.35.0',
+        'version' => '3.35.2',
     ],
     '@tiptap/extension-italic' => [
-        'version' => '3.35.0',
+        'version' => '3.35.2',
     ],
     '@tiptap/extension-link' => [
-        'version' => '3.35.0',
+        'version' => '3.35.2',
     ],
     '@tiptap/extension-list' => [
-        'version' => '3.35.0',
+        'version' => '3.35.2',
     ],
     '@tiptap/extension-paragraph' => [
-        'version' => '3.35.0',
+        'version' => '3.35.2',
     ],
     '@tiptap/extension-strike' => [
-        'version' => '3.35.0',
+        'version' => '3.35.2',
     ],
     '@tiptap/extension-text' => [
-        'version' => '3.35.0',
+        'version' => '3.35.2',
     ],
     '@tiptap/extension-underline' => [
-        'version' => '3.35.0',
+        'version' => '3.35.2',
     ],
     '@tiptap/extensions' => [
-        'version' => '3.35.0',
+        'version' => '3.35.2',
     ],
     '@tiptap/pm/commands' => [
-        'version' => '3.35.0',
+        'version' => '3.35.2',
     ],
     '@tiptap/pm/dropcursor' => [
-        'version' => '3.35.0',
+        'version' => '3.35.2',
     ],
     '@tiptap/pm/gapcursor' => [
-        'version' => '3.35.0',
+        'version' => '3.35.2',
     ],
     '@tiptap/pm/history' => [
-        'version' => '3.35.0',
+        'version' => '3.35.2',
     ],
     '@tiptap/pm/keymap' => [
-        'version' => '3.35.0',
+        'version' => '3.35.2',
     ],
     '@tiptap/pm/model' => [
-        'version' => '3.35.0',
+        'version' => '3.35.2',
     ],
     '@tiptap/pm/schema-list' => [
-        'version' => '3.35.0',
+        'version' => '3.35.2',
     ],
     '@tiptap/pm/state' => [
-        'version' => '3.35.0',
+        'version' => '3.35.2',
     ],
     '@tiptap/pm/transform' => [
-        'version' => '3.35.0',
+        'version' => '3.35.2',
     ],
     '@tiptap/pm/view' => [
-        'version' => '3.35.0',
+        'version' => '3.35.2',
     ],
     'linkifyjs' => [
         'version' => '4.4.0',
@@ -149,7 +149,7 @@ return [
         'version' => '1.4.1',
     ],
     'prosemirror-history' => [
-        'version' => '1.5.2',
+        'version' => '1.5.3',
     ],
     'prosemirror-keymap' => [
         'version' => '1.2.3',
@@ -164,10 +164,10 @@ return [
         'version' => '1.4.4',
     ],
     'prosemirror-transform' => [
-        'version' => '1.12.7',
+        'version' => '1.12.8',
     ],
     'prosemirror-view' => [
-        'version' => '1.43.0',
+        'version' => '1.44.3',
     ],
     'rope-sequence' => [
         'version' => '1.3.4',

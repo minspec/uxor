@@ -6,7 +6,8 @@ name: Release checks
 # - Release suite (`release`, `dark`, `harsh` in Chromium) + randomized PHPUnit property tests
 # - Cross-browser verification (`firefox` and `webkit` behavior suites, on every pull request into main)
 # - Production image (`frankenphp_prod` build and live smoke checks)
-# - Release plan dry-run (`tools/release-plan.sh --dry-run --expect`) and companion readiness (`tools/check-companions.mjs --live`)
+# - Release plan dry-run (`tools/release-plan.sh --dry-run --expect/--expect-new`) and companion readiness (`tools/check_companions.py --live`) in parallel so suites run from day one
+# - Target branch guard on pull requests into main (same-repository dev or release/X.Y.Z only)
 #
 # - On a pull request into main (every release PR): main's ruleset requires this check (`Release checks`).
 # - Once a day on dev (`Start on dev` dispatches `workflow_dispatch` with `daily=true` so failures show on dev, not main):
@@ -43,7 +44,7 @@ jobs:
     start:
         name: Start on dev
         if: github.event_name == 'schedule'
-        runs-on: ubuntu-24.04
+        runs-on: ubuntu-24.04-arm
         timeout-minutes: 5
         permissions:
             actions: write # start release-checks.yml on dev
@@ -53,12 +54,13 @@ jobs:
                   REPO: ${{ github.repository }}
               run: gh workflow run release-checks.yml --repo "$REPO" --ref dev -f daily=true
 
-    # Validate the release plan and companion readiness on pull requests, and freeze the target revision.
+    # Verify pull request target policy (same-repository dev or release/X.Y.Z only) and freeze the target revision.
+    # Release plan and companion checks run in a parallel sibling job so suites never starve on draft release PRs.
     # Release checks never skip via artifact markers or doc-only filters.
     changed:
         name: What to check
         if: github.event_name != 'schedule'
-        runs-on: ubuntu-24.04
+        runs-on: ubuntu-24.04-arm
         timeout-minutes: 5
         permissions:
             contents: read
@@ -66,32 +68,20 @@ jobs:
             ref: ${{ steps.resolve.outputs.ref }}
             target_ref: ${{ steps.resolve.outputs.target_ref }}
         steps:
-            - if: github.event_name == 'pull_request'
-              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              with:
-                  persist-credentials: false
-                  fetch-depth: 0
-
-            # The plan release.yml will make once the merge reaches main, on the pull request's merge commit
-            # (GITHUB_SHA). From a release/X.Y.Z branch, --expect requires X.Y.Z first, untagged, its heading added by
-            # this merge commit, with notes; any other pull request's plan expects no number.
-            - name: Plan the release on the merge commit
-              id: release-plan
+            - name: Verify pull request target policy
+              id: branch-policy
               if: github.event_name == 'pull_request'
               env:
                   HEAD_REF: ${{ github.head_ref }}
+                  HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+                  REPO: ${{ github.repository }}
+                  PR_NUMBER: ${{ github.event.pull_request.number }}
               run: |
-                  case "$HEAD_REF" in
-                      release/*) tools/release-plan.sh --dry-run --ref "$GITHUB_SHA" --expect "${HEAD_REF#release/}" ;;
-                      *) tools/release-plan.sh --dry-run --ref "$GITHUB_SHA" ;;
-                  esac
-
-            - name: Verify advertised companion package readiness
-              id: companion-readiness
-              if: github.event_name == 'pull_request'
-              env:
-                  GH_TOKEN: ${{ github.token }}
-              run: node tools/check-companions.mjs --live
+                  if [ "$HEAD_REPO" = "$REPO" ] && { [ "$HEAD_REF" = dev ] || [[ "$HEAD_REF" =~ ^release/[0-9]+\.[0-9]+\.[0-9]+$ ]]; }; then
+                      exit 0
+                  fi
+                  echo "::error::UXor keeps main at the latest published release. Ordinary contributions must target dev (retarget with: gh pr edit ${PR_NUMBER:-<number>} --base dev). Only same-repository dev or release/X.Y.Z pull requests may merge into main."
+                  exit 1
 
             - name: Freeze target revision
               id: resolve
@@ -103,6 +93,45 @@ jobs:
                       target_ref=dev
                   fi
                   printf 'ref=%s\ntarget_ref=%s\n' "$GITHUB_SHA" "$target_ref" >> "$GITHUB_OUTPUT"
+
+    # The plan release.yml will make once the merge reaches main, on the pull request's merge commit (GITHUB_SHA),
+    # plus advertised companion package readiness. Runs in parallel with the browser/image suites so a draft release
+    # PR gets full suite feedback before its final release commit lands, while still gating Release checks via verdict.
+    release-plan:
+        name: Release plan and companions
+        needs: changed
+        if: github.event_name == 'pull_request'
+        runs-on: ubuntu-24.04-arm
+        timeout-minutes: 5
+        permissions:
+            contents: read
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+                  fetch-depth: 0
+
+            # From release/X.Y.Z, --expect requires X.Y.Z first, untagged, added by this merge commit, with notes.
+            # From dev, --expect-new requires a new untagged X.Y.Z heading added by this merge commit, with notes.
+            - name: Plan the release on the merge commit
+              id: release-plan
+              env:
+                  HEAD_REF: ${{ github.head_ref }}
+              run: |
+                  case "$HEAD_REF" in
+                      release/*) tools/release-plan.sh --dry-run --ref "$GITHUB_SHA" --expect "${HEAD_REF#release/}" ;;
+                      dev) tools/release-plan.sh --dry-run --ref "$GITHUB_SHA" --expect-new ;;
+                      *)
+                          echo "::error::Unexpected release pull request branch: $HEAD_REF"
+                          exit 1
+                          ;;
+                  esac
+
+            - name: Verify advertised companion package readiness
+              id: companion-readiness
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: python3 -I -S -B tools/check_companions.py --live
 
     checks:
         name: Release suite (${{ matrix.lane }})
@@ -119,7 +148,7 @@ jobs:
                 working-directory: release-checks-target
         env:
             RELEASE_LANE: ${{ matrix.lane }}
-            RELEASE_RUNNER: ../tools/ci/release-checks.mjs
+            RELEASE_RUNNER: ../tools/ci/release_checks.py
             RELEASE_TOOLS: ../tools/ci
             XDEBUG_MODE: 'off' # the test host starts with it off by default (compose.override.yaml); set here so CI does not depend on that default, and the tests do not use it
         steps:
@@ -163,12 +192,8 @@ jobs:
               with:
                   node-version: 26
 
-            # The test host runs in Symfony Docker (test-host/compose.yaml): FrankenPHP in worker mode, PHP 8.5
-            - id: buildx
-              uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-            # reads the image cache CI writes for dev and main (ci.yml, *Name the build cache*: a public package, so no
-            # login); writes none
+            # reads the BuildKit layer cache and digest-verified Playwright mirror CI writes for dev and main
+            # (ci.yml, *Name the build cache*: a public package, so no login); writes none
             - name: Name the build cache
               id: cache
               env:
@@ -176,6 +201,21 @@ jobs:
               run: |
                   image="ghcr.io/${REPO,,}-cache"
                   echo "image=$image" >> "$GITHUB_OUTPUT"
+
+            # The test host runs in Symfony Docker (test-host/compose.yaml): FrankenPHP in worker mode, PHP 8.5.
+            # Release checks always build frankenphp_dev locally from the checked-out Dockerfile rather than pulling
+            # a mutable prebuilt dev-<hash> tag; Playwright uses the digest-verified GHCR mirror.
+            - name: Set up Buildx
+              id: buildx
+              uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+            - name: Start pulling the Playwright image
+              id: pull
+              env:
+                  CACHE_IMAGE: ${{ steps.cache.outputs.image }}
+              run: |
+                  python3 -I -S -B "$RELEASE_TOOLS/background.py" start playwright-image -- \
+                      python3 -I -S -B "$RELEASE_TOOLS/image_cache.py" pull-playwright --root . --cache-image "$CACHE_IMAGE"
 
             - name: Build the test host image
               id: image
@@ -207,29 +247,60 @@ jobs:
               working-directory: release-checks-target/test-host
               run: docker compose exec -T php php ../tools/sync-test-host
 
-            # The browser runs in the Playwright image pinned by UXor (see playwright.config.ts), as in CI
+            # The browser runs in the Playwright image pinned by UXor (tools/playwright-image.json), as in CI
             - name: Install Playwright
               id: install
+              env:
+                  CACHE_IMAGE: ${{ steps.cache.outputs.image }}
               run: |
                   npm ci
-                  # the image pinned by digest; fails when its tag is not the locked @playwright/test (tools/playwright-image.mjs)
-                  image=$(node tools/playwright-image.mjs)
-                  docker pull "$image"
+                  status=0
+                  python3 -I -S -B "$RELEASE_TOOLS/background.py" wait playwright-image --timeout 300 || status=$?
+                  if [ "$status" -eq 2 ]; then
+                      python3 -I -S -B "$RELEASE_TOOLS/image_cache.py" pull-playwright --root . --cache-image "$CACHE_IMAGE"
+                  elif [ "$status" -ne 0 ]; then
+                      exit "$status"
+                  fi
 
             - name: Prepare the tests
               id: prepare
               env:
                   TEST_HOST_URL: https://localhost
-              run: node tools/prepare-tests.mjs
+              run: node tests/e2e/prepare-tests.mjs
 
-            # One project per lane: release (timings, fuzz, long session) has one worker; dark and harsh have two.
+            - name: Start the browser server
+              id: browser-server
+              env:
+                  CACHE_IMAGE: ${{ steps.cache.outputs.image }}
+              run: |
+                  if ss -Hltn 'sport = :3000' | grep -q .; then
+                      echo "::error::port 3000 is already in use: the browser server cannot start"; ss -ltnp 'sport = :3000'; exit 1
+                  fi
+                  [ -f "$PWD/node_modules/playwright/cli.js" ] || { echo "::error::node_modules/playwright/cli.js is missing"; exit 1; }
+                  image=$(python3 -I -S -B "$RELEASE_TOOLS/image_cache.py" resolve-playwright --root . --cache-image "$CACHE_IMAGE")
+                  docker run -d --rm --init --name playwright-browser --network host \
+                      --mount "type=bind,source=$PWD/node_modules,target=/opt/browser/node_modules,readonly" \
+                      "$image" node /opt/browser/node_modules/playwright/cli.js run-server --port 3000 --host 127.0.0.1 > /dev/null
+                  for _ in $(seq 1 120); do
+                      if [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/)" != 000 ]; then
+                          echo "browser server up: $image"; exit 0
+                      fi
+                      [ "$(docker inspect --format '{{.State.Running}}' playwright-browser 2>/dev/null)" = true ] || break
+                      sleep 1
+                  done
+                  echo "::error::the browser server did not answer on port 3000"; docker logs playwright-browser 2>&1 | tail -50 || true
+                  docker rm -f playwright-browser > /dev/null 2>&1 || true; exit 1
+
+            # One project per lane: release (timings, fuzz, long session) has one worker; dark has two, and harsh has three.
             # Each job has its own machine, so behavior tests never compete with the timing measurements.
             - name: Playwright (release checks)
               id: tests
               env:
                   TEST_HOST_URL: https://localhost
+                  PW_BROWSER_WS_ENDPOINT: ws://127.0.0.1:3000/
+                  PW_DIRECT_NETWORK: '1'
                   RELEASE_CHECKS: '1' # adds the release, release-dark and release-harsh projects
-              run: node "$RELEASE_RUNNER" run
+              run: python3 -I -S -B "$RELEASE_RUNNER" run
 
             # Verify the pre-run selection and a passed attempt for every selected case, including the required files
             # in each release project. An incomplete run fails here even if Playwright exited successfully.
@@ -238,7 +309,7 @@ jobs:
               if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
               env:
                   RELEASE_SELECTION_SHA256: ${{ steps.tests.outputs.selection-sha256 }}
-              run: node "$RELEASE_RUNNER" evidence
+              run: python3 -I -S -B "$RELEASE_RUNNER" evidence
 
             # The PHP properties (test-host/tests/Property) with a random seed and more runs than CI's fixed one; the seed is
             # printed, and SEED=<seed> PROPERTY_RUNS=2000 bin/phpunit --group property replays it
@@ -252,7 +323,7 @@ jobs:
                   echo "PHPUnit properties: \`SEED=$seed PROPERTY_RUNS=2000 bin/phpunit --group property\`" >> "$GITHUB_STEP_SUMMARY"
                   docker compose exec -T -e SEED="$seed" -e PROPERTY_RUNS=2000 -e CREATE_SNAPSHOTS=false php bin/phpunit --group property --fail-on-empty-test-suite
 
-            # what the tests did, as in CI (tools/ci/playwright-summary.mjs): counts, failed and flaky tests, durations
+            # what the tests did, as in CI (tools/ci/playwright_summary.py): counts, failed and flaky tests, durations
             - name: Read the results
               id: results
               if: ${{ !cancelled() }}
@@ -265,12 +336,14 @@ jobs:
                   SETUP_STEPS: |
                       Verify the tested revision=${{ steps.provenance.outcome }}
                       Check out the workflow tools=${{ steps.control.outcome }}
+                      Start pulling the Playwright image=${{ steps.pull.outcome }}
                       Build the test host image=${{ steps.image.outcome }}
                       Start the test host=${{ steps.start.outcome }}
                       Sync recipes into the test host=${{ steps.sync.outcome }}
                       Install Playwright=${{ steps.install.outcome }}
                       Prepare the tests=${{ steps.prepare.outcome }}
-              run: node "$RELEASE_TOOLS/playwright-summary.mjs" playwright-results/results.json
+                      Start the browser server=${{ steps.browser-server.outcome }}
+              run: python3 -I -S -B "$RELEASE_TOOLS/playwright_summary.py" playwright-results/results.json
 
             - name: Classify a release failure
               id: failure
@@ -279,7 +352,7 @@ jobs:
               env:
                   RELEASE_STEPS: ${{ toJSON(steps) }}
                   REPORT_STATUS: ${{ steps.results.outputs.status }}
-              run: node "$RELEASE_TOOLS/release-failure.mjs"
+              run: python3 -I -S -B "$RELEASE_TOOLS/release_failure.py"
 
             # Report only: each timed step's metrics against tests/perf/baseline.json, in the job summary; with
             # `record`, the run's timings as a new baseline, only from a run where every test passed.
@@ -299,7 +372,7 @@ jobs:
                   elif [ "$RECORD" = true ]; then
                       echo "::warning::No baseline recorded: the release checks did not all pass (tests: $TESTS_OUTCOME, properties: $PROPERTIES_OUTCOME, evidence: $EVIDENCE_OUTCOME)"
                   fi
-                  node tools/ci/release-timings.mjs "${args[@]}" playwright-results/results.json
+                  python3 -I -S -B tools/ci/release_timings.py "${args[@]}" playwright-results/results.json
 
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               if: ${{ !cancelled() }}
@@ -339,7 +412,7 @@ jobs:
     # Cross-browser verification (Firefox and WebKit) runs directly and fresh on every pull request into main,
     # in parallel with the Chromium release lanes — no cross-workflow dispatch, polling or marker reuse.
     engines:
-        name: Cross-browser verification (${{ matrix.browser }} ${{ matrix.shard }}/3)
+        name: Cross-browser verification (${{ matrix.browser }} ${{ matrix.shard }}/6)
         needs: changed
         if: github.event_name == 'pull_request'
         runs-on: ubuntu-24.04
@@ -347,7 +420,7 @@ jobs:
             fail-fast: false
             matrix:
                 browser: [firefox, webkit]
-                shard: [1, 2, 3]
+                shard: [1, 2, 3, 4, 5, 6]
         timeout-minutes: 25
         defaults:
             run:
@@ -357,7 +430,7 @@ jobs:
             RELEASE_TOOLS: ../tools/ci
             BROWSER_NAME: ${{ matrix.browser }}
             BROWSER_SHARD: ${{ matrix.shard }}
-            BROWSER_SHARD_COUNT: '3'
+            BROWSER_SHARD_COUNT: '6'
             BROWSER_PROJECTS: --project=smoke-${{ matrix.browser }} --project=examples-${{ matrix.browser }}
         steps:
             - id: control
@@ -397,15 +470,6 @@ jobs:
               with:
                   node-version: 26
 
-            - id: buildx
-              uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-            - name: Start pulling the Playwright image
-              id: pull
-              run: |
-                  image=$(node tools/playwright-image.mjs)
-                  node "$RELEASE_TOOLS/background.mjs" start playwright-image -- docker pull "$image"
-
             - name: Name the build cache
               id: cache
               env:
@@ -413,6 +477,18 @@ jobs:
               run: |
                   image="ghcr.io/${REPO,,}-cache"
                   echo "image=$image" >> "$GITHUB_OUTPUT"
+
+            - name: Set up Buildx
+              id: buildx
+              uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+            - name: Start pulling the Playwright image
+              id: pull
+              env:
+                  CACHE_IMAGE: ${{ steps.cache.outputs.image }}
+              run: |
+                  python3 -I -S -B "$RELEASE_TOOLS/background.py" start playwright-image -- \
+                      python3 -I -S -B "$RELEASE_TOOLS/image_cache.py" pull-playwright --root . --cache-image "$CACHE_IMAGE"
 
             - name: Build the test host image
               id: image
@@ -444,12 +520,14 @@ jobs:
 
             - name: Install Playwright
               id: install
+              env:
+                  CACHE_IMAGE: ${{ steps.cache.outputs.image }}
               run: |
                   npm ci
                   status=0
-                  node "$RELEASE_TOOLS/background.mjs" wait playwright-image --timeout 300 || status=$?
+                  python3 -I -S -B "$RELEASE_TOOLS/background.py" wait playwright-image --timeout 300 || status=$?
                   if [ "$status" -eq 2 ]; then
-                      docker pull "$(node tools/playwright-image.mjs)"
+                      python3 -I -S -B "$RELEASE_TOOLS/image_cache.py" pull-playwright --root . --cache-image "$CACHE_IMAGE"
                   elif [ "$status" -ne 0 ]; then
                       exit "$status"
                   fi
@@ -458,7 +536,7 @@ jobs:
               id: prepare
               env:
                   TEST_HOST_URL: https://localhost
-              run: node tools/prepare-tests.mjs
+              run: node tests/e2e/prepare-tests.mjs
 
             - name: Plan the shard's tests
               id: plan
@@ -470,32 +548,35 @@ jobs:
                   read -r -a projects <<< "$BROWSER_PROJECTS"
                   PLAYWRIGHT_JSON_OUTPUT_FILE="$PLAN_DIR/all.json" npx playwright test --list --reporter=json "${projects[@]}" \
                       > "$PLAN_DIR/all.log" 2>&1 || { cat "$PLAN_DIR/all.log"; exit 1; }
-                  node "$RELEASE_TOOLS/shard-plan.mjs" plan --list "$PLAN_DIR/all.json" --timings tests/shard-timings.json \
+                  python3 -I -S -B "$RELEASE_TOOLS/shard_plan.py" plan --list "$PLAN_DIR/all.json" --timings tests/shard-timings.json \
                       --shard "$BROWSER_SHARD" --shards "$BROWSER_SHARD_COUNT" --out "$PLAN_DIR"
                   mkdir -p playwright-results
                   cp "$PLAN_DIR/plan.json" playwright-results/shard-plan.json
                   if [ -f "$PLAN_DIR/shard-$BROWSER_SHARD.txt" ]; then
                       PLAYWRIGHT_JSON_OUTPUT_FILE="$PLAN_DIR/mine.json" npx playwright test --list --reporter=json "${projects[@]}" \
                           --test-list "$PLAN_DIR/shard-$BROWSER_SHARD.txt" > "$PLAN_DIR/mine.log" 2>&1 || { cat "$PLAN_DIR/mine.log"; exit 1; }
-                      node "$RELEASE_TOOLS/shard-plan.mjs" verify --plan "$PLAN_DIR/plan.json" --shard "$BROWSER_SHARD" --list "$PLAN_DIR/mine.json"
+                      python3 -I -S -B "$RELEASE_TOOLS/shard_plan.py" verify --plan "$PLAN_DIR/plan.json" --shard "$BROWSER_SHARD" --list "$PLAN_DIR/mine.json"
                   fi
 
             - name: Start the browser server
               id: browser-server
+              env:
+                  CACHE_IMAGE: ${{ steps.cache.outputs.image }}
               run: |
                   if ss -Hltn 'sport = :3000' | grep -q .; then
                       echo "::error::port 3000 is already in use: the browser server cannot start"; ss -ltnp 'sport = :3000'; exit 1
                   fi
-                  image=$(node tools/playwright-image.mjs)
-                  version=$(node -p "require('@playwright/test/package.json').version")
-                  mounts=() override=() rm=(--rm)
+                  [ -f "$PWD/node_modules/playwright/cli.js" ] || { echo "::error::node_modules/playwright/cli.js is missing"; exit 1; }
+                  image=$(python3 -I -S -B "$RELEASE_TOOLS/image_cache.py" resolve-playwright --root . --cache-image "$CACHE_IMAGE")
+                  mounts=(--mount "type=bind,source=$PWD/node_modules,target=/opt/browser/node_modules,readonly")
+                  override=() rm=(--rm)
                   if [ "$BROWSER_NAME" = firefox ]; then
-                      mounts=(-v "$GITHUB_WORKSPACE/tools/ci/firefox-override.json:/opt/uxor-firefox/firefox-override.json:ro"
+                      mounts+=(-v "$GITHUB_WORKSPACE/tools/ci/firefox-override.json:/opt/uxor-firefox/firefox-override.json:ro"
                           -v "$GITHUB_WORKSPACE/tools/ci/firefox-override.sh:/opt/uxor-firefox/firefox-override.sh:ro")
                       override=(sh /opt/uxor-firefox/firefox-override.sh) rm=()
                   fi
                   docker run -d "${rm[@]}" --init --name playwright-browser --network host "${mounts[@]}" "$image" \
-                      "${override[@]}" npx -y "playwright@$version" run-server --port 3000 --host 127.0.0.1 > /dev/null
+                      "${override[@]}" node /opt/browser/node_modules/playwright/cli.js run-server --port 3000 --host 127.0.0.1 > /dev/null
                   for _ in $(seq 1 120); do
                       if [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/)" != 000 ]; then
                           echo "browser server up: $image"; docker logs playwright-browser 2>&1 | grep '^firefox-override:' || true; exit 0
@@ -520,7 +601,7 @@ jobs:
               id: results
               if: ${{ !cancelled() }}
               env:
-                  SHARD: ${{ matrix.shard }}/3
+                  SHARD: ${{ matrix.shard }}/${{ env.BROWSER_SHARD_COUNT }}
                   BROWSER: ${{ matrix.browser }}
                   RESULTS_ARTIFACT: release-engines-results-${{ matrix.browser }}-${{ matrix.shard }}
                   REPORT_ARTIFACT: release-engines-report-${{ matrix.browser }}-${{ matrix.shard }}
@@ -536,7 +617,7 @@ jobs:
                       Prepare the tests=${{ steps.prepare.outcome }}
                       Plan the shard's tests=${{ steps.plan.outcome }}
                       Start the browser server=${{ steps.browser-server.outcome }}
-              run: node "$RELEASE_TOOLS/playwright-summary.mjs" playwright-results/results.json
+              run: python3 -I -S -B "$RELEASE_TOOLS/playwright_summary.py" playwright-results/results.json
 
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               if: ${{ !cancelled() }}
@@ -630,8 +711,8 @@ jobs:
     complete:
         name: Complete release suite
         needs: [changed, checks]
-        if: needs.checks.result == 'success'
-        runs-on: ubuntu-24.04
+        if: github.event_name == 'workflow_dispatch' && inputs.record && needs.checks.result == 'success'
+        runs-on: ubuntu-24.04-arm
         timeout-minutes: 5
         defaults:
             run:
@@ -678,9 +759,9 @@ jobs:
     # The required check (main's ruleset: *Release checks*): every release check runs fresh and must pass.
     verdict:
         name: ${{ github.event_name == 'pull_request' && 'Release checks' || inputs.daily && github.ref == 'refs/heads/dev' && 'Release checks (daily)' || 'Release checks (manual)' }}
-        needs: [changed, checks, complete, prod-image, engines]
+        needs: [changed, release-plan, checks, complete, prod-image, engines]
         if: ${{ always() && github.event_name != 'schedule' }}
-        runs-on: ubuntu-24.04
+        runs-on: ubuntu-24.04-arm
         timeout-minutes: 5
         permissions:
             contents: read
@@ -688,7 +769,9 @@ jobs:
             - id: decide
               env:
                   EVENT: ${{ github.event_name == 'workflow_dispatch' && inputs.daily && github.ref == 'refs/heads/dev' && 'daily' || github.event_name }}
+                  RECORD: ${{ github.event_name == 'workflow_dispatch' && inputs.record }}
                   CHANGED: ${{ needs.changed.result }}
+                  RELEASE_PLAN: ${{ needs.release-plan.result }}
                   SUITE: ${{ needs.checks.result }}
                   COMPLETE: ${{ needs.complete.result }}
                   PROD_IMAGE: ${{ needs.prod-image.result }}
@@ -696,6 +779,10 @@ jobs:
               run: |
                   if [ "$CHANGED" != success ]; then
                       echo "::error::What to check ended with ${CHANGED:-no result}: no verdict on the release checks"
+                      exit 1
+                  fi
+                  if [ "$EVENT" = pull_request ] && [ "$RELEASE_PLAN" != success ]; then
+                      echo "::error::Release plan and companions ended with ${RELEASE_PLAN:-no result}"
                       exit 1
                   fi
                   if [ "$EVENT" = pull_request ] && [ "$ENGINES" != success ]; then
@@ -706,8 +793,16 @@ jobs:
                       echo "::error::The production image ended with ${PROD_IMAGE:-no result}"
                       exit 1
                   fi
-                  if [ "$SUITE" != success ] || [ "$COMPLETE" != success ]; then
-                      echo "::error::The release lanes ended with ${SUITE:-no result}; completion: ${COMPLETE:-no result}"
+                  if [ "$SUITE" != success ]; then
+                      echo "::error::The release lanes ended with ${SUITE:-no result}"
+                      exit 1
+                  fi
+                  if [ "$RECORD" = true ] && [ "$COMPLETE" != success ]; then
+                      echo "::error::Complete release suite ended with ${COMPLETE:-no result} (record=true)"
+                      exit 1
+                  fi
+                  if [ "$RECORD" != true ] && [ "$COMPLETE" != skipped ]; then
+                      echo "::error::Complete release suite was not selected (record=${RECORD:-false}), got ${COMPLETE:-no result}"
                       exit 1
                   fi
                   echo "All release checks passed fresh"
@@ -718,7 +813,7 @@ jobs:
         name: Release checks issue
         needs: [changed, checks, complete, prod-image]
         if: ${{ always() && inputs.daily && github.ref == 'refs/heads/dev' && needs.changed.result != 'cancelled' && needs.checks.result != 'cancelled' && needs.complete.result != 'cancelled' && needs.prod-image.result != 'cancelled' }}
-        runs-on: ubuntu-24.04
+        runs-on: ubuntu-24.04-arm
         timeout-minutes: 5
         permissions:
             issues: write
@@ -726,6 +821,7 @@ jobs:
             - env:
                   GH_TOKEN: ${{ github.token }}
                   REPO: ${{ github.repository }}
+                  RECORD: ${{ github.event_name == 'workflow_dispatch' && inputs.record }}
                   CHANGED: ${{ needs.changed.result }}
                   RESULT: ${{ needs.checks.result }}
                   COMPLETE: ${{ needs.complete.result }}
@@ -733,14 +829,18 @@ jobs:
                   COMMIT: ${{ needs.changed.outputs.ref }}
                   RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
               run: |
-                  if [ "$RESULT" = success ] && [ "$COMPLETE" != success ]; then
-                      RESULT=$COMPLETE
+                  complete_ok=true
+                  if [ "$RECORD" = true ] && [ "$COMPLETE" != success ]; then
+                      complete_ok=false
+                      if [ "$RESULT" = success ]; then
+                          RESULT=$COMPLETE
+                      fi
                   fi
-                  if [ "$RESULT" = success ] && [ "$COMPLETE" = success ] && [ "$PROD_IMAGE" != success ]; then
+                  if [ "$RESULT" = success ] && [ "$complete_ok" = true ] && [ "$PROD_IMAGE" != success ]; then
                       RESULT="production image ${PROD_IMAGE:-no result}"
                   fi
                   open=$(gh issue list --repo "$REPO" --label release-checks --state open --limit 1 --json number --jq '.[0].number // empty')
-                  if [ "$CHANGED" = success ] && [ "$RESULT" = success ] && [ "$COMPLETE" = success ] && [ "$PROD_IMAGE" = success ]; then
+                  if [ "$CHANGED" = success ] && [ "$RESULT" = success ] && [ "$complete_ok" = true ] && [ "$PROD_IMAGE" = success ]; then
                       if [ -n "$open" ]; then
                           gh issue close "$open" --repo "$REPO" --comment "The release checks passed on dev at $COMMIT: $RUN_URL"
                       fi

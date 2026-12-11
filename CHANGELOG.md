@@ -10,6 +10,67 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 
 ## [Unreleased]
 
+## [0.4.0]
+
+### Added
+
+- Two-lane Quick Start across `README.md`, `INSTALL.md`, `FOR-AGENTS.md`, and `website/`: Option 1 leads with the
+  all-in-one `require-dev` starter (`xormania/uxor`, pulling in `symfony/ux-toolkit`, `symfony/http-client`, and
+  `xormania/php-xor` with `auto-setup: false` by default) and Option 2 documents zero-companion `ux:install` setup.
+- Standalone contributor check runner (`./tools/check` with `--fast`, `--changed`, `--run`, `--committed`, `--base`),
+  public-surface README pairing check (`tools/readme_pairing.py`), and shared cross-harness contributor guides
+  (`AGENTS.md`, `CLAUDE.md`, `.agents/skills/contributing-*`, and `.claude/skills` symlinks).
+- Canonical CI reference ([`docs/CI.md`](docs/CI.md)) and synced GitHub Pages publishing for contributor guides
+  (`CONTRIBUTING.md`, `docs/CI.md`, `docs/TESTING.md`, `docs/AGENT-ASSURANCE.md`) with `audience: "contributor"`
+  metadata, `TechArticle` + `BreadcrumbList` JSON-LD, and live Pages URL checks.
+- Targeted browser test selection (`tools/ci/select_browser_tests.py`) with 1–3 targeted Chromium shards and
+  `fresh-install` closure skipping on eligible feature branches, plus content-addressed `frankenphp_dev` image
+  caching (`tools/ci/image_cache.py`), digest-verified GHCR Playwright mirroring with read-only `node_modules`
+  bind-mounts, consolidated *Lint kit* and *Kit PHP and Runtime export* jobs, gated *Complete release suite*
+  (`record=true`), and selective ARM64 (`ubuntu-24.04-arm`) runner support.
+- Shared AST/lexer ports and reusable verification harness: pure-stdlib YAML 1.2 AST (`tools/lib/workflow_yaml.py`),
+  shared ES2022 JS lexer/AST (`tools/lib/js_ast.py`), real `twig/twig` AST contract analysis
+  (`TwigAstContractAnalyzer.php`), `PhpToken`-based PHP sink/surface scanners, reusable negative-witness harness
+  (`tools/tests/witnesses.py`), repo-wide `python3 -I -S -B` isolation, and CodeQL Python scanning.
+- Streamlined release and post-release flow (`dev` -> `main` release PRs, automated `sync-dev` fast-forward or
+  `sync/X.Y.Z` PR via `uxor-release-sync` App, and decoupled live companion checks via `tools/companions.json`).
+
+### Changed
+
+- Completed Node.js / `.mjs` purge across repository tooling and CI: every repository script, checker, and test now
+  runs on isolated Python 3 stdlib or PHP, confining Node.js and `.mjs` strictly to Playwright E2E tests (`tests/e2e/`).
+- Preserved Tailwind CSS copyright attribution for `tools/contrast/tailwind-palette.json` in `NOTICE`.
+- Refreshed `tests/shard-timings.json` (`3,917` tests timed with full Firefox and WebKit coverage), doubled
+  cross-browser Firefox and WebKit shards (`3` -> `6`) across `ci.yml`, `release-checks.yml`, and `monthly.yml`,
+  doubled Monthly Chromium V8 JS-coverage shards (`3` -> `6`), and raised `release-harsh` to 3 workers.
+- Removed the non-plugin `allow-plugins.carthage-software/mago` entry from Quick Start documentation, the website,
+  and `tools/companions.json`.
+- Updated locked Composer, PHPStan (`2.4.0` / `phpstan-phpunit` `2.1.10`), website, and `test-host/importmap.php`
+  dependencies (including `guzzlehttp/guzzle` `7.18.0` clearing `PKSA-3vmw-783p-b41f` and `PKSA-qbjw-g7cw-56zd`,
+  `symfony/*` `8.2.1`, and `phpunit/phpunit` `13.5.2`).
+
+### Fixed
+
+- `dashboard-home`: added missing `turbo` dependency to `dashboard-home/manifest.json` so `ux:install
+  dashboard-home` brings in `uxor-change-cue` and Turbo helpers automatically.
+- Hardened Monthly CI reliability (`monthly.yml`): fail on non-visual screenshot errors, strict shard checks, UTF-16
+  code-unit mapping for V8 JS coverage, early baseline fetch, and local `frankenphp_dev` builds on release PRs
+  targeting `main`.
+- Kept targeted browser scoping and `fresh-install` closure skipping intact when recipe PRs also edit non-browser
+  companion files (`CHANGELOG.md`, `docs/*`, `llms.txt`, `website/*`, `test-host/tests/*`), and moved
+  `tools/tests/ci-changes.sh` off the unconditional full-CI trigger.
+- Wrapped unversioned GitHub Pages `llms.txt` / `recipes.json` links in `README.md`, `INSTALL.md`, and `FOR-AGENTS.md`
+  with `<!-- bundle:omit:start -->` markers so `xormania/uxor-companion` offline reference generation stays cleanly
+  version-pinned.
+- Replaced `_NODE_SHEBANG_RE` in `tools/security_policy.py` with linear-time token parsing (fixing CodeQL `py/redos`)
+  and cleared CodeQL Python taint false positives in `tools/recipe_contracts.py` and `tools/security_policy.py`.
+- Kept `ci.yml`'s `result` job active with step-level skips on same-repository and metadata-only `pull_request` runs
+  so GitHub evaluates `CI result (push runs separately)` and `CI result (metadata edit only)` instead of displaying
+  the raw expression string.
+- Preserved historical pinned GitHub blob links (such as `blob/0.3.7/packages/uxor/README.md` in `CHANGELOG.md`) when
+  rendering GitHub Pages guides, portable Markdown, and `llms-full.txt`, rather than rewriting them to the current
+  release ref.
+
 ## [0.3.9]
 
 ### Added
@@ -724,7 +785,8 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 - `layouts`: base, app (sidebar, navbar, page header, toasts), auth, settings, error and blank.
 - Blocks: `dashboard-home`, `login`, `signup`, `forgot-password`, `settings-profile`, `not-found`.
 
-[Unreleased]: https://github.com/xormania/uxor/compare/0.3.9...HEAD
+[Unreleased]: https://github.com/xormania/uxor/compare/0.4.0...HEAD
+[0.4.0]: https://github.com/xormania/uxor/compare/0.3.9...0.4.0
 [0.3.9]: https://github.com/xormania/uxor/compare/0.3.8...0.3.9
 [0.3.8]: https://github.com/xormania/uxor/compare/0.3.7...0.3.8
 [0.3.7]: https://github.com/xormania/uxor/compare/0.3.6...0.3.7

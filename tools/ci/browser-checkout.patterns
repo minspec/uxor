@@ -4,7 +4,7 @@
 !/website/
 !/INSTALL.md
 !/llms.txt
-!/tools/llms-txt.mjs
+!/tools/llms_txt.py
 !/README.md
 !/FOR-AGENTS.md
 !/docs/*
@@ -21,18 +21,11 @@
 
 # Release checks run these specs in their own full checkout. Normal browser projects ignore them.
 !/tests/e2e/release.*.spec.ts
-!/tests/e2e/leak-detector.mjs
 
-# The browser runner executes the sync parity fixture on its first Chromium shard.
 # The classifier and its cases are CI control inputs.
 !/tools/contrast
 !/tools/monthly
-!/tools/ci/image-refresh*
+!/tools/ci/image_refresh*
 !/tools/tests/*
 /tools/tests/.gitattributes
 /tools/tests/ci-changes.sh
-/tools/tests/sync-test-host.sh
-/tools/tests/fixtures/
-!/tools/tests/fixtures/*
-/tools/tests/fixtures/.gitattributes
-/tools/tests/fixtures/sync-test-host/
