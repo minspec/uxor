@@ -303,15 +303,204 @@ class PlanLanesTest(unittest.TestCase):
             self.assertIn("`fresh-install-closure`: skipped (closure)", summary_text)
 
     def test_ci_workflow_runs_base_branch_edits_and_ignores_metadata_only_edits(self) -> None:
-        ci_yaml = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-        self.assertRegex(ci_yaml, r"types:\s*\[[^\]]*\bedited\b[^\]]*\]")
-        self.assertIn("github.event.action == 'edited' && github.event.changes.base == null && format('ci-metadata-edit-{0}', github.ref)", ci_yaml)
-        self.assertIn("github.event.action == 'edited' && github.event.changes.base == null && 'CI result (metadata edit only)'", ci_yaml)
-        self.assertEqual(
-            ci_yaml.count("(github.event.action != 'edited' || github.event.changes.base != null)"),
-            3,
-            "changes, quick, and result must all allow base-branch edits and skip metadata-only edits",
+        ci_lines = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8").splitlines()
+
+        def extract_field(section: str | None, key: str) -> str:
+            in_section = section is None
+            section_indent = -1
+            for line in ci_lines:
+                stripped = line.strip()
+                if not stripped or stripped.startswith("#"):
+                    continue
+                indent = len(line) - len(line.lstrip())
+                if section is not None:
+                    if not in_section:
+                        if stripped == f"{section}:":
+                            in_section = True
+                            section_indent = indent
+                        continue
+                    if indent <= section_indent:
+                        in_section = False
+                        continue
+                if stripped.startswith(f"{key}:"):
+                    value = stripped.split(":", 1)[1].strip()
+                    if value.startswith("${{") and value.endswith("}}"):
+                        value = value[3:-2].strip()
+                    return value
+            raise AssertionError(f"missing {section}.{key} in ci.yml")
+
+        pr_types_raw = extract_field("pull_request", "types")
+        pr_types = [item.strip() for item in pr_types_raw.strip("[]").split(",") if item.strip()]
+        self.assertIn("edited", pr_types)
+
+        group_expr = extract_field("concurrency", "group")
+        changes_if = extract_field("changes", "if")
+        quick_if = extract_field("quick", "if")
+        result_if = extract_field("result", "if")
+        result_name = extract_field("result", "name")
+
+        def eval_gha_expr(expr: str, ctx: dict[str, object]) -> object:
+            tokens: list[tuple[str, str]] = []
+            i = 0
+            n = len(expr)
+            while i < n:
+                ch = expr[i]
+                if ch.isspace():
+                    i += 1
+                elif expr[i : i + 2] in ("&&", "||", "==", "!="):
+                    tokens.append(("OP", expr[i : i + 2]))
+                    i += 2
+                elif ch in "()!,":
+                    tokens.append((ch, ch))
+                    i += 1
+                elif ch == "'":
+                    j = i + 1
+                    buf: list[str] = []
+                    while j < n:
+                        if expr[j] == "'":
+                            if j + 1 < n and expr[j + 1] == "'":
+                                buf.append("'")
+                                j += 2
+                                continue
+                            break
+                        buf.append(expr[j])
+                        j += 1
+                    tokens.append(("STR", "".join(buf)))
+                    i = j + 1
+                else:
+                    j = i
+                    while j < n and (expr[j].isalnum() or expr[j] in "._-"):
+                        j += 1
+                    tokens.append(("IDENT", expr[i:j]))
+                    i = j
+
+            pos = 0
+
+            def peek() -> tuple[str, str] | None:
+                return tokens[pos] if pos < len(tokens) else None
+
+            def consume(expected: str | None = None) -> tuple[str, str]:
+                nonlocal pos
+                tok = tokens[pos]
+                if expected is not None and tok[0] != expected and tok[1] != expected:
+                    raise AssertionError(f"expected {expected}, got {tok}")
+                pos += 1
+                return tok
+
+            def truthy(val: object) -> bool:
+                return bool(val)
+
+            def lookup(path: str) -> object:
+                if path == "null":
+                    return None
+                if path == "true":
+                    return True
+                if path == "false":
+                    return False
+                cur: object = ctx
+                for part in path.split("."):
+                    if isinstance(cur, dict) and part in cur:
+                        cur = cur[part]
+                    else:
+                        return None
+                return cur
+
+            def parse_or() -> object:
+                left = parse_and()
+                while peek() == ("OP", "||"):
+                    consume()
+                    right = parse_and()
+                    left = left if truthy(left) else right
+                return left
+
+            def parse_and() -> object:
+                left = parse_eq()
+                while peek() == ("OP", "&&"):
+                    consume()
+                    right = parse_eq()
+                    left = right if truthy(left) else left
+                return left
+
+            def parse_eq() -> object:
+                left = parse_unary()
+                while peek() in (("OP", "=="), ("OP", "!=")):
+                    op = consume()[1]
+                    right = parse_unary()
+                    left = (left == right) if op == "==" else (left != right)
+                return left
+
+            def parse_unary() -> object:
+                if peek() == ("!", "!"):
+                    consume()
+                    return not truthy(parse_unary())
+                return parse_primary()
+
+            def parse_primary() -> object:
+                tok = consume()
+                if tok[0] == "(":
+                    val = parse_or()
+                    consume(")")
+                    return val
+                if tok[0] == "STR":
+                    return tok[1]
+                if tok[0] == "IDENT":
+                    if peek() == ("(", "("):
+                        consume("(")
+                        args: list[object] = []
+                        if peek() != (")", ")"):
+                            args.append(parse_or())
+                            while peek() == (",", ","):
+                                consume(",")
+                                args.append(parse_or())
+                        consume(")")
+                        if tok[1] == "always":
+                            return True
+                        if tok[1] == "format":
+                            out = str(args[0])
+                            for idx, arg in enumerate(args[1:]):
+                                out = out.replace(f"{{{idx}}}", "" if arg is None else str(arg))
+                            return out
+                        raise AssertionError(f"unsupported function {tok[1]}")
+                    return lookup(tok[1])
+                raise AssertionError(f"unexpected token {tok}")
+
+            val = parse_or()
+            self.assertEqual(pos, len(tokens), f"unparsed tokens in {expr!r}")
+            return val
+
+        repo = "xormania/uxor"
+        cases = (
+            # (label, head_repo, action, changes, expected_run, expected_result_name, expected_group)
+            ("same-repo opened", repo, "opened", {}, False, "CI result (push runs separately)", "ci-refs/pull/42/merge"),
+            ("same-repo synchronize", repo, "synchronize", {}, False, "CI result (push runs separately)", "ci-refs/pull/42/merge"),
+            ("same-repo title edit", repo, "edited", {"title": {"from": "old"}}, False, "CI result (metadata edit only)", "ci-metadata-edit-refs/pull/42/merge"),
+            ("same-repo body edit", repo, "edited", {"body": {"from": "old"}}, False, "CI result (metadata edit only)", "ci-metadata-edit-refs/pull/42/merge"),
+            ("same-repo base edit", repo, "edited", {"base": {"ref": {"from": "dev"}}}, True, "CI result", "ci-refs/pull/42/merge"),
+            ("fork opened", "contributor/uxor", "opened", {}, True, "CI result", "ci-refs/pull/42/merge"),
+            ("fork synchronize", "contributor/uxor", "synchronize", {}, True, "CI result", "ci-refs/pull/42/merge"),
+            ("fork title edit", "contributor/uxor", "edited", {"title": {"from": "old"}}, False, "CI result (metadata edit only)", "ci-metadata-edit-refs/pull/42/merge"),
+            ("fork body edit", "contributor/uxor", "edited", {"body": {"from": "old"}}, False, "CI result (metadata edit only)", "ci-metadata-edit-refs/pull/42/merge"),
+            ("fork base edit", "contributor/uxor", "edited", {"base": {"ref": {"from": "dev"}}}, True, "CI result", "ci-refs/pull/42/merge"),
         )
+        for label, head_repo, action, changes, expected_run, expected_name, expected_group in cases:
+            ctx = {
+                "github": {
+                    "event_name": "pull_request",
+                    "repository": repo,
+                    "ref": "refs/pull/42/merge",
+                    "event": {
+                        "action": action,
+                        "changes": changes,
+                        "pull_request": {"head": {"repo": {"full_name": head_repo}}},
+                    },
+                },
+                "inputs": {"daily": False, "engines": False, "engines_only": False},
+            }
+            self.assertEqual(bool(eval_gha_expr(changes_if, ctx)), expected_run, f"{label}: changes.if")
+            self.assertEqual(bool(eval_gha_expr(quick_if, ctx)), expected_run, f"{label}: quick.if")
+            self.assertEqual(bool(eval_gha_expr(result_if, ctx)), expected_run, f"{label}: result.if")
+            self.assertEqual(eval_gha_expr(result_name, ctx), expected_name, f"{label}: result.name")
+            self.assertEqual(eval_gha_expr(group_expr, ctx), expected_group, f"{label}: concurrency.group")
 
 
 if __name__ == "__main__":
