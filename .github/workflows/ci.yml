@@ -226,9 +226,9 @@ jobs:
 
     # Quick checks: Tool tests, Contrast and Workflows as steps of one job (one runner, one setup):
     #
-    # - Tool tests, on every run: every tool's own cases (tools/tests/*.test.mjs, tests/e2e/*.test.mjs, and Python
-    #   tools/tests/test_*.py + tools/monthly/test_*.py; Node and Python stdlib only, no install, a few seconds; no
-    #   browser job runs them again), the repository security policy (the
+    # - Tool tests, on every run: every tool's own cases (Python tools/tests/test_*.py + tools/monthly/test_*.py;
+    #   Python stdlib only, no install, a few seconds; Playwright helper unit tests under tests/e2e/*.test.mjs run
+    #   in Browser checks), the repository security policy (the
     #   workflows, executable sinks, tracked paths and ownership controls), and what any path can break whichever lanes
     #   the change runs: the test inventory's names, the archive's payload, and the name check, which reads every file.
     # - Contrast, when tools/ci-changes.sh selects it: the theme's contrast, llms.txt, what the markdown
@@ -266,15 +266,8 @@ jobs:
                   fetch-depth: 0 # the README pairing reads the branch's commits since its base, the release dry run main's history and tags
 
 
-            # the setups have ids so the summary counts them: a check that ran after a failed setup, on the image's own
-            # Node or PHP, is no pass
-            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-              id: setup-node
-              with:
-                  node-version: 26
-                  cache: npm
-
-
+            # the setup has an id so the summary counts it: a check that ran after a failed setup, on the image's own
+            # PHP, is no pass
             - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
               id: setup-php
               with:
@@ -378,12 +371,6 @@ jobs:
               run: python3 -I -B tools/check_kit_archive.py
 
 
-            - name: The tools' own cases
-              id: tools-cases
-              if: ${{ !cancelled() }}
-              run: node --test 'tools/tests/*.test.mjs' 'tests/e2e/*.test.mjs'
-
-
             - name: Python tool tests
               id: tools-python-cases
               if: ${{ !cancelled() }}
@@ -473,7 +460,7 @@ jobs:
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
               env:
                   BASE: ${{ needs.changes.outputs.base }}
-              run: node tools/readme-pairing.mjs --base "$BASE"
+              run: python3 -I -B tools/readme_pairing.py --base "$BASE"
 
 
             # Each check's outcome, from its steps: the job's outputs (CI result reads them per lane) and the summary page
@@ -1043,7 +1030,7 @@ jobs:
             # The test host runs in Symfony Docker (test-host/compose.yaml): FrankenPHP in worker mode, PHP 8.5
             - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-            # The pinned Playwright image (2.4 GB, tools/playwright-image.mjs) is pulled in the background while the test host
+            # The pinned Playwright image (2.4 GB, tests/e2e/playwright-image.mjs) is pulled in the background while the test host
             # builds and starts, and waited for in Install Playwright, which fails with the pull's error if it failed
             # (tools/ci/background.py). Fails here when the image's tag is not the locked @playwright/test. Started
             # only once buildx is set up: unpacking the image's layers kept dockerd busy, and the buildx builder's
@@ -1051,7 +1038,7 @@ jobs:
             - name: Start pulling the Playwright image
               id: pull
               run: |
-                  image=$(node tools/playwright-image.mjs)
+                  image=$(node tests/e2e/playwright-image.mjs)
                   python3 tools/ci/background.py start playwright-image -- docker pull "$image"
 
             # The test host image's build cache is an image in this repository's GitHub packages (ghcr.io/<owner>/<repo>-cache,
@@ -1159,18 +1146,29 @@ jobs:
                   status=0
                   python3 tools/ci/background.py wait playwright-image --timeout 300 || status=$?
                   if [ "$status" -eq 2 ]; then
-                      docker pull "$(node tools/playwright-image.mjs)"
+                      docker pull "$(node tests/e2e/playwright-image.mjs)"
                   elif [ "$status" -ne 0 ]; then
                       exit "$status"
                   fi
 
+            - name: Playwright helper unit tests
+              id: playwright-unit-tests
+              if: env.BROWSER_ARTIFACT_KEY == 'chromium' && env.BROWSER_SHARD == '1'
+              run: |
+                  mapfile -d '' -t e2e_tests < <(git ls-files -z -- 'tests/e2e/*.test.mjs')
+                  if [ "${#e2e_tests[@]}" -eq 0 ]; then
+                      echo "::error::expected tracked Playwright helper test suites under tests/e2e/*.test.mjs"
+                      exit 1
+                  fi
+                  node --test "${e2e_tests[@]}"
+
             # The recipe specs' runnable copies and the test host's CSS, recorded with what it was built from
-            # (tools/prepare-tests.mjs): Playwright finds both up to date, and a failed build reads as a setup failure
+            # (tests/e2e/prepare-tests.mjs): Playwright finds both up to date, and a failed build reads as a setup failure
             - name: Prepare the tests
               id: prepare
               env:
                   TEST_HOST_URL: https://localhost
-              run: node tools/prepare-tests.mjs
+              run: node tests/e2e/prepare-tests.mjs
 
             # The shard's tests, split by recorded test time instead of Playwright's count split (tools/ci/shard_plan.py,
             # tests/shard-timings.json): every shard lists the job's tests with the same projects and filters as the run
@@ -1209,7 +1207,7 @@ jobs:
                   if ss -Hltn 'sport = :3000' | grep -q .; then
                       echo "::error::port 3000 is already in use: the browser server cannot start"; ss -ltnp 'sport = :3000'; exit 1
                   fi
-                  image=$(node tools/playwright-image.mjs)
+                  image=$(node tests/e2e/playwright-image.mjs)
                   version=$(node -p "require('@playwright/test/package.json').version")
                   # Temporary, Firefox lanes only: the Firefox build tools/ci/firefox-override.json pins, in place of the image's own,
                   # without --rm so that the reason a failed override gives stays for the log below
@@ -1271,6 +1269,7 @@ jobs:
                       The test host's composer.json and composer.lock are valid=${{ steps.composer.outcome }}
                       sync-test-host copies what ux:install copies=${{ steps.sync-parity.outcome }}
                       Install Playwright=${{ steps.install.outcome }}
+                      Playwright helper unit tests=${{ steps.playwright-unit-tests.outcome }}
                       Prepare the tests=${{ steps.prepare.outcome }}
                       Plan the shard's tests=${{ steps.plan.outcome }}
                       Start the browser server=${{ steps.browser-server.outcome }}

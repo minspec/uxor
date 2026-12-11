@@ -56,10 +56,10 @@ local, ignored settings rather than tracked project guidance. The ignore rules c
 | `tools/contrast/` | no | WCAG contrast check of the theme's color roles |
 | `tools/llms_txt.py`, `tools/lib/` | no | shared kit/Markdown/companion helpers (`tools/lib/`) and the generator (`tools/llms_txt.py`) that writes the website’s recipe category index, `llms.txt`, the recipe table of `FOR-AGENTS.md` from `docs/RECIPES.md`, the companion sections of `INSTALL.md` and `SECURITY.md` from `tools/companions.json`, and each recipe README’s published catalog link and revision installation guide link beside `::: installation` |
 | `tools/docs_lint.py`, `tools/fence_coverage.py` | no | what the markdown examples teach, and a website page for every recipe and README example (*Docs*) |
-| `tools/recipe-contracts.mjs` | no | static contract check across recipe manifests, templates, and README Twig fences: direct recipe/Composer dependencies (including `attributes`), prop/CVA/boolean validation, `same_origin` POST `<form>` actions, no `data-turbo-temporary`, no `logout_path()`/`logout_url()`, no secret-like `CopyButton` `value`, no duplicate `form_errors(form)` beside `form_widget(form)`, no `app.flashes` under `layouts/*`, and no shadowed outer props inside nested `<twig:Child>` (*Checks*) |
+| `tools/recipe_contracts.py` | no | static contract check across recipe manifests, templates, and README Twig fences: direct recipe/Composer dependencies (including `attributes`), prop/CVA/boolean validation, `same_origin` POST `<form>` actions, no `data-turbo-temporary`, no `logout_path()`/`logout_url()`, no secret-like `CopyButton` `value`, no duplicate `form_errors(form)` beside `form_widget(form)`, no `app.flashes` under `layouts/*`, and no shadowed outer props inside nested `<twig:Child>` (*Checks*) |
 | `tools/recipe_imports.py` | no | every relative import in a recipe's JavaScript names a file the recipe or its recipe dependencies install (*Checks*) |
 | `tools/js_duplication.py` | no | the copies of code in the recipes' JavaScript: the duplicated lines stay within a budget, and no recipe declares again a name a shared module exports (*Checks*, *Shared code*) |
-| `tools/readme_versions.py`, `tools/readme-pairing.mjs` | no | each recipe README renders its manifest's dependencies (`::: installation`) and writes no version table, and changes with the recipe's code unless a commit waives it (*Docs*) |
+| `tools/readme_versions.py`, `tools/readme_pairing.py` | no | each recipe README renders its manifest's dependencies (`::: installation`) and writes no version table, and changes with the recipe's code unless a commit waives it (*Docs*) |
 | `tools/icon_lint.py` | no | every icon in the recipes' templates and the markdown is a `lucide:` name written in full (*Docs*) |
 | `tools/ci/playwright_summary.py` | no | reads a CI shard's Playwright report: the job summary, annotations, `failed-attempts.json` and `durations.json` ([`docs/TESTING.md`](docs/TESTING.md), *Reading CI results*) |
 | `tools/ci/plan_lanes.py` | no | plans CI's fresh lanes and browser matrix and evaluates *CI result*: enforces unconditional fresh runs on `release/*`, `main`, and pull requests targeting `main` with zero artifact-marker reuse ([`docs/TESTING.md`](docs/TESTING.md), *Fresh release verification*) |
@@ -75,14 +75,13 @@ local, ignored settings rather than tracked project guidance. The ignore rules c
 | `tools/check_companions.py`, `tools/companions.json` | no | declarative companion metadata (`xormania/uxor` and `xormania/php-xor`) and verification of companion references, plus `--live` checks of published Packagist releases, repository metadata, bundled reference digest, and Mate tools (*Checks*) |
 | `tools/ontology.py`, `tools/ontology.json`, `docs/ONTOLOGY.md` | no | low-entropy, maintainer-ratified project ontology defining durable architectural boundaries, canonical terms, and retired-term bans (amended only in dedicated maintainer-approved changes); generates [`docs/ONTOLOGY.md`](docs/ONTOLOGY.md) and feeds `llms.txt` and `recipes.json` (*Checks*) |
 | `tools/check_kit_archive.py` | no | fail-closed allowlist check for `git archive HEAD`: permits only the shipped root files plus each recipe's `manifest.json`, `README.md`, and declared `copy-files` sources (excluding `<recipe>/tests/`), rejecting unexpected files, directories, symlinks, hardlinks, non-regular entries and path traversal (*Checks*) |
-| `tools/security_policy.py`, `tools/security-sinks.json` | no | the repository trust gate: immutable Actions, read-only workflow defaults, reviewed executable rendering sinks, no tracked generated output, legacy `.mjs` allowlist ratchet, current release support and protected agent instructions ([`docs/AGENT-ASSURANCE.md`](docs/AGENT-ASSURANCE.md)) |
+| `tools/security_policy.py`, `tools/security-sinks.json` | no | the repository trust gate: immutable Actions, read-only workflow defaults, `actions/setup-node` restricted to Playwright jobs, reviewed executable rendering sinks, no tracked generated output, zero Node/JS/TS tooling outside `tests/e2e/`, current release support and protected agent instructions ([`docs/AGENT-ASSURANCE.md`](docs/AGENT-ASSURANCE.md)) |
 | `tools/phpstan.neon` | no | PHPStan's level and extensions (Symfony, PHPUnit) for the recipes' PHP and the test host's tables and tests |
 | `mago.toml` | no | optional local Mago configuration for recipe and test-host PHP (used with `xormania/php-xor`) |
-| `tools/tests/` | no | the cases of `tools/ci-changes.sh`, `tools/ci/plan_lanes.py`, `tools/ci/playwright_summary.py`, `tools/ci/shard_plan.py`, `tools/ci/background.py`, `tools/ci/wait_for_job.py`, `tools/ci/release_timings.py`, `tools/ci/release_evidence.py`, `tools/prepare-tests.mjs`, `tools/icon_lint.py`, `tools/readme_versions.py`, `tools/readme-pairing.mjs`, `tools/recipe-contracts.mjs` (`tools/tests/recipe-contracts.test.mjs`), `tools/recipe_imports.py` and `tools/js_duplication.py` (all three also run on the kit itself), `tools/security_policy.py`, `tools/check_github_mentions.py` and `tools/release-plan.sh`; `release.yml`'s check and release jobs, with `gh`, `git push` and the install check stubbed; that every workflow reads only build caches some build writes; `sync-test-host` parity with `ux:install`; install of the kit on a fresh Symfony skeleton (exported kit, Symfony 7.4) and in a fresh Symfony Docker project (GitHub's archive, Symfony 8.1) |
-| `tests/e2e/`, `playwright.config.ts`, `<recipe>/tests/` | no | Playwright tests against the test host; screenshot baselines |
+| `tools/tests/` | no | the cases of `tools/ci-changes.sh`, `tools/ci/plan_lanes.py`, `tools/ci/playwright_summary.py`, `tools/ci/shard_plan.py`, `tools/ci/background.py`, `tools/ci/wait_for_job.py`, `tools/ci/release_timings.py`, `tools/ci/release_evidence.py`, `tools/icon_lint.py`, `tools/readme_versions.py`, `tools/readme_pairing.py`, `tools/recipe_contracts.py` (`tools/tests/test_recipe_contracts.py`), `tools/recipe_imports.py` and `tools/js_duplication.py` (all three also run on the kit itself), `tools/security_policy.py`, `tools/check_github_mentions.py` and `tools/release-plan.sh`; `release.yml`'s check and release jobs, with `gh`, `git push` and the install check stubbed; that every workflow reads only build caches some build writes; `sync-test-host` parity with `ux:install`; install of the kit on a fresh Symfony skeleton (exported kit, Symfony 7.4) and in a fresh Symfony Docker project (GitHub's archive, Symfony 8.1) |
+| `tests/e2e/`, `playwright.config.ts`, `<recipe>/tests/` | no | Playwright tests, helper modules (`tests/e2e/prepare-tests.mjs`, `tests/e2e/playwright-image.mjs`, `tests/e2e/*.test.mjs`) against the test host; screenshot baselines |
 | `tests/perf/baseline.json` | no | the release checks' timing baseline: per step and metric, the median and spread, with the commit and date ([`docs/TESTING.md`](docs/TESTING.md), *Release checks*) |
 | `tools/build-static.sh` | no | builds the documentation website and the static recipe previews, separately in CI and together for Pages (*Releases*) |
-| `tools/prepare-tests.mjs` | no | what the browser tests need, safe with several Playwright processes in one checkout: the recipe specs' runnable copies and the test host's CSS (*Checks*) |
 | `FOR-AGENTS.md`, `llms.txt` | no | the page for coding agents given the repository's URL, and the list of every page for them ([llms.txt](https://llmstxt.org/)) |
 | `docs/`, `.github/` | no | notes on the toolkit and platform behavior this repository works around ([`docs/NOTES.md`](docs/NOTES.md)), the test host's deployment boundary and route inventory ([`docs/TEST-HOST-SECURITY.md`](docs/TEST-HOST-SECURITY.md)), agent assurance and adversarial evaluations ([`docs/AGENT-ASSURANCE.md`](docs/AGENT-ASSURANCE.md)), a snippet that projects using the kit paste into their own `AGENTS.md` ([`docs/PROJECT-AGENTS-SNIPPET.md`](docs/PROJECT-AGENTS-SNIPPET.md)), the testing patterns ([`docs/TESTING.md`](docs/TESTING.md)), CODEOWNERS, CI, the website on GitHub Pages (`pages.yml`), CodeQL code scanning, the weekly npm, Composer and importmap dependency audits (`audit.yml`; all tracked npm and Composer lockfiles and `test-host/importmap.php`, also on relevant pull requests), the monthly coverage, mutation, cross-browser and timings reports (`monthly.yml`), the release checks (`release-checks.yml`: on the release pull request, daily on `dev` and by hand), Dependabot's update pull requests, the pull request template |
 
@@ -98,7 +97,7 @@ TailwindBundle builds CSS with the standalone Tailwind binary. The host has one 
 [Toolkit fixture stylesheet](test-host/assets/styles/toolkit-fixtures.css), which imports the kit stylesheet and scans
 installed recipes, labs (the layout fixture among them), forms, OAuth fixtures, and recipe README examples.
 When adding utility sources, include each source in `toolkit-fixtures.css` and in the
-[CSS rebuild check](tools/prepare-tests.mjs).
+[CSS rebuild check](tests/e2e/prepare-tests.mjs).
 
 ```bash
 (
@@ -141,7 +140,7 @@ Without Docker, with PHP 8.4 or later and Composer: run `tools/sync-test-host`, 
 the test host with `php -S 127.0.0.1:8000 -t test-host/public tools/test-host-router.php`. The router forwards application
 and AssetMapper routes to Symfony and serves public files directly. Recompile when using compiled assets.
 
-For the repository's Node-based checks and Playwright runner, use Node.js (CI uses 26) and install the tooling
+For the Playwright runner and its helper unit tests, use Node.js (CI uses 26) and install the tooling
 from the checkout root:
 
 ```bash
@@ -153,7 +152,7 @@ to the guides that describe them, and no check requires them.
 
 Playwright's browser runs in Docker in the `mcr.microsoft.com/playwright` image pinned by digest in
 `tools/playwright-image.json` so screenshots match the committed baselines. After bumping `@playwright/test`, run
-`node tools/playwright-image.mjs --refresh` and commit the new pin ([`docs/NOTES.md`](docs/NOTES.md), *Screenshots*).
+`node tests/e2e/playwright-image.mjs --refresh` and commit the new pin ([`docs/NOTES.md`](docs/NOTES.md), *Screenshots*).
 
 To inspect the running test host from the command line (the profile of a request, the container's services), the test host
 ships [Symfony AI Mate](https://symfony.com/doc/current/ai/components/mate.html) as a dev dependency. Set
@@ -252,12 +251,12 @@ python3 -I -B tools/icon_lint.py                    # every icon in the recipes'
 python3 -I -B tools/fence_coverage.py               # every README example is one the test host reads; after tools/build-static.sh _site, --site _site checks every recipe and example
 python3 -I -B tools/test_inventory.py               # docs/TEST-INVENTORY.md has a matrix row per recipe with a controller, a row per rule of FOR-AGENTS.md's Working well, names existing tests and cites every tests/e2e spec and test-host PHPUnit class
 python3 -I -B tools/readme_versions.py              # each recipe README renders its manifest.json with ::: installation and has no version table (see Docs)
-node tools/readme-pairing.mjs [--base <ref>]        # each recipe whose code your commits change has its README changed, or a Docs-waiver trailer; base: where HEAD left origin/dev (see Docs)
-node tools/recipe-contracts.mjs                     # direct recipe/Composer deps (including attributes), prop/CVA/boolean validation, same_origin POST <form> actions, no data-turbo-temporary/logout_path()/secret-like CopyButton value/duplicate form_errors(form)/layouts/* app.flashes/shadowed nested props
+python3 -I -B tools/readme_pairing.py [--base <ref>] # each recipe whose code your commits change has its README changed, or a Docs-waiver trailer; base: where HEAD left origin/dev (see Docs)
+python3 -I -B tools/recipe_contracts.py             # direct recipe/Composer deps (including attributes), prop/CVA/boolean validation, same_origin POST <form> actions, no data-turbo-temporary/logout_path()/secret-like CopyButton value/duplicate form_errors(form)/layouts/* app.flashes/shadowed nested props
 python3 -I -B tools/recipe_imports.py               # every relative import in a recipe's JS names a file the recipe or its dependencies.recipe install (shared JS modules: dialog, floating, navigation, turbo)
 python3 -I -B tools/js_duplication.py               # the recipes' JS copies no run of 40 tokens beyond the budget it lists, and declares no name a shared module exports (see Shared code)
-python3 -I -B tools/security_policy.py              # immutable Actions and read-only defaults; reviewed executable sinks; no generated output; .mjs ratchet; current support and protected agent rules
-node --test 'tools/tests/*.test.mjs' 'tests/e2e/*.test.mjs'   # cases of tests/e2e/coverage.ts, tools/prepare-tests.mjs, tools/readme-pairing.mjs and tools/recipe-contracts.mjs (which also runs on the kit)
+python3 -I -B tools/security_policy.py              # immutable Actions, read-only defaults, setup-node allowlist; reviewed executable sinks; no generated output; zero Node tooling outside tests/e2e/; current support and protected agent rules
+node --test 'tests/e2e/*.test.mjs'                  # Playwright helper unit tests (coverage.ts, prepare-tests.mjs, playwright-image.mjs, browser-capture.mjs, leak-detector.mjs, native test-host router)
 python3 -B -m unittest tools/tests/test_release_timings.py tools/monthly/test_monthly.py   # or run tools/check for isolated tracked execution across tools/tests/test_*.py and tools/monthly/test_*.py
 tools/tests/sync-test-host.sh                            # tools/sync-test-host copies what ux:install copies, on a test kit (needs test-host/vendor)
 find ./*/src -name '*.php' -not -path './test-host/*' -not -path './tools/*' -print0 | xargs -0 -n1 php -l   # the syntax of the recipes' PHP
@@ -324,7 +323,7 @@ reads it: `TEST_HOST_PORT` and `PW_BROWSER_PORT` (the Playwright browser server)
 `WEBSITE_PORT` in `website/playwright.config.ts`, and `HTTP_PORT`, `HTTPS_PORT` and `HTTP3_PORT` for the Docker test host. On a shared machine, choose free values
 (`ss -ltn` on Linux or `lsof -nP -iTCP -sTCP:LISTEN` on macOS lists the ports in use) and stop only the servers
 you started. [The Playwright configuration](playwright.config.ts) defines how the tests connect to
-the browser server. Before tests run, `tools/prepare-tests.mjs` checks the stylesheet's source digest in
+the browser server. Before tests run, `tests/e2e/prepare-tests.mjs` checks the stylesheet's source digest in
 `test-host/var/tailwind/toolkit-fixtures.sources.sha256`. Labs, the layout fixture, forms and recipe previews share that
 one entry, whose inputs include the README examples and the shared recipe and host styles. Playwright prepares runnable copies of the recipe specs in `tests/e2e/examples/recipes/` when it loads
 its configuration and rebuilds changed CSS before running tests. Each step holds a lock so concurrent test
@@ -366,7 +365,7 @@ workflows are on the default branch.
   recipe ships a `manifest.json` copying `assets/`, one or more modules under `assets/lib/uxor-<name>.js` (declaring
   any recipe dependencies of its own in `manifest.json`), and a README listing its exports. A recipe imports a shared
   JS module by its relative path (`../lib/uxor-turbo.js`) and lists the recipe in `dependencies.recipe`
-  (`tools/recipe_imports.py` checks JS imports; `tools/recipe-contracts.mjs` checks direct template and filter
+  (`tools/recipe_imports.py` checks JS imports; `tools/recipe_contracts.py` checks direct template and filter
   dependencies, including `attributes`); add any new shared module to `test-host/.gitignore` and a row to
   `docs/RECIPES.md`'s *Shared code* table. A shared function has one meaning wherever it is called: what differs
   between recipes stays in each controller. `python3 -I -B tools/js_duplication.py` fails a new copy of 40 tokens or more
@@ -388,7 +387,7 @@ workflows are on the default branch.
   (`{{ ...attributes }}`) leaves it to that component. A link prop goes through `|uxor_safe_url` (see
   `breadcrumb/templates/components/Breadcrumb/Item.html.twig`), and every POST `<form>` action in a recipe template
   goes through `|uxor_safe_url('same_origin', null)` so cross-origin, scheme-relative, and backslash actions omit both
-  form and token (`tools/recipe-contracts.mjs` enforces that, alongside direct `attributes`/recipe/Composer dependencies,
+  form and token (`tools/recipe_contracts.py` enforces that, alongside direct `attributes`/recipe/Composer dependencies,
   valid prop/CVA/boolean bindings, no `data-turbo-temporary`, no `logout_path()`/`logout_url()`, no secret-like
   `CopyButton` `value`, no duplicate `form_errors(form)` beside `form_widget(form)`, no `app.flashes` under `layouts/*`,
   and no shadowed outer props inside nested `<twig:Child>`). Add each new tag, link, image, or POST action prop to
@@ -474,7 +473,7 @@ workflows are on the default branch.
      `uxor_safe_attributes` or `uxor_safe_url`), `composer` the packages its templates or PHP need.
      `tailwind_classes` needs `tales-from-a-dev/twig-tailwind-extra:^1.3.0`, `twig/html-extra:^3.24.0` and
      `symfony/ux-twig-component:^3.5`; `html_cva` needs `twig/html-extra` and `twig/extra-bundle`; icons need
-     `symfony/ux-icons`. The kit lint's `composer.symbol-undeclared` warning and `node tools/recipe-contracts.mjs`
+     `symfony/ux-icons`. The kit lint's `composer.symbol-undeclared` warning and `python3 -I -B tools/recipe_contracts.py`
      report missing direct recipe and Composer dependencies (alongside prop/CVA/boolean and template contract checks).
 
    Give a package no constraint (`symfony/form`) or a single range (`^3.5`), never `^7.4|^8.0`: `ux:install` prints
@@ -607,7 +606,7 @@ steps from the recipe's `manifest.json`, which is what `ux:install` reads, so th
 README writes no version of its own: a table with a Version column outside code blocks fails, even one that matches
 the manifest. There is no waiver: fix the README.
 
-**A recipe change comes with its README.** `node tools/readme-pairing.mjs` (in *Contrast*) reads the branch's changes
+**A recipe change comes with its README.** `python3 -I -B tools/readme_pairing.py` (in *Contrast*) reads the branch's changes
 since the comparison base the *Changes* job computes in the workflow (a merge that brings `dev` in adds
 nothing). A recipe whose code changed (any file under it but `README.md` and `tests/`, its `manifest.json`
 included) fails unless its `README.md` changed too, or a commit of the branch waives it with a trailer, in the last
@@ -622,7 +621,7 @@ Docs-waiver: alert class order only, nothing the README shows changes
 `Docs-waiver: <recipe> <reason>`, one line per recipe: the recipe must exist and the reason must say why the README
 still holds. A waiver for another recipe, or without a reason, fails. Each accepted waiver is printed and listed in
 the job summary, so reviewers see them; prefer updating the README. Run it before pushing:
-`node tools/readme-pairing.mjs`, or `--base <ref>` for another base.
+`python3 -I -B tools/readme_pairing.py`, or `--base <ref>` for another base.
 
 **Renaming the kit.** `manifest.json`'s `name` (the display name) and `homepage` (the repository,
 `https://github.com/<owner>/<repo>`) are the only place the tools and the test host read them: `tools/llms_txt.py`

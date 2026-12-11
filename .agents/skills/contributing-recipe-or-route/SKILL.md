@@ -31,7 +31,7 @@ Follow `AGENTS.md` and the authorized task. Use the checklists below so every ha
 6. **Test-host fixtures, hostile props, CSS, and screenshots**:
    - Form blocks: register a preview form in `test-host/src/Kit/PreviewForms.php`.
    - Tag (`as`), link, image, or POST action props: register in `test-host/src/Command/HostilePropsCommand.php`.
-   - New CSS utility source paths: register in `test-host/assets/styles/toolkit-fixtures.css` and `tools/prepare-tests.mjs`.
+   - New CSS utility source paths: register in `test-host/assets/styles/toolkit-fixtures.css` and `tests/e2e/prepare-tests.mjs`.
    - Sync and build CSS: `php tools/sync-test-host && (cd test-host && php bin/console tailwind:build)` (delete stale `test-host/public/assets/` if present).
    - Record missing screenshot baselines: `npx playwright test --project=examples --update-snapshots=missing`, inspect every `<recipe>/tests/screenshots/<example>-{light,dark}.png`, and commit them with the recipe.
 7. **Tests, contrast pairs, catalog, and changelog**:

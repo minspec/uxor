@@ -133,7 +133,7 @@ if [ "$scope" != runtime-only ]; then
     site_url=$(grep -oE '<loc>[^<]+</loc>' "$stage/sitemap.xml" | sed -nE '1s#^<loc>(.*)/</loc>$#\1#p')
     grep -qF "Sitemap: ${site_url}/sitemap.xml" "$stage/robots.txt" || { echo "::error::robots.txt does not point to ${site_url}/sitemap.xml"; exit 1; }
     grep -qF -- "- Website: ${site_url}/" "$stage/llms-full.txt" || { echo "::error::llms-full.txt does not name the site URL (${site_url}/)"; exit 1; }
-    node -e 'JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"))' "$stage/recipes.json" || { echo "::error::recipes.json is not valid JSON"; exit 1; }
+    python3 -I -B -c 'import json, sys; json.loads(open(sys.argv[1], encoding="utf-8").read(), parse_constant=lambda c: (_ for _ in ()).throw(ValueError(c)))' "$stage/recipes.json" || { echo "::error::recipes.json is not valid JSON"; exit 1; }
     grep -oF "($site_url/" "$stage/llms.txt" >/dev/null || { echo "::error::llms.txt links no Markdown of the site ($site_url)"; exit 1; }
     missing=$(grep -oE '\([^)]+\.md\)' "$stage/llms.txt" | sed -E 's#^\((.*)\)$#\1#' | while read -r url; do
         case "$url" in

@@ -1,9 +1,9 @@
-// The cases of tools/playwright-image.mjs: the browser image is pinned by digest in tools/playwright-image.json, and
+// The cases of tests/e2e/playwright-image.mjs: the browser image is pinned by digest in tools/playwright-image.json, and
 // its tag names the @playwright/test version package-lock.json locks, so a Playwright bump cannot run another browser.
-// Run: node --test tools/tests/playwright-image.test.mjs
+// Run: node --test tests/e2e/playwright-image.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkPin, lockedVersion, playwrightImage, readPin } from '../playwright-image.mjs';
+import { checkPin, lockedVersion, playwrightImage, readPin } from './playwright-image.mjs';
 
 const digest = `sha256:${'a'.repeat(64)}`;
 const pinned = `mcr.microsoft.com/playwright:v1.58.2-noble@${digest}`;
@@ -21,7 +21,7 @@ test('a pin for another version fails and names the refresh command', () => {
     const problems = checkPin(pinned, '1.59.0');
     assert.equal(problems.length, 1);
     assert.match(problems[0], /v1\.58\.2-noble.*1\.59\.0/);
-    assert.match(problems[0], /node tools\/playwright-image\.mjs --refresh/);
+    assert.match(problems[0], /node tests\/e2e\/playwright-image\.mjs --refresh/);
     assert.throws(() => playwrightImage('1.59.0', pinned), /1\.59\.0/);
 });
 

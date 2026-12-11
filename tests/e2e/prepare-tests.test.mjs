@@ -1,5 +1,5 @@
-// The cases of tools/prepare-tests.mjs, on scratch checkouts: the recipe specs' copies, the CSS record and the locks,
-// with several processes at once. Run: node --test tools/tests/*.test.mjs
+// The cases of tests/e2e/prepare-tests.mjs, on scratch checkouts: the recipe specs' copies, the CSS record and the locks,
+// with several processes at once. Run: node --test 'tests/e2e/*.test.mjs'
 import { execFileSync, spawn } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
-const modulePath = join(root, 'tools/prepare-tests.mjs');
+const modulePath = join(root, 'tests/e2e/prepare-tests.mjs');
 const { cssSourcesDigest, recipeSpecs, syncRecipeSpecs, withLock } = await import(modulePath);
 
 // a recipe spec's import of the examples' fixtures, by its path from <recipe>/tests/
@@ -52,7 +52,7 @@ test('each recipe spec gets one copy, its fixtures import pointed at ours', () =
     assert.deepEqual(readdirSync(generated(dir)).sort(), ['alert.alert.spec.ts', 'modal.modal.spec.ts']);
     assert.equal(
         readFileSync(join(generated(dir), 'modal.modal.spec.ts'), 'utf8'),
-        "// Generated from modal/tests/modal.spec.ts by tools/prepare-tests.mjs: do not edit.\nimport { expect, test } from '../fixtures';\n// two\n",
+        "// Generated from modal/tests/modal.spec.ts by tests/e2e/prepare-tests.mjs: do not edit.\nimport { expect, test } from '../fixtures';\n// two\n",
     );
     assert.deepEqual(readdirSync(join(dir, 'tests/.prepare')), [], 'no temporary directory or lock is left');
 });

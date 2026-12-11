@@ -3,8 +3,8 @@
 # Single local entry point for UXor repository checks and changed-file lane selection.
 # Standalone bash script; does not modify package.json or invoke npm.
 #
-#   tools/check                           # all fast static checks + tool unit tests
-#   tools/check --fast                    # fast static checks only (skip node --test and python3 -m unittest)
+#   tools/check                           # all fast static checks + Python tool unit tests
+#   tools/check --fast                    # fast static checks only (skip python3 -m unittest)
 #   tools/check --changed                 # classify current diff and print matching local commands
 #   tools/check --changed --run           # print matching commands and run selected static checks (+ tool tests)
 #   tools/check --changed --run --fast    # print matching commands and run selected static checks only
@@ -36,7 +36,7 @@ print_usage() {
 Usage: tools/check [options]
 
 Options:
-  --fast               Run fast static checks only (skip node --test and python3 -m unittest)
+  --fast               Run fast static checks only (skip python3 -m unittest)
   --changed            Classify changed files via tools/ci-changes.sh and print matching local commands
   --run                With --changed, execute the selected local static checks (and tool tests unless --fast)
   --base <ref>         Comparison base ref (defaults to merge-base with origin/dev)
@@ -320,6 +320,7 @@ EOF
 [test-host] Toolkit browser verification (Playwright Chromium)
   php tools/sync-test-host
   tools/tests/sync-test-host.sh
+  node --test 'tests/e2e/*.test.mjs'
   npx playwright test --project=smoke --project=examples --workers=2
   # Against Docker test host, prefix with TEST_HOST_URL=https://localhost (with XDEBUG_MODE=off).
 EOF
@@ -418,110 +419,6 @@ record_check_failure() {
     result_times+=("$elapsed_ms")
     result_codes+=("$exit_code")
     result_logs+=("$log_file")
-}
-
-run_tool_tests() {
-    local log_file="$TMP_DIR/tool-tests.log"
-    local start_ms end_ms elapsed_ms
-    start_ms=$(now_ms)
-    : >"$log_file"
-
-    local problems=()
-    local tracked=()
-    local -A tracked_map=()
-    local dir sub f full resolved git_rc
-    local repo_prefix="${REPO_ROOT%/}/"
-
-    for dir in tools tools/tests tests tests/e2e; do
-        if [ -L "$REPO_ROOT/$dir" ]; then
-            problems+=("symlinked directory is not allowed: $dir")
-        fi
-    done
-
-    local tmp_tracked="$TMP_DIR/tracked-tests.z"
-    git_rc=0
-    git -C "$REPO_ROOT" ls-files -z -- 'tools/tests/*.test.mjs' 'tests/e2e/*.test.mjs' >"$tmp_tracked" 2>>"$log_file" || git_rc=$?
-    if [ "$git_rc" -ne 0 ]; then
-        problems+=("git ls-files failed while discovering tool tests (exit $git_rc)")
-    else
-        while IFS= read -r -d '' f; do
-            [ -n "$f" ] || continue
-            tracked+=("$f")
-            tracked_map[$f]=1
-        done < "$tmp_tracked"
-    fi
-
-    local tmp_untracked="$TMP_DIR/untracked-tests.z"
-    git_rc=0
-    git -C "$REPO_ROOT" ls-files -z --others -- 'tools/tests/*.test.mjs' 'tests/e2e/*.test.mjs' >"$tmp_untracked" 2>>"$log_file" || git_rc=$?
-    if [ "$git_rc" -ne 0 ]; then
-        problems+=("git ls-files --others failed while scanning for untracked tool tests (exit $git_rc)")
-    else
-        while IFS= read -r -d '' f; do
-            [ -n "$f" ] || continue
-            problems+=("untracked tool test file is not allowed: $f")
-        done < "$tmp_untracked"
-    fi
-
-    for sub in tools/tests tests/e2e; do
-        if [ -d "$REPO_ROOT/$sub" ] && [ ! -L "$REPO_ROOT/$sub" ]; then
-            while IFS= read -r -d '' full; do
-                f=${full#"$repo_prefix"}
-                if [ -L "$full" ]; then
-                    problems+=("symlinked tool test file is not allowed: $f")
-                elif [ -z "${tracked_map[$f]:-}" ]; then
-                    problems+=("untracked tool test file is not allowed: $f")
-                fi
-            done < <(find "$REPO_ROOT/$sub" -name '*.test.mjs' -print0)
-        fi
-    done
-
-    for f in "${tracked[@]}"; do
-        full="$REPO_ROOT/$f"
-        if [ -L "$full" ]; then
-            problems+=("symlinked tool test file is not allowed: $f")
-            continue
-        fi
-        if [ ! -f "$full" ]; then
-            problems+=("tracked tool test is not a regular file: $f")
-            continue
-        fi
-        if ! resolved=$(realpath -- "$full" 2>/dev/null); then
-            problems+=("could not resolve realpath for tool test: $f")
-            continue
-        fi
-        case "$resolved" in
-            "${repo_prefix}"*) ;;
-            *)
-                problems+=("tool test escapes repository root: $f -> $resolved")
-                ;;
-        esac
-    done
-
-    if [ "${#problems[@]}" -gt 0 ]; then
-        printf 'tools/check: refusing to run tool tests (fail-closed):\n' >>"$log_file"
-        printf '  - %s\n' "${problems[@]}" | LC_ALL=C sort -u >>"$log_file"
-        end_ms=$(now_ms)
-        elapsed_ms=$(( end_ms - start_ms ))
-        if [ "$elapsed_ms" -lt 0 ]; then
-            elapsed_ms=0
-        fi
-        record_check_failure tool-tests "$elapsed_ms" 1 "$log_file"
-        return 0
-    fi
-
-    if [ "${#tracked[@]}" -eq 0 ]; then
-        printf 'tools/check: no tracked tool test files found under tools/tests or tests/e2e.\n' >>"$log_file"
-        end_ms=$(now_ms)
-        elapsed_ms=$(( end_ms - start_ms ))
-        if [ "$elapsed_ms" -lt 0 ]; then
-            elapsed_ms=0
-        fi
-        record_check_failure tool-tests "$elapsed_ms" 1 "$log_file"
-        return 0
-    fi
-
-    run_check tool-tests tools false node --test "${tracked[@]}"
 }
 
 run_python_tool_tests() {
@@ -664,16 +561,16 @@ run_selected_checks() {
     run_check llms-txt           contrast  false python3 -I -B tools/llms_txt.py --check
     run_check test-inventory     tools     false python3 -I -B tools/test_inventory.py
     run_check name-check         tools     false python3 -I -B tools/name_check.py
-    run_check recipe-contracts   tools     false node tools/recipe-contracts.mjs
+    run_check recipe-contracts   tools     false python3 -I -B tools/recipe_contracts.py
     run_check check-kit-archive  tools     false python3 -I -B tools/check_kit_archive.py
     run_check check-companions   tools     false python3 -I -B tools/check_companions.py
     run_check icon-lint          contrast  false python3 -I -B tools/icon_lint.py
     run_check fence-coverage     contrast  false python3 -I -B tools/fence_coverage.py
     run_check readme-versions    contrast  false python3 -I -B tools/readme_versions.py
     if [ "$base_set" = true ]; then
-        run_check readme-pairing contrast  false node tools/readme-pairing.mjs --base "$base"
+        run_check readme-pairing contrast  false python3 -I -B tools/readme_pairing.py --base "$base"
     else
-        run_check readme-pairing contrast  false node tools/readme-pairing.mjs
+        run_check readme-pairing contrast  false python3 -I -B tools/readme_pairing.py
     fi
     run_check contrast           contrast  true  python3 -I -B tools/contrast/check.py
     run_check recipe-imports     tools     false python3 -I -B tools/recipe_imports.py
@@ -683,7 +580,6 @@ run_selected_checks() {
     run_check ci-changes-tests   tools     false bash tools/tests/ci-changes.sh
 
     if [ "$fast" = false ]; then
-        run_tool_tests
         run_python_tool_tests
     fi
 

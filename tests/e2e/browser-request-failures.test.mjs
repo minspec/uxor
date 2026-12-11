@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import test from 'node:test';
 
-import { startBrowserDiagnostics } from '../../tests/e2e/browser-capture.mjs';
+import { startBrowserDiagnostics } from './browser-capture.mjs';
 
 const origin = 'https://app.example';
 

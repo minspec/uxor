@@ -103,30 +103,63 @@ class ReleaseChecksTest(unittest.TestCase):
             **(overrides or {}),
         }
         (directory / "scenario.json").write_text(json.dumps(scenario), encoding="utf-8")
-        (directory / "node_modules/@playwright/test/cli.js").write_text(
-            """
-const fs = require('node:fs');
-const args = process.argv.slice(2);
-const scenario = JSON.parse(fs.readFileSync('scenario.json', 'utf8'));
-const listing = args.includes('--list');
-fs.appendFileSync('calls.jsonl', JSON.stringify({ args, release: process.env.RELEASE_CHECKS, seed: process.env.SEED, output: process.env.PLAYWRIGHT_JSON_OUTPUT_FILE, name: process.env.PLAYWRIGHT_JSON_OUTPUT_NAME, githubOutput: process.env.GITHUB_OUTPUT, selectionExists: fs.existsSync('playwright-results/release-selection.json') }) + '\\n');
-if (listing) {
-    const selection = args.filter((arg) => arg.startsWith('--project=')).map((arg) => arg.split('=')[1]);
-    if (selection.length && Array.isArray(scenario.discovery?.suites)) {
-        scenario.discovery.suites = scenario.discovery.suites.filter((suite) => suite.specs?.some((spec) => spec.tests.some((test) => selection.includes(test.projectName))));
-    }
-    console.log(scenario.rawDiscovery ?? JSON.stringify(scenario.discovery));
-    if (scenario.discoveryStatus) console.error('original discovery error');
-    process.exit(scenario.discoveryStatus);
-}
-if (scenario.results) fs.writeFileSync(process.env.PLAYWRIGHT_JSON_OUTPUT_FILE, JSON.stringify(scenario.results));
-if (scenario.runStatus) console.error('original test failure');
-process.exit(scenario.runStatus);
+        (directory / "node_modules/@playwright/test/cli.js").write_text("// stub playwright cli\n", encoding="utf-8")
+        bin_dir = directory / "bin"
+        bin_dir.mkdir(parents=True, exist_ok=True)
+        node_stub = bin_dir / "node"
+        node_stub.write_text(
+            f"#!{sys.executable}\n"
+            """import json, os, pathlib, sys
+expected_cli = (pathlib.Path.cwd() / 'node_modules/@playwright/test/cli.js').resolve()
+if len(sys.argv) < 2 or pathlib.Path(sys.argv[1]).resolve() != expected_cli:
+    sys.stderr.write(f'unexpected node invocation: {sys.argv[1:]}\\n')
+    sys.exit(98)
+args = sys.argv[2:]
+scenario = json.loads(pathlib.Path('scenario.json').read_text(encoding='utf-8'))
+listing = '--list' in args
+record = {'args': args, 'selectionExists': pathlib.Path('playwright-results/release-selection.json').exists()}
+for key, env_name in (
+    ('release', 'RELEASE_CHECKS'),
+    ('seed', 'SEED'),
+    ('output', 'PLAYWRIGHT_JSON_OUTPUT_FILE'),
+    ('name', 'PLAYWRIGHT_JSON_OUTPUT_NAME'),
+    ('githubOutput', 'GITHUB_OUTPUT'),
+):
+    if env_name in os.environ:
+        record[key] = os.environ[env_name]
+with open('calls.jsonl', 'a', encoding='utf-8') as fh:
+    fh.write(json.dumps(record) + '\\n')
+if listing:
+    selection = [arg.split('=', 1)[1] for arg in args if arg.startswith('--project=')]
+    discovery = scenario.get('discovery')
+    if selection and isinstance(discovery, dict) and isinstance(discovery.get('suites'), list):
+        discovery['suites'] = [
+            suite for suite in discovery['suites']
+            if any(
+                any(test.get('projectName') in selection for test in spec.get('tests', []))
+                for spec in suite.get('specs', [])
+            )
+        ]
+    raw_discovery = scenario.get('rawDiscovery')
+    print(raw_discovery if raw_discovery is not None else json.dumps(discovery))
+    if scenario.get('discoveryStatus'):
+        sys.stderr.write('original discovery error\\n')
+    sys.exit(int(scenario.get('discoveryStatus') or 0))
+if scenario.get('results') is not None:
+    pathlib.Path(os.environ['PLAYWRIGHT_JSON_OUTPUT_FILE']).write_text(
+        json.dumps(scenario['results']), encoding='utf-8'
+    )
+if scenario.get('runStatus'):
+    sys.stderr.write('original test failure\\n')
+sys.exit(int(scenario.get('runStatus') or 0))
 """,
             encoding="utf-8",
         )
+        node_stub.chmod(0o755)
 
         def run_cmd(mode: str = "run", runner: Path = SCRIPT, lane: str = "all", env: dict | None = None):
+            extra = dict(env or {})
+            base_path = extra.pop("PATH", inherited.get("PATH", ""))
             return subprocess.run(
                 [sys.executable, str(runner), mode],
                 cwd=directory,
@@ -134,10 +167,11 @@ process.exit(scenario.runStatus);
                 text=True,
                 env={
                     **inherited,
+                    "PATH": f"{bin_dir}:{base_path}",
                     "RELEASE_LANE": lane,
                     "PLAYWRIGHT_JSON_OUTPUT_FILE": str(directory / "wrong.json"),
                     "PLAYWRIGHT_JSON_OUTPUT_NAME": "wrong.json",
-                    **(env or {}),
+                    **extra,
                 },
                 check=False,
             )

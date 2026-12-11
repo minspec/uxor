@@ -63,22 +63,20 @@ REQUIRED_OWNERS: tuple[str, ...] = (
     "/tools/tests/test_security_policy.py",
 )
 
-# Shrinking ratchet of legacy tracked .mjs files outside tests/e2e/.
-# Node/npm is restricted to Playwright E2E; no new .mjs file outside tests/e2e/ may be added,
-# and retired entries must be removed from this list monotonically until it reaches zero.
-ALLOWED_LEGACY_MJS: tuple[str, ...] = (
-    "tools/lib/kit.mjs",
-    "tools/playwright-image.mjs",
-    "tools/prepare-tests.mjs",
-    "tools/readme-pairing.mjs",
-    "tools/recipe-contracts.mjs",
-    "tools/tests/browser-request-failures.test.mjs",
-    "tools/tests/leak-detector.test.mjs",
-    "tools/tests/playwright-image.test.mjs",
-    "tools/tests/prepare-tests.test.mjs",
-    "tools/tests/readme-pairing.test.mjs",
-    "tools/tests/recipe-contracts.test.mjs",
-    "tools/tests/test-host-playwright-server.test.mjs",
+# Locked at zero: Node/npm is restricted strictly to Playwright E2E under tests/e2e/.
+# No .mjs/.cjs/.mts/.cts file outside tests/e2e/ and no JS/TS/Node script under tools/
+# (except browser fixtures under tools/tests/fixtures/) may be tracked anywhere in the repository.
+ALLOWED_LEGACY_MJS: tuple[str, ...] = ()
+
+_NODE_MODULE_EXTENSIONS: tuple[str, ...] = (".mjs", ".cjs", ".mts", ".cts")
+_TOOLS_JS_TS_EXTENSIONS: tuple[str, ...] = (".js", ".ts", ".jsx", ".tsx")
+_TOOLS_FIXTURES_PREFIX = "tools/tests/fixtures/"
+_NODE_SHEBANG_RE = re.compile(
+    r"^\ufeff?#!\s*(?:"
+    r"(?:\S*/)?env(?:\s+(?:-\S+|[^=\s]+=\S*))*\s+(?:\S*/)?node(?:js)?(?:[0-9]+(?:\.[0-9]+)*)?"
+    r"|(?:\S*/)?node(?:js)?(?:[0-9]+(?:\.[0-9]+)*)?"
+    r")(?:\s|\Z)",
+    re.IGNORECASE,
 )
 
 # Regex rules for Twig and JS/TS sinks; PHP files are token-scanned via tools/lib/php-sinks.php (PhpToken::tokenize).
@@ -126,6 +124,13 @@ JOB_WRITES: dict[str, dict[str, tuple[str, ...]]] = {
     "pages.yml": {"deploy": ("pages", "id-token")},
     "release.yml": {"release": ("contents",), "pages": ("pages", "id-token")},
     "release-checks.yml": {"issue": ("issues",), "start": ("actions",)},
+}
+
+# Only these reviewed Playwright browser/static-site jobs may install Node.js via actions/setup-node.
+SETUP_NODE_JOBS: dict[str, frozenset[str]] = {
+    ".github/workflows/ci.yml": frozenset({"static-site", "test-host"}),
+    ".github/workflows/monthly.yml": frozenset({"browsers"}),
+    ".github/workflows/release-checks.yml": frozenset({"checks", "engines"}),
 }
 
 # Only these reviewed workflow jobs may mint a GitHub App token, under their exact reviewed environment and inputs.
@@ -677,6 +682,16 @@ def _credential_problems(file: str, lines: list[str]) -> list[str]:
                     f"{file}:{index + 1}: actions/checkout must set persist-credentials: false (the token stays out of .git/config)"
                 )
 
+        uses_match = _USES_REF_RE.match(line)
+        if uses_match:
+            ref_lower = uses_match.group(1).lower()
+            if ref_lower == "actions/setup-node" or ref_lower.startswith("actions/setup-node@"):
+                if job is None or job not in SETUP_NODE_JOBS.get(file, frozenset()):
+                    problems.append(
+                        f"{file}:{index + 1}: job {job or '<unknown>'} may not use actions/setup-node "
+                        "(Node.js is restricted to reviewed Playwright jobs in tools/security_policy.py, SETUP_NODE_JOBS)"
+                    )
+
         permissions_key = _JOB_PERMISSIONS_RE.match(content) if job else None
         if permissions_key and job_indent is not None and _indent_of(line) > job_indent:
             value = (permissions_key.group(2) or "").strip()
@@ -930,25 +945,59 @@ def generated_path_problems(paths: Iterable[str]) -> list[str]:
     return problems
 
 
+def _first_line(path: str) -> str:
+    with open(path, "rb") as fh:
+        raw = fh.readline(512)
+    return raw.decode("utf-8", errors="replace")
+
+
 def mjs_ratchet_problems(
     tracked_files: Iterable[str],
     allowlist: Iterable[str] = ALLOWED_LEGACY_MJS,
+    *,
+    root: str | os.PathLike[str] | None = None,
 ) -> list[str]:
-    """Enforce the shrinking legacy .mjs allowlist outside tests/e2e/."""
+    """Enforce that Node/JS/TS tooling is confined strictly to Playwright E2E under tests/e2e/."""
     tracked_list = list(tracked_files)
     tracked_set = set(tracked_list)
     allowed_set = set(allowlist)
     problems: list[str] = []
+    root_str = os.fspath(root) if root is not None else None
+    root_real = os.path.realpath(root_str) if root_str is not None else None
 
     for path in sorted(tracked_set):
-        if not path.lower().endswith(".mjs"):
+        lower = path.lower()
+        if lower.endswith(_NODE_MODULE_EXTENSIONS):
+            if path.startswith("tests/e2e/"):
+                continue
+            if path not in allowed_set:
+                if lower.endswith(".mjs"):
+                    problems.append(
+                        f"{path}: new .mjs file outside tests/e2e/ is not allowed; Node/npm is restricted to Playwright E2E"
+                    )
+                else:
+                    ext = os.path.splitext(lower)[1]
+                    problems.append(
+                        f"{path}: new {ext} file outside tests/e2e/ is not allowed; Node/npm is restricted to Playwright E2E"
+                    )
             continue
-        if path.startswith("tests/e2e/"):
-            continue
-        if path not in allowed_set:
-            problems.append(
-                f"{path}: new .mjs file outside tests/e2e/ is not allowed; Node/npm is restricted to Playwright E2E"
-            )
+
+        if path.startswith("tools/") and not path.startswith(_TOOLS_FIXTURES_PREFIX):
+            if lower.endswith(_TOOLS_JS_TS_EXTENSIONS):
+                if path not in allowed_set:
+                    ext = os.path.splitext(lower)[1]
+                    problems.append(
+                        f"{path}: {ext} file under tools/ is not allowed; Node/npm is restricted to Playwright E2E"
+                    )
+                continue
+            if root_str is not None and root_real is not None:
+                full = os.path.join(root_str, path)
+                if not os.path.islink(full) and os.path.isfile(full):
+                    real = os.path.realpath(full)
+                    if _is_within_root(real, root_real) and _NODE_SHEBANG_RE.match(_first_line(real)):
+                        problems.append(
+                            f"{path}: Node.js shebang under tools/ is not allowed; Node/npm is restricted to Playwright E2E"
+                        )
 
     for path in sorted(allowed_set):
         if path not in tracked_set:
@@ -1249,7 +1298,7 @@ def repository_problems(root: str | os.PathLike[str] = REPOSITORY_ROOT) -> list[
     else:
         tracked_paths = [p for p in tracked.stdout.decode("utf-8", errors="surrogateescape").split("\0") if p]
         problems.extend(generated_path_problems(tracked_paths))
-        problems.extend(mjs_ratchet_problems(tracked_paths))
+        problems.extend(mjs_ratchet_problems(tracked_paths, root=root_path))
 
     problems.extend(support_problems(_read_text(root_path / "CHANGELOG.md"), _read_text(root_path / "SECURITY.md")))
     problems.extend(codeowner_problems(_read_text(root_path / ".github" / "CODEOWNERS")))

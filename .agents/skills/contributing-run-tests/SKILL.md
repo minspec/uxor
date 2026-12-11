@@ -15,11 +15,11 @@ Start with `tools/check` (standalone shell executable; no `npm` script wrapper):
 tools/check --changed                 # classify the diff via tools/ci-changes.sh and print matching local commands
 tools/check --changed --run --fast    # print matching commands and execute selected static checks (~2 s)
 tools/check --fast                    # all 18 fast static checks (~3 s)
-tools/check                           # all static checks + node --test 'tools/tests/*.test.mjs' 'tests/e2e/*.test.mjs' + python3 -m unittest
+tools/check                           # all static checks + isolated python3 -I -B unittest (no Node.js)
 ```
 
 - **Fresh worktrees without `node_modules`**: do not create untracked symlinks inside the worktree. `tools/contrast/check.py` and `tools/docs_lint.py` read `tools/contrast/tailwind-palette.json` directly with Python stdlib and require no `node_modules`.
-- **Committed-tree checks**: `tools/check_kit_archive.py`, `tools/readme-pairing.mjs`, `tools/tests/test_verification_docs.py`, and `git archive HEAD` lint inspect `HEAD`. Re-run `tools/check` **after** committing any new file, recipe edit, or documentation link change.
+- **Committed-tree checks**: `tools/check_kit_archive.py`, `tools/readme_pairing.py`, `tools/tests/test_verification_docs.py`, and `git archive HEAD` lint inspect `HEAD`. Re-run `tools/check` **after** committing any new file, recipe edit, or documentation link change.
 
 ## 2. Shared-machine ports and cleanup
 
@@ -46,7 +46,7 @@ Export all four Docker variables in every command when overriding Docker ports: 
   php tools/sync-test-host && (cd test-host && composer install && php bin/console tailwind:build)
   ```
 - **Stale compiled assets**: `test-host/public/assets/` overrides live sources. Delete `test-host/public/assets/` to test current JS/CSS, or re-run `(cd test-host && php bin/console asset-map:compile)` if serving compiled assets.
-- `tools/prepare-tests.mjs` runs as Playwright `globalSetup` under a file lock: it syncs `<recipe>/tests/*.spec.ts` into `tests/e2e/examples/recipes/` and rebuilds changed CSS.
+- `tests/e2e/prepare-tests.mjs` runs as Playwright `globalSetup` under a file lock: it syncs `<recipe>/tests/*.spec.ts` into `tests/e2e/examples/recipes/` and rebuilds changed CSS.
 
 ## 4. Run the lane suites
 
@@ -66,6 +66,7 @@ Export all four Docker variables in every command when overriding Docker ports: 
   ```
 - **Playwright browsers** (`test-host` lane; **worker budget: `--workers=2`**, matching CI shards):
   ```bash
+  node --test 'tests/e2e/*.test.mjs'                                                                        # Playwright helper unit tests
   npx playwright test --project=smoke --project=examples --workers=2                                        # Chromium (managed native PHP)
   TEST_HOST_URL=https://localhost npx playwright test --project=smoke --project=examples --workers=2        # Chromium (running Docker host)
   TEST_HOST_URL=http://127.0.0.1:8000 PHP_BINARY=php npx playwright test --workers=2                        # running native server

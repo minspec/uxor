@@ -1349,16 +1349,16 @@ kit with a copy of `markCurrentLinks()` pasted into a controller (red), are in `
 *Tool tests* runs on every push. No behavior change comes with a move onto a shared module: the recipes' specs, the lab
 specs and the counts pass unchanged.
 
-On the template and manifest side, [`tools/recipe-contracts.mjs`](../tools/recipe-contracts.mjs) (tested by
-[`tools/tests/recipe-contracts.test.mjs`](../tools/tests/recipe-contracts.test.mjs) in *Tool tests*) verifies direct
+On the template and manifest side, [`tools/recipe_contracts.py`](../tools/recipe_contracts.py) (tested by
+[`tools/tests/test_recipe_contracts.py`](../tools/tests/test_recipe_contracts.py) in *Tool tests*) verifies direct
 `dependencies.recipe` and `dependencies.composer` completeness (including `attributes` when templates call
 `uxor_safe_attributes` or `uxor_safe_url`), valid prop/CVA/boolean bindings, `same_origin` POST `<form>` actions, and
 template invariants.
 
 Here: [`js_duplication.py`](../tools/js_duplication.py), [`test_js_duplication.py`](../tools/tests/test_js_duplication.py),
 [`recipe_imports.py`](../tools/recipe_imports.py) (checking that each recipe installs the shared JS module it
-imports, including `dialog`), and [`recipe-contracts.mjs`](../tools/recipe-contracts.mjs) /
-[`recipe-contracts.test.mjs`](../tools/tests/recipe-contracts.test.mjs) (checking direct template, `attributes`, and
+imports, including `dialog`), and [`recipe_contracts.py`](../tools/recipe_contracts.py) /
+[`test_recipe_contracts.py`](../tools/tests/test_recipe_contracts.py) (checking direct template, `attributes`, and
 manifest contracts).
 
 ## Fault catalog
@@ -1552,7 +1552,7 @@ each shard runs [`tools/ci/playwright_summary.py`](../tools/ci/playwright_summar
   container). The same text is the last step of the job log (*Playwright summary*), after the test host's logs.
 - **Annotations:** an error at the line that failed for each failed test, a warning for each flaky one. They show on
   the run's page and on the commit; GitHub shows at most 10 of each kind per step, so the summary is the full list. A
-  recipe's own spec runs as a copy `tools/prepare-tests.mjs` generates in `tests/e2e/examples/recipes/`: its annotation points at the committed
+  recipe's own spec runs as a copy `tests/e2e/prepare-tests.mjs` generates in `tests/e2e/examples/recipes/`: its annotation points at the committed
   `<recipe>/tests/*.spec.ts` instead.
 - **Flaky** means failed, then passed on its retry. The run stays green, but the summary says *flaky (passed on retry)*
   instead of *all N passed*, and the shard keeps the traces (`playwright-report-<browser>-<shard>`, 7 days). A flaky test is a
@@ -1598,21 +1598,21 @@ unconditionally fresh** against the exact commit under test:
 **Catches:** a failing short check hiding the ones after it, and runner admissions spent on three jobs of seconds each.
 
 *Tool tests*, *Contrast* and *Workflows* run as the steps of one job, *Quick checks*: one runner, one checkout (with
-the history Contrast's README pairing and the release dry run read), one Node and one PHP setup. *Tool tests* runs on
+the history Contrast's README pairing and the release dry run read), and one PHP setup (no Node.js). *Tool tests* runs on
 every run; *Contrast* and *Workflows* when `tools/ci-changes.sh` selects them. Every check runs whatever another did
 (`!cancelled()`), and the last step writes each check's outcome to the job's outputs and the summary page: success,
 failure (naming the failed steps), skipped (not selected) or incomplete (a selected step did not run). The job fails
 when a selected check did not pass, and *CI result* reads the outcomes per lane, so a failed Contrast is never reported
 as a failed Workflows. *Static site* builds the documentation and checks it in a browser. *Runtime export* uses the test host's importmap packages to render the recipe previews.
 
-The setups count: a setup that did not succeed leaves every selected check *incomplete*, since the checks then ran on
-the runner image's own Node or PHP. *CI result* requires the job itself to have passed too: a red or cancelled *Quick
+The setup counts: a setup that did not succeed leaves every selected check *incomplete*, since the checks then ran on
+the runner image's own PHP. *CI result* requires the job itself to have passed too: a red or cancelled *Quick
 checks* whose outputs all say success (a failed setup, a lost summary) leaves its checks unpassed.
 
 The checks share one workspace, so their order guards what they check. The *Workflows* checks run first, before any
 step runs repository code, and the release dry run comes before the release plan's own cases; then *Tool tests*' file
 checks (security policy, inventory, names, ontology via `python3 -I -B tools/ontology.py --check`, and archive) before the
-tools' own cases (`node --test 'tools/tests/*.test.mjs' 'tests/e2e/*.test.mjs'` and `python3 -m unittest discover -s tools -p 'test_*.py' -t . -v`); then *Contrast*. Each group
+tools' own cases (`python3 -m unittest discover -s tools -p 'test_*.py' -t . -v`; Playwright helper unit tests under `tests/e2e/*.test.mjs` run in *Browser checks*); then *Contrast*. Each group
 starts with the same guard, `git status --porcelain --untracked-files=no` and `git diff --quiet HEAD`: a tracked file
 that differs from the commit on disk, rewritten by an earlier step's repository code, fails that check, so no check
 validates a restored file while Git keeps another blob for a release to run. The guards take well under a second each;
@@ -1875,7 +1875,7 @@ element; with the console recorded, as Playwright records it, each logged elemen
 spec turns Stimulus' debug log off and discards the console's messages before each reading, so it measures what the
 page keeps. Before running, the spec probes `Memory.prepareForLeakDetection` in a separate browser context and falls
 back to `Memory.simulatePressureNotification` (followed by forced collections and counter assertions) when the browser
-build rejects or crashes the probe, recording the selected mode in its annotation (`tools/tests/leak-detector.test.mjs`).
+build rejects or crashes the probe, recording the selected mode in its annotation (`tests/e2e/leak-detector.test.mjs`).
 
 **Locally**, with the test host up (`TEST_HOST_URL=https://localhost` for the Docker test host):
 
