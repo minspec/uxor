@@ -726,7 +726,7 @@ change gives the test nothing new to see (a refactor, a value moved to one home)
 `tools/plant-fault.py` applies one from `tools/planted-faults.json` in a private clone and runs Playwright against it
 ([`docs/TESTING.md`](docs/TESTING.md), *Fault catalog*); it plants Playwright faults only, so a PHPUnit or website
 fault needs a clone made by hand. A fault kept for later is added to `tools/planted-faults.json`, with its case in
-`tools/tests/planted-faults.test.mjs` and its row in *Fault catalog*. Generated copies go in the commit whose source
+`tools/tests/test_planted_faults.py` and its row in *Fault catalog*. Generated copies go in the commit whose source
 changed.
 
 **Changelog.** Record user-visible changes in the pull request that makes them. During development, add the

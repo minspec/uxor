@@ -112,7 +112,7 @@ while IFS= read -r path; do
         tools/ci/*) on test-host ;;
         # Tools' cases and their fixtures, and the monthly report tools: Tool tests runs them on every run
         # The name check reads every file, so Tool tests runs it on every run too
-        tools/tests/*.test.mjs | tools/tests/test_*.py | tools/tests/workflow-step.mjs | tools/tests/workflow_step.py | tools/tests/__init__.py | tools/tests/fixtures/playwright-results/* | tools/monthly/* | tools/__init__.py) ;;
+        tools/tests/*.test.mjs | tools/tests/test_*.py | tools/tests/workflow_step.py | tools/tests/__init__.py | tools/tests/fixtures/playwright-results/* | tools/monthly/* | tools/__init__.py) ;;
         tools/name-check.mjs) ;;
         # release.yml's plan: Workflows runs its cases and its dry run
         tools/release-plan.sh | tools/tests/release-plan.sh) on workflows ;;

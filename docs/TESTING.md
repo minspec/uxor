@@ -1194,7 +1194,7 @@ When the release suite runs, its production-image job always builds and smoke-te
 shared `frankenphp_base` registry cache when available so unchanged base layers stay fast, with no artifact-marker
 reuse or pass borrowing). The required *Release checks* verdict waits for the image job, and a daily image failure
 keeps its issue open.
-[`tools/tests/prod-image-workflow.test.mjs`](../tools/tests/prod-image-workflow.test.mjs) checks that both lanes exist,
+[`tools/tests/test_prod_image_workflow.py`](../tools/tests/test_prod_image_workflow.py) checks that both lanes exist,
 build from the root with `test-host/Dockerfile` for linux/amd64 only, run on those paths and not on a browser spec, a
 recipe's tests, the docs or the tools, and that the dev image's bake steps read the compose files from the root.
 
@@ -1292,7 +1292,7 @@ requests that change an audited manifest, lockfile or the workflow. On a pull re
 audit runs; a workflow change runs them all. The lockfile audits read the lockfiles without installing
 dependencies or executing project scripts; the importmap audits install dependencies but run no scripts. Each project reports its own result with advisory diagnostics in its step logs, and one failed audit does not cancel the others. Dependabot proposes a consolidated monthly update for every
 audited lockfile against `dev` (with auto-rebase disabled and a 7-day cooldown; security updates remain immediate). The repository's Playwright version follows its pinned Docker browser image and is updated manually.
-`tools/tests/dependency-audit.test.mjs` checks the tracked-lockfile coverage and exercises the actual change-selection
+`tools/tests/test_dependency_audit.py` checks the tracked-lockfile coverage and exercises the actual change-selection
 and audit shell steps with local fixtures.
 
 The importmap lanes (`importmap-audit`, one per tracked `importmap.php`) install the application's Composer
@@ -1312,7 +1312,7 @@ never an error annotation on a passing job. Two limits come from the command, no
 advisory API, with the job's token (a higher rate limit than an anonymous request from a shared runner), and a rate
 limit still turns the lane red (loudly, never silently); and it asks for the API's default page size of 30, so a
 package set matching more than 30 advisories could be cut short.
-`tools/tests/importmap-audit.test.mjs` checks the lanes' shape: one per tracked `importmap.php`, no way for an audit
+`tools/tests/test_importmap_audit.py` checks the lanes' shape: one per tracked `importmap.php`, no way for an audit
 failure to be swallowed, the pull request paths, the listing of versions, and the separate `importmap:outdated` step;
 it also reads the steps' conditions for a manual run and a selected pull request, and runs each lane's changed-files
 guard in scratch repositories.
@@ -1390,7 +1390,7 @@ python3 tools/plant-fault.py copy-button-stale-fallback --judge --ref HEAD -- te
 popover Escape focus, Turbo Frame and Live data-table status/selection/pagination, dropdown listener teardown, modal and
 drawer top-layer state, first-paint theme setup, layout permanence/tracking, `CopyButton` stale fallback suppression,
 and `DialogController` stream replacement rebinding. Each entry's schema and marker are validated by
-`tools/tests/planted-faults.test.mjs`.
+`tools/tests/test_planted_faults.py`.
 
 ## Browsers
 
