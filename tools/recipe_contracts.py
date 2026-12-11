@@ -467,7 +467,7 @@ def _allowed_values_for(schema: Mapping[str, Any], prop_name: str) -> list[str] 
     return doc_enum if doc_enum is not None else cva
 
 
-def _find_secret_identifier(expr: str) -> str | None:
+def _find_ephemeral_twig_identifier(expr: str) -> str | None:
     cleaned = strip_quoted_strings(expr)
     for match in _WORD_IDENT_RE.finditer(cleaned):
         ident = match.group(0)
@@ -1021,10 +1021,10 @@ def check_recipe_contracts(
                         )
                         break
                 for expr in _extract_twig_output_expressions(live["body"]):
-                    secret_id = _find_secret_identifier(expr)
-                    if secret_id is not None:
+                    flagged_ident = _find_ephemeral_twig_identifier(expr)
+                    if flagged_ident is not None:
                         problems.append(
-                            f'{where}: ARIA live region ({live["marker"]}) outputs secret-like expression "{secret_id}" '
+                            f'{where}: ARIA live region ({live["marker"]}) outputs secret-like expression "{flagged_ident}" '
                             "(assistive technology can announce credentials automatically); move the secret outside the live region"
                         )
 

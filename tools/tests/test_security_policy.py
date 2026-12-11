@@ -2192,6 +2192,29 @@ description: Use when asked what merging a release into main starts.
             )
         )
 
+    def test_node_shebang_parser_handles_variants_and_adversarial_env_input_linearly(self) -> None:
+        from tools.security_policy import _has_node_shebang
+
+        for positive in (
+            "#!/usr/bin/node\n",
+            "#!/usr/bin/env node\n",
+            "#!/usr/bin/env -S NODE_ENV=test node22.1\n",
+            "#!/usr/bin/env -- /usr/local/bin/nodejs20\n",
+            "\ufeff#! /bin/NODE\n",
+        ):
+            self.assertTrue(_has_node_shebang(positive), positive)
+
+        for negative in (
+            "#!/usr/bin/env python3\n",
+            "#!/usr/bin/env nodemon\n",
+            "#!/usr/bin/env node-script\n",
+            "#!/usr/bin/env node.\n",
+            "#!/usr/bin/env\n",
+            "# not a shebang node\n",
+            "#!env " + "-= " * 10000 + "\n",
+        ):
+            self.assertFalse(_has_node_shebang(negative), negative[:60])
+
 
 if __name__ == "__main__":
     unittest.main()
