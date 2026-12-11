@@ -44,7 +44,7 @@ class PlaywrightSummaryTest(unittest.TestCase):
         node_stub.write_text(f"#!/usr/bin/env bash\necho {STUB_NODE_VERSION}\n", encoding="utf-8")
         node_stub.chmod(0o755)
         run = subprocess.run(
-            [sys.executable, str(SCRIPT), str(report)],
+            [sys.executable, "-I", "-S", "-B", str(SCRIPT), str(report)],
             capture_output=True,
             text=True,
             env={

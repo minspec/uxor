@@ -5,60 +5,46 @@ description: Use when writing or changing a test for a UXor change, so the test 
 
 # Write the test first
 
-Follow `AGENTS.md` and the authorized task. Writing the test first is recommended, not required: proving a test fails before the fix and passes after it speeds up review.
+Follow `AGENTS.md` and the authorized task. Writing the test first is recommended, not required: proving a test fails on the defect and passes after the fix speeds up review.
 
-## 1. Confirm which Playwright projects run the spec
+## 1. Port-vs-adapter and prove-red checkpoint
 
-Before trusting any red or green Playwright result, list what actually runs:
-
-```bash
-npx playwright test --list <spec>
-```
-
-- Chromium projects (`smoke`, `examples`) run every behavior test, screenshot comparison, and broad axe scan (`a11y.spec.ts`).
-- Firefox (`smoke-firefox`, `examples-firefox`) and WebKit (`smoke-webkit`, `examples-webkit`) skip screenshot-tagged tests and `a11y.spec.ts`.
-- Release projects (`release`, `release-dark`, `release-harsh`) exist only when `RELEASE_CHECKS=1` is set.
+- Prefer separating reusable **ports** from thin **adapters** and reusing existing AST/CI/recipe ports (`tools/lib/workflow_yaml.py`, `tools/lib/js_ast.py`, `TwigAstContractAnalyzer.php`, `tools/lib/php-sinks.php`, strict `json.loads`, `tools/check`, recipe primitives) over ad-hoc structured-language regexes, duplicated repo-config lists, or extra meta-guardrails. When an existing check gets in the way of clean work, call it out and propose simplifying it.
+- Prove-red pattern: **baseline green** -> **defect fails with the expected guarantee diagnostic** (expected vs received, not a timeout, syntax, or setup error) -> **safe control still passes**.
 
 ## 2. Place the test at the right layer
 
-Name the guarantee first, check `docs/TEST-INVENTORY.md` for existing coverage, and choose the fastest layer that proves it:
+Name the guarantee first, check `docs/TEST-INVENTORY.md` for existing coverage, and pick the fastest layer that proves it:
 
 | Guarantee | Where to test | Command |
 |---|---|---|
-| Static repo tool, classifier, contract, or policy | `tools/tests/test_<tool>.py` | `python3 -I -B -m unittest tools/tests/test_<tool>.py` |
+| Static repo tool, classifier, contract, or policy | `tools/tests/test_<tool>.py` | `python3 -B -m unittest tools/tests/test_<tool>.py` |
 | Playwright E2E helper or harness | `tests/e2e/<helper>.test.mjs` | `node --test tests/e2e/<helper>.test.mjs` |
-| PHP logic, Twig rendering, snapshots, Live requests, profiler call counts | `test-host/tests/<Area>/*Test.php` | `(cd test-host && CREATE_SNAPSHOTS=false bin/phpunit --filter <Name>)` |
+| PHP logic, Twig rendering, snapshots, Live requests, profiler counts | `test-host/tests/<Area>/*Test.php` | `(cd test-host && CREATE_SNAPSHOTS=false bin/phpunit --filter <Name>)` |
 | Turbo lifecycle, Stimulus behavior, CSP, focus, a11y | `tests/e2e/` or `<recipe>/tests/*.spec.ts` | `npx playwright test <spec> --project=<proj> --workers=2` |
 | Static website pages, guides, discovery files | `website/tests/` | `(cd website && vendor/bin/phpunit)` / `website/playwright.config.ts` |
 
-- **Titles**: state expected behavior in the present tense with the condition that changes it (for example, `the deploy stops when a newer release appears or the tag moves`).
-- **PHPUnit snapshots**: use `CREATE_SNAPSHOTS=true bin/phpunit` only for intentionally new snapshots and `UPDATE_SNAPSHOTS=true bin/phpunit` for intentional markup diffs; review snapshot diffs like code. CI runs with `CREATE_SNAPSHOTS=false`.
+- Run `./tools/check` for isolated `-I -B` execution across all tracked Python tool tests (use `python3 -B -m unittest` directly, since `-I` omits the working directory from `sys.path`).
+- For Playwright specs, confirm which projects run first with `npx playwright test --list <spec>` (`smoke`/`examples` run everything; Firefox/WebKit skip screenshot-tagged tests and `a11y.spec.ts`; release projects require `RELEASE_CHECKS=1`).
+- Use present-tense titles naming the condition; review PHPUnit snapshot diffs (`CREATE_SNAPSHOTS=true` / `UPDATE_SNAPSHOTS=true`) like code.
 
-## 3. Prove red before writing the fix
+## 3. Prove red, or plant a fault for refactors
 
-1. Write or update the test on its own before touching production code (commit the test first when practical so commit 1 shows red and commit 2 shows green).
-2. Run the targeted test against the unmodified code and save the failure output.
-3. Verify the failure is the **guarantee assertion** (expected vs received), not a timeout, syntax error, or missing setup. A test that fails for setup reasons has not yet proven the defect.
+1. Write or update the test before touching production code (commit the failing test first when practical), run it against unmodified code, and confirm the failure is the guarantee assertion.
+2. For behavior-preserving refactors where existing tests see nothing new, verify regression detection with a catalog fault (`tools/planted-faults.json`):
+   ```bash
+   python3 -I -S -B tools/plant-fault.py --list
+   python3 -I -S -B tools/plant-fault.py <fault-id> --confirm-only
+   python3 -I -S -B tools/plant-fault.py <fault-id> --judge --ref HEAD -- <spec> --project=<proj> --workers=1 --retries=0
+   python3 -I -S -B tools/plant-fault.py <fault-id> --baseline --judge --ref HEAD -- <spec> --project=<proj> --workers=1 --retries=0
+   ```
+   For PHPUnit or website refactors, plant the fault in a disposable clone by hand.
 
-## 4. Refactors with no new behavior: use a planted fault
+## 4. Implement, regenerate, and verify green
 
-When a refactor gives existing tests nothing new to see, prove the tests still catch regressions with a fault from `tools/planted-faults.json`:
-
-```bash
-python3 tools/plant-fault.py --list
-python3 tools/plant-fault.py <fault-id> --confirm-only
-python3 tools/plant-fault.py <fault-id> --judge --ref HEAD -- <spec> --project=<proj> --workers=1 --retries=0
-python3 tools/plant-fault.py <fault-id> --baseline --judge --ref HEAD -- <spec> --project=<proj> --workers=1 --retries=0
-```
-
-`plant-fault.py` runs Playwright in a disposable clone (leaving your checkout untouched); for PHPUnit or website refactors, plant the fault in a temporary clone by hand. If keeping a new fault in the catalog, add its entry to `tools/planted-faults.json`, cover it in `tools/tests/test_planted_faults.py`, and document it in `docs/TESTING.md` (*Fault catalog*).
-
-## 5. Implement, regenerate, and verify green
-
-1. Write the fix and re-run the same test to capture the green output.
-2. Run `tools/check --changed --run` plus any PHP or Playwright commands `tools/check --changed` prints (`contributing-run-tests`).
-3. Regenerate derived files in the same commit as their source (`python3 -I -B tools/llms_txt.py` for catalog/guide/recipe README changes).
-4. Commit intentional screenshot baseline updates (`--update-snapshots`) in a commit of their own after visually inspecting every changed PNG.
-5. Update `docs/TEST-INVENTORY.md` whenever coverage changes (`python3 -I -B tools/test_inventory.py`), and record both red and green outputs and affected guarantees in the pull request description.
+1. Implement the fix and re-run the targeted test to confirm green (plus safe control cases).
+2. Run `./tools/check --changed --run` plus any selected lane commands (`contributing-run-tests`), then re-run `./tools/check` after committing.
+3. Regenerate derived files in the same commit (`python3 -I -S -B tools/llms_txt.py` for catalog/guide/README changes), keep intentional screenshot baseline updates in their own commit, and update `docs/TEST-INVENTORY.md` when coverage changes (`python3 -I -S -B tools/test_inventory.py`).
+4. Record both red and green outputs and affected guarantees in the pull request description.
 
 Deep reference: [CONTRIBUTING.md, *Test first*](../../../CONTRIBUTING.md#test-first), [CONTRIBUTING.md, *CI and test names*](../../../CONTRIBUTING.md#ci-and-test-names), [docs/TESTING.md, *Testing patterns*](../../../docs/TESTING.md#testing-patterns), [docs/TESTING.md, *Fault catalog*](../../../docs/TESTING.md#fault-catalog).

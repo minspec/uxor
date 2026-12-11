@@ -38,8 +38,8 @@ jobs:
                   BODY: ${{ github.event.pull_request.body }}
               run: |
                   status=0
-                  printf '%s\n' "$TITLE" | python3 -I -B tools/check_github_mentions.py --redact --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits --surface pull-request-title || status=1
-                  printf '%s\n' "$BODY" | python3 -I -B tools/check_github_mentions.py --redact --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits --surface pull-request-description || status=1
+                  printf '%s\n' "$TITLE" | python3 -I -S -B tools/check_github_mentions.py --redact --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits --surface pull-request-title || status=1
+                  printf '%s\n' "$BODY" | python3 -I -S -B tools/check_github_mentions.py --redact --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits --surface pull-request-description || status=1
                   exit $status
             - name: Commit messages
               id: commits
@@ -68,7 +68,7 @@ jobs:
                   commits=$(git rev-list "$BASE..$HEAD") || exit 1
                   for commit in $commits; do
                       checked=0
-                      python3 -I -B tools/check_github_mentions.py --redact --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits \
+                      python3 -I -S -B tools/check_github_mentions.py --redact --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits \
                           --surface "commit $commit" \
                           --commit "$commit" > "$RUNNER_TEMP/metadata-diagnostics" 2>&1 || checked=$?
                       [ "$checked" != 0 ] || continue
