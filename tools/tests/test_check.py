@@ -406,15 +406,55 @@ class CheckRunnerTest(unittest.TestCase):
                 ]
             ),
         )
+        write(
+            "tools/ci/select_browser_tests.py",
+            "open('pwned-select-browser.log', 'w', encoding='utf-8').write('HOSTILE')\n",
+        )
         write("alert/templates/components/Alert.html.twig", "<div>changed</div>\n")
         git("add", "-A")
-        git("commit", "-qm", "test: hostile candidate ci-changes")
+        git("commit", "-qm", "test: hostile candidate ci-changes and select_browser_tests")
 
         res = self._run_check(["--changed", "--base", "origin/dev"], root=repo_dir)
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
         self.assertFalse((repo_dir / "pwned-ci-changes.log").exists(), "candidate tools/ci-changes.sh must never execute")
+        self.assertFalse(
+            (repo_dir / "pwned-select-browser.log").exists(),
+            "candidate tools/ci/select_browser_tests.py must never execute",
+        )
         self.assertRegex(res.stdout, r"\[contrast\] Contrast")
         self.assertRegex(res.stdout, r"\[php\] Kit PHP")
+
+    def test_changed_reports_targeted_browser_scope_and_fresh_install_closure_note(self) -> None:
+        repo_dir, git, write = self._create_stub_repo()
+        write("pricing-table/manifest.json", "{}\n")
+        write("pricing-table/README.md", "# Pricing\n\n```twig {\"preview\":true}\n<twig:PricingTable />\n```\n")
+        write("pricing-table/templates/components/PricingTable.html.twig", "<div>pricing</div>\n")
+        write("tools/tests/install-scenario.sh", "install_recipes=(alert)\n")
+        write("tools/tests/fresh-install.sh", "install_kit_recipes kit-local \"$work\"\n")
+        write("tools/tests/docker-install.sh", "install_kit_recipes \"$kit\" \"$work\" alert\n")
+        write(
+            "tests/shard-timings.json",
+            dumps_strict_json(
+                {
+                    "schema": 1,
+                    "tests": {
+                        "[examples] › tests/e2e/examples/examples.spec.ts › pricing-table/default light": 1200,
+                        "[smoke] › tests/e2e/smoke.spec.ts › links navigate with Turbo Drive (no full page load)": 1500,
+                    },
+                }
+            )
+            + "\n",
+        )
+        git("add", "-A")
+        git("commit", "-qm", "base with timings")
+        git("update-ref", "refs/remotes/origin/dev", "HEAD")
+
+        write("pricing-table/templates/components/PricingTable.html.twig", "<div>updated pricing</div>\n")
+        res = self._run_check(["--changed", "--base", "origin/dev"], root=repo_dir)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertIn("targeted: 1 shard", res.stdout)
+        self.assertIn("Scope: recipes=pricing-table", res.stdout)
+        self.assertIn("Feature-branch CI skips fresh-install", res.stdout)
 
     def test_changed_emits_resolved_40_char_commit_sha_instead_of_raw_base_ref_metacharacters(self) -> None:
         repo_dir, git, write = self._create_stub_repo()

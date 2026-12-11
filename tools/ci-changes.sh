@@ -36,9 +36,9 @@ while IFS= read -r path; do
         # tools/llms_txt.py (Contrast) reads website/resources/guides.json and verifies website/resources/recipe-categories.json.
         website/resources/guides.json | website/resources/recipe-categories.json) on static-site contrast ;;
         website/*) on static-site ;;
-        # The workflow, this script and the lane planner (tools/ci/plan_lanes.py) decide what runs: a change to any of
-        # them runs everything fresh
-        .github/workflows/ci.yml | tools/ci-changes.sh | tools/tests/ci-changes.sh | tools/ci/plan_lanes.py) all ;;
+        # The workflow, this script, the lane planner (tools/ci/plan_lanes.py), and the browser selector
+        # (tools/ci/select_browser_tests.py) decide what runs: a change to any of them runs everything fresh
+        .github/workflows/ci.yml | tools/ci-changes.sh | tools/tests/ci-changes.sh | tools/ci/plan_lanes.py | tools/ci/select_browser_tests.py) all ;;
 
         # The production image holds these too (test-host/Dockerfile.dockerignore).
         LICENSE | NOTICE) on prod-image ;;

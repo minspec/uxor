@@ -921,7 +921,6 @@ $other = buildHandler('unserialize')($arg);
             "/tools/check",
             "/tools/check_companions.py",
             "/tools/companions.json",
-            "/tools/ci/__init__.py",
             "/tools/contrast/__init__.py",
             "/tools/lib/__init__.py",
             "/tools/lib/ontology.py",
@@ -931,7 +930,9 @@ $other = buildHandler('unserialize')($arg);
             "/tools/ontology.py",
             "/tools/check_kit_archive.py",
             "/tools/ci-changes.sh",
+            "/tools/ci/__init__.py",
             "/tools/ci/plan_lanes.py",
+            "/tools/ci/select_browser_tests.py",
             "/tools/php-surface.php",
             "/tools/security_policy.py",
             "/tools/security-sinks.json",
@@ -939,6 +940,7 @@ $other = buildHandler('unserialize')($arg);
             "/tools/tests/test_check_kit_archive.py",
             "/tools/tests/test_check.py",
             "/tools/tests/test_security_policy.py",
+            "/tools/tests/test_select_browser_tests.py",
             "/tools/tests/witnesses.py",
         ]
 
@@ -1004,12 +1006,15 @@ $other = buildHandler('unserialize')($arg);
             "/tools/lib/php-sinks.php",
             "/tools/monthly/__init__.py",
             "/tools/ci-changes.sh",
+            "/tools/ci/__init__.py",
             "/tools/ci/plan_lanes.py",
+            "/tools/ci/select_browser_tests.py",
             "/tools/php-surface.php",
             "/tools/security_policy.py",
             "/tools/tests/__init__.py",
             "/tools/tests/test_check.py",
             "/tools/tests/test_security_policy.py",
+            "/tools/tests/test_select_browser_tests.py",
             "/tools/tests/witnesses.py",
         )
         lines = source.split("\n")
@@ -1753,6 +1758,53 @@ description: Use when asked what merging a release into main starts.
                 allow_run_check=True,
             ),
             [],
+        )
+        # command -v / -V / -pv only queries PATH; command python3 executes Python and still needs -I -S -B.
+        self.assertEqual(
+            shell_python_isolation_problems(
+                "ci.sh",
+                "py_bin=$(command -v python3)\ncommand -V python3\ncommand -pv python3\n\"$py_bin\" -I -S -B tools/foo.py\n",
+            ),
+            [],
+        )
+        self.assertTrue(
+            any(
+                "Python invocation must pass -I -S -B" in p
+                for p in shell_python_isolation_problems("ci.sh", "command python3 tools/foo.py\n")
+            )
+        )
+        self.assertTrue(
+            any(
+                "Python invocation must pass -I -S -B" in p
+                for p in shell_python_isolation_problems("ci.sh", "command -p python3 tools/foo.py\n")
+            )
+        )
+        self.assertTrue(
+            any(
+                "Python invocation must pass -I -S -B" in p
+                for p in shell_python_isolation_problems(
+                    "ci.sh",
+                    "py_bin=/usr/bin/python3\n\"$py_bin\" tools/foo.py\n",
+                )
+            )
+        )
+        self.assertTrue(
+            any(
+                "Python invocation must pass -I -S -B" in p
+                for p in shell_python_isolation_problems(
+                    "ci.sh",
+                    "py_bin=$(command -v python3)\nout=$(\"$py_bin\" tools/foo.py)\n",
+                )
+            )
+        )
+        self.assertTrue(
+            any(
+                "Python invocation must pass -I -S -B" in p
+                for p in shell_python_isolation_problems(
+                    "ci.sh",
+                    "\"${PY_BIN:-python3}\" tools/foo.py\n",
+                )
+            )
         )
 
 

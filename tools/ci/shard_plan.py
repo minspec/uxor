@@ -18,7 +18,7 @@ shard its own list with Playwright's --test-list. Three commands:
   timings  refreshes the timings: every shard's durations.json (tools/ci/playwright_summary.py), one
            directory per shard artifact (playwright-results-<browser>-<shard>), merged over --previous.
 
-Usage: python3 tools/ci/shard_plan.py plan --list <list.json> --shard <n> --shards <m> --out <dir> [--timings <file>]
+Usage: python3 tools/ci/shard_plan.py plan --list <list.json> --shard <n> --shards <m> --out <dir> [--timings <file>] [--force-list]
        python3 tools/ci/shard_plan.py verify --plan <plan.json> --shard <n> --list <listed.json>
        python3 tools/ci/shard_plan.py timings --shards <dir> --out <file> [--previous <file>]
 Exit status: 0 done (a fallback to --shard included), 1 a plan or list that would not run every test once, 64 bad usage.
@@ -132,34 +132,48 @@ def plan_shards(
     shards: int,
     serial_files: set[str] | Iterable[str] = (),
     min_coverage: float = MIN_COVERAGE,
+    force_list: bool = False,
 ) -> dict[str, Any]:
     """Plan the shards for one job's test list."""
     serial_set = set(serial_files)
     base: dict[str, Any] = {"tests": len(tests), "shards": shards}
-    if shards < 2:
+    if not force_list and shards < 2:
         return {**base, "mode": "count", "reason": "one shard: nothing to balance", "timed": 0, "coverage": None}
+
+    timings_usable = True
+    fallback_reason = ""
+    timings_tests: Mapping[str, Any] = {}
     if not timings:
-        return {**base, "mode": "count", "reason": "no timings", "timed": 0, "coverage": None}
-    timings_tests = timings.get("tests") if isinstance(timings, Mapping) else None
-    if timings.get("schema") != SCHEMA or not isinstance(timings_tests, Mapping):
-        return {
-            **base,
-            "mode": "count",
-            "reason": f"timings of an unknown schema ({timings.get('schema')}, expected {SCHEMA})",
-            "timed": 0,
-            "coverage": None,
-        }
+        timings_usable = False
+        fallback_reason = "no timings"
+    else:
+        raw_tests = timings.get("tests") if isinstance(timings, Mapping) else None
+        if timings.get("schema") != SCHEMA or not isinstance(raw_tests, Mapping):
+            timings_usable = False
+            fallback_reason = f"timings of an unknown schema ({timings.get('schema')}, expected {SCHEMA})"
+        else:
+            timings_tests = raw_tests
+
+    if not timings_usable and not force_list:
+        return {**base, "mode": "count", "reason": fallback_reason, "timed": 0, "coverage": None}
 
     def recorded(test: Mapping[str, Any]) -> int | float | None:
+        if not timings_usable:
+            return None
         ms = timings_tests.get(test["key"])
         if isinstance(ms, (int, float)) and not isinstance(ms, bool) and math.isfinite(ms) and ms >= 0:
             return ms
         return None
 
     timed = sum(1 for test in tests if recorded(test) is not None)
-    coverage = timed / len(tests) if tests else 0.0
-    share = f"{timed} of {len(tests)} listed tests timed ({math.floor(coverage * 100)}%)"
-    if coverage < min_coverage:
+    coverage = (timed / len(tests) if tests else 0.0) if timings_usable else None
+    share = (
+        f"{timed} of {len(tests)} listed tests timed ({math.floor(coverage * 100)}%)"
+        if coverage is not None
+        else fallback_reason
+    )
+    use_timings_mode = timings_usable and coverage is not None and coverage >= min_coverage
+    if not use_timings_mode and not force_list:
         return {
             **base,
             "mode": "count",
@@ -252,10 +266,16 @@ def plan_shards(
         shard_entry["ids"].sort()
         shard_entry["tests"] = len(shard_entry["ids"])
 
+    mode = "timings" if use_timings_mode else "list"
+    reason = share if use_timings_mode else (
+        f"{share}, below {_js_round(min_coverage * 100)}%: using explicit test list"
+        if timings_usable and coverage is not None
+        else f"{fallback_reason}: using explicit test list"
+    )
     return {
         **base,
-        "mode": "timings",
-        "reason": share,
+        "mode": mode,
+        "reason": reason,
         "timed": timed,
         "coverage": coverage,
         "shards": out,
@@ -383,13 +403,24 @@ def _read_shard_results(directory: str | Path) -> list[dict[str, Any]]:
     return out
 
 
+_BOOL_FLAGS = frozenset({"--force-list"})
+
+
 def _options(items: list[str]) -> dict[str, str] | None:
     out: dict[str, str] = {}
-    for i in range(0, len(items), 2):
+    i = 0
+    while i < len(items):
         key = items[i]
-        if not key.startswith("--") or i + 1 >= len(items):
+        if not key.startswith("--"):
+            return None
+        if key in _BOOL_FLAGS:
+            out[key[2:]] = "true"
+            i += 1
+            continue
+        if i + 1 >= len(items):
             return None
         out[key[2:]] = items[i + 1]
+        i += 2
     return out
 
 
@@ -401,12 +432,18 @@ def _output(values: Mapping[str, str]) -> None:
 
 
 def _render(record: Mapping[str, Any], shard: int) -> str:
-    mode_text = "by recorded test time" if record["mode"] == "timings" else "by test count (--shard)"
-    lines = [f"## Shard {shard}/{record['shardCount']}: split {mode_text}", ""]
     if record["mode"] == "timings":
+        mode_text = "by recorded test time"
+    elif record["mode"] == "list":
+        mode_text = "as an explicit test list (--test-list)"
+    else:
+        mode_text = "by test count (--shard)"
+    lines = [f"## Shard {shard}/{record['shardCount']}: split {mode_text}", ""]
+    if record["mode"] in ("timings", "list"):
+        source_note = f", from {record['timingsFile']}" if record["mode"] == "timings" else ""
         lines.extend(
             [
-                f"{record['reason']}, from {record['timingsFile']}. Each shard's recorded test time (summed over its tests; two workers share it):",
+                f"{record['reason']}{source_note}. Each shard's recorded test time (summed over its tests; two workers share it):",
                 "",
                 "| Shard | Tests | Recorded test time |",
                 "|---|---:|---:|",
@@ -421,10 +458,10 @@ def _render(record: Mapping[str, Any], shard: int) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _cmd_plan(*, list_path: str, timings_file: str | None, shard: int, shards: int, out: str) -> int:
+def _cmd_plan(*, list_path: str, timings_file: str | None, shard: int, shards: int, out: str, force_list: bool = False) -> int:
     try:
         with open(list_path, "r", encoding="utf-8") as fh:
-            report = json.load(fh)
+            report = json.load(fh, parse_constant=_reject_non_finite)
         tests = listed_tests(report)
         # a file that failed to load lists none of its tests: a plan without them would drop them
         errors = report.get("errors") or []
@@ -454,9 +491,11 @@ def _cmd_plan(*, list_path: str, timings_file: str | None, shard: int, shards: i
         except OSError:
             pass  # not readable here: Playwright loaded it, and the verify step reads the lists as Playwright does
 
-    result = plan_shards(tests=tests, timings=timings_data, shards=shards, serial_files=serial_files)
+    result = plan_shards(tests=tests, timings=timings_data, shards=shards, serial_files=serial_files, force_list=force_list)
     if result["mode"] == "count" and result["reason"] == "no timings" and unread:
         result["reason"] = f"no timings ({unread})"
+    elif result["mode"] == "list" and result["reason"].startswith("no timings") and unread:
+        result["reason"] = f"no timings ({unread}): using explicit test list"
 
     out_dir = Path(out).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -474,7 +513,8 @@ def _cmd_plan(*, list_path: str, timings_file: str | None, shard: int, shards: i
         "shardCount": shards,
         "shards": [],
     }
-    if result["mode"] == "timings":
+    uses_list = result["mode"] in ("timings", "list")
+    if uses_list:
         check = check_partition([t["key"] for t in tests], [s["ids"] for s in result["shards"]])
         if not check["ok"]:
             def say(what: str, ids: list[str]) -> list[str]:
@@ -496,8 +536,8 @@ def _cmd_plan(*, list_path: str, timings_file: str | None, shard: int, shards: i
                 }
             )
     (out_dir / "plan.json").write_text(json.dumps(record, indent=2, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8")
-    args_value = f"--test-list {own}" if result["mode"] == "timings" else f"--shard={shard}/{shards}"
-    _output({"mode": result["mode"], "args": args_value, "list": str(own) if result["mode"] == "timings" else ""})
+    args_value = f"--test-list {own}" if uses_list else f"--shard={shard}/{shards}"
+    _output({"mode": result["mode"], "args": args_value, "list": str(own) if uses_list else ""})
     markdown = _render(record, shard)
     step_summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if step_summary:
@@ -514,7 +554,7 @@ def _cmd_verify(*, plan_file: str, shard: int, list_path: str) -> int:
     record_shards = record.get("shards") if isinstance(record, Mapping) else None
     if (
         not isinstance(record, Mapping)
-        or record.get("mode") != "timings"
+        or record.get("mode") not in ("timings", "list")
         or not isinstance(record_shards, list)
         or shard - 1 >= len(record_shards)
     ):
@@ -522,7 +562,7 @@ def _cmd_verify(*, plan_file: str, shard: int, list_path: str) -> int:
         return 1
     try:
         with open(list_path, "r", encoding="utf-8") as fh:
-            listed = [t["key"] for t in listed_tests(json.load(fh))]
+            listed = [t["key"] for t in listed_tests(json.load(fh, parse_constant=_reject_non_finite))]
     except Exception as error:  # noqa: BLE001
         print(f"::error title=Shard plan::the shard's test list {list_path} cannot be read: {error}")
         return 1
@@ -596,7 +636,7 @@ def main(argv: list[str]) -> int:
         print(
             "\n".join(
                 [
-                    "Usage: shard_plan.py plan --list <list.json> --shard <n> --shards <m> --out <dir> [--timings <file>]",
+                    "Usage: shard_plan.py plan --list <list.json> --shard <n> --shards <m> --out <dir> [--timings <file>] [--force-list]",
                     "       shard_plan.py verify --plan <plan.json> --shard <n> --list <listed.json>",
                     "       shard_plan.py timings --shards <dir> --out <file> [--previous <file>]",
                 ]
@@ -618,6 +658,7 @@ def main(argv: list[str]) -> int:
             shard=shard,
             shards=shards,
             out=args["out"],
+            force_list=args.get("force-list") == "true",
         )
     if command == "verify":
         shard = _parse_int(args.get("shard"))

@@ -51,7 +51,6 @@ REQUIRED_OWNERS: tuple[str, ...] = (
     "/tools/check",
     "/tools/check_companions.py",
     "/tools/companions.json",
-    "/tools/ci/__init__.py",
     "/tools/contrast/__init__.py",
     "/tools/lib/__init__.py",
     "/tools/lib/ontology.py",
@@ -61,7 +60,9 @@ REQUIRED_OWNERS: tuple[str, ...] = (
     "/tools/ontology.py",
     "/tools/check_kit_archive.py",
     "/tools/ci-changes.sh",
+    "/tools/ci/__init__.py",
     "/tools/ci/plan_lanes.py",
+    "/tools/ci/select_browser_tests.py",
     "/tools/php-surface.php",
     "/tools/security_policy.py",
     "/tools/security-sinks.json",
@@ -69,6 +70,7 @@ REQUIRED_OWNERS: tuple[str, ...] = (
     "/tools/tests/test_check_kit_archive.py",
     "/tools/tests/test_check.py",
     "/tools/tests/test_security_policy.py",
+    "/tools/tests/test_select_browser_tests.py",
     "/tools/tests/witnesses.py",
 )
 
@@ -1649,9 +1651,56 @@ def _lex_shell_lines(numbered_lines: Sequence[tuple[int, str]]) -> tuple[list[_S
     return tokens, all_subs
 
 
+_SHELL_VAR_RE = re.compile(r"^\$(?:\{([A-Za-z_][A-Za-z0-9_]*)(?::?[-+=?](.*))?\}|([A-Za-z_][A-Za-z0-9_]*))$")
+_SHELL_ASSIGN_BUILTINS: frozenset[str] = frozenset({"local", "export", "readonly", "declare", "typeset"})
+
+
 def _is_python_interpreter(cmd: str) -> bool:
     base = cmd.rsplit("/", 1)[-1]
     return _PYTHON_INTERPRETER_RE.match(base) is not None
+
+
+def _shell_var_references_python(word: str, python_vars: set[str]) -> bool:
+    match = _SHELL_VAR_RE.match(word)
+    if match is None:
+        return False
+    name = match.group(1) or match.group(3)
+    if name in python_vars:
+        return True
+    fallback = match.group(2)
+    if fallback is not None and _is_python_interpreter(fallback.strip("\"'")):
+        return True
+    return False
+
+
+def _subshell_resolves_python(sub_text: str) -> bool:
+    sub_toks, _ = _lex_shell_lines([(1, sub_text)])
+    words = [tok.value for tok in sub_toks if tok.kind == "WORD"]
+    if not words:
+        return False
+    head = words[0].rsplit("/", 1)[-1]
+    if head in ("command", "which", "type"):
+        for arg in words[1:]:
+            if arg == "--" or arg.startswith("-"):
+                continue
+            if _is_python_interpreter(arg):
+                return True
+    return False
+
+
+def _record_python_var_assignment(tok: _ShellToken, python_vars: set[str]) -> None:
+    if "=" not in tok.value:
+        return
+    name, val = tok.value.split("=", 1)
+    if name.endswith("+"):
+        name = name[:-1]
+    if not name or not _ENV_ASSIGN_RAW_RE.match(f"{name}="):
+        return
+    if _is_python_interpreter(val) or _shell_var_references_python(val, python_vars):
+        python_vars.add(name)
+        return
+    if any(_subshell_resolves_python(sub_text) for _, sub_text in tok.embedded_subs):
+        python_vars.add(name)
 
 
 def _is_direct_python_script(cmd: str) -> bool:
@@ -1701,7 +1750,6 @@ def _is_env_assignment(tok: _ShellToken) -> bool:
 
 _SHELL_WRAPPER_SPECS: dict[str, tuple[frozenset[str], bool, int]] = {
     # command: (flags_taking_value, skip_env_assignments, leading_positional_args_to_skip)
-    "command": (frozenset(), False, 0),
     "builtin": (frozenset(), False, 0),
     "nohup": (frozenset(), False, 0),
     "exec": (frozenset({"-a"}), False, 0),
@@ -1721,6 +1769,7 @@ def _unwrap_shell_command(
     allow_run_check: bool,
     problems: list[str],
     depth: int,
+    python_vars: set[str],
 ) -> list[_ShellToken]:
     while words:
         cmd_tok = words[0]
@@ -1729,6 +1778,28 @@ def _unwrap_shell_command(
 
         if allow_run_check and cmd == "run_check" and len(words) >= 5:
             words = words[4:]
+            continue
+
+        if base == "command":
+            idx = 1
+            query_only = False
+            while idx < len(words):
+                arg = words[idx].value
+                if arg == "--":
+                    idx += 1
+                    break
+                if len(arg) >= 2 and arg[0] == "-" and not arg.startswith("--"):
+                    if "v" in arg[1:] or "V" in arg[1:]:
+                        query_only = True
+                    idx += 1
+                    continue
+                if arg.startswith("-"):
+                    idx += 1
+                    continue
+                break
+            if query_only:
+                return []
+            words = words[idx:]
             continue
 
         if base == "env":
@@ -1790,6 +1861,7 @@ def _unwrap_shell_command(
                     [(words[1].lineno, joined)],
                     allow_run_check=allow_run_check,
                     depth=depth + 1,
+                    python_vars=set(python_vars),
                 )
             )
             return []
@@ -1830,6 +1902,7 @@ def _unwrap_shell_command(
                         script_lines,
                         allow_run_check=allow_run_check,
                         depth=depth + 1,
+                        python_vars=set(python_vars),
                     )
                 )
             for hd in heredocs:
@@ -1844,6 +1917,7 @@ def _unwrap_shell_command(
                             hd_lines,
                             allow_run_check=allow_run_check,
                             depth=depth + 1,
+                            python_vars=set(python_vars),
                         )
                     )
             return []
@@ -1860,6 +1934,7 @@ def _check_simple_shell_command(
     allow_run_check: bool,
     problems: list[str],
     depth: int,
+    python_vars: set[str],
 ) -> None:
     while words and not words[0].quoted and words[0].value in _SHELL_CMD_PREFIX_KEYWORDS:
         if words[0].value == "time" and len(words) > 1 and words[1].value == "-p":
@@ -1871,8 +1946,14 @@ def _check_simple_shell_command(
     if not words[0].quoted and (words[0].value in _SHELL_END_KEYWORDS or words[0].value == "function"):
         return
     while words and _is_env_assignment(words[0]):
+        _record_python_var_assignment(words[0], python_vars)
         words = words[1:]
     if not words:
+        return
+    if not words[0].quoted and words[0].value in _SHELL_ASSIGN_BUILTINS:
+        for tok in words[1:]:
+            if _is_env_assignment(tok):
+                _record_python_var_assignment(tok, python_vars)
         return
 
     unwrapped = _unwrap_shell_command(
@@ -1882,13 +1963,14 @@ def _check_simple_shell_command(
         allow_run_check=allow_run_check,
         problems=problems,
         depth=depth,
+        python_vars=python_vars,
     )
     if not unwrapped:
         return
     cmd_tok = unwrapped[0]
     cmd = cmd_tok.value
     args = [tok.value for tok in unwrapped[1:]]
-    if _is_python_interpreter(cmd):
+    if _is_python_interpreter(cmd) or _shell_var_references_python(cmd, python_vars):
         if not _has_python_isolation_flags(args):
             problems.append(
                 f"{file}:{cmd_tok.lineno}: Python invocation must pass -I -S -B (isolated, no-site, no-bytecode): {cmd}"
@@ -1905,22 +1987,13 @@ def _shell_python_isolation_problems_lines(
     *,
     allow_run_check: bool = False,
     depth: int = 0,
+    python_vars: set[str] | None = None,
 ) -> list[str]:
     if not numbered_lines or depth > 8:
         return []
     tokens, all_subs = _lex_shell_lines(numbered_lines)
     problems: list[str] = []
-
-    for sub_lineno, sub_text in all_subs:
-        sub_lines = [(sub_lineno + offset, ln) for offset, ln in enumerate(sub_text.split("\n"))]
-        problems.extend(
-            _shell_python_isolation_problems_lines(
-                file,
-                sub_lines,
-                allow_run_check=allow_run_check,
-                depth=depth + 1,
-            )
-        )
+    tracked_python_vars: set[str] = set(python_vars) if python_vars is not None else set()
 
     case_stack: list[str] = []
     in_for_header = False
@@ -1937,6 +2010,7 @@ def _shell_python_isolation_problems_lines(
                 allow_run_check=allow_run_check,
                 problems=problems,
                 depth=depth,
+                python_vars=tracked_python_vars,
             )
             current_cmd.clear()
             current_heredocs.clear()
@@ -2043,6 +2117,17 @@ def _shell_python_isolation_problems_lines(
         idx += 1
 
     flush()
+    for sub_lineno, sub_text in all_subs:
+        sub_lines = [(sub_lineno + offset, ln) for offset, ln in enumerate(sub_text.split("\n"))]
+        problems.extend(
+            _shell_python_isolation_problems_lines(
+                file,
+                sub_lines,
+                allow_run_check=allow_run_check,
+                depth=depth + 1,
+                python_vars=set(tracked_python_vars),
+            )
+        )
     return problems
 
 

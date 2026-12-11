@@ -149,8 +149,9 @@ check ''                          .github/CODEOWNERS .github/mention-allowlist .
 check ''                          tools/monthly/js_coverage.py tools/monthly/php-scope.php tools/monthly/test_monthly.py
 check 'test-host'                      tests/e2e/coverage.ts
 check "$all"                      .github/workflows/ci.yml
-# the lane planner and verdict (tools/ci/plan_lanes.py) decide what runs and what passes, as the selector does
+# the lane planner, verdict and browser selector decide what runs and what passes, as ci-changes.sh does
 check "$all"                      tools/ci/plan_lanes.py
+check "$all"                      tools/ci/select_browser_tests.py
 check "$all"                      .github/workflows/nightly.yml
 check "$all"                      .github/actions/setup/action.yml
 check_git 'static-site runtime-export workflows' 'git rm -q .github/workflows/pages.yml'
@@ -293,6 +294,7 @@ check 'contrast'                  tools/readme_pairing.py tools/readme_versions.
 check 'contrast'                  tools/php-surface.php
 check ''                          tools/tests/test_readme_pairing.py
 check ''                          tools/tests/test_plan_lanes.py
+check ''                          tools/tests/test_select_browser_tests.py
 check 'lint-kit php runtime-export fresh-install contrast test-host prod-image' docs/NOTES.md kit.css
 
 # Published guides registered in website/resources/guides.json select static-site too.
