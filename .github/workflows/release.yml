@@ -110,7 +110,7 @@ jobs:
         name: Tag and publish new versions
         needs: check
         if: needs.check.outputs.versions != ''
-        runs-on: ubuntu-24.04
+        runs-on: ubuntu-24.04-arm
         timeout-minutes: 10
         outputs:
             versions: ${{ needs.check.outputs.versions }}
@@ -245,7 +245,7 @@ jobs:
             && (needs.release.result == 'success' || needs.release.result == 'skipped')
             && needs.check.outputs.newest != ''
             && vars.UXOR_RELEASE_SYNC_APP_CLIENT_ID != ''
-        runs-on: ubuntu-24.04
+        runs-on: ubuntu-24.04-arm
         timeout-minutes: 5
         environment: release-sync
         concurrency:

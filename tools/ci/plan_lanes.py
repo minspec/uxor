@@ -333,9 +333,27 @@ def evaluate_verdict(
     lanes = plan["lanes"]
     check_job("Importmap packages", plan["importmap"], job_result("importmap"))
     check_job("Lint kit", lanes["lint-kit"], job_result("lint-kit"))
-    check_job("Kit PHP", lanes["php"], job_result("php"))
+    php_runner = "run" if lanes["php"] == "run" or lanes["runtime-export"] == "run" else "skip"
+    if php_runner == "skip":
+        check_job("Kit PHP and Runtime export", "skip", job_result("php"))
+        check_job("Kit PHP", "skip", job_result("php"))
+        check_job("Runtime export", "skip", job_result("php"))
+    else:
+        php_result = job_result("php")
+        check_job("Kit PHP and Runtime export", "run", php_result)
+        php_entry = needs.get("php")
+        php_out = (
+            php_entry.get("outputs")
+            if isinstance(php_entry, Mapping) and isinstance(php_entry.get("outputs"), Mapping)
+            else {}
+        )
+        check_job("Kit PHP", lanes["php"], "skipped" if php_result == "skipped" else php_out.get("php"))
+        check_job(
+            "Runtime export",
+            lanes["runtime-export"],
+            "skipped" if php_result == "skipped" else php_out.get("runtime-export"),
+        )
     check_job("Static site", lanes["static-site"], job_result("static-site"))
-    check_job("Runtime export", lanes["runtime-export"], job_result("runtime-export"))
     check_job("Fresh install", lanes["fresh-install"], job_result("fresh-install"))
     check_job("Fresh install (Symfony Docker)", lanes["fresh-install"], job_result("docker-install"))
     check_job("Production image", lanes["prod-image"], job_result("prod-image"))

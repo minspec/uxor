@@ -38,6 +38,7 @@ ALLOWED_TEST_HOST_NON_RECIPE_PATHS: frozenset[str] = frozenset(
         "tools/ci/browser-checkout.patterns",
         "tools/ci/firefox-override.json",
         "tools/ci/firefox-override.sh",
+        "tools/ci/image_cache.py",
         "tools/ci/plan_lanes.py",
         "tools/ci/playwright_summary.py",
         "tools/ci/run_provenance.py",

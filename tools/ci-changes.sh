@@ -112,7 +112,7 @@ while IFS= read -r path; do
         # The release checks' tools: no CI push job runs them, so their cases (Tool tests) check them
         tools/ci/release_checks.py | tools/ci/release_evidence.py | tools/ci/release_failure.py | tools/ci/release_timings.py) ;;
         tools/ci/with-playwright-browser.sh) on static-site ;;
-        tools/ci/background.py) on static-site test-host ;;
+        tools/ci/background.py | tools/ci/image_cache.py) on static-site test-host ;;
         # the shard plan and the results summary (run_provenance.py is its import) decide the browser job's verdict
         tools/ci/*) on test-host ;;
         # Tools' cases and their fixtures, and the monthly report tools: Tool tests runs them on every run

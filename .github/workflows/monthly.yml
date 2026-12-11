@@ -45,7 +45,7 @@ jobs:
     start:
         name: Start on dev
         if: github.event_name == 'schedule'
-        runs-on: ubuntu-24.04
+        runs-on: ubuntu-24.04-arm
         timeout-minutes: 5
         permissions:
             actions: write # start monthly.yml on dev
@@ -58,7 +58,7 @@ jobs:
     eligible:
         name: Select the Monthly run
         if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository))
-        runs-on: ubuntu-24.04
+        runs-on: ubuntu-24.04-arm
         timeout-minutes: 2
         permissions:
             contents: none
@@ -82,7 +82,7 @@ jobs:
         name: PHP coverage and mutants
         needs: eligible
         if: needs.eligible.outputs.run == 'true'
-        runs-on: ubuntu-24.04
+        runs-on: ubuntu-24.04-arm
         timeout-minutes: 45
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -216,10 +216,8 @@ jobs:
               with:
                   node-version: 26
 
-            - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-            # reads the image cache CI writes for dev and main (ci.yml, *Name the build cache*: a public package, so no
-            # login); writes none
+            # reads the prebuilt dev image and cache CI writes for dev and main (ci.yml, *Name the build cache*: a
+            # public package, so no login); writes none
             - name: Name the build cache
               id: cache
               env:
@@ -228,8 +226,28 @@ jobs:
                   image="ghcr.io/${REPO,,}-cache"
                   echo "image=$image" >> "$GITHUB_OUTPUT"
 
+            - name: Pull prebuilt test host image
+              id: dev-image
+              env:
+                  CACHE_IMAGE: ${{ steps.cache.outputs.image }}
+              run: python3 -I -S -B tools/ci/image_cache.py pull-dev --root . --cache-image "$CACHE_IMAGE" --target-tag app-php-dev --platform linux/amd64 --github-output "$GITHUB_OUTPUT"
+
+            - name: Set up Buildx
+              id: buildx
+              if: ${{ steps.dev-image.outputs.hit != 'true' }}
+              uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+            - name: Start pulling the Playwright image
+              id: pull
+              env:
+                  CACHE_IMAGE: ${{ steps.cache.outputs.image }}
+              run: |
+                  python3 -I -S -B tools/ci/background.py start playwright-image -- \
+                      python3 -I -S -B tools/ci/image_cache.py pull-playwright --root . --cache-image "$CACHE_IMAGE"
+
             - name: Build the test host image
               id: image
+              if: ${{ steps.dev-image.outputs.hit != 'true' }}
               uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
               env:
                   DOCKER_BUILD_SUMMARY: 'false' # no build summary and no .dockerbuild record artifact per build
@@ -260,11 +278,17 @@ jobs:
 
             - name: Install Playwright
               id: install
+              env:
+                  CACHE_IMAGE: ${{ steps.cache.outputs.image }}
               run: |
                   npm ci
-                  # the image pinned by digest; fails when its tag is not the locked @playwright/test (tests/e2e/playwright-image.mjs)
-                  image=$(node tests/e2e/playwright-image.mjs)
-                  docker pull "$image"
+                  status=0
+                  python3 -I -S -B tools/ci/background.py wait playwright-image --timeout 300 || status=$?
+                  if [ "$status" -eq 2 ]; then
+                      python3 -I -S -B tools/ci/image_cache.py pull-playwright --root . --cache-image "$CACHE_IMAGE"
+                  elif [ "$status" -ne 0 ]; then
+                      exit "$status"
+                  fi
 
             - name: Prepare the tests
               id: prepare
@@ -293,14 +317,14 @@ jobs:
                   fi
                   PLAYWRIGHT_JSON_OUTPUT_FILE="$PLAN_DIR/all.json" npx playwright test --list --reporter=json "${projects[@]}" \
                       > "$PLAN_DIR/all.log" 2>&1 || { cat "$PLAN_DIR/all.log"; exit 1; }
-                  python3 tools/ci/shard_plan.py plan --list "$PLAN_DIR/all.json" --timings tests/shard-timings.json \
+                  python3 -I -S -B tools/ci/shard_plan.py plan --list "$PLAN_DIR/all.json" --timings tests/shard-timings.json \
                       --shard "$SHARD" --shards 3 --out "$PLAN_DIR"
                   mkdir -p playwright-results
                   cp "$PLAN_DIR/plan.json" playwright-results/shard-plan.json
                   if [ -f "$PLAN_DIR/shard-$SHARD.txt" ]; then
                       PLAYWRIGHT_JSON_OUTPUT_FILE="$PLAN_DIR/mine.json" npx playwright test --list --reporter=json "${projects[@]}" \
                           --test-list "$PLAN_DIR/shard-$SHARD.txt" > "$PLAN_DIR/mine.log" 2>&1 || { cat "$PLAN_DIR/mine.log"; exit 1; }
-                      python3 tools/ci/shard_plan.py verify --plan "$PLAN_DIR/plan.json" --shard "$SHARD" --list "$PLAN_DIR/mine.json"
+                      python3 -I -S -B tools/ci/shard_plan.py verify --plan "$PLAN_DIR/plan.json" --shard "$SHARD" --list "$PLAN_DIR/mine.json"
                   fi
 
             # Host-networked browser server (matching ci.yml and release-checks.yml): the browser reaches https://localhost
@@ -309,20 +333,22 @@ jobs:
               id: browser-server
               env:
                   BROWSER_NAME: ${{ matrix.browser }}
+                  CACHE_IMAGE: ${{ steps.cache.outputs.image }}
               run: |
                   if ss -Hltn 'sport = :3000' | grep -q .; then
                       echo "::error::port 3000 is already in use: the browser server cannot start"; ss -ltnp 'sport = :3000'; exit 1
                   fi
-                  image=$(node tests/e2e/playwright-image.mjs)
-                  version=$(node -p "require('@playwright/test/package.json').version")
-                  mounts=() override=() rm=(--rm)
+                  [ -f "$PWD/node_modules/playwright/cli.js" ] || { echo "::error::node_modules/playwright/cli.js is missing"; exit 1; }
+                  image=$(python3 -I -S -B tools/ci/image_cache.py resolve-playwright --root . --cache-image "$CACHE_IMAGE")
+                  mounts=(--mount "type=bind,source=$PWD/node_modules,target=/opt/browser/node_modules,readonly")
+                  override=() rm=(--rm)
                   if [ "$BROWSER_NAME" = firefox ]; then
-                      mounts=(-v "$PWD/tools/ci/firefox-override.json:/opt/uxor-firefox/firefox-override.json:ro"
+                      mounts+=(-v "$PWD/tools/ci/firefox-override.json:/opt/uxor-firefox/firefox-override.json:ro"
                           -v "$PWD/tools/ci/firefox-override.sh:/opt/uxor-firefox/firefox-override.sh:ro")
                       override=(sh /opt/uxor-firefox/firefox-override.sh) rm=()
                   fi
                   docker run -d "${rm[@]}" --init --name playwright-browser --network host "${mounts[@]}" "$image" \
-                      "${override[@]}" npx -y "playwright@$version" run-server --port 3000 --host 127.0.0.1 > /dev/null
+                      "${override[@]}" node /opt/browser/node_modules/playwright/cli.js run-server --port 3000 --host 127.0.0.1 > /dev/null
                   for _ in $(seq 1 120); do
                       if [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/)" != 000 ]; then
                           echo "browser server up: $image"; docker logs playwright-browser 2>&1 | grep '^firefox-override:' || true; exit 0
@@ -378,6 +404,8 @@ jobs:
                   RESULTS_ARTIFACT: monthly-playwright-results-${{ matrix.kind }}-${{ matrix.browser }}-${{ matrix.shard }}
                   TESTS_OUTCOME: ${{ matrix.kind == 'engines' && steps.screenshots.outcome || steps.tests.outcome }}
                   SETUP_STEPS: |
+                      Pull prebuilt test host image=${{ steps.dev-image.outcome }}
+                      Start pulling the Playwright image=${{ steps.pull.outcome }}
                       Build the test host image=${{ steps.image.outcome }}
                       Start the test host=${{ steps.start.outcome }}
                       Sync recipes into the test host=${{ steps.sync.outcome }}
@@ -385,7 +413,7 @@ jobs:
                       Prepare the tests=${{ steps.prepare.outcome }}
                       Plan the shard's tests=${{ steps.plan.outcome }}
                       Start the browser server=${{ steps.browser-server.outcome }}
-              run: python3 tools/ci/playwright_summary.py playwright-results/results.json
+              run: python3 -I -S -B tools/ci/playwright_summary.py playwright-results/results.json
 
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               if: ${{ !cancelled() }}
@@ -465,7 +493,7 @@ jobs:
         name: Monthly report
         needs: [eligible, php, browsers]
         if: ${{ !cancelled() && needs.eligible.outputs.run == 'true' }}
-        runs-on: ubuntu-24.04
+        runs-on: ubuntu-24.04-arm
         timeout-minutes: 10
         permissions:
             contents: read
