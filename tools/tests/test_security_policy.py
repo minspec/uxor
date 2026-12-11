@@ -902,6 +902,7 @@ $other = buildHandler('unserialize')($arg);
             "/SECURITY.md",
             "/test-host/tests/Contract/TwigAstContractAnalyzer.php",
             "/test-host/tests/Contract/TwigAstContractTest.php",
+            "/tools/__init__.py",
             "/tools/check",
             "/tools/check_companions.py",
             "/tools/companions.json",
@@ -911,13 +912,16 @@ $other = buildHandler('unserialize')($arg);
             "/tools/ontology.py",
             "/tools/check_kit_archive.py",
             "/tools/ci-changes.sh",
+            "/tools/ci/__init__.py",
             "/tools/ci/plan_lanes.py",
+            "/tools/ci/select_browser_tests.py",
             "/tools/php-surface.php",
             "/tools/security_policy.py",
             "/tools/security-sinks.json",
             "/tools/tests/test_check_kit_archive.py",
             "/tools/tests/test_check.py",
             "/tools/tests/test_security_policy.py",
+            "/tools/tests/test_select_browser_tests.py",
         ]
 
         def policy(maintainers: str, components: list[str] | None = None) -> str:
@@ -974,14 +978,18 @@ $other = buildHandler('unserialize')($arg);
             "/.claude/",
             "/test-host/tests/Contract/TwigAstContractAnalyzer.php",
             "/test-host/tests/Contract/TwigAstContractTest.php",
+            "/tools/__init__.py",
             "/tools/check",
             "/tools/lib/php-sinks.php",
             "/tools/ci-changes.sh",
+            "/tools/ci/__init__.py",
             "/tools/ci/plan_lanes.py",
+            "/tools/ci/select_browser_tests.py",
             "/tools/php-surface.php",
             "/tools/security_policy.py",
             "/tools/tests/test_check.py",
             "/tools/tests/test_security_policy.py",
+            "/tools/tests/test_select_browser_tests.py",
         )
         lines = source.split("\n")
         unprotected = [p for p in agent_setup if not any(matches_rule(line, p) for line in lines)]

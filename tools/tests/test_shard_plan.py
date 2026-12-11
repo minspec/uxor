@@ -15,7 +15,7 @@ import unittest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(REPO_ROOT))
+    sys.path.append(str(REPO_ROOT))
 
 from tools.ci.shard_plan import check_partition, listed_tests, merge_timings, plan_shards, test_list_matches  # noqa: E402
 
@@ -560,6 +560,84 @@ class ShardPlanTest(unittest.TestCase):
         self.assertEqual(run["code"], 0, run["stderr"])
         self.assertRegex(run["stdout"], r"timings are unchanged")
         self.assertFalse((directory / "out/shard-timings.json").exists())
+
+    def test_force_list_emits_shard_1_test_list_and_verifies_targeted_runs(self) -> None:
+        directory, files = self.workspace()
+
+        # 1-shard targeted run with timings writes shard-1.txt and emits --test-list.
+        run = self.cli(
+            [
+                "plan",
+                "--list",
+                "list.json",
+                "--timings",
+                "timings.json",
+                "--shard",
+                "1",
+                "--shards",
+                "1",
+                "--out",
+                "plan-one",
+                "--force-list",
+            ],
+            cwd=directory,
+        )
+        self.assertEqual(run["code"], 0, run["stderr"])
+        plan = json.loads((directory / "plan-one/plan.json").read_text(encoding="utf-8"))
+        self.assertEqual(plan["mode"], "timings")
+        self.assertEqual(plan["shardCount"], 1)
+        self.assertEqual(len(plan["shards"]), 1)
+        self.assertEqual(plan["shards"][0]["tests"], 6)
+        shard_file = directory / "plan-one/shard-1.txt"
+        self.assertTrue(shard_file.is_file())
+        expected_list = re.escape(str(shard_file.resolve()))
+        self.assertRegex(run["output"], rf"(?m)^args=--test-list {expected_list}$")
+        self.assertRegex(run["output"], r"(?m)^mode=timings$")
+
+        verify = self.cli(["verify", "--plan", "plan-one/plan.json", "--shard", "1", "--list", "list.json"], cwd=directory)
+        self.assertEqual(verify["code"], 0, verify["stdout"] + verify["stderr"])
+        self.assertRegex(verify["stdout"], r"shard 1/1: Playwright selects exactly the planned 6 tests")
+
+        # Missing timings with --force-list never falls back to --shard=1/1 (would drop targeted filtering).
+        no_timings = self.cli(
+            [
+                "plan",
+                "--list",
+                "list.json",
+                "--timings",
+                "missing.json",
+                "--shard",
+                "1",
+                "--shards",
+                "1",
+                "--out",
+                "plan-untimed",
+                "--force-list",
+            ],
+            cwd=directory,
+        )
+        self.assertEqual(no_timings["code"], 0, no_timings["stderr"])
+        untimed_plan = json.loads((directory / "plan-untimed/plan.json").read_text(encoding="utf-8"))
+        self.assertEqual(untimed_plan["mode"], "list")
+        self.assertEqual(len(untimed_plan["shards"]), 1)
+        untimed_file = directory / "plan-untimed/shard-1.txt"
+        self.assertTrue(untimed_file.is_file())
+        self.assertRegex(no_timings["output"], rf"(?m)^args=--test-list {re.escape(str(untimed_file.resolve()))}$")
+        self.assertRegex(no_timings["output"], r"(?m)^mode=list$")
+
+        verify_untimed = self.cli(
+            ["verify", "--plan", "plan-untimed/plan.json", "--shard", "1", "--list", "list.json"],
+            cwd=directory,
+        )
+        self.assertEqual(verify_untimed["code"], 0, verify_untimed["stdout"] + verify_untimed["stderr"])
+        self.assertRegex(verify_untimed["stdout"], r"shard 1/1: Playwright selects exactly the planned 6 tests")
+
+        # Helper-declared testState() tests keep their spec loader lines on 1-shard forced lists too.
+        helper_tests = listed_tests(_helper_report())
+        helper_plan = plan_shards(tests=helper_tests, timings=None, shards=1, force_list=True)
+        self.assertEqual(helper_plan["mode"], "list")
+        selected = sorted(t["key"] for t in helper_tests if test_list_matches(helper_plan["shards"][0]["lines"], t))
+        self.assertEqual(selected, sorted(helper_plan["shards"][0]["ids"]))
 
     def test_bad_usage_exits_64(self) -> None:
         self.assertEqual(self.cli(["plan", "--list"])["code"], 64)
