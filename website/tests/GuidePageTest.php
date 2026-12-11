@@ -99,6 +99,20 @@ final class GuidePageTest extends WebsiteTestCase
         self::assertStringContainsString('href="/uxor/#recipes"', $install);
         self::assertStringContainsString('href="https://github.com/xormania/uxor/releases"', $install);
         self::assertStringContainsString('href="/uxor/application-testing/"', $install);
+
+        $contributing = self::page('contributing/index.html');
+        self::assertStringContainsString('href="/uxor/ci/"', $contributing);
+        self::assertStringContainsString('href="/uxor/testing/"', $contributing);
+        self::assertStringContainsString('href="/uxor/agent-assurance/"', $contributing);
+        self::assertStringContainsString('href="https://github.com/xormania/uxor/blob/0.4.0/tools/check"', $contributing);
+        $ci = self::page('ci/index.html');
+        self::assertStringContainsString('href="/uxor/contributing/"', $ci);
+        self::assertStringContainsString('href="/uxor/testing/#release-checks"', $ci);
+        self::assertStringContainsString('href="https://github.com/xormania/uxor/blob/0.4.0/.github/workflows/ci.yml"', $ci);
+        self::assertStringContainsString('](ci.md)', self::page('contributing.md'));
+        self::assertStringContainsString('](https://github.com/xormania/uxor/blob/0.4.0/tools/check)', self::page('contributing.md'));
+        self::assertStringContainsString('](contributing.md)', self::page('ci.md'));
+        self::assertStringContainsString('](https://github.com/xormania/uxor/blob/0.4.0/.github/workflows/ci.yml)', self::page('ci.md'));
     }
 
     public function testNestedGuidesResolveSiblingAndRootLinksInHtmlAndMarkdown(): void

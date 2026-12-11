@@ -150,7 +150,10 @@ test('the public guide directory connects every registered guide to its portable
     const llms = await (await request.get('llms.txt')).text();
     await page.goto('./');
     const directory = page.locator('#guides');
-    expect(guideSlugs).toEqual(expect.arrayContaining(['install', 'docs', 'changelog', 'application-testing']));
+    expect(guideSlugs).toEqual(expect.arrayContaining([
+        'install', 'docs', 'changelog', 'application-testing',
+        'contributing', 'ci', 'testing', 'agent-assurance',
+    ]));
     for (const [slug, { title }] of Object.entries(guides)) {
         await expect(directory.getByRole('link', { name: title, exact: true })).toHaveAttribute('href', `/uxor/${slug}/`);
         const markdown = await request.get(`${slug}.md`);
@@ -301,6 +304,8 @@ test('the site publishes SEO and AEO discovery files with streamlined assets', a
     const fullText = await full.text();
     expect(fullText).toContain('# UXor — Full Documentation');
     expect(fullText).toContain('Recipe: button |');
+    expect(fullText).not.toContain('<!-- Guide: Contributing to UXor');
+    expect(fullText).not.toContain('<!-- Guide: CI and workflows');
 
     const catalogResponse = await request.get('recipes.json');
     expect(catalogResponse.status()).toBe(200);

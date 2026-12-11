@@ -155,23 +155,26 @@ class KitPhpWorkflowTest(unittest.TestCase):
         self.assertRegex(output, re.compile(r"^1 files without a syntax error$", re.MULTILINE))
 
     def test_documented_local_commands_lint_dash_prefixed_tracked_file_as_file(self) -> None:
-        testing = (REPO_ROOT / "docs/TESTING.md").read_text(encoding="utf-8")
-        local = testing[testing.index("```sh", testing.index("**Twig syntax:**")) :].split("\n")[1]
-        self.assertRegex(local, r"git ls-files -z '\*\.php'", "docs/TESTING.md's Kit PHP syntax command")
-        contributing_lines = (REPO_ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8").split("\n")
-        contributing_line = next((line for line in contributing_lines if re.search(r"^find .*php -l", line)), None)
-        self.assertIsNotNone(contributing_line, "CONTRIBUTING.md has a find ... php -l command")
-        assert contributing_line is not None
-        contributing = re.sub(r" +# .*$", "", contributing_line)
-        for where, command, files, rel_path in (
-            ("docs/TESTING.md", local, {"-d/x.php": BROKEN}, "-d/x.php"),
-            ("CONTRIBUTING.md", contributing, {"-d/src/X.php": BROKEN, "ok/src/Y.php": "<?php\n"}, "-d/src/X.php"),
-        ):
-            directory, _temp = self._repository(files)
-            result = _run(f"{command} || true", directory)
-            output = result.stdout + result.stderr
-            self.assertTrue(_linted(output, rel_path), f"{where}: {rel_path} is linted:\n{output}")
-            self.assertNotRegex(output, r"Standard input|Usage: php|unknown predicate", f"{where}: no path read as an option")
+        ci_doc_lines = (REPO_ROOT / "docs/CI.md").read_text(encoding="utf-8").split("\n")
+        ci_doc_cmd = next(
+            (line.strip() for line in ci_doc_lines if "git ls-files -z '*.php'" in line and "php -l" in line),
+            None,
+        )
+        self.assertIsNotNone(ci_doc_cmd, "docs/CI.md has a dash-safe git ls-files ... php -l command")
+        check_lines = (REPO_ROOT / "tools/check").read_text(encoding="utf-8").split("\n")
+        check_cmd = next(
+            (line.strip() for line in check_lines if "git ls-files -z '*.php'" in line and "php -l" in line),
+            None,
+        )
+        self.assertIsNotNone(check_cmd, "tools/check prints a dash-safe git ls-files ... php -l command")
+        assert ci_doc_cmd is not None and check_cmd is not None
+        for where, command in (("docs/CI.md", ci_doc_cmd), ("tools/check", check_cmd)):
+            for rel_path in ("-d/x.php", "-n.php"):
+                directory, _temp = self._repository({rel_path: BROKEN, "ok.php": "<?php echo 1;\n"})
+                result = _run(f"{command} || true", directory)
+                output = result.stdout + result.stderr
+                self.assertTrue(_linted(output, rel_path), f"{where}: {rel_path} is linted:\n{output}")
+                self.assertNotRegex(output, r"Standard input|Usage: php|unknown predicate", f"{where}: no path read as an option")
 
     def test_lints_twig_in_test_host_and_recipes_without_compiling_standalone_website(self) -> None:
         directory, _temp = self._repository(

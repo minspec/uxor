@@ -35,7 +35,10 @@ final class SiteMetadataTest extends WebsiteTestCase
             self::assertNotEmpty($description);
             self::assertSame($description, $dom->querySelector('meta[property="og:description"]')?->getAttribute('content'));
             self::assertSame($description, $dom->querySelector('meta[name="twitter:description"]')?->getAttribute('content'));
-            self::assertStringNotContainsString('localhost', $html);
+            self::assertStringNotContainsString('localhost', $dom->querySelector('head')->innerHTML, $path.': head metadata must never reference localhost');
+            foreach ($dom->querySelectorAll('a[href]') as $link) {
+                self::assertStringNotContainsString('localhost', $link->getAttribute('href') ?? '', $path.': links must never target localhost');
+            }
             self::assertStringNotContainsString('noindex', $dom->querySelector('head')->innerHTML);
             self::assertStringNotContainsString('&amp;#', $html);
             $descriptions[$path] = $description;
@@ -68,9 +71,35 @@ final class SiteMetadataTest extends WebsiteTestCase
             }
         }
         self::assertLessThanOrEqual(165, mb_strlen($descriptions['']), 'Home meta description fits search snippet length');
+        foreach (self::GUIDES as $slug => $guide) {
+            self::assertLessThanOrEqual(160, mb_strlen($descriptions[$slug.'/']), $slug.': guide meta description fits 160-char snippet length');
+        }
         self::assertSame(array_unique($descriptions), $descriptions);
         self::assertSame('Compare "debug" output for <draft> & release builds.', $descriptions['nested-detail/']);
         self::assertStringStartsWith('A server-driven table: search, filters', $descriptions['r/data-table/']);
+    }
+
+    public function testRepositoryGuidesJsonMetadataEnforcesUniqueConciseDescriptionsAndValidAudiences(): void
+    {
+        $registry = json_decode((string) file_get_contents(dirname(__DIR__).'/resources/guides.json'), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertIsArray($registry);
+        $descriptions = [];
+        foreach (['install', 'docs', 'application-testing', 'changelog', 'contributing', 'ci', 'testing', 'agent-assurance'] as $slug) {
+            self::assertArrayHasKey($slug, $registry, "guides.json registers $slug");
+        }
+        foreach ($registry as $slug => $guide) {
+            $audience = $guide['audience'] ?? 'consumer';
+            self::assertContains($audience, ['consumer', 'contributor'], $slug.': valid audience');
+            self::assertIsString($guide['description']);
+            self::assertNotSame('', trim($guide['description']), $slug.': non-empty description');
+            self::assertLessThanOrEqual(160, mb_strlen($guide['description']), $slug.': description <= 160 chars');
+            $descriptions[$slug] = $guide['description'];
+        }
+        self::assertSame(array_unique($descriptions), $descriptions, 'every registered guide carries a unique meta description');
+        foreach (['contributing', 'ci', 'testing', 'agent-assurance'] as $slug) {
+            self::assertSame('Contributing', $registry[$slug]['section'], $slug);
+            self::assertSame('contributor', $registry[$slug]['audience'] ?? null, $slug);
+        }
     }
 
     public function testEachPublicPageEmitsValidSchemaOrgJsonLd(): void
@@ -86,7 +115,17 @@ final class SiteMetadataTest extends WebsiteTestCase
         self::assertSame(['TechArticle', 'BreadcrumbList'], array_column($guideGraph, '@type'));
         self::assertSame(self::SITE.'/nested-start.md', $guideGraph[0]['encoding']['contentUrl']);
         self::assertSame(self::LASTMOD, $guideGraph[0]['dateModified']);
+        self::assertSame(['@type' => 'Audience', 'audienceType' => 'consumer'], $guideGraph[0]['audience']);
         self::assertCount(3, $guideGraph[1]['itemListElement']);
+
+        foreach (['contributing', 'ci', 'testing', 'agent-assurance'] as $slug) {
+            $contributorGraph = $this->jsonLd(self::page($slug.'/index.html'));
+            self::assertSame(['TechArticle', 'BreadcrumbList'], array_column($contributorGraph, '@type'), $slug);
+            self::assertSame(self::SITE.'/'.$slug.'.md', $contributorGraph[0]['encoding']['contentUrl'], $slug);
+            self::assertSame(self::LASTMOD, $contributorGraph[0]['dateModified'], $slug);
+            self::assertSame(['@type' => 'Audience', 'audienceType' => 'contributor'], $contributorGraph[0]['audience'], $slug);
+            self::assertCount(3, $contributorGraph[1]['itemListElement'], $slug);
+        }
 
         $recipeGraph = $this->jsonLd(self::page('r/data-table/index.html'));
         self::assertSame(['SoftwareSourceCode', 'TechArticle', 'BreadcrumbList'], array_column($recipeGraph, '@type'));
@@ -145,10 +184,14 @@ final class SiteMetadataTest extends WebsiteTestCase
         self::assertStringContainsString('(https://xormania.github.io/uxor-companion/llms.txt)', $llms);
         self::assertStringContainsString('(https://xormania.github.io/php-xor/llms.txt)', $llms);
         self::assertStringStartsWith("# UXor — Full Documentation\n", $full);
-        foreach (array_keys(self::GUIDES) as $slug) {
-            self::assertSame(1, substr_count($llms, '('.self::SITE.'/'.$slug.'.md)'));
-            self::assertStringStartsWith('# ', self::page($slug.'.md'));
-            self::assertStringContainsString('('.self::SITE.'/'.$slug.'/)', $full);
+        foreach (self::GUIDES as $slug => $guide) {
+            self::assertSame(1, substr_count($llms, '('.self::SITE.'/'.$slug.'.md)'), $slug.': linked once in llms.txt');
+            self::assertStringStartsWith('# ', self::page($slug.'.md'), $slug.': portable markdown published');
+            if ('contributor' === ($guide['audience'] ?? 'consumer')) {
+                self::assertStringNotContainsString('('.self::SITE.'/'.$slug.'/)', $full, $slug.': contributor guide excluded from consumer llms-full.txt');
+            } else {
+                self::assertStringContainsString('('.self::SITE.'/'.$slug.'/)', $full, $slug.': consumer guide included in llms-full.txt');
+            }
         }
         foreach (array_keys(self::kit()->getRecipes()) as $name) {
             self::assertStringNotContainsString('/'.$name.'/README.md)', $llms);
@@ -212,6 +255,16 @@ final class SiteMetadataTest extends WebsiteTestCase
         self::assertSame(self::SITE.'/llms-full.txt', $catalog['llmsFull']);
         self::assertCount(\count(self::GUIDES), $catalog['guides']);
         self::assertCount(\count(self::kit()->getRecipes()), $catalog['recipes']);
+
+        $guidesBySlug = array_column($catalog['guides'], null, 'slug');
+        self::assertSame('consumer', $guidesBySlug['install']['audience']);
+        foreach (['contributing', 'ci', 'testing', 'agent-assurance'] as $slug) {
+            self::assertArrayHasKey($slug, $guidesBySlug);
+            self::assertSame('contributor', $guidesBySlug[$slug]['audience']);
+            self::assertSame('Contributing', $guidesBySlug[$slug]['section']);
+            self::assertSame(self::SITE.'/'.$slug.'/', $guidesBySlug[$slug]['url']);
+            self::assertSame(self::SITE.'/'.$slug.'.md', $guidesBySlug[$slug]['markdownUrl']);
+        }
 
         $byName = array_column($catalog['recipes'], null, 'name');
         self::assertArrayHasKey('button', $byName);
@@ -302,6 +355,29 @@ final class SiteMetadataTest extends WebsiteTestCase
         self::assertSame('https://xormania.github.io', Website::pagesUrl('https://github.com/XorMania/uxor', ''));
         $this->expectException(\InvalidArgumentException::class);
         Website::pagesUrl('https://gitlab.com/xormania/uxor', '/uxor');
+    }
+
+    public function testInvalidGuideAudienceIsRejected(): void
+    {
+        $tmp = sys_get_temp_dir().'/uxor-bad-audience-'.bin2hex(random_bytes(8));
+        mkdir($tmp.'/website/resources', 0o777, true);
+        try {
+            copy(self::source().'/manifest.json', $tmp.'/manifest.json');
+            file_put_contents($tmp.'/website/resources/guides.json', json_encode([
+                'bad' => [
+                    'section' => 'Contributing',
+                    'audience' => 'internal',
+                    'file' => 'CONTRIBUTING.md',
+                    'title' => 'Bad',
+                    'description' => 'Invalid audience value.',
+                ],
+            ], \JSON_THROW_ON_ERROR));
+            $this->expectException(\InvalidArgumentException::class);
+            $this->expectExceptionMessage('Invalid public guide entry: bad');
+            new Website($tmp, '/uxor', self::SITE);
+        } finally {
+            (new \Symfony\Component\Filesystem\Filesystem())->remove($tmp);
+        }
     }
 
     /** @return list<array<string, mixed>> */

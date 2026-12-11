@@ -133,7 +133,11 @@ def main(argv: list[str] | None = None) -> int:
     guides_raw = loads_strict_json(_read("website/resources/guides.json"))
     guides = list(guides_raw.values())
     guide_sections: dict[str, list[dict[str, Any]]] = {}
+    contributor_guides: list[dict[str, Any]] = []
     for guide in guides:
+        if guide.get("audience") == "contributor":
+            contributor_guides.append(guide)
+            continue
         section = guide.get("section") if guide.get("section") is not None else "Guides"
         guide_sections.setdefault(section, []).append(guide)
 
@@ -183,12 +187,18 @@ def main(argv: list[str] | None = None) -> int:
         optional_docs.append(
             f"- [Ontology]({raw}/docs/ONTOLOGY.md): canonical project terms, boundaries, relationships, and retired vocabulary"
         )
-    optional_docs.append(
-        f"- [Contributing]({raw}/CONTRIBUTING.md): developing the kit: project boundaries, conventions and checks"
-    )
+    if not any(guide.get("file") == "CONTRIBUTING.md" for guide in guides):
+        optional_docs.append(
+            f"- [Contributing]({raw}/CONTRIBUTING.md): developing the kit: project boundaries, conventions and checks"
+        )
 
     lines.extend(render_llms_companions_lines(companions, f"{raw}/INSTALL.md#optional-companion-packages"))
     lines.extend(render_llms_ontology_lines(ontology, f"{raw}/docs/ONTOLOGY.md"))
+    if contributor_guides:
+        lines.extend(["## Contributing", ""])
+        for entry in contributor_guides:
+            lines.append(f"- [{entry['title']}]({raw}/{entry['file']}): {entry['description']}")
+        lines.append("")
     lines.extend(["## Optional", "", *optional_docs, ""])
     llms = released if released is not None else "\n".join(lines)
 

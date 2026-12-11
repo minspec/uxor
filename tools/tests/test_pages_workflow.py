@@ -83,6 +83,8 @@ def _live_site(overrides: dict[str, str | None] | None = None) -> dict[str, str 
         "install/": page("install/"),
         "docs/": page("docs/"),
         "changelog/": page("changelog/"),
+        "contributing/": page("contributing/"),
+        "ci/": page("ci/"),
         "preview/button/default/light/": '<meta name="robots" content="noindex">',
         "sitemap.xml": f"<urlset><url><loc>{url}/</loc></url><url><loc>{url}/r/button/</loc></url></urlset>",
         "robots.txt": f"User-agent: *\nAllow: /\nDisallow: /project/preview/\n\nSitemap: {url}/sitemap.xml\n",
@@ -327,6 +329,8 @@ cat "$SITE_DIR/$path"
             ),
             ("a guide missing", _live_site({"docs/": None}), r"/docs/ does not answer"),
             ("changelog missing", _live_site({"changelog/": None}), r"/changelog/ does not answer"),
+            ("contributing guide missing", _live_site({"contributing/": None}), r"/contributing/ does not answer"),
+            ("ci guide missing", _live_site({"ci/": None}), r"/ci/ does not answer"),
             (
                 "a preview falling back to the site homepage",
                 _live_site({"preview/button/default/light/": "<h1>UXor</h1>"}),
