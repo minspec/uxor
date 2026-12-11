@@ -96,7 +96,7 @@ GENERATED_PREFIXES: tuple[str, ...] = (
     "__pycache__",
 )
 
-# What instructs or starts an agent and the CI boundary controls are protected by maintainers.
+# What instructs or starts an agent and the verification/CI seams are protected by maintainers.
 REQUIRED_OWNERS: tuple[str, ...] = (
     "*",
     "/.agents/",
@@ -105,43 +105,8 @@ REQUIRED_OWNERS: tuple[str, ...] = (
     "/AGENTS.md",
     "/CLAUDE.md",
     "/SECURITY.md",
-    "/test-host/tests/Contract/TwigAstContractAnalyzer.php",
-    "/test-host/tests/Contract/TwigAstContractTest.php",
-    "/tools/__init__.py",
-    "/tools/check",
-    "/tools/check_companions.py",
-    "/tools/companions.json",
-    "/tools/contrast/__init__.py",
-    "/tools/lib/__init__.py",
-    "/tools/lib/js_ast.py",
-    "/tools/lib/ontology.py",
-    "/tools/lib/php-sinks.php",
-    "/tools/lib/workflow_yaml.py",
-    "/tools/monthly/__init__.py",
-    "/tools/ontology.json",
-    "/tools/ontology.py",
-    "/tools/check_kit_archive.py",
-    "/tools/ci-changes.sh",
-    "/tools/ci/__init__.py",
-    "/tools/ci/image_cache.py",
-    "/tools/ci/image_refresh.py",
-    "/tools/ci/plan_lanes.py",
-    "/tools/ci/select_browser_tests.py",
-    "/tools/php-surface.php",
-    "/tools/release-plan.sh",
-    "/tools/security_policy.py",
-    "/tools/security-sinks.json",
-    "/tools/tests/__init__.py",
-    "/tools/tests/release-plan.sh",
-    "/tools/tests/test_check_kit_archive.py",
-    "/tools/tests/test_check.py",
-    "/tools/tests/test_image_cache.py",
-    "/tools/tests/test_image_refresh.py",
-    "/tools/tests/test_js_ast.py",
-    "/tools/tests/test_security_policy.py",
-    "/tools/tests/test_select_browser_tests.py",
-    "/tools/tests/test_workflow_yaml.py",
-    "/tools/tests/witnesses.py",
+    "/test-host/tests/Contract/",
+    "/tools/",
 )
 
 REQUIRED_PYTHON_INITS: tuple[str, ...] = (
@@ -1241,6 +1206,14 @@ def _required_dynamic_tools_inits(tracked_files: Iterable[str]) -> set[str]:
     return required
 
 
+def _is_covered_by_owners(path: str, owner_patterns: Iterable[str]) -> bool:
+    rooted = f"/{path}"
+    return any(
+        pattern != "*" and (pattern == rooted or (pattern.endswith("/") and rooted.startswith(pattern)))
+        for pattern in owner_patterns
+    )
+
+
 def python_init_problems(
     tracked_files: Iterable[str],
     *,
@@ -1252,23 +1225,23 @@ def python_init_problems(
     root_str = os.fspath(root)
     root_real = os.path.realpath(root_str)
     tracked_set = set(tracked_files)
-    owner_set = set(required_owners)
+    owner_patterns = tuple(required_owners)
     expected_inits = set(required_inits) | _required_dynamic_tools_inits(tracked_set)
     tracked_inits = {path for path in tracked_set if _is_tools_init_path(path)}
     problems: list[str] = []
 
     for path in sorted(expected_inits | tracked_inits):
-        owner_pattern = f"/{path}"
+        covered = _is_covered_by_owners(path, owner_patterns)
         if path not in tracked_set:
             problems.append(
                 f"{path}: required Python package initializer under tools/ is missing from git-tracked files"
             )
-            if owner_pattern not in owner_set:
+            if not covered:
                 problems.append(
                     f"{path}: required Python package initializer under tools/ must be protected in REQUIRED_OWNERS and .github/CODEOWNERS"
                 )
             continue
-        if owner_pattern not in owner_set:
+        if not covered:
             problems.append(
                 f"{path}: tracked Python package initializer under tools/ must be protected in REQUIRED_OWNERS and .github/CODEOWNERS"
             )
@@ -2710,6 +2683,22 @@ def security_files(root: str | os.PathLike[str]) -> list[dict[str, Any]]:
     return files
 
 
+def tracked_symlink_problems(
+    tracked_files: Iterable[str],
+    *,
+    root: str | os.PathLike[str] = REPOSITORY_ROOT,
+) -> list[str]:
+    """Reject tracked symlinks outside the verified .claude/skills/<name> mirrors."""
+    root_str = os.fspath(root)
+    problems: list[str] = []
+    for path in sorted(set(tracked_files)):
+        if path.startswith(".claude/skills/") and "/" not in path[len(".claude/skills/") :]:
+            continue
+        if os.path.islink(os.path.join(root_str, path)):
+            problems.append(f"{path}: tracked symlink is not allowed outside .claude/skills/")
+    return problems
+
+
 def repository_problems(root: str | os.PathLike[str] = REPOSITORY_ROOT) -> list[str]:
     """Run the full repository security policy against root."""
     root_path = Path(root)
@@ -2743,6 +2732,7 @@ def repository_problems(root: str | os.PathLike[str] = REPOSITORY_ROOT) -> list[
         problems.extend(mjs_ratchet_problems(tracked_paths, root=root_path))
         problems.extend(python_init_problems(tracked_paths, root=root_path))
         problems.extend(python_isolation_problems(tracked_paths, root=root_path))
+        problems.extend(tracked_symlink_problems(tracked_paths, root=root_path))
 
     problems.extend(support_problems(_read_text(root_path / "CHANGELOG.md"), _read_text(root_path / "SECURITY.md")))
     problems.extend(codeowner_problems(_read_text(root_path / ".github" / "CODEOWNERS")))

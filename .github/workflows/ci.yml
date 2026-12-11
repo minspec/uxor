@@ -863,11 +863,11 @@ jobs:
               id: runtime-export-build
               if: ${{ !cancelled() && needs.changes.outputs.runtime-export == 'run' && steps.setup-php.outcome == 'success' && steps.setup-importmap.outcome == 'success' }}
               run: |
-                  if ! git diff --quiet HEAD --; then
-                      echo '::error::tracked files were modified before Runtime export'
-                      git status --short --untracked-files=no
+                  test -z "$(git status --porcelain)" || {
+                      echo '::error::working tree is not clean before Runtime export'
+                      git status --short
                       exit 1
-                  fi
+                  }
                   tools/build-static.sh _site --runtime-only --base-path="/${GITHUB_REPOSITORY#*/}"
 
             # Each lane's outcome from its steps: the job's outputs (CI result reads them per lane) and the summary page

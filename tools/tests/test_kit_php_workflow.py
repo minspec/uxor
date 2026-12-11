@@ -354,7 +354,7 @@ class KitPhpWorkflowTest(unittest.TestCase):
     def test_runtime_export_rejects_tracked_mutations_from_prior_php_steps(self) -> None:
         step = _named("Build and check the runtime export")
         script = _script(step)
-        self.assertIn("git diff --quiet HEAD --", script)
+        self.assertIn('test -z "$(git status --porcelain)"', script)
 
         directory, _ = self._repository(
             {
@@ -383,7 +383,15 @@ class KitPhpWorkflowTest(unittest.TestCase):
         dirty = _run(script, directory, {"GITHUB_REPOSITORY": "xormania/uxor"})
         self.assertNotEqual(dirty.returncode, 0)
         self.assertNotIn("RAN_BUILD_STATIC", dirty.stdout)
-        self.assertIn("tracked files were modified before Runtime export", dirty.stdout + dirty.stderr)
+        self.assertIn("working tree is not clean before Runtime export", dirty.stdout + dirty.stderr)
+
+        # Restore tracked file and leave a stray untracked file -> also fails closed before build-static.sh runs.
+        (directory / "button/templates/components/Button.html.twig").write_text("<button>ok</button>\n", encoding="utf-8")
+        (directory / "stray-artifact.txt").write_text("untracked\n", encoding="utf-8")
+        untracked = _run(script, directory, {"GITHUB_REPOSITORY": "xormania/uxor"})
+        self.assertNotEqual(untracked.returncode, 0)
+        self.assertNotIn("RAN_BUILD_STATIC", untracked.stdout)
+        self.assertIn("working tree is not clean before Runtime export", untracked.stdout + untracked.stderr)
 
 
 if __name__ == "__main__":

@@ -14,6 +14,46 @@ For a first contribution, fork the repository, create a descriptive branch from 
 `dev`. A draft is welcome while you investigate or finish checks, and small fixes do not need a work order. You do not
 need an AI assistant, a particular editor, or maintainer services to contribute.
 
+## Quick start
+
+Pick the lightest onboarding track that covers your change — you only need Docker and Node.js when working on
+interactive browser behavior or E2E specs.
+
+| Track | Prerequisites | Setup time | Typical changes |
+|---|---|---|---|
+| **Track 1: Docs & Website** | Python 3 + PHP 8.4 + Composer | ~30s | Guides, recipe READMEs, `website/`, static checks |
+| **Track 2: Recipe & PHP** | + `test-host/vendor` | ~2m | Twig components, recipe PHP classes, PHPUnit, Mago/PHPStan |
+| **Track 3: Interactive & E2E** | + Docker + Node/Playwright | ~5m | Stimulus controllers, Turbo/Live flows, layouts, Playwright specs |
+
+### Track 1: Docs & Website (Python 3 + PHP 8.4 + Composer, ~30s)
+
+```bash
+./tools/check --changed
+composer -d website install
+website/vendor/bin/phpunit -c website/phpunit.xml.dist
+```
+
+### Track 2: Recipe & PHP (+ `test-host/vendor`, ~2m)
+
+```bash
+composer -d test-host install
+php tools/sync-test-host
+php test-host/bin/console tailwind:build
+CREATE_SNAPSHOTS=false test-host/vendor/bin/phpunit -c test-host/phpunit.dist.xml
+```
+
+### Track 3: Interactive & E2E (+ Docker + Node/Playwright, ~5m)
+
+```bash
+npm ci
+docker compose --project-directory test-host up --wait
+docker compose --project-directory test-host exec php php ../tools/sync-test-host
+docker compose --project-directory test-host exec php bin/console tailwind:build
+TEST_HOST_URL=https://localhost npx playwright test --project=smoke --project=examples --workers=2
+```
+
+Use `./tools/check --changed --run` to execute the selected local static checks and Python tool tests for your diff.
+
 ## Contributor resources
 
 Use this index to find the canonical guide, local verification command, or task checklist for your contribution.
@@ -24,7 +64,7 @@ Use this index to find the canonical guide, local verification command, or task 
 | [`docs/CI.md`](docs/CI.md) | Unified CI and workflows reference: all 9 GitHub Actions workflows, change-based lane selection, targeted vs. full browser shards, caches, audits, release checks, and failure diagnosis |
 | [`docs/TESTING.md`](docs/TESTING.md) | Testing patterns cookbook: Playwright, Turbo, Live Components, PHPUnit, Symfony profiler diagnostics, hostile props, CSP, accessibility, Tier 3 mechanics, and fault injection |
 | [`docs/TEST-INVENTORY.md`](docs/TEST-INVENTORY.md) | Executable coverage matrix mapping recipes, transitions, browser specs, and PHPUnit classes (enforced by `tools/test_inventory.py`) |
-| [`docs/AGENT-ASSURANCE.md`](docs/AGENT-ASSURANCE.md) | Repository trust boundaries, `tools/security_policy.py` rules, CODEOWNERS protected paths, and adversarial agent evaluation |
+| [`docs/AGENT-ASSURANCE.md`](docs/AGENT-ASSURANCE.md) | Repository trust boundaries, `tools/security_policy.py` review-aid gates, CODEOWNERS seam protection, and adversarial agent evaluation |
 | [`docs/ONTOLOGY.md`](docs/ONTOLOGY.md) | Maintainer-ratified project ontology: durable architectural boundaries, canonical terms, and retired vocabulary (source: `tools/ontology.json`) |
 | [`docs/TEST-HOST-SECURITY.md`](docs/TEST-HOST-SECURITY.md) | Test host deployment boundary, production fail-closed guard, and route trust inventory |
 | [`docs/NOTES.md`](docs/NOTES.md) | Toolkit, Turbo, and platform workarounds |

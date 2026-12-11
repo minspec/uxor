@@ -4,12 +4,13 @@
 Read-only: never installs or executes companion packages.
 
 Usage:
-  python3 -I -B tools/check_companions.py            # offline structural Markdown & policy checks
-  python3 -I -B tools/check_companions.py --live     # offline checks + Packagist & GitHub private-reporting checks
+  python3 -I -S -B tools/check_companions.py            # offline structural Markdown & template policy checks
+  python3 -I -S -B tools/check_companions.py --live     # offline checks + Packagist & GitHub private-reporting checks
 """
 
 from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor
+import html
 import json
 import os
 from pathlib import Path
@@ -36,9 +37,14 @@ COMPANION_POLICY: list[dict[str, Any]] = load_companions(REPO_ROOT)
 _HISTORICAL_DOC_RE = re.compile(r"^CHANGELOG\.md\Z")
 
 ALLOWED_LIVE_HOSTS: frozenset[str] = frozenset({"api.github.com", "packagist.org", "repo.packagist.org"})
+COMPANION_CHECKED_TEMPLATES: tuple[str, ...] = ("website/templates/pages/index.html.twig",)
 
 _MD_LINK_RE = re.compile(r"\[[^\]\n]+\]\(\s*(?:<([^>\n]+)>|([^\s)]+))\s*\)")
 _AUTOLINK_RE = re.compile(r"<(https?://[^>\s]+)>")
+_HTML_HREF_RE = re.compile(r"""\bhref\s*=\s*(?:"([^"]+)"|'([^']+)')""", re.IGNORECASE)
+_TWIG_INSTALL_HANDOFF_RE = re.compile(
+    r"path\(\s*['\"]app_guide['\"]\s*,\s*\{\s*name\s*:\s*['\"]install['\"]\s*\}\s*\)\s*\}\}#optional-companion-packages\Z"
+)
 _HTTP_SCHEME_RE = re.compile(r"^https?://", re.IGNORECASE)
 _H2_RE = re.compile(r"^##\s+")
 _INSTALL_HEADING_RE = re.compile(r"^##\s+Optional companion packages\s*\Z")
@@ -50,12 +56,290 @@ _SECURITY_ITEM_RE = re.compile(r"^-\s+\*\*`([a-z0-9._-]+/[a-z0-9._-]+)`\*\*(.*)\
 _COMPAT_PHP_RE = re.compile(r"PHP\s*8\.4", re.IGNORECASE)
 _COMPAT_SYMFONY_RE = re.compile(r"Symfony\s*7\.4", re.IGNORECASE)
 _NO_PLUGIN_RE = re.compile(r"no install-time Composer plugin", re.IGNORECASE)
+_INACCURATE_NO_DEV_RE = re.compile(
+    r"\bdisappears(?:\s+completely)?\s+with\s+(?:`|<code>)?--no-dev\b",
+    re.IGNORECASE,
+)
+_COMPOSER_REQUIRE_LINE_RE = re.compile(r"\bcomposer\s+require\b", re.IGNORECASE)
+_XORMANIA_PKG_RE = re.compile(r"(?<![/\w.-])(xormania/[a-z0-9._-]+)(?![\w./-])", re.IGNORECASE)
+_ALLOW_PLUGIN_RE = re.compile(
+    r"\bcomposer\s+config\s+allow-plugins\.([a-z0-9._-]+/[a-z0-9._-]+)\s+true\b",
+    re.IGNORECASE,
+)
 _COMPANION_ACTION_RE = re.compile(
-    r"\b(?:xormania/php-xor|composer\s+require\b[^\n]*xormania/uxor|"
-    r"vendor/bin/(?:uxor|php-xor)(?:-[a-z0-9-]+)?|extra\.php-xor\b|php_xor_[a-z0-9_]+)\b"
+    r"\b(?:xormania/php-xor|composer\s+require\b[^\n]*\bxormania/[a-z0-9._-]+|"
+    r"composer\s+config\s+allow-plugins\.[a-z0-9._-]+/[a-z0-9._-]+|"
+    r"vendor/bin/(?:uxor|php-xor)(?:-[a-z0-9-]+)?|extra\.php-xor\b|php_xor_[a-z0-9_]+)\b",
+    re.IGNORECASE,
 )
 _VERSION_MATCHED_RE = re.compile(r"\b(?:version-matched|shared[- ]version)\b", re.IGNORECASE)
 _STABLE_SEMVER_RE = re.compile(r"^v?(\d+)\.(\d+)(?:\.(\d+))?(?:\.(\d+))?\Z")
+_HTML_COMMENT_RE = re.compile(r"<!--[\s\S]*?(?:-->|\Z)")
+_TWIG_COMMENT_RE = re.compile(r"\{#[\s\S]*?(?:#\}|\Z)")
+_FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+_MD_HEADING_RE = re.compile(r"^ {0,3}#{1,6}\s+")
+_TEMPLATE_SECTION_SPLIT_RE = re.compile(r"</?section\b[^>]*>|<h[1-6]\b[^>]*>", re.IGNORECASE)
+_TEMPLATE_CODE_BLOCK_RE = re.compile(r"<pre\b[^>]*>([\s\S]*?)</pre>|<code\b[^>]*>([\s\S]*?)</code>", re.IGNORECASE)
+_HTML_TAG_RE = re.compile(r"<[^>]+>")
+_INLINE_CODE_RE = re.compile(r"`([^`\n]+)`")
+_SHELL_STMT_SPLIT_RE = re.compile(r"(?:&&|\|\||;)")
+_INLINE_SHELL_COMMENT_RE = re.compile(r"(?:^|\s)#.*\Z")
+_LINE_CONTINUATION_RE = re.compile(r"\\\r?\n")
+
+
+def _strip_markdown_html_comments(markdown: str) -> str:
+    """Strip HTML comments outside Markdown fenced code blocks and inline code spans."""
+    out_lines: list[str] = []
+    fence_char: str | None = None
+    fence_len = 0
+    in_comment = False
+
+    for line in re.split(r"\r?\n", markdown):
+        if fence_char is not None:
+            out_lines.append(line)
+            if re.match(rf"^ {{0,3}}{re.escape(fence_char)}{{{fence_len},}}[ \t]*\Z", line) is not None:
+                fence_char = None
+                fence_len = 0
+            continue
+
+        if not in_comment:
+            fence_match = _FENCE_OPEN_RE.match(line)
+            if fence_match is not None:
+                marker = fence_match.group(1)
+                fence_char = marker[0]
+                fence_len = len(marker)
+                out_lines.append(line)
+                continue
+
+        pos = 0
+        line_len = len(line)
+        buf: list[str] = []
+        while pos < line_len:
+            if in_comment:
+                end = line.find("-->", pos)
+                if end < 0:
+                    pos = line_len
+                    break
+                in_comment = False
+                pos = end + 3
+                continue
+            if line[pos] == "`":
+                run_end = pos
+                while run_end < line_len and line[run_end] == "`":
+                    run_end += 1
+                ticks = line[pos:run_end]
+                close = line.find(ticks, run_end)
+                if close >= 0:
+                    buf.append(line[pos : close + len(ticks)])
+                    pos = close + len(ticks)
+                else:
+                    buf.append(ticks)
+                    pos = run_end
+                continue
+            if line.startswith("<!--", pos):
+                end = line.find("-->", pos + 4)
+                if end >= 0:
+                    pos = end + 3
+                else:
+                    in_comment = True
+                    break
+                continue
+            buf.append(line[pos])
+            pos += 1
+        out_lines.append("".join(buf))
+
+    return "\n".join(out_lines)
+
+
+def strip_visible_comments(text: str, *, is_template: bool) -> str:
+    """Remove Twig/HTML comments so commented-out approvals or handoff links cannot satisfy policy."""
+    if is_template:
+        return _HTML_COMMENT_RE.sub("", _TWIG_COMMENT_RE.sub("", text))
+    return _strip_markdown_html_comments(text)
+
+
+def _scan_command_snippet(
+    path: str,
+    snippet: str,
+    approved_plugins: set[str],
+    *,
+    allow_approvals: bool,
+    policy_by_name: Mapping[str, dict[str, Any]],
+    all_declared_plugins: set[str],
+    seen_problems: set[str],
+    problems: list[str],
+) -> None:
+    def _add(message: str) -> None:
+        if message not in seen_problems:
+            seen_problems.add(message)
+            problems.append(message)
+
+    joined = _LINE_CONTINUATION_RE.sub(" ", snippet)
+    for line in re.split(r"\r?\n", joined):
+        stripped = _INLINE_SHELL_COMMENT_RE.sub("", line).strip()
+        if not stripped:
+            continue
+        for stmt in _SHELL_STMT_SPLIT_RE.split(stripped):
+            for plugin_match in _ALLOW_PLUGIN_RE.finditer(stmt):
+                plugin_raw = plugin_match.group(1)
+                plugin = plugin_raw.lower()
+                if plugin not in all_declared_plugins:
+                    _add(f"{path} configures undeclared or stale Composer plugin allow-plugins.{plugin_raw}")
+                elif allow_approvals:
+                    approved_plugins.add(plugin)
+
+            req_match = _COMPOSER_REQUIRE_LINE_RE.search(stmt)
+            if req_match is None:
+                continue
+            for pkg_match in _XORMANIA_PKG_RE.finditer(stmt[req_match.start() :]):
+                pkg_raw = pkg_match.group(1)
+                pkg_name = pkg_raw.lower()
+                if pkg_name not in policy_by_name:
+                    _add(f"{path} runs composer require for undeclared companion package {pkg_raw}")
+                    continue
+                for req_plugin in policy_by_name[pkg_name].get("requiredComposerPlugins") or []:
+                    if req_plugin.lower() not in approved_plugins:
+                        _add(
+                            f"{path} runs composer require for {policy_by_name[pkg_name]['packageName']} "
+                            f"without configuring required allow-plugins.{req_plugin} before composer require"
+                        )
+
+
+def _companion_command_problems(
+    path: str,
+    visible_text: str,
+    *,
+    is_template: bool,
+    policy_by_name: Mapping[str, dict[str, Any]],
+    all_declared_plugins: set[str],
+) -> list[str]:
+    problems: list[str] = []
+    seen_problems: set[str] = set()
+
+    if is_template:
+        for section in _TEMPLATE_SECTION_SPLIT_RE.split(visible_text):
+            approved_plugins: set[str] = set()
+            cursor = 0
+            for match in _TEMPLATE_CODE_BLOCK_RE.finditer(section):
+                prose_gap = section[cursor : match.start()]
+                if prose_gap:
+                    _scan_command_snippet(
+                        path,
+                        html.unescape(_HTML_TAG_RE.sub(" ", prose_gap)),
+                        approved_plugins,
+                        allow_approvals=False,
+                        policy_by_name=policy_by_name,
+                        all_declared_plugins=all_declared_plugins,
+                        seen_problems=seen_problems,
+                        problems=problems,
+                    )
+                raw_block = match.group(1) if match.group(1) is not None else match.group(2)
+                block_text = html.unescape(_HTML_TAG_RE.sub("", raw_block))
+                _scan_command_snippet(
+                    path,
+                    block_text,
+                    approved_plugins,
+                    allow_approvals=True,
+                    policy_by_name=policy_by_name,
+                    all_declared_plugins=all_declared_plugins,
+                    seen_problems=seen_problems,
+                    problems=problems,
+                )
+                cursor = match.end()
+            trailing_prose = section[cursor:]
+            if trailing_prose:
+                _scan_command_snippet(
+                    path,
+                    html.unescape(_HTML_TAG_RE.sub(" ", trailing_prose)),
+                    approved_plugins,
+                    allow_approvals=False,
+                    policy_by_name=policy_by_name,
+                    all_declared_plugins=all_declared_plugins,
+                    seen_problems=seen_problems,
+                    problems=problems,
+                )
+        return problems
+
+    approved_plugins = set()
+    fence_char: str | None = None
+    fence_len = 0
+    fence_lines: list[str] = []
+
+    def _flush_fence() -> None:
+        if fence_lines:
+            _scan_command_snippet(
+                path,
+                "\n".join(fence_lines),
+                approved_plugins,
+                allow_approvals=True,
+                policy_by_name=policy_by_name,
+                all_declared_plugins=all_declared_plugins,
+                seen_problems=seen_problems,
+                problems=problems,
+            )
+            fence_lines.clear()
+
+    for line in re.split(r"\r?\n", visible_text):
+        if fence_char is not None:
+            if re.match(rf"^ {{0,3}}{re.escape(fence_char)}{{{fence_len},}}[ \t]*\Z", line) is not None:
+                _flush_fence()
+                fence_char = None
+                fence_len = 0
+            else:
+                fence_lines.append(line)
+            continue
+
+        fence_match = _FENCE_OPEN_RE.match(line)
+        if fence_match is not None:
+            marker = fence_match.group(1)
+            fence_char = marker[0]
+            fence_len = len(marker)
+            fence_lines.clear()
+            continue
+
+        if _MD_HEADING_RE.match(line) is not None:
+            approved_plugins = set()
+            continue
+
+        cursor = 0
+        for inline_match in _INLINE_CODE_RE.finditer(line):
+            prose_gap = line[cursor : inline_match.start()]
+            if prose_gap:
+                _scan_command_snippet(
+                    path,
+                    prose_gap,
+                    approved_plugins,
+                    allow_approvals=False,
+                    policy_by_name=policy_by_name,
+                    all_declared_plugins=all_declared_plugins,
+                    seen_problems=seen_problems,
+                    problems=problems,
+                )
+            _scan_command_snippet(
+                path,
+                inline_match.group(1),
+                approved_plugins,
+                allow_approvals=True,
+                policy_by_name=policy_by_name,
+                all_declared_plugins=all_declared_plugins,
+                seen_problems=seen_problems,
+                problems=problems,
+            )
+            cursor = inline_match.end()
+        trailing = line[cursor:]
+        if trailing:
+            _scan_command_snippet(
+                path,
+                trailing,
+                approved_plugins,
+                allow_approvals=False,
+                policy_by_name=policy_by_name,
+                all_declared_plugins=all_declared_plugins,
+                seen_problems=seen_problems,
+                problems=problems,
+            )
+    _flush_fence()
+    return problems
 
 
 def _normalize_http_url(raw: str) -> str | None:
@@ -95,6 +379,20 @@ def extract_markdown_targets(markdown: str) -> dict[str, set[str]]:
         normalized = _normalize_http_url(match.group(1))
         if normalized is not None:
             urls.add(normalized)
+    return {"urls": urls, "relativeTargets": relative_targets}
+
+
+def extract_html_targets(template: str) -> dict[str, set[str]]:
+    urls: set[str] = set()
+    relative_targets: set[str] = set()
+    for match in _HTML_HREF_RE.finditer(template):
+        raw = (match.group(1) if match.group(1) is not None else match.group(2)).strip()
+        if _HTTP_SCHEME_RE.match(raw) is not None:
+            normalized = _normalize_http_url(raw)
+            if normalized is not None:
+                urls.add(normalized)
+        else:
+            relative_targets.add(raw)
     return {"urls": urls, "relativeTargets": relative_targets}
 
 
@@ -184,8 +482,8 @@ def parse_security_companion_entries(markdown: str) -> dict[str, Any]:
 
 def companion_docs_policy_problems(docs_by_path: Mapping[str, str]) -> list[str]:
     problems: list[str] = []
-    install = docs_by_path.get("INSTALL.md", "")
-    security = docs_by_path.get("SECURITY.md", "")
+    install = strip_visible_comments(docs_by_path.get("INSTALL.md", ""), is_template=False)
+    security = strip_visible_comments(docs_by_path.get("SECURITY.md", ""), is_template=False)
 
     parsed_install = parse_install_companion_rows(install)
     if not parsed_install["sectionFound"]:
@@ -261,17 +559,47 @@ def companion_docs_policy_problems(docs_by_path: Mapping[str, str]) -> list[str]
             if re.search(rf"`{re.escape(composer_type)}`", security_entry["text"]) is None:
                 problems.append(f"SECURITY.md entry for {package_name} missing Composer type `{composer_type}`")
 
+    policy_by_name = {entry["packageName"].lower(): entry for entry in COMPANION_POLICY}
+    all_declared_plugins = {
+        plugin.lower()
+        for entry in COMPANION_POLICY
+        for plugin in (entry.get("requiredComposerPlugins") or [])
+    }
+
     for path, text in docs_by_path.items():
         if _VERSION_MATCHED_RE.search(text) is not None:
             problems.append(f"{path} must not claim shared/version-matched companion versioning")
 
-        if path in ("INSTALL.md", "SECURITY.md") or _HISTORICAL_DOC_RE.match(path) is not None:
+        if _HISTORICAL_DOC_RE.match(path) is not None:
             continue
-        if _COMPANION_ACTION_RE.search(text) is not None:
-            targets = extract_markdown_targets(text)
+
+        is_template = path.endswith((".twig", ".html"))
+        visible_text = strip_visible_comments(text, is_template=is_template)
+
+        if _INACCURATE_NO_DEV_RE.search(visible_text) is not None:
+            problems.append(
+                f"{path} must not claim companions disappear with --no-dev "
+                "(allow-plugins and stability config stay in composer.json)"
+            )
+
+        problems.extend(
+            _companion_command_problems(
+                path,
+                visible_text,
+                is_template=is_template,
+                policy_by_name=policy_by_name,
+                all_declared_plugins=all_declared_plugins,
+            )
+        )
+
+        if path in ("INSTALL.md", "SECURITY.md"):
+            continue
+        if _COMPANION_ACTION_RE.search(visible_text) is not None:
+            targets = extract_html_targets(visible_text) if is_template else extract_markdown_targets(visible_text)
             links_handoff = any(
                 target.endswith("INSTALL.md#optional-companion-packages")
                 or target.endswith("SECURITY.md#companion-packages")
+                or (is_template and _TWIG_INSTALL_HANDOFF_RE.search(target) is not None)
                 for target in targets["relativeTargets"]
             ) or all(entry["securityUrl"] in targets["urls"] for entry in COMPANION_POLICY)
             if not links_handoff:
@@ -399,6 +727,30 @@ def load_tracked_markdown(directory: str | os.PathLike[str] = REPO_ROOT) -> dict
     return docs_by_path
 
 
+def load_companion_checked_files(directory: str | os.PathLike[str] = REPO_ROOT) -> dict[str, str]:
+    """Load tracked Markdown files plus website templates that publish companion Quick Start commands."""
+    root_path = Path(directory)
+    docs_by_path = load_tracked_markdown(root_path)
+    result = subprocess.run(
+        ["git", "ls-files", "-z", "--", *COMPANION_CHECKED_TEMPLATES],
+        cwd=root_path,
+        check=True,
+        capture_output=True,
+    )
+    for rel in result.stdout.decode("utf-8").split("\0"):
+        if not rel:
+            continue
+        full = root_path / rel
+        try:
+            st = os.lstat(full)
+        except OSError:
+            continue
+        if not stat.S_ISREG(st.st_mode):
+            continue
+        docs_by_path[rel] = read_utf8(full)
+    return docs_by_path
+
+
 def _assert_allowed_url(url: str) -> urllib.parse.SplitResult:
     parsed = urllib.parse.urlsplit(url)
     if parsed.scheme != "https" or parsed.hostname not in ALLOWED_LIVE_HOSTS:
@@ -471,7 +823,7 @@ def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     live = "--live" in args
     try:
-        docs_by_path = load_tracked_markdown(REPO_ROOT)
+        docs_by_path = load_companion_checked_files(REPO_ROOT)
         problems = companion_docs_policy_problems(docs_by_path)
         if live:
             problems.extend(check_companions_live())
@@ -484,7 +836,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"companion check: {problem}", file=sys.stderr)
         return 1
     mode = "; live companion metadata verified" if live else "; offline"
-    print(f"companion check passed ({len(docs_by_path)} tracked Markdown files{mode}).")
+    print(f"companion check passed ({len(docs_by_path)} tracked docs and templates{mode}).")
     return 0
 
 

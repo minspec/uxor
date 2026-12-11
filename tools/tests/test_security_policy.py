@@ -18,6 +18,7 @@ import unittest
 from tools.lib.workflow_yaml import MAX_DECODED_BYTES
 from tools.security_policy import (
     ALLOWED_LEGACY_MJS,
+    REQUIRED_OWNERS,
     REQUIRED_PYTHON_INITS,
     SETUP_NODE_JOBS,
     _dumps_strict_json,
@@ -36,6 +37,7 @@ from tools.security_policy import (
     skill_files,
     support_problems,
     tools_init_problems,
+    tracked_symlink_problems,
     workflow_problems,
     workflow_python_isolation_problems,
 )
@@ -1160,51 +1162,7 @@ $other = buildHandler('unserialize')($arg);
         self.assertIn("0.2.x", "\n".join(support_problems(changelog, "| 0.1.x | yes |\n")))
 
     def test_codeowners_allows_component_owners_while_retaining_final_maintainer_block(self) -> None:
-        protected_paths = [
-            "/.agents/",
-            "/.claude/",
-            "/.github/",
-            "/AGENTS.md",
-            "/CLAUDE.md",
-            "/SECURITY.md",
-            "/test-host/tests/Contract/TwigAstContractAnalyzer.php",
-            "/test-host/tests/Contract/TwigAstContractTest.php",
-            "/tools/__init__.py",
-            "/tools/check",
-            "/tools/check_companions.py",
-            "/tools/companions.json",
-            "/tools/contrast/__init__.py",
-            "/tools/lib/__init__.py",
-            "/tools/lib/js_ast.py",
-            "/tools/lib/ontology.py",
-            "/tools/lib/php-sinks.php",
-            "/tools/lib/workflow_yaml.py",
-            "/tools/monthly/__init__.py",
-            "/tools/ontology.json",
-            "/tools/ontology.py",
-            "/tools/check_kit_archive.py",
-            "/tools/ci-changes.sh",
-            "/tools/ci/__init__.py",
-            "/tools/ci/image_cache.py",
-            "/tools/ci/image_refresh.py",
-            "/tools/ci/plan_lanes.py",
-            "/tools/ci/select_browser_tests.py",
-            "/tools/php-surface.php",
-            "/tools/release-plan.sh",
-            "/tools/security_policy.py",
-            "/tools/security-sinks.json",
-            "/tools/tests/__init__.py",
-            "/tools/tests/release-plan.sh",
-            "/tools/tests/test_check_kit_archive.py",
-            "/tools/tests/test_check.py",
-            "/tools/tests/test_image_cache.py",
-            "/tools/tests/test_image_refresh.py",
-            "/tools/tests/test_js_ast.py",
-            "/tools/tests/test_security_policy.py",
-            "/tools/tests/test_select_browser_tests.py",
-            "/tools/tests/test_workflow_yaml.py",
-            "/tools/tests/witnesses.py",
-        ]
+        protected_paths = [pattern for pattern in REQUIRED_OWNERS if pattern != "*"]
 
         def policy(maintainers: str, components: list[str] | None = None) -> str:
             return "\n".join([f"* {maintainers}", *(components or []), *(f"{p} {maintainers}" for p in protected_paths)])
@@ -1236,12 +1194,14 @@ $other = buildHandler('unserialize')($arg);
             ("root rule after a component rule", f"/calendar/ @calendar-owner\n{valid}", r"first rule"),
             ("empty component ownership", policy("@example/maintainers", ["/button/"]), r"must have owners"),
             ("missing protected rule", valid.replace("/AGENTS.md @example/maintainers\n", ""), r"protected ownership rule for /AGENTS\.md"),
+            ("missing tools seam rule", valid.replace("/tools/ @example/maintainers", ""), r"protected ownership rule for /tools/"),
             ("duplicate protected rule", f"{valid}\n/AGENTS.md @example/maintainers\n", r"exactly one protected"),
             ("protected rule adds a non-maintainer", valid.replace("/AGENTS.md @example/maintainers", "/AGENTS.md @example/maintainers @component-owner"), r"only by the root maintainers"),
             ("protected rule drops a maintainer", valid.replace("/AGENTS.md @example/maintainers", "/AGENTS.md @component-owner"), r"retain the root maintainer"),
             ("one of two maintainers is dropped", policy("@maintainer-one @maintainer-two").replace("/AGENTS.md @maintainer-one @maintainer-two", "/AGENTS.md @maintainer-one"), r"retain the root maintainer"),
             ("later broad override", f"{valid}\n** @another-owner\n", r"final block"),
             ("later workflow override", f"{valid}\n/.github/workflows/ @another-owner\n", r"final block"),
+            ("later tools override", f"{valid}\n/tools/check @another-owner\n", r"final block"),
         )
         for name, source, expected in cases:
             self.assertRegex("\n".join(codeowner_problems(source)), expected, name)
@@ -1249,50 +1209,69 @@ $other = buildHandler('unserialize')($arg);
     def test_agent_setup_and_ci_controls_are_protected_in_codeowners_and_required_owners(self) -> None:
         source = (REPO_ROOT / ".github" / "CODEOWNERS").read_text(encoding="utf-8")
 
-        def matches_rule(line: str, path: str) -> bool:
+        def parse_rule(line: str) -> str | None:
             stripped = re.sub(r"\s+#.*\Z", "", line).strip()
             parts = stripped.split()
-            return bool(parts) and parts[0] == path
+            return parts[0] if parts else None
 
-        agent_setup = (
+        lines = source.split("\n")
+        protected_rules = [p for p in REQUIRED_OWNERS if p != "*"]
+        declared_rules = [r for line in lines if (r := parse_rule(line)) is not None]
+        missing_rules = [p for p in protected_rules if p not in declared_rules]
+        unrequired_rules = []
+        for pattern in protected_rules:
+            without = "\n".join(line for line in lines if parse_rule(line) != pattern)
+            if not any(problem.endswith(f"protected ownership rule for {pattern}") for problem in codeowner_problems(without)):
+                unrequired_rules.append(pattern)
+        self.assertEqual({"missing": missing_rules, "unrequired": unrequired_rules}, {"missing": [], "unrequired": []})
+
+        def covered_by(path: str) -> list[str]:
+            return [
+                pattern
+                for pattern in protected_rules
+                if pattern == path or (pattern.endswith("/") and path.startswith(pattern))
+            ]
+
+        critical_paths = (
             "/AGENTS.md",
             "/CLAUDE.md",
-            "/.agents/",
-            "/.claude/",
+            "/SECURITY.md",
+            "/.agents/skills/contributing-pr-review/SKILL.md",
+            "/.claude/skills/contributing-pr-review",
+            "/.github/workflows/ci.yml",
             "/test-host/tests/Contract/TwigAstContractAnalyzer.php",
             "/test-host/tests/Contract/TwigAstContractTest.php",
             "/tools/__init__.py",
             "/tools/check",
+            "/tools/check_companions.py",
+            "/tools/companions.json",
             "/tools/contrast/__init__.py",
             "/tools/lib/__init__.py",
             "/tools/lib/js_ast.py",
+            "/tools/lib/ontology.py",
             "/tools/lib/php-sinks.php",
             "/tools/lib/workflow_yaml.py",
             "/tools/monthly/__init__.py",
+            "/tools/ontology.json",
+            "/tools/ontology.py",
+            "/tools/check_kit_archive.py",
             "/tools/ci-changes.sh",
             "/tools/ci/__init__.py",
             "/tools/ci/image_cache.py",
+            "/tools/ci/image_refresh.py",
             "/tools/ci/plan_lanes.py",
             "/tools/ci/select_browser_tests.py",
             "/tools/php-surface.php",
+            "/tools/release-plan.sh",
             "/tools/security_policy.py",
+            "/tools/security-sinks.json",
             "/tools/tests/__init__.py",
             "/tools/tests/test_check.py",
-            "/tools/tests/test_image_cache.py",
-            "/tools/tests/test_js_ast.py",
             "/tools/tests/test_security_policy.py",
-            "/tools/tests/test_select_browser_tests.py",
-            "/tools/tests/test_workflow_yaml.py",
             "/tools/tests/witnesses.py",
         )
-        lines = source.split("\n")
-        unprotected = [p for p in agent_setup if not any(matches_rule(line, p) for line in lines)]
-        unrequired = []
-        for path in agent_setup:
-            without = "\n".join(line for line in lines if not matches_rule(line, path))
-            if not any(problem.endswith(f"protected ownership rule for {path}") for problem in codeowner_problems(without)):
-                unrequired.append(path)
-        self.assertEqual({"unprotected": unprotected, "unrequired": unrequired}, {"unprotected": [], "unrequired": []})
+        uncovered = [p for p in critical_paths if not covered_by(p)]
+        self.assertEqual(uncovered, [], "seam-directory REQUIRED_OWNERS must cover every critical control path")
 
     def test_keeps_required_safety_and_policy_instructions_in_agents(self) -> None:
         instructions = "\n".join(
@@ -1634,6 +1613,7 @@ description: Use when asked what merging a release into main starts.
                 *,
                 symlink: str | None = None,
                 unlink: str | None = None,
+                required_owners: tuple[str, ...] = REQUIRED_OWNERS,
             ) -> CheckOutcome:
                 target = None
                 original = b""
@@ -1651,7 +1631,7 @@ description: Use when asked what merging a release into main starts.
                     original = target.read_bytes()
                     target.unlink()
                 try:
-                    problems = python_init_problems(tracked, root=root)
+                    problems = python_init_problems(tracked, root=root, required_owners=required_owners)
                     return CheckOutcome(ok=not problems, output="\n".join(problems))
                 finally:
                     if target is not None:
@@ -1659,6 +1639,15 @@ description: Use when asked what merging a release into main starts.
                             target.unlink()
                         target.write_bytes(original)
 
+            narrow_owners = (
+                "*",
+                "/tools/__init__.py",
+                "/tools/ci/",
+                "/tools/contrast/",
+                "/tools/lib/",
+                "/tools/monthly/",
+                "/tools/tests/",
+            )
             base_tracked = list(REQUIRED_PYTHON_INITS)
             assert_witnesses_detected(
                 self,
@@ -1689,11 +1678,13 @@ description: Use when asked what merging a release into main starts.
                     ),
                     WitnessCase(
                         name="unit-unprotected-tools-init",
-                        description="Tracked tools/extra/__init__.py missing from REQUIRED_OWNERS is rejected",
+                        description="Tracked tools/extra/__init__.py uncovered by required_owners is rejected while /tools/ covers it",
                         expected_diagnostic="tools/extra/__init__.py: tracked Python package initializer under tools/ must be protected in REQUIRED_OWNERS",
-                        run_healthy=lambda: _check_init(base_tracked),
-                        run_defective=lambda: _check_init([*base_tracked, "tools/extra/__init__.py"]),
-                        run_control=lambda: _check_init(base_tracked),
+                        run_healthy=lambda: _check_init(base_tracked, required_owners=narrow_owners),
+                        run_defective=lambda: _check_init(
+                            [*base_tracked, "tools/extra/__init__.py"], required_owners=narrow_owners
+                        ),
+                        run_control=lambda: _check_init([*base_tracked, "tools/extra/__init__.py"]),
                     ),
                     WitnessCase(
                         name="unit-deleted-tools-init-from-tracked",
@@ -2233,6 +2224,46 @@ description: Use when asked what merging a release into main starts.
             "#!env " + "-= " * 10000 + "\n",
         ):
             self.assertFalse(_has_node_shebang(negative), negative[:60])
+
+    def test_rejects_tracked_symlinks_outside_claude_skills_mirrors(self) -> None:
+        tracked = subprocess.run(["git", "ls-files", "-z"], cwd=REPO_ROOT, capture_output=True, check=True)
+        repo_paths = [p for p in tracked.stdout.decode("utf-8", errors="surrogateescape").split("\0") if p]
+        self.assertEqual(tracked_symlink_problems(repo_paths, root=REPO_ROOT), [])
+
+        with tempfile.TemporaryDirectory(prefix="uxor-symlink-policy-") as tmp:
+            root = Path(tmp)
+            (root / ".agents/skills/sample").mkdir(parents=True)
+            (root / ".agents/skills/sample/SKILL.md").write_text("# Sample\n", encoding="utf-8")
+            (root / ".claude/skills").mkdir(parents=True)
+            os.symlink("../../.agents/skills/sample", root / ".claude/skills/sample")
+            (root / "button/templates").mkdir(parents=True)
+            (root / "button/templates/Button.html.twig").write_text("<button />\n", encoding="utf-8")
+            (root / "website/src").mkdir(parents=True)
+            (root / "tools").mkdir(parents=True)
+
+            self.assertEqual(
+                tracked_symlink_problems(
+                    [".agents/skills/sample/SKILL.md", ".claude/skills/sample", "button/templates/Button.html.twig"],
+                    root=root,
+                ),
+                [],
+            )
+
+            bad_links = (
+                "button/templates/Alias.html.twig",
+                "website/src/Alias.php",
+                "tools/alias.py",
+                ".claude/skills/nested/link.md",
+            )
+            for rel in bad_links:
+                dest = root / rel
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                os.symlink(str(root / "button/templates/Button.html.twig"), dest)
+
+            problems = tracked_symlink_problems(bad_links, root=root)
+            self.assertEqual(len(problems), len(bad_links))
+            for rel in bad_links:
+                self.assertIn(f"{rel}: tracked symlink is not allowed outside .claude/skills/", problems)
 
 
 if __name__ == "__main__":

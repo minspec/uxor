@@ -49,6 +49,7 @@ FOUNDATIONAL_RECIPES: frozenset[str] = frozenset({"theme", "layouts", "theme-tog
 # Shared/global paths or prefixes that always force the full browser suite.
 _GLOBAL_EXACT_PATHS: frozenset[str] = frozenset(
     {
+        ".github/workflows/ci.yml",
         "kit.css",
         "kit.js",
         "manifest.json",
@@ -72,13 +73,89 @@ _GLOBAL_EXACT_PATHS: frozenset[str] = frozenset(
         "tests/e2e/coverage.ts",
         "tests/e2e/leak-detector.mjs",
         "tests/e2e/lab-pages.json",
+        "tools/playwright-image.json",
+        "tools/sync-test-host",
+        "tools/test-host-php",
     }
 )
 _GLOBAL_PREFIXES: tuple[str, ...] = (
     "test-host/",
-    "tools/",
-    ".github/",
+    "tools/ci/",
+    "tools/kit/",
 )
+# Reviewed non-browser tooling and GitHub files that never affect Playwright browser shards.
+# Any unknown path under tools/ or .github/ still fails closed to the full 8-shard suite.
+_NON_BROWSER_TOOLS_EXACT_PATHS: frozenset[str] = frozenset(
+    {
+        "tools/__init__.py",
+        "tools/build-static.sh",
+        "tools/check",
+        "tools/check_companions.py",
+        "tools/check_github_mentions.py",
+        "tools/check_kit_archive.py",
+        "tools/ci-changes.sh",
+        "tools/companions.json",
+        "tools/dev",
+        "tools/docs_lint.py",
+        "tools/doctor",
+        "tools/fence_coverage.py",
+        "tools/icon_lint.py",
+        "tools/js_duplication.py",
+        "tools/kit_identity.py",
+        "tools/llms_txt.py",
+        "tools/name_check.py",
+        "tools/ontology.json",
+        "tools/ontology.py",
+        "tools/php-surface.php",
+        "tools/phpstan.neon",
+        "tools/plant-fault.py",
+        "tools/planted-faults.json",
+        "tools/readme_pairing.py",
+        "tools/readme_versions.py",
+        "tools/recipe_contracts.py",
+        "tools/recipe_imports.py",
+        "tools/release-plan.sh",
+        "tools/scaffold-recipe.py",
+        "tools/security-sinks.json",
+        "tools/security_policy.py",
+        "tools/setup-agent",
+        "tools/test-host-router.php",
+        "tools/test_inventory.py",
+    }
+)
+_NON_BROWSER_TOOLS_PREFIXES: tuple[str, ...] = (
+    "tools/contrast/",
+    "tools/hooks/",
+    "tools/lib/",
+    "tools/monthly/",
+    "tools/tests/",
+)
+_NON_BROWSER_GITHUB_EXACT_PATHS: frozenset[str] = frozenset(
+    {
+        ".github/CODEOWNERS",
+        ".github/ai-credits",
+        ".github/dependabot.yml",
+        ".github/mention-allowlist",
+        ".github/pull_request_template.md",
+        ".github/workflows/audit.yml",
+        ".github/workflows/codeql.yml",
+        ".github/workflows/metadata.yml",
+        ".github/workflows/monthly.yml",
+        ".github/workflows/pages.yml",
+        ".github/workflows/refresh-images.yml",
+        ".github/workflows/release-checks.yml",
+        ".github/workflows/release.yml",
+    }
+)
+
+
+def _is_non_browser_infra_path(path: str) -> bool:
+    """Return True only for reviewed non-browser tools/ and .github/ paths."""
+    return (
+        path in _NON_BROWSER_TOOLS_EXACT_PATHS
+        or path in _NON_BROWSER_GITHUB_EXACT_PATHS
+        or any(path.startswith(prefix) for prefix in _NON_BROWSER_TOOLS_PREFIXES)
+    )
 _BROWSER_HELPER_RE = re.compile(r"^tests/e2e/(?:browser-[^/]+\.(?:mjs|d\.mts)|[^/]+\.test\.mjs)\Z")
 _RECIPE_GLOBAL_STYLE_RE = re.compile(r"^([^/]+)/assets/styles/[^/]+\.css\Z")
 _RECIPE_CODE_RE = re.compile(r"^([^/]+)/(?:(?:templates|assets|src|config)/.+|manifest\.json)\Z")
@@ -2099,14 +2176,20 @@ def compute_scope(
 
     for status, paths in browser_entries:
         for path in paths:
-            if status in ("A", "D", "R", "C", "T", "U") and _is_structural_path(path, known_recipes):
-                return _fallback(f"structural {status} change to {path}")
-
             if path in _GLOBAL_EXACT_PATHS or _BROWSER_HELPER_RE.match(path):
                 return _fallback(f"shared/global path changed: {path}")
 
             if any(path.startswith(prefix) for prefix in _GLOBAL_PREFIXES):
                 return _fallback(f"shared/global prefix changed: {path}")
+
+            if path.startswith(("tools/", ".github/")):
+                if _is_non_browser_infra_path(path):
+                    ignored_non_browser.append(path)
+                    continue
+                return _fallback(f"unclassified tools/.github path changed: {path}")
+
+            if status in ("A", "D", "R", "C", "T", "U") and _is_structural_path(path, known_recipes):
+                return _fallback(f"structural {status} change to {path}")
 
             if _RECIPE_GLOBAL_STYLE_RE.match(path):
                 return _fallback(f"global recipe stylesheet changed: {path}")
@@ -2254,7 +2337,7 @@ def compute_scope(
     if direct_specs:
         parts.append(f"specs={len(direct_specs)}")
     if ignored_non_browser:
-        parts.append(f"ignored_non_browser={len(ignored_non_browser)}")
+        parts.append(f"ignored_non_browser={len(set(ignored_non_browser))}")
     shard_word = "shard" if target_shards == 1 else "shards"
     candidate_scope["shards"] = target_shards
     candidate_scope["estimated_seconds"] = est_seconds

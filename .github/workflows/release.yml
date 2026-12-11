@@ -43,9 +43,10 @@ jobs:
             checked: ${{ steps.install.outputs.checked }}
         permissions:
             contents: read
+            actions: read
         steps:
-            # main by name: the scripts that run are main's. The commit CI passed on is read as history, never checked
-            # out, and must be on main
+            # main by name first so we can prove the commit CI passed on is on main, then pin the
+            # working tree to that exact immutable commit before running release-plan.sh or docker-install.sh
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   ref: main
@@ -56,9 +57,39 @@ jobs:
               id: commit
               env:
                   COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+                  EVENT: ${{ github.event_name }}
+                  REPO: ${{ github.repository }}
+                  GH_TOKEN: ${{ github.token }}
               run: |
                   git merge-base --is-ancestor "$COMMIT" HEAD || { echo "::error::$COMMIT is not on main"; exit 1; }
-                  echo "commit=$(git rev-parse "$COMMIT")" >> "$GITHUB_OUTPUT"
+                  sha=$(git rev-parse "$COMMIT")
+                  if [ "$EVENT" = workflow_dispatch ]; then
+                      runs=$(gh api -X GET "repos/$REPO/actions/workflows/ci.yml/runs" \
+                          -f event=push -f branch=main -f "head_sha=$sha" -f status=success -f per_page=20)
+                      jq -e --arg repo "$REPO" --arg sha "$sha" '
+                          [.workflow_runs[] | select(
+                              .repository.full_name == $repo
+                              and .head_repository.full_name == $repo
+                              and .path == ".github/workflows/ci.yml"
+                              and .event == "push"
+                              and .head_branch == "main"
+                              and .head_sha == $sha
+                              and .status == "completed"
+                              and .conclusion == "success"
+                          )] | length > 0
+                      ' <<< "$runs" >/dev/null || {
+                          echo "::error::No completed successful CI push run on main for $sha; refusing manual release"
+                          exit 1
+                      }
+                  fi
+                  echo "commit=$sha" >> "$GITHUB_OUTPUT"
+
+            - name: Check out the verified release commit
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  ref: ${{ steps.commit.outputs.commit }}
+                  fetch-depth: 0
+                  persist-credentials: false
 
             - name: Find the versions without a release
               id: versions
@@ -122,22 +153,37 @@ jobs:
         permissions:
             contents: write
         steps:
-            # pinned by commit: this job can write tags and releases. No credentials are kept in the checkout: the tag's
-            # push below is the only command given the token for git
+            # Verify the release commit is on main, then check out that exact immutable commit so
+            # release-plan.sh and manifest.json never drift if main advances concurrently. No credentials
+            # are kept in the checkout: the tag's push below is the only command given the token for git.
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   ref: main
                   fetch-depth: 0
                   persist-credentials: false
 
-            # the plan again, from main's code alone: the check job's files are never read here
+            - name: Verify the commit is on main
+              id: verify-commit
+              env:
+                  COMMIT: ${{ needs.check.outputs.commit }}
+              run: |
+                  git merge-base --is-ancestor "$COMMIT" HEAD || { echo "::error::$COMMIT is not on main"; exit 1; }
+
+            - name: Check out the verified release commit
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  ref: ${{ needs.check.outputs.commit }}
+                  fetch-depth: 0
+                  persist-credentials: false
+
+            # the plan again, from the verified commit alone: the check job's files are never read here
             - name: Plan the tags and notes
               id: plan
               env:
                   VERSIONS: ${{ needs.check.outputs.versions }}
                   COMMIT: ${{ needs.check.outputs.commit }}
               run: |
-                  git merge-base --is-ancestor "$COMMIT" HEAD || { echo "::error::$COMMIT is not on main"; exit 1; }
+                  [ "$(git rev-parse HEAD)" = "$COMMIT" ] || { echo "::error::HEAD does not match verified commit $COMMIT"; exit 1; }
                   # shellcheck disable=SC2086 # the versions, split on spaces
                   tools/release-plan.sh --dry-run --ref "$COMMIT" $VERSIONS
                   # shellcheck disable=SC2086

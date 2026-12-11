@@ -18,8 +18,9 @@ composer require --dev xormania/uxor
 
 One `require-dev` install brings in UXor Companion (`vendor/bin/uxor` plus Symfony AI Mate tools and skills),
 `symfony/ux-toolkit`, `symfony/http-client`, and `xormania/php-xor` (Mago static analysis, Serena PHP LSP/MCP,
-and headless browser diagnostics with Symfony Profiler correlation; `auto-setup: false` by default). It disappears
-completely with `--no-dev`.
+and headless browser diagnostics with Symfony Profiler correlation; `auto-setup: false` by default). Production
+installs with `--no-dev` omit the dev packages and binaries, while `allow-plugins` and stability settings stay in
+`composer.json` (remove them with `composer config --unset` if you later drop the companions).
 
 Use the bundled skills (`uxor-setup`, `uxor-build`, `uxor-verify`) and Mate tools to handle prerequisites, recipe
 planning and installation, wiring checks, and live verification. With `xormania/uxor` installed,

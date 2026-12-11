@@ -1446,7 +1446,10 @@ class SelectBrowserTestsTest(unittest.TestCase):
 
         # Classifier-affecting or unknown root files MUST still fail closed to full 8 shards + fresh-install.
         for label, extra in (
-            ("ci-changes.sh", ("M", ["tools/ci-changes.sh"])),
+            ("plan_lanes.py", ("M", ["tools/ci/plan_lanes.py"])),
+            ("select_browser_tests.py", ("M", ["tools/ci/select_browser_tests.py"])),
+            ("ci.yml", ("M", [".github/workflows/ci.yml"])),
+            ("unknown github workflow", ("M", [".github/workflows/unknown.yml"])),
             ("unknown root file", ("A", ["unknown-root-file.txt"])),
             ("compose.yaml", ("M", ["test-host/compose.yaml"])),
             ("deleted recipe manifest", ("D", ["pricing-table/manifest.json"])),
@@ -1459,6 +1462,18 @@ class SelectBrowserTestsTest(unittest.TestCase):
             self.assertEqual(res["mode"], "full", f"{label}: {res}")
             self.assertEqual(res["shards"], 8, f"{label}: {res}")
             self.assertFalse(res["skip_fresh_install"], f"{label}: {res}")
+
+        # Browser-affecting or unknown tools/ files MUST fail closed to full 8 shards.
+        for label, extra in (
+            ("playwright-image.json", ("M", ["tools/playwright-image.json"])),
+            ("unknown tools script", ("M", ["tools/unknown.py"])),
+        ):
+            res = compute_scope(
+                repo_root=REPO_ROOT,
+                entries=[("M", ["pricing-table/templates/components/PricingTable.html.twig"]), extra],
+            )
+            self.assertEqual(res["mode"], "full", f"{label}: {res}")
+            self.assertEqual(res["shards"], 8, f"{label}: {res}")
 
         # Trusted base_ref isolation: sabotaging HEAD's tools/ci-changes.sh must NOT bypass base_ref's classifier.
         with tempfile.TemporaryDirectory(prefix="uxor-scope-trust-") as tmp:
@@ -1518,6 +1533,86 @@ class SelectBrowserTestsTest(unittest.TestCase):
             self.assertEqual(broken["mode"], "full", broken)
             self.assertEqual(broken["shards"], 8, broken)
             self.assertFalse(broken["skip_fresh_install"], broken)
+
+    def test_narrowed_tools_and_github_rules_preserve_targeted_shards_and_fail_closed_on_unknown(self) -> None:
+        # 1. Editing alert/ + non-browser tools/ or .github/ paths stays targeted (1 shard for alert/README.md),
+        #    NEVER forcing full 8 Chromium shards.
+        for extra in (
+            ("M", ["tools/tests/test_check.py"]),
+            ("A", ["tools/tests/test_new_tool.py"]),
+            ("M", [".github/CODEOWNERS"]),
+            ("M", ["tools/ci-changes.sh"]),
+            ("M", ["tools/hooks/pre-commit"]),
+            ("M", ["tools/doctor"]),
+            ("M", ["tools/dev"]),
+            ("M", ["tools/setup-agent"]),
+            ("M", ["tools/scaffold-recipe.py"]),
+            ("M", [".devcontainer/devcontainer.json"]),
+            ("M", ["website/mago.toml"]),
+            ("M", [".github/workflows/release.yml"]),
+        ):
+            with self.subTest(extra=extra):
+                sc = compute_scope(
+                    repo_root=REPO_ROOT,
+                    entries=[("M", ["alert/README.md"]), extra],
+                )
+                self.assertEqual(sc["mode"], "targeted", sc)
+                self.assertEqual(sc["shards"], 1, sc)
+
+        # Also verify alert template + non-browser tooling matches alert's own targeted scope (not full 8 shards).
+        alert_only = compute_scope(
+            repo_root=REPO_ROOT,
+            entries=[("M", ["alert/templates/components/Alert.html.twig"])],
+        )
+        alert_plus_tools = compute_scope(
+            repo_root=REPO_ROOT,
+            entries=[
+                ("M", ["alert/templates/components/Alert.html.twig"]),
+                ("M", ["tools/tests/test_check.py"]),
+                ("M", [".github/CODEOWNERS"]),
+                ("M", ["tools/ci-changes.sh"]),
+            ],
+        )
+        self.assertEqual(alert_plus_tools["mode"], "targeted", alert_plus_tools)
+        self.assertEqual(alert_plus_tools["shards"], alert_only["shards"], alert_plus_tools)
+        self.assertLess(alert_plus_tools["shards"], 8)
+
+        # 2. Even when tools/ci-changes.sh is absent (direct select_browser_tests.py fallback path),
+        #    non-browser tools/.github paths stay targeted while browser-affecting and unknown paths fail closed.
+        with tempfile.TemporaryDirectory(prefix="uxor-scope-narrow-") as tmp:
+            repo = Path(tmp) / "repo"
+            subprocess.run(["git", "clone", "--quiet", "--shared", str(REPO_ROOT), str(repo)], check=True)
+            (repo / "tools/ci-changes.sh").unlink()
+
+            targeted_direct = compute_scope(
+                repo_root=repo,
+                entries=[
+                    ("M", ["alert/README.md"]),
+                    ("M", ["tools/tests/test_check.py"]),
+                    ("M", [".github/CODEOWNERS"]),
+                    ("M", ["tools/ci-changes.sh"]),
+                ],
+            )
+            self.assertEqual(targeted_direct["mode"], "targeted", targeted_direct)
+            self.assertEqual(targeted_direct["shards"], 1, targeted_direct)
+
+            for label, global_path in (
+                ("ci.yml", ".github/workflows/ci.yml"),
+                ("select_browser_tests.py", "tools/ci/select_browser_tests.py"),
+                ("playwright-image.json", "tools/playwright-image.json"),
+                ("test-host-php", "tools/test-host-php"),
+                ("sync-test-host", "tools/sync-test-host"),
+                ("kit reader", "tools/kit/KitReader.php"),
+                ("unknown tools file", "tools/unknown.py"),
+                ("unknown github file", ".github/workflows/unknown.yml"),
+            ):
+                with self.subTest(direct_fail_closed=label):
+                    full_sc = compute_scope(
+                        repo_root=repo,
+                        entries=[("M", ["alert/README.md"]), ("M", [global_path])],
+                    )
+                    self.assertEqual(full_sc["mode"], "full", f"{label}: {full_sc}")
+                    self.assertEqual(full_sc["shards"], 8, f"{label}: {full_sc}")
 
 
 if __name__ == "__main__":

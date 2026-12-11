@@ -118,6 +118,55 @@ final class GuidePageTest extends WebsiteTestCase
         self::assertStringContainsString('](https://github.com/xormania/uxor/blob/0.4.0/.github/workflows/ci.yml)', self::page('ci.md'));
     }
 
+    public function testContributingGuideOffersOnboardingTracksAndCrossLinksSiblingContributorGuides(): void
+    {
+        $contributingHtml = self::page('contributing/index.html');
+        foreach ([
+            'Track 1: Docs &amp; Website',
+            'Track 2: Recipe &amp; PHP',
+            'Track 3: Interactive &amp; E2E',
+            './tools/check --changed',
+            'composer -d website install',
+            'website/vendor/bin/phpunit -c website/phpunit.xml.dist',
+            'composer -d test-host install',
+            'php tools/sync-test-host',
+            'php test-host/bin/console tailwind:build',
+            'CREATE_SNAPSHOTS=false test-host/vendor/bin/phpunit -c test-host/phpunit.dist.xml',
+            'docker compose --project-directory test-host up --wait',
+            'npx playwright test --project=smoke --project=examples --workers=2',
+        ] as $expected) {
+            self::assertStringContainsString($expected, $contributingHtml, 'contributing page includes '.$expected);
+        }
+        foreach ([
+            './tools/doctor',
+            './tools/dev',
+            './tools/setup-agent',
+            '--changed --json',
+        ] as $unreleased) {
+            self::assertStringNotContainsString($unreleased, $contributingHtml, 'contributing page omits unreleased command '.$unreleased);
+        }
+
+        foreach (['contributing', 'ci', 'testing', 'agent-assurance'] as $slug) {
+            $dom = \Dom\HTMLDocument::createFromString(self::page($slug.'/index.html'), LIBXML_NOERROR);
+            $hub = $dom->querySelector('nav[aria-label="Contributing guides"]');
+            self::assertNotNull($hub, $slug.' renders the contributor guides hub');
+            foreach (['contributing', 'ci', 'testing', 'agent-assurance'] as $sibling) {
+                $link = $hub->querySelector('a[href="/uxor/'.$sibling.'/"]');
+                self::assertNotNull($link, $slug.' links sibling contributor guide '.$sibling);
+                if ($sibling === $slug) {
+                    self::assertSame('page', $link->getAttribute('aria-current'), $slug.' marks current contributor guide');
+                } else {
+                    self::assertNull($link->getAttribute('aria-current'), $slug.' does not mark sibling '.$sibling.' as current');
+                }
+            }
+        }
+
+        foreach (['install', 'docs'] as $consumerSlug) {
+            $dom = \Dom\HTMLDocument::createFromString(self::page($consumerSlug.'/index.html'), LIBXML_NOERROR);
+            self::assertNull($dom->querySelector('nav[aria-label="Contributing guides"]'), $consumerSlug.' omits contributor hub');
+        }
+    }
+
     public function testNestedGuidesResolveSiblingAndRootLinksInHtmlAndMarkdown(): void
     {
         $start = self::page('nested-start/index.html');

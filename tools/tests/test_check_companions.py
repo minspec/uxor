@@ -1,0 +1,264 @@
+"""Unit tests for tools/check_companions.py landing-page scanning, allow-plugins parity, and --no-dev accuracy.
+
+Run: python3 -B -m unittest tools/tests/test_check_companions.py
+"""
+
+from collections.abc import Callable
+import unittest
+
+from tools.check_companions import (
+    COMPANION_CHECKED_TEMPLATES,
+    companion_docs_policy_problems,
+    load_companion_checked_files,
+)
+from tools.lib.kit import REPO_ROOT
+
+
+class CheckCompanionsTemplateAndQuickStartTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.checked_files = load_companion_checked_files(REPO_ROOT)
+
+    def _mutate(self, path: str, transform: Callable[[str], str]) -> str:
+        mutated = dict(self.checked_files)
+        mutated[path] = transform(mutated[path])
+        return "\n".join(companion_docs_policy_problems(mutated))
+
+    def test_loads_and_passes_website_landing_page_alongside_markdown(self) -> None:
+        for template in COMPANION_CHECKED_TEMPLATES:
+            self.assertIn(template, self.checked_files)
+        self.assertIn("INSTALL.md", self.checked_files)
+        self.assertIn("README.md", self.checked_files)
+        self.assertIn("FOR-AGENTS.md", self.checked_files)
+        self.assertEqual(companion_docs_policy_problems(self.checked_files), [])
+
+    def test_landing_page_rejects_stale_allow_plugins_missing_plugin_and_undeclared_package(self) -> None:
+        landing = "website/templates/pages/index.html.twig"
+
+        stale_plugin = self._mutate(
+            landing,
+            lambda s: s.replace(
+                "composer config allow-plugins.xormania/php-xor true",
+                "composer config allow-plugins.xormania/php-xor true\ncomposer config allow-plugins.carthage-software/mago true",
+            ),
+        )
+        self.assertRegex(stale_plugin, r"website/templates/pages/index\.html\.twig configures undeclared or stale Composer plugin allow-plugins\.carthage-software/mago")
+
+        missing_plugin = self._mutate(
+            landing,
+            lambda s: s.replace("composer config allow-plugins.xormania/php-xor true\n", ""),
+        )
+        self.assertRegex(missing_plugin, r"website/templates/pages/index\.html\.twig runs composer require for xormania/uxor without configuring required allow-plugins\.xormania/php-xor")
+
+        undeclared_pkg = self._mutate(
+            landing,
+            lambda s: s.replace("composer require --dev xormania/uxor", "composer require --dev xormania/nonexistent"),
+        )
+        self.assertRegex(undeclared_pkg, r"website/templates/pages/index\.html\.twig runs composer require for undeclared companion package xormania/nonexistent")
+
+        missing_handoff = self._mutate(
+            landing,
+            lambda s: s.replace("#optional-companion-packages", "#unrelated"),
+        )
+        self.assertRegex(missing_handoff, r"website/templates/pages/index\.html\.twig advertises executable companion tooling without linking its trust/security handoff")
+
+    def test_rejects_inaccurate_disappears_with_no_dev_wording_across_docs_and_landing_page(self) -> None:
+        for path, snippet in (
+            ("INSTALL.md", "It disappears completely with `--no-dev`.\n"),
+            ("README.md", "It disappears with `--no-dev`.\n"),
+            ("FOR-AGENTS.md", "Disappears completely with `--no-dev`.\n"),
+            ("website/templates/pages/index.html.twig", "<p>Disappears completely with <code>--no-dev</code>.</p>\n"),
+        ):
+            with self.subTest(path=path):
+                output = self._mutate(path, lambda s, add=snippet: s + "\n" + add)
+                self.assertRegex(output, rf"{path.replace('.', r'\.')} must not claim companions disappear with --no-dev")
+
+    def test_markdown_quick_start_rejects_stale_allow_plugins_and_undeclared_companion_require(self) -> None:
+        for path in ("INSTALL.md", "README.md", "FOR-AGENTS.md"):
+            with self.subTest(path=path):
+                stale = self._mutate(
+                    path,
+                    lambda s: s.replace(
+                        "composer config allow-plugins.xormania/php-xor true",
+                        "composer config allow-plugins.xormania/php-xor true\ncomposer config allow-plugins.vendor/obsolete true",
+                    ),
+                )
+                self.assertRegex(stale, r"configures undeclared or stale Composer plugin allow-plugins\.vendor/obsolete")
+
+                undeclared = self._mutate(
+                    path,
+                    lambda s: s.replace("composer require --dev xormania/uxor", "composer require --dev xormania/stale-pkg"),
+                )
+                self.assertRegex(undeclared, r"runs composer require for undeclared companion package xormania/stale-pkg")
+
+    def test_rejects_comment_hidden_approvals_and_handoff_links_in_template_and_markdown(self) -> None:
+        landing = "website/templates/pages/index.html.twig"
+
+        twig_commented_approval = self._mutate(
+            landing,
+            lambda s: s.replace(
+                "composer config allow-plugins.xormania/php-xor true",
+                "{# composer config allow-plugins.xormania/php-xor true #}",
+            ),
+        )
+        self.assertRegex(
+            twig_commented_approval,
+            r"runs composer require for xormania/uxor without configuring required allow-plugins\.xormania/php-xor before composer require",
+        )
+
+        html_commented_approval = self._mutate(
+            landing,
+            lambda s: s.replace(
+                "composer config allow-plugins.xormania/php-xor true",
+                "<!-- composer config allow-plugins.xormania/php-xor true -->",
+            ),
+        )
+        self.assertRegex(
+            html_commented_approval,
+            r"runs composer require for xormania/uxor without configuring required allow-plugins\.xormania/php-xor before composer require",
+        )
+
+        shell_commented_approval = self._mutate(
+            landing,
+            lambda s: s.replace(
+                "composer config allow-plugins.xormania/php-xor true",
+                "# composer config allow-plugins.xormania/php-xor true",
+            ),
+        )
+        self.assertRegex(
+            shell_commented_approval,
+            r"runs composer require for xormania/uxor without configuring required allow-plugins\.xormania/php-xor before composer require",
+        )
+
+        # Hide every handoff link in index.html.twig inside Twig or HTML comments.
+        twig_commented_handoff = self._mutate(
+            landing,
+            lambda s: s.replace(
+                '<a href="{{ path(\'app_guide\', {name: \'install\'}) }}#optional-companion-packages">Optional companion packages</a>',
+                '{# <a href="{{ path(\'app_guide\', {name: \'install\'}) }}#optional-companion-packages">Optional companion packages</a> #}',
+            ),
+        )
+        self.assertRegex(
+            twig_commented_handoff,
+            r"website/templates/pages/index\.html\.twig advertises executable companion tooling without linking its trust/security handoff",
+        )
+
+        html_commented_handoff = self._mutate(
+            landing,
+            lambda s: s.replace(
+                '<a href="{{ path(\'app_guide\', {name: \'install\'}) }}#optional-companion-packages">Optional companion packages</a>',
+                '<!-- <a href="{{ path(\'app_guide\', {name: \'install\'}) }}#optional-companion-packages">Optional companion packages</a> -->',
+            ),
+        )
+        self.assertRegex(
+            html_commented_handoff,
+            r"website/templates/pages/index\.html\.twig advertises executable companion tooling without linking its trust/security handoff",
+        )
+
+        # Markdown: HTML-commented fenced approval block and HTML-commented handoff link must both fail.
+        md_commented_fence = self._mutate(
+            "README.md",
+            lambda s: s.replace(
+                "```bash\n"
+                "composer config minimum-stability beta\n"
+                "composer config prefer-stable true\n"
+                "composer config allow-plugins.symfony/ai-mate-composer-plugin true\n"
+                "composer config allow-plugins.xormania/php-xor true\n"
+                "composer require --dev xormania/uxor\n"
+                "```",
+                "<!--\n```bash\n"
+                "composer config allow-plugins.symfony/ai-mate-composer-plugin true\n"
+                "composer config allow-plugins.xormania/php-xor true\n"
+                "```\n-->\n\n```bash\ncomposer require --dev xormania/uxor\n```",
+            ),
+        )
+        self.assertRegex(
+            md_commented_fence,
+            r"README\.md runs composer require for xormania/uxor without configuring required allow-plugins\.xormania/php-xor before composer require",
+        )
+
+        md_commented_handoff = self._mutate(
+            "README.md",
+            lambda s: s.replace(
+                "[Optional companion packages](INSTALL.md#optional-companion-packages)",
+                "<!-- [Optional companion packages](INSTALL.md#optional-companion-packages) -->",
+            ),
+        )
+        self.assertRegex(
+            md_commented_handoff,
+            r"README\.md advertises executable companion tooling without linking its trust/security handoff",
+        )
+
+    def test_rejects_reversed_allow_plugins_order_and_accepts_preceding_setup_block_in_same_section(self) -> None:
+        landing = "website/templates/pages/index.html.twig"
+
+        reversed_landing = self._mutate(
+            landing,
+            lambda s: s.replace(
+                "composer config allow-plugins.xormania/php-xor true\ncomposer require --dev xormania/uxor",
+                "composer require --dev xormania/uxor\ncomposer config allow-plugins.xormania/php-xor true",
+            ),
+        )
+        self.assertRegex(
+            reversed_landing,
+            r"website/templates/pages/index\.html\.twig runs composer require for xormania/uxor without configuring required allow-plugins\.xormania/php-xor before composer require",
+        )
+
+        chained_reversed_landing = self._mutate(
+            landing,
+            lambda s: s.replace(
+                "composer config allow-plugins.xormania/php-xor true\ncomposer require --dev xormania/uxor",
+                "composer require --dev xormania/uxor && composer config allow-plugins.xormania/php-xor true",
+            ),
+        )
+        self.assertRegex(
+            chained_reversed_landing,
+            r"website/templates/pages/index\.html\.twig runs composer require for xormania/uxor without configuring required allow-plugins\.xormania/php-xor before composer require",
+        )
+
+        reversed_md = self._mutate(
+            "INSTALL.md",
+            lambda s: s.replace(
+                "composer config allow-plugins.xormania/php-xor true\ncomposer require --dev xormania/uxor",
+                "composer require --dev xormania/uxor\ncomposer config allow-plugins.xormania/php-xor true",
+            ),
+        )
+        self.assertRegex(
+            reversed_md,
+            r"INSTALL\.md runs composer require for xormania/uxor without configuring required allow-plugins\.xormania/php-xor before composer require",
+        )
+
+        # Approval placed in an earlier separate section cannot satisfy a later section's composer require.
+        cross_section_md = self._mutate(
+            "README.md",
+            lambda s: s.replace(
+                "composer config allow-plugins.xormania/php-xor true\ncomposer require --dev xormania/uxor",
+                "composer config allow-plugins.xormania/php-xor true\n```\n\n#### Install step\n\n```bash\ncomposer require --dev xormania/uxor",
+            ),
+        )
+        self.assertRegex(
+            cross_section_md,
+            r"README\.md runs composer require for xormania/uxor without configuring required allow-plugins\.xormania/php-xor before composer require",
+        )
+
+        # Valid two-block setup within the same visible section (approval block before require block) is accepted.
+        split_same_section_md = self._mutate(
+            "README.md",
+            lambda s: s.replace(
+                "composer config allow-plugins.xormania/php-xor true\ncomposer require --dev xormania/uxor",
+                "composer config allow-plugins.xormania/php-xor true\n```\n\nThen install:\n\n```bash\ncomposer require --dev xormania/uxor",
+            ),
+        )
+        self.assertEqual(split_same_section_md, "")
+
+        split_same_section_landing = self._mutate(
+            landing,
+            lambda s: s.replace(
+                "composer config allow-plugins.xormania/php-xor true\ncomposer require --dev xormania/uxor",
+                "composer config allow-plugins.xormania/php-xor true</code></pre><p>Then install:</p><pre><code>composer require --dev xormania/uxor",
+            ),
+        )
+        self.assertEqual(split_same_section_landing, "")
+
+
+if __name__ == "__main__":
+    unittest.main()

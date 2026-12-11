@@ -34,11 +34,15 @@ while IFS= read -r path; do
     case "$path" in
         # The standalone website owns its templates, dependencies, static browser tests and assets.
         # tools/llms_txt.py (Contrast) reads website/resources/guides.json and verifies website/resources/recipe-categories.json.
+        website/mago.toml) ;;
         website/resources/guides.json | website/resources/recipe-categories.json) on static-site contrast ;;
         website/*) on static-site ;;
-        # The workflow, this script, the lane planner (tools/ci/plan_lanes.py), and the browser selector
-        # (tools/ci/select_browser_tests.py) decide what runs: a change to any of them runs everything fresh
-        .github/workflows/ci.yml | tools/ci-changes.sh | tools/ci/plan_lanes.py | tools/ci/select_browser_tests.py) all ;;
+        # The workflow, the lane planner (tools/ci/plan_lanes.py), and the browser selector
+        # (tools/ci/select_browser_tests.py) decide what runs: a change to any of them runs everything fresh.
+        # tools/ci-changes.sh itself is read from the trusted base commit in CI and verified by unconditional Tool tests
+        # (tools/tests/ci-changes.sh and tools/tests/test_ci_changes_audit.py), so editing it needs no browser shards.
+        .github/workflows/ci.yml | tools/ci/plan_lanes.py | tools/ci/select_browser_tests.py) all ;;
+        tools/ci-changes.sh) ;;
 
         # Legal files shipped in the kit archive: checked by Tool tests (kit archive allowlist and bundled-guide checks).
         LICENSE | NOTICE) ;;
@@ -115,15 +119,17 @@ while IFS= read -r path; do
         tools/ci/background.py | tools/ci/image_cache.py) on static-site test-host ;;
         # the shard plan and the results summary (run_provenance.py is its import) decide the browser job's verdict
         tools/ci/*) on test-host ;;
-        # Tools' cases and their fixtures, and the monthly report tools: Tool tests runs them on every run
-        # The name check, ontology check, test inventory, and kit archive allowlist also run unconditionally in Tool tests
-        tools/tests/test_*.py | tools/tests/ci-changes.sh | tools/tests/witnesses.py | tools/tests/workflow_step.py | tools/tests/__init__.py | tools/tests/fixtures/playwright-results/* | tools/tests/fixtures/release-checks/* | tools/monthly/* | tools/__init__.py) ;;
-        tools/name_check.py | tools/ontology.py | tools/test_inventory.py | tools/check_kit_archive.py) ;;
-        # release.yml's plan: Workflows runs its cases and its dry run
+        # release.yml's plan: Workflows runs its cases and its dry run (must precede tools/tests/*)
         tools/release-plan.sh | tools/tests/release-plan.sh) on workflows ;;
+        # Tools' cases and their fixtures, local contributor helpers, git hooks, and the monthly report tools:
+        # Tool tests runs them on every run.
+        # The name check, ontology check, test inventory, and kit archive allowlist also run unconditionally in Tool tests
+        tools/tests/* | tools/hooks/* | tools/monthly/* | tools/__init__.py) ;;
+        tools/name_check.py | tools/ontology.py | tools/test_inventory.py | tools/check_kit_archive.py) ;;
         # Tool tests runs each of these against the real kit or its own config, on every run, and nothing else does
         tools/check | tools/check_companions.py | tools/check_github_mentions.py | tools/js_duplication.py) ;;
         tools/recipe_contracts.py | tools/recipe_imports.py | tools/security_policy.py) ;;
+        tools/doctor | tools/dev | tools/setup-agent | tools/scaffold-recipe.py) ;;
         # Kit PHP's TwigAstContractTest verifies exact |raw parity against tools/security-sinks.json (Tool tests also checks it).
         tools/security-sinks.json) on php ;;
         tools/plant-fault.py | tools/test-host-router.php | tools/planted-faults.json) ;;
@@ -163,7 +169,7 @@ while IFS= read -r path; do
         INSTALL.md) on static-site contrast ;;
 
         # Repository metadata and archive-only root files: never need the test host browser shards.
-        .gitignore | .editorconfig | mago.toml) ;;
+        .gitignore | .editorconfig | mago.toml | .devcontainer/*) ;;
         .gitattributes) on lint-kit fresh-install ;;
         icon.svg) on lint-kit ;;
 

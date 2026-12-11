@@ -149,7 +149,7 @@ check ''                          .github/CODEOWNERS .github/mention-allowlist .
 check ''                          tools/monthly/js_coverage.py tools/monthly/php-scope.php tools/monthly/test_monthly.py
 check 'test-host'                      tests/e2e/coverage.ts
 check "$all"                      .github/workflows/ci.yml
-# the lane planner, verdict and browser selector decide what runs and what passes, as ci-changes.sh does
+# the lane planner, verdict and browser selector decide what runs and what passes
 check "$all"                      tools/ci/plan_lanes.py
 check "$all"                      tools/ci/select_browser_tests.py
 check "$all"                      .github/workflows/nightly.yml
@@ -180,7 +180,7 @@ check "$kit_contrast"                        NEW-ROOT-FILE.md
 check "$kit"                                 NEW-ROOT-FILE.txt
 check 'lint-kit php runtime-export fresh-install test-host' kit.js
 check 'lint-kit'                             icon.svg
-check ''                                     .gitignore .editorconfig mago.toml
+check ''                                     .gitignore .editorconfig mago.toml website/mago.toml .devcontainer/devcontainer.json
 check_git "$kit_contrast"                    'mkdir -p old-top-dir && echo x > old-top-dir/file.txt && git add old-top-dir && git -c user.name=t -c user.email=t@t commit -qm old && git rm -q -r old-top-dir'
 check_git "$kit_contrast"                    'mkdir -p added-recipe/templates && echo "{}" > added-recipe/manifest.json && echo x > added-recipe/templates/X.html.twig && git add added-recipe'
 # a README in a directory that is not a recipe is a new directory too; an existing recipe's README is not
@@ -204,8 +204,11 @@ check 'contrast'                  tools/kit_identity.py
 # the name check and its cases: Tool tests, on every run
 check ''                          tools/name_check.py tools/tests/test_name_check.py
 
-check "$all"                      tools/ci-changes.sh
+# tools/ci-changes.sh is read from the trusted base in CI and verified by unconditional Tool tests (no browser shards)
+check ''                          tools/ci-changes.sh
 check ''                          tools/tests/ci-changes.sh
+check ''                          tools/hooks/pre-commit tools/doctor tools/dev tools/setup-agent tools/scaffold-recipe.py
+check 'php runtime-export test-host' tools/unknown.py
 check 'workflows'                 tools/release-plan.sh
 check 'workflows'                 tools/tests/release-plan.sh
 # tools/test_inventory.py runs unconditionally in Tool tests (Quick checks), so spec paths do not need Contrast.
