@@ -16,6 +16,7 @@ from tools.tests.witnesses import (
     WitnessVerdict,
     assert_witnesses_detected,
     evaluate_witness,
+    extract_unittest_count,
     run_in_scratch_clone,
 )
 
@@ -232,6 +233,194 @@ class WitnessesTest(unittest.TestCase):
                 run_defective=lambda: run_in_scratch_clone(repo, [("config.txt", "ABSENT", "X")], cmd),
             )
             self.assertEqual(evaluate_witness(bad_setup).verdict, WitnessVerdict.SETUP_FAILURE)
+
+            # create_files and delete_files apply tracked additions/removals and reject invalid paths.
+            created = run_in_scratch_clone(
+                repo,
+                [],
+                [
+                    sys.executable,
+                    "-I",
+                    "-S",
+                    "-B",
+                    "-c",
+                    "import pathlib, subprocess; assert pathlib.Path('extra.txt').read_text() == 'hello\\n'; "
+                    "tracked = subprocess.check_output(['git', 'ls-files'], text=True).splitlines(); "
+                    "assert 'extra.txt' in tracked and 'empty.txt' not in tracked",
+                ],
+                create_files={"extra.txt": "hello\n"},
+                delete_files=("empty.txt",),
+            )
+            self.assertTrue(created.ok, created.output)
+            with self.assertRaises(WitnessSetupError):
+                run_in_scratch_clone(repo, [], cmd, create_files={"config.txt": "dup"})
+            with self.assertRaises(WitnessSetupError):
+                run_in_scratch_clone(repo, [], cmd, create_files={"../escape.txt": "bad"})
+            with self.assertRaises(WitnessSetupError):
+                run_in_scratch_clone(repo, [], cmd, delete_files=("missing.txt",))
+            with self.assertRaises(WitnessSetupError):
+                run_in_scratch_clone(repo, [], cmd, delete_files=("../escape.txt",))
+
+    def test_extract_unittest_count_parses_unittest_summaries(self) -> None:
+        self.assertEqual(
+            extract_unittest_count("", "\n----------------------------------------------------------------------\nRan 0 tests in 0.000s\n\nNO TESTS RAN\n"),
+            0,
+        )
+        self.assertEqual(extract_unittest_count("", "Ran 1 test in 0.002s\n\nOK\n"), 1)
+        self.assertEqual(extract_unittest_count("Ran 17 tests in 0.415s\n", ""), 17)
+        self.assertEqual(extract_unittest_count("", "Ran 0 tests\n"), 0)
+        self.assertEqual(extract_unittest_count("Ran 9 tests in 0.100s\n", "Ran 0 tests in 0.000s\n"), 0)
+        self.assertIsNone(extract_unittest_count("ok\n", ""))
+        self.assertIsNone(extract_unittest_count("note: Ran 3 tests in log\n", ""))
+
+    def test_zero_discovery_subprocess_reports_no_selected_test(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="uxor-witness-zero-") as tmp:
+            repo = Path(tmp) / "repo"
+            (repo / "tests").mkdir(parents=True)
+            (repo / "empty_tests").mkdir(parents=True)
+            (repo / "config.txt").write_text("ALLOW=1\n", encoding="utf-8")
+            (repo / "empty_tests" / ".keep").write_text("", encoding="utf-8")
+            (repo / "tests" / "test_policy.py").write_text(
+                "import pathlib, unittest\n"
+                "class PolicyTest(unittest.TestCase):\n"
+                "    def test_allow(self):\n"
+                "        self.assertIn('ALLOW=1', pathlib.Path('config.txt').read_text(encoding='utf-8'), 'missing ALLOW=1')\n",
+                encoding="utf-8",
+            )
+            (repo / "zero_exit_ok.py").write_text(
+                "import sys\n"
+                "sys.stderr.write('\\n----------------------------------------------------------------------\\n"
+                "Ran 0 tests in 0.000s\\n\\nOK\\n')\n",
+                encoding="utf-8",
+            )
+            subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+            subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+            subprocess.run(
+                ["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init"],
+                cwd=repo,
+                check=True,
+            )
+
+            real_cmd = [sys.executable, "-I", "-S", "-B", "-m", "unittest", "discover", "-s", "tests"]
+            empty_cmd = [sys.executable, "-I", "-S", "-B", "-m", "unittest", "discover", "-s", "empty_tests"]
+            zero_ok_cmd = [sys.executable, "-I", "-S", "-B", "zero_exit_ok.py"]
+
+            # Sanity: real unittest discovery runs 1 test and detects the defective mutation.
+            healthy_outcome = run_in_scratch_clone(repo, [], real_cmd, count_extractor=extract_unittest_count)
+            self.assertTrue(healthy_outcome.ok, healthy_outcome.output)
+            self.assertEqual(healthy_outcome.ran, 1)
+            assert_witnesses_detected(
+                self,
+                [
+                    WitnessCase(
+                        name="real-unittest-detected",
+                        description="Real unittest discovery runs 1 test and detects missing ALLOW=1",
+                        expected_diagnostic="missing ALLOW=1",
+                        run_healthy=lambda: run_in_scratch_clone(
+                            repo, [], real_cmd, count_extractor=extract_unittest_count
+                        ),
+                        run_defective=lambda: run_in_scratch_clone(
+                            repo, [("config.txt", "ALLOW=1", "ALLOW=0")], real_cmd, count_extractor=extract_unittest_count
+                        ),
+                    )
+                ],
+            )
+
+            # Real subprocess returning 'Ran 0 tests in 0.000s' (unittest discover on empty directory) on baseline.
+            empty_outcome = run_in_scratch_clone(repo, [], empty_cmd, count_extractor=extract_unittest_count)
+            self.assertEqual(empty_outcome.ran, 0)
+            self.assertIn("Ran 0 tests", empty_outcome.output)
+            zero_baseline = evaluate_witness(
+                WitnessCase(
+                    name="zero-discovery-baseline",
+                    description="Real unittest discover finding 0 tests on baseline yields NO_SELECTED_TEST",
+                    expected_diagnostic="missing ALLOW=1",
+                    run_healthy=lambda: run_in_scratch_clone(
+                        repo, [], empty_cmd, count_extractor=extract_unittest_count
+                    ),
+                    run_defective=lambda: self.fail("defective must not run when baseline selected 0 tests"),
+                )
+            )
+            self.assertEqual(zero_baseline.verdict, WitnessVerdict.NO_SELECTED_TEST)
+
+            # Real subprocess discovering 0 tests on defective run (even with exit code 5 or exit code 0).
+            zero_defective = evaluate_witness(
+                WitnessCase(
+                    name="zero-discovery-defective",
+                    description="Real unittest discover finding 0 tests on defective run yields NO_SELECTED_TEST",
+                    expected_diagnostic="missing ALLOW=1",
+                    run_healthy=lambda: run_in_scratch_clone(
+                        repo, [], real_cmd, count_extractor=extract_unittest_count
+                    ),
+                    run_defective=lambda: run_in_scratch_clone(
+                        repo, [("config.txt", "ALLOW=1", "ALLOW=0")], empty_cmd, count_extractor=extract_unittest_count
+                    ),
+                )
+            )
+            self.assertEqual(zero_defective.verdict, WitnessVerdict.NO_SELECTED_TEST)
+
+            zero_exit_0 = evaluate_witness(
+                WitnessCase(
+                    name="zero-tests-exit-zero",
+                    description="Subprocess reporting 'Ran 0 tests' with exit 0 yields NO_SELECTED_TEST rather than SURVIVED",
+                    expected_diagnostic="missing ALLOW=1",
+                    run_healthy=lambda: run_in_scratch_clone(
+                        repo, [], real_cmd, count_extractor=extract_unittest_count
+                    ),
+                    run_defective=lambda: run_in_scratch_clone(
+                        repo, [("config.txt", "ALLOW=1", "ALLOW=0")], zero_ok_cmd, count_extractor=extract_unittest_count
+                    ),
+                )
+            )
+            self.assertEqual(zero_exit_0.verdict, WitnessVerdict.NO_SELECTED_TEST)
+
+            # Custom count_extractor returning 0 and CompletedProcess with WitnessCase.count_extractor.
+            custom_zero = evaluate_witness(
+                WitnessCase(
+                    name="custom-extractor-zero",
+                    description="Custom count_extractor returning 0 yields NO_SELECTED_TEST",
+                    expected_diagnostic="missing ALLOW=1",
+                    run_healthy=lambda: run_in_scratch_clone(
+                        repo, [], real_cmd, count_extractor=lambda _o, _e: 1
+                    ),
+                    run_defective=lambda: run_in_scratch_clone(
+                        repo, [], zero_ok_cmd, count_extractor=lambda _o, _e: 0
+                    ),
+                )
+            )
+            self.assertEqual(custom_zero.verdict, WitnessVerdict.NO_SELECTED_TEST)
+
+            silent_ok = evaluate_witness(
+                WitnessCase(
+                    name="missing-count-on-exit-zero",
+                    description="Exit 0 with count_extractor returning None fails closed as NO_SELECTED_TEST",
+                    expected_diagnostic="missing ALLOW=1",
+                    run_healthy=lambda: run_in_scratch_clone(
+                        repo, [], real_cmd, count_extractor=extract_unittest_count
+                    ),
+                    run_defective=lambda: run_in_scratch_clone(
+                        repo, [], [sys.executable, "-I", "-S", "-B", "-c", "pass"], count_extractor=extract_unittest_count
+                    ),
+                )
+            )
+            self.assertEqual(silent_ok.verdict, WitnessVerdict.NO_SELECTED_TEST)
+
+            direct_proc = evaluate_witness(
+                WitnessCase(
+                    name="direct-completed-process-zero",
+                    description="CompletedProcess with WitnessCase.count_extractor yields NO_SELECTED_TEST on Ran 0 tests",
+                    expected_diagnostic="missing ALLOW=1",
+                    count_extractor=extract_unittest_count,
+                    run_healthy=lambda: subprocess.run(real_cmd, cwd=repo, capture_output=True, text=True, check=False),
+                    run_defective=lambda: subprocess.run(empty_cmd, cwd=repo, capture_output=True, text=True, check=False),
+                )
+            )
+            self.assertEqual(direct_proc.verdict, WitnessVerdict.NO_SELECTED_TEST)
+
+            with self.assertRaises(WitnessSetupError):
+                run_in_scratch_clone(repo, [], real_cmd, count_extractor=lambda _o, _e: -1)
+            with self.assertRaises(WitnessSetupError):
+                run_in_scratch_clone(repo, [], real_cmd, count_extractor=lambda _o, _e: True)  # type: ignore[arg-type,return-value]
 
 
 if __name__ == "__main__":

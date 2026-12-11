@@ -11,10 +11,13 @@ from enum import StrEnum
 import hashlib
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
 import unittest
+
+_UNITTEST_RAN_RE = re.compile(r"^Ran (\d+) tests?(?:[ \t]+in[ \t]+[0-9.]+s)?[ \t]*\r?$", re.MULTILINE)
 
 
 class WitnessVerdict(StrEnum):
@@ -50,6 +53,7 @@ class WitnessCase:
     run_healthy: Callable[[], RunResult]
     run_defective: Callable[[], RunResult]
     run_control: Callable[[], RunResult] | None = None
+    count_extractor: Callable[[str, str], int | None] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,12 +67,43 @@ class WitnessResult:
     detail: str
 
 
-def _coerce_outcome(raw: RunResult) -> CheckOutcome:
+def extract_unittest_count(stdout: str, stderr: str) -> int | None:
+    """Parse the executed test count from Python unittest output ('Ran N test(s)...'), or None."""
+    for stream in (stderr, stdout):
+        matches = _UNITTEST_RAN_RE.findall(stream)
+        if matches:
+            return int(matches[-1])
+    return None
+
+
+def _extract_ran_count(
+    stdout: str,
+    stderr: str,
+    *,
+    ok: bool,
+    count_extractor: Callable[[str, str], int | None] | None,
+) -> int:
+    if count_extractor is None:
+        return 1
+    extracted = count_extractor(stdout, stderr)
+    if extracted is None:
+        return 0 if ok else 1
+    if isinstance(extracted, bool) or not isinstance(extracted, int) or extracted < 0:
+        raise WitnessSetupError(f"count_extractor must return a non-negative int or None, got {extracted!r}")
+    return extracted
+
+
+def _coerce_outcome(
+    raw: RunResult,
+    count_extractor: Callable[[str, str], int | None] | None = None,
+) -> CheckOutcome:
     if isinstance(raw, CheckOutcome):
         return raw
     if isinstance(raw, subprocess.CompletedProcess):
         stdout, stderr = raw.stdout or "", raw.stderr or ""
-        return CheckOutcome(raw.returncode == 0, stdout + stderr, 1, raw.returncode, stdout, stderr)
+        ok = raw.returncode == 0
+        ran = _extract_ran_count(stdout, stderr, ok=ok, count_extractor=count_extractor)
+        return CheckOutcome(ok, stdout + stderr, ran, raw.returncode, stdout, stderr)
     raise TypeError(f"Unsupported witness check outcome: {type(raw).__name__}")
 
 
@@ -95,16 +130,20 @@ def evaluate_witness(case: WitnessCase) -> WitnessResult:
         return WitnessResult(case.name, verdict, baseline_ok, defective_ok, control_ok, matched, detail)
 
     try:
-        baseline = _coerce_outcome(case.run_healthy())
+        baseline = _coerce_outcome(case.run_healthy(), case.count_extractor)
     except Exception as exc:
         return _res(WitnessVerdict.SETUP_FAILURE, f"healthy baseline raised {type(exc).__name__}: {exc}")
+    if baseline.ran <= 0:
+        return _res(
+            WitnessVerdict.NO_SELECTED_TEST,
+            f"healthy baseline executed 0 checks: {_summary(baseline.output)}",
+            baseline_ok=baseline.ok,
+        )
     if not baseline.ok:
         return _res(WitnessVerdict.SETUP_FAILURE, f"healthy baseline failed: {_summary(baseline.output)}")
-    if baseline.ran <= 0:
-        return _res(WitnessVerdict.NO_SELECTED_TEST, f"healthy baseline executed 0 checks: {_summary(baseline.output)}", baseline_ok=True)
 
     try:
-        defective = _coerce_outcome(case.run_defective())
+        defective = _coerce_outcome(case.run_defective(), case.count_extractor)
     except WitnessSetupError as exc:
         return _res(WitnessVerdict.SETUP_FAILURE, f"defective setup failed: {exc}", baseline_ok=True)
     except Exception as exc:
@@ -123,7 +162,7 @@ def evaluate_witness(case: WitnessCase) -> WitnessResult:
     control_ok: bool | None = None
     if case.run_control is not None:
         try:
-            control = _coerce_outcome(case.run_control())
+            control = _coerce_outcome(case.run_control(), case.count_extractor)
         except WitnessSetupError as exc:
             return _res(WitnessVerdict.SETUP_FAILURE, f"control setup failed: {exc}", baseline_ok=True, control_ok=False, matched=True)
         except Exception as exc:
@@ -194,6 +233,20 @@ def _sync_tracked_working_tree(repo_root: Path, clone_root: Path) -> None:
         subprocess.run(["git", "rm", "-qf", "--ignore-unmatch", "--", *removed], cwd=clone_root, capture_output=True, check=True)
 
 
+def _safe_clone_target(clone_root: Path, clone_real: Path, rel_path: str) -> Path:
+    if not rel_path or os.path.isabs(rel_path) or rel_path.endswith(("/", "\\")):
+        raise WitnessSetupError(f"Mutation path must be a relative file path: {rel_path}")
+    normalized = Path(os.path.normpath(os.path.join(os.fspath(clone_real), rel_path)))
+    if normalized == clone_real or not normalized.is_relative_to(clone_real):
+        raise WitnessSetupError(f"Mutation path escapes scratch clone: {rel_path}")
+    cursor = clone_root
+    for part in normalized.relative_to(clone_real).parts[:-1]:
+        cursor = cursor / part
+        if cursor.is_symlink():
+            raise WitnessSetupError(f"Mutation path traverses symlink in scratch clone: {rel_path}")
+    return clone_root / normalized.relative_to(clone_real)
+
+
 def run_in_scratch_clone(
     repo_root: str | os.PathLike[str],
     edits: Sequence[tuple[str, str, str]],
@@ -201,12 +254,16 @@ def run_in_scratch_clone(
     *,
     env: Mapping[str, str] | None = None,
     timeout: float = 30.0,
+    count_extractor: Callable[[str, str], int | None] | None = None,
+    create_files: Mapping[str, str] | None = None,
+    delete_files: Sequence[str] = (),
 ) -> CheckOutcome:
-    """Clone repo_root cleanly, verify each (path, search, replace) mutates file hash, and run cmd."""
+    """Clone repo_root cleanly, apply verified mutations/creations/deletions, and run cmd."""
     source_root = Path(repo_root).resolve()
     with tempfile.TemporaryDirectory(prefix="uxor-witness-") as tmp:
         clone_root = Path(tmp) / "checkout"
-        if (source_root / ".git").exists():
+        has_git = (source_root / ".git").exists()
+        if has_git:
             clone = subprocess.run(
                 ["git", "clone", "--quiet", "--no-hardlinks", "--", str(source_root), str(clone_root)],
                 capture_output=True,
@@ -221,9 +278,7 @@ def run_in_scratch_clone(
 
         clone_real = clone_root.resolve()
         for rel_path, search, replace in edits:
-            if os.path.isabs(rel_path):
-                raise WitnessSetupError(f"Mutation path must be relative: {rel_path}")
-            target = clone_root / rel_path
+            target = _safe_clone_target(clone_root, clone_real, rel_path)
             if target.is_symlink() or not target.resolve().is_relative_to(clone_real) or not target.is_file():
                 raise WitnessSetupError(f"Invalid mutation target in scratch clone: {rel_path}")
             before_bytes = target.read_bytes()
@@ -238,6 +293,48 @@ def run_in_scratch_clone(
                 raise WitnessSetupError(f"Mutation in {rel_path} did not change file SHA-256 ({before_hash})")
             target.write_bytes(after_bytes)
 
+        created_rel_paths: list[str] = []
+        for rel_path, content in (create_files or {}).items():
+            target = _safe_clone_target(clone_root, clone_real, rel_path)
+            if target.exists() or target.is_symlink():
+                raise WitnessSetupError(f"Creation target already exists in scratch clone: {rel_path}")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(content.encode("utf-8"))
+            if not target.resolve().is_relative_to(clone_real):
+                raise WitnessSetupError(f"Created file escaped scratch clone: {rel_path}")
+            created_rel_paths.append(target.relative_to(clone_root).as_posix())
+        if created_rel_paths and has_git:
+            add = subprocess.run(
+                ["git", "add", "--", *created_rel_paths],
+                cwd=clone_root,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if add.returncode != 0:
+                raise WitnessSetupError(f"git add failed: {add.stderr.strip() or add.stdout.strip()}")
+
+        deleted_rel_paths: list[str] = []
+        for rel_path in delete_files:
+            target = _safe_clone_target(clone_root, clone_real, rel_path)
+            if target.is_symlink() or not target.resolve().is_relative_to(clone_real) or not target.is_file():
+                raise WitnessSetupError(f"Invalid deletion target in scratch clone: {rel_path}")
+            rel_posix = target.relative_to(clone_root).as_posix()
+            if has_git:
+                deleted_rel_paths.append(rel_posix)
+            else:
+                target.unlink()
+        if deleted_rel_paths and has_git:
+            rm = subprocess.run(
+                ["git", "rm", "-q", "--", *deleted_rel_paths],
+                cwd=clone_root,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if rm.returncode != 0:
+                raise WitnessSetupError(f"git rm failed: {rm.stderr.strip() or rm.stdout.strip()}")
+
         proc = subprocess.run(
             list(cmd),
             cwd=clone_root,
@@ -247,4 +344,6 @@ def run_in_scratch_clone(
             timeout=timeout,
             check=False,
         )
-        return CheckOutcome(proc.returncode == 0, proc.stdout + proc.stderr, 1, proc.returncode, proc.stdout, proc.stderr)
+        ok = proc.returncode == 0
+        ran = _extract_ran_count(proc.stdout, proc.stderr, ok=ok, count_extractor=count_extractor)
+        return CheckOutcome(ok, proc.stdout + proc.stderr, ran, proc.returncode, proc.stdout, proc.stderr)
