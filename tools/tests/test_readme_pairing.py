@@ -411,6 +411,44 @@ class ReadmePairingTest(unittest.TestCase):
 
         self.assertEqual(extract_controller_surface(base_js)["events"], ["custom:'uxor-alert:toggled'", "dispatch:'toggle'"])
 
+        nested_with_comments = "\n".join(
+            [
+                "import { Controller } from '@hotwired/stimulus';",
+                "export default class extends Controller {",
+                "    static values = {",
+                "        /* comment inside nested object */",
+                "        opts: { type: Object, default: {} },",
+                "    };",
+                "}",
+            ]
+        )
+        self.assertEqual(
+            extract_controller_surface(nested_with_comments)["values"],
+            ["{ opts: { type: Object, default: { } } }"],
+        )
+        self.assertEqual(
+            public_surface_reasons(
+                {
+                    "path": "alert/assets/controllers/uxor_alert_controller.js",
+                    "status": "M",
+                    "before": nested_with_comments,
+                    "after": nested_with_comments.replace("/* comment inside nested object */\n        ", ""),
+                }
+            ),
+            [],
+        )
+        self.assertEqual(
+            public_surface_reasons(
+                {
+                    "path": "alert/assets/controllers/uxor_alert_controller.js",
+                    "status": "M",
+                    "before": nested_with_comments,
+                    "after": nested_with_comments.replace("default: {}", "default: { mode: 'fast' }"),
+                }
+            ),
+            ["static values"],
+        )
+
     def test_shared_js_module_surface_detects_export_changes_ignoring_internal_body_and_private_methods(self) -> None:
         base_lib = "\n".join(
             [

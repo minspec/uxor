@@ -121,6 +121,17 @@ class JsDuplicationTest(unittest.TestCase):
             ],
         )
 
+        # Strings, block comments, and regexes do not falsely trigger redeclaration findings.
+        decoys = {
+            **shared,
+            "safe/assets/controllers/safe_controller.js": (
+                "/* const KEPT = 1; function isPromotedFrameCache() {} */\n"
+                "const msg = 'const KEPT = 2;';\n"
+                "const re = /function isPromotedFrameCache\\(/;\n"
+            ),
+        }
+        self.assertEqual(find_redeclared(decoys, shared), [])
+
     def test_kit_recipes_are_within_budget_and_declare_no_shared_name_again(self) -> None:
         result = check_kit(REPO_ROOT)
         self.assertEqual(result["problems"], [])
