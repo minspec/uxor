@@ -86,7 +86,7 @@ class KitPhpWorkflowTest(unittest.TestCase):
     def test_checks_tracked_php_outside_website_including_extensionless_scripts_before_phpunit(self) -> None:
         syntax = _named("Syntax")
         self.assertIn("git ls-files -z '*.php' ':(exclude)website/**'", syntax["text"])
-        for script_path in ("test-host/bin/console", "tools/sync-test-host"):
+        for script_path in ("test-host/bin/console", "test-host/bin/phpunit"):
             self.assertIn(script_path, syntax["text"], f"{script_path} (PHP without an extension)")
         self.assertRegex(syntax["text"], r"php -l")
         self.assertLess(syntax["index"], _named("PHPUnit")["index"], "before PHPUnit")
@@ -220,20 +220,13 @@ class KitPhpWorkflowTest(unittest.TestCase):
         for rel_path in ("-l/src", "ok/src", "test-host/src/DataTable", "test-host/tests"):
             self.assertIn(rel_path, paths, f"{rel_path} is a path PHPStan analyses: {json.dumps(args)}")
 
-    def test_validates_composer_and_sync_parity_before_phpunit(self) -> None:
+    def test_validates_composer_before_phpunit(self) -> None:
         composer = _named("The test host's composer.json and composer.lock are valid")
         self.assertRegex(composer["text"], re.compile(r"^ {14}working-directory: test-host$", re.MULTILINE))
         self.assertIn("composer validate --no-check-publish --strict", composer["text"])
         self.assertRegex(composer["if"], r"!cancelled\(\)")
         self.assertRegex(composer["if"], r"steps\.setup-php\.outcome == 'success'")
         self.assertLess(composer["index"], _named("PHPUnit")["index"], "before PHPUnit")
-
-        sync_parity = _named("sync-test-host copies what ux:install copies")
-        self.assertRegex(sync_parity["text"], re.compile(r"^ {14}working-directory: test-host$", re.MULTILINE))
-        self.assertIn("bash ../tools/tests/sync-test-host.sh", sync_parity["text"])
-        self.assertRegex(sync_parity["if"], r"!cancelled\(\)")
-        self.assertRegex(sync_parity["if"], r"steps\.php-test-host-install\.outcome == 'success'")
-        self.assertLess(sync_parity["index"], _named("PHPUnit")["index"], "before PHPUnit")
 
     def test_mate_guidance_check_compares_committed_extensions_list_with_discovery(self) -> None:
         step = _named("Check the test host's Mate guidance")
@@ -261,7 +254,6 @@ class KitPhpWorkflowTest(unittest.TestCase):
             "php-composer-validate": ok,
             "php-test-host-install": ok,
             "php-mate": ok,
-            "php-sync-parity": ok,
             "php-twig-syntax": ok,
             "php-phpunit": ok,
             "php-phpstan-install": ok,

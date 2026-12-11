@@ -751,7 +751,7 @@ jobs:
                   # -f: a path starting with a dash (-d/x.php) is the file to lint, never PHP's options
                   # shellcheck disable=SC2016 # $1 is the inner shell's
                   { git ls-files -z '*.php' ':(exclude)website/**'
-                    git ls-files -z test-host/bin/console test-host/bin/phpunit tools/sync-test-host
+                    git ls-files -z test-host/bin/console test-host/bin/phpunit
                   } | xargs -0 -n1 -P4 sh -c '
                       # PHP writes some parse errors in pieces. Print the finished report once per file.
                       result=0
@@ -772,13 +772,14 @@ jobs:
               working-directory: test-host
               run: composer validate --no-check-publish --strict # also fails on a stale composer.lock
 
-            # The tests render the recipes' templates as the test host has them, and its pages with their CSS
+            # The tests load the recipes directly from the kit root, and compile the test host's Tailwind CSS
             - name: Install the test host
               id: php-test-host-install
               if: ${{ !cancelled() && needs.changes.outputs.php == 'run' && steps.setup-php.outcome == 'success' && steps.setup-importmap.outcome == 'success' }}
+              working-directory: test-host
               run: |
-                  php tools/sync-test-host
-                  (cd test-host && composer install --no-interaction --no-progress && bin/console tailwind:build)
+                  composer install --no-interaction --no-progress
+                  bin/console tailwind:build
 
             - name: Check the test host's Mate guidance
               id: php-mate
@@ -791,14 +792,8 @@ jobs:
                   grep -Fqx '@../AGENTS.md' CLAUDE.md
                   grep -Eq '^@([.]/)?AGENTS[.]md$' CLAUDE.md
 
-            - name: sync-test-host copies what ux:install copies
-              id: php-sync-parity
-              if: ${{ !cancelled() && needs.changes.outputs.php == 'run' && steps.php-test-host-install.outcome == 'success' }}
-              working-directory: test-host
-              run: bash ../tools/tests/sync-test-host.sh
-
-            # Every template the test host compiles, its own and the recipes' (as tools/sync-test-host copied them; the paths below are
-            # the recipes' originals, which give the error its source file), through the test host's Twig and its extensions:
+            # Every template the test host compiles, its own and the recipes' (loaded directly from each recipe's templates/
+            # directory), through the test host's Twig and its extensions:
             # a syntax error, an unknown tag (a misspelled `props`), filter or function fails here in about 2 s. PHPUnit
             # renders only some of the recipes' templates, so before this step most such errors first failed in the
             # browser jobs. It does not render: an HTML component tag naming no component (`<twig:NoSuch />`), a wrong
@@ -1222,21 +1217,15 @@ jobs:
                   diff "$RUNNER_TEMP/importmap.sha256" <(cd test-host/assets/vendor && find . -type f -print0 | sort -z | xargs -0 sha256sum) \
                       || { echo "::error::the test host's install changed test-host/assets/vendor: it did not use the run's importmap packages"; exit 1; }
 
-            - name: Sync recipes into the test host
-              id: sync
-              working-directory: test-host
-              run: docker compose exec -T php php ../tools/sync-test-host
-
-            # The copies sync-test-host writes are gitignored (test-host/.gitignore), so this cannot compare them with anything: it
-            # checks that the sync and the test host's start left every tracked file alone. Kit PHP runs
-            # tools/tests/sync-test-host.sh to verify the copies match ux:install. Deterministic checks run on one shard only (Chromium's 1).
-            - name: The sync leaves tracked files unchanged
+            # Verify the test host's start left every tracked file untouched. Deterministic checks run on one shard only
+            # (Chromium's 1).
+            - name: The test host start leaves tracked files unchanged
               id: tracked
               if: env.BROWSER_ARTIFACT_KEY == 'chromium' && env.BROWSER_SHARD == '1'
               run: |
                   if [ -n "$(git status --porcelain)" ]; then
                       git status --porcelain
-                      echo "::error::tools/sync-test-host or the test host's start changed tracked files: it must only write gitignored copies"
+                      echo "::error::the test host's start changed tracked files or left untracked files behind"
                       exit 1
                   fi
 
@@ -1432,8 +1421,7 @@ jobs:
                       Build the test host image=${{ steps.image.outcome }}
                       Wait for the importmap packages=${{ steps.importmap.outcome }}
                       Start the test host=${{ steps.start.outcome }}
-                      Sync recipes into the test host=${{ steps.sync.outcome }}
-                      The sync leaves tracked files unchanged=${{ steps.tracked.outcome }}
+                      The test host start leaves tracked files unchanged=${{ steps.tracked.outcome }}
                       Install Playwright=${{ steps.install.outcome }}
                       Playwright helper unit tests=${{ steps.playwright-unit-tests.outcome }}
                       Prepare the tests=${{ steps.prepare.outcome }}

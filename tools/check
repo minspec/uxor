@@ -305,11 +305,10 @@ EOF
     if [ "${selected_map[php]:-false}" = true ]; then
         cat <<'EOF'
 
-[php] Kit PHP (PHP syntax, Composer validate, sync parity, Twig lint, PHPUnit, PHPStan)
+[php] Kit PHP (PHP syntax, Composer validate, Twig lint, PHPUnit, PHPStan)
   (cd test-host && composer validate --no-check-publish --strict)
-  php tools/sync-test-host && (cd test-host && php bin/console tailwind:build)
-  tools/tests/sync-test-host.sh
-  { git ls-files -z '*.php' ':(exclude)website/**'; git ls-files -z test-host/bin/console test-host/bin/phpunit tools/sync-test-host; } | xargs -0 -n1 php -l -f
+  (cd test-host && php bin/console tailwind:build)
+  { git ls-files -z '*.php' ':(exclude)website/**'; git ls-files -z test-host/bin/console test-host/bin/phpunit; } | xargs -0 -n1 php -l -f
   (cd test-host && dirs=(templates); for m in ../*/manifest.json; do d="${m%/manifest.json}/templates"; [ -d "$d" ] && dirs+=("$d"); done; php bin/console lint:twig "${dirs[@]}")
   (cd test-host && CREATE_SNAPSHOTS=false bin/phpunit)
   dirs=(); for m in */manifest.json; do [ -d "${m%/manifest.json}/src" ] && dirs+=("${m%/manifest.json}/src"); done; phpstan analyse -c tools/phpstan.neon --autoload-file=test-host/vendor/autoload.php -- "${dirs[@]}" test-host/src/DataTable test-host/tests

@@ -2538,7 +2538,6 @@ def format_local_hint(
 
     if mode != "targeted":
         lines.append(f"[test-host] Toolkit browser verification (Playwright Chromium — full: {shards} shards; {reason})")
-        lines.append("  php tools/sync-test-host")
         lines.append("  node --test 'tests/e2e/*.test.mjs'")
         lines.append("  npx playwright test --project=smoke --project=examples --workers=2")
         lines.append("  # Against Docker test host, prefix with TEST_HOST_URL=https://localhost (with XDEBUG_MODE=off).")
@@ -2565,7 +2564,6 @@ def format_local_hint(
     if detail_parts:
         lines.append(f"  Scope: {'; '.join(detail_parts)}")
 
-    lines.append("  php tools/sync-test-host")
     lines.append("  node --test 'tests/e2e/*.test.mjs'")
 
     grepped_specs, grep_expr, full_specs = _select_local_specs(

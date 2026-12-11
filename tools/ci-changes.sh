@@ -106,8 +106,6 @@ while IFS= read -r path; do
         tools/tests/fresh-install.sh | tools/tests/check-fresh-app.sh | tools/tests/docker-install.sh) on fresh-install ;;
         tools/tests/install-scenario.sh) on fresh-install ;;
         tools/tests/live-action.php | tools/tests/fixtures/fresh-app/*) on fresh-install ;;
-        # Kit PHP runs tools/tests/sync-test-host.sh against its fixture kit.
-        tools/tests/sync-test-host.sh | tools/tests/fixtures/sync-test-host/*) on php ;;
         tools/phpstan.neon | tools/ci/phpstan/composer.json | tools/ci/phpstan/composer.lock) on php ;;
         # The release checks' tools: no CI push job runs them, so their cases (Tool tests) check them
         tools/ci/release_checks.py | tools/ci/release_evidence.py | tools/ci/release_failure.py | tools/ci/release_timings.py) ;;
@@ -130,7 +128,6 @@ while IFS= read -r path; do
         # the PHP binary of the browser tests against a Docker test host (playwright.config.ts, PHP_BINARY)
         tools/test-host-php) on test-host ;;
         tools/kit/*) on php static-site runtime-export test-host ;;
-        tools/sync-test-host) on php runtime-export test-host ;;
         tools/*) on php runtime-export test-host ;;
 
 

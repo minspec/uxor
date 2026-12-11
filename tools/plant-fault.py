@@ -196,7 +196,6 @@ def confirm(base_url, fault, baseline):
 def run_fault(root, fault_name, rev, fault, specs, *, baseline, confirm_only, judge):
     if not baseline:
         apply_fault(root, fault)
-    subprocess.run(["php", "tools/sync-test-host"], cwd=root, check=True, stdout=subprocess.DEVNULL)
     subprocess.run(["composer", "install", "--no-progress", "--no-interaction"], cwd=root / "test-host", check=True)
     subprocess.run(["php", "bin/console", "tailwind:build"], cwd=root / "test-host", check=True)
     if not confirm_only:

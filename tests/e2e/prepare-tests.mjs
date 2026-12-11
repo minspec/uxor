@@ -38,14 +38,11 @@ const CSS_ENTRYPOINTS = {
             'test-host/src/Controller/FormsController.php', 'test-host/src/Controller/HomeController.php',
             'test-host/src/Controller/LabController.php', 'test-host/src/Controller/LabLayoutsController.php',
             'test-host/src/Controller/OAuthFixtureController.php', 'test-host/src/Controller/PreviewController.php',
+            'test-host/assets/controllers',
         ],
         readsExamples: true,
     },
 };
-const COPIED_RECIPE_INPUTS = [
-    'test-host/templates/components', 'test-host/templates/form', 'test-host/templates/layouts', 'test-host/src/UXor',
-    'test-host/assets/controllers', 'test-host/assets/lib',
-];
 const INSTALLED_CSS_INPUTS = [
     'test-host/vendor/symfony/ux-live-component/assets/dist/live.min.css',
     'test-host/vendor/symfony/twig-bridge/Resources/views/Form/tailwind_2_layout.html.twig',
@@ -100,16 +97,16 @@ export function syncRecipeSpecs(root = repository) {
     });
 }
 
-/** Hash the entrypoint's CSS inputs, including local edits and copies written by tools/sync-test-host. */
+/** Hash the entrypoint's CSS inputs, including local edits and direct recipe sources. */
 export function cssSourcesDigest(entrypoint, root = repository) {
     const { sources, readsExamples } = CSS_ENTRYPOINTS[entrypoint];
     const controls = ['.gitignore', '.gitattributes', '.ignore'];
     const paths = [
-        ...controls, 'kit.css', 'tools/sync-test-host', 'tests/e2e/prepare-tests.mjs',
+        ...controls, 'kit.css', 'tests/e2e/prepare-tests.mjs',
         'test-host/composer.json', 'test-host/composer.lock', 'test-host/importmap.php', 'test-host/symfony.lock',
         'test-host/config/packages/symfonycasts_tailwind.yaml', 'test-host/templates/shared', 'test-host/src/Form',
         'test-host/assets/styles/xor.css', `test-host/assets/styles/${entrypoint}.css`,
-        ...COPIED_RECIPE_INPUTS, ...sources,
+        ...sources,
     ];
     const uiDirectories = ['test-host', 'test-host/templates', 'test-host/assets', 'test-host/assets/styles', 'test-host/src', 'test-host/src/Controller'];
     for (const dir of uiDirectories) {
@@ -132,7 +129,6 @@ export function cssSourcesDigest(entrypoint, root = repository) {
     ], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\0').filter(Boolean);
     const files = new Set([
         ...listFiles(['--cached', '--others'], paths),
-        ...listFiles(['--others', '--ignored'], COPIED_RECIPE_INPUTS),
         ...INSTALLED_CSS_INPUTS,
     ]);
     files.delete('test-host/README.md');

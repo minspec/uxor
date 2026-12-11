@@ -898,11 +898,11 @@ bin/phpunit tests/Live                       # one folder
 bin/phpunit --filter testAPagePastTheEnd     # by name
 ```
 
-They render the recipes as the test host has them: run `tools/sync-test-host` first, and `bin/console tailwind:build`
-for the page tests (a page links the built CSS). PHPStan checks the tests with its PHPUnit and Symfony extensions
-(`tools/phpstan.neon`). For CI's *Kit PHP and Runtime export* step order (PHP syntax, Composer validation, Mate discovery, sync parity,
-`lint:twig`, PHPUnit, PHPStan, and Runtime export) and local copy-paste commands, see [CI and workflows](CI.md#kit-php-and-lint-kit)
-and `./tools/check --changed`.
+The tests render the recipes directly from the kit root (`test-host/config/packages/uxor_recipes.php`); run
+`bin/console tailwind:build` for the page tests (a page links the built CSS). PHPStan checks the tests with its PHPUnit
+and Symfony extensions (`tools/phpstan.neon`). For CI's *Kit PHP and Runtime export* step order (PHP syntax, Composer
+validation, Mate discovery, `lint:twig`, PHPUnit, PHPStan, and Runtime export) and local copy-paste commands, see
+[CI and workflows](CI.md#kit-php-and-lint-kit) and `./tools/check --changed`.
 
 ### A Live Component through real Live requests
 

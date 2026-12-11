@@ -1010,7 +1010,7 @@ $other = buildHandler('unserialize')($arg);
             "tests/e2e/coverage.ts",
             "tests/e2e/new-e2e-helper.mjs",
             "tools/security_policy.py",
-            "tools/tests/fixtures/sync-test-host/widget/assets/controllers/widget_controller.js",
+            "widget/assets/controllers/widget_controller.js",
             "playwright.config.ts",
             "kit.js",
         ]

@@ -46,7 +46,6 @@ ALLOWED_TEST_HOST_NON_RECIPE_PATHS: frozenset[str] = frozenset(
         "tools/ci/wait_for_job.py",
         "tools/test-host-php",
         "tools/playwright-image.json",
-        "tools/sync-test-host",
     }
 )
 
@@ -82,7 +81,7 @@ class CiChangesAuditTest(unittest.TestCase):
         self.assertTrue(_is_recipe_code_path("alert/README.md", recipes))
         for non_recipe in (
             "tools/tests/fixtures/release-checks/projects.json",
-            "tools/tests/sync-test-host.sh",
+            "tools/tests/fresh-install.sh",
             "website/tests/SiteMetadataTest.php",
             "website/templates/pages/base.html.twig",
             "test-host/tests/Security/RouteSecurityTest.php",

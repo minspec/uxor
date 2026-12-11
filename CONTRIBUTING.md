@@ -59,7 +59,7 @@ publishing along four directory-level seams.
 |---|---|---|
 | **Shipped Kit** | `manifest.json`, `kit.css`, `kit.js`, `icon.svg`, `INSTALL.md`, `README.md`, `LICENSE`, `NOTICE`, `<recipe>/` (minus `<recipe>/tests/`) | Exported verbatim by `git archive HEAD` for `ux:install`; zero Composer or Node.js runtime lock-in; behavior lives only in Stimulus controllers and Tailwind CSS v4 roles |
 | **Tooling & Verification** | `tools/`, `tests/e2e/`, `playwright.config.ts`, `.github/workflows/` | Pure Python 3 stdlib, PHP 8.4, and bash checkers (`./tools/check`); Node.js is confined strictly to Playwright E2E tests and their helper tests under `tests/e2e/` |
-| **Test Host** | `test-host/` | Internal Symfony + FrankenPHP fixture host synced from recipes via `tools/sync-test-host`; runs PHPUnit, PHPStan, Playwright labs, and static preview export (`/preview/`) |
+| **Test Host** | `test-host/` | Internal Symfony + FrankenPHP fixture host loading recipes directly from `<recipe>/` (`config/packages/uxor_recipes.php`); runs PHPUnit, PHPStan, Playwright labs, and static preview export (`/preview/`) |
 | **Documentation** | `website/`, `docs/`, `CONTRIBUTING.md`, `FOR-AGENTS.md`, `llms.txt` | Single-source Markdown rendered identically for GitHub and GitHub Pages via `website/resources/guides.json` and `tools/build-static.sh` |
 
 ### Repository layout
@@ -93,16 +93,15 @@ source there and in [`tests/e2e/prepare-tests.mjs`](tests/e2e/prepare-tests.mjs)
 (
     cd test-host
     docker compose up --wait
-    docker compose exec php php ../tools/sync-test-host
     docker compose exec php bin/console tailwind:build
 )
 ```
 
 The first startup builds the image and installs Composer packages; add `--watch` to `tailwind:build` while editing.
 Open `https://localhost` for the lab index and accept Caddy's local certificate. FrankenPHP restarts its workers when
-files change. After changing a recipe, re-run `tools/sync-test-host` and `tailwind:build` (`tools/sync-test-host` never
-deletes renamed or removed files from `test-host/`, so remove stale copies yourself). Stop the stack with
-`docker compose down`.
+files change. Recipe templates, assets, Stimulus controllers, and PHP load directly from `<recipe>/` via
+`test-host/config/packages/uxor_recipes.php` and `test-host/composer.json` — no copy/sync step is needed, only rebuild
+CSS with `tailwind:build` when utility classes change. Stop the stack with `docker compose down`.
 
 The test host starts with Xdebug off. Enable it on demand with `XDEBUG_MODE=debug docker compose up --wait` (or
 `develop`), and keep `develop` off when running browser tests because its 512-frame stack limit aborts deep Twig
@@ -114,7 +113,7 @@ renders ([`docs/TESTING.md`](docs/TESTING.md#browsers)).
   and unconditionally refuses `APP_ENV=prod` ([`docs/TEST-HOST-SECURITY.md`](docs/TEST-HOST-SECURITY.md)); real
   production verification of shipped recipes runs through `tools/tests/fresh-install.sh` and
   `tools/tests/docker-install.sh`.
-- **Without Docker (PHP 8.4+ and Composer):** run `php tools/sync-test-host`, then
+- **Without Docker (PHP 8.4+ and Composer):** run
   `(cd test-host && composer install && php bin/console tailwind:build && php bin/console asset-map:compile)`, and serve
   with `php -S 127.0.0.1:8000 -t test-host/public tools/test-host-router.php`. Recompile when using compiled assets.
 - **Playwright (Node.js 26):** run `npm ci` at the repository root. Browser tests run in the digest-pinned
@@ -153,8 +152,7 @@ full (8 shard) browser execution, build caches, locked vs. moving lanes, and ima
 - **Kit lint & debug:** lint the exported archive (commit first so `git archive HEAD` sees your edits) and inspect
   recipe metadata with `test-host/vendor/bin/ux-toolkit-kit-debug .` (exact lint command printed by
   `./tools/check --changed`).
-- **PHP tests & snapshots:** sync recipes and rebuild CSS
-  (`php tools/sync-test-host && (cd test-host && php bin/console tailwind:build)`), then run
+- **PHP tests & snapshots:** rebuild CSS (`(cd test-host && php bin/console tailwind:build)`), then run
   `(cd test-host && CREATE_SNAPSHOTS=false bin/phpunit)` (or prefix with `docker compose exec php` from `test-host/`).
   Use `CREATE_SNAPSHOTS=true` for intentionally added snapshots and `UPDATE_SNAPSHOTS=true` to review intentional
   markup diffs under `test-host/tests/Twig/__snapshots__/` ([`docs/TESTING.md`](docs/TESTING.md)).
@@ -196,7 +194,7 @@ Stimulus controllers under strict CSP, and sanitize every markup-shaping prop.
   `floating`, `navigation`, `turbo` (`uxor-turbo.js`, `uxor-pending.js`, `uxor-change-cue`, `uxor-ephemeral`), and
   `attributes` (`SafeAttributesExtension.php`). Import shared JS relatively (`../lib/uxor-turbo.js`), declare the
   recipe in `dependencies.recipe` (`tools/recipe_imports.py` and `tools/recipe_contracts.py` enforce both), register any
-  new shared module in `test-host/.gitignore` and `docs/RECIPES.md`, and keep `tools/js_duplication.py` within its
+  new shared module in `docs/RECIPES.md`, and keep `tools/js_duplication.py` within its
   `BUDGET` (lowering `BUDGET` when removing copies).
 - **No inline code.** Recipes never emit `<style>`, `style="…"`, or `on…="…"` attributes; inline `<script>` appears
   only in `layouts/` `<head>` with `csp_script_nonce`. Put behavior in controllers, styles in `theme/`, and computed
@@ -271,7 +269,7 @@ discovery indexes.
 3. **Write `<recipe>/README.md`:** `# Title`, one-line summary, opening example, `## Installation` holding only
    `::: installation`, `## Usage` with ```` ```twig {"preview":true} ```` examples (plain ```` ```twig ```` shows code
    only), and `## API Reference` holding `::: api-reference`.
-4. **Sync and preview:** run `php tools/sync-test-host` and
+4. **Build and preview:** run
    `(cd test-host && php bin/console tailwind:build && php bin/console asset-map:compile)`. Import any new `lucide:`
    icon into `test-host/assets/icons/` (`php bin/console ux:icons:import lucide:<name>`), and add preview forms for form
    blocks in `test-host/src/Kit/PreviewForms.php`. Review `/preview/<recipe>/<example>?theme=dark` and the local
