@@ -122,7 +122,7 @@ class ImageCacheModuleTest(unittest.TestCase):
             h_after_compose = dev_image_hash(root)
             self.assertNotEqual(h_after_compose, h_before_compose)
             (root / "test-host/compose.override.yaml").write_text(
-                "services:\n  php:\n    image: ${IMAGES_PREFIX:-}app-php-dev\n    build:\n      target: frankenphp_prod\n",
+                "services:\n  php:\n    image: ${IMAGES_PREFIX:-}app-php-dev\n    build:\n      target: frankenphp_base\n",
                 encoding="utf-8",
             )
             self.assertNotEqual(dev_image_hash(root), h_after_compose)
@@ -393,6 +393,40 @@ class WorkflowRunnerTopologyTest(unittest.TestCase):
             re.compile(r"^\s+image:\s*\$\{IMAGES_PREFIX:-\}app-php-dev\s*$", re.MULTILINE),
             "compose.override.yaml uses app-php-dev so tagging the prebuilt image avoids any compose rebuild",
         )
+        self.assertRegex(
+            compose_override,
+            re.compile(r"^\s+target:\s*frankenphp_dev\s*$", re.MULTILINE),
+            "compose.override.yaml builds the frankenphp_dev target",
+        )
+        self.assertRegex(
+            compose_override,
+            re.compile(r"""^\s+-\s*['"]?\.\./:/app['"]?\s*$""", re.MULTILINE),
+            "compose.override.yaml bind-mounts the repository at /app",
+        )
+        self.assertRegex(
+            compose_override,
+            re.compile(r"^\s+working_dir:\s*/app/test-host\s*$", re.MULTILINE),
+            "compose.override.yaml sets working_dir to /app/test-host",
+        )
+        self.assertRegex(
+            compose_override,
+            re.compile(r"""^\s+SERVER_ROOT:\s*['"]?/app/test-host/public['"]?\s*$""", re.MULTILINE),
+            "compose.override.yaml sets SERVER_ROOT to /app/test-host/public",
+        )
+        for name in ("ci.yml", "monthly.yml", "release-checks.yml"):
+            text = (WORKFLOWS / name).read_text(encoding="utf-8")
+            sources = [
+                re.sub(r"""^['"]|['"]\Z""", "", match.group(1))
+                for match in re.finditer(r"^\s+source:\s*(\S+)\s*$", text, re.MULTILINE)
+            ]
+            self.assertGreater(len(sources), 0, f"{name} builds the test host image with a bake source")
+            for source in sources:
+                self.assertNotRegex(source, r"(?:^|/)test-host/?\Z", f"{name}: bake source {source} is test-host/, not the repository root")
+            self.assertRegex(
+                text,
+                re.compile(r"^\s+test-host/compose\.yaml\s*$", re.MULTILINE),
+                f"{name}: the bake files name test-host/compose.yaml from the root",
+            )
         for path in sorted(WORKFLOWS.glob("*.yml")):
             text = path.read_text(encoding="utf-8")
             self.assertNotRegex(
@@ -570,7 +604,6 @@ class WorkflowRunnerTopologyTest(unittest.TestCase):
                 "static-site": "ubuntu-24.04",
                 "fresh-install": "ubuntu-24.04-arm",
                 "docker-install": "ubuntu-24.04",
-                "prod-image": "ubuntu-24.04",
                 "cache": "ubuntu-24.04",
                 "test-host": "ubuntu-24.04",
                 "result": "ubuntu-24.04-arm",
@@ -582,7 +615,6 @@ class WorkflowRunnerTopologyTest(unittest.TestCase):
                 "release-plan": "ubuntu-24.04-arm",
                 "checks": "ubuntu-24.04",
                 "engines": "ubuntu-24.04",
-                "prod-image": "ubuntu-24.04",
                 "complete": "ubuntu-24.04-arm",
                 "verdict": "ubuntu-24.04-arm",
                 "issue": "ubuntu-24.04-arm",

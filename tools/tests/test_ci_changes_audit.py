@@ -25,7 +25,6 @@ ALLOWED_TEST_HOST_NON_RECIPE_PATHS: frozenset[str] = frozenset(
         "test-host/.env.dev",
         "test-host/.gitignore",
         "test-host/Dockerfile",
-        "test-host/Dockerfile.dockerignore",
         "test-host/compose.override.yaml",
         "test-host/compose.yaml",
         "test-host/composer.json",

@@ -387,15 +387,6 @@ if data.get("skip_fresh_install") is True:
             fi
         fi
     fi
-
-    if [ "${selected_map[prod-image]:-false}" = true ]; then
-        cat <<'EOF'
-
-[prod-image] Production image (frankenphp_prod)
-  docker buildx build --platform linux/amd64 --target frankenphp_prod --load -t uxor-test-host-prod -f test-host/Dockerfile .
-  tools/tests/prod-image.sh uxor-test-host-prod
-EOF
-    fi
 }
 
 filter_by_lanes=false

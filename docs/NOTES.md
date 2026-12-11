@@ -49,11 +49,12 @@ FrankenPHP 1.13 (Mercure 1.0) changes of its open pull request
 [#969](https://github.com/dunglas/symfony-docker/pull/969): `frankenphp/Caddyfile` (an `issuer` block,
 `protocol_version_compatibility 8`) and `MERCURE_EXTRA_DIRECTIVES: playground`. Without them, current FrankenPHP
 images refuse the template's Mercure configuration. Update with the template's own tool (`template-sync`).
-The template's `.dockerignore` is not kept: the build reads UXor's own allow-list, `test-host/Dockerfile.dockerignore`.
+The template's `.dockerignore` and production stages are not kept: `test-host/Dockerfile` builds only `frankenphp_dev`,
+which bind-mounts the checkout and copies only `test-host/frankenphp/` files.
 
 | File | Change | Reason |
 |------|--------|--------|
 | `test-host/compose.override.yaml` | mounts the whole repository at `/app` and runs the test host from `/app/test-host` (`working_dir`, the `var/` volume, `SERVER_ROOT`) | the test host reads the kit from its parent directory (`app.kit_dir`), its stylesheet imports `kit.css` and scans the kit by relative path, and `tools/sync-test-host` runs in the container |
 | `test-host/frankenphp/Caddyfile` | `root {$SERVER_ROOT:/app/public}` (was `root /app/public`) | the test host's public directory is `/app/test-host/public` in development; the image keeps `/app/public` |
 | `test-host/compose.yaml` | ports published on `127.0.0.1` only (`host_ip`) | the test host runs in development, with an open Mercure hub and the template's default JWT key: it must not answer on the machine's other network interfaces |
-| `test-host/Dockerfile` | `dunglas/frankenphp:1-php8.5` and `debian:13-slim` pinned by digest (`FROM <image>:<tag>@sha256:…`) | the test host builds from the same base images until a Dependabot pull request (`.github/dependabot.yml`, `docker`) moves the digest, instead of whatever the moving tag points to that day; a `template-sync` that changes these lines must keep the digests |
+| `test-host/Dockerfile` | `dunglas/frankenphp:1-php8.5` pinned by digest (`FROM <image>:<tag>@sha256:…`) | the test host builds from the same base image until a Dependabot pull request (`.github/dependabot.yml`, `docker`) moves the digest, instead of whatever the moving tag points to that day; a `template-sync` that changes this line must keep the digest |
