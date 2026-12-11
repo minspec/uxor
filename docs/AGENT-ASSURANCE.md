@@ -75,9 +75,11 @@ code-owner review stays gated at `main`. Besides `.github/`, `AGENTS.md`, `CLAUD
 `tools/tests/witnesses.py`, `tools/tests/test_security_policy.py`, `tools/tests/test_workflow_yaml.py`,
 `tools/tests/test_js_ast.py`), they include the Twig AST contract analyzer and tests
 (`test-host/tests/Contract/TwigAstContractAnalyzer.php`, `test-host/tests/Contract/TwigAstContractTest.php`), the CI
-change-selection, lane-planning, targeted browser selection, and image-cache scripts (`tools/ci-changes.sh`,
-`tools/ci/plan_lanes.py`, `tools/ci/select_browser_tests.py`, `tools/tests/test_select_browser_tests.py`,
-`tools/ci/image_cache.py`, `tools/tests/test_image_cache.py`), the local verification runner and PHP surface extractor
+change-selection, lane-planning, targeted browser selection, image-cache, image-refresh, and release-plan scripts
+(`tools/ci-changes.sh`, `tools/ci/plan_lanes.py`, `tools/ci/select_browser_tests.py`,
+`tools/tests/test_select_browser_tests.py`, `tools/ci/image_cache.py`, `tools/tests/test_image_cache.py`,
+`tools/ci/image_refresh.py`, `tools/tests/test_image_refresh.py`, `tools/release-plan.sh`,
+`tools/tests/release-plan.sh`), the local verification runner and PHP surface extractor
 (`tools/check`, `tools/php-surface.php`, `tools/tests/test_check.py`), the companion package policy and metadata
 (`tools/check_companions.py`, `tools/companions.json`), the project ontology (`tools/ontology.json`,
 `tools/ontology.py`, `tools/lib/ontology.py`), the kit release archive verifier (`tools/check_kit_archive.py`,

@@ -14,6 +14,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import stat
 import subprocess
 import sys
@@ -123,15 +124,19 @@ REQUIRED_OWNERS: tuple[str, ...] = (
     "/tools/ci-changes.sh",
     "/tools/ci/__init__.py",
     "/tools/ci/image_cache.py",
+    "/tools/ci/image_refresh.py",
     "/tools/ci/plan_lanes.py",
     "/tools/ci/select_browser_tests.py",
     "/tools/php-surface.php",
+    "/tools/release-plan.sh",
     "/tools/security_policy.py",
     "/tools/security-sinks.json",
     "/tools/tests/__init__.py",
+    "/tools/tests/release-plan.sh",
     "/tools/tests/test_check_kit_archive.py",
     "/tools/tests/test_check.py",
     "/tools/tests/test_image_cache.py",
+    "/tools/tests/test_image_refresh.py",
     "/tools/tests/test_js_ast.py",
     "/tools/tests/test_security_policy.py",
     "/tools/tests/test_select_browser_tests.py",
@@ -173,18 +178,33 @@ def _is_node_interpreter_name(name: str) -> bool:
 _ENV_VALUE_FLAGS: frozenset[str] = frozenset({"-u", "--unset", "-C", "--chdir"})
 
 
+def _split_env_string(raw: str) -> list[str]:
+    try:
+        return shlex.split(raw)
+    except ValueError:
+        return [tok.strip("'\"") for tok in raw.split() if tok.strip("'\"")]
+
+
 def _has_node_shebang(first_line: str) -> bool:
     """Return True when a script's shebang line invokes Node.js in linear time (no regex backtracking)."""
     line = first_line.lstrip("\ufeff")
     if not line.startswith("#!"):
         return False
-    tokens = line[2:].split()
-    if not tokens:
+    body = line[2:].strip()
+    if not body:
         return False
-    idx = 0
-    if tokens[0].rsplit("/", 1)[-1].lower() == "env":
-        idx = 1
+    parts = body.split(None, 1)
+    interp = parts[0].rsplit("/", 1)[-1].lower()
+    if interp != "env":
+        return _is_node_interpreter_name(interp)
+    if len(parts) < 2:
+        return False
+
+    tokens = _split_env_string(parts[1].strip())
+    for _ in range(8):
+        idx = 0
         allow_options = True
+        expanded = False
         while idx < len(tokens):
             tok = tokens[idx]
             if allow_options and tok in ("--", "-"):
@@ -194,16 +214,50 @@ def _has_node_shebang(first_line: str) -> bool:
             if allow_options and tok in _ENV_VALUE_FLAGS:
                 idx += 2
                 continue
-            if allow_options and tok.startswith("-"):
+            if allow_options and (tok == "--split-string" or tok.startswith("--split-string=")):
+                payload = tok.split("=", 1)[1] if "=" in tok else (tokens[idx + 1] if idx + 1 < len(tokens) else "")
+                tail = tokens[idx + (1 if "=" in tok else 2) :]
+                tokens = _split_env_string(payload) + tail
+                expanded = True
+                break
+            if allow_options and tok.startswith("-") and not tok.startswith("--"):
+                short = tok[1:]
+                s_pos = -1
+                for pos, ch in enumerate(short):
+                    if ch in ("u", "C"):
+                        break
+                    if ch == "S":
+                        s_pos = pos
+                        break
+                if s_pos != -1:
+                    attached = short[s_pos + 1 :]
+                    if attached:
+                        tokens = _split_env_string(attached) + tokens[idx + 1 :]
+                    elif idx + 1 < len(tokens):
+                        tokens = _split_env_string(tokens[idx + 1]) + tokens[idx + 2 :]
+                    else:
+                        return False
+                    expanded = True
+                    break
+                idx += 1
+                continue
+            if allow_options and tok.startswith("--"):
                 idx += 1
                 continue
             if "=" in tok and not tok.startswith("="):
                 idx += 1
                 continue
             break
-    if idx >= len(tokens):
-        return False
-    return _is_node_interpreter_name(tokens[idx].rsplit("/", 1)[-1])
+        if expanded:
+            continue
+        if idx >= len(tokens):
+            return False
+        cmd = tokens[idx].rsplit("/", 1)[-1]
+        if cmd.lower() == "env":
+            tokens = tokens[idx + 1 :]
+            continue
+        return _is_node_interpreter_name(cmd)
+    return True
 
 # Regex rules for Twig sinks; JS/TS files are token/AST-scanned via tools/lib/js_ast.py
 # and PHP files are token-scanned via tools/lib/php-sinks.php (PhpToken::tokenize).
@@ -1908,8 +1962,8 @@ def _unwrap_shell_command(
         cmd = cmd_tok.value
         base = cmd.rsplit("/", 1)[-1]
 
-        if allow_run_check and cmd == "run_check" and len(words) >= 5:
-            words = words[4:]
+        if allow_run_check and cmd == "run_check" and len(words) >= 4:
+            words = words[3:]
             continue
 
         if base == "command":

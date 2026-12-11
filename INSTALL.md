@@ -7,7 +7,8 @@ application with zero runtime lock-in.
 
 ### Option 1 — Fast start with a coding agent (Recommended, dev-only)
 
-Run these commands from your Symfony application root:
+Review the optional companion repositories linked under [Optional companion packages](#optional-companion-packages)
+before approving their Composer plugins, then run these commands from your Symfony application root:
 
 ```bash
 composer config minimum-stability beta
@@ -17,10 +18,12 @@ composer config allow-plugins.xormania/php-xor true
 composer require --dev xormania/uxor
 ```
 
-One `require-dev` install brings in UXor Companion (`vendor/bin/uxor` plus Symfony AI Mate tools and skills),
-`symfony/ux-toolkit`, `symfony/http-client`, and `xormania/php-xor` (Mago static analysis, Serena PHP LSP/MCP,
-and headless browser diagnostics with Symfony Profiler correlation; `auto-setup: false` by default). It disappears
-completely with `--no-dev`.
+`minimum-stability: beta` (paired with `prefer-stable: true` so stable packages still win) is currently required
+because `symfony/ai-mate` and `symfony/ai-mate-composer-plugin` are in `1.0.0-BETA1`. One `require-dev` install
+brings in UXor Companion (`vendor/bin/uxor` plus Symfony AI Mate tools and skills), `symfony/ux-toolkit`,
+`symfony/http-client`, and `xormania/php-xor` (Mago static analysis, Serena PHP LSP/MCP, and headless browser
+diagnostics with Symfony Profiler correlation; `auto-setup: false` by default). It disappears completely with
+`--no-dev`.
 
 Then tell your coding agent: *"Set up UXor in this Symfony app and build [your screen]."* The bundled skills
 (`uxor-setup`, `uxor-build`, `uxor-verify`) handle prerequisites, recipe planning and installation, wiring checks,
