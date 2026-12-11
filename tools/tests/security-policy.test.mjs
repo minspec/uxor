@@ -602,7 +602,7 @@ test('component ownership may differ while the final trust-control block retains
         '/tools/ontology.mjs',
         '/tools/check-kit-archive.mjs',
         '/tools/ci-changes.sh',
-        '/tools/ci/plan-lanes.mjs',
+        '/tools/ci/plan_lanes.py',
         '/tools/php-surface.php',
         '/tools/security-policy.mjs',
         '/tools/security-sinks.json',
@@ -661,7 +661,7 @@ test('the agent setup and CI lane controls are trust controls like AGENTS.md: re
         '/tools/check',
         '/tools/lib/php-sinks.php',
         '/tools/ci-changes.sh',
-        '/tools/ci/plan-lanes.mjs',
+        '/tools/ci/plan_lanes.py',
         '/tools/php-surface.php',
         '/tools/tests/check.test.mjs',
     ];

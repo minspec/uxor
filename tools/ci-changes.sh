@@ -34,9 +34,9 @@ while IFS= read -r path; do
     case "$path" in
         # The standalone website owns its templates, dependencies, static browser tests and assets.
         website/*) on static-site ;;
-        # The workflow, this script and the lane planner (tools/ci/plan-lanes.mjs) decide what runs: a change to any of
+        # The workflow, this script and the lane planner (tools/ci/plan_lanes.py) decide what runs: a change to any of
         # them runs everything fresh
-        .github/workflows/ci.yml | tools/ci-changes.sh | tools/tests/ci-changes.sh | tools/ci/plan-lanes.mjs) all ;;
+        .github/workflows/ci.yml | tools/ci-changes.sh | tools/tests/ci-changes.sh | tools/ci/plan_lanes.py) all ;;
 
         # The production image holds these too (test-host/Dockerfile.dockerignore).
         LICENSE | NOTICE) on prod-image ;;
@@ -53,7 +53,7 @@ while IFS= read -r path; do
         .github/workflows/release.yml) on static-site runtime-export fresh-install workflows ;;
         .github/workflows/audit.yml | .github/workflows/codeql.yml) on workflows ;;
         # refresh-images.yml runs on its schedule and by hand, never on a push: actionlint only. Its updater's cases
-        # (tools/ci/image-refresh.mjs) run in Tool tests, on every run
+        # (tools/ci/image_refresh.py) run in Tool tests, on every run
         .github/workflows/refresh-images.yml) on workflows ;;
         # monthly.yml runs on its schedule and by hand on dev, never on a push, and no job here runs what it runs (the
         # browser tests' opt-in coverage, tests/e2e/coverage.ts, is part of the browser tests below)
@@ -85,7 +85,7 @@ while IFS= read -r path; do
         package.json | package-lock.json) on static-site contrast test-host ;;
 
         # Repository tools, each with the jobs that run it
-        tools/ci/image-refresh*) ;;
+        tools/ci/image_refresh* | tools/ci/__init__.py) ;;
         tools/lib/kit.mjs) on contrast static-site runtime-export ;;
         tools/companions.json | tools/ontology.json) on static-site contrast ;;
         tools/contrast/* | tools/lib/* | tools/llms-txt.mjs | tools/ontology.mjs | tools/docs-lint.mjs | tools/test-inventory.mjs) on contrast ;;
@@ -105,10 +105,10 @@ while IFS= read -r path; do
         tools/tests/sync-test-host.sh | tools/tests/fixtures/sync-test-host/*) on test-host ;;
         tools/phpstan.neon | tools/ci/phpstan/composer.json | tools/ci/phpstan/composer.lock) on php ;;
         # The release checks' tools: no CI push job runs them, so their cases (Tool tests) check them
-        tools/ci/release-checks.mjs | tools/ci/release-evidence.mjs | tools/ci/release-failure.mjs | tools/ci/release_timings.py) ;;
+        tools/ci/release_checks.py | tools/ci/release_evidence.py | tools/ci/release_failure.py | tools/ci/release_timings.py) ;;
         tools/ci/with-playwright-browser.sh) on static-site ;;
-        tools/ci/background.mjs) on static-site test-host ;;
-        # the shard plan and the results summary (run-provenance.mjs is its import) decide the browser job's verdict
+        tools/ci/background.py) on static-site test-host ;;
+        # the shard plan and the results summary (run_provenance.py is its import) decide the browser job's verdict
         tools/ci/*) on test-host ;;
         # Tools' cases and their fixtures, and the monthly report tools: Tool tests runs them on every run
         # The name check reads every file, so Tool tests runs it on every run too

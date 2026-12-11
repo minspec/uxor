@@ -1542,7 +1542,7 @@ Run all Firefox projects with `npx playwright test --project=smoke-firefox --pro
 unnoticed, a setup failure or a missing report read as "no tests failed".
 
 CI splits the Toolkit Chromium and cross-browser suites by recorded test time (*Shard balance*). Both lanes run with one retry (`retries: 1` in `playwright.config.ts`). After the tests,
-each shard runs [`tools/ci/playwright-summary.mjs`](../tools/ci/playwright-summary.mjs) on its
+each shard runs [`tools/ci/playwright_summary.py`](../tools/ci/playwright_summary.py) on its
 `playwright-results/results.json`. It does not decide pass or fail: Playwright's exit status does.
 
 - **The job summary** (the run's *Summary* page, one section per shard under its job name, such as
@@ -1572,8 +1572,8 @@ each shard runs [`tools/ci/playwright-summary.mjs`](../tools/ci/playwright-summa
   a test or file holding one shows its time as a lower bound (≥).
 
 The script's exit status says what it found: 0 a report it read (whatever its tests did), 2 no report, 3 an invalid
-report, 4 tests not reached. Run it on a local report with `node tools/ci/playwright-summary.mjs` after
-`CI=1 npx playwright test` (CI writes the JSON report); its cases: `node --test 'tools/tests/*.test.mjs' 'tests/e2e/*.test.mjs'`.
+report, 4 tests not reached. Run it on a local report with `python3 tools/ci/playwright_summary.py` after
+`CI=1 npx playwright test` (CI writes the JSON report); its cases: `python3 -m unittest tools/tests/test_playwright_summary.py`.
 
 ### Fresh release verification
 
@@ -1581,7 +1581,7 @@ report, 4 tests not reached. Run it on a local report with `node tools/ci/playwr
 
 On feature branches and `dev`, the *Changes* job runs [`tools/ci-changes.sh`](../tools/ci-changes.sh) from the
 verified comparison base so unaffected lanes can be skipped for faster iteration. Every selected lane runs fresh via
-[`tools/ci/plan-lanes.mjs`](../tools/ci/plan-lanes.mjs) — CI never skips a lane by reusing prior artifact markers.
+[`tools/ci/plan_lanes.py`](../tools/ci/plan_lanes.py) — CI never skips a lane by reusing prior artifact markers.
 
 On release branches (`release/*`), pushes to `main`, and pull requests targeting `main`, **every verification lane runs
 unconditionally fresh** against the exact commit under test:
@@ -1626,10 +1626,10 @@ branch and `main`, so a new branch rebuilt from main's stale cache). CI's *Build
 `dev` and `main` only, and it is the only job that holds `packages: write`: no branch's run, and no package, image or
 test a run executes, holds a token that can write a package. A failed write never fails CI. `monthly.yml` and
 `release-checks.yml` read the same tags and write none; a workflow that reads a cache no build writes fails
-`tools/tests/workflow-cache.test.mjs`. Only CI writes it: a local build reads it, never pushes, since a local checkout
+`tools/tests/test_workflow_cache.py`. Only CI writes it: a local build reads it, never pushes, since a local checkout
 can hold `.env.local` (`test-host/Dockerfile.dockerignore` keeps it out of the image anyway). The Playwright image pull
 starts once buildx is set up and runs in the background while the test host builds and starts
-([`tools/ci/background.mjs`](../tools/ci/background.mjs)).
+([`tools/ci/background.py`](../tools/ci/background.py)).
 
 ### Shard balance
 
@@ -1638,7 +1638,7 @@ critical path while the others idle, and a split that drops or repeats a test.
 
 Playwright's `--shard=N/M` splits by test count, which leaves slow specs (axe scans, the value matrix, heavy recipes)
 clustered on one shard. CI splits by recorded duration instead, with
-[`tools/ci/shard-plan.mjs`](../tools/ci/shard-plan.mjs) in each browser job's *Plan the shard's tests* step:
+[`tools/ci/shard_plan.py`](../tools/ci/shard_plan.py) in each browser job's *Plan the shard's tests* step:
 
 1. Playwright lists the job's tests (`--list --reporter=json`, the same projects as the run), so the plan follows
    `playwright.config.ts`: the screenshot and `a11y.spec.ts` tests in Chromium only, the release checks nowhere (their
@@ -1671,11 +1671,11 @@ Refresh it from a green run's shard artifacts whenever test durations drift:
 
 ```bash
 gh run download <run> --pattern 'playwright-results-*' --dir /tmp/shards
-node tools/ci/shard-plan.mjs timings --shards /tmp/shards --previous tests/shard-timings.json --out tests/shard-timings.json
+python3 tools/ci/shard_plan.py timings --shards /tmp/shards --previous tests/shard-timings.json --out tests/shard-timings.json
 ```
 
 A change to the timings runs the browser job, so its pull request shows the new balance. The tool's cases live in
-`tools/tests/shard-plan.test.mjs`.
+`tools/tests/test_shard_plan.py`.
 
 ### Worker budget
 
@@ -1806,7 +1806,7 @@ setup or tests run. The runner, structural-evidence checker and summary tools co
 target helper. Event, workflow, resolved target and actual checkout revisions are recorded separately in the summary
 and JSON artifacts.
 
-After preparing the test host, [`tools/ci/release-checks.mjs`](../tools/ci/release-checks.mjs) discovers the target's
+After preparing the test host, [`tools/ci/release_checks.py`](../tools/ci/release_checks.py) discovers the target's
 Playwright project contract before launching its assigned lane. Three jobs run concurrently on separate machines:
 `release` (timings, fuzzing and long sessions) uses one worker, while `dark` and `harsh` use two workers each.
 Timing measurements never compete with either behavior lane. The target must configure exactly the

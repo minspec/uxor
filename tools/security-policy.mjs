@@ -47,7 +47,7 @@ const requiredOwners = [
     '/tools/ontology.mjs',
     '/tools/check-kit-archive.mjs',
     '/tools/ci-changes.sh',
-    '/tools/ci/plan-lanes.mjs',
+    '/tools/ci/plan_lanes.py',
     '/tools/php-surface.php',
     '/tools/security-policy.mjs',
     '/tools/security-sinks.json',

@@ -129,16 +129,16 @@ check 'static-site runtime-export fresh-install workflows' .github/workflows/rel
 check 'workflows'                 .github/workflows/audit.yml
 check 'workflows'                 .github/workflows/codeql.yml
 check 'workflows'                 .github/workflows/refresh-images.yml
-check ''                          tools/ci/image-refresh.mjs
+check ''                          tools/ci/image_refresh.py tools/ci/__init__.py
 # monthly.yml runs on its schedule and by hand, never on a push: actionlint only. Its tools' cases (tools/monthly/) run
 # in Tool tests, on every run, so they select no job; the browser tests' opt-in coverage (tests/e2e/coverage.ts) is part
 # of the browser tests
 check 'workflows'                 .github/workflows/monthly.yml
 # release-checks.yml runs on the release pull request, daily and by hand, never on a push, and no CI job runs it:
-# actionlint only. Its tools (tools/ci/release-*.mjs) and specs (release.*.spec.ts, the leak detector) run in the release
+# actionlint only. Its tools (tools/ci/release_*.py) and specs (release.*.spec.ts, the leak detector) run in the release
 # projects only; their cases are Tool tests', the inventory names the specs (Contrast)
 check 'workflows'                 .github/workflows/release-checks.yml
-check ''                          tools/ci/release_timings.py tools/ci/release-checks.mjs tools/ci/release-evidence.mjs tools/ci/release-failure.mjs
+check ''                          tools/ci/release_timings.py tools/ci/release_checks.py tools/ci/release_evidence.py tools/ci/release_failure.py
 check ''                          tests/perf/baseline.json
 check ''                          tools/tests/test_release_timings.py
 check 'contrast'                  tests/e2e/release.fuzz.spec.ts tests/e2e/release.long-session.spec.ts
@@ -149,8 +149,8 @@ check ''                          .github/CODEOWNERS .github/mention-allowlist .
 check ''                          tools/monthly/js_coverage.py tools/monthly/php-scope.php tools/monthly/test_monthly.py
 check 'test-host'                      tests/e2e/coverage.ts
 check "$all"                      .github/workflows/ci.yml
-# the lane planner and verdict (tools/ci/plan-lanes.mjs) decide what runs and what passes, as the selector does
-check "$all"                      tools/ci/plan-lanes.mjs
+# the lane planner and verdict (tools/ci/plan_lanes.py) decide what runs and what passes, as the selector does
+check "$all"                      tools/ci/plan_lanes.py
 check "$all"                      .github/workflows/nightly.yml
 check "$all"                      .github/actions/setup/action.yml
 check_git 'static-site runtime-export workflows' 'git rm -q .github/workflows/pages.yml'
@@ -217,7 +217,7 @@ check 'contrast test-host'             tabs/tests/tabs.spec.ts
 check 'test-host'                      playwright.config.ts tools/prepare-tests.mjs tools/tests/prepare-tests.test.mjs
 check 'static-site test-host'          tools/playwright-image.mjs tools/playwright-image.json
 check 'static-site'               tools/ci/with-playwright-browser.sh
-check 'static-site test-host'          tools/ci/background.mjs
+check 'static-site test-host'          tools/ci/background.py
 check ''                          tools/tests/playwright-image.test.mjs
 check 'test-host'                      alert/tests/screenshots/default-light.png
 check 'php runtime-export contrast test-host' test-host/tests/Editor/EditorTypeTest.php
@@ -233,13 +233,13 @@ check 'fresh-install'             tools/tests/install-scenario.sh
 check 'fresh-install'             tools/tests/live-action.php
 check 'fresh-install'             tools/tests/fixtures/fresh-app/templates/home.html.twig
 check 'test-host'                      tools/tests/fixtures/sync-test-host/manifest.json
-check 'test-host'                      tools/ci/playwright-summary.mjs tools/ci/run-provenance.mjs
+check 'test-host'                      tools/ci/playwright_summary.py tools/ci/run_provenance.py
 # the shard plan runs in the browser job (plan, verify); the timings it reads are a test file
-check 'test-host'                      tools/ci/shard-plan.mjs
+check 'test-host'                      tools/ci/shard_plan.py
 check 'test-host'                      tests/shard-timings.json
-check ''                          tools/tests/shard-plan.test.mjs
+check ''                          tools/tests/test_shard_plan.py
 # tools' cases and their fixtures run in Tool tests, on every run: no other job
-check ''                          tools/tests/playwright-summary.test.mjs tools/tests/workflow-step.mjs tools/tests/workflow_step.py tools/tests/__init__.py tools/__init__.py tools/tests/fixtures/playwright-results/timed.json
+check ''                          tools/tests/test_playwright_summary.py tools/tests/workflow-step.mjs tools/tests/workflow_step.py tools/tests/__init__.py tools/__init__.py tools/tests/fixtures/playwright-results/timed.json
 check 'php runtime-export test-host prod-image' tools/sync-test-host
 # tools Tool tests runs against the real kit or its own config, on every run
 check ''                          tools/check tools/tests/check.test.mjs
@@ -286,7 +286,7 @@ check_git "$kit_contrast prod-image"         'mkdir -p alert/templates && echo a
 check 'contrast'                  tools/readme-pairing.mjs tools/readme-versions.mjs
 check 'contrast'                  tools/php-surface.php
 check ''                          tools/tests/readme-pairing.test.mjs
-check ''                          tools/tests/plan-lanes.test.mjs
+check ''                          tools/tests/test_plan_lanes.py
 check 'lint-kit php runtime-export fresh-install contrast test-host prod-image' docs/NOTES.md kit.css
 
 # Published guides registered in website/resources/guides.json select static-site too.

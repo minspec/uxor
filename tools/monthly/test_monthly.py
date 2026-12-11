@@ -1164,7 +1164,7 @@ class MonthlyToolsTest(unittest.TestCase):
         self.assertRegex(monthly, r"timings\.py --repeats 5")
         self.assertRegex(monthly, r"counts\.spec\.ts --project=smoke --repeat-each=5 --workers=1 --retries=0")
         self.assertRegex(monthly, r"PW_DIRECT_NETWORK:\s*'1'")
-        self.assertRegex(monthly, r"tools/ci/shard-plan\.mjs")
+        self.assertRegex(monthly, r"tools/ci/shard_plan\.py")
 
         php_start = monthly.index("\n    php:\n")
         browsers_start = monthly.index("\n    browsers:\n")

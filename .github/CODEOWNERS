@@ -21,7 +21,7 @@
 /tools/ontology.mjs @xormania
 /tools/check-kit-archive.mjs @xormania
 /tools/ci-changes.sh @xormania
-/tools/ci/plan-lanes.mjs @xormania
+/tools/ci/plan_lanes.py @xormania
 /tools/php-surface.php @xormania
 /tools/security-policy.mjs @xormania
 /tools/security-sinks.json @xormania
