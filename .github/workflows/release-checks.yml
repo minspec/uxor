@@ -412,7 +412,7 @@ jobs:
     # Cross-browser verification (Firefox and WebKit) runs directly and fresh on every pull request into main,
     # in parallel with the Chromium release lanes — no cross-workflow dispatch, polling or marker reuse.
     engines:
-        name: Cross-browser verification (${{ matrix.browser }} ${{ matrix.shard }}/3)
+        name: Cross-browser verification (${{ matrix.browser }} ${{ matrix.shard }}/6)
         needs: changed
         if: github.event_name == 'pull_request'
         runs-on: ubuntu-24.04
@@ -420,7 +420,7 @@ jobs:
             fail-fast: false
             matrix:
                 browser: [firefox, webkit]
-                shard: [1, 2, 3]
+                shard: [1, 2, 3, 4, 5, 6]
         timeout-minutes: 25
         defaults:
             run:
@@ -430,7 +430,7 @@ jobs:
             RELEASE_TOOLS: ../tools/ci
             BROWSER_NAME: ${{ matrix.browser }}
             BROWSER_SHARD: ${{ matrix.shard }}
-            BROWSER_SHARD_COUNT: '3'
+            BROWSER_SHARD_COUNT: '6'
             BROWSER_PROJECTS: --project=smoke-${{ matrix.browser }} --project=examples-${{ matrix.browser }}
         steps:
             - id: control

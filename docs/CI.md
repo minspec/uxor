@@ -32,7 +32,7 @@ ci.yml: Changes (ci-changes.sh + select_browser_tests.py + plan_lanes.py)
   |
   +---> Quick checks (Tool tests always; Contrast & Workflows when selected)
   +---> Lint kit (locked + minimum)
-  +---> Importmap packages ---> Kit PHP / Runtime export / Browser checks (1-3 targeted or 8 full Chromium; + 3x Firefox & WebKit)
+  +---> Importmap packages ---> Kit PHP / Runtime export / Browser checks (1-3 targeted or 8 full Chromium; + 6x Firefox & WebKit)
   +---> Static site (website PHPUnit + build + website.spec.ts)
   +---> Fresh install (Symfony 7.4 skeleton) & Fresh install (Symfony Docker 8.1)
   +---> Production image (frankenphp_prod, linux/amd64)
@@ -54,7 +54,7 @@ release target runs all verification lanes unconditionally fresh without reusing
 
 | Branch or event | Target / role | CI scope & verdict name |
 |---|---|---|
-| `main` | Latest published release (default branch; only same-repo `dev` or `release/X.Y.Z` PRs allowed) | All lanes unconditionally fresh, full 8 Chromium + 3 Firefox + 3 WebKit shards; `CI result` |
+| `main` | Latest published release (default branch; only same-repo `dev` or `release/X.Y.Z` PRs allowed) | All lanes unconditionally fresh, full 8 Chromium + 6 Firefox + 6 WebKit shards; `CI result` |
 | `dev` | Next release and default target for ordinary PRs, Dependabot, and daily schedules | Compared against last successful `dev` push; full 8 Chromium shards when `test-host` runs; `CI result` |
 | `type/short-topic` (same-repo push) | Ordinary feature/fix/docs branches created from `dev` | Diffed from merge-base with `dev` (or verified green ancestor on active `work/*` or `release/X.Y.Z`); targeted browser scope when eligible; `CI result` |
 | `work/<initiative>` and `work/<initiative>--<slice>` | Long-running multi-release integration branch and its slice branches | `work/*` diffs against `dev`; maintainer slice branches diff against their active `work/*` parent; `CI result` |
@@ -243,7 +243,7 @@ Any unexpected top-level directory remaining in the archive fails the lint.
 
 *Toolkit browser verification* runs Chromium (`--project=smoke --project=examples`) in 1-3 targeted shards on eligible
 feature branches or `CHROMIUM_SHARDS` (8) full shards; *Cross-browser verification* runs Firefox and WebKit (`-firefox`,
-`-webkit`) in 3 shards each (4 per engine on `engines_only`). Browser shards wait for the single *Importmap packages*
+`-webkit`) in 6 shards each. Browser shards wait for the single *Importmap packages*
 artifact using bounded backoff in [`tools/ci/wait_for_job.py`](../tools/ci/wait_for_job.py) (3-15 s intervals,
 60-request cap, rate-limit aware).
 
