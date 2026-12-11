@@ -12,6 +12,7 @@
 /SECURITY.md @xormania
 /test-host/tests/Contract/TwigAstContractAnalyzer.php @xormania
 /test-host/tests/Contract/TwigAstContractTest.php @xormania
+/tools/__init__.py @xormania
 /tools/check @xormania
 /tools/check_companions.py @xormania
 /tools/companions.json @xormania
@@ -22,7 +23,9 @@
 /tools/ontology.py @xormania
 /tools/check_kit_archive.py @xormania
 /tools/ci-changes.sh @xormania
+/tools/ci/__init__.py @xormania
 /tools/ci/plan_lanes.py @xormania
+/tools/ci/select_browser_tests.py @xormania
 /tools/php-surface.php @xormania
 /tools/security_policy.py @xormania
 /tools/security-sinks.json @xormania
@@ -30,3 +33,4 @@
 /tools/tests/test_check.py @xormania
 /tools/tests/test_js_ast.py @xormania
 /tools/tests/test_security_policy.py @xormania
+/tools/tests/test_select_browser_tests.py @xormania

@@ -169,6 +169,55 @@ class RecipeImportsTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, r"escapes recipe root"):
                 load_kit(root)
 
+    def test_decodes_js_unicode_escapes_and_rejects_dynamic_imports(self) -> None:
+        self.assertEqual(
+            relative_imports(
+                "import { a } from '../lib/uxor-\\u0064ialog.js';\n"
+                "import { b } from '../lib/uxor-\\u{64}ialog.js';\n"
+                "import { c } from '../lib/uxor-\\x64ialog.js';\n"
+            ),
+            ["../lib/uxor-dialog.js", "../lib/uxor-dialog.js", "../lib/uxor-dialog.js"],
+        )
+        undeclared = check_recipe_imports(
+            {
+                "dialog": {"recipes": [], "files": {"assets/lib/uxor-dialog.js": "export {};\n"}},
+                "modal": {
+                    "recipes": [],
+                    "files": {"assets/controllers/m_controller.js": "import '../lib/uxor-\\u0064ialog.js';\n"},
+                },
+            }
+        )
+        self.assertEqual(len(undeclared), 1)
+        self.assertIn("assets/lib/uxor-dialog.js", undeclared[0])
+
+        declared = check_recipe_imports(
+            {
+                "dialog": {"recipes": [], "files": {"assets/lib/uxor-dialog.js": "export {};\n"}},
+                "modal": {
+                    "recipes": ["dialog"],
+                    "files": {"assets/controllers/m_controller.js": "import '../lib/uxor-\\u0064ialog.js';\n"},
+                },
+            }
+        )
+        self.assertEqual(declared, [])
+
+        dynamic = check_recipe_imports(
+            {
+                "modal": {
+                    "recipes": [],
+                    "files": {
+                        "assets/controllers/m_controller.js": (
+                            "const m1 = await import('../lib/' + name);\n"
+                            "const m2 = await import(`../lib/${name}.js`);\n"
+                        )
+                    },
+                },
+            }
+        )
+        self.assertEqual(len(dynamic), 2)
+        self.assertIn("non-literal dynamic import", dynamic[0])
+        self.assertIn("non-literal dynamic import", dynamic[1])
+
     def test_kit_recipes_import_only_what_they_install(self) -> None:
         kit = load_kit(REPO_ROOT)
         self.assertTrue(

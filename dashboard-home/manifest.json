@@ -14,7 +14,8 @@
             "card",
             "progress",
             "table",
-            "badge"
+            "badge",
+            "turbo"
         ],
         "composer": [
             "twig/html-extra:^3.24.0",

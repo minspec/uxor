@@ -33,6 +33,15 @@ def _is_js_ts_path(path: str) -> bool:
     return path.lower().endswith(_JS_TS_EXTENSIONS)
 
 
+def dynamic_imports(source: str) -> list[str]:
+    """Return any non-literal dynamic ``import(...)`` arguments in ``source``."""
+    return [
+        str(entry.get("raw", ""))
+        for entry in extract_module_specifiers(source)
+        if entry["kind"] == "dynamic" and entry["specifier"] is None
+    ]
+
+
 def relative_imports(source: str) -> list[str]:
     """The relative paths a module imports, in order."""
     return [
@@ -73,11 +82,21 @@ def check_recipe_imports(recipes: Mapping[str, Mapping[str, Any]]) -> list[str]:
             if not _is_js_ts_path(path):
                 continue
             try:
-                specs = relative_imports(content)
+                entries = extract_module_specifiers(content)
             except JsSyntaxError as exc:
                 problems.append(f"{name}: {path} could not be parsed as JavaScript: {exc}")
                 continue
-            for spec in specs:
+            for entry in entries:
+                spec = entry["specifier"]
+                if spec is None:
+                    raw = entry.get("raw", "")
+                    problems.append(
+                        f"{name}: {path}:{entry['line']} uses non-literal dynamic import({raw}): "
+                        "use a static relative or package import so dependencies can be verified statically."
+                    )
+                    continue
+                if not (spec.startswith("./") or spec.startswith("../")):
+                    continue
                 target = posixpath.normpath(posixpath.join(posixpath.dirname(path), spec))
                 if _escapes_root(target) or target not in paths:
                     problems.append(
