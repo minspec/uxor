@@ -17,6 +17,7 @@ paths = [
     "test-host/public/index.php",
     "test-host/src",
     "test-host/tests",
+    "tools/kit",
 ]
 includes = ["test-host/vendor"]
 excludes = [

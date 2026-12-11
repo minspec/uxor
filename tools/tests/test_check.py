@@ -15,7 +15,7 @@ import sys
 import tempfile
 import unittest
 
-from tools.lib.kit import REPO_ROOT, dumps_strict_json, read_utf8
+from tools.lib.kit import REPO_ROOT, dumps_strict_json, loads_strict_json, read_utf8
 
 CHECK_SCRIPT = Path(__file__).resolve().parent.parent / "check"
 
@@ -184,6 +184,8 @@ class CheckRunnerTest(unittest.TestCase):
             (["--base"], r"Missing value for --base <ref>"),
             (["--run"], r"--run can only be used together with --changed"),
             (["--committed"], r"--committed can only be used together with --changed"),
+            (["--json"], r"--json can only be used together with --changed"),
+            (["--changed", "--run", "--json"], r"--json cannot be combined with --run"),
         ):
             res = self._run_check(args)
             self.assertEqual(res.returncode, 64, f"{' '.join(args)} should exit 64")
@@ -426,6 +428,50 @@ class CheckRunnerTest(unittest.TestCase):
         self.assertIn("Scope: recipes=pricing-table", res.stdout)
         self.assertIn("Feature-branch CI skips fresh-install", res.stdout)
 
+        # --changed --json emits exact schema with targeted browserScope and commands.
+        json_res = self._run_check(["--changed", "--json", "--base=origin/dev"], root=repo_dir)
+        self.assertEqual(json_res.returncode, 0, json_res.stdout + json_res.stderr)
+        self.assertEqual(json_res.stderr, "")
+        payload = loads_strict_json(json_res.stdout)
+        self.assertEqual(set(payload.keys()), {"base", "changedFiles", "lanes", "browserScope", "commands"})
+        self.assertRegex(payload["base"], r"^[0-9a-f]{40}\Z")
+        self.assertEqual(payload["changedFiles"], ["pricing-table/templates/components/PricingTable.html.twig"])
+        self.assertIsInstance(payload["lanes"], dict)
+        self.assertTrue(payload["lanes"]["test-host"])
+        self.assertTrue(payload["lanes"]["php"])
+        self.assertTrue(payload["lanes"]["contrast"])
+        self.assertIsInstance(payload["browserScope"], dict)
+        self.assertEqual(payload["browserScope"]["mode"], "targeted")
+        self.assertEqual(payload["browserScope"]["changed_recipes"], ["pricing-table"])
+        self.assertTrue(payload["browserScope"]["skip_fresh_install"])
+        self.assertIsInstance(payload["commands"], list)
+        self.assertTrue(any("tools/check --base " in cmd for cmd in payload["commands"]))
+        self.assertTrue(any("npx playwright test" in cmd for cmd in payload["commands"]))
+        self.assertFalse(any(cmd.startswith("#") or cmd.startswith("Scope:") for cmd in payload["commands"]))
+
+    def test_changed_json_empty_and_non_browser_diffs_emit_null_browser_scope(self) -> None:
+        repo_dir, git, write = self._create_stub_repo()
+        head_sha = git("rev-parse", "HEAD").strip()
+
+        empty = self._run_check(["--changed", "--json", "--base", "HEAD", "--committed"], root=repo_dir)
+        self.assertEqual(empty.returncode, 0, empty.stderr)
+        empty_data = loads_strict_json(empty.stdout)
+        self.assertEqual(empty_data["base"], head_sha)
+        self.assertEqual(empty_data["changedFiles"], [])
+        self.assertIsNone(empty_data["browserScope"])
+        self.assertTrue(all(val is False for val in empty_data["lanes"].values()))
+        self.assertEqual(empty_data["commands"], [f"tools/check --base {head_sha}"])
+
+        write("docs/NOTES.md", "# Updated notes\n")
+        docs = self._run_check(["--changed", "--json"], root=repo_dir)
+        self.assertEqual(docs.returncode, 0, docs.stderr)
+        docs_data = loads_strict_json(docs.stdout)
+        self.assertEqual(docs_data["changedFiles"], ["docs/NOTES.md"])
+        self.assertTrue(docs_data["lanes"]["contrast"])
+        self.assertFalse(docs_data["lanes"]["test-host"])
+        self.assertIsNone(docs_data["browserScope"])
+        self.assertEqual(docs_data["commands"], ["tools/check", "tools/check --fast"])
+
     def test_changed_emits_resolved_40_char_commit_sha_instead_of_raw_base_ref_metacharacters(self) -> None:
         repo_dir, git, write = self._create_stub_repo()
 
@@ -445,6 +491,12 @@ class CheckRunnerTest(unittest.TestCase):
             self.assertNotIn(ref, res.stdout, f'raw metacharacter ref "{ref}" must not appear in output')
             self.assertNotIn(";echo_pwned", res.stdout)
             self.assertNotIn("$(id)", res.stdout)
+
+            json_res = self._run_check(["--changed", "--json", "--base", ref], root=repo_dir)
+            self.assertEqual(json_res.returncode, 0, json_res.stdout + json_res.stderr)
+            json_data = loads_strict_json(json_res.stdout)
+            self.assertEqual(json_data["base"], dev_sha)
+            self.assertNotIn(ref, json_res.stdout)
 
     def test_fails_closed_without_running_python_tool_tests_when_untracked_or_symlinked_test_py_exist(self) -> None:
         repo_dir, git, write = self._create_stub_repo()
