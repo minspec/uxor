@@ -298,6 +298,37 @@ class LlmsTxtTest(unittest.TestCase):
         self.assertRegex(llms, r"\[llms\.txt\]\(https://example\.github\.io/helper-repo/llms\.txt\)")
         self.assertEqual(k.run("--check").returncode, 0)
 
+    def test_contributor_guides_render_under_contributing_section_without_duplicating_optional_link(self) -> None:
+        k = self._kit(UNRELEASED)
+        k.write(
+            "website/resources/guides.json",
+            json.dumps(
+                {
+                    "install": {"section": "Getting started", "file": "INSTALL.md", "title": "Install", "description": "Install."},
+                    "contributing": {
+                        "section": "Contributing",
+                        "audience": "contributor",
+                        "file": "CONTRIBUTING.md",
+                        "title": "Contributing",
+                        "description": "Contribute to the kit.",
+                    },
+                    "ci": {
+                        "section": "Contributing",
+                        "audience": "contributor",
+                        "file": "docs/CI.md",
+                        "title": "CI",
+                        "description": "Workflow reference.",
+                    },
+                }
+            ),
+        )
+        self.assertEqual(k.run().returncode, 0)
+        llms = k.llms()
+        self.assertIn("## Contributing\n\n- [Contributing](https://raw.githubusercontent.com/example/kit/1.2.0/CONTRIBUTING.md): Contribute to the kit.\n- [CI](https://raw.githubusercontent.com/example/kit/1.2.0/docs/CI.md): Workflow reference.\n", llms)
+        self.assertEqual(llms.count("/CONTRIBUTING.md)"), 1, "CONTRIBUTING.md must appear once in llms.txt")
+        self.assertNotIn("### Contributing", llms, "contributor guides stay out of consumer Start here section")
+        self.assertEqual(k.run("--check").returncode, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

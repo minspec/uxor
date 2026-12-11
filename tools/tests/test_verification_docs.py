@@ -24,8 +24,9 @@ from tools.check_companions import (
     validate_companion_live_state,
 )
 from tools.check_kit_archive import parse_tar_entries
-from tools.lib.kit import REPO_ROOT, read_utf8
-from tools.lib.markdown import broken_relative_markdown_links
+from tools.ci.plan_lanes import LANES
+from tools.lib.kit import REPO_ROOT, load_strict_json, read_utf8
+from tools.lib.markdown import broken_relative_markdown_links, scan_markdown
 
 _MOVING_REF_URL_RE = re.compile(
     r"https?://(?:github\.com/xormania/uxor/(?:blob|tree|raw)|raw\.githubusercontent\.com/xormania/uxor)/"
@@ -503,6 +504,62 @@ class VerificationDocsTest(unittest.TestCase):
             ),
             r"missing anchor #does-not-exist in docs/b\.md",
         )
+
+    def test_ci_reference_and_synced_guides_stay_aligned_with_workflows_lanes_and_pages(self) -> None:
+        ci_doc = read_utf8(REPO_ROOT / "docs/CI.md")
+        contributing = read_utf8(REPO_ROOT / "CONTRIBUTING.md")
+
+        for wf in sorted((REPO_ROOT / ".github/workflows").glob("*.yml")):
+            self.assertIn(wf.name, ci_doc, f"docs/CI.md must document workflow {wf.name}")
+        for lane in LANES:
+            self.assertRegex(ci_doc, rf"(?<![\w-]){re.escape(lane)}(?![\w-])", f"docs/CI.md must document CI lane {lane}")
+
+        self.assertIn("tools/check", contributing, "CONTRIBUTING.md must reference tools/check")
+        self.assertIn("tools/check", ci_doc, "docs/CI.md must reference tools/check")
+        self.assertEqual(_moving_ref_violations([("docs/CI.md", ci_doc)]), [], "docs/CI.md must not link moving refs")
+
+        guides = load_strict_json(REPO_ROOT / "website/resources/guides.json")
+        self.assertIsInstance(guides, dict)
+        descriptions: dict[str, str] = {}
+        for slug, entry in guides.items():
+            rel_file = entry["file"]
+            self.assertTrue((REPO_ROOT / rel_file).is_file(), f"guides.json {slug}: missing file {rel_file}")
+            audience = entry.get("audience", "consumer")
+            self.assertIn(audience, ("consumer", "contributor"), f"guides.json {slug}: invalid audience {audience!r}")
+            description = entry["description"]
+            self.assertLessEqual(len(description), 160, f"guides.json {slug}: description exceeds 160 chars")
+            descriptions[slug] = description
+
+            selected = subprocess.run(
+                ["bash", "tools/ci-changes.sh"],
+                cwd=REPO_ROOT,
+                input=f"{rel_file}\n",
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout
+            self.assertRegex(
+                selected,
+                re.compile(r"^static-site=true$", re.MULTILINE),
+                f"guides.json {slug} ({rel_file}) must select static-site",
+            )
+            self.assertRegex(
+                selected,
+                re.compile(r"^contrast=true$", re.MULTILINE),
+                f"guides.json {slug} ({rel_file}) must select contrast",
+            )
+
+            mermaid_blocks: list[int] = []
+            scan_markdown(
+                read_utf8(REPO_ROOT / rel_file),
+                on_code_block=lambda block: mermaid_blocks.append(block["start_line"])
+                if block["words"] and block["words"][0].lower() == "mermaid"
+                else None,
+                include_do_not=True,
+            )
+            self.assertEqual(mermaid_blocks, [], f"guides.json {slug} ({rel_file}) must not use raw mermaid fences")
+
+        self.assertEqual(len(set(descriptions.values())), len(descriptions), "guides.json descriptions must be unique")
 
 
 if __name__ == "__main__":

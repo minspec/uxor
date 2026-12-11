@@ -1,8 +1,11 @@
 # Testing patterns
 
-This contributor reference covers the website, the test host-based component tests and repository CI. For a Symfony application using the kit, start with [Testing an application using UXor](APPLICATION-TESTING.md).
-Individual patterns below can be adapted to that application's runtime and tests; UXor's fixture paths, governance,
-CI jobs and release procedures do not become application requirements.
+This contributor cookbook covers UXor's testing patterns across the test host and static website. For GitHub Actions
+workflows, change-based lanes, shards, caches, audits, and local CI reproduction (`./tools/check`), see
+[CI and workflows](CI.md). For a Symfony application using the kit, start with
+[Testing an application using UXor](APPLICATION-TESTING.md): individual patterns below can be adapted to an
+application's own runtime and tests, while UXor's fixture paths, governance, CI jobs, and release procedures stay
+specific to this repository.
 
 _The tests of this repository, written up so they can be reused in any Symfony app built with Turbo,
 Stimulus and Live Components. Each pattern says what it catches, shows the core of it, and links the spec that uses
@@ -639,10 +642,11 @@ Here: [`lab.turbo-stream-toast.spec.ts`](../tests/e2e/lab.turbo-stream-toast.spe
 ## Basic performance: counts, not timings
 
 Counts give the same result on every run, so they fail like any other assertion; timings belong to separate,
-repeated runs. The monthly job times the same steps, report only
-(*Monthly job*, *Timings*): with `PW_TIMINGS` set, `measure()` records each counted step's time and its longest
-interaction as a `timing` annotation of the test, and never fails a test on them. The release checks time their own
-steps with the same harness (`time()`), against a baseline (*Release checks*).
+repeated runs. The monthly workflow times the same steps, report only
+([CI and workflows — Monthly reports](CI.md#monthly-reports)): with `PW_TIMINGS` set, `measure()` records
+each counted step's time and its longest interaction as a `timing` annotation of the test, and never fails a test on
+them. The release checks time their own steps with the same harness (`time()`), against a baseline
+([Release checks](#release-checks)).
 
 ### Interaction counts
 
@@ -894,50 +898,11 @@ bin/phpunit tests/Live                       # one folder
 bin/phpunit --filter testAPagePastTheEnd     # by name
 ```
 
-They render the recipes as the test host has them: run `tools/sync-test-host` first, and `bin/console tailwind:build` for the
-page tests (a page links the built CSS). PHPStan checks the tests with its PHPUnit and Symfony extensions
-(`tools/phpstan.neon`).
-
-### Kit PHP
-
-This job catches PHP syntax errors in the kit, test host and tooling. It also compiles the kit and test-host Twig templates, including templates that PHPUnit never renders. The website job checks the website’s own PHP and templates.
-
-CI's *Kit PHP* job runs, in order:
-
-1. **Syntax:** `php -l` on tracked PHP files outside `website/` (the recipes, the test host and its tests, the tools
-   and their fixtures) and the PHP scripts without an extension (`bin/console`, `tools/sync-test-host`…), in about a second;
-   it lists every file that fails, not only the first.
-2. **Composer validation:** `composer validate --no-check-publish --strict` in `test-host/` (fails on a stale `composer.lock`).
-3. **Install the test host:** `tools/sync-test-host`, `composer install`, the CSS.
-4. **Mate guidance and sync parity:** `vendor/bin/mate discover` against the committed Mate files, and
-   `tools/tests/sync-test-host.sh` proving `tools/sync-test-host` copies exactly what `ux:install --force` copies.
-5. **Twig syntax:** `bin/console lint:twig` on the test host's templates and each recipe's, compiled by the test host's Twig with
-   its extensions, in about 2 s. A syntax error, an unknown tag (a misspelled `props`), filter or function fails here.
-   PHPUnit renders only some of the recipes' templates: an unclosed `{% if %}` in the modal's or the button group's
-   template passed every PHPUnit test, and before this step first failed in the browser jobs. It compiles without
-   rendering, so an HTML component tag naming no component (`<twig:NoSuch />`), a wrong prop or an error raised while
-   rendering still fails only where the template is rendered (PHPUnit, the browser tests).
-6. **PHPUnit**, then **PHPStan** (level 8, `tools/phpstan.neon`, on the recipes' `src/`, `test-host/src/DataTable` and
-   `test-host/tests`).
-
-From the test host's install on, each step runs whatever one before it found (`!cancelled()`), so one run reports a syntax
-error, a template error, a failing test and a PHPStan error together; the job fails when any of them failed. None of
-them runs after a failed PHP setup, where the runner's own PHP would run them on another version, and PHPStan finds the
-recipes' `src/` directories in its own step, where no earlier step can change the paths it analyses. The same
-locally, from the repository root:
-
-```sh
-{ git ls-files -z '*.php' ':(exclude)website/**'; git ls-files -z test-host/bin/console test-host/bin/phpunit tools/sync-test-host; } | xargs -0 -n1 php -l -f
-(
-    cd test-host
-    dirs=(templates)
-    for manifest in ../*/manifest.json; do
-        dir="${manifest%/manifest.json}/templates"
-        if [ -d "$dir" ]; then dirs+=("$dir"); fi
-    done
-    bin/console lint:twig "${dirs[@]}"
-)
-```
+They render the recipes as the test host has them: run `tools/sync-test-host` first, and `bin/console tailwind:build`
+for the page tests (a page links the built CSS). PHPStan checks the tests with its PHPUnit and Symfony extensions
+(`tools/phpstan.neon`). For CI's *Kit PHP* step order (PHP syntax, Composer validation, Mate discovery, sync parity,
+`lint:twig`, PHPUnit, and PHPStan) and local copy-paste commands, see [CI and workflows](CI.md#kit-php-and-lint-kit)
+and `./tools/check --changed`.
 
 ### A Live Component through real Live requests
 
@@ -1187,19 +1152,8 @@ What the build downloads is pinned but not all verified: the importmap packages 
 the Tailwind standalone binary by version, its checksum verified only when its release publishes one. The dev image's
 build downloads the same, with the same exposure.
 
-The *Production image* selector covers the Dockerfile, Compose configuration, `test-host/.gitignore`, and image harness, the test host's
-runtime sources, `tools/sync-test-host`, the shared kit reader and the recipe files the image consumes. Root inputs
-include `manifest.json`, `kit.css`, `kit.js`, `LICENSE` and `NOTICE`. Website templates and the published guides
-belong to the *Static site* job. [The selection cases](../tools/tests/ci-changes.sh) list the expected jobs for
-each kind of input.
-
-When the release suite runs, its production-image job always builds and smoke-tests the target tree fresh (reading the
-shared `frankenphp_base` registry cache when available so unchanged base layers stay fast, with no artifact-marker
-reuse or pass borrowing). The required *Release checks* verdict waits for the image job, and a daily image failure
-keeps its issue open.
-[`tools/tests/test_prod_image_workflow.py`](../tools/tests/test_prod_image_workflow.py) checks that both lanes exist,
-build from the root with `test-host/Dockerfile` for linux/amd64 only, run on those paths and not on a browser spec, a
-recipe's tests, the docs or the tools, and that the dev image's bake steps read the compose files from the root.
+For CI lane triggers, registry cache policy, and three-way workflow parity (`tools/tests/test_prod_image_workflow.py`),
+see [CI and workflows](CI.md#build-cache-and-static-outputs).
 
 ## Accessibility
 
@@ -1274,69 +1228,8 @@ manifest, tests, workflows and agent rules when the branch ruleset requires code
 Here: [`security_policy.py`](../tools/security_policy.py),
 [`security-sinks.json`](../tools/security-sinks.json),
 [`test_security_policy.py`](../tools/tests/test_security_policy.py),
-[`AGENT-ASSURANCE.md`](AGENT-ASSURANCE.md).
-
-### Locked and moving lanes
-
-The dependency-advisory workflow (`.github/workflows/audit.yml`) checks each npm lockfile with
-`npm audit --package-lock-only` and each Composer lockfile with `composer audit --locked`. The browser packages an
-`importmap.php` selects are in no lockfile, so a third job audits those with `bin/console importmap:audit`:
-
-| Project | Lockfile or importmap |
-|---|---|
-| Repository browser tests | `package-lock.json` |
-| Website | `website/composer.lock` |
-| Test host | `test-host/composer.lock` |
-| CI PHPStan and its extensions | `tools/ci/phpstan/composer.lock` |
-| Test host's browser packages | `test-host/importmap.php` |
-
-It runs weekly on `dev` (started by the scheduled workflow on `main`), by hand on the selected branch, and on pull
-requests that change an audited manifest, lockfile or the workflow. On a pull request only the affected project's
-audit runs; a workflow change runs them all. The lockfile audits read the lockfiles without installing
-dependencies or executing project scripts; the importmap audits install dependencies but run no scripts. Each project reports its own result with advisory diagnostics in its step logs, and one failed audit does not cancel the others. Dependabot proposes a consolidated monthly update for every
-audited lockfile against `dev` (with auto-rebase disabled and a 7-day cooldown; security updates remain immediate). The repository's Playwright version follows its pinned Docker browser image and is updated manually.
-`tools/tests/test_dependency_audit.py` checks the tracked-lockfile coverage and exercises the actual change-selection
-and audit shell steps with local fixtures.
-
-The importmap lanes (`importmap-audit`, one per tracked `importmap.php`) install the application's Composer
-dependencies without scripts, because `bin/console` needs `vendor/`, and print the package names and versions the
-`importmap.php` selects. Installing without scripts still runs the Composer plugins the locks allow (`symfony/runtime`
-writes the `vendor/autoload_runtime.php` that `bin/console` loads), and the lane then boots the application to run the
-command: the job has read-only permissions and no long-lived secrets, only its own short-lived read-only token, which
-`setup-php` passes to Composer and the audit step uses for the advisory request. That step alone gets the token, as
-`AUDIT_GITHUB_TOKEN`, and writes for itself a config, never committed and removed when the step ends, that points
-AssetMapper's client at one adding the header for `https://api.github.com/` only; with no token the request goes
-anonymously. `importmap:audit` fails the lane on an advisory, and also when the check itself cannot be
-made: a non-200 answer from the advisory service throws. `importmap:outdated` reports newer versions in a step of its
-own and never fails the lane, since a newer version is not an advisory. The command exits 1 both when anything is
-outdated and when it cannot check (a registry it cannot reach); the step reads the JSON it prints to tell them apart,
-and ends with a notice naming how many packages have newer versions, or a warning that nothing could be checked,
-never an error annotation on a passing job. Two limits come from the command, not from the workflow: it queries GitHub's
-advisory API, with the job's token (a higher rate limit than an anonymous request from a shared runner), and a rate
-limit still turns the lane red (loudly, never silently); and it asks for the API's default page size of 30, so a
-package set matching more than 30 advisories could be cut short.
-`tools/tests/test_importmap_audit.py` checks the lanes' shape: one per tracked `importmap.php`, no way for an audit
-failure to be swallowed, the pull request paths, the listing of versions, and the separate `importmap:outdated` step;
-it also reads the steps' conditions for a manual run and a selected pull request, and runs each lane's changed-files
-guard in scratch repositories.
-
-Some CI jobs check fixed versions, others what a new user gets today. A failure in a moving lane with no change of
-ours in it may reflect a dependency release: read the versions it resolved before looking for a regression.
-
-| Job | Fixed | Resolved at each run | Where the versions are |
-|---|---|---|---|
-| *Importmap packages* | `importmap.php`; the test host's `composer.lock` for the command | the CDN's answer (three attempts); the files are shared with the jobs below | the download step's log |
-| *Kit PHP*, *Runtime export* | the test host's `composer.lock`; PHP 8.4 (`PHP_VERSION`); PHPStan and its extensions from `tools/ci/phpstan/composer.lock` (in *Kit PHP*) | the PHP patch release | the composer and PHPStan steps' logs |
-| *Static site* | `website/composer.lock`, the root `package-lock.json`, and Chromium inside the pinned `mcr.microsoft.com/playwright` Docker image (`tools/playwright-image.json` by digest) | the PHP and Node 26 patch releases | the website install and browser check logs |
-| *Toolkit browser verification* | `composer.lock`, `importmap.php`, `package-lock.json`; Playwright's image by digest (`tools/playwright-image.json`, its tag the locked `@playwright/test`); the test host's base images by digest (`test-host/Dockerfile`: `dunglas/frankenphp:1-php8.5`, `debian:13-slim`, moved by Dependabot pull requests) | the Debian packages and PHP extensions the test host's image installs as it builds (`apt-get`, `install-php-extensions`), when the build cache misses | the job summary: PHP, Symfony, Turbo, Node, Playwright |
-| *Lint kit* | two lanes, each installing `symfony/ux-toolkit` in a scratch project: *locked*, the version `test-host/composer.lock` holds, read at each run; *minimum*, the minimum supported version (`UX_TOOLKIT_MINIMUM_VERSION`, `ci.yml`) | the Toolkit's dependencies | each lane's install step's log (the locked lane's earlier step prints the version it read) |
-| *Fresh install* | `symfony/ux-toolkit` at the minimum supported version (`UX_TOOLKIT_MINIMUM_VERSION`) | `symfony/skeleton` 7.4.\* and every other package, as for a new user | the composer steps' logs |
-| *Fresh install (Symfony Docker)* | the Symfony Docker template's commit, `symfony/ux-toolkit` at the minimum supported version (`UX_TOOLKIT_MINIMUM_VERSION`) | Symfony 8.1.\*, the template's FrankenPHP image (its own `Dockerfile`, by tag, pulled at build: not the test host's pinned one), every other package | the last line (`ok: Symfony …`) and the logs |
-| *Quick checks* (*Tool tests*, *Contrast*, *Workflows*) | PHP 8.4 (`PHP_VERSION`); actionlint and ShellCheck by version and SHA-256; `package-lock.json` | Node 26 and PHP patch releases | the job's log |
-
-The moving parts are on purpose: the install jobs are the kit as a user installs it. The Toolkit is the exception: the
-fresh installs use the minimum supported version (`UX_TOOLKIT_MINIMUM_VERSION` in `ci.yml`), so the kit keeps installing
-with it, and *Lint kit* checks the kit against both that minimum and the version the test host locks.
+[`AGENT-ASSURANCE.md`](AGENT-ASSURANCE.md). For dependency audits (`audit.yml`) and locked vs. moving CI inputs, see
+[CI and workflows](CI.md#locked-and-moving-lanes).
 
 ## One place for shared code
 
@@ -1414,61 +1307,20 @@ baselines are Chromium's, rendered in UXor's pinned Playwright image. A new scre
 the other engines compare it with a baseline that is not theirs (`examples-*`) or that does not exist (`smoke-*`), and
 fail.
 
-*Toolkit browser verification* splits Chromium's Toolkit projects across `CHROMIUM_SHARDS` (8).
-Website source selects the website checks. Changes to runtime inputs, such as installed recipes, the compiler pin,
-or shared Twig fragments, select the Toolkit browser suite.
-*Cross-browser verification* runs it in three shards each on Firefox and WebKit. The dedicated `engines_only`
-dispatch uses four shards per engine for the same full suites. The pass requires every shard of the producer's matrix.
-Each job starts the browser server itself (*Start the browser server*, the pinned image on the runner's network, failing at
-once when port 3000 is taken or the server does not answer), and the Playwright step sets `PW_DIRECT_NETWORK=1`, so the
-browser reaches `https://localhost` itself. Without it (a local run, the default), `playwright.config.ts` has the
-browser's requests to the test host's loopback address go through the test's process (`exposeNetwork`), which works where
-the container cannot reach the host's loopback, as under Docker Desktop.
+For CI sharding, targeted vs. full browser selection, `ENGINES_ON` scheduling, build caches, the temporary Firefox
+override, and reading Playwright CI summaries, see [CI and workflows](CI.md#browsers-and-shard-balance).
 
-**A temporary Firefox override.** A content-process crash in Playwright 1.65.1's Firefox build (r1572), fixed
-upstream in r1575, has the browser server run r1575 in r1572's place. `tools/ci/firefox-override.json` pins its
-archive, SHA-256 and BuildID; `tools/ci/firefox-override.sh` installs it in the pinned image before the server starts
-and logs one `firefox-override:` line. *Start the browser server* applies it on Firefox lanes in both `ci.yml` and
-`release-checks.yml`, and `playwright.config.ts` applies it to a managed server when a Firefox project can run
-(no `--project`, or one naming Firefox). The test client, the server and the other browsers stay those of Playwright
-1.65.1. Delete both files and their three uses (`ci.yml`, `release-checks.yml`, and `playwright.config.ts`) once the
-pinned image's own Firefox no longer crashes.
+`PW_SCREENSHOTS=all` turns the Firefox and WebKit projects around: they run the tagged `@screenshot` tests only,
+compared with the Chromium baselines, to report how far the other engines render from them. Any difference fails that
+run, so run it apart from behavior tests and never gate on it (`updateSnapshots: 'none'`).
 
-**When Firefox and WebKit run (`ENGINES_ON: daily` in `ci.yml`).** Chromium runs on every push that selects the
-browser tests. Firefox and WebKit run fresh:
+### Worker budget
 
-- on `dev`'s daily run; a failure opens the `engines` issue, or comments on it, with the run's pass/failure status and
-  run URL (without commit lists or compare links), and a fresh pass closes it;
-- on every push to `main` (and on fork pull requests targeting `main`); `ci.yml` keeps `release/*` branch pushes
-  Chromium-only;
-- in a manual run of CI with *engines* checked (with everything else), or *engines_only* (Firefox and WebKit alone), on
-  any branch;
-- on every pull request targeting `main`: *Release checks* (`release-checks.yml`) runs Firefox and WebKit directly on
-  the pull request's head in its own `engines` job, unconditionally fresh (zero artifact-marker reuse or pass borrowing).
-
-An engines-only run (named *CI: Firefox and WebKit only*) has a concurrency group of its own, so it never cancels a
-push's run or is cancelled by one. Its verdict covers the browser jobs and their setup. The accompanying push or full
-run covers Quick checks. The dedicated run and the daily run publish their verdict as *CI result (engines only)* and *CI
-result (daily)*. A branch push, a full manual run or a fork pull request publishes *CI result*, the check the
-rulesets require. The fork checks its proposed merge with the target branch. A same-repository pull request
-uses its branch's push result.
-
-On any other feature-branch push, `release/*` push, or `dev` push, Firefox and WebKit are planned as `skip` (and
-unselected jobs report as `skipped` in *CI result*), which fails nothing and is never read as a pass. This changes when
-an engine-specific defect (an event order, a focus rule, a load's failure wording) is first caught: on `dev`'s next daily
-run, on the release pull request (`release-checks.yml`), on `main`, or in a manual run. Setting `ENGINES_ON: every-push`
-(one line in `ci.yml`) runs them on every push again.
-
-`PW_SCREENSHOTS=all` turns the Firefox and WebKit projects around: they run the
-tagged tests only, compared with the Chromium baselines, to report how far the other engines render from them. Any
-difference fails that run, so its exit status is no verdict: run it apart from the behavior tests and report it,
-never gate on it. It never writes a baseline (`updateSnapshots: 'none'`).
-
-Locally against the Docker test host, run `TEST_HOST_URL=https://localhost npx playwright test --workers=2`, the worker count of
-a CI shard (*Worker budget*), with Xdebug off, which is how the test host starts (`compose.override.yaml`; CONTRIBUTING.md,
-*Setup*, for the ports and project name). With Xdebug's `develop` mode on, its 512-frame stack limit aborts deep Twig
-component renders with HTTP 500. CI pins `XDEBUG_MODE: 'off'` in the browser jobs, the monthly job and the release checks.
-To read the mode of a running test host, from `test-host/`:
+Locally against the Docker test host, run `TEST_HOST_URL=https://localhost npx playwright test --workers=2`, matching
+CI's two-worker budget per 4-vCPU runner (leaving headroom for FrankenPHP and the browser server; see
+[CI and workflows](CI.md#browsers-and-shard-balance) and [Setup](../CONTRIBUTING.md#setup) for custom
+ports and project names). Keep Xdebug off: `develop` mode's 512-frame stack limit aborts deep Twig renders with HTTP
+500 (CI pins `XDEBUG_MODE: 'off'`). Check the running container's Xdebug mode from `test-host/`:
 
 ```bash
 docker compose exec php php -r 'echo json_encode(xdebug_info("mode"));'   # [] when off, ["develop"] when develop is on
@@ -1539,307 +1391,21 @@ What differs between the engines, met so far, and how the kit and the suite stay
 
 Run all Firefox projects with `npx playwright test --project=smoke-firefox --project=examples-firefox`.
 
-## Reading CI results
-
-**Catches:** a red shard whose failing test is lost in the log, a test that passed only on its retry and went
-unnoticed, a setup failure or a missing report read as "no tests failed".
-
-CI splits the Toolkit Chromium and cross-browser suites by recorded test time (*Shard balance*). Both lanes run with one retry (`retries: 1` in `playwright.config.ts`). After the tests,
-each shard runs [`tools/ci/playwright_summary.py`](../tools/ci/playwright_summary.py) on its
-`playwright-results/results.json`. It does not decide pass or fail: Playwright's exit status does.
-
-- **The job summary** (the run's *Summary* page, one section per shard under its job name, such as
-  `Browser checks (Cross-browser verification (firefox 2/3))`) gives the counts, then each failed and each
-  flaky test as `[project] file:line › title` with the first lines of each failed attempt's error, the tested commit,
-  the shard, the projects and the runtime versions (Node, Playwright, and PHP, Symfony and Turbo from the test host's
-  container). The same text is the last step of the job log (*Playwright summary*), after the test host's logs.
-- **Annotations:** an error at the line that failed for each failed test, a warning for each flaky one. They show on
-  the run's page and on the commit; GitHub shows at most 10 of each kind per step, so the summary is the full list. A
-  recipe's own spec runs as a copy `tests/e2e/prepare-tests.mjs` generates in `tests/e2e/examples/recipes/`: its annotation points at the committed
-  `<recipe>/tests/*.spec.ts` instead.
-- **Flaky** means failed, then passed on its retry. The run stays green, but the summary says *flaky (passed on retry)*
-  instead of *all N passed*, and the shard keeps the traces (`playwright-report-<browser>-<shard>`, 7 days). A flaky test is a
-  test to fix or a bug to find (see *Wait for the operation to complete*), not noise.
-- **No evidence** is said as such, and fails the step: *tests not reached: setup failed at &lt;step&gt;* (the image,
-  the test host's start, a check on Chromium's shard 1, the Playwright install or the tests' preparation failed, so no test ran), *no test evidence: tests not
-  reached or report not written* (Playwright ran but left no report), *report invalid* (it does not parse).
-- **Kept 30 days** in `playwright-results-<browser>-<shard>`: `results.json` (every test's attempts), `summary.md`, and
-  `failed-attempts.json`, one entry per failed attempt, retry-recovered ones included (test id, file, line, title,
-  project, shard, retry, status, error, duration, error location), for tools that read them one by one,
-  `durations.json` (below) and `shard-plan.json` (how the shard's tests were chosen: *Shard balance*).
-- **Durations, report-only:** the summary ends with the shard's wall time (Playwright's, start to end) and workers,
-  the summed time of every attempt (retries included; workers overlap, so it is larger than the wall time and the two
-  are not compared), the 10 slowest tests (a test's time is the sum of its attempts) and each file's total.
-  `durations.json` holds the same numbers and every test's attempt times, with the commit, shard and versions, to
-  compare runs. No threshold: it never fails a step. An attempt with no recorded time counts as unknown, not 0, and
-  a test or file holding one shows its time as a lower bound (≥).
-
-The script's exit status says what it found: 0 a report it read (whatever its tests did), 2 no report, 3 an invalid
-report, 4 tests not reached. Run it on a local report with `python3 tools/ci/playwright_summary.py` after
-`CI=1 npx playwright test` (CI writes the JSON report); its cases: `python3 -m unittest tools/tests/test_playwright_summary.py`.
-
-### Fresh release verification
-
-**Catches:** stale passes or hand-tuned skip heuristics masking regressions when a release ships.
-
-On feature branches and `dev`, the *Changes* job runs [`tools/ci-changes.sh`](../tools/ci-changes.sh) from the
-verified comparison base so unaffected lanes can be skipped for faster iteration. Every selected lane runs fresh via
-[`tools/ci/plan_lanes.py`](../tools/ci/plan_lanes.py) — CI never skips a lane by reusing prior artifact markers.
-
-On release branches (`release/*`), pushes to `main`, and pull requests targeting `main`, **every verification lane runs
-unconditionally fresh** against the exact commit under test:
-
-- `ci.yml` forces all lanes (`lint-kit`, `php`, `static-site`, `runtime-export`, `fresh-install`, `contrast`, `test-host`,
-  `workflows`, `prod-image`, and `importmap`) to `run`, plus Firefox and WebKit on `main` (and on `dev`'s daily run).
-- `release-checks.yml` runs `Release suite` (`release`, `dark`, `harsh` + randomized PHPUnit properties), `Production
-  image` (`frankenphp_prod` build and smoke checks), and (on pull requests into `main`) `Cross-browser verification`
-  (`firefox` and `webkit`) unconditionally fresh on the release merge commit.
-- `tools/security_policy.py` enforces that artifact-marker reuse and release skip shortcuts cannot be reintroduced.
-
-### Quick checks
-
-**Catches:** a failing short check hiding the ones after it, and runner admissions spent on three jobs of seconds each.
-
-*Tool tests*, *Contrast* and *Workflows* run as the steps of one job, *Quick checks*: one runner, one checkout (with
-the history Contrast's README pairing and the release dry run read), and one PHP setup (no Node.js). *Tool tests* runs on
-every run; *Contrast* and *Workflows* when `tools/ci-changes.sh` selects them. Every check runs whatever another did
-(`!cancelled()`), and the last step writes each check's outcome to the job's outputs and the summary page: success,
-failure (naming the failed steps), skipped (not selected) or incomplete (a selected step did not run). The job fails
-when a selected check did not pass, and *CI result* reads the outcomes per lane, so a failed Contrast is never reported
-as a failed Workflows. *Static site* builds the documentation and checks it in a browser. *Runtime export* uses the test host's importmap packages to render the recipe previews.
-
-The setup counts: a setup that did not succeed leaves every selected check *incomplete*, since the checks then ran on
-the runner image's own PHP. *CI result* requires the job itself to have passed too: a red or cancelled *Quick
-checks* whose outputs all say success (a failed setup, a lost summary) leaves its checks unpassed.
-
-The checks share one workspace, so their order guards what they check. The *Workflows* checks run first, before any
-step runs repository code, and the release dry run comes before the release plan's own cases; then *Tool tests*' file
-checks (security policy, inventory, names, ontology via `python3 -I -B tools/ontology.py --check`, and archive) before the
-tools' own cases (`python3 -m unittest discover -s tools -p 'test_*.py' -t . -v`; Playwright helper unit tests under `tests/e2e/*.test.mjs` run in *Browser checks*); then *Contrast*. Each group
-starts with the same guard, `git status --porcelain --untracked-files=no` and `git diff --quiet HEAD`: a tracked file
-that differs from the commit on disk, rewritten by an earlier step's repository code, fails that check, so no check
-validates a restored file while Git keeps another blob for a release to run. The guards take well under a second each;
-a job of its own for *Workflows* would cost a runner admission instead.
-
-### Build cache
-
-The test host image's build cache is an image in the repository's GitHub packages, `ghcr.io/<owner>/<repo>-cache`, with
-two tags, `dev` and `main`, which every build reads (a push run could read the GitHub Actions cache only from its own
-branch and `main`, so a new branch rebuilt from main's stale cache). CI's *Build cache* job writes them, on pushes to
-`dev` and `main` only, and it is the only job that holds `packages: write`: no branch's run, and no package, image or
-test a run executes, holds a token that can write a package. A failed write never fails CI. `monthly.yml` and
-`release-checks.yml` read the same tags and write none; a workflow that reads a cache no build writes fails
-`tools/tests/test_workflow_cache.py`. Only CI writes it: a local build reads it, never pushes, since a local checkout
-can hold `.env.local` (`test-host/Dockerfile.dockerignore` keeps it out of the image anyway). The Playwright image pull
-starts once buildx is set up and runs in the background while the test host builds and starts
-([`tools/ci/background.py`](../tools/ci/background.py)).
-
-### Shard balance
-
-**Catches:** one shard holding the slow tests (the axe scans, the value matrix, the heavy recipes) and setting CI's
-critical path while the others idle, and a split that drops or repeats a test.
-
-Playwright's `--shard=N/M` splits by test count, which leaves slow specs (axe scans, the value matrix, heavy recipes)
-clustered on one shard. CI splits by recorded duration instead, with
-[`tools/ci/shard_plan.py`](../tools/ci/shard_plan.py) in each browser job's *Plan the shard's tests* step:
-
-1. Playwright lists the job's tests (`--list --reporter=json`, the same projects as the run), so the plan follows
-   `playwright.config.ts`: the screenshot and `a11y.spec.ts` tests in Chromium only, the release checks nowhere (their
-   projects exist only with `RELEASE_CHECKS` set), a new spec at once.
-2. Each listed test gets its time from the committed `tests/shard-timings.json` (its last attempt in a recent run, to
-   100 ms; a test with none gets its file's mean, then its project's), and the tests go longest first to the least
-   loaded shard (greedy LPT; ties to the lowest shard, so every shard job computes the same plan from the same inputs).
-   The unit is the test: every project is `fullyParallel`, so Playwright schedules each test on its own. A whole file
-   goes to one shard when it cannot be split by test: one that runs serially (`describe.serial`, mode `serial` or
-   `default`), a title `--test-list` cannot name (holding `›` or surrounding spaces), or a title that is a prefix of
-   another's in the file (the list matches title prefixes).
-3. The plan must hold every listed test exactly once, or the step fails. The shard writes its list and runs it with
-   `--test-list`, after listing it once more through Playwright and checking that it selects exactly the planned tests
-   (*verify*: none dropped, none of another shard's); each shard checks its own, so together they check every one.
-   Playwright 1.65 loads only the spec files a list names, and a test a helper declares
-   (`tests/e2e/examples/fixtures.ts`) is listed at the helper's location: its line is followed by one naming the spec
-   that loads it with the same title path, which loads that file and selects no test by itself. A list that cannot be
-   read (a spec that fails to load, no test listed) fails the step as well: a shard never runs a guess, and the error is
-   in the step's log.
-4. Without usable timings (the file missing or unreadable, or fewer than half the listed tests timed) every shard
-   falls back to `--shard=N/M` alike, since every shard reads the same inputs. Below 90% timed, the plan still
-   balances and asks for a refresh (a notice on the run).
-
-The job's summary says how the shard was split and every shard's recorded test time; the plan, with every shard's
-tests, is `shard-plan.json` in the shard's results. Because each shard runs two workers, wall time is roughly half the
-summed recorded test time, subject to runner speed variance.
-
-**Refreshing the timings.** Each browser shard plans directly from the committed `tests/shard-timings.json`.
-Refresh it from a green run's shard artifacts whenever test durations drift:
-
-```bash
-gh run download <run> --pattern 'playwright-results-*' --dir /tmp/shards
-python3 tools/ci/shard_plan.py timings --shards /tmp/shards --previous tests/shard-timings.json --out tests/shard-timings.json
-```
-
-A change to the timings runs the browser job, so its pull request shows the new balance. The tool's cases live in
-`tools/tests/test_shard_plan.py`.
-
-### Worker budget
-
-Each CI shard runs two Playwright workers (`--workers=2` in `ci.yml`'s *Playwright* step), matching half the CPUs on
-GitHub's 4-vCPU `ubuntu-24.04` runners while leaving headroom for the containerized test host and browser running on the
-same machine. Stating `--workers=2` explicitly keeps the budget from drifting when runner sizes change; evaluate any
-change using shard `durations.json` (*Reading CI results*).
-
-## Monthly job
-
-**Catches:** code no test runs and tests that run code without checking it: a
-recipe's PHP line or method no PHPUnit test reaches, a mutant of it the tests let through, a controller method no
-browser test calls. Report-only: a low number fails nothing, it shows where a test is missing.
-
-[`.github/workflows/monthly.yml`](../.github/workflows/monthly.yml) runs on the 3rd of each month on `dev`, and by
-hand before a release. GitHub runs the schedule on `main`, the default branch; that run only starts the month's run
-on `dev`, so a failure shows on `dev`. The workflow also defines a ready-for-review trigger for selected release pull
-requests. It runs independently of push CI.
-
-| Job | What it measures | Where it reads |
-|---|---|---|
-| *PHP coverage and mutants* | The test host's PHPUnit tests with PCOV: lines and methods of the recipes' `src/`, per file and class, and the methods no test runs. Then [Infection](https://infection.github.io/) on the same directories and tests: the MSI and every surviving mutant (escaped, or on a line no test runs) with its diff | job summary; `php-coverage` artifact: `php-coverage.md`, `clover.xml`, `html/`, `infection.md`, `survivors.md`, Infection's own logs |
-| *Browsers (coverage-chromium-1–3)* | The whole browser suite in Chromium, split into three shards, with V8 coverage of the scripts under `/assets/controllers/` | each shard's Playwright summary; raw recordings, 7 days |
-| *Browsers (engines-firefox-1–3, engines-webkit-1–3)* | The selected projects in each engine split across three shards: every `@screenshot` test against the Chromium baselines (`PW_SCREENSHOTS=all`, no retries), report only: each one matches, differs (with the ratio of different pixels Playwright gives) or fails another way. Their behavior tests run in CI (*Browsers*, Firefox and WebKit), not here | `screenshots-<browser>-<shard>` (`tools/monthly/screenshots.py`) and, where some differ, `screenshot-diffs-<browser>-<shard>` (the expected, actual and diff images), 30 days |
-| *Browsers (timings-chromium-1)* | The interaction-count specs (`counts.spec.ts`), 5 runs one after another with `PW_TIMINGS` set: per counted step, the median, the spread (25th to 75th percentile), min and max of its time, from its action until the update it waits for has landed, Playwright's round trips included, and the median of its longest interaction (INP, Event Timing). A count that differs fails the job as in CI | job summary; `timings` artifact (`timings.json`, `timings.md`, `tools/monthly/timings.py`), 90 days |
-| *Monthly report* | The shards merged and mapped to `<recipe>/assets/controllers/*.js`: lines and functions run per controller, and **every controller method runs once**, the named methods no test ran; the screenshot shards merged per engine; then every number, the timings and the screenshots included, against the previous successful run | job summary; `js-coverage`, `screenshots` (`screenshots.json`, `screenshots.md`) and `monthly-trends` (`monthly.json`, `trends.md`) artifacts |
-
-Artifacts are kept 90 days, so each run finds last month's. A report that cannot be made fails its job, and the
-report says why, instead of showing 0%: PCOV not loaded, no `clover.xml` (the tests did not run) or one without a
-measured line, no Infection log or one without a mutant, no recorded JS coverage. A browser test that fails fails its
-shard as in CI; the coverage it recorded is still reported. Branches are not measured: PCOV measures lines.
-
-**Scope.** The test host's autoloader maps `App\UXor\…` to the recipes' own `src/` (`test-host/composer.json`), so the
-tests run the recipes' files, not the copies `tools/sync-test-host` writes. [`tools/monthly/php-scope.php`](../tools/monthly/php-scope.php)
-writes a PHPUnit configuration (the test host's, with absolute paths and its `<source>` set to every recipe's `src/`) and
-Infection's: the test host's own code, its copies of the recipes and the tests' fixtures are outside both. On the JS side,
-[`tests/e2e/coverage.ts`](../tests/e2e/coverage.ts) records only the scripts served from `/assets/controllers/`, and
-[`tools/monthly/js_coverage.py`](../tools/monthly/js_coverage.py) keeps the recipes' controllers (not the test host's
-own); vendor and importmap packages are never recorded. A line counts as run when its first character outside a
-comment ran; a controller no test loaded lists every method it declares. A test's own extra pages
-(`context.newPage()`) are not recorded.
-
-**Reading the trends.** `trends.md` puts each number next to the previous successful monthly run on the same ref (its
-`monthly-trends` artifact, downloaded with the run's token), then lists what moved: files and controllers whose line
-coverage changed, files whose surviving mutants changed, and methods that never ran this time but ran, or did not
-exist, last time. For each engine, the screenshots that differ now and matched last time, those that match now and
-differed, and those whose ratio changed: a difference from Chromium is expected, a change since last month is the
-news. A test is the same test from month to month by its project, file and titles, not its line. The screenshots
-are reported only when every shard of both engines made its report: a missing shard leaves them *not reported*,
-never partial totals. Each timed step's median and INP stand next to last time's. The first run, or one whose predecessor's artifact
-expired, says *No previous run* and why; a section last month's `monthly.json` did not have yet reads *not
-reported*. A run that failed is not compared with: the next one compares with the last green one.
-
-**Thresholds.** None yet. "Every controller method runs once" stays a report line; it moves to CI only if methods
-that never run keep slipping in. A surviving mutant is a question: a test to add, or a harmless mutant (an equivalent
-cast, a log message) to leave. Timings get thresholds later, from the spread the monthly runs measure; a screenshot
-newly differing in another engine is a question too: a kit change that renders differently there, or the engine's
-own update.
-
-**By hand.** Actions › *Monthly* › *Run workflow*, from the branch to check ("Use workflow from"), or
-`gh workflow run monthly.yml --ref <branch>`. A run checks the branch it starts from, with that branch's copy of the
-workflow and its tools, so a change to them is tried by running it on its own branch. There is no input naming another
-ref: a run on one would execute that ref's code in the default branch's context, where it could poison the cache.
-
-**On a release pull request.** When a same-repository pull request into `main` is marked ready for review, the
-Monthly workflow checks its [branch eligibility](../.github/workflows/monthly.yml). Eligible runs measure the
-proposed merge and compare it with the last successful run on `dev`. Use the manual run above for another branch.
-This reporting workflow is separate from the required *Release checks*.
-
-**Locally**, from the repository root, with the test host installed (*PHP tests*); the reports go to `coverage/`
-(gitignored). PCOV or Xdebug (`XDEBUG_MODE=coverage`) can measure; Infection runs as its PHAR, outside the test host's
-dependencies:
-
-```sh
-php tools/monthly/php-scope.php coverage/php
-(cd test-host && CREATE_SNAPSHOTS=false bin/phpunit --configuration ../coverage/php/phpunit.xml --coverage-clover ../coverage/php/clover.xml)
-python3 tools/monthly/php_coverage.py --out coverage/php coverage/php/clover.xml
-(cd test-host && php /path/to/infection.phar --configuration=../coverage/php/infection.json5 --threads=max)
-python3 tools/monthly/infection.py --out coverage/php coverage/php/infection/infection.json
-JS_COVERAGE=$PWD/coverage/js/raw TEST_HOST_URL=https://localhost npx playwright test --project=smoke --project=examples   # Chromium projects; add --shard as in CI
-python3 tools/monthly/js_coverage.py --out coverage/js coverage/js/raw
-python3 tools/monthly/trends.py --out coverage/trends --php coverage/php/php-coverage.json \
-    --infection coverage/php/infection-summary.json --js coverage/js/js-coverage.json [--previous monthly.json]
-python3 -m unittest tools/monthly/test_monthly.py   # the report tools' cases
-```
-
-`JS_COVERAGE` is the only switch: unset, `startJsCoverage()` returns at once and the fixtures behave as before. Delete
-`coverage/js/raw/` between local runs, or the old recordings are merged in.
-
 ## Release checks
 
 **Catches:** what one run of the tier 1 specs cannot show: a step that got slower, a controller that leaves its page
 alive after `disconnect()` (one visit hides it, fifty show it), a transition that only holds on a fast desktop, a
 query string, a Live prop value or a form post that makes the server fail or echo markup, a sequence of clicks, keys,
 Back, Forward and theme switches that throws or connects a controller twice, a sanitizer whose output changes when
-sanitized again, an overlay or an editor that breaks in the dark theme. Tier 3 release verification: Chromium only for
-the `release`/`dark`/`harsh` lanes (with cross-browser Firefox and WebKit alongside them on release PRs), and not on
-every push.
+sanitized again, an overlay or an editor that breaks in the dark theme. Tier 3 release verification runs Chromium for
+`release`, `release-dark`, and `release-harsh` (alongside cross-browser Firefox/WebKit and `frankenphp_prod` on release
+PRs); see [CI and workflows — Release checks](CI.md#release-checks-workflow) for workflow triggers, frozen-SHA
+trust boundaries, parallel lane contracts, and daily issue handling.
 
-[`.github/workflows/release-checks.yml`](../.github/workflows/release-checks.yml) runs on every pull request targeting
-`main`, once a day on `dev`, and by hand (Actions › *Release checks* › *Run workflow*). GitHub runs the schedule on the
-default branch, `main`; that run only starts the daily run on `dev` (a *Run workflow* with `daily`, by its *Start on
-dev* job), so the daily run is `dev`'s, with `dev`'s copy of the workflow, and its failures show on `dev`, never on
-`main`.
-
-**Always fresh — no reuse or skip shortcuts.** Every pull request into `main` runs the full release battery fresh on
-the exact merge commit (`github.sha`):
-
-- *What to check* verifies that a pull request targeting `main` comes from same-repository `dev` or `release/X.Y.Z`
-  (rejecting mis-targeted contribution PRs immediately with the redirect command to `dev`) and freezes the tested SHA.
-- *Release plan and companions* runs in parallel with the browser and image suites (`tools/release-plan.sh --dry-run`
-  with `--expect-new` on `dev` → `main` or `--expect X.Y.Z` on `release/X.Y.Z` → `main`, plus
-  `python3 -I -B tools/check_companions.py --live`) so draft release PRs still get full suite feedback before their final
-  release commit lands, while still gating the required *Release checks* verdict.
-- *Release suite (`release`, `dark`, `harsh`)* runs the Chromium release projects and randomized PHPUnit properties.
-- *Cross-browser verification (`firefox` and `webkit`, 3 shards each)* runs directly in parallel on the pull request's
-  merge commit — no cross-workflow dispatch, polling or artifact-marker lookup.
-- *Production image* builds and runs `frankenphp_prod` fresh (`tools/tests/prod-image.sh`).
-
-Only the pull request publishes *Release checks*, the check `main`'s ruleset requires; the daily and manual runs
-publish *Release checks (daily)* and *Release checks (manual)*.
-
-The workflow resolves the expected target once. Its checkout independently trusts only the immutable triggering
-event SHA (for the daily run, the `dev` commit it was started on); the resolver output cannot select another revision
-to execute. The checkout lives under `release-checks-target/`, and its HEAD must equal the frozen expected SHA before
-setup or tests run. The runner, structural-evidence checker and summary tools come from a separate checkout at
-`github.workflow_sha`; the evidence checker is resolved beside the runner, independently of a missing or modified
-target helper. Event, workflow, resolved target and actual checkout revisions are recorded separately in the summary
-and JSON artifacts.
-
-After preparing the test host, [`tools/ci/release_checks.py`](../tools/ci/release_checks.py) discovers the target's
-Playwright project contract before launching its assigned lane. Three jobs run concurrently on separate machines:
-`release` (timings, fuzzing and long sessions) uses one worker, while `dark` and `harsh` use two workers each.
-Timing measurements never compete with either behavior lane. The target must configure exactly the
-`release`, `release-dark` and `release-harsh` projects: other release project names, a partial or mixed set and
-discovery errors fail, and a failed suite never retries a smaller one. Each lane saves its project and required-spec contract in
-`release-selection.json`; evidence independently derives the expected contract from the assigned `RELEASE_LANE`,
-so a saved contract cannot narrow it. The three lanes partition the required projects exactly once; the `release`
-lane also requires every release spec to run without skips. Missing or empty lane reports remain fatal. With no
-`RELEASE_LANE`, the runner retains the complete serial suite for local use.
-
-The PHPUnit properties run once in the `release` lane, with a random seed and `--fail-on-empty-test-suite`.
-The layout fixture's timing scenario opens Settings through the keyboard, including after a warm-up has left it open;
-the branch wrapper intentionally rejects pointer clicks. Timing scenarios retain their repeated-measurement budget,
-with individual actions limited to 10 seconds and navigations to 30 seconds. CI's browser job never runs
-the release projects: they exist only with `RELEASE_CHECKS` set, and `smoke` ignores `release.*.spec.ts`.
-The required check is the *Release checks* job, which runs whatever happened before it: it fails when *What to check*,
-any release lane, *Complete release suite*, *Production image*, or (on pull requests) *Cross-browser verification* did
-not pass, so a skipped suite never reads as a pass. Each lane uploads distinct `release-checks-results-<lane>` and
-`release-checks-report-<lane>` artifacts. *Complete release suite* independently verifies the frozen checkout again
-before publishing a recorded `release-baseline` (only on manual `record=true` runs after all lanes pass).
-A daily run that fails opens one issue labeled `release-checks`, or comments on the open one; a green one closes it.
-Issue updates link the run; each lane's summary and artifacts identify its first failed step and failure category.
-Missing browser reports retain unavailable counts and seeds. A valid report with a global setup/run error and no
-reported failed test remains a general Playwright run failure; a parsed report alone does not establish that a browser
-test failed.
-
-**Deployment of a repair:** the daily run uses `dev`'s copy of the workflow, so a fix to it takes effect once merged
-into `dev`. Only the *Start on dev* job comes from `main`: a change to it reaches the schedule through the normal
-release. Verify a fresh daily run against a recorded `dev` SHA actually executes all required projects/specs and PHP
-properties.
+The layout fixture's timing scenario opens Settings through the keyboard, including after a warm-up has left it open
+(the branch wrapper intentionally rejects pointer clicks), with individual actions capped at 10 s and navigations at
+30 s. CI's ordinary browser job never runs the release projects: they exist only when `RELEASE_CHECKS=1` is set, and
+`smoke` ignores `release.*.spec.ts`.
 
 | Group | Where | What it checks |
 |---|---|---|

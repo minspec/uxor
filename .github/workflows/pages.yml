@@ -188,7 +188,7 @@ jobs:
                       recipes_json=$(get recipes.json) || { problem='recipes.json does not answer'; return 1; }
                       jq -e --arg url "$site/r/button/" '.recipes[] | select(.name == "button" and .url == $url)' <<<"$recipes_json" >/dev/null \
                           || { problem="recipes.json does not list button at $site/r/button/"; return 1; }
-                      for page in '' r/button/ install/ docs/ changelog/; do
+                      for page in '' r/button/ install/ docs/ changelog/ contributing/ ci/; do
                           html=$(get "$page") || { problem="/$page does not answer"; return 1; }
                           grep -qF "<link rel=\"canonical\" href=\"$site/$page\">" <<<"$html" \
                               || { problem="/$page does not name $site/$page as its canonical URL"; return 1; }
