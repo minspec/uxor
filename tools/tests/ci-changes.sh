@@ -101,7 +101,7 @@ check ''                          NOTICE
 check 'contrast'                  tools/docs_lint.py tools/llms_txt.py tools/lib/markdown.py
 # The standalone publisher exports llms.txt and Contrast checks its source.
 check 'static-site contrast' llms.txt
-check ''                          tools/test_inventory.py tools/ontology.py tools/lib/php-sinks.php
+check ''                          tools/test_inventory.py tools/ontology.py tools/lib/php-sinks.php tools/lib/scaffold.py tools/scaffold-recipe.py
 check 'contrast'                  tools/icon_lint.py
 check ''                          tools/tests/test_icon_lint.py
 # What the lints read wherever it lies: a recipe's templates (icon-lint) and any markdown outside test-host/ (docs-lint,
