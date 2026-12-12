@@ -10,9 +10,7 @@
   ],
   "globalExactPaths": [
     ".github/workflows/ci.yml",
-    "config/ci/browser-scope.json",
     "config/ci/playwright-image.json",
-    "config/ci/shard-timings.json",
     "config/tests/lab-pages.json",
     "kit.css",
     "kit.js",
@@ -35,11 +33,11 @@
     "tests/e2e/playwright-image.mjs",
     "tests/e2e/coverage.ts",
     "tests/e2e/leak-detector.mjs",
+    "tools/ci/browser-checkout.patterns",
     "tools/test-host-php"
   ],
   "globalPrefixes": [
     "test-host/",
-    "tools/ci/",
     "tools/kit/"
   ],
   "nonBrowserToolsExactPaths": [
@@ -49,6 +47,24 @@
     "tools/check_companions.py",
     "tools/check_github_mentions.py",
     "tools/check_kit_archive.py",
+    "tools/ci/__init__.py",
+    "tools/ci/background.py",
+    "tools/ci/image_cache.py",
+    "tools/ci/image_refresh.py",
+    "tools/ci/phpstan/composer.json",
+    "tools/ci/phpstan/composer.lock",
+    "tools/ci/plan_lanes.py",
+    "tools/ci/playwright_summary.py",
+    "tools/ci/release_checks.py",
+    "tools/ci/release_evidence.py",
+    "tools/ci/release_failure.py",
+    "tools/ci/release_timings.py",
+    "tools/ci/run_provenance.py",
+    "tools/ci/run_python_tests.py",
+    "tools/ci/select_browser_tests.py",
+    "tools/ci/shard_plan.py",
+    "tools/ci/wait_for_job.py",
+    "tools/ci/with-playwright-browser.sh",
     "tools/ci-changes.sh",
     "tools/dev",
     "tools/docs_lint.py",
@@ -81,6 +97,8 @@
     "tools/tests/"
   ],
   "nonBrowserConfigExactPaths": [
+    "config/ci/browser-scope.json",
+    "config/ci/shard-timings.json",
     "config/index.json",
     "config/project/companions.json",
     "config/project/kit.json",

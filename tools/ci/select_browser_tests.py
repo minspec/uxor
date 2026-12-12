@@ -50,9 +50,7 @@ _DEFAULT_FOUNDATIONAL_RECIPES: frozenset[str] = frozenset({"theme", "layouts", "
 _DEFAULT_GLOBAL_EXACT_PATHS: frozenset[str] = frozenset(
     {
         ".github/workflows/ci.yml",
-        "config/ci/browser-scope.json",
         "config/ci/playwright-image.json",
-        "config/ci/shard-timings.json",
         "config/tests/lab-pages.json",
         "kit.css",
         "kit.js",
@@ -75,10 +73,11 @@ _DEFAULT_GLOBAL_EXACT_PATHS: frozenset[str] = frozenset(
         "tests/e2e/playwright-image.mjs",
         "tests/e2e/coverage.ts",
         "tests/e2e/leak-detector.mjs",
+        "tools/ci/browser-checkout.patterns",
         "tools/test-host-php",
     }
 )
-_DEFAULT_GLOBAL_PREFIXES: tuple[str, ...] = ("test-host/", "tools/ci/", "tools/kit/")
+_DEFAULT_GLOBAL_PREFIXES: tuple[str, ...] = ("test-host/", "tools/kit/")
 
 
 def _parse_browser_scope_rules(raw: Any) -> dict[str, Any]:
@@ -2017,10 +2016,16 @@ def _classify_paths_with_ci_changes(
         script_path = Path(tmp) / "ci-changes.sh"
         script_path.write_text(script_text, encoding="utf-8")
         os.chmod(script_path, 0o500)
+        base_arg = base_source.ref if base_source is not None else ""
         runner = (
             'script="$1"\n'
+            'base_arg="${2:-}"\n'
             'while IFS= read -r -d "" path; do\n'
-            '  out=$(printf "%s\\n" "$path" | bash --noprofile --norc "$script") || exit 1\n'
+            '  if [ -n "$base_arg" ]; then\n'
+            '    out=$(printf "%s\\n" "$path" | bash --noprofile --norc "$script" "$base_arg") || exit 1\n'
+            '  else\n'
+            '    out=$(printf "%s\\n" "$path" | bash --noprofile --norc "$script") || exit 1\n'
+            '  fi\n'
             '  th=$(printf "%s\\n" "$out" | awk -F= \'$1=="test-host"{print $2; exit}\')\n'
             '  fi_val=$(printf "%s\\n" "$out" | awk -F= \'$1=="fresh-install"{print $2; exit}\')\n'
             '  printf "%s\\t%s\\t%s\\0" "$path" "$th" "$fi_val"\n'
@@ -2029,7 +2034,7 @@ def _classify_paths_with_ci_changes(
         payload = ("\0".join(unique_paths) + "\0").encode("utf-8")
         try:
             proc = subprocess.run(
-                ["bash", "--noprofile", "--norc", "-euo", "pipefail", "-c", runner, "_", str(script_path)],
+                ["bash", "--noprofile", "--norc", "-euo", "pipefail", "-c", runner, "_", str(script_path), base_arg],
                 cwd=root,
                 env=clean_env,
                 input=payload,

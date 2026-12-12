@@ -33,7 +33,7 @@ ci.yml: Changes (ci-changes.sh + select_browser_tests.py + plan_lanes.py)
   +---> Quick checks (Tool tests always; Contrast & Workflows when selected)
   +---> Lint kit (locked + minimum)
   +---> Importmap packages ---> Kit PHP and Runtime export / Browser checks (1-3 targeted or 8 full Chromium; + 6x Firefox & WebKit)
-  +---> Static site (website PHPUnit + build + website.spec.ts)
+  +---> Static site (website PHPUnit + build; + website.spec.ts when static-site-browser=run)
   +---> Fresh install (Symfony 7.4 skeleton) & Fresh install (Symfony Docker 8.1)
   +---> Build cache (dev/main pushes only; writes ghcr.io/minspec/uxor-cache)
   |
@@ -54,7 +54,7 @@ release target runs all verification lanes unconditionally fresh without reusing
 | Branch or event | Target / role | CI scope & verdict name |
 |---|---|---|
 | `main` | Latest published release (default branch; only same-repo `dev` or `release/X.Y.Z` PRs allowed) | All lanes unconditionally fresh, full 8 Chromium + 6 Firefox + 6 WebKit shards; `CI result` |
-| `dev` | Next release and default target for ordinary PRs, Dependabot, and daily schedules | Compared against last successful `dev` push; full 8 Chromium shards when `test-host` runs; `CI result` |
+| `dev` | Next release and default target for ordinary PRs, Dependabot, and daily schedules | Compared against last successful `dev` push; targeted browser scope and `fresh-install` closure skipping when a green comparison base exists (full 8 shards if none or on daily runs); `CI result` |
 | `type/short-topic` (same-repo push) | Ordinary feature/fix/docs branches created from `dev` | Diffed from merge-base with `dev` (or verified green ancestor on active `work/*` or `release/X.Y.Z`); targeted browser scope when eligible; `CI result` |
 | `work/<initiative>` and `work/<initiative>--<slice>` | Long-running multi-release integration branch and its slice branches | `work/*` diffs against `dev`; maintainer slice branches diff against their active `work/*` parent; `CI result` |
 | `release/X.Y.Z` | Short-lived hotfix cut from `main` or optional release freeze (deleted after merge) | Pushes run all lanes unconditionally fresh (Chromium-only in `ci.yml`); PR into `main` adds `release-checks.yml` cross-browser Firefox/WebKit; `CI result` + `Release checks` |
@@ -76,33 +76,38 @@ path defaults fail-closed to kit inputs, deletions count at their path, and rena
 
 | Lane (`LANES`) | CI job(s) | Selected when these paths change |
 |---|---|---|
-| *(always on)* | *Quick checks* (*Tool tests* step) | Every full CI run (security policy, ontology, test inventory, name check, kit archive, recipe contracts/imports, JS duplication, companion policy, Python tool tests) |
+| *(always on)* | *Quick checks* (*Tool tests* step) | Every full CI run (security policy, ontology, test inventory, name check, kit archive, recipe contracts/imports, JS duplication, companion policy, parallel isolated Python tool tests via `tools/ci/run_python_tests.py`) |
 | `lint-kit` | *Lint kit* (`locked`, `minimum`) | Kit files (`manifest.json`, recipes, `kit.css`, `kit.js`, `icon.svg`, `.gitattributes`), `test-host/composer.lock` |
 | `php` | *Kit PHP and Runtime export* | Recipes (code, manifests, READMEs), `kit.css`, `kit.js`, `test-host/**` (including `test-host/tests/*`, `phpunit.dist.xml`, Mate files), `config/tests/lab-pages.json`, `config/tools/phpstan.neon`, `tools/ci/phpstan/*`, `config/security/sinks.json`, `tools/kit/*` |
-| `static-site` | *Static site* | `website/**`, every `file` listed in [`website/resources/guides.json`](../website/resources/guides.json), `llms.txt`, `config/project/project.json`, `config/project/companions.json`, `config/project/ontology.json`, `tools/lib/kit.py`, `tools/fence_coverage.py`, `tools/build-static.sh`, `tools/ci/{background.py,image_cache.py,with-playwright-browser.sh}`, `tools/kit/*`, `package*.json`, Playwright image pin, recipes (code/manifests/READMEs), `pages.yml`, `release.yml` |
+| `static-site` | *Static site* | `website/**`, every `file` listed in [`website/resources/guides.json`](../website/resources/guides.json), `llms.txt`, `config/project/project.json`, `config/project/companions.json`, `config/project/ontology.json`, `tools/lib/kit.py`, `tools/fence_coverage.py`, `tools/build-static.sh`, `tools/ci/with-playwright-browser.sh`, `tools/kit/*`, `package-lock.json`, `package.json` (outside scripts/metadata-only edits), Playwright image pin, recipes (code/manifests/READMEs), `pages.yml`, `release.yml` (Chromium `website.spec.ts` skipped via `static-site-browser=skip` on non-release, non-dispatch runs with a comparison base when only markdown guides/`llms.txt` and non-website-runtime files changed) |
 | `runtime-export` | *Kit PHP and Runtime export* | `test-host/` runtime files, recipes (code/manifests/READMEs), `kit.css`, `kit.js`, `tools/build-static.sh`, `tools/fence_coverage.py`, `tools/lib/kit.py`, `tools/kit/*`, `pages.yml`, `release.yml` |
-| `fresh-install` | *Fresh install*, *Fresh install (Symfony Docker)* | Shipped kit files (`.gitattributes`, `manifest.json`, `kit.css`, `kit.js`, recipes outside `README.md`/`tests/`), `test-host/compose.yaml`, `test-host/frankenphp/Caddyfile`, `tools/tests/{fresh-install,docker-install,check-fresh-app,install-scenario}.sh`, `tools/tests/live-action.php`, `tools/tests/fixtures/fresh-app/*`, `release.yml` (subject to feature-branch closure scoping below) |
+| `fresh-install` | *Fresh install*, *Fresh install (Symfony Docker)* | Shipped kit files (`.gitattributes` when exported archive contents change, `manifest.json`, `kit.css`, `kit.js`, recipes outside `README.md`/`tests/`), `test-host/compose.yaml`, `test-host/frankenphp/Caddyfile`, `tools/tests/{fresh-install,docker-install,check-fresh-app,install-scenario}.sh`, `tools/tests/live-action.php`, `tools/tests/fixtures/fresh-app/*`, `release.yml` (subject to `fresh-install` closure scoping below) |
 | `contrast` | *Quick checks* (*Contrast* step) | Any Markdown file outside `test-host/` (including all `docs/*`, `CONTRIBUTING.md`, `README.md`, `INSTALL.md`, `CHANGELOG.md`, recipe READMEs), any `<recipe>/templates/**`, `kit.css`, `manifest.json`, `llms.txt`, `website/resources/{guides,recipe-categories}.json`, `tools/contrast/*`, `tools/docs_lint.py`, `tools/icon_lint.py`, `tools/llms_txt.py`, `tools/fence_coverage.py`, `tools/readme_*.py`, `tools/php-surface.php`, `tools/lib/*` |
-| `test-host` | *Browser checks* (Chromium) | Recipes (code, manifests, READMEs, `*/tests/*`), `kit.css`, `kit.js`, `manifest.json`, `test-host/` runtime & Docker files (not `test-host/tests/*`), `tests/**` (except `release.*.spec.ts`), `playwright.config.ts`, `package*.json`, `config/ci/playwright-image.json`, `config/ci/shard-timings.json`, `config/tests/lab-pages.json`, `tools/ci/*` (shard/summary/background), `tools/test-host-php`, `tools/kit/*` |
+| `test-host` | *Browser checks* (Chromium) | Recipes (code, manifests, `*/tests/*`, and `<recipe>/README.md` when fenced code blocks change — prose-only edits skip `test-host`), `kit.css`, `kit.js`, `manifest.json`, `test-host/` runtime & Docker files (not `test-host/tests/*`), `tests/**` (except `release.*.spec.ts`), `playwright.config.ts`, `package-lock.json`, `package.json` (outside scripts/metadata-only edits), `config/ci/playwright-image.json`, `config/tests/lab-pages.json`, `tools/ci/browser-checkout.patterns` (and unclassified `tools/ci/*`), `tools/test-host-php`, `tools/kit/*` |
 | `workflows` | *Quick checks* (*Workflows* step) | Any `.github/workflows/*.yml`, `tools/release-plan.sh`, `tools/tests/release-plan.sh` |
 | `engines` | *Browser checks* (Firefox + WebKit) | `main` pushes, fork PRs targeting `main`, `dev` daily runs, manual `engines` / `engines_only` dispatches, or every `test-host` push when `ENGINES_ON=every-push` |
 
 Shared helper job *Importmap packages* (`importmap`) runs once whenever any of `php`, `runtime-export`, `test-host`, or
 `engines` is planned as `run`, sharing a single `importmap-packages` artifact across all consumers. Edits to
-`.github/workflows/ci.yml`, `tools/ci/plan_lanes.py`, or `tools/ci/select_browser_tests.py` force **all lanes** to run
-fresh (edits to `tools/ci-changes.sh` itself are verified in unconditional *Tool tests* via `tools/tests/ci-changes.sh`
-and `tools/tests/test_ci_changes_audit.py` because *Changes* always executes the trusted base commit's copy).
+`.github/workflows/ci.yml` outside comments and the unconditional `quick` job force **all lanes** to run fresh
+(`quick`-only or comment-only edits select only `workflows` and `contrast` plus unconditional *Quick checks*). Edits to
+`tools/ci-changes.sh`, `tools/ci/plan_lanes.py`, `tools/ci/select_browser_tests.py`, pure-Python `tools/ci/*.py`
+helpers, `config/ci/browser-scope.json`, and `config/ci/shard-timings.json` trigger no browser shards or
+`fresh-install`: *Changes* executes the trusted comparison base's copy of `ci-changes.sh`, `select_browser_tests.py`,
+and `plan_lanes.py`, and unconditional *Tool tests* verifies every CI helper and config against its unit and workflow
+contract suites.
 
 ### Comparison-base resolution and fresh release verification
 
-*Changes* reads `tools/ci-changes.sh` and `tools/ci/select_browser_tests.py` from the resolved comparison base
-(`$from`), never from the candidate commit, so a pull request cannot weaken its own lane selection; any lane unknown to
-that base runs unconditionally.
+*Changes* reads `tools/ci-changes.sh`, `tools/ci/select_browser_tests.py`, and `tools/ci/plan_lanes.py` from the
+resolved comparison base (`$from`), never from the candidate commit, so a pull request cannot weaken its own lane
+selection; any lane unknown to that base runs unconditionally.
 
 - **Feature pushes:** compare against the merge-base with `dev`, or walk up to 20 recent green `CI result` push runs on
   an active maintainer `work/<initiative>` parent or `release/X.Y.Z` target to pick the nearest verified ancestor.
-- **`dev` pushes & fork PRs:** `dev` compares against its last successful `dev` push (or runs all if none); fork PRs
-  use GitHub's target base and run selected lanes fresh on the proposed merge commit.
+- **`dev` pushes & fork PRs:** `dev` compares against its last successful `dev` push (using targeted browser scope and
+  `fresh-install` closure skipping when a green comparison base exists, or running full if none); fork PRs use GitHub's
+  target base and run selected lanes fresh on the proposed merge commit.
 - **`main`, `release/*`, PRs targeting `main`, and full manual dispatches:** bypass diff narrowing and run **every
   lane unconditionally fresh** (`lint-kit`, `php`, `static-site`, `runtime-export`, `fresh-install`, `contrast`,
   `test-host`, `workflows`, `importmap`, plus Firefox/WebKit on `main` and fork PRs targeting `main`, and fresh Tier 3
@@ -110,13 +115,15 @@ that base runs unconditionally.
   forbids artifact-marker reuse (`steps.reuse`) and release skip shortcuts (`run=false`).
 
 Preview lane selection locally: `printf '%s\n' docs/CI.md | bash tools/ci-changes.sh` or
-`git diff --name-only --no-renames origin/dev HEAD | bash tools/ci-changes.sh`.
+`git diff --name-only --no-renames origin/dev HEAD | bash tools/ci-changes.sh origin/dev HEAD` (passing `<base> <head>`
+enables base-aware narrowing; omitting `<base>` fails closed).
 
 ## Targeted and full browser selection
 
-On feature-branch pushes and pull requests, [`tools/ci/select_browser_tests.py`](../tools/ci/select_browser_tests.py)
-narrows localized recipe, README, and spec edits from 8 Chromium shards down to 1-3 targeted shards while keeping every
-full-suite boundary fail-closed.
+On feature-branch pushes, `dev` pushes with a verified green comparison base, and pull requests not targeting `main`,
+[`tools/ci/select_browser_tests.py`](../tools/ci/select_browser_tests.py) narrows localized recipe, README
+fenced-example, and spec edits from 8 Chromium shards down to 1-3 targeted shards while keeping every full-suite
+boundary fail-closed.
 
 ```text
 git diff --name-status <base>..HEAD
@@ -124,13 +131,13 @@ git diff --name-status <base>..HEAD
   v
 select_browser_tests.py scope (run from trusted <base>)
   |
-  +---> [localized recipe / README / spec on feature branch]
+  +---> [localized recipe / README fence / spec on feature branch, PR, or dev push]
   |       |-> plan_lanes.py: mode=targeted, shards=1..3 (<=220s: 1, <=450s: 2, <=650s: 3)
   |       |-> Browser checks: playwright --list -> select_browser_tests.py filter
   |       |-> fail closed if any changed recipe/spec matches 0 tests
   |       |-> shard_plan.py + verify (exact --test-list parity)
   |
-  +---> [dev / main / release/* / PR->main / daily / dispatch / engines / foundational / shared / >650s]
+  +---> [main / release/* / PR->main / daily / dispatch / engines / no base / foundational / shared / >650s]
           |-> plan_lanes.py: mode=full, shards=8 (CHROMIUM_SHARDS)
           |-> Browser checks: playwright --list -> shard_plan.py + verify (all tests)
 
@@ -143,22 +150,26 @@ Same scope engine locally: ./tools/check --changed
   controller references, PHP `App\UXor\*` references, and 1-hop README preview references. README preview references
   are terminal 1-hop sinks so changing a small component used in another recipe's README tests both previews without
   expanding into unrelated code dependents.
-- **Unconditional full-suite triggers (8 Chromium shards):** `dev`, `main`, `release/*`, PRs targeting `main`,
-  `daily`/`dispatch`/`engines` runs; foundational recipes (`theme`, `layouts`, `theme-toggle`, `attributes`); any
-  `<recipe>/assets/styles/*.css` (globally imported in `toolkit-fixtures.css`); shared files (`test-host/**`,
-  `.github/workflows/ci.yml`, `tools/ci/**`, `tools/kit/**`, `config/ci/playwright-image.json`, `config/ci/shard-timings.json`, `config/tests/lab-pages.json`, `tools/test-host-php`,
-  unknown `tools/**` or `.github/**` paths, `tests/e2e/fixtures.ts`, `kit.css`, `kit.js`,
-  `manifest.json`, `playwright.config.ts`, `package*.json`); added or deleted recipes/specs; or any targeted selection
-  exceeding the 3-shard budget (`650s` recorded serial time).
+- **Unconditional full-suite triggers (8 Chromium shards):** `main`, `release/*`, PRs targeting `main`, daily `dev`,
+  `workflow_dispatch`, and `engines` runs, or runs without a verified comparison base; foundational recipes (`theme`,
+  `layouts`, `theme-toggle`, `attributes`); any `<recipe>/assets/styles/*.css` (globally imported in
+  `toolkit-fixtures.css`); shared browser-affecting files (`test-host/**`, `.github/workflows/ci.yml` outside
+  `quick`-only edits, `tools/ci/browser-checkout.patterns`, `tools/kit/**`, `config/ci/playwright-image.json`,
+  `config/tests/lab-pages.json`, `tools/test-host-php`, unknown `tools/**` or `.github/**` paths,
+  `tests/e2e/fixtures.ts`, `kit.css`, `kit.js`, `manifest.json`, `playwright.config.ts`, `package-lock.json`, and
+  non-scripts/metadata edits to `package.json`); added or deleted recipes/specs; or any targeted selection exceeding the
+  3-shard budget (`650s` recorded serial time).
 - **Zero-test fail-closed guard:** inside *Browser checks*, `select_browser_tests.py filter` filters `all.json` into
   `selected.json` covering matching `a11y.spec.ts` URLs, `examples.spec.ts` / `fit.spec.ts` recipe prefixes,
   `lab.value-matrix.spec.ts` describe groups, `<recipe>/tests/*.spec.ts`, `baselines.spec.ts`, `hostile-props.spec.ts`,
   and `smoke.spec.ts`. If any changed recipe or spec matches zero tests, `filter` exits 1 rather than silently passing.
-- **Feature-branch `fresh-install` closure scoping:** `select_browser_tests.py` parses
+- **`fresh-install` closure scoping:** `select_browser_tests.py` parses
   `tools/tests/install-scenario.sh`, `fresh-install.sh`, and `docker-install.sh` fail-closed to compute the transitive
-  set of recipes those scripts install. On feature branches only, edits confined to non-manifest files of recipes
-  strictly outside that installed closure skip `fresh-install` and `docker-install`. Both jobs remain unconditional on
-  `dev`, `main`, `release/*`, PRs targeting `main`, daily runs, and any `manifest.json` or install-script change.
+  set of recipes those scripts install. On feature branches, non-`main` PRs, and `dev` pushes with a verified green
+  comparison base, edits confined to non-manifest files of recipes strictly outside that installed closure skip
+  `fresh-install` and `docker-install`. Both jobs remain unconditional on `main`, `release/*`, PRs targeting `main`,
+  daily `dev`, `workflow_dispatch`, `engines`, runs without a verified comparison base, and any `manifest.json` or
+  install-script change.
 
 ## Reproducing CI locally
 
@@ -166,7 +177,7 @@ Run `./tools/check` for all fast static checks and Python tool unit tests withou
 to mirror CI's exact lane selection and targeted Playwright scope locally.
 
 ```sh
-./tools/check                       # all 18 fast static checks + isolated Python tool tests (zero Node.js)
+./tools/check                       # all 18 fast static checks + parallel isolated Python tool tests (zero Node.js)
 ./tools/check --fast                # 18 fast static checks only (skip unittest suite)
 ./tools/check --changed             # classify diff vs origin/dev and print matching commands + targeted Playwright hint
 ./tools/check --changed --run       # print commands and execute selected static checks + tool tests
@@ -217,7 +228,8 @@ outcomes without short-circuiting downstream diagnostics.
 *Quick checks* combines *Workflows*, *Tool tests* (always on), and *Contrast* on one PHP 8.4 runner with zero Node.js.
 Steps run in order — *Workflows* (`actionlint`, `tools/release-plan.sh --dry-run`, `tools/tests/release-plan.sh`), then
 *Tool tests* (security policy, inventory, names, ontology, archive, contracts, imports, JS duplication, companions,
-Python `unittest`), then *Contrast* (contrast pairs, `llms_txt.py --check`, `docs_lint.py`, `icon_lint.py`,
+and parallel isolated Python `unittest` subprocesses via [`tools/ci/run_python_tests.py`](../tools/ci/run_python_tests.py)
+with `UXOR_CHECK_WORKERS` override), then *Contrast* (contrast pairs, `llms_txt.py --check`, `docs_lint.py`, `icon_lint.py`,
 `fence_coverage.py`, `readme_versions.py`, `readme_pairing.py`) — each preceded by a clean-tree guard (`git status` /
 `git diff --quiet HEAD`) and running with `!cancelled()` so *CI result* inspects every per-lane output independently.
 
@@ -247,7 +259,7 @@ lint.
 ### Browsers and shard balance
 
 *Toolkit browser verification* runs Chromium (`--project=smoke --project=examples`) in 1-3 targeted shards on eligible
-feature branches or `CHROMIUM_SHARDS` (8) full shards; *Cross-browser verification* runs Firefox and WebKit (`-firefox`,
+feature branches, non-`main` PRs, and `dev` pushes (with a verified green comparison base), or `CHROMIUM_SHARDS` (8) full shards; *Cross-browser verification* runs Firefox and WebKit (`-firefox`,
 `-webkit`) in 6 shards each. Browser shards wait for the single *Importmap packages*
 artifact using bounded backoff in [`tools/ci/wait_for_job.py`](../tools/ci/wait_for_job.py) (3-15 s intervals,
 60-request cap, rate-limit aware).
@@ -298,11 +310,15 @@ python3 -I -S -B tools/ci/shard_plan.py timings --shards /tmp/shards --previous 
      in the background via [`tools/ci/background.py`](../tools/ci/background.py) with 2-attempt pinned MCR fallback.
   Browser servers bind-mount local `node_modules` read-only (`node /opt/browser/node_modules/playwright/cli.js
   run-server`) instead of running `npx -y`.
-- **Static site & Runtime export:** *Static site* checks `website/` PHP syntax, runs `website/vendor/bin/phpunit`,
-  builds with `tools/build-static.sh _site --website-only --base-path=/uxor`, verifies `fence_coverage.py --site` and
-  all five discovery files (`sitemap.xml`, `robots.txt`, `llms.txt`, `llms-full.txt`, `recipes.json`), and runs
-  `website/tests/browser/website.spec.ts`. *Runtime export* runs inside *Kit PHP and Runtime export* (`php` job) using
-  the shared `importmap-packages` artifact and Tailwind build.
+- **Static site & Runtime export:** *Static site* checks `website/` PHP syntax, builds with
+  `tools/build-static.sh _site/uxor --website-only --base-path=/uxor` (verifying `fence_coverage.py --site` and all five
+  discovery files: `sitemap.xml`, `robots.txt`, `llms.txt`, `llms-full.txt`, `recipes.json`), and runs
+  `website/vendor/bin/phpunit`. When `changes.outputs.static-site-browser == 'run'`, it also installs Playwright and runs
+  `website/tests/browser/website.spec.ts` in Chromium; on non-release, non-dispatch runs with a comparison base where
+  only markdown guides/`llms.txt` (and non-website-runtime files) changed, `static-site-browser=skip` skips Node,
+  Playwright image pulls, and Chromium while still running PHP syntax, the static build, and website PHPUnit. *Runtime
+  export* runs inside *Kit PHP and Runtime export* (`php` job) using the shared `importmap-packages` artifact and
+  Tailwind build.
 - **Fresh installs (production verification):** `test-host/` is development/test-only (`App\Kernel` unconditionally
   refuses `APP_ENV=prod` and `test-host/Dockerfile` builds only `frankenphp_dev`). Real production verification of
   shipped UXor recipes (`composer install --no-dev`, `APP_ENV=prod`, and Symfony Docker) runs through

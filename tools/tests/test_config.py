@@ -61,7 +61,7 @@ class ConfigTest(unittest.TestCase):
 
         scope_cfg = load_browser_scope_config(REPO_ROOT)
         self.assertGreaterEqual(scope_cfg["chromiumShards"], 1)
-        self.assertIn(BROWSER_SCOPE_CONFIG_REL, scope_cfg["globalExactPaths"])
+        self.assertIn(BROWSER_SCOPE_CONFIG_REL, scope_cfg["nonBrowserConfigExactPaths"])
         self.assertIn(INDEX_CONFIG_REL, scope_cfg["nonBrowserConfigExactPaths"])
         # Every config/ file must be classified in either globalExactPaths or nonBrowserConfigExactPaths.
         classified = scope_cfg["globalExactPaths"] | scope_cfg["nonBrowserConfigExactPaths"]
