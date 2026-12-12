@@ -69,6 +69,8 @@ def _make_dev_context(
         "website/vendor/bin/phpunit",
         "test-host/vendor/autoload.php",
         "test-host/vendor/bin/mate",
+        "test-host/vendor/bin/ux-toolkit-kit-lint",
+        "test-host/vendor/bin/ux-toolkit-kit-debug",
         "tools/ci/phpstan/vendor/bin/phpstan",
         "node_modules/@playwright/test/package.json",
     }
@@ -160,7 +162,6 @@ class DevCliTest(unittest.TestCase):
         self.assertEqual(
             out.getvalue().strip().splitlines(),
             [
-                "composer install --working-dir=website --no-interaction --no-progress",
                 "composer install --working-dir=test-host --no-interaction --no-progress",
                 "(cd test-host && php bin/console tailwind:build)",
             ],
@@ -169,11 +170,13 @@ class DevCliTest(unittest.TestCase):
         out = io.StringIO()
         self.assertEqual(main(["--dry-run", "bootstrap", "--for=php"], ctx=ctx, stdout=out, stderr=err), 0)
         lines = out.getvalue().strip().splitlines()
+        self.assertIn("(cd test-host && php bin/console tailwind:build)", lines)
         self.assertIn(
             "composer install --working-dir=tools/ci/phpstan --no-interaction --no-progress --no-plugins --no-scripts",
             lines,
         )
         self.assertIn("(cd test-host && php bin/console cache:warmup --env=test)", lines)
+        self.assertNotIn("composer install --working-dir=website --no-interaction --no-progress", lines)
         self.assertNotIn("npm ci", lines)
 
         out = io.StringIO()
@@ -230,11 +233,14 @@ class DevCliTest(unittest.TestCase):
             ("attributes/src", "data-table/src", "test-host/src/DataTable", "test-host/tests"),
         )
 
-        # Missing PHPStan produces clear bootstrap hint.
+        # Missing PHPStan produces clear bootstrap hint on real run, while --dry-run still prints commands.
         ctx_no_stan, _ = _make_dev_context(existing_files={"test-host/vendor/autoload.php"})
         err_stan = io.StringIO()
         self.assertEqual(main(["phpstan"], ctx=ctx_no_stan, stdout=io.StringIO(), stderr=err_stan), 1)
         self.assertIn("./tools/dev bootstrap --for=php", err_stan.getvalue())
+        dry_stan = io.StringIO()
+        self.assertEqual(main(["phpstan", "--dry-run"], ctx=ctx_no_stan, stdout=dry_stan, stderr=io.StringIO()), 0)
+        self.assertIn("tools/ci/phpstan/vendor/bin/phpstan", dry_stan.getvalue())
 
     def test_mago_supports_root_website_custom_args_and_missing_binary_hint(self) -> None:
         ctx, executed = _make_dev_context()
@@ -310,8 +316,22 @@ class DevCliTest(unittest.TestCase):
     def test_lint_kit_site_and_e2e_commands(self) -> None:
         ctx, executed = _make_dev_context()
 
-        self.assertEqual(main(["lint-kit", "--fast"], ctx=ctx, stdout=io.StringIO(), stderr=io.StringIO()), 0)
+        self.assertEqual(main(["check", "--fast"], ctx=ctx, stdout=io.StringIO(), stderr=io.StringIO()), 0)
         self.assertEqual(executed[-1].argv, ("./tools/check", "--fast"))
+
+        executed.clear()
+        dry_lint = io.StringIO()
+        self.assertEqual(main(["lint-kit", "--dry-run"], ctx=ctx, stdout=dry_lint, stderr=io.StringIO()), 0)
+        self.assertIn("tools/check_kit_archive.py", dry_lint.getvalue())
+        self.assertIn("ux-toolkit-kit-lint", dry_lint.getvalue())
+        self.assertIn("ux-toolkit-kit-debug", dry_lint.getvalue())
+
+        self.assertEqual(main(["lint-kit"], ctx=ctx, stdout=io.StringIO(), stderr=io.StringIO()), 0)
+        lint_argvs = [spec.argv for spec in executed]
+        self.assertIn(("python3", "-I", "-S", "-B", "tools/check_kit_archive.py"), lint_argvs)
+        self.assertTrue(any(argv[:2] == ("git", "archive") for argv in lint_argvs), lint_argvs)
+        self.assertTrue(any(argv[0] == "test-host/vendor/bin/ux-toolkit-kit-lint" for argv in lint_argvs), lint_argvs)
+        self.assertIn(("test-host/vendor/bin/ux-toolkit-kit-debug", "."), lint_argvs)
 
         executed.clear()
         self.assertEqual(main(["site", "--out", "/tmp/custom-site"], ctx=ctx, stdout=io.StringIO(), stderr=io.StringIO()), 0)
@@ -327,6 +347,9 @@ class DevCliTest(unittest.TestCase):
         self.assertEqual(executed[-1].argv, ("npx", "--no-install", "playwright", "test", "--project=smoke", "--workers=2"))
 
         ctx_no_nm, _ = _make_dev_context(existing_files=set())
+        dry_e2e = io.StringIO()
+        self.assertEqual(main(["e2e", "--dry-run", "--project=smoke"], ctx=ctx_no_nm, stdout=dry_e2e, stderr=io.StringIO()), 0)
+        self.assertIn("npx --no-install playwright test --project=smoke", dry_e2e.getvalue())
         err_nm = io.StringIO()
         self.assertEqual(main(["e2e"], ctx=ctx_no_nm, stdout=io.StringIO(), stderr=err_nm), 1)
         self.assertIn("./tools/dev bootstrap --for=e2e", err_nm.getvalue())

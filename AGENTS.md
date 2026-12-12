@@ -5,7 +5,7 @@ Contributor guide for developing UXor (does not govern consuming applications). 
 ## Start here
 
 - [CONTRIBUTING.md](CONTRIBUTING.md) — setup, checks, commits/PRs, releases, and [project boundaries](CONTRIBUTING.md#project-boundaries).
-- `./tools/doctor --json` (readiness), `./tools/check --changed --json` (diff-scoped checks + lanes), `./tools/check` (all static checks + Python tool tests), and `./tools/dev` (`php`, `phpstan`, `mago`, `mate`, `site`, `e2e`, `bootstrap`, `hooks`).
+- `./tools/doctor --json` (readiness), `./tools/check --changed --json` (diff-scoped checks + lanes), `./tools/check` (all static checks + Python tool tests), and `./tools/dev` (`bootstrap`, `up`, `down`, `check`, `php`, `phpstan`, `mago`, `mate`, `lint-kit`, `site`, `e2e`, `hooks`).
 - `./tools/setup-agent` — opt-in local MCP setup (Serena + Symfony AI Mate via a revision-bound Git-dir launcher; gitignored).
 - [docs/ONTOLOGY.md](docs/ONTOLOGY.md) — durable boundaries, canonical terms, and retired vocabulary (`config/project/ontology.json`, maintainer-ratified only).
 - [docs/CI.md](docs/CI.md) — workflows, lanes, targeted vs. full CI, and failure diagnosis.
@@ -32,4 +32,4 @@ Contributor guide for developing UXor (does not govern consuming applications). 
 - **Branches:** `dev` is the default PR target (`type/short-topic`); `main` accepts only `dev` or `release/X.Y.Z`; `work/<initiative>` for multi-release work.
 - **Commits & PRs:** follow [Commits and pull requests](CONTRIBUTING.md#commits-and-pull-requests) (`type(scope): verb and outcome`, <=72 chars, contributor's Git identity).
 - **No AI attribution:** public UXor material (commits, branches, PRs, issues, comments, files, artifacts) must never identify any AI model, assistant, provider, or harness as author, reviewer, or router (no co-author trailers, footers, or session links).
-- **No unrequested GitHub mentions:** check outgoing GitHub text with `python3 -I -S -B tools/check_github_mentions.py --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits`.
+- **No unrequested GitHub mentions:** check outgoing GitHub text with `python3 -I -S -B tools/check_github_mentions.py --redact --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits --commit <sha>` (or `--surface pr-body <draft-file>`).

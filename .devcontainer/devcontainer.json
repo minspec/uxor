@@ -4,13 +4,13 @@
 // lifecycle command hooks.
 //
 // After reviewing and trusting the checkout, run setup commands manually in the container terminal:
-//   composer install --working-dir=test-host --no-interaction && ./tools/check --fast
+//   ./tools/doctor --for=php && ./tools/dev bootstrap --for=php && ./tools/check --fast
 //
 // For Playwright E2E tests (Node.js + pinned browser container in config/ci/playwright-image.json) or the
 // FrankenPHP Docker test host (test-host/compose.yaml), run Docker and Node.js directly on the host
 // rather than forwarding the host Docker socket into this container. For optional Mago checks
-// (mago.toml, version 1.61.0, PHP 8.4), install Mago separately from its official release package
-// or container.
+// (mago.toml and website/mago.toml, version 1.61.0, PHP 8.4), install Mago separately from its official
+// release package (https://mago.carthage.software/guide/getting-started/installation) or container.
 {
     "name": "UXor",
     "image": "mcr.microsoft.com/devcontainers/php:1-8.4-bookworm@sha256:5b7eb0fa180636ba5a610bb0757a202c95de7665bb7e45e9f7961ee331889dd8",

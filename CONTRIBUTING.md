@@ -30,9 +30,11 @@ interactive browser behavior or E2E specs.
 ```bash
 ./tools/doctor --for=docs
 ./tools/dev bootstrap --for=docs
-./tools/check --changed
+./tools/check --changed --run
 website/vendor/bin/phpunit -c website/phpunit.xml.dist
 ```
+
+*(Preview the static site locally with `tools/build-static.sh _site/uxor --website-only --base-path=/uxor` and `python3 -m http.server 8001 --bind 127.0.0.1 --directory _site` -> `http://127.0.0.1:8001/uxor/`. Note: editing a recipe `README.md` activates additional CI lanes because recipe READMEs contain executable preview examples; for prose-only edits, Track 1 local checks + CI are enough.)*
 
 ### Track 2: Recipe & PHP (+ `test-host/vendor`, ~2m)
 
@@ -42,7 +44,7 @@ website/vendor/bin/phpunit -c website/phpunit.xml.dist
 ./tools/dev php
 ```
 
-*(Direct commands when not using `./tools/dev`: `composer -d test-host install`, `php test-host/bin/console tailwind:build`, and `CREATE_SNAPSHOTS=false test-host/vendor/bin/phpunit -c test-host/phpunit.dist.xml` — recipes load directly from `<recipe>/` with no copy step.)*
+*(Direct commands when not using `./tools/dev`: `composer -d test-host install`, `php test-host/bin/console tailwind:build`, and `CREATE_SNAPSHOTS=false test-host/vendor/bin/phpunit -c test-host/phpunit.dist.xml` — recipes load directly from `<recipe>/` with no copy step. Use `--for=recipe` for Tailwind + `test-host` without PHPStan, or `--for=php` to include PHPStan level 8.)*
 
 ### Track 3: Interactive & E2E (+ Docker + Node/Playwright, ~5m)
 
@@ -53,7 +55,7 @@ website/vendor/bin/phpunit -c website/phpunit.xml.dist
 TEST_HOST_URL=https://localhost npx playwright test --project=smoke --project=examples --workers=2
 ```
 
-Use `./tools/check --changed --run` (or `--changed --json`) to map and execute the selected local static checks and Python tool tests for your diff. Optional local coding-agent tooling (Serena + Symfony AI Mate MCP) is available via `./tools/setup-agent --print` (preview) or `./tools/setup-agent --apply`.
+Use `./tools/check --changed --run` (or `--changed --json`) to map and execute the selected local static checks and Python tool tests for your diff. Optional local coding-agent MCP setup (Serena + revision-bound Symfony AI Mate launcher, gitignored) is available via `./tools/setup-agent --client=<claude|codex|agy|cursor|custom> --dry-run` (or `--print` for snippets; drop `--dry-run` to write files, and re-run with `--client=<client>` after `HEAD` changes to approve the new revision for Mate).
 
 ## Contributor resources
 
@@ -62,9 +64,11 @@ Use this index to find the canonical guide, local verification command, or task 
 | Resource | Purpose |
 |---|---|
 | [`./tools/doctor`](tools/doctor) | Environment readiness probe by track (`--for=docs\|recipe\|php\|e2e\|all`, `--json`) |
-| [`./tools/dev`](tools/dev) | Local workflow launcher (`bootstrap`, `up`, `down`, `php`, `phpstan`, `mago`, `mate`, `site`, `e2e`, `lint-kit`) |
-| [`./tools/setup-agent`](tools/setup-agent) | Opt-in local Serena + Symfony AI Mate MCP setup (writes gitignored local configs only; `--print` to preview) |
-| [`./tools/check`](tools/check) | Single local entry point: runs all 19 fast static checks and isolated Python tool tests (zero Node.js), or `--changed` / `--changed --json` to map your diff to exact CI lanes and local commands |
+| [`./tools/dev`](tools/dev) | Local workflow launcher (`bootstrap`, `up`, `down`, `check`, `php`, `phpstan`, `mago`, `mate`, `lint-kit`, `site`, `e2e`, `hooks`) |
+| [`./tools/setup-agent`](tools/setup-agent) | Opt-in local Serena + Symfony AI Mate MCP setup (writes gitignored local configs only; `--client=<client> --dry-run` or `--print` to preview) |
+| [`tools/scaffold-recipe.py`](tools/scaffold-recipe.py) | Starter recipe generator (`--type`, `--stimulus`, `--php`, `--dry-run`) creating manifest, Twig, controller, PHP, spec stub, and next-step checklist |
+| [`./tools/check`](tools/check) | Single local entry point: runs all 18 fast static checks + isolated Python tool tests (19 total, zero Node.js), or `--changed` / `--changed --json` to map your diff to exact CI lanes and local commands |
+| [`.devcontainer/devcontainer.json`](.devcontainer/devcontainer.json) | Optional digest-pinned PHP 8.4 + Composer + Git devcontainer (no Docker socket forwarding, no automatic lifecycle hooks) |
 | [`docs/CI.md`](docs/CI.md) | Unified CI and workflows reference: all 9 GitHub Actions workflows, change-based lane selection, targeted vs. full browser shards, caches, audits, release checks, and failure diagnosis |
 | [`docs/TESTING.md`](docs/TESTING.md) | Testing patterns cookbook: Playwright, Turbo, Live Components, PHPUnit, Symfony profiler diagnostics, hostile props, CSP, accessibility, Tier 3 mechanics, and fault injection |
 | [`docs/TEST-INVENTORY.md`](docs/TEST-INVENTORY.md) | Executable coverage matrix mapping recipes, transitions, browser specs, and PHPUnit classes (enforced by `tools/test_inventory.py`) |
@@ -164,10 +168,10 @@ renders ([`docs/TESTING.md`](docs/TESTING.md#browsers)).
   `mcr.microsoft.com/playwright` Docker image (`config/ci/playwright-image.json`) so screenshots match committed baselines;
   after bumping `@playwright/test`, run `node tests/e2e/playwright-image.mjs --refresh` and commit the updated pin
   ([`docs/NOTES.md`](docs/NOTES.md)).
-- **Symfony AI Mate:** set `PROFILER_COLLECT=1` in `test-host/.env.dev.local` and run
-  `docker compose exec php vendor/bin/mate tools:list` (or `vendor/bin/mate tools:list` natively) to inspect request
-  profiles and services ([`docs/TESTING.md`](docs/TESTING.md#browser-request-profiles)). Coding agents read
-  `test-host/AGENTS.md`.
+- **Mago (fast local PHP diagnostics):** PHPStan level 8 (`./tools/dev phpstan`) is the CI gate; install [Mago](https://mago.carthage.software/guide/getting-started/installation) (`mago.toml` and `website/mago.toml` pin `1.61.0`) for fast local lint and analysis via `./tools/dev mago` (kit recipes + `test-host/` + `tools/kit/`) and `./tools/dev mago website` (`website/`).
+- **Symfony AI Mate:** run `./tools/dev mate tools:list` from the repository root (auto-routes to the running `test-host` Docker container via `exec -T`, or falls back to native PHP). For request profiler inspection, set `PROFILER_COLLECT=1` in `test-host/.env.dev.local` and restart Docker if using Compose ([`docs/TESTING.md`](docs/TESTING.md#browser-request-profiles)). Coding agents read `test-host/AGENTS.md`.
+- **Optional commit-msg hook:** run `./tools/dev hooks install` (or `status` / `uninstall`) to install a self-contained `.git/hooks/commit-msg` hook that checks commit title format, GitHub mentions, and AI attribution rules locally without mutating `core.hooksPath`.
+- **Devcontainer:** an optional digest-pinned PHP 8.4 + Composer + Git container lives at [`.devcontainer/devcontainer.json`](.devcontainer/devcontainer.json) (manual setup only; run Docker and Playwright directly on the host).
 - **Trust boundary:** the test host compiles every `{"preview":true}` README example as Twig and exposes development
   labs, so run it only on trusted checkouts ([`docs/TEST-HOST-SECURITY.md`](docs/TEST-HOST-SECURITY.md)).
 
@@ -193,19 +197,11 @@ full (8 shard) browser execution, build caches, locked vs. moving lanes, and ima
 ./tools/check --changed --run       # print commands and run selected static checks + tool tests
 ```
 
-- **Kit lint & debug:** lint the exported archive (commit first so `git archive HEAD` sees your edits) and inspect
-  recipe metadata with `test-host/vendor/bin/ux-toolkit-kit-debug .` (exact lint command printed by
-  `./tools/check --changed`).
-- **PHP tests & snapshots:** rebuild CSS (`(cd test-host && php bin/console tailwind:build)`), then run
-  `(cd test-host && CREATE_SNAPSHOTS=false bin/phpunit)` (or prefix with `docker compose exec php` from `test-host/`).
-  Use `CREATE_SNAPSHOTS=true` for intentionally added snapshots and `UPDATE_SNAPSHOTS=true` to review intentional
-  markup diffs under `test-host/tests/Twig/__snapshots__/` ([`docs/TESTING.md`](docs/TESTING.md)).
-- **Playwright browser tests:** `npx playwright test` runs six projects (`smoke`, `examples`, and `-firefox` / `-webkit`
-  variants; Firefox and WebKit skip `@screenshot` comparisons and broad `a11y.spec.ts` scans). Run
-  `npx playwright test --list <spec>` before reading a result to verify which projects execute. Against the Docker test
-  host, run `TEST_HOST_URL=https://localhost npx playwright test --project=smoke --project=examples --workers=2`
-  (`tools/test-host-php` runs PHP inside the container). For an already running native server, set `TEST_HOST_URL` and
-  `PHP_BINARY=php`.
+- **Kit lint & debug:** run `./tools/dev lint-kit` (commit first so `git archive HEAD` sees your edits) to run `tools/check_kit_archive.py`, `ux-toolkit-kit-lint` against the exported archive, and `ux-toolkit-kit-debug .`.
+- **PHP tests, snapshots & static analysis:** run `./tools/dev php` (Composer validate, Tailwind build, PHP `-l`, Twig lint across all recipes, PHPUnit with `CREATE_SNAPSHOTS=false`, test cache warmup, and PHPStan level 8) or `./tools/dev phpstan` / `./tools/dev mago`. Use `CREATE_SNAPSHOTS=true` for intentionally added snapshots and `UPDATE_SNAPSHOTS=true` to review intentional markup diffs under `test-host/tests/Twig/__snapshots__/` ([`docs/TESTING.md`](docs/TESTING.md)).
+- **Playwright browser tests & debugging a single recipe:** `npx playwright test` runs six projects (`smoke`, `examples`, and `-firefox` / `-webkit` variants; Firefox and WebKit skip `@screenshot` comparisons and broad `a11y.spec.ts` scans). Always pass `--project=smoke --project=examples` (and `--workers=2`) locally unless testing Firefox/WebKit; run `npx playwright test --list <spec>` first to confirm matched tests. Against the Docker test host, prefix commands with `TEST_HOST_URL=https://localhost` (`./tools/dev e2e` does not set it automatically; `tools/test-host-php` runs PHP inside the container). For an already running native server, set `TEST_HOST_URL` and `PHP_BINARY=php`.
+  - **Single recipe:** Playwright executes prepared copies at `tests/e2e/examples/recipes/<recipe>.<file>.spec.ts` (passing `<recipe>/tests/<file>.spec.ts` directly matches 0 tests). To print the exact targeted commands for any recipe, run `python3 -I -S -B tools/ci/select_browser_tests.py scope --repo-root . --files <recipe>/README.md --timings config/ci/shard-timings.json --format local`.
+  - **Diagnostics & traces:** capture traces and Symfony profiler tokens with `npm run test:e2e:diagnostics -- <spec> -g '<title>'` (works for both `smoke` and `examples` specs; when testing against Docker, set `PROFILER_COLLECT=1` in `test-host/.env.dev.local`, restart Docker, and prefix with `TEST_HOST_URL=https://localhost` so `./tools/dev mate` reads the same container profiler store). Inspect visual diffs under `test-results/` and open traces with `npx playwright show-trace <path/to/trace.zip>`.
 - **Page guard & CSP:** every Playwright test blocks external requests and fails on console errors, uncaught page
   errors, local HTTP >= 400 responses, failed local requests, or Content Security Policy violations
   (`tests/e2e/fixtures.ts`, `test-host/src/EventListener/SecurityHeadersListener.php`).
@@ -268,11 +264,13 @@ Stimulus controllers under strict CSP, and sanitize every markup-shaping prop.
 - **Twig & Turbo forms:** access outer template blocks inside component content via `block(outerBlocks.name)`.
   Submitted Turbo forms must answer `303` on success and `422` on validation errors (Turbo Drive rejects `200`).
 - **PHP in recipes:** place PHP classes under `<recipe>/src/UXor/<Recipe>/` (`namespace App\UXor\<Recipe>`), add the
-  `psr-4` line in `test-host/composer.json` so the test host autoloads from source, document the PHP contract manually
-  in `<recipe>/README.md`, and keep PHPStan level 8 clean (`config/tools/phpstan.neon`).
-- **Never commit** `vendor/`, `test-host/vendor/`, `website/vendor/`, `test-host/var/`, `test-host/public/assets/`,
-  `test-host/assets/vendor/`, `node_modules/`, `coverage/`, or Playwright output (`test-results/`, `playwright-report/`,
-  `playwright-results/`).
+  `psr-4` line in `test-host/composer.json` so the test host autoloads from source, register services in
+  `test-host/config/services.yaml` when defining Twig extensions, components, or DI services, add `<recipe>/src` to
+  `mago.toml` (`[source].paths`), document the PHP contract manually in `<recipe>/README.md`, and keep PHPStan level 8
+  clean (`./tools/dev phpstan`, `config/tools/phpstan.neon`).
+- **Never commit** `_site/`, `vendor/`, `test-host/vendor/`, `website/vendor/`, `test-host/var/`,
+  `test-host/public/assets/`, `test-host/assets/vendor/`, `node_modules/`, `coverage/`, or Playwright output
+  (`test-results/`, `playwright-report/`, `playwright-results/`).
 
 ### CI and test names
 
@@ -298,18 +296,26 @@ search for exact references and update consumers together when renaming.
 
 ## Adding a recipe
 
-Follow these seven steps to add a new component or block recipe and wire it into previews, tests, contrast checks, and
-discovery indexes.
+Start with the recipe scaffolder to generate a compliant starter directory and exact next-step checklist:
 
-1. **Create `<recipe>/manifest.json`:** copy the pinned `$schema` from `stat-card/manifest.json`, set `type`
-   (`component` or `block`), `name`, `copy-files` (`templates/`, plus `assets/` and `src/` when present), and direct
-   `dependencies.recipe` (including `attributes` when calling `uxor_safe_attributes` or `uxor_safe_url`) and
+```bash
+python3 -I -S -B tools/scaffold-recipe.py <recipe> [--type=component|block|layout] [--stimulus] [--php] --dry-run
+```
+
+Drop `--dry-run` to write the files, then complete these seven steps to wire the recipe into previews, tests, contrast
+checks, and discovery indexes:
+
+1. **Refine `<recipe>/manifest.json`:** keep the pinned `$schema` (matching `stat-card/manifest.json`), `type`
+   (`component` or `block`), `name`, `copy-files` (`templates/`, plus `assets/` and `src/` when present), direct
+   `dependencies.recipe` (including `attributes` when calling `uxor_safe_attributes` or `uxor_safe_url`), and
    `dependencies.composer` (`tailwind_classes` needs `tales-from-a-dev/twig-tailwind-extra:^1.3.0`,
    `twig/html-extra:^3.24.0`, and `symfony/ux-twig-component:^3.5`; `html_cva` needs `twig/html-extra` and
    `twig/extra-bundle`; icons need `symfony/ux-icons`). Give each package a single constraint (`^3.5`) or none, never
    `^7.4|^8.0` because shells read `|` as a pipe.
-2. **Add source files:** `<recipe>/templates/components/<Name>.html.twig` (parts in `<Name>/<Part>.html.twig`),
-   optional `<recipe>/assets/controllers/uxor_<snake>_controller.js`, and optional `<recipe>/src/UXor/<Recipe>/`.
+2. **Add source files & optional PHP wiring:** `<recipe>/templates/components/<Name>.html.twig` (parts in
+   `<Name>/<Part>.html.twig`), optional `<recipe>/assets/controllers/uxor_<snake>_controller.js`, and optional
+   `<recipe>/src/UXor/<Recipe>/` (register PSR-4 autoloading in `test-host/composer.json`, service wiring in
+   `test-host/config/services.yaml`, and `<recipe>/src` in `mago.toml`).
 3. **Write `<recipe>/README.md`:** `# Title`, one-line summary, opening example, `## Installation` holding only
    `::: installation`, `## Usage` with ```` ```twig {"preview":true} ```` examples (plain ```` ```twig ```` shows code
    only), and `## API Reference` holding `::: api-reference`.
@@ -322,12 +328,12 @@ discovery indexes.
    `<recipe>/tests/screenshots/*-{light,dark}.png`, and commit them with the recipe.
 6. **Add browser & inventory coverage:** give any recipe with a controller a spec (`<recipe>/tests/*.spec.ts` or a `/lab`
    scenario in `test-host/src/Controller/LabController.php`, `test-host/templates/lab/`, `tests/e2e/lab.<scenario>.spec.ts`,
-   and `config/tests/lab-pages.json` / `NON_PAGE_ROUTES` in `LabPageInventoryTest.php`), add its row to
-   [`docs/TEST-INVENTORY.md`](docs/TEST-INVENTORY.md), and add any new color pair to `config/tests/contrast-pairs.json` (4.5:1
-   text; 3:1 icons, bars, and focus rings).
+   and `config/tests/lab-pages.json` / `NON_PAGE_ROUTES` in `LabPageInventoryTest.php`), add both its `## The matrix`
+   row and `recipe:<slug>` citation in [`docs/TEST-INVENTORY.md`](docs/TEST-INVENTORY.md) (`python3 -I -S -B tools/test_inventory.py`),
+   and add any new color pair to `config/tests/contrast-pairs.json` (4.5:1 text; 3:1 icons, bars, and focus rings).
 7. **Register and verify:** add the recipe to [`docs/RECIPES.md`](docs/RECIPES.md) (mark `✦` if it ships a controller),
    run `python3 -I -S -B tools/llms_txt.py`, add a `CHANGELOG.md` entry under `## [Unreleased]`, commit, and run
-   `./tools/check`, `./tools/check --changed`, kit lint, `ux-toolkit-kit-debug`, PHPUnit, and Playwright.
+   `./tools/check`, `./tools/dev lint-kit`, `./tools/dev php`, `./tools/dev mago`, and Playwright.
 
 **A test-host route** updates four places together: its `uxor_security` category (and `uxor_csrf` for non-`/lab` POST
 routes, checked by `RouteSecurityTest`; see [`docs/TEST-HOST-SECURITY.md`](docs/TEST-HOST-SECURITY.md)),
@@ -340,8 +346,8 @@ Documentation lives once in canonical repository Markdown and builds identically
 [`tools/build-static.sh`](tools/build-static.sh).
 
 ```sh
-# Website only (no test host required)
-tools/build-static.sh _site --website-only --base-path=/uxor
+# Website only (no test host required; _site/ is gitignored)
+tools/build-static.sh _site/uxor --website-only --base-path=/uxor
 
 # Combined website + exported recipe previews
 tools/build-static.sh _site/uxor --base-path=/uxor
@@ -390,8 +396,8 @@ Docs-waiver: alert class order only, nothing the README shows changes
 `<recipe>/tests/screenshots/*.png` are the Chromium baselines Playwright compares against; never update them as a side
 effect. Put intentional visual changes in a dedicated commit:
 
-1. Run `npx playwright test --project=examples --update-snapshots`.
-2. Check `git status`, keep only intended baseline changes, and review every diff image.
+1. Update only the affected recipe (`TEST_HOST_URL=https://localhost npx playwright test tests/e2e/examples/examples.spec.ts tests/e2e/examples/recipes/<recipe>.<file>.spec.ts --project=examples --grep '<recipe>/' --workers=2 --update-snapshots`), or all examples (`TEST_HOST_URL=https://localhost npx playwright test --project=examples --workers=2 --update-snapshots`).
+2. Check `git status`, keep only intended baseline changes, and review every diff image (Playwright writes visual diffs under `test-results/`).
 
 ## Commits and pull requests
 

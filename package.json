@@ -6,7 +6,7 @@
     "license": "MIT",
     "scripts": {
         "test:e2e": "playwright test",
-        "test:e2e:diagnostics": "PROFILER_COLLECT=1 playwright test --project=smoke --workers=1 --trace=on --output=playwright-results/diagnostics"
+        "test:e2e:diagnostics": "PROFILER_COLLECT=1 playwright test --project=smoke --project=examples --workers=1 --trace=on --output=playwright-results/diagnostics"
     },
     "devDependencies": {
         "@axe-core/playwright": "^4.14.1",

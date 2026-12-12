@@ -12,7 +12,8 @@
 /tests/e2e/examples/recipes/
 /tests/.prepare/
 
-# Local Composer / Python caches if created at the repository root or PHPStan tool dir
+# Local Composer / Python caches and local static-site preview output
+/_site/
 /vendor/
 /tools/ci/phpstan/vendor/
 __pycache__/

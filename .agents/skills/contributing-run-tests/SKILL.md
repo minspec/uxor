@@ -33,7 +33,7 @@ Check listening ports first (`ss -ltn` on Linux, `lsof -nP -iTCP -sTCP:LISTEN` o
 | `WEBSITE_PORT` | `8037` | Static website test server (`website/playwright.config.ts`) |
 | `COMPOSE_PROJECT_NAME`, `HTTP_PORT`, `HTTPS_PORT`, `HTTP3_PORT` | Compose defaults | Docker test host (`test-host/compose.yaml`; export all four together and match `TEST_HOST_URL`) |
 
-- **Contributor CLI shortcuts (`./tools/dev`)**: `./tools/dev bootstrap [--for=...]`, `./tools/dev hooks [install|uninstall|status]`, `./tools/dev php`, `./tools/dev phpstan`, `./tools/dev mago [website]`, `./tools/dev mate <args...>`, `./tools/dev site`, and `./tools/dev e2e` auto-route `test-host` commands to the running Compose `php` container or native PHP.
+- **Contributor CLI shortcuts (`./tools/dev`)**: `./tools/dev bootstrap [--for=...]`, `./tools/dev hooks [install|uninstall|status]`, `./tools/dev check`, `./tools/dev lint-kit`, `./tools/dev php`, `./tools/dev phpstan`, `./tools/dev mago [website]`, `./tools/dev mate <args...>` (auto-routes to the running Compose `php` container or native PHP), `./tools/dev site`, and `./tools/dev e2e` (prefix `TEST_HOST_URL=https://localhost` for Docker).
 - **Docker host** (keep `XDEBUG_MODE=off`): `(cd test-host && docker compose up --wait && docker compose exec php bin/console tailwind:build)`
 - **Native PHP 8.4+**: `(cd test-host && composer install && php bin/console tailwind:build)`
 - Delete stale `test-host/public/assets/` before testing live sources (or re-run `asset-map:compile` if testing compiled assets).
@@ -46,10 +46,11 @@ Check listening ports first (`ss -ltn` on Linux, `lsof -nP -iTCP -sTCP:LISTEN` o
   { git ls-files -z '*.php' ':(exclude)website/**'; git ls-files -z test-host/bin/console test-host/bin/phpunit; } | xargs -0 -n1 php -l -f
   (cd test-host && dirs=(templates); for m in ../*/manifest.json; do d="${m%/manifest.json}/templates"; [ -d "$d" ] && dirs+=("$d"); done; php bin/console lint:twig "${dirs[@]}")
   (cd test-host && CREATE_SNAPSHOTS=false bin/phpunit)
+  (cd test-host && php bin/console cache:warmup --env=test)
   dirs=(); for m in */manifest.json; do [ -d "${m%/manifest.json}/src" ] && dirs+=("${m%/manifest.json}/src"); done
-  phpstan analyse -c config/tools/phpstan.neon --autoload-file=test-host/vendor/autoload.php -- "${dirs[@]}" test-host/src/DataTable test-host/tests
+  tools/ci/phpstan/vendor/bin/phpstan analyse -c config/tools/phpstan.neon --autoload-file=test-host/vendor/autoload.php -- "${dirs[@]}" test-host/src/DataTable test-host/tests
   ```
-- **Kit archive lint (`lint-kit` lane; commit first)**:
+- **Kit archive lint (`lint-kit` lane; commit first)**: `./tools/dev lint-kit`, or:
   ```bash
   python3 -I -S -B tools/check_kit_archive.py
   tmp=$(mktemp -d) && git archive HEAD | tar -x -C "$tmp" && test-host/vendor/bin/ux-toolkit-kit-lint "$tmp" && rm -rf "$tmp"

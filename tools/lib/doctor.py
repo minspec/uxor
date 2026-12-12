@@ -748,7 +748,14 @@ def _shellcheck_version(stdout: str) -> str:
 def _check_serena(ctx: ProbeContext) -> CheckResult:
     serena_bin = ctx.which("serena")
     uvx_bin = ctx.which("uvx")
-    config_candidates = (".serena/project.yml", ".mcp.json", ".claude/settings.local.json")
+    config_candidates = (
+        ".serena/project.yml",
+        ".mcp.json",
+        ".claude/settings.local.json",
+        ".codex/config.toml",
+        ".cursor/mcp.json",
+        ".agents/plugins/uxor-local/mcp_config.json",
+    )
     configs = [rel for rel in config_candidates if ctx.is_file(ctx.repo_root / rel)]
 
     found_tools: list[str] = []
@@ -797,15 +804,13 @@ def run_doctor(track: str = "all", ctx: ProbeContext | None = None) -> dict[str,
         exts = DOCS_PHP_EXTENSIONS if track == "docs" else FULL_PHP_EXTENSIONS
         checks.append(_check_php_extensions(probe, exts, php_present))
         checks.append(_check_composer(probe))
+
+    if track in ("docs", "all"):
         checks.append(_check_website_vendor(probe))
 
     if track in ("recipe", "php", "all"):
         checks.append(_check_test_host_vendor(probe))
-
-    if track in ("recipe", "all"):
         checks.append(_check_tailwind_build(probe))
-
-    if track in ("recipe", "php", "all"):
         checks.append(_check_phpstan_vendor(probe, required=(track in ("php", "all"))))
 
     if track in ("e2e", "all"):
@@ -906,8 +911,19 @@ def format_human_report(report: Mapping[str, Any]) -> str:
 
     fixes = [item for item in checks if item["status"] in ("missing", "warn") and item.get("fix")]
     if fixes:
+        bootstrap_prefix = "./tools/dev bootstrap --for="
+        missing_bootstraps = [
+            item for item in fixes if item["status"] == "missing" and str(item["fix"]).startswith(bootstrap_prefix)
+        ]
+        collapsed_bootstrap = len(missing_bootstraps) > 1
         fix_lines = ["Suggested fixes"]
+        if collapsed_bootstrap:
+            labels = ", ".join(str(item["label"]) for item in missing_bootstraps)
+            fix_lines.append(f"  [MISSING] {labels}:")
+            fix_lines.append(f"    ./tools/dev bootstrap --for={track}")
         for item in fixes:
+            if collapsed_bootstrap and item in missing_bootstraps:
+                continue
             badge = str(item["status"]).upper()
             fix_lines.append(f"  [{badge}] {item['label']}:")
             fix_lines.append(f"    {item['fix']}")

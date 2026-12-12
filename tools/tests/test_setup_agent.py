@@ -211,6 +211,9 @@ class SetupAgentTest(unittest.TestCase):
         self.assertNotIn("  - mago\n", serena_yml)
         self.assertNotIn("ls_specific_settings:", serena_yml)
         self.assertIn('"website/vendor/**"', serena_yml)
+        self.assertNotIn('"test-host/src/UXor/**"', serena_yml)
+        self.assertIn("./tools/setup-agent --client=claude --force", serena_yml)
+        self.assertIn("./tools/setup-agent --client=claude", wrapper_path.read_text(encoding="utf-8"))
         self.assertIn("\nread_only: true\n", serena_yml)
         self.assertNotIn("\nread_only: false\n", serena_yml)
 

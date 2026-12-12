@@ -356,6 +356,9 @@ class DoctorTest(unittest.TestCase):
                 "tools/ci/phpstan/vendor/bin/phpstan",
                 "node_modules/@playwright/test/package.json",
                 ".serena/project.yml",
+                ".codex/config.toml",
+                ".cursor/mcp.json",
+                ".agents/plugins/uxor-local/mcp_config.json",
             },
         )
         out, err = io.StringIO(), io.StringIO()
@@ -369,7 +372,13 @@ class DoctorTest(unittest.TestCase):
             self.assertEqual(by_id[opt_id]["status"], "warn")
             self.assertIsNotNone(by_id[opt_id]["fix"])
         self.assertIn("1.61.0", by_id["mago"]["detail"])
-        self.assertIn(".serena/project.yml", by_id["serena"]["detail"])
+        for expected_cfg in (
+            ".serena/project.yml",
+            ".codex/config.toml",
+            ".cursor/mcp.json",
+            ".agents/plugins/uxor-local/mcp_config.json",
+        ):
+            self.assertIn(expected_cfg, by_id["serena"]["detail"])
 
     def test_human_output_lists_fixes_only_for_missing_and_warn_items(self) -> None:
         # Healthy env -> zero Suggested fixes section.
@@ -391,6 +400,15 @@ class DoctorTest(unittest.TestCase):
         self.assertIn("[WARN] actionlint:", partial_text)
         self.assertNotIn("[OK]", partial_text)
         self.assertNotIn("Python 3:", partial_text)
+
+        # Missing multiple php-track deps collapses overlapping bootstrap hints to one track command and omits website/vendor.
+        php_report = run_doctor("php", ctx=partial_ctx)
+        php_ids = {item["id"] for item in php_report["checks"]}
+        self.assertNotIn("website-vendor", php_ids)
+        php_text = format_human_report(php_report)
+        self.assertIn("[MISSING] test-host/vendor, tools/ci/phpstan/vendor:", php_text)
+        self.assertEqual(php_text.count("./tools/dev bootstrap --for="), 1)
+        self.assertIn("./tools/dev bootstrap --for=php", php_text)
 
     def test_subprocess_entrypoint_emits_valid_json_in_isolated_mode(self) -> None:
         env = {**os.environ, "PYTHONPATH": "/nonexistent-poison-dir"}

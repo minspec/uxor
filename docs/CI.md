@@ -178,23 +178,24 @@ For heavier lanes that need PHP, Docker, or Playwright, `./tools/check --changed
 diff. Core lane commands from the repository root:
 
 ```sh
-# Kit PHP: dash-safe PHP syntax lint, Composer validate, Twig syntax, PHPUnit, PHPStan
+# Kit PHP: dash-safe PHP syntax lint, Composer validate, Twig syntax, PHPUnit, PHPStan (or run ./tools/dev php)
 { git ls-files -z '*.php' ':(exclude)website/**'; git ls-files -z test-host/bin/console test-host/bin/phpunit; } | xargs -0 -n1 php -l -f
 (cd test-host && composer validate --no-check-publish --strict)
 (cd test-host && php bin/console tailwind:build)
 (cd test-host && dirs=(templates); for m in ../*/manifest.json; do d="${m%/manifest.json}/templates"; [ -d "$d" ] && dirs+=("$d"); done; php bin/console lint:twig "${dirs[@]}")
 (cd test-host && CREATE_SNAPSHOTS=false bin/phpunit)
+(cd test-host && php bin/console cache:warmup --env=test)
 dirs=(); for m in */manifest.json; do [ -d "${m%/manifest.json}/src" ] && dirs+=("${m%/manifest.json}/src"); done
-phpstan analyse -c config/tools/phpstan.neon --autoload-file=test-host/vendor/autoload.php -- "${dirs[@]}" test-host/src/DataTable test-host/tests
+tools/ci/phpstan/vendor/bin/phpstan analyse -c config/tools/phpstan.neon --autoload-file=test-host/vendor/autoload.php -- "${dirs[@]}" test-host/src/DataTable test-host/tests
 
-# Lint kit (git archive exports committed files only: commit first)
+# Lint kit (git archive exports committed files only: commit first; or run ./tools/dev lint-kit)
 tmp=$(mktemp -d) && git archive HEAD | tar -x -C "$tmp" && test-host/vendor/bin/ux-toolkit-kit-lint "$tmp" && rm -rf "$tmp"
 
-# Static site & Runtime export
+# Static site & Runtime export (_site/ is gitignored)
 (cd website && composer install && vendor/bin/phpunit)
 tools/build-static.sh _site/uxor --website-only --base-path=/uxor
 WEBSITE_OUTPUT="$PWD/_site/uxor" npx playwright test --config=website/playwright.config.ts
-tools/build-static.sh _site --runtime-only --base-path=/uxor  # delete test-host/public/assets/ afterwards
+tools/build-static.sh _site/uxor --runtime-only --base-path=/uxor  # delete test-host/public/assets/ afterwards
 
 # Browser checks (against running Docker test host, Xdebug off)
 node --test 'tests/e2e/*.test.mjs'
@@ -448,8 +449,8 @@ lists per-step outcomes, and each browser shard finishes with
 | *Quick checks* (*Workflows*) | `actionlint` or `release-plan.sh` output | `actionlint && bash tools/tests/release-plan.sh` |
 | *Lint kit* (`locked` / `minimum`) | Kit lint output on exported archive | Commit first, then export `git archive HEAD` and run `ux-toolkit-kit-lint` |
 | *Kit PHP and Runtime export* | Separate Syntax, Twig, Mate, PHPUnit, PHPStan, and Runtime export steps | `./tools/check --changed` `[php]` / `[runtime-export]` blocks |
-| *Static site* | Website PHPUnit, `fence_coverage.py --site`, or `website.spec.ts` | `(cd website && vendor/bin/phpunit)` and `tools/build-static.sh _site --website-only --base-path=/uxor` |
-| *Browser checks* | *Playwright summary*, `failed-attempts.json`, `trace.zip` | `TEST_HOST_URL=https://localhost npx playwright test <spec> --project=smoke --workers=2` |
+| *Static site* | Website PHPUnit, `fence_coverage.py --site`, or `website.spec.ts` | `(cd website && vendor/bin/phpunit)` and `tools/build-static.sh _site/uxor --website-only --base-path=/uxor` |
+| *Browser checks* | *Playwright summary*, `failed-attempts.json`, `trace.zip` | `TEST_HOST_URL=https://localhost npx playwright test <spec> --project=smoke --project=examples --workers=2` (recipe specs use `tests/e2e/examples/recipes/<recipe>.<file>.spec.ts`) |
 | *Fresh install* (skeleton & Symfony Docker) | Resolved versions in log (`ok: Symfony ...`) | `tools/tests/fresh-install.sh` or `KIT_REF=<pushed-sha> tools/tests/docker-install.sh --smoke` |
 | *Metadata* (*Mentions*) | Redacted surface name (`pull-request-title`, `commit <sha>`) | `python3 -I -S -B tools/check_github_mentions.py --redact --allow-file .github/mention-allowlist --ai-credits-file .github/ai-credits --commit HEAD` |
 
