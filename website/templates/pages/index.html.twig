@@ -39,12 +39,8 @@
         <div class="examples-overview">
             <section id="quickstart-agent" aria-labelledby="quickstart-agent-heading">
                 <h3 id="quickstart-agent-heading">Option 1 — Fast start with a coding agent</h3>
-                <p><strong>Recommended (dev-only):</strong> one <code>require-dev</code> install pulls in UXor Companion (<code>vendor/bin/uxor</code> plus Mate tools and skills), <code>symfony/ux-toolkit</code>, <code>symfony/http-client</code>, and <code>minspec/symple</code> (<code>auto-setup: false</code> by default). Production installs with <code>--no-dev</code> omit the dev packages and binaries, while <code>allow-plugins</code> and stability settings stay in <code>composer.json</code> (unset them if you later drop the companions).</p>
-                <pre tabindex="0"><code>composer config minimum-stability beta
-composer config prefer-stable true
-composer config allow-plugins.symfony/ai-mate-composer-plugin true
-composer config allow-plugins.minspec/symple true
-composer require --dev minspec/uxor-companion</code></pre>
+                <p><strong>Recommended (dev-only):</strong> one <code>require-dev</code> install pulls in UXor Companion (<code>vendor/bin/uxor</code> plus Mate tools and skills), <code>symfony/ux-toolkit</code>, <code>symfony/http-client</code>, and <code>{{ project_repos.symple.packageName }}</code> (<code>auto-setup: false</code> by default). Production installs with <code>--no-dev</code> omit the dev packages and binaries, while <code>allow-plugins</code> and stability settings stay in <code>composer.json</code> (unset them if you later drop the companions).</p>
+                <pre tabindex="0"><code>{{ quickstart_agent_commands|join("\n") }}</code></pre>
                 <p>Then tell your coding agent: <em>"Set up UXor in this Symfony app and build [your screen]."</em> The bundled skills (<code>uxor-setup</code>, <code>uxor-build</code>, <code>uxor-verify</code>) handle prerequisites, recipe planning and installation, wiring checks, and live verification. Review compatibility, plugin controls, and security boundaries in <a href="{{ path('app_guide', {name: 'install'}) }}#optional-companion-packages">Optional companion packages</a>.</p>
             </section>
             <section id="install" aria-labelledby="install-heading">

@@ -7,10 +7,12 @@ from collections.abc import Callable
 import unittest
 
 from tools.check_companions import (
+    COMPANION_CHECKED_CONFIGS,
     COMPANION_CHECKED_TEMPLATES,
     companion_docs_policy_problems,
     load_companion_checked_files,
 )
+from tools.lib.config import WEBSITE_SITE_CONFIG_REL
 from tools.lib.kit import REPO_ROOT
 
 
@@ -23,37 +25,40 @@ class CheckCompanionsTemplateAndQuickStartTest(unittest.TestCase):
         mutated[path] = transform(mutated[path])
         return "\n".join(companion_docs_policy_problems(mutated))
 
-    def test_loads_and_passes_website_landing_page_alongside_markdown(self) -> None:
+    def test_loads_and_passes_website_landing_page_and_site_config_alongside_markdown(self) -> None:
         for template in COMPANION_CHECKED_TEMPLATES:
             self.assertIn(template, self.checked_files)
+        for cfg_rel in COMPANION_CHECKED_CONFIGS:
+            self.assertIn(cfg_rel, self.checked_files)
         self.assertIn("INSTALL.md", self.checked_files)
         self.assertIn("README.md", self.checked_files)
         self.assertIn("FOR-AGENTS.md", self.checked_files)
         self.assertEqual(companion_docs_policy_problems(self.checked_files), [])
 
-    def test_landing_page_rejects_stale_allow_plugins_missing_plugin_and_undeclared_package(self) -> None:
+    def test_site_config_and_landing_page_reject_stale_plugins_missing_plugin_undeclared_pkg_and_handoff(self) -> None:
+        site_cfg = WEBSITE_SITE_CONFIG_REL
         landing = "website/templates/pages/index.html.twig"
 
         stale_plugin = self._mutate(
-            landing,
+            site_cfg,
             lambda s: s.replace(
-                "composer config allow-plugins.minspec/symple true",
-                "composer config allow-plugins.minspec/symple true\ncomposer config allow-plugins.carthage-software/mago true",
+                '"composer config allow-plugins.minspec/symple true"',
+                '"composer config allow-plugins.minspec/symple true", "composer config allow-plugins.carthage-software/mago true"',
             ),
         )
-        self.assertRegex(stale_plugin, r"website/templates/pages/index\.html\.twig configures undeclared or stale Composer plugin allow-plugins\.carthage-software/mago")
+        self.assertRegex(stale_plugin, r"config/website/site\.json configures undeclared or stale Composer plugin allow-plugins\.carthage-software/mago")
 
         missing_plugin = self._mutate(
-            landing,
-            lambda s: s.replace("composer config allow-plugins.minspec/symple true\n", ""),
+            site_cfg,
+            lambda s: s.replace('      "composer config allow-plugins.minspec/symple true",\n', ""),
         )
-        self.assertRegex(missing_plugin, r"website/templates/pages/index\.html\.twig runs composer require for minspec/uxor-companion without configuring required allow-plugins\.minspec/symple")
+        self.assertRegex(missing_plugin, r"config/website/site\.json runs composer require for minspec/uxor-companion without configuring required allow-plugins\.minspec/symple")
 
         undeclared_pkg = self._mutate(
-            landing,
+            site_cfg,
             lambda s: s.replace("composer require --dev minspec/uxor-companion", "composer require --dev minspec/nonexistent"),
         )
-        self.assertRegex(undeclared_pkg, r"website/templates/pages/index\.html\.twig runs composer require for undeclared companion package minspec/nonexistent")
+        self.assertRegex(undeclared_pkg, r"config/website/site\.json runs composer require for undeclared companion package minspec/nonexistent")
 
         missing_handoff = self._mutate(
             landing,
@@ -92,12 +97,21 @@ class CheckCompanionsTemplateAndQuickStartTest(unittest.TestCase):
 
     def test_rejects_comment_hidden_approvals_and_handoff_links_in_template_and_markdown(self) -> None:
         landing = "website/templates/pages/index.html.twig"
+        inline_placeholder = '<pre tabindex="0"><code>{{ quickstart_agent_commands|join("\\n") }}</code></pre>'
+        inline_base = (
+            '<pre tabindex="0"><code>composer config allow-plugins.symfony/ai-mate-composer-plugin true\n'
+            "composer config allow-plugins.minspec/symple true\n"
+            "composer require --dev minspec/uxor-companion</code></pre>"
+        )
 
         twig_commented_approval = self._mutate(
             landing,
             lambda s: s.replace(
-                "composer config allow-plugins.minspec/symple true",
-                "{# composer config allow-plugins.minspec/symple true #}",
+                inline_placeholder,
+                inline_base.replace(
+                    "composer config allow-plugins.minspec/symple true",
+                    "{# composer config allow-plugins.minspec/symple true #}",
+                ),
             ),
         )
         self.assertRegex(
@@ -108,8 +122,11 @@ class CheckCompanionsTemplateAndQuickStartTest(unittest.TestCase):
         html_commented_approval = self._mutate(
             landing,
             lambda s: s.replace(
-                "composer config allow-plugins.minspec/symple true",
-                "<!-- composer config allow-plugins.minspec/symple true -->",
+                inline_placeholder,
+                inline_base.replace(
+                    "composer config allow-plugins.minspec/symple true",
+                    "<!-- composer config allow-plugins.minspec/symple true -->",
+                ),
             ),
         )
         self.assertRegex(
@@ -118,7 +135,7 @@ class CheckCompanionsTemplateAndQuickStartTest(unittest.TestCase):
         )
 
         shell_commented_approval = self._mutate(
-            landing,
+            WEBSITE_SITE_CONFIG_REL,
             lambda s: s.replace(
                 "composer config allow-plugins.minspec/symple true",
                 "# composer config allow-plugins.minspec/symple true",
@@ -189,25 +206,28 @@ class CheckCompanionsTemplateAndQuickStartTest(unittest.TestCase):
         )
 
     def test_rejects_reversed_allow_plugins_order_and_accepts_preceding_setup_block_in_same_section(self) -> None:
+        site_cfg = WEBSITE_SITE_CONFIG_REL
         landing = "website/templates/pages/index.html.twig"
+        inline_placeholder = '<pre tabindex="0"><code>{{ quickstart_agent_commands|join("\\n") }}</code></pre>'
 
-        reversed_landing = self._mutate(
-            landing,
+        reversed_site_cfg = self._mutate(
+            site_cfg,
             lambda s: s.replace(
-                "composer config allow-plugins.minspec/symple true\ncomposer require --dev minspec/uxor-companion",
-                "composer require --dev minspec/uxor-companion\ncomposer config allow-plugins.minspec/symple true",
+                '      "composer config allow-plugins.minspec/symple true",\n      "composer require --dev minspec/uxor-companion"',
+                '      "composer require --dev minspec/uxor-companion",\n      "composer config allow-plugins.minspec/symple true"',
             ),
         )
         self.assertRegex(
-            reversed_landing,
-            r"website/templates/pages/index\.html\.twig runs composer require for minspec/uxor-companion without configuring required allow-plugins\.minspec/symple before composer require",
+            reversed_site_cfg,
+            r"config/website/site\.json runs composer require for minspec/uxor-companion without configuring required allow-plugins\.minspec/symple before composer require",
         )
 
         chained_reversed_landing = self._mutate(
             landing,
             lambda s: s.replace(
-                "composer config allow-plugins.minspec/symple true\ncomposer require --dev minspec/uxor-companion",
-                "composer require --dev minspec/uxor-companion && composer config allow-plugins.minspec/symple true",
+                inline_placeholder,
+                '<pre tabindex="0"><code>composer config allow-plugins.symfony/ai-mate-composer-plugin true\n'
+                "composer require --dev minspec/uxor-companion && composer config allow-plugins.minspec/symple true</code></pre>",
             ),
         )
         self.assertRegex(
@@ -253,8 +273,11 @@ class CheckCompanionsTemplateAndQuickStartTest(unittest.TestCase):
         split_same_section_landing = self._mutate(
             landing,
             lambda s: s.replace(
-                "composer config allow-plugins.minspec/symple true\ncomposer require --dev minspec/uxor-companion",
-                "composer config allow-plugins.minspec/symple true</code></pre><p>Then install:</p><pre><code>composer require --dev minspec/uxor-companion",
+                inline_placeholder,
+                '<pre><code>composer config allow-plugins.symfony/ai-mate-composer-plugin true\n'
+                "composer config allow-plugins.minspec/symple true</code></pre>"
+                "<p>Then install:</p>"
+                "<pre><code>composer require --dev minspec/uxor-companion</code></pre>",
             ),
         )
         self.assertEqual(split_same_section_landing, "")

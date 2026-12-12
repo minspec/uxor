@@ -105,6 +105,8 @@ final class Website
         $this->twig->addGlobal('kit', $this->kit->getKit());
         $this->twig->addGlobal('repository', $this->kit->getManifest()->homepage);
         $this->twig->addGlobal('demo_site', $this->demoSiteUrl);
+        $this->twig->addGlobal('project_repos', $projectConfig['repos']);
+        $this->twig->addGlobal('quickstart_agent_commands', $siteConfig['quickStartAgentCommands']);
         $this->twig->addGlobal('ecosystem', $ecosystem);
         $this->twig->addGlobal('companions', $this->companions);
         $this->twig->addGlobal('guides', $this->guides->all());

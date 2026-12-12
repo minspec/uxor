@@ -452,15 +452,17 @@
       "domain": "website",
       "format": "json",
       "title": "Static documentation website metadata",
-      "description": "Homepage meta description and server-only recipe static-preview notices rendered by the static documentation website.",
+      "description": "Homepage meta description, Quick Start companion install commands, and server-only recipe static-preview notices rendered by the static documentation website.",
       "docs": [
         "CONTRIBUTING.md"
       ],
       "consumers": [
+        "tools/check_companions.py",
         "website/src/SiteConfig.php",
         "website/src/Website.php"
       ],
       "enforcedBy": [
+        "tools/tests/test_check_companions.py",
         "tools/tests/test_config.py",
         "website/tests/SiteMetadataTest.php"
       ],
@@ -470,6 +472,7 @@
       "tags": [
         "website",
         "metadata",
+        "quickstart",
         "previews"
       ],
       "exportsToKit": false,

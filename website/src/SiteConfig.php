@@ -7,11 +7,12 @@ namespace UXor\Website;
 use Symfony\Component\Filesystem\Path;
 
 /**
- * Loads static documentation website metadata (homepage description and server-only preview notices)
- * from `config/website/site.json`.
+ * Loads static documentation website metadata (homepage description, Quick Start commands,
+ * and server-only preview notices) from `config/website/site.json`.
  *
  * @phpstan-type SiteMetadata array{
  *     homeDescription: string,
+ *     quickStartAgentCommands: list<string>,
  *     serverOnly: array<string, string>,
  * }
  */
@@ -35,6 +36,19 @@ final class SiteConfig
             throw new \RuntimeException('config/website/site.json requires a non-empty homeDescription.');
         }
 
+        $quickStart = $raw['quickStart'] ?? null;
+        $rawCommands = \is_array($quickStart) ? ($quickStart['agentCommands'] ?? null) : null;
+        if (!\is_array($rawCommands) || [] === $rawCommands) {
+            throw new \RuntimeException('config/website/site.json requires a non-empty quickStart.agentCommands array.');
+        }
+        $quickStartAgentCommands = [];
+        foreach ($rawCommands as $line) {
+            if (!\is_string($line) || '' === trim($line)) {
+                throw new \RuntimeException('config/website/site.json quickStart.agentCommands entries must be non-empty strings.');
+            }
+            $quickStartAgentCommands[] = trim($line);
+        }
+
         $serverOnly = [];
         if (\is_array($raw['serverOnly'] ?? null)) {
             foreach ($raw['serverOnly'] as $recipe => $notice) {
@@ -46,6 +60,7 @@ final class SiteConfig
 
         return [
             'homeDescription' => $homeDescription,
+            'quickStartAgentCommands' => $quickStartAgentCommands,
             'serverOnly' => $serverOnly,
         ];
     }

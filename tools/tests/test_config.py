@@ -21,6 +21,7 @@ from tools.lib.config import (
     KIT_CONFIG_REL,
     ONTOLOGY_CONFIG_REL,
     PROJECT_CONFIG_REL,
+    WEBSITE_SITE_CONFIG_REL,
     load_agent_setup_config,
     load_browser_scope_config,
     load_config_index,
@@ -92,6 +93,17 @@ class ConfigTest(unittest.TestCase):
         index = load_config_index(REPO_ROOT)
         self.assertEqual(len(index["files"]), len(ALL_CONFIG_RELS))
         self.assertEqual(validate_config_index(REPO_ROOT), [])
+
+    def test_website_quickstart_commands_match_install_md(self) -> None:
+        site_data = json.loads((REPO_ROOT / WEBSITE_SITE_CONFIG_REL).read_text(encoding="utf-8"))
+        cmds = site_data["quickStart"]["agentCommands"]
+        expected_fence = "```bash\n" + "\n".join(cmds) + "\n```"
+        install_md = (REPO_ROOT / "INSTALL.md").read_text(encoding="utf-8")
+        self.assertIn(
+            expected_fence,
+            install_md,
+            f"{WEBSITE_SITE_CONFIG_REL} quickStart.agentCommands must match INSTALL.md Quick start block",
+        )
 
     def test_project_config_consistency_catches_url_and_manifest_drift(self) -> None:
         with tempfile.TemporaryDirectory(prefix="uxor-config-drift-") as tmp:

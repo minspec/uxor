@@ -2,6 +2,15 @@
   "version": 1,
   "description": "Static documentation website metadata: homepage meta description and server-only recipe preview explanations.",
   "homeDescription": "Symfony UX Toolkit of Twig components, layouts, Tailwind CSS v4 themes and Stimulus controllers owned directly by your Symfony application.",
+  "quickStart": {
+    "agentCommands": [
+      "composer config minimum-stability beta",
+      "composer config prefer-stable true",
+      "composer config allow-plugins.symfony/ai-mate-composer-plugin true",
+      "composer config allow-plugins.minspec/symple true",
+      "composer require --dev minspec/uxor-companion"
+    ]
+  },
   "serverOnly": {
     "oauth": "provider sign-in, callbacks and account connections require Symfony and configured provider applications; the static examples show the presentation only",
     "social-login": "provider sign-in requires the application server; the static examples show the login and registration cards",
