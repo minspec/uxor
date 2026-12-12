@@ -22,7 +22,7 @@ branch (`main`) and dispatches actual checks against `dev` via a *Start on dev* 
 | *CodeQL* | [`.github/workflows/codeql.yml`](../.github/workflows/codeql.yml) | `push` (`main`, `dev`), all `pull_request`, weekly Tuesday, manual | Required `CodeQL` scanning for `actions`, `javascript-typescript`, and `python` (no `paths:` filter so rulesets always receive a result) |
 | *Metadata* | [`.github/workflows/metadata.yml`](../.github/workflows/metadata.yml) | `pull_request` (`opened`, `edited`, `reopened`, `synchronize`) | Required `Mentions` check verifying PR title, description, and commits via [`tools/check_github_mentions.py`](../tools/check_github_mentions.py) |
 | *Monthly* | [`.github/workflows/monthly.yml`](../.github/workflows/monthly.yml) | Monthly on the 3rd -> `dev`, ready-for-review release PRs to `main`, manual | Report-only PHP coverage/Infection mutants, JS controller coverage, cross-browser screenshot diffs, interaction timings, trends |
-| *Refresh image pins* | [`.github/workflows/refresh-images.yml`](../.github/workflows/refresh-images.yml) | Daily schedule (`13 0 * * *`), manual | Reads `dev` as data from `main` to check `tools/playwright-image.json` and opens a pin PR via the `image-refresh` App |
+| *Refresh image pins* | [`.github/workflows/refresh-images.yml`](../.github/workflows/refresh-images.yml) | Daily schedule (`13 0 * * *`), manual | Reads `dev` as data from `main` to check `config/ci/playwright-image.json` and opens a pin PR via the `image-refresh` App |
 
 ```text
 Push / Fork PR / Daily
@@ -78,12 +78,12 @@ path defaults fail-closed to kit inputs, deletions count at their path, and rena
 |---|---|---|
 | *(always on)* | *Quick checks* (*Tool tests* step) | Every full CI run (security policy, ontology, test inventory, name check, kit archive, recipe contracts/imports, JS duplication, companion policy, Python tool tests) |
 | `lint-kit` | *Lint kit* (`locked`, `minimum`) | Kit files (`manifest.json`, recipes, `kit.css`, `kit.js`, `icon.svg`, `.gitattributes`), `test-host/composer.lock` |
-| `php` | *Kit PHP and Runtime export* | Recipes (code, manifests, READMEs), `kit.css`, `kit.js`, `test-host/**` (including `test-host/tests/*`, `phpunit.dist.xml`, Mate files), `tests/e2e/lab-pages.json`, `tools/phpstan.neon`, `tools/ci/phpstan/*`, `tools/security-sinks.json`, `tools/kit/*` |
-| `static-site` | *Static site* | `website/**`, every `file` listed in [`website/resources/guides.json`](../website/resources/guides.json), `llms.txt`, `tools/companions.json`, `tools/ontology.json`, `tools/lib/kit.py`, `tools/fence_coverage.py`, `tools/build-static.sh`, `tools/ci/{background.py,image_cache.py,with-playwright-browser.sh}`, `tools/kit/*`, `package*.json`, Playwright image pin, recipes (code/manifests/READMEs), `pages.yml`, `release.yml` |
+| `php` | *Kit PHP and Runtime export* | Recipes (code, manifests, READMEs), `kit.css`, `kit.js`, `test-host/**` (including `test-host/tests/*`, `phpunit.dist.xml`, Mate files), `config/tests/lab-pages.json`, `config/tools/phpstan.neon`, `tools/ci/phpstan/*`, `config/security/sinks.json`, `tools/kit/*` |
+| `static-site` | *Static site* | `website/**`, every `file` listed in [`website/resources/guides.json`](../website/resources/guides.json), `llms.txt`, `config/project/project.json`, `config/project/companions.json`, `config/project/ontology.json`, `tools/lib/kit.py`, `tools/fence_coverage.py`, `tools/build-static.sh`, `tools/ci/{background.py,image_cache.py,with-playwright-browser.sh}`, `tools/kit/*`, `package*.json`, Playwright image pin, recipes (code/manifests/READMEs), `pages.yml`, `release.yml` |
 | `runtime-export` | *Kit PHP and Runtime export* | `test-host/` runtime files, recipes (code/manifests/READMEs), `kit.css`, `kit.js`, `tools/build-static.sh`, `tools/fence_coverage.py`, `tools/lib/kit.py`, `tools/kit/*`, `pages.yml`, `release.yml` |
 | `fresh-install` | *Fresh install*, *Fresh install (Symfony Docker)* | Shipped kit files (`.gitattributes`, `manifest.json`, `kit.css`, `kit.js`, recipes outside `README.md`/`tests/`), `test-host/compose.yaml`, `test-host/frankenphp/Caddyfile`, `tools/tests/{fresh-install,docker-install,check-fresh-app,install-scenario}.sh`, `tools/tests/live-action.php`, `tools/tests/fixtures/fresh-app/*`, `release.yml` (subject to feature-branch closure scoping below) |
 | `contrast` | *Quick checks* (*Contrast* step) | Any Markdown file outside `test-host/` (including all `docs/*`, `CONTRIBUTING.md`, `README.md`, `INSTALL.md`, `CHANGELOG.md`, recipe READMEs), any `<recipe>/templates/**`, `kit.css`, `manifest.json`, `llms.txt`, `website/resources/{guides,recipe-categories}.json`, `tools/contrast/*`, `tools/docs_lint.py`, `tools/icon_lint.py`, `tools/llms_txt.py`, `tools/fence_coverage.py`, `tools/readme_*.py`, `tools/php-surface.php`, `tools/lib/*` |
-| `test-host` | *Browser checks* (Chromium) | Recipes (code, manifests, READMEs, `*/tests/*`), `kit.css`, `kit.js`, `manifest.json`, `test-host/` runtime & Docker files (not `test-host/tests/*`), `tests/**` (except `release.*.spec.ts` and `tests/perf/baseline.json`), `playwright.config.ts`, `package*.json`, `tools/playwright-image.json`, `tools/ci/*` (shard/summary/background), `tools/test-host-php`, `tools/kit/*` |
+| `test-host` | *Browser checks* (Chromium) | Recipes (code, manifests, READMEs, `*/tests/*`), `kit.css`, `kit.js`, `manifest.json`, `test-host/` runtime & Docker files (not `test-host/tests/*`), `tests/**` (except `release.*.spec.ts`), `playwright.config.ts`, `package*.json`, `config/ci/playwright-image.json`, `config/ci/shard-timings.json`, `config/tests/lab-pages.json`, `tools/ci/*` (shard/summary/background), `tools/test-host-php`, `tools/kit/*` |
 | `workflows` | *Quick checks* (*Workflows* step) | Any `.github/workflows/*.yml`, `tools/release-plan.sh`, `tools/tests/release-plan.sh` |
 | `engines` | *Browser checks* (Firefox + WebKit) | `main` pushes, fork PRs targeting `main`, `dev` daily runs, manual `engines` / `engines_only` dispatches, or every `test-host` push when `ENGINES_ON=every-push` |
 
@@ -146,8 +146,8 @@ Same scope engine locally: ./tools/check --changed
 - **Unconditional full-suite triggers (8 Chromium shards):** `dev`, `main`, `release/*`, PRs targeting `main`,
   `daily`/`dispatch`/`engines` runs; foundational recipes (`theme`, `layouts`, `theme-toggle`, `attributes`); any
   `<recipe>/assets/styles/*.css` (globally imported in `toolkit-fixtures.css`); shared files (`test-host/**`,
-  `.github/workflows/ci.yml`, `tools/ci/**`, `tools/kit/**`, `tools/playwright-image.json`, `tools/test-host-php`,
-  `tools/sync-test-host`, unknown `tools/**` or `.github/**` paths, `tests/e2e/fixtures.ts`, `kit.css`, `kit.js`,
+  `.github/workflows/ci.yml`, `tools/ci/**`, `tools/kit/**`, `config/ci/playwright-image.json`, `config/ci/shard-timings.json`, `config/tests/lab-pages.json`, `tools/test-host-php`,
+  unknown `tools/**` or `.github/**` paths, `tests/e2e/fixtures.ts`, `kit.css`, `kit.js`,
   `manifest.json`, `playwright.config.ts`, `package*.json`); added or deleted recipes/specs; or any targeted selection
   exceeding the 3-shard budget (`650s` recorded serial time).
 - **Zero-test fail-closed guard:** inside *Browser checks*, `select_browser_tests.py filter` filters `all.json` into
@@ -185,7 +185,7 @@ diff. Core lane commands from the repository root:
 (cd test-host && dirs=(templates); for m in ../*/manifest.json; do d="${m%/manifest.json}/templates"; [ -d "$d" ] && dirs+=("$d"); done; php bin/console lint:twig "${dirs[@]}")
 (cd test-host && CREATE_SNAPSHOTS=false bin/phpunit)
 dirs=(); for m in */manifest.json; do [ -d "${m%/manifest.json}/src" ] && dirs+=("${m%/manifest.json}/src"); done
-phpstan analyse -c tools/phpstan.neon --autoload-file=test-host/vendor/autoload.php -- "${dirs[@]}" test-host/src/DataTable test-host/tests
+phpstan analyse -c config/tools/phpstan.neon --autoload-file=test-host/vendor/autoload.php -- "${dirs[@]}" test-host/src/DataTable test-host/tests
 
 # Lint kit (git archive exports committed files only: commit first)
 tmp=$(mktemp -d) && git archive HEAD | tar -x -C "$tmp" && test-host/vendor/bin/ux-toolkit-kit-lint "$tmp" && rm -rf "$tmp"
@@ -232,7 +232,7 @@ deterministic checks run ahead of PHPUnit (`!cancelled()` after `test-host` inst
 2. **Install, Mate & Twig:** `composer install`, `tailwind:build`, `vendor/bin/mate discover`
    diff check, and `bin/console lint:twig` across `test-host/templates`
    and every `<recipe>/templates`.
-3. **PHPUnit & PHPStan:** `CREATE_SNAPSHOTS=false bin/phpunit`, and PHPStan level 8 (`tools/phpstan.neon`, installed
+3. **PHPUnit & PHPStan:** `CREATE_SNAPSHOTS=false bin/phpunit`, and PHPStan level 8 (`config/tools/phpstan.neon`, installed
    from `tools/ci/phpstan/composer.lock`) across recipe `src/`, `test-host/src/DataTable`, and `test-host/tests`.
 4. **Runtime export (`runtime-export` lane):** verifies `git diff --quiet HEAD --` before running
    `tools/build-static.sh _site --runtime-only --base-path=/uxor` so `php` steps cannot pollute the exported previews,
@@ -253,14 +253,14 @@ artifact using bounded backoff in [`tools/ci/wait_for_job.py`](../tools/ci/wait_
 
 - **Duration-balanced sharding ([`tools/ci/shard_plan.py`](../tools/ci/shard_plan.py)):** rather than Playwright's
   count-based `--shard=N/M`, each shard runs `--list --reporter=json`, assigns recorded durations from
-  `tests/shard-timings.json`, packs tests longest-first (greedy LPT) into balanced `--test-list` files, and runs a
+  `config/ci/shard-timings.json`, packs tests longest-first (greedy LPT) into balanced `--test-list` files, and runs a
   `verify` pass proving every test appears in exactly one shard. Serial files, prefix-colliding titles, and unnameable
   titles stay grouped as whole files; if fewer than half of listed tests have timings, all shards fall back uniformly
   to `--shard=N/M`. Refresh timings from a green run with:
 
 ```sh
 gh run download <run-id> --pattern 'playwright-results-*' --dir /tmp/shards
-python3 -I -S -B tools/ci/shard_plan.py timings --shards /tmp/shards --previous tests/shard-timings.json --out tests/shard-timings.json
+python3 -I -S -B tools/ci/shard_plan.py timings --shards /tmp/shards --previous config/ci/shard-timings.json --out config/ci/shard-timings.json
 ```
 
 - **Worker budget:** each CI browser shard runs `--workers=2` on GitHub's 4-vCPU `ubuntu-24.04` runners, leaving CPU
@@ -342,7 +342,7 @@ what a new user hits today. Check resolved dependency versions in a moving lane'
   up to 30 advisories per default page; a separate non-failing `importmap:outdated` step reports newer versions vs.
   unreachable registries; guarded by [`tools/tests/test_importmap_audit.py`](../tools/tests/test_importmap_audit.py)).
 - **Image pin refreshes ([`.github/workflows/refresh-images.yml`](../.github/workflows/refresh-images.yml)):** checks
-  `tools/playwright-image.json` daily from `main` (reading `dev` as data) and opens a pin PR via
+  `config/ci/playwright-image.json` daily from `main` (reading `dev` as data) and opens a pin PR via
   `UXOR_IMAGE_REFRESH_APP_CLIENT_ID` and the `main`-only `image-refresh` secret `UXOR_IMAGE_REFRESH_APP_PRIVATE_KEY`
   (or records a summary without the App). Dependabot updates run monthly against `dev` (7-day cooldown; security updates
   immediate).

@@ -47,7 +47,7 @@ Check listening ports first (`ss -ltn` on Linux, `lsof -nP -iTCP -sTCP:LISTEN` o
   (cd test-host && dirs=(templates); for m in ../*/manifest.json; do d="${m%/manifest.json}/templates"; [ -d "$d" ] && dirs+=("$d"); done; php bin/console lint:twig "${dirs[@]}")
   (cd test-host && CREATE_SNAPSHOTS=false bin/phpunit)
   dirs=(); for m in */manifest.json; do [ -d "${m%/manifest.json}/src" ] && dirs+=("${m%/manifest.json}/src"); done
-  phpstan analyse -c tools/phpstan.neon --autoload-file=test-host/vendor/autoload.php -- "${dirs[@]}" test-host/src/DataTable test-host/tests
+  phpstan analyse -c config/tools/phpstan.neon --autoload-file=test-host/vendor/autoload.php -- "${dirs[@]}" test-host/src/DataTable test-host/tests
   ```
 - **Kit archive lint (`lint-kit` lane; commit first)**:
   ```bash

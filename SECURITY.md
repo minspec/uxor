@@ -29,7 +29,7 @@ responsibilities.
 The optional Composer companion packages live in independent repositories with their own releases and private
 vulnerability reporting channels:
 
-<!-- companions:start: written by tools/llms_txt.py from tools/companions.json; edit that file, then run it -->
+<!-- companions:start: written by tools/llms_txt.py from config/project/companions.json; edit that file, then run it -->
 - **`minspec/uxor-companion`** ([`minspec/uxor-companion`](https://github.com/minspec/uxor-companion), [Packagist](https://packagist.org/packages/minspec/uxor-companion)) — Composer `library` all-in-one dev starter providing offline kit references, wiring checks, Mate tools & skills, and pulling in `symfony/ux-toolkit`, `symfony/http-client`, and `minspec/symple`. Report vulnerabilities privately at <https://github.com/minspec/uxor-companion/security/advisories/new>.
 - **`minspec/symple`** ([`minspec/symple`](https://github.com/minspec/symple), [Packagist](https://packagist.org/packages/minspec/symple)) — Composer `composer-plugin` providing optional Mago/Serena static analysis and headless browser diagnostics. Report vulnerabilities privately at <https://github.com/minspec/symple/security/advisories/new>.
 <!-- companions:end -->

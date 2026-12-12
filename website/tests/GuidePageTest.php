@@ -9,7 +9,7 @@ final class GuidePageTest extends WebsiteTestCase
 {
     public function testEachRegisteredGuideHasOneTitleAndLinksItsMarkdown(): void
     {
-        foreach (self::GUIDES as $slug => $guide) {
+        foreach (self::guides() as $slug => $guide) {
             $source = file(self::source().'/'.$guide['file'], FILE_IGNORE_NEW_LINES);
             self::assertIsArray($source);
             self::assertStringStartsWith('# ', $source[0]);
@@ -38,7 +38,7 @@ final class GuidePageTest extends WebsiteTestCase
         $directory = $dom->querySelector('main #guides');
         self::assertNotNull($directory);
         $expected = [];
-        foreach (self::GUIDES as $slug => $guide) {
+        foreach (self::guides() as $slug => $guide) {
             $expected[$guide['section']][] = '/uxor/'.$slug.'/';
             $link = $directory->querySelector('a[href="/uxor/'.$slug.'/"]');
             self::assertNotNull($link, $slug);
@@ -125,26 +125,20 @@ final class GuidePageTest extends WebsiteTestCase
             'Track 1: Docs &amp; Website',
             'Track 2: Recipe &amp; PHP',
             'Track 3: Interactive &amp; E2E',
+            './tools/doctor',
+            './tools/dev',
+            './tools/setup-agent',
             './tools/check --changed',
-            'composer -d website install',
+            '--changed --json',
             'website/vendor/bin/phpunit -c website/phpunit.xml.dist',
             'composer -d test-host install',
-            'php tools/sync-test-host',
             'php test-host/bin/console tailwind:build',
             'CREATE_SNAPSHOTS=false test-host/vendor/bin/phpunit -c test-host/phpunit.dist.xml',
-            'docker compose --project-directory test-host up --wait',
             'npx playwright test --project=smoke --project=examples --workers=2',
         ] as $expected) {
             self::assertStringContainsString($expected, $contributingHtml, 'contributing page includes '.$expected);
         }
-        foreach ([
-            './tools/doctor',
-            './tools/dev',
-            './tools/setup-agent',
-            '--changed --json',
-        ] as $unreleased) {
-            self::assertStringNotContainsString($unreleased, $contributingHtml, 'contributing page omits unreleased command '.$unreleased);
-        }
+        self::assertStringNotContainsString('sync-test-host', $contributingHtml, 'contributing page omits retired sync-test-host');
 
         foreach (['contributing', 'ci', 'testing', 'agent-assurance'] as $slug) {
             $dom = \Dom\HTMLDocument::createFromString(self::page($slug.'/index.html'), LIBXML_NOERROR);
@@ -185,7 +179,7 @@ final class GuidePageTest extends WebsiteTestCase
         self::assertStringContainsString('](install.md)', $markdown);
         self::assertStringContainsString('](r/dropzone.md#in-a-live-component)', $markdown);
         self::assertStringContainsString('](changelog.md)', $markdown);
-        $guideSlugs = implode('|', array_keys(self::GUIDES));
+        $guideSlugs = implode('|', array_keys(self::guides()));
         self::assertDoesNotMatchRegularExpression('#\]\((?!https?:|mailto:|/|\#|(?:'.$guideSlugs.')\.md|r/[a-z0-9-]+\.md)#', $markdown);
         $install = self::page('install.md');
         self::assertStringContainsString('](application-testing.md)', $install);

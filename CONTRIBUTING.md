@@ -28,31 +28,32 @@ interactive browser behavior or E2E specs.
 ### Track 1: Docs & Website (Python 3 + PHP 8.4 + Composer, ~30s)
 
 ```bash
+./tools/doctor --for=docs
+./tools/dev bootstrap --for=docs
 ./tools/check --changed
-composer -d website install
 website/vendor/bin/phpunit -c website/phpunit.xml.dist
 ```
 
 ### Track 2: Recipe & PHP (+ `test-host/vendor`, ~2m)
 
 ```bash
-composer -d test-host install
-php tools/sync-test-host
-php test-host/bin/console tailwind:build
-CREATE_SNAPSHOTS=false test-host/vendor/bin/phpunit -c test-host/phpunit.dist.xml
+./tools/doctor --for=php
+./tools/dev bootstrap --for=php
+./tools/dev php
 ```
+
+*(Direct commands when not using `./tools/dev`: `composer -d test-host install`, `php test-host/bin/console tailwind:build`, and `CREATE_SNAPSHOTS=false test-host/vendor/bin/phpunit -c test-host/phpunit.dist.xml` — recipes load directly from `<recipe>/` with no copy step.)*
 
 ### Track 3: Interactive & E2E (+ Docker + Node/Playwright, ~5m)
 
 ```bash
-npm ci
-docker compose --project-directory test-host up --wait
-docker compose --project-directory test-host exec php php ../tools/sync-test-host
-docker compose --project-directory test-host exec php bin/console tailwind:build
+./tools/doctor --for=e2e
+./tools/dev bootstrap --for=e2e
+./tools/dev up
 TEST_HOST_URL=https://localhost npx playwright test --project=smoke --project=examples --workers=2
 ```
 
-Use `./tools/check --changed --run` to execute the selected local static checks and Python tool tests for your diff.
+Use `./tools/check --changed --run` (or `--changed --json`) to map and execute the selected local static checks and Python tool tests for your diff. Optional local coding-agent tooling (Serena + Symfony AI Mate MCP) is available via `./tools/setup-agent --print` (preview) or `./tools/setup-agent --apply`.
 
 ## Contributor resources
 
@@ -60,12 +61,15 @@ Use this index to find the canonical guide, local verification command, or task 
 
 | Resource | Purpose |
 |---|---|
-| [`./tools/check`](tools/check) | Single local entry point: runs all 18 fast static checks and isolated Python tool tests (zero Node.js), or `--changed` to map your diff to exact CI lanes and local commands |
+| [`./tools/doctor`](tools/doctor) | Environment readiness probe by track (`--for=docs\|recipe\|php\|e2e\|all`, `--json`) |
+| [`./tools/dev`](tools/dev) | Local workflow launcher (`bootstrap`, `up`, `down`, `php`, `phpstan`, `mago`, `mate`, `site`, `e2e`, `lint-kit`) |
+| [`./tools/setup-agent`](tools/setup-agent) | Opt-in local Serena + Symfony AI Mate MCP setup (writes gitignored local configs only; `--print` to preview) |
+| [`./tools/check`](tools/check) | Single local entry point: runs all 19 fast static checks and isolated Python tool tests (zero Node.js), or `--changed` / `--changed --json` to map your diff to exact CI lanes and local commands |
 | [`docs/CI.md`](docs/CI.md) | Unified CI and workflows reference: all 9 GitHub Actions workflows, change-based lane selection, targeted vs. full browser shards, caches, audits, release checks, and failure diagnosis |
 | [`docs/TESTING.md`](docs/TESTING.md) | Testing patterns cookbook: Playwright, Turbo, Live Components, PHPUnit, Symfony profiler diagnostics, hostile props, CSP, accessibility, Tier 3 mechanics, and fault injection |
 | [`docs/TEST-INVENTORY.md`](docs/TEST-INVENTORY.md) | Executable coverage matrix mapping recipes, transitions, browser specs, and PHPUnit classes (enforced by `tools/test_inventory.py`) |
 | [`docs/AGENT-ASSURANCE.md`](docs/AGENT-ASSURANCE.md) | Repository trust boundaries, `tools/security_policy.py` review-aid gates, CODEOWNERS seam protection, and adversarial agent evaluation |
-| [`docs/ONTOLOGY.md`](docs/ONTOLOGY.md) | Maintainer-ratified project ontology: durable architectural boundaries, canonical terms, and retired vocabulary (source: `tools/ontology.json`) |
+| [`docs/ONTOLOGY.md`](docs/ONTOLOGY.md) | Maintainer-ratified project ontology: durable architectural boundaries, canonical terms, and retired vocabulary (source: `config/project/ontology.json`) |
 | [`docs/TEST-HOST-SECURITY.md`](docs/TEST-HOST-SECURITY.md) | Test host deployment boundary, production fail-closed guard, and route trust inventory |
 | [`docs/NOTES.md`](docs/NOTES.md) | Toolkit, Turbo, and platform workarounds |
 | [`.agents/skills/`](.agents/skills/) | Optional short task-order checklists mirrored in `.claude/skills/` |
@@ -157,7 +161,7 @@ renders ([`docs/TESTING.md`](docs/TESTING.md#browsers)).
   `(cd test-host && composer install && php bin/console tailwind:build && php bin/console asset-map:compile)`, and serve
   with `php -S 127.0.0.1:8000 -t test-host/public tools/test-host-router.php`. Recompile when using compiled assets.
 - **Playwright (Node.js 26):** run `npm ci` at the repository root. Browser tests run in the digest-pinned
-  `mcr.microsoft.com/playwright` Docker image (`tools/playwright-image.json`) so screenshots match committed baselines;
+  `mcr.microsoft.com/playwright` Docker image (`config/ci/playwright-image.json`) so screenshots match committed baselines;
   after bumping `@playwright/test`, run `node tests/e2e/playwright-image.mjs --refresh` and commit the updated pin
   ([`docs/NOTES.md`](docs/NOTES.md)).
 - **Symfony AI Mate:** set `PROFILER_COLLECT=1` in `test-host/.env.dev.local` and run
@@ -265,7 +269,7 @@ Stimulus controllers under strict CSP, and sanitize every markup-shaping prop.
   Submitted Turbo forms must answer `303` on success and `422` on validation errors (Turbo Drive rejects `200`).
 - **PHP in recipes:** place PHP classes under `<recipe>/src/UXor/<Recipe>/` (`namespace App\UXor\<Recipe>`), add the
   `psr-4` line in `test-host/composer.json` so the test host autoloads from source, document the PHP contract manually
-  in `<recipe>/README.md`, and keep PHPStan level 8 clean (`tools/phpstan.neon`).
+  in `<recipe>/README.md`, and keep PHPStan level 8 clean (`config/tools/phpstan.neon`).
 - **Never commit** `vendor/`, `test-host/vendor/`, `website/vendor/`, `test-host/var/`, `test-host/public/assets/`,
   `test-host/assets/vendor/`, `node_modules/`, `coverage/`, or Playwright output (`test-results/`, `playwright-report/`,
   `playwright-results/`).
@@ -318,8 +322,8 @@ discovery indexes.
    `<recipe>/tests/screenshots/*-{light,dark}.png`, and commit them with the recipe.
 6. **Add browser & inventory coverage:** give any recipe with a controller a spec (`<recipe>/tests/*.spec.ts` or a `/lab`
    scenario in `test-host/src/Controller/LabController.php`, `test-host/templates/lab/`, `tests/e2e/lab.<scenario>.spec.ts`,
-   and `tests/e2e/lab-pages.json` / `NON_PAGE_ROUTES` in `LabPageInventoryTest.php`), add its row to
-   [`docs/TEST-INVENTORY.md`](docs/TEST-INVENTORY.md), and add any new color pair to `tools/contrast/pairs.json` (4.5:1
+   and `config/tests/lab-pages.json` / `NON_PAGE_ROUTES` in `LabPageInventoryTest.php`), add its row to
+   [`docs/TEST-INVENTORY.md`](docs/TEST-INVENTORY.md), and add any new color pair to `config/tests/contrast-pairs.json` (4.5:1
    text; 3:1 icons, bars, and focus rings).
 7. **Register and verify:** add the recipe to [`docs/RECIPES.md`](docs/RECIPES.md) (mark `✦` if it ships a controller),
    run `python3 -I -S -B tools/llms_txt.py`, add a `CHANGELOG.md` entry under `## [Unreleased]`, commit, and run
@@ -327,7 +331,7 @@ discovery indexes.
 
 **A test-host route** updates four places together: its `uxor_security` category (and `uxor_csrf` for non-`/lab` POST
 routes, checked by `RouteSecurityTest`; see [`docs/TEST-HOST-SECURITY.md`](docs/TEST-HOST-SECURITY.md)),
-`tests/e2e/lab-pages.json` or `NON_PAGE_ROUTES`, path lists in `SecurityHeadersTest.php` and `tests/e2e/inventory.ts`,
+`config/tests/lab-pages.json` or `NON_PAGE_ROUTES`, path lists in `SecurityHeadersTest.php` and `tests/e2e/inventory.ts`,
 and rows/baselines in `docs/TEST-INVENTORY.md`.
 
 ## Docs
@@ -349,7 +353,7 @@ before resuming dev server work). All documentation checks below run inside `./t
 
 - **Generated indexes (`tools/llms_txt.py`):** builds `website/resources/recipe-categories.json`, `FOR-AGENTS.md`'s
   recipe tables, companion sections in `INSTALL.md` and `SECURITY.md`, recipe README catalog notes, and `llms.txt` from
-  `docs/RECIPES.md`, `tools/companions.json`, and `website/resources/guides.json`. `llms.txt` always targets the latest
+  `docs/RECIPES.md`, `config/project/companions.json`, and `website/resources/guides.json`. `llms.txt` always targets the latest
   `## [X.Y.Z]` release in `CHANGELOG.md` (locked to the git tag copy once tagged; fetch tags with `git fetch --tags` in
   shallow clones).
 - **What docs teach (`tools/docs_lint.py`):** rejects Tailwind palette colors, `dark:` color overrides, inline `on…=`
@@ -428,9 +432,9 @@ python3 -I -S -B tools/check_github_mentions.py --redact --allow-file .github/me
 
 Writing a failing test before the fix is recommended so review sees the guarantee fail red (expected vs. received
 values) and pass green, ideally in separate commits. For refactors where existing tests stay green, prove test
-sensitivity with [`tools/plant-fault.py`](tools/plant-fault.py) (`tools/planted-faults.json`; see
+sensitivity with [`tools/plant-fault.py`](tools/plant-fault.py) (`config/tests/planted-faults.json`; see
 [`docs/TESTING.md`](docs/TESTING.md#fault-catalog)) for Playwright or a manual scratch clone for PHPUnit/website tests.
-Keep reusable faults in `tools/planted-faults.json`, `tools/tests/test_planted_faults.py`, and *Fault catalog*.
+Keep reusable faults in `config/tests/planted-faults.json`, `tools/tests/test_planted_faults.py`, and *Fault catalog*.
 
 **Changelog.** Record user-visible changes under `## [Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md) (or in the
 numbered section when targeting a release branch) using `Added`, `Changed`, `Fixed`, or `Removed` from the user's

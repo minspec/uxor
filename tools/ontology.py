@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate tools/ontology.json, enforce retired-term bans across tracked files, and generate/check docs/ONTOLOGY.md.
+"""Validate config/project/ontology.json, enforce retired-term bans across tracked files, and generate/check docs/ONTOLOGY.md.
 
 Usage:
   python3 -I -S -B tools/ontology.py --check   # validate ontology, scan tracked files, verify docs/ONTOLOGY.md is up to date

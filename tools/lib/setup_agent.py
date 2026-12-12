@@ -39,48 +39,40 @@ _REPO_ROOT = str(Path(__file__).resolve().parent.parent.parent)
 if _REPO_ROOT not in sys.path:
     sys.path.append(_REPO_ROOT)
 
+from tools.lib.config import load_agent_setup_config  # noqa: E402
 from tools.lib.kit import REPO_ROOT, loads_strict_json  # noqa: E402
 
+_AGENT_SETUP_CONFIG = load_agent_setup_config(REPO_ROOT)
+_SERENA_CFG = _AGENT_SETUP_CONFIG["serena"]
+_MATE_CFG = _AGENT_SETUP_CONFIG["mate"]
+_AGY_CFG = _AGENT_SETUP_CONFIG["agy"]
+
 CLIENTS: tuple[str, ...] = ("claude", "codex", "agy", "cursor", "custom")
-DEFAULT_SERENA_SERVER_NAME = "uxor-serena"
-DEFAULT_MATE_SERVER_NAME = "uxor-mate"
-DEFAULT_SERENA_COMMIT_SHA = "46f5dca7a0847be965bee988b4efa3ca14cedb3b"
-DEFAULT_SERENA_GIT_REF = f"git+https://github.com/oraios/serena.git@{DEFAULT_SERENA_COMMIT_SHA}"
-SERENA_PHP_BACKENDS: tuple[str, ...] = ("php", "php_phpactor", "php_phpantom", "mago")
-DEFAULT_SERENA_PHP_BACKEND = "php"
-SERENA_PROJECT_REL = ".serena/project.yml"
-AGY_PLUGIN_NAME = "uxor-local"
+DEFAULT_SERENA_SERVER_NAME: str = _SERENA_CFG["serverName"]
+DEFAULT_MATE_SERVER_NAME: str = _MATE_CFG["serverName"]
+DEFAULT_SERENA_COMMIT_SHA: str = _SERENA_CFG["commitSha"]
+DEFAULT_SERENA_GIT_REF: str = f"git+{_SERENA_CFG['repoUrl']}@{DEFAULT_SERENA_COMMIT_SHA}"
+SERENA_PHP_BACKENDS: tuple[str, ...] = _SERENA_CFG["supportedPhpBackends"]
+DEFAULT_SERENA_PHP_BACKEND: str = _SERENA_CFG["defaultPhpBackend"]
+SERENA_PROJECT_REL: str = _SERENA_CFG["projectConfigPath"]
+AGY_PLUGIN_NAME: str = _AGY_CFG["pluginName"]
 AGY_PLUGIN_MANIFEST_REL = f".agents/plugins/{AGY_PLUGIN_NAME}/plugin.json"
 AGY_MCP_CONFIG_REL = f".agents/plugins/{AGY_PLUGIN_NAME}/mcp_config.json"
-MATE_PINNED_FILES: tuple[str, ...] = (
-    "test-host/compose.yaml",
-    "test-host/compose.override.yaml",
-    "test-host/.env",
-    "test-host/composer.json",
-    "test-host/composer.lock",
-    "test-host/mate/config.php",
-    "test-host/mate/extensions.php",
-)
-MATE_WRAPPER_GIT_REL = "uxor-agent/mate-serve"
+MATE_PINNED_FILES: tuple[str, ...] = _MATE_CFG["pinnedFiles"]
+MATE_WRAPPER_GIT_REL: str = _MATE_CFG["wrapperGitPath"]
 MATE_WRAPPER_PLACEHOLDER = f"<git-dir>/{MATE_WRAPPER_GIT_REL}"
 MATE_WRAPPER_MODE = 0o755
 
-GENERATED_PATHS: tuple[str, ...] = (
-    ".mcp.json",
-    ".serena/project.yml",
-    ".codex/config.toml",
-    ".cursor/mcp.json",
-    AGY_PLUGIN_MANIFEST_REL,
-    AGY_MCP_CONFIG_REL,
-)
+GENERATED_PATHS: tuple[str, ...] = _AGENT_SETUP_CONFIG["generatedPaths"]
 
 _TOML_BARE_KEY_RE = re.compile(r"^[A-Za-z0-9_-]+\Z")
 _TOML_HEADER_RE = re.compile(r"^\s*\[(\[)?\s*(.+?)\s*(\])?\]\s*(?:#.*)?\Z")
 _PINNED_GIT_VCS_RE = re.compile(r"^git\+(?:https://[^\s@#]+|ssh://(?:[^\s@#/]+@)?[^\s@#]+)@[0-9a-fA-F]{40}\Z")
 _DISALLOWED_VCS_OR_URL_RE = re.compile(r"(?:^|\s)(?:hg|svn|bzr)\+|(?:https?|git)://", re.IGNORECASE)
 _HEX_SHA40_RE = re.compile(r"^[0-9a-f]{40}\Z")
+_SERENA_REPO_HOST_PATH = re.sub(r"^https?://", "", _SERENA_CFG["repoUrl"]).removesuffix(".git").rstrip("/")
 _STOCK_UPSTREAM_SERENA_RE = re.compile(
-    rf"^git\+(?:https://|ssh://(?:[^\s@#/]+@)?)github\.com/oraios/serena(?:\.git)?@{DEFAULT_SERENA_COMMIT_SHA}\Z",
+    rf"^git\+(?:https://|ssh://(?:[^\s@#/]+@)?){re.escape(_SERENA_REPO_HOST_PATH)}(?:\.git)?@{DEFAULT_SERENA_COMMIT_SHA}\Z",
     re.IGNORECASE,
 )
 _MAX_CONFIG_BYTES = 1024 * 1024

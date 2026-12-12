@@ -1,4 +1,4 @@
-"""Shared loader, validator, banned-term scanner, and documentation renderer for tools/ontology.json."""
+"""Shared loader, validator, banned-term scanner, and documentation renderer for config/project/ontology.json."""
 
 from collections.abc import Iterable
 import os
@@ -9,6 +9,7 @@ import stat
 import subprocess
 from typing import Any
 
+from tools.lib.config import ONTOLOGY_CONFIG_REL
 from tools.lib.kit import REPO_ROOT, load_strict_json, read_utf8
 
 VALID_KINDS: frozenset[str] = frozenset({"deliverable", "internal", "external", "concept"})
@@ -29,10 +30,10 @@ _FLAG_MAP: dict[str, int] = {
 
 
 def load_ontology(root: str | os.PathLike[str] = REPO_ROOT) -> dict[str, Any]:
-    """Load and parse ``tools/ontology.json`` strictly."""
-    raw = load_strict_json(Path(root) / "tools/ontology.json")
+    """Load and parse ``config/project/ontology.json`` strictly."""
+    raw = load_strict_json(Path(root) / ONTOLOGY_CONFIG_REL)
     if not isinstance(raw, dict):
-        raise ValueError("tools/ontology.json must contain a JSON object.")
+        raise ValueError(f"{ONTOLOGY_CONFIG_REL} must contain a JSON object.")
     return raw
 
 
@@ -71,16 +72,16 @@ def validate_ontology(ontology: dict[str, Any], root: str | os.PathLike[str] = R
 
     version = ontology.get("version")
     if isinstance(version, bool) or version != 1:
-        problems.append("tools/ontology.json: version must be 1")
+        problems.append(f"{ONTOLOGY_CONFIG_REL}: version must be 1")
 
     for field in ("authority", "stabilityRule", "amendmentRule"):
         val = ontology.get(field)
         if not isinstance(val, str) or not val.strip():
-            problems.append(f'tools/ontology.json: missing non-empty "{field}"')
+            problems.append(f'{ONTOLOGY_CONFIG_REL}: missing non-empty "{field}"')
 
     for field in ("boundaries", "terms", "banned", "exemptPaths"):
         if not isinstance(ontology.get(field), list):
-            problems.append(f'tools/ontology.json: "{field}" must be an array')
+            problems.append(f'{ONTOLOGY_CONFIG_REL}: "{field}" must be an array')
 
     if problems:
         return problems
@@ -334,7 +335,7 @@ def _format_location_link(location: str) -> str:
 
 
 def render_ontology_doc(ontology: dict[str, Any]) -> str:
-    """Render ``docs/ONTOLOGY.md`` deterministically from ``tools/ontology.json``."""
+    """Render ``docs/ONTOLOGY.md`` deterministically from ``config/project/ontology.json``."""
     terms_by_id = {t["id"]: t for t in ontology["terms"]}
 
     def _term_link(term_id: str) -> str:
@@ -342,12 +343,12 @@ def render_ontology_doc(ontology: dict[str, Any]) -> str:
         return f"[{target['term']}](#{term_id})" if target else f"`{term_id}`"
 
     lines = [
-        "<!-- Generated from tools/ontology.json by `python3 -I -S -B tools/ontology.py --write`. Do not edit by hand. -->",
+        f"<!-- Generated from {ONTOLOGY_CONFIG_REL} by `python3 -I -S -B tools/ontology.py --write`. Do not edit by hand. -->",
         "# Project ontology",
         "",
         "Canonical vocabulary, standing boundaries, entity relationships, and retired terms for this repository.",
         "",
-        "- **Sole source:** [`tools/ontology.json`](../tools/ontology.json)",
+        f"- **Sole source:** [`{ONTOLOGY_CONFIG_REL}`](../{ONTOLOGY_CONFIG_REL})",
         f"- **Authority:** {ontology['authority']}",
         f"- **Stability:** {ontology['stabilityRule']}",
         f"- **Amendment:** {ontology['amendmentRule']}",

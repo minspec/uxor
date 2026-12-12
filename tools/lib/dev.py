@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 from typing import Any
+from urllib.parse import urlsplit
 
 try:
     import tomllib
@@ -24,8 +25,11 @@ except ModuleNotFoundError:  # pragma: no cover - Python 3.10 fallback
     tomllib = None  # type: ignore[assignment]
 
 from tools.lib.commit_msg import MANAGED_HOOK_MARKER, render_commit_msg_hook
+from tools.lib.config import PHPSTAN_CONFIG_REL, load_project_config
 from tools.lib.doctor import TRACKS, CommandResult
 from tools.lib.kit import REPO_ROOT, list_recipes
+
+_DEFAULT_SITE_BASE_PATH = urlsplit(load_project_config(REPO_ROOT)["docsUrl"]).path.rstrip("/") or "/uxor"
 
 _MAGO_VERSION_RE = re.compile(r'^\s*version\s*=\s*"([^"]+)"', re.MULTILINE)
 
@@ -237,7 +241,7 @@ def _phpstan_actions(ctx: DevContext, extra_args: Sequence[str] = ()) -> list[Ac
                 "tools/ci/phpstan/vendor/bin/phpstan",
                 "analyse",
                 "--no-progress",
-                "--configuration=tools/phpstan.neon",
+                f"--configuration={PHPSTAN_CONFIG_REL}",
                 "--autoload-file=test-host/vendor/autoload.php",
                 *extra_args,
                 "--",
@@ -281,8 +285,6 @@ def _plan_bootstrap(ctx: DevContext, args: Sequence[str]) -> tuple[list[Action],
             )
         )
     if track in ("recipe", "php", "all"):
-        if ctx.is_file(root / "tools" / "sync-test-host"):
-            actions.append(CommandSpec(argv=("php", "tools/sync-test-host"), cwd=root))
         actions.append(
             CommandSpec(
                 argv=("composer", "install", "--working-dir=test-host", "--no-interaction", "--no-progress"),
@@ -338,14 +340,8 @@ def _plan_up(ctx: DevContext, args: Sequence[str]) -> tuple[list[Action], bool]:
     th = ctx.repo_root / "test-host"
     actions: list[Action] = [
         CommandSpec(argv=("docker", "compose", "up", "--wait", *extra), cwd=th),
+        CommandSpec(argv=("docker", "compose", "exec", "-T", "php", "bin/console", "tailwind:build"), cwd=th),
     ]
-    if ctx.is_file(ctx.repo_root / "tools" / "sync-test-host"):
-        actions.append(
-            CommandSpec(argv=("docker", "compose", "exec", "-T", "php", "php", "../tools/sync-test-host"), cwd=th)
-        )
-    actions.append(
-        CommandSpec(argv=("docker", "compose", "exec", "-T", "php", "bin/console", "tailwind:build"), cwd=th)
-    )
     return actions, dry_run
 
 
@@ -362,41 +358,23 @@ def _plan_php(ctx: DevContext, args: Sequence[str]) -> tuple[list[Action], bool]
     root = ctx.repo_root
     th = root / "test-host"
     twig_dirs = _recipe_template_dirs_from_test_host(ctx)
-    has_sync = ctx.is_file(root / "tools" / "sync-test-host")
-    has_sync_test = ctx.is_file(root / "tools" / "tests" / "sync-test-host.sh")
-    lint_patterns: tuple[str, ...] = (
-        ("*.php", ":(exclude)website/**", "test-host/bin/console", "test-host/bin/phpunit", "tools/sync-test-host")
-        if has_sync
-        else ("*.php", ":(exclude)website/**", "test-host/bin/console", "test-host/bin/phpunit")
-    )
-    lint_extra = (
-        "test-host/bin/console test-host/bin/phpunit tools/sync-test-host"
-        if has_sync
-        else "test-host/bin/console test-host/bin/phpunit"
-    )
+    lint_patterns: tuple[str, ...] = ("*.php", ":(exclude)website/**", "test-host/bin/console", "test-host/bin/phpunit")
+    lint_extra = "test-host/bin/console test-host/bin/phpunit"
     actions: list[Action] = [
         CommandSpec(argv=("composer", "validate", "--no-check-publish", "--strict"), cwd=th),
-    ]
-    if has_sync:
-        actions.append(CommandSpec(argv=("php", "tools/sync-test-host"), cwd=root))
-    actions.append(CommandSpec(argv=("php", "bin/console", "tailwind:build"), cwd=th))
-    if has_sync_test:
-        actions.append(CommandSpec(argv=("bash", "tools/tests/sync-test-host.sh"), cwd=root))
-    actions.extend(
-        [
-            PhpLintAction(
-                patterns=lint_patterns,
-                display=(
-                    "{ git ls-files -z '*.php' ':(exclude)website/**'; "
-                    f"git ls-files -z {lint_extra}; }} "
-                    "| xargs -0 -n1 php -l -f"
-                ),
+        CommandSpec(argv=("php", "bin/console", "tailwind:build"), cwd=th),
+        PhpLintAction(
+            patterns=lint_patterns,
+            display=(
+                "{ git ls-files -z '*.php' ':(exclude)website/**'; "
+                f"git ls-files -z {lint_extra}; }} "
+                "| xargs -0 -n1 php -l -f"
             ),
-            CommandSpec(argv=("php", "bin/console", "lint:twig", *twig_dirs), cwd=th),
-            CommandSpec(argv=("php", "bin/phpunit"), cwd=th, env_overrides={"CREATE_SNAPSHOTS": "false"}),
-            *_phpstan_actions(ctx),
-        ]
-    )
+        ),
+        CommandSpec(argv=("php", "bin/console", "lint:twig", *twig_dirs), cwd=th),
+        CommandSpec(argv=("php", "bin/phpunit"), cwd=th, env_overrides={"CREATE_SNAPSHOTS": "false"}),
+        *_phpstan_actions(ctx),
+    ]
     return actions, dry_run
 
 
@@ -491,7 +469,7 @@ def _plan_site(ctx: DevContext, args: Sequence[str]) -> tuple[list[Action], bool
         ),
         CommandSpec(argv=("vendor/bin/phpunit",), cwd=root / "website"),
         CommandSpec(
-            argv=("bash", "tools/build-static.sh", target_dir, "--website-only", "--base-path=/uxor"),
+            argv=("bash", "tools/build-static.sh", target_dir, "--website-only", f"--base-path={_DEFAULT_SITE_BASE_PATH}"),
             cwd=root,
         ),
     ]
@@ -927,7 +905,7 @@ def main(
                     actions[0],
                     actions[1],
                     CommandSpec(
-                        argv=("bash", "tools/build-static.sh", tmp_dir, "--website-only", "--base-path=/uxor"),
+                        argv=("bash", "tools/build-static.sh", tmp_dir, "--website-only", f"--base-path={_DEFAULT_SITE_BASE_PATH}"),
                         cwd=dev_ctx.repo_root,
                     ),
                 ]

@@ -13,6 +13,7 @@ and pull requests targeting `main` run every verification lane unconditionally f
 
 from collections.abc import Mapping
 import json
+from pathlib import Path
 import re
 import sys
 from typing import Any
@@ -28,7 +29,20 @@ LANES: tuple[str, ...] = (
     "workflows",
     "engines",
 )
-DEFAULT_CHROMIUM_SHARDS = 8
+def _load_default_chromium_shards() -> int:
+    cfg = Path(__file__).resolve().parents[2] / "config" / "ci" / "browser-scope.json"
+    if cfg.is_file() and not cfg.is_symlink():
+        try:
+            raw = json.loads(cfg.read_text(encoding="utf-8"))
+            shards = raw.get("chromiumShards") if isinstance(raw, dict) else None
+            if isinstance(shards, int) and not isinstance(shards, bool) and 1 <= shards <= 20:
+                return shards
+        except (OSError, UnicodeDecodeError, ValueError):
+            pass
+    return 8
+
+
+DEFAULT_CHROMIUM_SHARDS = _load_default_chromium_shards()
 _IMPORTMAP_USERS = ("php", "runtime-export", "test-host", "engines")
 _ENGINE_BROWSERS = ("firefox", "webkit")
 _ENGINE_SHARDS = 6

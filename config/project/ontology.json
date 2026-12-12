@@ -2,12 +2,12 @@
   "version": 1,
   "authority": "Repository maintainers (.github/CODEOWNERS)",
   "stabilityRule": "Low-entropy carrier: define only durable architectural boundaries, deliverables, trust splits, and retired collisions — never enumerations of individual recipes, layouts, routes, PHP classes, or transient scripts. Routine feature, bugfix, and refactor PRs must never modify this file, coin canonical terms mid-task, or widen allowPaths/exemptPaths. If work hits a genuine naming gap or boundary change, flag it to the maintainer and proceed without editing the ontology.",
-  "amendmentRule": "Dedicated maintainer-ratified change only (.github/CODEOWNERS); never piggyback onto unrelated work. After maintainer approval, edit tools/ontology.json, regenerate docs/ONTOLOGY.md (`python3 -I -S -B tools/ontology.py --write`) and root indexes (`python3 -I -S -B tools/llms_txt.py`), and verify with `python3 -I -S -B tools/ontology.py --check`.",
+  "amendmentRule": "Dedicated maintainer-ratified change only (.github/CODEOWNERS); never piggyback onto unrelated work. After maintainer approval, edit config/project/ontology.json, regenerate docs/ONTOLOGY.md (`python3 -I -S -B tools/ontology.py --write`) and root indexes (`python3 -I -S -B tools/llms_txt.py`), and verify with `python3 -I -S -B tools/ontology.py --check`.",
   "boundaries": [
     {
       "id": "kit-vs-repo-tooling",
       "title": "Shipped kit vs. repository tooling",
-      "rule": "Only recipe directories and kit metadata exported by `git archive HEAD` ship to applications via `ux:install`; `test-host/`, `website/`, `tools/`, `tests/`, and `docs/` are contributor and publishing infrastructure excluded via `.gitattributes` `export-ignore`.",
+      "rule": "Only recipe directories and kit metadata exported by `git archive HEAD` ship to applications via `ux:install`; `config/`, `test-host/`, `website/`, `tools/`, `tests/`, and `docs/` are contributor and publishing infrastructure excluded via `.gitattributes` `export-ignore`.",
       "public": true
     },
     {
@@ -289,7 +289,7 @@
       "pattern": "\\b(?:sync-demo|demo-php|plant-router\\.php|sync-kit|DEMO-SECURITY\\.md)\\b",
       "flags": "",
       "use": "test-host",
-      "reason": "Names retired internal scripts, fixtures, or docs replaced by `sync-test-host`, `test-host-php`, `test-host-router.php`, `fixtures/sync-test-host`, and `TEST-HOST-SECURITY.md`.",
+      "reason": "Names retired internal scripts, fixtures, or docs replaced by direct recipe loading (`test-host/config/packages/uxor_recipes.php`), `test-host-php`, `test-host-router.php`, and `TEST-HOST-SECURITY.md`.",
       "allowPaths": [],
       "allowPatterns": []
     },
@@ -338,7 +338,7 @@
     "CHANGELOG.md",
     "NOTICE",
     "docs/ONTOLOGY.md",
-    "tools/ontology.json",
+    "config/project/ontology.json",
     "tools/ontology.py",
     "tools/lib/ontology.py",
     "tools/tests/test_ontology.py"

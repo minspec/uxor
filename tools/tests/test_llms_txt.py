@@ -25,6 +25,7 @@ _COPIED_TOOLS: tuple[str, ...] = (
     "tools/lib/__init__.py",
     "tools/llms_txt.py",
     "tools/kit_identity.py",
+    "tools/lib/config.py",
     "tools/lib/kit.py",
     "tools/lib/companions.py",
     "tools/lib/ontology.py",
@@ -299,7 +300,7 @@ class LlmsTxtTest(unittest.TestCase):
     def test_companions_json_generates_install_and_security_sections_and_fails_check_on_drift(self) -> None:
         k = self._kit(UNRELEASED)
         k.write(
-            "tools/companions.json",
+            "config/project/companions.json",
             json.dumps(
                 [
                     {

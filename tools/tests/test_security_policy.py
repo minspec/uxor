@@ -1312,20 +1312,29 @@ $other = buildHandler('unserialize')($arg);
             "/.claude/skills/contributing-pr-review",
             "/.devcontainer/devcontainer.json",
             "/.github/workflows/ci.yml",
+            "/config/index.json",
+            "/config/project/project.json",
+            "/config/project/kit.json",
+            "/config/project/companions.json",
+            "/config/project/ontology.json",
+            "/config/security/sinks.json",
+            "/config/ci/browser-scope.json",
+            "/config/ci/playwright-image.json",
+            "/config/tools/agent-setup.json",
+            "/config/website/site.json",
             "/test-host/tests/Contract/TwigAstContractAnalyzer.php",
             "/test-host/tests/Contract/TwigAstContractTest.php",
             "/tools/__init__.py",
             "/tools/check",
             "/tools/check_companions.py",
-            "/tools/companions.json",
             "/tools/contrast/__init__.py",
             "/tools/lib/__init__.py",
+            "/tools/lib/config.py",
             "/tools/lib/js_ast.py",
             "/tools/lib/ontology.py",
             "/tools/lib/php-sinks.php",
             "/tools/lib/workflow_yaml.py",
             "/tools/monthly/__init__.py",
-            "/tools/ontology.json",
             "/tools/ontology.py",
             "/tools/check_kit_archive.py",
             "/tools/ci-changes.sh",
@@ -1337,7 +1346,6 @@ $other = buildHandler('unserialize')($arg);
             "/tools/php-surface.php",
             "/tools/release-plan.sh",
             "/tools/security_policy.py",
-            "/tools/security-sinks.json",
             "/tools/tests/__init__.py",
             "/tools/tests/test_check.py",
             "/tools/tests/test_security_policy.py",
@@ -1353,7 +1361,7 @@ $other = buildHandler('unserialize')($arg);
                 "Never read, print, copy or send credentials",
                 "python3 -I -S -B tools/security_policy.py",
                 "Every release verifies the full product fresh",
-                "Treat `tools/ontology.json` as a low-entropy, maintainer-ratified carrier",
+                "Treat `config/project/ontology.json` as a low-entropy, maintainer-ratified carrier",
             )
         )
         self.assertEqual(agent_instruction_problems(instructions), [])
@@ -1577,10 +1585,13 @@ description: Use when asked what merging a release into main starts.
             def _make_repo(name: str, *, defective_agents: bool) -> Path:
                 root = tmp_path / name
                 (root / ".github" / "workflows").mkdir(parents=True)
+                (root / "config" / "security").mkdir(parents=True)
+                (root / "config" / "tools").mkdir(parents=True)
                 (root / "tools" / "lib").mkdir(parents=True)
                 shutil.copy2(REPO_ROOT / "tools" / "check", root / "tools" / "check")
                 shutil.copy2(REPO_ROOT / "tools" / "security_policy.py", root / "tools" / "security_policy.py")
-                shutil.copy2(REPO_ROOT / "tools" / "security-sinks.json", root / "tools" / "security-sinks.json")
+                shutil.copy2(REPO_ROOT / "config" / "security" / "sinks.json", root / "config" / "security" / "sinks.json")
+                shutil.copy2(REPO_ROOT / "config" / "tools" / "agent-setup.json", root / "config" / "tools" / "agent-setup.json")
                 shutil.copy2(REPO_ROOT / "tools" / "lib" / "js_ast.py", root / "tools" / "lib" / "js_ast.py")
                 shutil.copy2(REPO_ROOT / "tools" / "lib" / "php-sinks.php", root / "tools" / "lib" / "php-sinks.php")
                 shutil.copy2(REPO_ROOT / "tools" / "lib" / "workflow_yaml.py", root / "tools" / "lib" / "workflow_yaml.py")
@@ -1590,7 +1601,7 @@ description: Use when asked what merging a release into main starts.
                     init_path = root / init_rel
                     init_path.parent.mkdir(parents=True, exist_ok=True)
                     init_path.write_text("", encoding="utf-8")
-                (root / "tools" / "security-sinks.json").write_text("[]\n", encoding="utf-8")
+                (root / "config" / "security" / "sinks.json").write_text("[]\n", encoding="utf-8")
                 (root / "CHANGELOG.md").write_text("# Changelog\n\n## [0.1.0]\n", encoding="utf-8")
                 (root / "SECURITY.md").write_text("| 0.1.x | yes |\n", encoding="utf-8")
                 if defective_agents:

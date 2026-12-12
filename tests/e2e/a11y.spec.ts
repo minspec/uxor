@@ -1,7 +1,7 @@
 import { test, expect, expectA11y, controllersConnected } from './fixtures';
 import { examples, layoutPages } from './inventory';
 import { lowContrastText } from './contrast';
-import labPages from './lab-pages.json' with { type: 'json' };
+import labPages from '../../config/tests/lab-pages.json' with { type: 'json' };
 
 // The runtime's public app pages, form examples, lab scenarios and README examples in both themes.
 const pages = [

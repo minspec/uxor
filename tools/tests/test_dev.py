@@ -70,8 +70,6 @@ def _make_dev_context(
         "test-host/vendor/autoload.php",
         "test-host/vendor/bin/mate",
         "tools/ci/phpstan/vendor/bin/phpstan",
-        "tools/sync-test-host",
-        "tools/tests/sync-test-host.sh",
         "node_modules/@playwright/test/package.json",
     }
     dirs = set(existing_dirs) if existing_dirs is not None else {
@@ -82,9 +80,9 @@ def _make_dev_context(
     }
     recipe_list = list(recipes) if recipes is not None else ["alert", "attributes", "data-table"]
     tracked = dict(tracked_by_pattern) if tracked_by_pattern is not None else {
-        ("*.php", ":(exclude)website/**", "test-host/bin/console", "test-host/bin/phpunit", "tools/sync-test-host"): [
+        ("*.php", ":(exclude)website/**", "test-host/bin/console", "test-host/bin/phpunit"): [
             "attributes/src/UXor/Attributes/SafeAttributesExtension.php",
-            "tools/sync-test-host",
+            "test-host/bin/console",
         ],
         ("website/*.php", "website/bin/build"): ["website/bin/build", "website/src/Site.php"],
     }
@@ -163,7 +161,6 @@ class DevCliTest(unittest.TestCase):
             out.getvalue().strip().splitlines(),
             [
                 "composer install --working-dir=website --no-interaction --no-progress",
-                "php tools/sync-test-host",
                 "composer install --working-dir=test-host --no-interaction --no-progress",
                 "(cd test-host && php bin/console tailwind:build)",
             ],
@@ -201,7 +198,6 @@ class DevCliTest(unittest.TestCase):
             [(spec.cwd.name if spec.cwd else "", spec.argv) for spec in executed],
             [
                 ("test-host", ("docker", "compose", "up", "--wait", "--build")),
-                ("test-host", ("docker", "compose", "exec", "-T", "php", "php", "../tools/sync-test-host")),
                 ("test-host", ("docker", "compose", "exec", "-T", "php", "bin/console", "tailwind:build")),
             ],
         )
@@ -219,9 +215,8 @@ class DevCliTest(unittest.TestCase):
         self.assertEqual(main(["php"], ctx=ctx, stdout=out, stderr=err), 0)
         argvs = [spec.argv for spec in executed]
         self.assertIn(("composer", "validate", "--no-check-publish", "--strict"), argvs)
-        self.assertIn(("php", "tools/sync-test-host"), argvs)
         self.assertIn(("php", "bin/console", "tailwind:build"), argvs)
-        self.assertIn(("bash", "tools/tests/sync-test-host.sh"), argvs)
+        self.assertFalse(any("sync-test-host" in " ".join(argv) for argv in argvs), argvs)
         self.assertIn(("php", "-l", "-f", "attributes/src/UXor/Attributes/SafeAttributesExtension.php"), argvs)
         self.assertIn(("php", "bin/console", "lint:twig", "templates", "../alert/templates", "../data-table/templates"), argvs)
         self.assertIn(("php", "bin/phpunit"), argvs)
@@ -335,48 +330,6 @@ class DevCliTest(unittest.TestCase):
         err_nm = io.StringIO()
         self.assertEqual(main(["e2e"], ctx=ctx_no_nm, stdout=io.StringIO(), stderr=err_nm), 1)
         self.assertIn("./tools/dev bootstrap --for=e2e", err_nm.getvalue())
-
-    def test_direct_loading_compatibility_omits_retired_sync_test_host_when_absent(self) -> None:
-        files_without_sync = {
-            "mago.toml",
-            "website/mago.toml",
-            "website/vendor/bin/phpunit",
-            "test-host/vendor/autoload.php",
-            "test-host/vendor/bin/mate",
-            "tools/ci/phpstan/vendor/bin/phpstan",
-            "node_modules/@playwright/test/package.json",
-        }
-        tracked = {
-            ("*.php", ":(exclude)website/**", "test-host/bin/console", "test-host/bin/phpunit"): [
-                "attributes/src/UXor/Attributes/SafeAttributesExtension.php",
-                "test-host/bin/console",
-            ],
-        }
-        ctx, executed = _make_dev_context(existing_files=files_without_sync, tracked_by_pattern=tracked)
-
-        # bootstrap omits tools/sync-test-host
-        out = io.StringIO()
-        self.assertEqual(main(["--dry-run", "bootstrap", "--for=recipe"], ctx=ctx, stdout=out, stderr=io.StringIO()), 0)
-        self.assertNotIn("sync-test-host", out.getvalue())
-
-        # up omits docker compose exec php ../tools/sync-test-host
-        self.assertEqual(main(["up"], ctx=ctx, stdout=io.StringIO(), stderr=io.StringIO()), 0)
-        self.assertEqual(
-            [spec.argv for spec in executed],
-            [
-                ("docker", "compose", "up", "--wait"),
-                ("docker", "compose", "exec", "-T", "php", "bin/console", "tailwind:build"),
-            ],
-        )
-
-        # php omits tools/sync-test-host and tools/tests/sync-test-host.sh and excludes sync-test-host from php -l
-        executed.clear()
-        self.assertEqual(main(["php"], ctx=ctx, stdout=io.StringIO(), stderr=io.StringIO()), 0)
-        argvs = [spec.argv for spec in executed]
-        self.assertFalse(any("sync-test-host" in " ".join(argv) for argv in argvs), argvs)
-        self.assertIn(("php", "bin/console", "tailwind:build"), argvs)
-        self.assertIn(("php", "-l", "-f", "attributes/src/UXor/Attributes/SafeAttributesExtension.php"), argvs)
-        self.assertIn(("php", "bin/phpunit"), argvs)
 
     def test_repo_mago_configs_exist_for_root_and_website(self) -> None:
         root_cfg = REPO_ROOT / "mago.toml"

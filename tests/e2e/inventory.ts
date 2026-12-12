@@ -8,7 +8,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import labPages from './lab-pages.json' with { type: 'json' };
+import labPages from '../../config/tests/lab-pages.json' with { type: 'json' };
 
 export const root = fileURLToPath(new URL('../..', import.meta.url));
 

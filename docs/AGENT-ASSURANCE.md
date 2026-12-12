@@ -57,7 +57,7 @@ routine recipe or documentation edits. It fails when:
   `run:` script instead of passed through `env:`, or `.github/workflows/release-checks.yml` tries to skip release
   verification via prior-run reuse (`steps.reuse`) or `run=false`;
 - a new Twig raw-output, browser HTML-insertion, dynamic JavaScript execution, PHP process-execution or PHP
-  deserialization sink appears without a narrow entry and rationale in `tools/security-sinks.json`;
+  deserialization sink appears without a narrow entry and rationale in `config/security/sinks.json`;
 - dependencies, test-host build output, website vendor/cache or Playwright results are tracked, any `.mjs`/`.cjs`/`.mts`/`.cts`
   file is tracked outside `tests/e2e/`, any JS/TS file or Node.js shebang script is tracked under `tools/` (outside
   `tools/tests/fixtures/`), a tracked symlink appears anywhere outside the verified `.claude/skills/<name>` mirrors,

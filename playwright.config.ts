@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { readdirSync, statSync, unlinkSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, unlinkSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,7 +11,8 @@ const require = createRequire(import.meta.url);
 const { version } = require('@playwright/test/package.json');
 const isCI = !!process.env.CI;
 const root = fileURLToPath(new URL('.', import.meta.url));
-const testHostPort = Number(process.env.TEST_HOST_PORT ?? 8000);
+const projectConfig = JSON.parse(readFileSync(join(root, 'config/project/project.json'), 'utf8'));
+const testHostPort = Number(process.env.TEST_HOST_PORT ?? projectConfig.ports.testHost);
 /*
  * TEST_HOST_URL points the tests at a test host already running, e.g. https://localhost from Docker (test-host/compose.yaml);
  * the specs then run PHP in its container. Without it, Playwright serves the test host with PHP's built-in server.
@@ -26,16 +27,17 @@ const shellQuote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 
 /*
  * The browser runs in UXor's pinned Playwright image so screenshot comparisons use a reproducible browser runtime.
- * tools/playwright-image.json pins its digest; the tag must match this @playwright/test version
+ * config/ci/playwright-image.json pins its digest; the tag must match this @playwright/test version
  * (tests/e2e/playwright-image.mjs). UXor maintains its own tests and screenshot baselines.
  * PW_BROWSER_SERVER overrides the managed command. PW_BROWSER_WS_ENDPOINT selects an already running server.
  */
-const browserPort = Number(process.env.PW_BROWSER_PORT ?? 3000);
+const defaultBrowserPort = Number(projectConfig.ports.playwrightBrowser);
+const browserPort = Number(process.env.PW_BROWSER_PORT ?? defaultBrowserPort);
 const externalBrowser = process.env.PW_BROWSER_WS_ENDPOINT;
 const browserEndpoint = externalBrowser || `ws://127.0.0.1:${browserPort}/`;
 const browserServer =
     process.env.PW_BROWSER_SERVER ??
-    `docker run --rm --init -p 127.0.0.1:${browserPort}:3000 ${playwrightImage(version)} npx -y playwright@${version} run-server --port 3000 --host 0.0.0.0`;
+    `docker run --rm --init -p 127.0.0.1:${browserPort}:${defaultBrowserPort} ${playwrightImage(version)} npx -y playwright@${version} run-server --port ${defaultBrowserPort} --host 0.0.0.0`;
 
 /*
  * tests/e2e/prepare-tests.mjs prepares what the tests need, safely when several Playwright processes share this checkout:

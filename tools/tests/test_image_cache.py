@@ -72,7 +72,7 @@ def _step_by_id(job: MappingNode, step_id: str) -> MappingNode | None:
 class ImageCacheModuleTest(unittest.TestCase):
     def _seed_repo(self, root: Path) -> None:
         (root / "test-host/frankenphp/conf.d").mkdir(parents=True)
-        (root / "tools").mkdir(parents=True)
+        (root / "config/ci").mkdir(parents=True)
         (root / "test-host/Dockerfile").write_text(
             "FROM dunglas/frankenphp:1-php8.5@sha256:" + "a" * 64 + " AS frankenphp_upstream\n",
             encoding="utf-8",
@@ -90,7 +90,7 @@ class ImageCacheModuleTest(unittest.TestCase):
         (root / "test-host/frankenphp/conf.d/10-app.ini").write_text("expose_php=0\n", encoding="utf-8")
         (root / "test-host/frankenphp/conf.d/20-app.dev.ini").write_text("display_errors=1\n", encoding="utf-8")
         digest = "b" * 64
-        (root / "tools/playwright-image.json").write_text(
+        (root / "config/ci/playwright-image.json").write_text(
             json.dumps({"image": f"mcr.microsoft.com/playwright:v1.65.1-noble@sha256:{digest}"}) + "\n",
             encoding="utf-8",
         )
@@ -376,7 +376,7 @@ class ImageCacheModuleTest(unittest.TestCase):
                 upstream_ref,
             )
 
-            # 7. Version mismatch between package-lock.json and tools/playwright-image.json fails closed.
+            # 7. Version mismatch between package-lock.json and config/ci/playwright-image.json fails closed.
             (root / "package-lock.json").write_text(
                 json.dumps({"packages": {"node_modules/@playwright/test": {"version": "1.99.0"}}}) + "\n",
                 encoding="utf-8",

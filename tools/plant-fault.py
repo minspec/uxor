@@ -16,7 +16,7 @@ from urllib.error import URLError
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import ProxyHandler, build_opener
 
-CATALOG = Path(__file__).with_name("planted-faults.json")
+CATALOG = Path(__file__).resolve().parent.parent / "config" / "tests" / "planted-faults.json"
 ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 
 

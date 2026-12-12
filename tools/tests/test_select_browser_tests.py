@@ -258,7 +258,7 @@ class SelectBrowserTestsTest(unittest.TestCase):
             ("shared e2e fixtures", [("M", ["tests/e2e/fixtures.ts"])]),
             ("example fixtures", [("M", ["tests/e2e/examples/fixtures.ts"])]),
             ("prepare-tests", [("M", ["tests/e2e/prepare-tests.mjs"])]),
-            ("lab-pages.json", [("M", ["tests/e2e/lab-pages.json"])]),
+            ("lab-pages.json", [("M", ["config/tests/lab-pages.json"])]),
             ("root manifest", [("M", ["manifest.json"])]),
             ("root kit.css", [("M", ["kit.css"])]),
             ("playwright config", [("M", ["playwright.config.ts"])]),
@@ -377,7 +377,7 @@ class SelectBrowserTestsTest(unittest.TestCase):
                     "--list",
                     str(selected_json),
                     "--timings",
-                    str(REPO_ROOT / "tests/shard-timings.json"),
+                    str(REPO_ROOT / "config/ci/shard-timings.json"),
                     "--shard",
                     "1",
                     "--shards",
@@ -565,8 +565,8 @@ class SelectBrowserTestsTest(unittest.TestCase):
         self.assertFalse(full["skip_fresh_install"])
 
     def test_planted_fault_oracle_guarantees_every_cataloged_fault_is_covered(self) -> None:
-        faults = loads_strict_json((REPO_ROOT / "tools/planted-faults.json").read_text(encoding="utf-8"))
-        timings = loads_strict_json((REPO_ROOT / "tests/shard-timings.json").read_text(encoding="utf-8"))["tests"]
+        faults = loads_strict_json((REPO_ROOT / "config/tests/planted-faults.json").read_text(encoding="utf-8"))
+        timings = loads_strict_json((REPO_ROOT / "config/ci/shard-timings.json").read_text(encoding="utf-8"))["tests"]
 
         # Build a complete Playwright JSON --list oracle from all real Chromium shard-timings keys
         # plus newer recipe spec tests not yet recorded in shard-timings.json.
@@ -595,7 +595,7 @@ class SelectBrowserTestsTest(unittest.TestCase):
             parts = key[end_proj + 4 :].split(" › ")
             _add_test(project, parts[0], parts[1:])
 
-        # Include newer recipe-spec tests cited by tools/planted-faults.json.
+        # Include newer recipe-spec tests cited by config/tests/planted-faults.json.
         _add_test(
             "examples",
             "copy-button/tests/copy-button.spec.ts",
@@ -756,7 +756,7 @@ class SelectBrowserTestsTest(unittest.TestCase):
             _write("tools/tests/fresh-install.sh", "install_kit_recipes kit-local \"$work\"\n")
             _write("tools/tests/docker-install.sh", "install_kit_recipes \"$kit\" \"$work\" theme\n")
             _write(
-                "tests/shard-timings.json",
+                "config/ci/shard-timings.json",
                 json.dumps(
                     {
                         "schema": 1,
@@ -919,7 +919,7 @@ class SelectBrowserTestsTest(unittest.TestCase):
                 _write("tools/tests/fresh-install.sh", 'install_kit_recipes kit-local "$work"\n')
                 _write("tools/tests/docker-install.sh", 'install_kit_recipes "$kit" "$work" dialog\n')
                 _write(
-                    "tests/shard-timings.json",
+                    "config/ci/shard-timings.json",
                     json.dumps(
                         {
                             "schema": 1,
@@ -1025,7 +1025,7 @@ class SelectBrowserTestsTest(unittest.TestCase):
                 self.assertFalse(sc["skip_fresh_install"], f"{label} must fail closed with skip_fresh_install=False")
 
     def test_local_hint_commands_cover_100_percent_of_ci_selected_specs_and_tests(self) -> None:
-        timings = loads_strict_json((REPO_ROOT / "tests/shard-timings.json").read_text(encoding="utf-8"))["tests"]
+        timings = loads_strict_json((REPO_ROOT / "config/ci/shard-timings.json").read_text(encoding="utf-8"))["tests"]
         graph = build_dependency_graph(REPO_ROOT)
         dynamic_spec_map = _build_dynamic_spec_map(REPO_ROOT, set(graph["recipes"]), graph["ctrl_owner"])
 
@@ -1252,8 +1252,8 @@ class SelectBrowserTestsTest(unittest.TestCase):
                 dst = repo / rel
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(REPO_ROOT / rel, dst)
-            (repo / "tests").mkdir(parents=True, exist_ok=True)
-            shutil.copy2(REPO_ROOT / "tests/shard-timings.json", repo / "tests/shard-timings.json")
+            (repo / "config" / "ci").mkdir(parents=True, exist_ok=True)
+            shutil.copy2(REPO_ROOT / "config/ci/shard-timings.json", repo / "config/ci/shard-timings.json")
             (repo / "list-fixture.json").write_text(report_json, encoding="utf-8")
             _git("init", "-q", "-b", "dev")
             _git("add", "-A")
@@ -1463,10 +1463,11 @@ class SelectBrowserTestsTest(unittest.TestCase):
             self.assertEqual(res["shards"], 8, f"{label}: {res}")
             self.assertFalse(res["skip_fresh_install"], f"{label}: {res}")
 
-        # Browser-affecting or unknown tools/ files MUST fail closed to full 8 shards.
+        # Browser-affecting or unknown tools/ and config/ files MUST fail closed to full 8 shards.
         for label, extra in (
-            ("playwright-image.json", ("M", ["tools/playwright-image.json"])),
+            ("playwright-image.json", ("M", ["config/ci/playwright-image.json"])),
             ("unknown tools script", ("M", ["tools/unknown.py"])),
+            ("unknown config file", ("M", ["config/unknown.json"])),
         ):
             res = compute_scope(
                 repo_root=REPO_ROOT,
@@ -1590,6 +1591,7 @@ class SelectBrowserTestsTest(unittest.TestCase):
                     ("M", ["alert/README.md"]),
                     ("M", ["tools/tests/test_check.py"]),
                     ("M", [".github/CODEOWNERS"]),
+                    ("M", ["config/project/project.json"]),
                     ("M", ["tools/ci-changes.sh"]),
                 ],
             )
@@ -1599,11 +1601,11 @@ class SelectBrowserTestsTest(unittest.TestCase):
             for label, global_path in (
                 ("ci.yml", ".github/workflows/ci.yml"),
                 ("select_browser_tests.py", "tools/ci/select_browser_tests.py"),
-                ("playwright-image.json", "tools/playwright-image.json"),
+                ("playwright-image.json", "config/ci/playwright-image.json"),
                 ("test-host-php", "tools/test-host-php"),
-                ("sync-test-host", "tools/sync-test-host"),
                 ("kit reader", "tools/kit/KitReader.php"),
                 ("unknown tools file", "tools/unknown.py"),
+                ("unknown config file", "config/unknown.json"),
                 ("unknown github file", ".github/workflows/unknown.yml"),
             ):
                 with self.subTest(direct_fail_closed=label):

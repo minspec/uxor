@@ -1,18 +1,18 @@
-<!-- Generated from tools/ontology.json by `python3 -I -S -B tools/ontology.py --write`. Do not edit by hand. -->
+<!-- Generated from config/project/ontology.json by `python3 -I -S -B tools/ontology.py --write`. Do not edit by hand. -->
 # Project ontology
 
 Canonical vocabulary, standing boundaries, entity relationships, and retired terms for this repository.
 
-- **Sole source:** [`tools/ontology.json`](../tools/ontology.json)
+- **Sole source:** [`config/project/ontology.json`](../config/project/ontology.json)
 - **Authority:** Repository maintainers (.github/CODEOWNERS)
 - **Stability:** Low-entropy carrier: define only durable architectural boundaries, deliverables, trust splits, and retired collisions — never enumerations of individual recipes, layouts, routes, PHP classes, or transient scripts. Routine feature, bugfix, and refactor PRs must never modify this file, coin canonical terms mid-task, or widen allowPaths/exemptPaths. If work hits a genuine naming gap or boundary change, flag it to the maintainer and proceed without editing the ontology.
-- **Amendment:** Dedicated maintainer-ratified change only (.github/CODEOWNERS); never piggyback onto unrelated work. After maintainer approval, edit tools/ontology.json, regenerate docs/ONTOLOGY.md (`python3 -I -S -B tools/ontology.py --write`) and root indexes (`python3 -I -S -B tools/llms_txt.py`), and verify with `python3 -I -S -B tools/ontology.py --check`.
+- **Amendment:** Dedicated maintainer-ratified change only (.github/CODEOWNERS); never piggyback onto unrelated work. After maintainer approval, edit config/project/ontology.json, regenerate docs/ONTOLOGY.md (`python3 -I -S -B tools/ontology.py --write`) and root indexes (`python3 -I -S -B tools/llms_txt.py`), and verify with `python3 -I -S -B tools/ontology.py --check`.
 - **Companion trust handoff:** See [Optional companion packages](../INSTALL.md#optional-companion-packages) and [SECURITY.md](../SECURITY.md#companion-packages) for companion provenance and private security disclosure.
 - **Specimen rule:** Banned wording in *Retired and banned terms* appears only so contributors and automated checks recognize and reject it. Never reuse a banned term outside its listed exceptions.
 
 ## Standing boundaries
 
-- **Shipped kit vs. repository tooling:** Only recipe directories and kit metadata exported by `git archive HEAD` ship to applications via `ux:install`; `test-host/`, `website/`, `tools/`, `tests/`, and `docs/` are contributor and publishing infrastructure excluded via `.gitattributes` `export-ignore`.
+- **Shipped kit vs. repository tooling:** Only recipe directories and kit metadata exported by `git archive HEAD` ship to applications via `ux:install`; `config/`, `test-host/`, `website/`, `tools/`, `tests/`, and `docs/` are contributor and publishing infrastructure excluded via `.gitattributes` `export-ignore`.
 - **Internal test host vs. public demo app:** `test-host/` is this repository's internal Symfony fixture host for PHPUnit, Playwright, and preview export; the public showcase application lives in a separate repository (`minspec/uxor-demo-app`).
 - **Static documentation website vs. runtime export vs. live test host:** `website/` generates static documentation, portable Markdown, and machine-readable indexes; `runtime-export` captures static recipe preview snapshots from `test-host/`; GitHub Pages publishes only static files and never runs PHP.
 - **UXor kit vs. optional companion packages:** The UXor Toolkit kit ships zero Composer or Node.js dependencies; `minspec/uxor-companion` (UXor Companion) and `minspec/symple` (Symple) are independent `require-dev` Composer packages in separate repositories with their own release cycles and security boundaries.
@@ -152,10 +152,10 @@ Checked deterministically across tracked repository files by `python3 -I -S -B t
 | --- | --- | --- | --- |
 | demo/ (repository directory) | [test host](#test-host) | Collides with the separate public demo application (`minspec/uxor-demo-app`) and misnames the internal Symfony test host. | none (beyond global exemptions) |
 | legacy Demo* internal fixture classes, routes, and env vars | [test host](#test-host) | Reintroduces retired `Demo*` class names, `/oauth-demo/*` routes, or `DEMO_*` environment variables removed in favor of `test-host` and `*Fixture*` names. | none (beyond global exemptions) |
-| sync-demo, demo-php, plant-router.php, sync-kit, DEMO-SECURITY.md | [test host](#test-host) | Names retired internal scripts, fixtures, or docs replaced by `sync-test-host`, `test-host-php`, `test-host-router.php`, `fixtures/sync-test-host`, and `TEST-HOST-SECURITY.md`. | none (beyond global exemptions) |
+| sync-demo, demo-php, plant-router.php, sync-kit, DEMO-SECURITY.md | [test host](#test-host) | Names retired internal scripts, fixtures, or docs replaced by direct recipe loading (`test-host/config/packages/uxor_recipes.php`), `test-host-php`, `test-host-router.php`, and `TEST-HOST-SECURITY.md`. | none (beyond global exemptions) |
 | gallery (for UXor's documentation website) | [documentation website](#website) | Obscures that `website/` publishes UXor's full documentation, guides, and machine-readable indexes, not only a visual gallery. | none (beyond global exemptions) |
 | flowbite (outside legal attribution and changelog history) | [UXor kit](#kit) | UXor no longer uses the Flowbite CSS/JS/icon namespace; all shipped identifiers live under `uxor` and `lucide:` (legal attribution stays in `NOTICE`). | none (beyond global exemptions) |
 | packages/uxor | [UXor Companion](#uxor-companion) | The Composer companion package moved out of this repository into `minspec/uxor-companion`. | none (beyond global exemptions) |
 | Jev (retired advisory CI diagnosis subsystem) | standard fresh CI lanes | Advisory Jev diagnosis plumbing was removed; referencing it suggests a subsystem that no longer exists. | none (beyond global exemptions) |
 
-Global checker exemptions (documents that record history, attribution, or banned specimens): `CHANGELOG.md`, `NOTICE`, `docs/ONTOLOGY.md`, `tools/ontology.json`, `tools/ontology.py`, `tools/lib/ontology.py`, `tools/tests/test_ontology.py`.
+Global checker exemptions (documents that record history, attribution, or banned specimens): `CHANGELOG.md`, `NOTICE`, `docs/ONTOLOGY.md`, `config/project/ontology.json`, `tools/ontology.py`, `tools/lib/ontology.py`, `tools/tests/test_ontology.py`.

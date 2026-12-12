@@ -74,17 +74,30 @@ while IFS= read -r path; do
         .github/CODEOWNERS | .github/mention-allowlist | .github/ai-credits) ;;
         .github/*) all ;;
 
+        # Structured repository configuration under config/, classified per domain.
+        config/index.json) ;;
+        config/ci/browser-scope.json | config/ci/shard-timings.json) on test-host ;;
+        config/ci/playwright-image.json) on static-site test-host ;;
+        config/project/project.json | config/project/companions.json | config/project/ontology.json) on static-site contrast ;;
+        config/project/kit.json) on lint-kit ;;
+        config/security/sinks.json) on php ;;
+        config/tests/contrast-pairs.json) on contrast ;;
+        # Kit PHP's LabPageInventoryTest and the browser accessibility scan read the same list of lab pages.
+        config/tests/lab-pages.json) on php test-host ;;
+        config/tests/perf-baseline.json | config/tests/planted-faults.json) ;;
+        config/tools/agent-setup.json) ;;
+        config/tools/phpstan.neon) on php ;;
+        config/website/site.json) on static-site ;;
+        config/*) all ;;
+
         # The browser tests and their tools. tools/test_inventory.py runs unconditionally in Tool tests
         # (Quick checks), so browser spec paths do not need to select Contrast.
-        # Kit PHP's LabPageInventoryTest and the browser accessibility scan read the same list of lab pages.
-        tests/e2e/lab-pages.json) on php test-host ;;
         # The release checks' own specs run in the release projects only (playwright.config.ts, with RELEASE_CHECKS:
         # release-checks.yml), never in CI's browser job; Tool tests' inventory check runs on every push.
         # Playwright helper unit tests (tests/e2e/*.test.mjs) and leak-detector.mjs run in Browser checks (shard 1).
         tests/e2e/release.*.spec.ts) ;;
-        tests/perf/baseline.json) ;;
-        # tests/e2e/playwright-image.mjs and tools/playwright-image.json pin the browser image used by static-site and test-host
-        tests/e2e/playwright-image.mjs | tools/playwright-image.json) on static-site test-host ;;
+        # tests/e2e/playwright-image.mjs and config/ci/playwright-image.json pin the browser image used by static-site and test-host
+        tests/e2e/playwright-image.mjs) on static-site test-host ;;
         tests/e2e/leak-detector.mjs | tests/e2e/*.test.mjs | tests/e2e/prepare-tests.mjs) on test-host ;;
         tests/* | playwright.config.ts) on test-host ;;
         # Quick checks runs pure Python + PHP without Node.js; only Playwright jobs install npm dependencies.
@@ -95,7 +108,6 @@ while IFS= read -r path; do
         tools/lib/kit.py) on contrast static-site runtime-export ;;
         # tools/lib/php-sinks.php, scaffold, and contributor CLI libraries are covered by unconditional Tool tests.
         tools/lib/php-sinks.php | tools/lib/scaffold.py | tools/lib/doctor.py | tools/lib/dev.py | tools/lib/commit_msg.py | tools/lib/setup_agent.py) ;;
-        tools/companions.json | tools/ontology.json) on static-site contrast ;;
         tools/contrast/* | tools/lib/* | tools/llms_txt.py | tools/docs_lint.py) on contrast ;;
         llms.txt) on static-site contrast ;;
         # The kit's name and repository from manifest.json: llms_txt (Contrast) writes them, name_check reads them; the
@@ -110,7 +122,7 @@ while IFS= read -r path; do
         tools/tests/fresh-install.sh | tools/tests/check-fresh-app.sh | tools/tests/docker-install.sh) on fresh-install ;;
         tools/tests/install-scenario.sh) on fresh-install ;;
         tools/tests/live-action.php | tools/tests/fixtures/fresh-app/*) on fresh-install ;;
-        tools/phpstan.neon | tools/ci/phpstan/composer.json | tools/ci/phpstan/composer.lock) on php ;;
+        tools/ci/phpstan/composer.json | tools/ci/phpstan/composer.lock) on php ;;
         # The release checks' tools: no CI push job runs them, so their cases (Tool tests) check them
         tools/ci/release_checks.py | tools/ci/release_evidence.py | tools/ci/release_failure.py | tools/ci/release_timings.py) ;;
         tools/ci/with-playwright-browser.sh) on static-site ;;
@@ -128,9 +140,7 @@ while IFS= read -r path; do
         tools/check | tools/check_companions.py | tools/check_github_mentions.py | tools/js_duplication.py) ;;
         tools/recipe_contracts.py | tools/recipe_imports.py | tools/security_policy.py) ;;
         tools/doctor | tools/dev | tools/setup-agent | tools/scaffold-recipe.py) ;;
-        # Kit PHP's TwigAstContractTest verifies exact |raw parity against tools/security-sinks.json (Tool tests also checks it).
-        tools/security-sinks.json) on php ;;
-        tools/plant-fault.py | tools/test-host-router.php | tools/planted-faults.json) ;;
+        tools/plant-fault.py | tools/test-host-router.php) ;;
         # the PHP binary of the browser tests against a Docker test host (playwright.config.ts, PHP_BINARY)
         tools/test-host-php) on test-host ;;
         tools/kit/*) on php static-site runtime-export test-host ;;

@@ -241,7 +241,7 @@ class VerificationDocsTest(unittest.TestCase):
                 self.assertNotIn(
                     key,
                     entry,
-                    f'tools/companions.json entry {entry["packageName"]} must not carry volatile pin "{key}"',
+                    f'config/project/companions.json entry {entry["packageName"]} must not carry volatile pin "{key}"',
                 )
         self.assertNotIn(
             "raw.githubusercontent.com",

@@ -9,7 +9,7 @@ final class SiteMetadataTest extends WebsiteTestCase
     public function testEachPublicPageNamesItsCanonicalUrlAndDescribesItself(): void
     {
         $descriptions = [];
-        $guidePaths = array_map(static fn (string $slug): string => $slug.'/', array_keys(self::GUIDES));
+        $guidePaths = array_map(static fn (string $slug): string => $slug.'/', array_keys(self::guides()));
         foreach (['', ...$guidePaths, 'r/button/', 'r/data-table/'] as $path) {
             $html = self::page($path.'index.html');
             $dom = \Dom\HTMLDocument::createFromString($html, LIBXML_NOERROR);
@@ -71,7 +71,7 @@ final class SiteMetadataTest extends WebsiteTestCase
             }
         }
         self::assertLessThanOrEqual(165, mb_strlen($descriptions['']), 'Home meta description fits search snippet length');
-        foreach (self::GUIDES as $slug => $guide) {
+        foreach (self::guides() as $slug => $guide) {
             self::assertLessThanOrEqual(160, mb_strlen($descriptions[$slug.'/']), $slug.': guide meta description fits 160-char snippet length');
         }
         self::assertSame(array_unique($descriptions), $descriptions);
@@ -156,7 +156,7 @@ final class SiteMetadataTest extends WebsiteTestCase
             self::assertSame(self::LASTMOD, (string) $url->lastmod);
         }
         $expected = [self::SITE.'/'];
-        foreach (array_keys(self::GUIDES) as $slug) {
+        foreach (array_keys(self::guides()) as $slug) {
             $expected[] = self::SITE.'/'.$slug.'/';
         }
         foreach (array_keys(self::kit()->getRecipes()) as $name) {
@@ -184,7 +184,7 @@ final class SiteMetadataTest extends WebsiteTestCase
         self::assertStringContainsString('(https://minspec.github.io/uxor-companion/llms.txt)', $llms);
         self::assertStringContainsString('(https://minspec.github.io/symple/llms.txt)', $llms);
         self::assertStringStartsWith("# UXor — Full Documentation\n", $full);
-        foreach (self::GUIDES as $slug => $guide) {
+        foreach (self::guides() as $slug => $guide) {
             self::assertSame(1, substr_count($llms, '('.self::SITE.'/'.$slug.'.md)'), $slug.': linked once in llms.txt');
             self::assertStringStartsWith('# ', self::page($slug.'.md'), $slug.': portable markdown published');
             if ('contributor' === ($guide['audience'] ?? 'consumer')) {
@@ -253,7 +253,7 @@ final class SiteMetadataTest extends WebsiteTestCase
         self::assertSame(self::SITE.'/llms.txt', $catalog['entryPoints']['llms']);
         self::assertSame(self::SITE.'/llms.txt', $catalog['llms']);
         self::assertSame(self::SITE.'/llms-full.txt', $catalog['llmsFull']);
-        self::assertCount(\count(self::GUIDES), $catalog['guides']);
+        self::assertCount(\count(self::guides()), $catalog['guides']);
         self::assertCount(\count(self::kit()->getRecipes()), $catalog['recipes']);
 
         $guidesBySlug = array_column($catalog['guides'], null, 'slug');

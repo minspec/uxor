@@ -139,7 +139,7 @@ check 'workflows'                 .github/workflows/monthly.yml
 # projects only; their cases are Tool tests', the inventory names the specs (Contrast)
 check 'workflows'                 .github/workflows/release-checks.yml
 check ''                          tools/ci/release_timings.py tools/ci/release_checks.py tools/ci/release_evidence.py tools/ci/release_failure.py
-check ''                          tests/perf/baseline.json
+check ''                          config/index.json config/tests/perf-baseline.json config/tools/agent-setup.json
 check ''                          tools/tests/test_release_timings.py
 check ''                          tests/e2e/release.fuzz.spec.ts tests/e2e/release.long-session.spec.ts
 check 'test-host'                 tests/e2e/leak-detector.mjs tests/e2e/coverage.test.mjs tests/e2e/leak-detector.test.mjs
@@ -215,13 +215,13 @@ check 'workflows'                 tools/release-plan.sh
 check 'workflows'                 tools/tests/release-plan.sh
 # tools/test_inventory.py runs unconditionally in Tool tests (Quick checks), so spec paths do not need Contrast.
 # Kit PHP and the browser tests read the shared list of accessibility scan paths.
-check 'php test-host'                  tests/e2e/lab-pages.json
+check 'php test-host'                  config/tests/lab-pages.json
 check 'test-host'                      tests/e2e/lab.side-nav.spec.ts
 check 'test-host'                      tests/e2e/lab.popover.spec.ts
 check 'test-host'                      tests/e2e/transitions.ts
 check 'test-host'                      tabs/tests/tabs.spec.ts
 check 'test-host'                      playwright.config.ts tests/e2e/prepare-tests.mjs tests/e2e/prepare-tests.test.mjs tests/e2e/browser-request-failures.test.mjs tests/e2e/test-host-playwright-server.test.mjs
-check 'static-site test-host'          tests/e2e/playwright-image.mjs tools/playwright-image.json
+check 'static-site test-host'          tests/e2e/playwright-image.mjs config/ci/playwright-image.json
 check 'static-site'               tools/ci/with-playwright-browser.sh
 check 'static-site test-host'          tools/ci/background.py tools/ci/image_cache.py
 check 'test-host'                 tests/e2e/playwright-image.test.mjs
@@ -229,11 +229,11 @@ check 'test-host'                      alert/tests/screenshots/default-light.png
 check 'php'                            test-host/tests/Editor/EditorTypeTest.php
 check 'php runtime-export test-host' test-host/src/Controller/LabController.php
 check 'static-site test-host'     package.json package-lock.json
-check 'contrast'                  tools/contrast/pairs.json tools/contrast/__init__.py tools/contrast/check.py tools/lib/__init__.py tools/lib/companions.py tools/lib/js_ast.py tools/lib/markdown.py tools/lib/ontology.py docs/ONTOLOGY.md
-check 'static-site contrast'      tools/companions.json tools/ontology.json
+check 'contrast'                  config/tests/contrast-pairs.json tools/contrast/__init__.py tools/contrast/check.py tools/lib/__init__.py tools/lib/companions.py tools/lib/js_ast.py tools/lib/markdown.py tools/lib/ontology.py docs/ONTOLOGY.md
+check 'static-site contrast'      config/project/project.json config/project/companions.json config/project/ontology.json
 check 'static-site runtime-export contrast' tools/lib/kit.py
 check 'php runtime-export test-host' test-host/src/DataTable/DataTableCollector.php
-check 'php'                       tools/phpstan.neon tools/ci/phpstan/composer.json tools/ci/phpstan/composer.lock
+check 'php'                       config/tools/phpstan.neon tools/ci/phpstan/composer.json tools/ci/phpstan/composer.lock
 check 'fresh-install'             tools/tests/fresh-install.sh
 check 'fresh-install'             tools/tests/install-scenario.sh
 check 'fresh-install'             tools/tests/live-action.php
@@ -241,16 +241,18 @@ check 'fresh-install'             tools/tests/fixtures/fresh-app/templates/home.
 check 'test-host'                      tools/ci/playwright_summary.py tools/ci/run_provenance.py
 # the shard plan runs in the browser job (plan, verify); the timings it reads are a test file
 check 'test-host'                      tools/ci/shard_plan.py
-check 'test-host'                      tests/shard-timings.json
+check 'lint-kit'                  config/project/kit.json
+check 'static-site'               config/website/site.json
+check 'test-host'                      config/ci/browser-scope.json config/ci/shard-timings.json
 check ''                          tools/tests/test_shard_plan.py
 # tools' cases and their fixtures run in Tool tests, on every run: no other job
 check ''                          tools/tests/test_playwright_summary.py tools/tests/witnesses.py tools/tests/workflow_step.py tools/tests/__init__.py tools/__init__.py tools/tests/fixtures/playwright-results/timed.json tools/tests/fixtures/release-checks/projects.json
 # tools Tool tests runs against the real kit or its own config, on every run
 check ''                          tools/check tools/tests/test_check.py
 check ''                          tools/security_policy.py tools/check_github_mentions.py tools/check_companions.py tools/tests/test_js_ast.py
-check 'php'                       tools/security-sinks.json
+check 'php'                       config/security/sinks.json
 check ''                          tools/js_duplication.py tools/recipe_contracts.py tools/recipe_imports.py tools/tests/test_recipe_contracts.py
-check ''                          tools/plant-fault.py tools/setup-agent tools/lib/setup_agent.py tools/test-host-router.php tools/planted-faults.json
+check ''                          tools/plant-fault.py tools/setup-agent tools/lib/setup_agent.py tools/test-host-router.php config/tests/planted-faults.json
 check ''                          tools/check_kit_archive.py
 check 'test-host'                      tools/test-host-php
 check 'fresh-install test-host' test-host/compose.yaml

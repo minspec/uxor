@@ -28,8 +28,11 @@ if _REPO_ROOT not in sys.path:
     sys.path.append(_REPO_ROOT)
 
 from tools.lib.companions import load_companions  # noqa: E402
+from tools.lib.config import WEBSITE_SITE_CONFIG_REL, load_project_config  # noqa: E402
 from tools.lib.kit import REPO_ROOT, loads_strict_json, read_utf8  # noqa: E402
 
+PROJECT_CONFIG: dict[str, Any] = load_project_config(REPO_ROOT)
+PROJECT_ORG: str = PROJECT_CONFIG["org"]
 COMPANION_POLICY: list[dict[str, Any]] = load_companions(REPO_ROOT)
 
 # Non-instructional historical/planning documents exempt from per-file handoff-link requirements
@@ -38,6 +41,7 @@ _HISTORICAL_DOC_RE = re.compile(r"^CHANGELOG\.md\Z")
 
 ALLOWED_LIVE_HOSTS: frozenset[str] = frozenset({"api.github.com", "packagist.org", "repo.packagist.org"})
 COMPANION_CHECKED_TEMPLATES: tuple[str, ...] = ("website/templates/pages/index.html.twig",)
+COMPANION_CHECKED_CONFIGS: tuple[str, ...] = (WEBSITE_SITE_CONFIG_REL,)
 
 _MD_LINK_RE = re.compile(r"\[[^\]\n]+\]\(\s*(?:<([^>\n]+)>|([^\s)]+))\s*\)")
 _AUTOLINK_RE = re.compile(r"<(https?://[^>\s]+)>")
@@ -53,23 +57,25 @@ _SEPARATOR_CELL_RE = re.compile(r"^:?-{3,}:?\Z")
 _PACKAGE_HEADER_RE = re.compile(r"^Package\Z", re.IGNORECASE)
 _PACKAGE_CELL_RE = re.compile(r"^`([a-z0-9._-]+/[a-z0-9._-]+)`\Z", re.IGNORECASE)
 _SECURITY_ITEM_RE = re.compile(r"^-\s+\*\*`([a-z0-9._-]+/[a-z0-9._-]+)`\*\*(.*)\Z", re.IGNORECASE)
-_COMPAT_PHP_RE = re.compile(r"PHP\s*8\.4", re.IGNORECASE)
-_COMPAT_SYMFONY_RE = re.compile(r"Symfony\s*7\.4", re.IGNORECASE)
+_COMPAT_PHP_RE = re.compile(rf"PHP\s*{re.escape(PROJECT_CONFIG['toolchain']['phpMin'])}", re.IGNORECASE)
+_COMPAT_SYMFONY_RE = re.compile(rf"Symfony\s*{re.escape(PROJECT_CONFIG['toolchain']['symfonyMin'])}", re.IGNORECASE)
 _NO_PLUGIN_RE = re.compile(r"no install-time Composer plugin", re.IGNORECASE)
 _INACCURATE_NO_DEV_RE = re.compile(
     r"\bdisappears(?:\s+completely)?\s+with\s+(?:`|<code>)?--no-dev\b",
     re.IGNORECASE,
 )
 _COMPOSER_REQUIRE_LINE_RE = re.compile(r"\bcomposer\s+require\b", re.IGNORECASE)
-_MINSPEC_PKG_RE = re.compile(r"(?<![/\w.-])(minspec/[a-z0-9._-]+)(?![\w./-])", re.IGNORECASE)
+_ORG_ESC = re.escape(PROJECT_ORG)
+_MINSPEC_PKG_RE = re.compile(rf"(?<![/\w.-])({_ORG_ESC}/[a-z0-9._-]+)(?![\w./-])", re.IGNORECASE)
 _ALLOW_PLUGIN_RE = re.compile(
     r"""\bcomposer\s+config\s+['"]?allow-plugins\.([a-z0-9._-]+/[a-z0-9._-]+)['"]?\s+true\b""",
     re.IGNORECASE,
 )
 _COMPANION_ACTION_RE = re.compile(
-    r"\b(?:minspec/symple|composer\s+require\b[^\n]*\bminspec/[a-z0-9._-]+|"
+    rf"\b(?:{_ORG_ESC}/symple|composer\s+require\b[^\n]*\b{_ORG_ESC}/[a-z0-9._-]+|"
     r"""composer\s+config\s+['"]?allow-plugins\.[a-z0-9._-]+/[a-z0-9._-]+['"]?|"""
-    r"vendor/bin/(?:uxor|symple)(?:-[a-z0-9-]+)?|extra\.symple\b|symple_[a-z0-9_]+)\b",
+    r"vendor/bin/(?:uxor|symple)(?:-[a-z0-9-]+)?|extra\.symple\b|symple_[a-z0-9_]+|"
+    r"quickstart_agent_commands)\b",
     re.IGNORECASE,
 )
 _VERSION_MATCHED_RE = re.compile(r"\b(?:version-matched|shared[- ]version)\b", re.IGNORECASE)
@@ -573,6 +579,34 @@ def companion_docs_policy_problems(docs_by_path: Mapping[str, str]) -> list[str]
         if _HISTORICAL_DOC_RE.match(path) is not None:
             continue
 
+        if path in COMPANION_CHECKED_CONFIGS:
+            try:
+                cfg_data = loads_strict_json(text)
+            except Exception as exc:
+                problems.append(f"{path} is not valid JSON: {exc}")
+                continue
+            quick_start = cfg_data.get("quickStart") if isinstance(cfg_data, dict) else None
+            raw_cmds = quick_start.get("agentCommands") if isinstance(quick_start, dict) else None
+            if not isinstance(raw_cmds, list) or not raw_cmds or not all(isinstance(c, str) and c.strip() for c in raw_cmds):
+                problems.append(f"{path} must declare a non-empty quickStart.agentCommands array")
+                continue
+            if _INACCURATE_NO_DEV_RE.search(text) is not None:
+                problems.append(
+                    f"{path} must not claim companions disappear with --no-dev "
+                    "(allow-plugins and stability config stay in composer.json)"
+                )
+            fenced_cmds = "```bash\n" + "\n".join(raw_cmds) + "\n```\n"
+            problems.extend(
+                _companion_command_problems(
+                    path,
+                    fenced_cmds,
+                    is_template=False,
+                    policy_by_name=policy_by_name,
+                    all_declared_plugins=all_declared_plugins,
+                )
+            )
+            continue
+
         is_template = path.endswith((".twig", ".html"))
         visible_text = strip_visible_comments(text, is_template=is_template)
 
@@ -732,7 +766,7 @@ def load_companion_checked_files(directory: str | os.PathLike[str] = REPO_ROOT) 
     root_path = Path(directory)
     docs_by_path = load_tracked_markdown(root_path)
     result = subprocess.run(
-        ["git", "ls-files", "-z", "--", *COMPANION_CHECKED_TEMPLATES],
+        ["git", "ls-files", "-z", "--", *COMPANION_CHECKED_TEMPLATES, *COMPANION_CHECKED_CONFIGS],
         cwd=root_path,
         check=True,
         capture_output=True,
@@ -776,7 +810,7 @@ def _fetch_json(url: str, *, token: str = "", accept: str | None = None) -> dict
     parsed = _assert_allowed_url(url)
     headers = {
         "Accept": accept or ("application/vnd.github+json" if parsed.hostname == "api.github.com" else "application/json"),
-        "User-Agent": "minspec-uxor-companion-check",
+        "User-Agent": f"{PROJECT_CONFIG['repo'].replace('/', '-')}-companion-check",
     }
     if parsed.hostname == "api.github.com" and token:
         headers["Authorization"] = f"Bearer {token}"

@@ -248,7 +248,7 @@ jobs:
                           --repo-root . \
                           --base "$COMPARISON_BASE" \
                           --name-status "$RUNNER_TEMP/name-status" \
-                          --timings tests/shard-timings.json \
+                          --timings config/ci/shard-timings.json \
                           --default-shards "$CHROMIUM_SHARDS" \
                           --out "$RUNNER_TEMP/browser-scope.json"
                   else
@@ -479,7 +479,7 @@ jobs:
                   fi
 
 
-            - name: Token contrast (tools/contrast/pairs.json, both themes)
+            - name: Token contrast (config/tests/contrast-pairs.json, both themes)
               id: contrast-tokens
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
               run: python3 -I -S -B tools/contrast/check.py
@@ -825,7 +825,7 @@ jobs:
 
             # PHPStan reads the classes the kit's PHP uses (Symfony) from the test host's dependencies, and also checks the
             # test host's tables and tests; it is installed in a scratch directory with its Symfony and PHPUnit extensions
-            # (tools/phpstan.neon), whose Symfony one reads the test host's test container. It runs whether or not PHPUnit
+            # (config/tools/phpstan.neon), whose Symfony one reads the test host's test container. It runs whether or not PHPUnit
             # passed: a failing test no longer hides what PHPStan finds.
             - name: Install PHPStan
               id: php-phpstan-install
@@ -848,7 +848,7 @@ jobs:
                       if [ -d "${manifest%/manifest.json}/src" ]; then dirs+=("${manifest%/manifest.json}/src"); fi
                   done
                   # --: a directory starting with a dash (-l/src) is a path to analyse, never PHPStan's options
-                  "$RUNNER_TEMP/phpstan/vendor/bin/phpstan" analyse --no-progress --configuration=tools/phpstan.neon \
+                  "$RUNNER_TEMP/phpstan/vendor/bin/phpstan" analyse --no-progress --configuration=config/tools/phpstan.neon \
                       --autoload-file=test-host/vendor/autoload.php -- "${dirs[@]}" test-host/src/DataTable test-host/tests
 
             # Runtime export -------------------------------------------------------------------------------------------
@@ -1153,7 +1153,7 @@ jobs:
               if: ${{ steps.dev-image.outputs.hit != 'true' }}
               uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-            # The pinned Playwright image (2.4 GB, tools/playwright-image.json) is pulled in the background from the
+            # The pinned Playwright image (2.4 GB, config/ci/playwright-image.json) is pulled in the background from the
             # digest-verified GHCR mirror (falling back to pinned MCR with retry) while the test host starts and npm ci
             # runs, and waited for in Install Playwright (tools/ci/background.py). Started after buildx (when needed)
             # so unpacking layers never contends with buildx builder creation.
@@ -1267,7 +1267,7 @@ jobs:
               run: node tests/e2e/prepare-tests.mjs
 
             # The shard's tests, split by recorded test time instead of Playwright's count split (tools/ci/shard_plan.py,
-            # tests/shard-timings.json): every shard lists the job's tests with the same projects and filters as the run
+            # config/ci/shard-timings.json): every shard lists the job's tests with the same projects and filters as the run
             # below, computes the same plan (longest first to the least loaded shard), and runs its own list
             # (--test-list), after checking that Playwright selects exactly its planned tests. Missing or stale timings
             # (under half the listed tests timed) fall back to --shard=N/M in every shard alike. A list that cannot be
@@ -1324,7 +1324,7 @@ jobs:
                       plan_list="$PLAN_DIR/selected.json"
                       plan_flags=(--force-list)
                   fi
-                  "$py_bin" -I -S -B "$control_dir/shard_plan.py" plan --list "$plan_list" --timings tests/shard-timings.json \
+                  "$py_bin" -I -S -B "$control_dir/shard_plan.py" plan --list "$plan_list" --timings config/ci/shard-timings.json \
                       --shard "$BROWSER_SHARD" --shards "$BROWSER_SHARD_COUNT" --out "$PLAN_DIR" "${plan_flags[@]}"
                   mkdir -p playwright-results
                   cp "$PLAN_DIR/plan.json" playwright-results/shard-plan.json

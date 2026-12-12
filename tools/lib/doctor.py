@@ -25,12 +25,17 @@ try:
 except ModuleNotFoundError:  # pragma: no cover - Python 3.10 fallback
     tomllib = None  # type: ignore[assignment]
 
+from tools.lib.config import load_project_config, parse_minor_version
 from tools.lib.kit import REPO_ROOT, dumps_strict_json
+
+_PROJECT_CONFIG = load_project_config(REPO_ROOT)
+_TOOLCHAIN = _PROJECT_CONFIG["toolchain"]
+DEFAULT_TEST_HOST_PORT: str = str(_PROJECT_CONFIG["ports"]["testHost"])
 
 TRACKS: tuple[str, ...] = ("docs", "recipe", "php", "e2e", "all")
 MIN_PYTHON: tuple[int, int] = (3, 10)
-MIN_PHP: tuple[int, int] = (8, 4)
-MIN_NODE_MAJOR: int = 26
+MIN_PHP: tuple[int, int] = parse_minor_version(_TOOLCHAIN["phpMin"])
+MIN_NODE_MAJOR: int = _TOOLCHAIN["nodeMajor"]
 
 DOCS_PHP_EXTENSIONS: tuple[str, ...] = ("dom", "intl", "mbstring")
 FULL_PHP_EXTENSIONS: tuple[str, ...] = ("ctype", "dom", "iconv", "intl", "mbstring")
@@ -436,19 +441,13 @@ def _check_tailwind_build(ctx: ProbeContext) -> CheckResult:
             detail=f"{len(built_files)} built stylesheet(s) in test-host/var/tailwind/",
             fix=None,
         )
-    has_sync = ctx.is_file(ctx.repo_root / "tools" / "sync-test-host")
-    fix = (
-        "php tools/sync-test-host && (cd test-host && php bin/console tailwind:build)"
-        if has_sync
-        else "(cd test-host && php bin/console tailwind:build)"
-    )
     return CheckResult(
         id="tailwind-build",
         label="Tailwind CSS build",
         status="warn",
         required=False,
         detail="test-host/var/tailwind/toolkit-fixtures.built.css not built locally (optional when using Docker)",
-        fix=fix,
+        fix="(cd test-host && php bin/console tailwind:build)",
     )
 
 
@@ -631,7 +630,7 @@ def _candidate_test_host_urls(env: Mapping[str, str]) -> tuple[list[str], bool]:
     if http_port:
         candidates.append(f"http://127.0.0.1:{http_port}")
 
-    native_port = _valid_port(env.get("TEST_HOST_PORT") or "") or "8000"
+    native_port = _valid_port(env.get("TEST_HOST_PORT") or "") or DEFAULT_TEST_HOST_PORT
     candidates.append(f"http://127.0.0.1:{native_port}")
 
     deduped: list[str] = []
@@ -654,7 +653,7 @@ def _check_test_host_reachable(ctx: ProbeContext) -> CheckResult:
                     status="missing",
                     required=True,
                     detail=f"TEST_HOST_URL is invalid: {url_error}",
-                    fix="Set TEST_HOST_URL to an http(s) URL without credentials (e.g. https://localhost or http://127.0.0.1:8000)",
+                    fix=f"Set TEST_HOST_URL to an http(s) URL without credentials (e.g. https://localhost or http://127.0.0.1:{DEFAULT_TEST_HOST_PORT})",
                 )
             continue
         sanitized_urls.append(redacted)

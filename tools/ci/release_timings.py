@@ -4,7 +4,7 @@
 Reads the Playwright JSON report of a release run, where each timed step left a `timing`
 annotation (tests/e2e/counts.ts, `time`), gathers per step the median of its runs
 (tools/monthly/timings.py, `gather`) and prints each metric against the baseline
-(tests/perf/baseline.json): the median now, the baseline's, the change and the baseline's
+(config/tests/perf-baseline.json): the median now, the baseline's, the change and the baseline's
 spread. It never fails on a timing: tolerances come later.
 
 With --record <file>, it also writes the run as a new baseline: per step and metric, the median
@@ -13,7 +13,7 @@ baseline of another harness is not compared with, the report says to record it a
 baseline changes only through a pull request that shows the old and new numbers (this report,
 run with --baseline on the old file).
 
-Usage: python3 tools/ci/release_timings.py [--baseline tests/perf/baseline.json] [--record <file>] [--min-runs 5] [--commit <sha>]
+Usage: python3 tools/ci/release_timings.py [--baseline config/tests/perf-baseline.json] [--record <file>] [--min-runs 5] [--commit <sha>]
            [--date <ISO date>] [--out <dir>] <results.json>...
 Writes <dir>/release-timings.md when --out is given; appends the report to $GITHUB_STEP_SUMMARY
 and prints it. Exit status 0 (whatever the numbers); 1 when no step was timed (no report, never
@@ -99,7 +99,7 @@ def markdown(current: dict, base: dict | None = None, *, baseline_note: str = ""
     out = [
         "## Release checks: timings (report only)",
         "",
-        "Per step, the median of its runs in Chromium, against `tests/perf/baseline.json`. Duration: from the step's action until the frame presented after the update it waits for (Playwright's round trips included); INP: its longest interaction (Event Timing); TBT: long tasks' time over 50 ms; style, layout, script: Chromium's renderer counters over the step. No tolerance yet: nothing here fails the run.",
+        "Per step, the median of its runs in Chromium, against `config/tests/perf-baseline.json`. Duration: from the step's action until the frame presented after the update it waits for (Playwright's round trips included); INP: its longest interaction (Event Timing); TBT: long tasks' time over 50 ms; style, layout, script: Chromium's renderer counters over the step. No tolerance yet: nothing here fails the run.",
         "",
     ]
     if base:
