@@ -285,8 +285,6 @@ def _plan_bootstrap(ctx: DevContext, args: Sequence[str]) -> tuple[list[Action],
             )
         )
     if track in ("recipe", "php", "all"):
-        if ctx.is_file(root / "tools" / "sync-test-host"):
-            actions.append(CommandSpec(argv=("php", "tools/sync-test-host"), cwd=root))
         actions.append(
             CommandSpec(
                 argv=("composer", "install", "--working-dir=test-host", "--no-interaction", "--no-progress"),
@@ -342,14 +340,8 @@ def _plan_up(ctx: DevContext, args: Sequence[str]) -> tuple[list[Action], bool]:
     th = ctx.repo_root / "test-host"
     actions: list[Action] = [
         CommandSpec(argv=("docker", "compose", "up", "--wait", *extra), cwd=th),
+        CommandSpec(argv=("docker", "compose", "exec", "-T", "php", "bin/console", "tailwind:build"), cwd=th),
     ]
-    if ctx.is_file(ctx.repo_root / "tools" / "sync-test-host"):
-        actions.append(
-            CommandSpec(argv=("docker", "compose", "exec", "-T", "php", "php", "../tools/sync-test-host"), cwd=th)
-        )
-    actions.append(
-        CommandSpec(argv=("docker", "compose", "exec", "-T", "php", "bin/console", "tailwind:build"), cwd=th)
-    )
     return actions, dry_run
 
 
@@ -366,41 +358,23 @@ def _plan_php(ctx: DevContext, args: Sequence[str]) -> tuple[list[Action], bool]
     root = ctx.repo_root
     th = root / "test-host"
     twig_dirs = _recipe_template_dirs_from_test_host(ctx)
-    has_sync = ctx.is_file(root / "tools" / "sync-test-host")
-    has_sync_test = ctx.is_file(root / "tools" / "tests" / "sync-test-host.sh")
-    lint_patterns: tuple[str, ...] = (
-        ("*.php", ":(exclude)website/**", "test-host/bin/console", "test-host/bin/phpunit", "tools/sync-test-host")
-        if has_sync
-        else ("*.php", ":(exclude)website/**", "test-host/bin/console", "test-host/bin/phpunit")
-    )
-    lint_extra = (
-        "test-host/bin/console test-host/bin/phpunit tools/sync-test-host"
-        if has_sync
-        else "test-host/bin/console test-host/bin/phpunit"
-    )
+    lint_patterns: tuple[str, ...] = ("*.php", ":(exclude)website/**", "test-host/bin/console", "test-host/bin/phpunit")
+    lint_extra = "test-host/bin/console test-host/bin/phpunit"
     actions: list[Action] = [
         CommandSpec(argv=("composer", "validate", "--no-check-publish", "--strict"), cwd=th),
-    ]
-    if has_sync:
-        actions.append(CommandSpec(argv=("php", "tools/sync-test-host"), cwd=root))
-    actions.append(CommandSpec(argv=("php", "bin/console", "tailwind:build"), cwd=th))
-    if has_sync_test:
-        actions.append(CommandSpec(argv=("bash", "tools/tests/sync-test-host.sh"), cwd=root))
-    actions.extend(
-        [
-            PhpLintAction(
-                patterns=lint_patterns,
-                display=(
-                    "{ git ls-files -z '*.php' ':(exclude)website/**'; "
-                    f"git ls-files -z {lint_extra}; }} "
-                    "| xargs -0 -n1 php -l -f"
-                ),
+        CommandSpec(argv=("php", "bin/console", "tailwind:build"), cwd=th),
+        PhpLintAction(
+            patterns=lint_patterns,
+            display=(
+                "{ git ls-files -z '*.php' ':(exclude)website/**'; "
+                f"git ls-files -z {lint_extra}; }} "
+                "| xargs -0 -n1 php -l -f"
             ),
-            CommandSpec(argv=("php", "bin/console", "lint:twig", *twig_dirs), cwd=th),
-            CommandSpec(argv=("php", "bin/phpunit"), cwd=th, env_overrides={"CREATE_SNAPSHOTS": "false"}),
-            *_phpstan_actions(ctx),
-        ]
-    )
+        ),
+        CommandSpec(argv=("php", "bin/console", "lint:twig", *twig_dirs), cwd=th),
+        CommandSpec(argv=("php", "bin/phpunit"), cwd=th, env_overrides={"CREATE_SNAPSHOTS": "false"}),
+        *_phpstan_actions(ctx),
+    ]
     return actions, dry_run
 
 

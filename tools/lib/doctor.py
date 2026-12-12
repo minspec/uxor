@@ -441,19 +441,13 @@ def _check_tailwind_build(ctx: ProbeContext) -> CheckResult:
             detail=f"{len(built_files)} built stylesheet(s) in test-host/var/tailwind/",
             fix=None,
         )
-    has_sync = ctx.is_file(ctx.repo_root / "tools" / "sync-test-host")
-    fix = (
-        "php tools/sync-test-host && (cd test-host && php bin/console tailwind:build)"
-        if has_sync
-        else "(cd test-host && php bin/console tailwind:build)"
-    )
     return CheckResult(
         id="tailwind-build",
         label="Tailwind CSS build",
         status="warn",
         required=False,
         detail="test-host/var/tailwind/toolkit-fixtures.built.css not built locally (optional when using Docker)",
-        fix=fix,
+        fix="(cd test-host && php bin/console tailwind:build)",
     )
 
 

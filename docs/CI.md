@@ -147,7 +147,7 @@ Same scope engine locally: ./tools/check --changed
   `daily`/`dispatch`/`engines` runs; foundational recipes (`theme`, `layouts`, `theme-toggle`, `attributes`); any
   `<recipe>/assets/styles/*.css` (globally imported in `toolkit-fixtures.css`); shared files (`test-host/**`,
   `.github/workflows/ci.yml`, `tools/ci/**`, `tools/kit/**`, `config/ci/playwright-image.json`, `config/ci/shard-timings.json`, `config/tests/lab-pages.json`, `tools/test-host-php`,
-  `tools/sync-test-host`, unknown `tools/**` or `.github/**` paths, `tests/e2e/fixtures.ts`, `kit.css`, `kit.js`,
+  unknown `tools/**` or `.github/**` paths, `tests/e2e/fixtures.ts`, `kit.css`, `kit.js`,
   `manifest.json`, `playwright.config.ts`, `package*.json`); added or deleted recipes/specs; or any targeted selection
   exceeding the 3-shard budget (`650s` recorded serial time).
 - **Zero-test fail-closed guard:** inside *Browser checks*, `select_browser_tests.py filter` filters `all.json` into

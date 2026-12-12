@@ -75,7 +75,6 @@ _DEFAULT_GLOBAL_EXACT_PATHS: frozenset[str] = frozenset(
         "tests/e2e/playwright-image.mjs",
         "tests/e2e/coverage.ts",
         "tests/e2e/leak-detector.mjs",
-        "tools/sync-test-host",
         "tools/test-host-php",
     }
 )
@@ -2304,14 +2303,10 @@ def compute_scope(
     try:
         if base_source is not None:
             raw_timings = base_source.read_text("config/ci/shard-timings.json")
-            if raw_timings is None:
-                raw_timings = base_source.read_text("tests/shard-timings.json")
             if raw_timings is not None:
                 timings_data = loads_strict_json(raw_timings)
         if timings_data is None:
             resolved_timings = Path(timings_path) if timings_path else (root / "config" / "ci" / "shard-timings.json")
-            if not resolved_timings.is_file() and timings_path is None:
-                resolved_timings = root / "tests" / "shard-timings.json"
             if resolved_timings.is_file() and not resolved_timings.is_symlink():
                 timings_data = loads_strict_json(resolved_timings.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, ValueError) as error:
@@ -2592,8 +2587,6 @@ def _select_local_specs(
     # Direct `_match_test()` pass over recorded Chromium timings guarantees 100% parity with CI filtering,
     # including fail-closed rules for unrecognized routes/titles.
     resolved_timings = Path(timings_path) if timings_path else (repo_root / "config" / "ci" / "shard-timings.json")
-    if not resolved_timings.is_file() and timings_path is None:
-        resolved_timings = repo_root / "tests" / "shard-timings.json"
     if resolved_timings.is_file() and not resolved_timings.is_symlink():
         try:
             timings_data = loads_strict_json(resolved_timings.read_text(encoding="utf-8"))

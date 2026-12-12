@@ -35,7 +35,6 @@
     "tests/e2e/playwright-image.mjs",
     "tests/e2e/coverage.ts",
     "tests/e2e/leak-detector.mjs",
-    "tools/sync-test-host",
     "tools/test-host-php"
   ],
   "globalPrefixes": [

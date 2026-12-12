@@ -1603,7 +1603,6 @@ class SelectBrowserTestsTest(unittest.TestCase):
                 ("select_browser_tests.py", "tools/ci/select_browser_tests.py"),
                 ("playwright-image.json", "config/ci/playwright-image.json"),
                 ("test-host-php", "tools/test-host-php"),
-                ("sync-test-host", "tools/sync-test-host"),
                 ("kit reader", "tools/kit/KitReader.php"),
                 ("unknown tools file", "tools/unknown.py"),
                 ("unknown config file", "config/unknown.json"),

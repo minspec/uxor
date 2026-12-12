@@ -28,7 +28,6 @@ from typing import Any
 
 PLAYWRIGHT_UPSTREAM = "mcr.microsoft.com/playwright"
 PLAYWRIGHT_PIN_FILE = "config/ci/playwright-image.json"
-_LEGACY_PLAYWRIGHT_PIN_FILE = "tools/playwright-image.json"
 DEV_DOCKERFILE = "test-host/Dockerfile"
 DEV_COMPOSE_FILES: tuple[str, ...] = (
     "test-host/compose.yaml",
@@ -182,8 +181,6 @@ def read_pinned_playwright(root: str | os.PathLike[str]) -> dict[str, str]:
         raise ValueError("package-lock.json locks no @playwright/test version")
 
     pin_rel = PLAYWRIGHT_PIN_FILE
-    if not (root_path / pin_rel).exists() and (root_path / _LEGACY_PLAYWRIGHT_PIN_FILE).exists():
-        pin_rel = _LEGACY_PLAYWRIGHT_PIN_FILE
     pin_data = _loads_strict_json(_regular_file(root_path, pin_rel).read_text(encoding="utf-8"))
     image = pin_data.get("image") if isinstance(pin_data, dict) else None
     if not isinstance(image, str) or not image:

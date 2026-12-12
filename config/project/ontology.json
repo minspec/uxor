@@ -289,7 +289,7 @@
       "pattern": "\\b(?:sync-demo|demo-php|plant-router\\.php|sync-kit|DEMO-SECURITY\\.md)\\b",
       "flags": "",
       "use": "test-host",
-      "reason": "Names retired internal scripts, fixtures, or docs replaced by `sync-test-host`, `test-host-php`, `test-host-router.php`, `fixtures/sync-test-host`, and `TEST-HOST-SECURITY.md`.",
+      "reason": "Names retired internal scripts, fixtures, or docs replaced by direct recipe loading (`test-host/config/packages/uxor_recipes.php`), `test-host-php`, `test-host-router.php`, and `TEST-HOST-SECURITY.md`.",
       "allowPaths": [],
       "allowPatterns": []
     },

@@ -865,8 +865,8 @@ def format_next_steps(
         lines.append(f"           resource: '../../{spec.slug}/src/UXor/{spec.name}/'")
         step += 1
 
-    lines.append(f"  {step}. Sync into test-host and rebuild Tailwind CSS:")
-    lines.append("       php tools/sync-test-host && (cd test-host && php bin/console tailwind:build)")
+    lines.append(f"  {step}. Rebuild Tailwind CSS for the test host (recipes load directly from `<recipe>/`):")
+    lines.append("       (cd test-host && php bin/console tailwind:build)")
     step += 1
 
     if spec.recipe_type != "layout":

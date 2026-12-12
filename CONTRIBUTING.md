@@ -28,31 +28,32 @@ interactive browser behavior or E2E specs.
 ### Track 1: Docs & Website (Python 3 + PHP 8.4 + Composer, ~30s)
 
 ```bash
+./tools/doctor --for=docs
+./tools/dev bootstrap --for=docs
 ./tools/check --changed
-composer -d website install
 website/vendor/bin/phpunit -c website/phpunit.xml.dist
 ```
 
 ### Track 2: Recipe & PHP (+ `test-host/vendor`, ~2m)
 
 ```bash
-composer -d test-host install
-php tools/sync-test-host
-php test-host/bin/console tailwind:build
-CREATE_SNAPSHOTS=false test-host/vendor/bin/phpunit -c test-host/phpunit.dist.xml
+./tools/doctor --for=php
+./tools/dev bootstrap --for=php
+./tools/dev php
 ```
+
+*(Direct commands when not using `./tools/dev`: `composer -d test-host install`, `php test-host/bin/console tailwind:build`, and `CREATE_SNAPSHOTS=false test-host/vendor/bin/phpunit -c test-host/phpunit.dist.xml` — recipes load directly from `<recipe>/` with no copy step.)*
 
 ### Track 3: Interactive & E2E (+ Docker + Node/Playwright, ~5m)
 
 ```bash
-npm ci
-docker compose --project-directory test-host up --wait
-docker compose --project-directory test-host exec php php ../tools/sync-test-host
-docker compose --project-directory test-host exec php bin/console tailwind:build
+./tools/doctor --for=e2e
+./tools/dev bootstrap --for=e2e
+./tools/dev up
 TEST_HOST_URL=https://localhost npx playwright test --project=smoke --project=examples --workers=2
 ```
 
-Use `./tools/check --changed --run` to execute the selected local static checks and Python tool tests for your diff.
+Use `./tools/check --changed --run` (or `--changed --json`) to map and execute the selected local static checks and Python tool tests for your diff. Optional local coding-agent tooling (Serena + Symfony AI Mate MCP) is available via `./tools/setup-agent --print` (preview) or `./tools/setup-agent --apply`.
 
 ## Contributor resources
 
@@ -60,7 +61,10 @@ Use this index to find the canonical guide, local verification command, or task 
 
 | Resource | Purpose |
 |---|---|
-| [`./tools/check`](tools/check) | Single local entry point: runs all 18 fast static checks and isolated Python tool tests (zero Node.js), or `--changed` to map your diff to exact CI lanes and local commands |
+| [`./tools/doctor`](tools/doctor) | Environment readiness probe by track (`--for=docs\|recipe\|php\|e2e\|all`, `--json`) |
+| [`./tools/dev`](tools/dev) | Local workflow launcher (`bootstrap`, `up`, `down`, `php`, `phpstan`, `mago`, `mate`, `site`, `e2e`, `lint-kit`) |
+| [`./tools/setup-agent`](tools/setup-agent) | Opt-in local Serena + Symfony AI Mate MCP setup (writes gitignored local configs only; `--print` to preview) |
+| [`./tools/check`](tools/check) | Single local entry point: runs all 19 fast static checks and isolated Python tool tests (zero Node.js), or `--changed` / `--changed --json` to map your diff to exact CI lanes and local commands |
 | [`docs/CI.md`](docs/CI.md) | Unified CI and workflows reference: all 9 GitHub Actions workflows, change-based lane selection, targeted vs. full browser shards, caches, audits, release checks, and failure diagnosis |
 | [`docs/TESTING.md`](docs/TESTING.md) | Testing patterns cookbook: Playwright, Turbo, Live Components, PHPUnit, Symfony profiler diagnostics, hostile props, CSP, accessibility, Tier 3 mechanics, and fault injection |
 | [`docs/TEST-INVENTORY.md`](docs/TEST-INVENTORY.md) | Executable coverage matrix mapping recipes, transitions, browser specs, and PHPUnit classes (enforced by `tools/test_inventory.py`) |
