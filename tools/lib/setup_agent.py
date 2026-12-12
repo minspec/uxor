@@ -45,6 +45,7 @@ from tools.lib.kit import REPO_ROOT, loads_strict_json  # noqa: E402
 _AGENT_SETUP_CONFIG = load_agent_setup_config(REPO_ROOT)
 _SERENA_CFG = _AGENT_SETUP_CONFIG["serena"]
 _MATE_CFG = _AGENT_SETUP_CONFIG["mate"]
+_AGY_CFG = _AGENT_SETUP_CONFIG["agy"]
 
 CLIENTS: tuple[str, ...] = ("claude", "codex", "agy", "cursor", "custom")
 DEFAULT_SERENA_SERVER_NAME: str = _SERENA_CFG["serverName"]
@@ -54,7 +55,7 @@ DEFAULT_SERENA_GIT_REF: str = f"git+{_SERENA_CFG['repoUrl']}@{DEFAULT_SERENA_COM
 SERENA_PHP_BACKENDS: tuple[str, ...] = _SERENA_CFG["supportedPhpBackends"]
 DEFAULT_SERENA_PHP_BACKEND: str = _SERENA_CFG["defaultPhpBackend"]
 SERENA_PROJECT_REL: str = _SERENA_CFG["projectConfigPath"]
-AGY_PLUGIN_NAME = "uxor-local"
+AGY_PLUGIN_NAME: str = _AGY_CFG["pluginName"]
 AGY_PLUGIN_MANIFEST_REL = f".agents/plugins/{AGY_PLUGIN_NAME}/plugin.json"
 AGY_MCP_CONFIG_REL = f".agents/plugins/{AGY_PLUGIN_NAME}/mcp_config.json"
 MATE_PINNED_FILES: tuple[str, ...] = _MATE_CFG["pinnedFiles"]
@@ -69,8 +70,9 @@ _TOML_HEADER_RE = re.compile(r"^\s*\[(\[)?\s*(.+?)\s*(\])?\]\s*(?:#.*)?\Z")
 _PINNED_GIT_VCS_RE = re.compile(r"^git\+(?:https://[^\s@#]+|ssh://(?:[^\s@#/]+@)?[^\s@#]+)@[0-9a-fA-F]{40}\Z")
 _DISALLOWED_VCS_OR_URL_RE = re.compile(r"(?:^|\s)(?:hg|svn|bzr)\+|(?:https?|git)://", re.IGNORECASE)
 _HEX_SHA40_RE = re.compile(r"^[0-9a-f]{40}\Z")
+_SERENA_REPO_HOST_PATH = re.sub(r"^https?://", "", _SERENA_CFG["repoUrl"]).removesuffix(".git").rstrip("/")
 _STOCK_UPSTREAM_SERENA_RE = re.compile(
-    rf"^git\+(?:https://|ssh://(?:[^\s@#/]+@)?)github\.com/oraios/serena(?:\.git)?@{DEFAULT_SERENA_COMMIT_SHA}\Z",
+    rf"^git\+(?:https://|ssh://(?:[^\s@#/]+@)?){re.escape(_SERENA_REPO_HOST_PATH)}(?:\.git)?@{DEFAULT_SERENA_COMMIT_SHA}\Z",
     re.IGNORECASE,
 )
 _MAX_CONFIG_BYTES = 1024 * 1024

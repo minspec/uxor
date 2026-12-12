@@ -14,9 +14,13 @@
       ],
       "consumers": [
         "tools/lib/config.py",
+        "tools/lib/dev.py",
         "tools/lib/doctor.py",
         "tools/lib/scaffold.py",
         "tools/check_companions.py",
+        "tools/ci/with-playwright-browser.sh",
+        "playwright.config.ts",
+        "website/playwright.config.ts",
         "website/src/ProjectConfig.php",
         "website/src/Website.php"
       ],
@@ -146,6 +150,7 @@
         "docs/CI.md"
       ],
       "consumers": [
+        "tools/ci/plan_lanes.py",
         "tools/ci/select_browser_tests.py",
         "tools/lib/config.py"
       ],

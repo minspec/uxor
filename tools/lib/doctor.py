@@ -28,7 +28,9 @@ except ModuleNotFoundError:  # pragma: no cover - Python 3.10 fallback
 from tools.lib.config import load_project_config, parse_minor_version
 from tools.lib.kit import REPO_ROOT, dumps_strict_json
 
-_TOOLCHAIN = load_project_config(REPO_ROOT)["toolchain"]
+_PROJECT_CONFIG = load_project_config(REPO_ROOT)
+_TOOLCHAIN = _PROJECT_CONFIG["toolchain"]
+DEFAULT_TEST_HOST_PORT: str = str(_PROJECT_CONFIG["ports"]["testHost"])
 
 TRACKS: tuple[str, ...] = ("docs", "recipe", "php", "e2e", "all")
 MIN_PYTHON: tuple[int, int] = (3, 10)
@@ -634,8 +636,7 @@ def _candidate_test_host_urls(env: Mapping[str, str]) -> tuple[list[str], bool]:
     if http_port:
         candidates.append(f"http://127.0.0.1:{http_port}")
 
-    default_native_port = str(load_project_config(REPO_ROOT)["ports"]["testHost"])
-    native_port = _valid_port(env.get("TEST_HOST_PORT") or "") or default_native_port
+    native_port = _valid_port(env.get("TEST_HOST_PORT") or "") or DEFAULT_TEST_HOST_PORT
     candidates.append(f"http://127.0.0.1:{native_port}")
 
     deduped: list[str] = []
@@ -658,7 +659,7 @@ def _check_test_host_reachable(ctx: ProbeContext) -> CheckResult:
                     status="missing",
                     required=True,
                     detail=f"TEST_HOST_URL is invalid: {url_error}",
-                    fix="Set TEST_HOST_URL to an http(s) URL without credentials (e.g. https://localhost or http://127.0.0.1:8000)",
+                    fix=f"Set TEST_HOST_URL to an http(s) URL without credentials (e.g. https://localhost or http://127.0.0.1:{DEFAULT_TEST_HOST_PORT})",
                 )
             continue
         sanitized_urls.append(redacted)

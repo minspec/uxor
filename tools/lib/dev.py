@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 from typing import Any
+from urllib.parse import urlsplit
 
 try:
     import tomllib
@@ -24,9 +25,11 @@ except ModuleNotFoundError:  # pragma: no cover - Python 3.10 fallback
     tomllib = None  # type: ignore[assignment]
 
 from tools.lib.commit_msg import MANAGED_HOOK_MARKER, render_commit_msg_hook
-from tools.lib.config import PHPSTAN_CONFIG_REL
+from tools.lib.config import PHPSTAN_CONFIG_REL, load_project_config
 from tools.lib.doctor import TRACKS, CommandResult
 from tools.lib.kit import REPO_ROOT, list_recipes
+
+_DEFAULT_SITE_BASE_PATH = urlsplit(load_project_config(REPO_ROOT)["docsUrl"]).path.rstrip("/") or "/uxor"
 
 _MAGO_VERSION_RE = re.compile(r'^\s*version\s*=\s*"([^"]+)"', re.MULTILINE)
 
@@ -492,7 +495,7 @@ def _plan_site(ctx: DevContext, args: Sequence[str]) -> tuple[list[Action], bool
         ),
         CommandSpec(argv=("vendor/bin/phpunit",), cwd=root / "website"),
         CommandSpec(
-            argv=("bash", "tools/build-static.sh", target_dir, "--website-only", "--base-path=/uxor"),
+            argv=("bash", "tools/build-static.sh", target_dir, "--website-only", f"--base-path={_DEFAULT_SITE_BASE_PATH}"),
             cwd=root,
         ),
     ]
@@ -928,7 +931,7 @@ def main(
                     actions[0],
                     actions[1],
                     CommandSpec(
-                        argv=("bash", "tools/build-static.sh", tmp_dir, "--website-only", "--base-path=/uxor"),
+                        argv=("bash", "tools/build-static.sh", tmp_dir, "--website-only", f"--base-path={_DEFAULT_SITE_BASE_PATH}"),
                         cwd=dev_ctx.repo_root,
                     ),
                 ]

@@ -17,17 +17,12 @@ use Symfony\Component\Filesystem\Path;
  */
 final class SiteConfig
 {
-    private const DEFAULT_HOME_DESCRIPTION = 'Symfony UX Toolkit of Twig components, layouts, Tailwind CSS v4 themes and Stimulus controllers owned directly by your Symfony application.';
-
     /** @return SiteMetadata */
     public static function fromSource(string $sourceRoot): array
     {
         $path = Path::join($sourceRoot, 'config/website/site.json');
         if (!is_file($path)) {
-            return [
-                'homeDescription' => self::DEFAULT_HOME_DESCRIPTION,
-                'serverOnly' => [],
-            ];
+            throw new \RuntimeException('Missing required config/website/site.json.');
         }
 
         $raw = json_decode((string) file_get_contents($path), true, flags: \JSON_THROW_ON_ERROR);
@@ -35,9 +30,10 @@ final class SiteConfig
             throw new \RuntimeException('config/website/site.json must contain a JSON object.');
         }
 
-        $homeDescription = \is_string($raw['homeDescription'] ?? null) && '' !== trim($raw['homeDescription'])
-            ? trim($raw['homeDescription'])
-            : self::DEFAULT_HOME_DESCRIPTION;
+        $homeDescription = \is_string($raw['homeDescription'] ?? null) ? trim($raw['homeDescription']) : '';
+        if ('' === $homeDescription) {
+            throw new \RuntimeException('config/website/site.json requires a non-empty homeDescription.');
+        }
 
         $serverOnly = [];
         if (\is_array($raw['serverOnly'] ?? null)) {

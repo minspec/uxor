@@ -21,25 +21,24 @@ use Symfony\Component\Filesystem\Path;
  */
 final class ProjectConfig
 {
-    private const DEFAULT_DEMO_SITE = 'https://minspec.github.io/uxor-demo-app/';
-
     /** @return ProjectMetadata */
     public static function fromSource(string $sourceRoot): array
     {
         $path = Path::join($sourceRoot, 'config/project/project.json');
         if (!is_file($path)) {
-            return [
-                'org' => 'minspec',
-                'repo' => 'minspec/uxor',
-                'docsUrl' => 'https://minspec.github.io/uxor/',
-                'demoSiteUrl' => self::DEFAULT_DEMO_SITE,
-                'repos' => [],
-            ];
+            throw new \RuntimeException('Missing required config/project/project.json.');
         }
 
         $raw = json_decode((string) file_get_contents($path), true, flags: \JSON_THROW_ON_ERROR);
         if (!\is_array($raw)) {
             throw new \RuntimeException('config/project/project.json must contain a JSON object.');
+        }
+
+        $org = \is_string($raw['org'] ?? null) ? trim($raw['org']) : '';
+        $repo = \is_string($raw['repo'] ?? null) ? trim($raw['repo']) : '';
+        $docsUrl = \is_string($raw['docsUrl'] ?? null) ? rtrim(trim($raw['docsUrl']), '/').'/' : '';
+        if ('' === $org || '' === $repo || '/' === $docsUrl) {
+            throw new \RuntimeException('config/project/project.json requires non-empty org, repo, and docsUrl.');
         }
 
         $repos = [];
@@ -64,12 +63,15 @@ final class ProjectConfig
             }
         }
 
-        $demoSiteUrl = $repos['uxor-demo-app']['docsUrl'] ?? self::DEFAULT_DEMO_SITE;
+        $demoSiteUrl = $repos['uxor-demo-app']['docsUrl'] ?? '';
+        if ('' === $demoSiteUrl) {
+            throw new \RuntimeException('config/project/project.json requires repos.uxor-demo-app.docsUrl.');
+        }
 
         return [
-            'org' => \is_string($raw['org'] ?? null) && '' !== trim($raw['org']) ? trim($raw['org']) : 'minspec',
-            'repo' => \is_string($raw['repo'] ?? null) && '' !== trim($raw['repo']) ? trim($raw['repo']) : 'minspec/uxor',
-            'docsUrl' => \is_string($raw['docsUrl'] ?? null) && '' !== trim($raw['docsUrl']) ? rtrim(trim($raw['docsUrl']), '/').'/' : 'https://minspec.github.io/uxor/',
+            'org' => $org,
+            'repo' => $repo,
+            'docsUrl' => $docsUrl,
             'demoSiteUrl' => $demoSiteUrl,
             'repos' => $repos,
         ];

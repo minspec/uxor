@@ -171,6 +171,7 @@ class ConfigTest(unittest.TestCase):
                             "wrapperGitPath": "uxor-agent/mate-serve",
                             "pinnedFiles": ["test-host/compose.yaml"],
                         },
+                        "agy": {"pluginName": "uxor-local"},
                         "generatedPaths": [".mcp.json"],
                         "forbiddenTrackedPaths": [".mcp.json"],
                     }

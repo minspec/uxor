@@ -30,7 +30,8 @@
   },
   "ports": {
     "testHost": 8000,
-    "website": 8037
+    "website": 8037,
+    "playwrightBrowser": 3000
   },
   "toolchain": {
     "phpMin": "8.4",

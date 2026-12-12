@@ -132,7 +132,7 @@ def load_project_config(root: str | os.PathLike[str] = REPO_ROOT) -> dict[str, A
     if not isinstance(raw_ports, dict):
         raise ValueError(f"{PROJECT_CONFIG_REL}: 'ports' must be an object.")
     ports: dict[str, int] = {}
-    for port_key in ("testHost", "website"):
+    for port_key in ("testHost", "website", "playwrightBrowser"):
         port_val = raw_ports.get(port_key)
         if not isinstance(port_val, int) or isinstance(port_val, bool) or not (1 <= port_val <= 65535):
             raise ValueError(f"{PROJECT_CONFIG_REL}.ports.{port_key} must be an integer TCP port (1-65535).")
@@ -262,6 +262,11 @@ def load_agent_setup_config(root: str | os.PathLike[str] = REPO_ROOT) -> dict[st
     wrapper_git_path = _require_non_empty_str(mate, "wrapperGitPath", m_ctx)
     pinned_files = _require_str_tuple(mate, "pinnedFiles", m_ctx)
 
+    agy = raw.get("agy")
+    if not isinstance(agy, dict):
+        raise ValueError(f"{AGENT_SETUP_CONFIG_REL}: 'agy' must be an object.")
+    agy_plugin_name = _require_non_empty_str(agy, "pluginName", f"{AGENT_SETUP_CONFIG_REL}.agy")
+
     generated_paths = _require_str_tuple(raw, "generatedPaths", AGENT_SETUP_CONFIG_REL)
     forbidden_tracked_paths = _require_str_tuple(raw, "forbiddenTrackedPaths", AGENT_SETUP_CONFIG_REL)
 
@@ -279,6 +284,9 @@ def load_agent_setup_config(root: str | os.PathLike[str] = REPO_ROOT) -> dict[st
             "serverName": mate_server_name,
             "wrapperGitPath": wrapper_git_path,
             "pinnedFiles": pinned_files,
+        },
+        "agy": {
+            "pluginName": agy_plugin_name,
         },
         "generatedPaths": generated_paths,
         "forbiddenTrackedPaths": forbidden_tracked_paths,
@@ -409,6 +417,7 @@ def validate_toolchain_parity(root: str | os.PathLike[str] = REPO_ROOT) -> list[
     if (p_php.group(1) if p_php else None) != php_min:
         problems.append(f".github/workflows/pages.yml: php-version does not match {php_min!r}")
 
+    browser_port = str(project["ports"]["playwrightBrowser"])
     for wf_rel in (
         ".github/workflows/ci.yml",
         ".github/workflows/monthly.yml",
@@ -418,6 +427,11 @@ def validate_toolchain_parity(root: str | os.PathLike[str] = REPO_ROOT) -> list[
         node_versions = re.findall(r"^\s*node-version:\s*['\"]?(\d+)['\"]?", wf_text, re.MULTILINE)
         if not node_versions or any(v != node_major for v in node_versions):
             problems.append(f"{wf_rel}: node-version entries {node_versions!r} do not all match {node_major!r}")
+        pw_ports = re.findall(r"--port\s+(\d+)\s+--host\s+127\.0\.0\.1", wf_text)
+        if not pw_ports or any(p != browser_port for p in pw_ports):
+            problems.append(
+                f"{wf_rel}: Playwright browser server ports {pw_ports!r} do not all match {browser_port!r}"
+            )
 
     return problems
 

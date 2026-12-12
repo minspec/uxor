@@ -27,6 +27,9 @@
       "test-host/mate/extensions.php"
     ]
   },
+  "agy": {
+    "pluginName": "uxor-local"
+  },
   "generatedPaths": [
     ".mcp.json",
     ".serena/project.yml",
