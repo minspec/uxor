@@ -409,7 +409,13 @@ def resolve_mate_wrapper_path(repo_root: Path) -> Path:
     return current
 
 
-def render_mate_wrapper(repo_root: Path, approved_head: str, digests: Mapping[str, str]) -> str:
+def render_mate_wrapper(
+    repo_root: Path,
+    approved_head: str,
+    digests: Mapping[str, str],
+    *,
+    client: str = "<client>",
+) -> str:
     """Render a self-contained, revision-bound out-of-worktree launcher for Symfony AI Mate.
 
     Runs under isolated `python3 -I -S -B` with zero imports from the mutable repository checkout.
@@ -421,11 +427,13 @@ def render_mate_wrapper(repo_root: Path, approved_head: str, digests: Mapping[st
     root_json = json.dumps(str(repo_root.resolve()), ensure_ascii=False)
     head_json = json.dumps(approved_head, ensure_ascii=False)
     pinned_json = json.dumps([[rel, digests[rel]] for rel in MATE_PINNED_FILES], ensure_ascii=False)
+    rerun_hint = f"./tools/setup-agent --client={client}"
     py_body = f"""import hashlib, hmac, os, shutil, stat, subprocess, sys
 
 REPO_ROOT = {root_json}
 APPROVED_HEAD = {head_json}
 PINNED = {pinned_json}
+RERUN_HINT = {json.dumps(rerun_hint, ensure_ascii=False)}
 
 
 def fail(message: str) -> None:
@@ -439,7 +447,7 @@ if repo_real != REPO_ROOT or not os.path.isdir(repo_real):
 
 git_entry = os.path.join(repo_real, ".git")
 if os.path.islink(git_entry) or not os.path.exists(git_entry):
-    fail(f"invalid or symlinked .git entry at {{git_entry}}; re-run ./tools/setup-agent.")
+    fail(f"invalid or symlinked .git entry at {{git_entry}}; re-run {{RERUN_HINT}}.")
 
 git_exe = shutil.which("git")
 if git_exe is None:
@@ -466,23 +474,23 @@ except (OSError, subprocess.TimeoutExpired) as exc:
     fail(f"git verification failed: {{exc}}")
 
 if top_proc.returncode != 0 or os.path.realpath(top_proc.stdout.strip()) != repo_real:
-    fail("git top-level does not match approved repository root; re-run ./tools/setup-agent.")
+    fail(f"git top-level does not match approved repository root; re-run {{RERUN_HINT}}.")
 
 actual_head = head_proc.stdout.strip().lower()
 if head_proc.returncode != 0 or len(actual_head) != 40:
-    fail("cannot resolve current Git HEAD commit; inspect the checkout and re-run ./tools/setup-agent.")
+    fail(f"cannot resolve current Git HEAD commit; inspect the checkout and re-run {{RERUN_HINT}}.")
 
 if not hmac.compare_digest(actual_head, APPROVED_HEAD):
     fail(
         f"repository HEAD changed (approved {{APPROVED_HEAD[:12]}}, current {{actual_head[:12]}}). "
-        "Refusing to start Mate on an unapproved revision; review the checkout and re-run ./tools/setup-agent to approve it."
+        f"Refusing to start Mate on an unapproved revision; review the checkout and re-run {{RERUN_HINT}} to approve it."
     )
 
 test_host = os.path.join(repo_real, "test-host")
 try:
     th_st = os.lstat(test_host)
 except OSError:
-    fail("test-host directory is missing; inspect the checkout and re-run ./tools/setup-agent.")
+    fail(f"test-host directory is missing; inspect the checkout and re-run {{RERUN_HINT}}.")
 if stat.S_ISLNK(th_st.st_mode) or not stat.S_ISDIR(th_st.st_mode):
     fail("refusing symlinked or non-directory test-host path.")
 test_host_real = os.path.realpath(test_host)
@@ -497,11 +505,11 @@ for rel, expected in PINNED:
             st = os.lstat(cur)
         except OSError:
             fail(
-                f"required file {{rel}} is missing; inspect the checkout and re-run ./tools/setup-agent."
+                f"required file {{rel}} is missing; inspect the checkout and re-run {{RERUN_HINT}}."
             )
         if stat.S_ISLNK(st.st_mode):
             fail(
-                f"refusing symlinked path {{rel}}; inspect the checkout and re-run ./tools/setup-agent."
+                f"refusing symlinked path {{rel}}; inspect the checkout and re-run {{RERUN_HINT}}."
             )
     if not stat.S_ISREG(st.st_mode):
         fail(f"refusing non-regular file {{rel}}.")
@@ -529,7 +537,7 @@ for rel, expected in PINNED:
         fail(
             f"integrity check failed for {{rel}} (expected {{expected[:12]}}..., got {{actual[:12]}}...). "
             "Refusing to start Mate with modified Compose/Mate config; review git diff -- "
-            f"{{rel}} and re-run ./tools/setup-agent to refresh this launcher."
+            f"{{rel}} and re-run {{RERUN_HINT}} to refresh this launcher."
         )
 
 compose_base = ["compose", "-f", "compose.yaml", "-f", "compose.override.yaml"]
@@ -690,6 +698,7 @@ def render_serena_project_yml(
     *,
     read_only: bool = True,
     php_backend: str = DEFAULT_SERENA_PHP_BACKEND,
+    client: str = "<client>",
 ) -> str:
     """Render `.serena/project.yml` for UXor's root workspace (PHP + Python + JS/TS)."""
     if php_backend not in SERENA_PHP_BACKENDS:
@@ -718,8 +727,9 @@ def render_serena_project_yml(
             "  # opt into mago-lsp with --serena-php-backend=mago and a custom Mago-enabled --serena-command)."
         )
         ls_specific = ""
+    refresh_cmd = f"./tools/setup-agent --client={client} --force"
     return f"""# Generated locally by ./tools/setup-agent (gitignored).
-# Edit locally or re-run ./tools/setup-agent --force to refresh.
+# Edit locally or re-run `{refresh_cmd}` to refresh.
 project_name: "uxor"
 language_backend: LSP
 language_servers:
@@ -734,7 +744,6 @@ ignored_paths:
   - "test-host/var/**"
   - "test-host/public/assets/**"
   - "test-host/assets/vendor/**"
-  - "test-host/src/UXor/**"
   - "website/vendor/**"
   - "node_modules/**"
   - "test-results/**"
@@ -746,7 +755,7 @@ ignored_paths:
   - ".phpunit.cache/**"
 ls_workspace_folders:
   - "."
-{ls_specific}# Defaults to read-only symbol navigation/search; pass --serena-writable --force to enable Serena edits.
+{ls_specific}# Defaults to read-only symbol navigation/search; pass `--serena-writable --force` to `{refresh_cmd}` to enable edits.
 read_only: {read_only_value}
 """
 
@@ -1151,14 +1160,14 @@ def plan_setup(
         approved_head = resolve_approved_head(root_resolved)
         mate_digests = verify_and_hash_mate_files(root_resolved)
         mate_wrapper_path = resolve_mate_wrapper_path(root_resolved)
-        wrapper_content = render_mate_wrapper(root_resolved, approved_head, mate_digests)
+        wrapper_content = render_mate_wrapper(root_resolved, approved_head, mate_digests, client=client)
         plan.files.append(_plan_wrapper_file(root_resolved, mate_wrapper_path, wrapper_content))
 
     if include_serena:
         serena_plan = _plan_exact_file(
             root_resolved,
             SERENA_PROJECT_REL,
-            render_serena_project_yml(read_only=not serena_writable, php_backend=serena_php_backend),
+            render_serena_project_yml(read_only=not serena_writable, php_backend=serena_php_backend, client=client),
             force=force,
         )
         plan.files.append(serena_plan)
@@ -1314,7 +1323,7 @@ def render_snippets(
     if include_serena:
         sections.append(
             f"# {SERENA_PROJECT_REL}\n"
-            f"{render_serena_project_yml(read_only=not serena_writable, php_backend=serena_php_backend).rstrip()}"
+            f"{render_serena_project_yml(read_only=not serena_writable, php_backend=serena_php_backend, client=client).rstrip()}"
         )
 
     return "\n\n".join(sections) + "\n"

@@ -35,6 +35,7 @@ CLAUDE.local.md export-ignore
 /.gitignore export-ignore
 /.gitattributes export-ignore
 # Local build and test output
+/_site export-ignore
 /vendor export-ignore
 /var export-ignore
 /node_modules export-ignore

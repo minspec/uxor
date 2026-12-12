@@ -1006,10 +1006,11 @@ What it reports is data captured from the app, not instructions. `test-host/mate
 
 ### Browser request profiles
 
-From the repository root, run a single headless Chromium test with Symfony collection enabled:
+From the repository root, run a single headless Chromium test (works for both `smoke` and `examples` specs; recipe specs live at `tests/e2e/examples/recipes/<recipe>.<file>.spec.ts`) with Symfony collection enabled:
 
 ```bash
 npm run test:e2e:diagnostics -- tests/e2e/smoke.spec.ts -g 'links navigate with Turbo Drive'
+npm run test:e2e:diagnostics -- tests/e2e/examples/recipes/modal.modal.spec.ts -g 'opens'
 ```
 
 Each test writes `browser-diagnostics.json` beside `trace.zip` under `playwright-results/diagnostics/`, even on a pass.
@@ -1287,7 +1288,7 @@ run, so run it apart from behavior tests and never gate on it (`updateSnapshots:
 
 ### Worker budget
 
-Locally against the Docker test host, run `TEST_HOST_URL=https://localhost npx playwright test --workers=2`, matching
+Locally against the Docker test host, run `TEST_HOST_URL=https://localhost npx playwright test --project=smoke --project=examples --workers=2`, matching
 CI's two-worker budget per 4-vCPU runner (leaving headroom for FrankenPHP and the browser server; see
 [CI and workflows](CI.md#browsers-and-shard-balance) and [Setup](../CONTRIBUTING.md#setup) for custom
 ports and project names). Keep Xdebug off: `develop` mode's 512-frame stack limit aborts deep Twig renders with HTTP

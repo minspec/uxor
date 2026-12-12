@@ -37,6 +37,7 @@ SUBCOMMANDS: tuple[str, ...] = (
     "bootstrap",
     "up",
     "down",
+    "check",
     "php",
     "phpstan",
     "mago",
@@ -277,7 +278,7 @@ def _plan_bootstrap(ctx: DevContext, args: Sequence[str]) -> tuple[list[Action],
 
     root = ctx.repo_root
     actions: list[Action] = []
-    if track in ("docs", "recipe", "php", "all"):
+    if track in ("docs", "all"):
         actions.append(
             CommandSpec(
                 argv=("composer", "install", "--working-dir=website", "--no-interaction", "--no-progress"),
@@ -291,7 +292,6 @@ def _plan_bootstrap(ctx: DevContext, args: Sequence[str]) -> tuple[list[Action],
                 cwd=root,
             )
         )
-    if track in ("recipe", "all"):
         actions.append(
             CommandSpec(
                 argv=("php", "bin/console", "tailwind:build"),
@@ -747,11 +747,12 @@ def _usage() -> str:
         "  bootstrap [--for=docs|recipe|php|e2e|all]  Install dependencies for a contributor track\n"
         "  up [compose-args...]                       Start test-host Docker stack and build Tailwind\n"
         "  down [compose-args...]                     Stop test-host Docker stack\n"
+        "  check [check-args...]                      Run ./tools/check\n"
         "  php                                        Run test-host PHP syntax, Twig lint, PHPUnit, and PHPStan\n"
         "  phpstan [phpstan-args...]                  Run PHPStan level 8 via tools/ci/phpstan\n"
         "  mago [website] [-- <mago-args...>]         Run Mago lint & analyze at repo root or website/\n"
         "  mate [mate-args...]                        Run Symfony AI Mate (Docker container if running, else native)\n"
-        "  lint-kit [check-args...]                   Run ./tools/check\n"
+        "  lint-kit                                   Check kit archive allowlist, ux-toolkit-kit-lint, and kit-debug\n"
         "  site [--out <dir>]                         Run website PHP syntax, PHPUnit, and static site build check\n"
         "  e2e [playwright-args...]                   Run Playwright E2E tests\n"
         "  hooks [install [--force]|uninstall|status] Manage self-contained commit-msg hook in .git/hooks\n"
@@ -811,6 +812,11 @@ def main(
             actions, local_dry = _plan_down(dev_ctx, sub_args)
             return _execute_actions(dev_ctx, actions, dry_run=(global_dry_run or local_dry), stdout=out, stderr=err)
 
+        if subcommand == "check":
+            kept, local_dry = _strip_local_dry_run(sub_args)
+            spec = CommandSpec(argv=("./tools/check", *kept), cwd=dev_ctx.repo_root)
+            return _execute_actions(dev_ctx, [spec], dry_run=(global_dry_run or local_dry), stdout=out, stderr=err)
+
         if subcommand == "php":
             actions, local_dry = _plan_php(dev_ctx, sub_args)
             dry = global_dry_run or local_dry
@@ -831,8 +837,10 @@ def main(
             return _execute_actions(dev_ctx, actions, dry_run=dry, stdout=out, stderr=err)
 
         if subcommand == "phpstan":
-            actions = _phpstan_actions(dev_ctx, sub_args)
-            if not global_dry_run:
+            kept, local_dry = _strip_local_dry_run(sub_args)
+            dry = global_dry_run or local_dry
+            actions = _phpstan_actions(dev_ctx, kept)
+            if not dry:
                 if not dev_ctx.is_file(dev_ctx.repo_root / "test-host" / "vendor" / "autoload.php"):
                     err.write(
                         "tools/dev: test-host/vendor is not installed.\n"
@@ -846,7 +854,7 @@ def main(
                         "Run: ./tools/dev bootstrap --for=php\n"
                     )
                     return 1
-            return _execute_actions(dev_ctx, actions, dry_run=global_dry_run, stdout=out, stderr=err)
+            return _execute_actions(dev_ctx, actions, dry_run=dry, stdout=out, stderr=err)
 
         if subcommand == "mago":
             actions, local_dry, target_cwd = _plan_mago(dev_ctx, sub_args)
@@ -884,8 +892,73 @@ def main(
 
         if subcommand == "lint-kit":
             kept, local_dry = _strip_local_dry_run(sub_args)
-            spec = CommandSpec(argv=("./tools/check", *kept), cwd=dev_ctx.repo_root)
-            return _execute_actions(dev_ctx, [spec], dry_run=(global_dry_run or local_dry), stdout=out, stderr=err)
+            if kept:
+                raise ValueError(f"Unknown argument(s) for lint-kit: {' '.join(kept)}")
+            dry = global_dry_run or local_dry
+            kit_lint_bin = dev_ctx.repo_root / "test-host" / "vendor" / "bin" / "ux-toolkit-kit-lint"
+            kit_debug_bin = dev_ctx.repo_root / "test-host" / "vendor" / "bin" / "ux-toolkit-kit-debug"
+            if dry:
+                dry_actions: list[Action] = [
+                    CommandSpec(argv=("python3", "-I", "-S", "-B", "tools/check_kit_archive.py"), cwd=dev_ctx.repo_root),
+                    CommandSpec(
+                        argv=("test-host/vendor/bin/ux-toolkit-kit-lint", "<temp-archive>"),
+                        cwd=dev_ctx.repo_root,
+                        display=(
+                            'tmp=$(mktemp -d) && git archive HEAD | tar -x -C "$tmp" '
+                            '&& test-host/vendor/bin/ux-toolkit-kit-lint "$tmp" && rm -rf "$tmp"'
+                        ),
+                    ),
+                    CommandSpec(argv=("test-host/vendor/bin/ux-toolkit-kit-debug", "."), cwd=dev_ctx.repo_root),
+                ]
+                return _execute_actions(dev_ctx, dry_actions, dry_run=True, stdout=out, stderr=err)
+            if not dev_ctx.is_file(kit_lint_bin) or not dev_ctx.is_file(kit_debug_bin):
+                err.write(
+                    "tools/dev: test-host/vendor/bin/ux-toolkit-kit-lint is not installed.\n"
+                    "Run: ./tools/dev bootstrap --for=recipe\n"
+                )
+                return 1
+            rc = _execute_actions(
+                dev_ctx,
+                [CommandSpec(argv=("python3", "-I", "-S", "-B", "tools/check_kit_archive.py"), cwd=dev_ctx.repo_root)],
+                dry_run=False,
+                stdout=out,
+                stderr=err,
+            )
+            if rc != 0:
+                return rc
+            with tempfile.TemporaryDirectory(prefix="uxor-lint-kit-") as tmp_dir:
+                archive_path = Path(tmp_dir) / "kit.tar"
+                extract_dir = Path(tmp_dir) / "kit"
+                extract_dir.mkdir()
+                rc = _execute_actions(
+                    dev_ctx,
+                    [
+                        CommandSpec(
+                            argv=("git", "archive", "--format=tar", "-o", str(archive_path), "HEAD"),
+                            cwd=dev_ctx.repo_root,
+                        ),
+                        CommandSpec(
+                            argv=("tar", "-xf", str(archive_path), "-C", str(extract_dir)),
+                            cwd=dev_ctx.repo_root,
+                        ),
+                        CommandSpec(
+                            argv=("test-host/vendor/bin/ux-toolkit-kit-lint", str(extract_dir)),
+                            cwd=dev_ctx.repo_root,
+                        ),
+                    ],
+                    dry_run=False,
+                    stdout=out,
+                    stderr=err,
+                )
+                if rc != 0:
+                    return rc
+            return _execute_actions(
+                dev_ctx,
+                [CommandSpec(argv=("test-host/vendor/bin/ux-toolkit-kit-debug", "."), cwd=dev_ctx.repo_root)],
+                dry_run=False,
+                stdout=out,
+                stderr=err,
+            )
 
         if subcommand == "site":
             actions, local_dry, out_dir = _plan_site(dev_ctx, sub_args)
@@ -912,8 +985,10 @@ def main(
                 return _execute_actions(dev_ctx, resolved_actions, dry_run=False, stdout=out, stderr=err)
 
         if subcommand == "e2e":
-            spec = CommandSpec(argv=("npx", "--no-install", "playwright", "test", *sub_args), cwd=dev_ctx.repo_root)
-            if global_dry_run:
+            kept, local_dry = _strip_local_dry_run(sub_args)
+            dry = global_dry_run or local_dry
+            spec = CommandSpec(argv=("npx", "--no-install", "playwright", "test", *kept), cwd=dev_ctx.repo_root)
+            if dry:
                 out.write(format_command(spec, dev_ctx.repo_root) + "\n")
                 return 0
             if not dev_ctx.is_file(dev_ctx.repo_root / "node_modules" / "@playwright" / "test" / "package.json"):

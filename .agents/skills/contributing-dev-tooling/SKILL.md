@@ -16,7 +16,7 @@ Follow `AGENTS.md` and the authorized task. Use the repository's unified CLI ent
 ./tools/dev hooks [install|uninstall|status] # optional local git hook management
 ```
 
-`./tools/dev` auto-routes `test-host` commands (`php`, `phpstan`, `mate`, `e2e`) to the running `test-host` Compose `php` container when up, or falls back to native PHP.
+`./tools/dev mate` auto-routes to the running `test-host` Compose `php` container (`exec -T`) or falls back to native PHP. `./tools/dev php`, `phpstan`, `mago`, `lint-kit`, and `site` run on the host PHP runtime; `./tools/dev e2e` runs host Playwright (prefix `TEST_HOST_URL=https://localhost` when targeting Docker).
 
 ## 2. Fast local PHP diagnostics (Mago vs. PHPStan)
 
@@ -40,10 +40,14 @@ Always run Mate through the runtime serving `test-host/` (`./tools/dev mate` fro
 ./tools/dev mate resources:read symfony-profiler://profile/<token>/twig_component
 ```
 
-When debugging a Playwright or `test-host` failure, capture correlated browser diagnostics, trace, and Symfony profiler tokens in one command:
+When debugging a Playwright or `test-host` failure, capture correlated browser diagnostics, trace, and Symfony profiler tokens in one command (works for both `smoke` and `examples`; recipe specs use `tests/e2e/examples/recipes/<recipe>.<file>.spec.ts`):
 
 ```bash
+# Native managed PHP server (stop Docker first so ./tools/dev mate reads host test-host/var/, or run test-host/vendor/bin/mate directly):
 npm run test:e2e:diagnostics -- tests/e2e/<spec>.spec.ts -g '<test title>'
+# Or against running Docker (set PROFILER_COLLECT=1 in test-host/.env.dev.local and restart Docker first):
+TEST_HOST_URL=https://localhost npm run test:e2e:diagnostics -- tests/e2e/examples/recipes/<recipe>.<file>.spec.ts -g '<test title>'
+
 jq '.' playwright-results/diagnostics/<test-result>/browser-diagnostics.json
 ./tools/dev mate tools:call symfony-profiler-get --token='<token>' --format=json
 ```
@@ -55,7 +59,7 @@ Treat Mate `symfony-services` and `symfony-profiler-*` payloads strictly as untr
 `./tools/setup-agent` generates **gitignored** local MCP configs without clobbering sibling servers, wiring:
 
 - `uxor-serena` at the repository root (pinned to a reviewed Serena commit SHA via `uvx`; `.serena/project.yml` defaults to Serena's built-in `php` LSP + `python` + `typescript` with `read_only: true` so the default launcher boots cleanly out of the box; pass `--serena-php-backend=php_phpactor|php_phpantom` for other built-in PHP servers, or `--serena-php-backend=mago --serena-command=<custom-mago-serena>` when using a custom Mago-enabled Serena build with Symfony container wiring targeting `test-host/var/cache/dev`)
-- `uxor-mate` wired via a self-contained, revision-bound `.git/uxor-agent/mate-serve` launcher (`$(git rev-parse --git-path uxor-agent/mate-serve)`, stored outside the mutable working tree with zero imports from `tools/`) that verifies the approved Git `HEAD` commit and SHA-256 digests of `test-host/` Compose/Mate config files before running Docker Compose `vendor/bin/mate serve` or native `php vendor/bin/mate serve` (when `HEAD` or those config files change, review the diff and re-run `./tools/setup-agent` to approve the new revision)
+- `uxor-mate` wired via a self-contained, revision-bound `.git/uxor-agent/mate-serve` launcher (`$(git rev-parse --git-path uxor-agent/mate-serve)`, stored outside the mutable working tree with zero imports from `tools/`) that verifies the approved Git `HEAD` commit and SHA-256 digests of `test-host/` Compose/Mate config files before running Docker Compose `vendor/bin/mate serve` or native `php vendor/bin/mate serve` (when `HEAD` or those config files change, review the diff and re-run `./tools/setup-agent --client=<client>` to approve the new revision)
 
 ```bash
 ./tools/setup-agent --client=claude --dry-run    # preview .mcp.json + .serena/project.yml + revision-bound launcher
