@@ -5,7 +5,8 @@ Contributor guide for developing UXor (does not govern consuming applications). 
 ## Start here
 
 - [CONTRIBUTING.md](CONTRIBUTING.md) — setup, checks, commits/PRs, releases, and [project boundaries](CONTRIBUTING.md#project-boundaries).
-- `./tools/check --changed` (diff-scoped checks + local commands) and `./tools/check` (all static checks + Python tool tests).
+- `./tools/doctor --json` (readiness), `./tools/check --changed --json` (diff-scoped checks + lanes), `./tools/check` (all static checks + Python tool tests), and `./tools/dev` (`php`, `phpstan`, `mago`, `mate`, `site`, `e2e`, `bootstrap`, `hooks`).
+- `./tools/setup-agent` — opt-in local MCP setup (Serena + Symfony AI Mate via a revision-bound Git-dir launcher; gitignored).
 - [docs/ONTOLOGY.md](docs/ONTOLOGY.md) — durable boundaries, canonical terms, and retired vocabulary (`tools/ontology.json`, maintainer-ratified only).
 - [docs/CI.md](docs/CI.md) — workflows, lanes, targeted vs. full CI, and failure diagnosis.
 - [docs/TESTING.md](docs/TESTING.md) — test suites and [browser diagnostics](docs/TESTING.md#browser-request-profiles).

@@ -18,6 +18,7 @@ import unittest
 from tools.lib.workflow_yaml import MAX_DECODED_BYTES
 from tools.security_policy import (
     ALLOWED_LEGACY_MJS,
+    FORBIDDEN_TRACKED_PATHS,
     REQUIRED_OWNERS,
     REQUIRED_PYTHON_INITS,
     SETUP_NODE_JOBS,
@@ -1032,6 +1033,48 @@ $other = buildHandler('unserialize')($arg);
         self.assertIn("website/vendor/autoload.php", composer)
         self.assertIn("website/.phpunit.cache", composer)
         self.assertRegex(composer, re.compile(r"^vendor/autoload\.php: ", re.MULTILINE))
+
+    def test_rejects_tracked_local_mcp_and_serena_config_paths(self) -> None:
+        self.assertEqual(
+            FORBIDDEN_TRACKED_PATHS,
+            (
+                ".mcp.json",
+                ".serena",
+                ".codex/config.toml",
+                ".cursor/mcp.json",
+                ".agents/plugins/uxor-local",
+            ),
+        )
+        # Shared tracked agent files remain allowed.
+        self.assertEqual(
+            generated_path_problems(
+                [
+                    "AGENTS.md",
+                    "CLAUDE.md",
+                    ".agents/skills/contributing-dev-tooling/SKILL.md",
+                    ".claude/skills/contributing-dev-tooling",
+                    "test-host/AGENTS.md",
+                ]
+            ),
+            [],
+        )
+        # Every local generated MCP/Serena path (exact or nested) must be rejected.
+        forbidden_cases = (
+            ".mcp.json",
+            ".serena",
+            ".serena/project.yml",
+            ".serena/cache/index.json",
+            ".codex/config.toml",
+            ".cursor/mcp.json",
+            ".agents/plugins/uxor-local",
+            ".agents/plugins/uxor-local/plugin.json",
+            ".agents/plugins/uxor-local/mcp_config.json",
+        )
+        for path in forbidden_cases:
+            problems = generated_path_problems([path])
+            self.assertEqual(len(problems), 1, f"expected tracked path {path!r} to be rejected")
+            self.assertIn("local generated MCP/Serena configuration must not be tracked", problems[0])
+            self.assertTrue(problems[0].startswith(f"{path}: "), problems[0])
 
     def test_mjs_ratchet_is_locked_at_zero_allows_e2e_and_rejects_new_or_stale_entries(self) -> None:
         self.assertEqual(ALLOWED_LEGACY_MJS, ())

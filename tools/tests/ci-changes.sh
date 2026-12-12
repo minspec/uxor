@@ -250,7 +250,7 @@ check ''                          tools/check tools/tests/test_check.py
 check ''                          tools/security_policy.py tools/check_github_mentions.py tools/check_companions.py tools/tests/test_js_ast.py
 check 'php'                       tools/security-sinks.json
 check ''                          tools/js_duplication.py tools/recipe_contracts.py tools/recipe_imports.py tools/tests/test_recipe_contracts.py
-check ''                          tools/plant-fault.py tools/test-host-router.php tools/planted-faults.json
+check ''                          tools/plant-fault.py tools/setup-agent tools/lib/setup_agent.py tools/test-host-router.php tools/planted-faults.json
 check ''                          tools/check_kit_archive.py
 check 'test-host'                      tools/test-host-php
 check 'fresh-install test-host' test-host/compose.yaml
