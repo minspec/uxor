@@ -21,7 +21,7 @@ Follow `AGENTS.md` and the authorized task. Reuse existing recipe ports (`attrib
 
 Update every route registry together:
 - `uxor_security` category on the route or controller (plus `uxor_csrf` for non-`/lab` POST routes; verified by `RouteSecurityTest`).
-- `/lab` path in `tests/e2e/lab-pages.json` (or non-GET entry with reason in `NON_PAGE_ROUTES` in `test-host/tests/Functional/LabPageInventoryTest.php`).
+- `/lab` path in `config/tests/lab-pages.json` (or non-GET entry with reason in `NON_PAGE_ROUTES` in `test-host/tests/Functional/LabPageInventoryTest.php`).
 - Path lists in `test-host/tests/Security/SecurityHeadersTest.php` and `tests/e2e/inventory.ts`.
 - Citations and screenshot baselines in `docs/TEST-INVENTORY.md`.
 

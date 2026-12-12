@@ -33,7 +33,7 @@ test host's Docker setup comes from. `CONTRIBUTING.md` points here for the detai
 ## Screenshots
 
 Playwright takes and compares the screenshots in the Playwright container image pinned by digest in
-`tools/playwright-image.json` (`playwright.config.ts`), so they do not depend on the machine's fonts. Both
+`config/ci/playwright-image.json` (`playwright.config.ts`), so they do not depend on the machine's fonts. Both
 `playwright.config.ts` and the workflows' `docker pull` read that pin, so the browser does not
 change when Microsoft republishes the tag. Dependabot leaves `@playwright/test` and the image alone: bump the package
 by hand, then run `node tests/e2e/playwright-image.mjs --refresh` (it reads the new tag's digest from the registry, pulls

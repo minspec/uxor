@@ -516,9 +516,9 @@ class ShardPlanTest(unittest.TestCase):
 
         write_durations("chromium", 1, 2, [{"project": "smoke", "file": "tests/e2e/a.spec.ts", "title": "slow", "outcome": "passed", "attemptMs": [8960]}])
         write_durations("chromium", 2, 2, [{"project": "examples", "file": "tabs/tests/tabs.spec.ts", "title": "switches", "outcome": "passed", "attemptMs": [1040]}])
-        run = self.cli(["timings", "--shards", "shards", "--out", "tests/shard-timings.json"], cwd=directory)
+        run = self.cli(["timings", "--shards", "shards", "--out", "config/ci/shard-timings.json"], cwd=directory)
         self.assertEqual(run["code"], 0, run["stderr"])
-        timings = json.loads((directory / "tests/shard-timings.json").read_text(encoding="utf-8"))
+        timings = json.loads((directory / "config/ci/shard-timings.json").read_text(encoding="utf-8"))
         self.assertEqual(timings["schema"], 1)
         self.assertEqual(
             timings["tests"],
@@ -542,7 +542,7 @@ class ShardPlanTest(unittest.TestCase):
             encoding="utf-8",
         )
         plan = self.cli(
-            ["plan", "--list", "list.json", "--timings", "tests/shard-timings.json", "--shard", "1", "--shards", "2", "--out", "plan"],
+            ["plan", "--list", "list.json", "--timings", "config/ci/shard-timings.json", "--shard", "1", "--shards", "2", "--out", "plan"],
             cwd=directory,
         )
         self.assertEqual(plan["code"], 0, plan["stderr"])

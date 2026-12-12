@@ -323,7 +323,7 @@ EOF
   { git ls-files -z '*.php' ':(exclude)website/**'; git ls-files -z test-host/bin/console test-host/bin/phpunit; } | xargs -0 -n1 php -l -f
   (cd test-host && dirs=(templates); for m in ../*/manifest.json; do d="${m%/manifest.json}/templates"; [ -d "$d" ] && dirs+=("$d"); done; php bin/console lint:twig "${dirs[@]}")
   (cd test-host && CREATE_SNAPSHOTS=false bin/phpunit)
-  dirs=(); for m in */manifest.json; do [ -d "${m%/manifest.json}/src" ] && dirs+=("${m%/manifest.json}/src"); done; phpstan analyse -c tools/phpstan.neon --autoload-file=test-host/vendor/autoload.php -- "${dirs[@]}" test-host/src/DataTable test-host/tests
+  dirs=(); for m in */manifest.json; do [ -d "${m%/manifest.json}/src" ] && dirs+=("${m%/manifest.json}/src"); done; phpstan analyse -c config/tools/phpstan.neon --autoload-file=test-host/vendor/autoload.php -- "${dirs[@]}" test-host/src/DataTable test-host/tests
 EOF
     fi
 
@@ -362,7 +362,7 @@ EOF
             --repo-root "$REPO_ROOT" \
             --base "$resolved_base" \
             --name-status - \
-            --timings "$REPO_ROOT/tests/shard-timings.json" \
+            --timings "$REPO_ROOT/config/ci/shard-timings.json" \
             --out "$scope_json_file" \
             --format local)
         printf '\n%s\n' "$local_hint"
@@ -371,7 +371,7 @@ EOF
             --repo-root "$REPO_ROOT" \
             --base "$resolved_base" \
             --name-status - \
-            --timings "$REPO_ROOT/tests/shard-timings.json" \
+            --timings "$REPO_ROOT/config/ci/shard-timings.json" \
             --out "$scope_json_file" >/dev/null
     fi
 

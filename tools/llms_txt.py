@@ -2,7 +2,7 @@
 """Writes and verifies the website and agent-facing lists of recipes and companion sections.
 
 Sources: docs/RECIPES.md, CHANGELOG.md, manifest.json, website/resources/guides.json,
-tools/companions.json, tools/ontology.json.
+config/project/companions.json, config/project/ontology.json.
 
 Outputs:
 - llms.txt (pinned to CHANGELOG.md's latest X.Y.Z release tag when tagged)
@@ -35,6 +35,7 @@ from tools.lib.companions import (  # noqa: E402
     render_security_companions_block,
     replace_marked_block,
 )
+from tools.lib.config import COMPANIONS_CONFIG_REL, ONTOLOGY_CONFIG_REL  # noqa: E402
 from tools.lib.kit import (  # noqa: E402
     REPO_ROOT,
     dumps_strict_json,
@@ -227,8 +228,8 @@ def main(argv: list[str] | None = None) -> int:
             lines.append(f"- [{row['name']}]({raw}/{row['name']}/README.md): {_plain(row['description'])}")
         lines.append("")
 
-    companions = load_companions(root) if (root / "tools/companions.json").exists() else None
-    ontology = load_ontology(root) if (root / "tools/ontology.json").exists() else None
+    companions = load_companions(root) if (root / COMPANIONS_CONFIG_REL).exists() else None
+    ontology = load_ontology(root) if (root / ONTOLOGY_CONFIG_REL).exists() else None
 
     optional_docs: list[str] = []
     if not any(guide.get("file") == "CHANGELOG.md" for guide in guides):

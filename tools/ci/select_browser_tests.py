@@ -50,13 +50,15 @@ FOUNDATIONAL_RECIPES: frozenset[str] = frozenset({"theme", "layouts", "theme-tog
 _GLOBAL_EXACT_PATHS: frozenset[str] = frozenset(
     {
         ".github/workflows/ci.yml",
+        "config/ci/playwright-image.json",
+        "config/ci/shard-timings.json",
+        "config/tests/lab-pages.json",
         "kit.css",
         "kit.js",
         "manifest.json",
         "playwright.config.ts",
         "package.json",
         "package-lock.json",
-        "tests/shard-timings.json",
         "tests/e2e/fixtures.ts",
         "tests/e2e/examples/fixtures.ts",
         "tests/e2e/examples/placeholder.png",
@@ -72,8 +74,6 @@ _GLOBAL_EXACT_PATHS: frozenset[str] = frozenset(
         "tests/e2e/playwright-image.mjs",
         "tests/e2e/coverage.ts",
         "tests/e2e/leak-detector.mjs",
-        "tests/e2e/lab-pages.json",
-        "tools/playwright-image.json",
         "tools/sync-test-host",
         "tools/test-host-php",
     }
@@ -94,7 +94,6 @@ _NON_BROWSER_TOOLS_EXACT_PATHS: frozenset[str] = frozenset(
         "tools/check_github_mentions.py",
         "tools/check_kit_archive.py",
         "tools/ci-changes.sh",
-        "tools/companions.json",
         "tools/dev",
         "tools/docs_lint.py",
         "tools/doctor",
@@ -104,19 +103,15 @@ _NON_BROWSER_TOOLS_EXACT_PATHS: frozenset[str] = frozenset(
         "tools/kit_identity.py",
         "tools/llms_txt.py",
         "tools/name_check.py",
-        "tools/ontology.json",
         "tools/ontology.py",
         "tools/php-surface.php",
-        "tools/phpstan.neon",
         "tools/plant-fault.py",
-        "tools/planted-faults.json",
         "tools/readme_pairing.py",
         "tools/readme_versions.py",
         "tools/recipe_contracts.py",
         "tools/recipe_imports.py",
         "tools/release-plan.sh",
         "tools/scaffold-recipe.py",
-        "tools/security-sinks.json",
         "tools/security_policy.py",
         "tools/setup-agent",
         "tools/test-host-router.php",
@@ -129,6 +124,18 @@ _NON_BROWSER_TOOLS_PREFIXES: tuple[str, ...] = (
     "tools/lib/",
     "tools/monthly/",
     "tools/tests/",
+)
+_NON_BROWSER_CONFIG_EXACT_PATHS: frozenset[str] = frozenset(
+    {
+        "config/project/project.json",
+        "config/project/companions.json",
+        "config/project/ontology.json",
+        "config/security/sinks.json",
+        "config/tests/perf-baseline.json",
+        "config/tests/planted-faults.json",
+        "config/tools/agent-setup.json",
+        "config/tools/phpstan.neon",
+    }
 )
 _NON_BROWSER_GITHUB_EXACT_PATHS: frozenset[str] = frozenset(
     {
@@ -150,9 +157,10 @@ _NON_BROWSER_GITHUB_EXACT_PATHS: frozenset[str] = frozenset(
 
 
 def _is_non_browser_infra_path(path: str) -> bool:
-    """Return True only for reviewed non-browser tools/ and .github/ paths."""
+    """Return True only for reviewed non-browser tools/, config/, and .github/ paths."""
     return (
         path in _NON_BROWSER_TOOLS_EXACT_PATHS
+        or path in _NON_BROWSER_CONFIG_EXACT_PATHS
         or path in _NON_BROWSER_GITHUB_EXACT_PATHS
         or any(path.startswith(prefix) for prefix in _NON_BROWSER_TOOLS_PREFIXES)
     )
@@ -2182,11 +2190,11 @@ def compute_scope(
             if any(path.startswith(prefix) for prefix in _GLOBAL_PREFIXES):
                 return _fallback(f"shared/global prefix changed: {path}")
 
-            if path.startswith(("tools/", ".github/")):
+            if path.startswith(("tools/", "config/", ".github/")):
                 if _is_non_browser_infra_path(path):
                     ignored_non_browser.append(path)
                     continue
-                return _fallback(f"unclassified tools/.github path changed: {path}")
+                return _fallback(f"unclassified tools/config/.github path changed: {path}")
 
             if status in ("A", "D", "R", "C", "T", "U") and _is_structural_path(path, known_recipes):
                 return _fallback(f"structural {status} change to {path}")
@@ -2290,11 +2298,15 @@ def compute_scope(
     timings_data: Any = None
     try:
         if base_source is not None:
-            raw_timings = base_source.read_text("tests/shard-timings.json")
+            raw_timings = base_source.read_text("config/ci/shard-timings.json")
+            if raw_timings is None:
+                raw_timings = base_source.read_text("tests/shard-timings.json")
             if raw_timings is not None:
                 timings_data = loads_strict_json(raw_timings)
         if timings_data is None:
-            resolved_timings = Path(timings_path) if timings_path else (root / "tests" / "shard-timings.json")
+            resolved_timings = Path(timings_path) if timings_path else (root / "config" / "ci" / "shard-timings.json")
+            if not resolved_timings.is_file() and timings_path is None:
+                resolved_timings = root / "tests" / "shard-timings.json"
             if resolved_timings.is_file() and not resolved_timings.is_symlink():
                 timings_data = loads_strict_json(resolved_timings.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, ValueError) as error:
@@ -2574,7 +2586,9 @@ def _select_local_specs(
 
     # Direct `_match_test()` pass over recorded Chromium timings guarantees 100% parity with CI filtering,
     # including fail-closed rules for unrecognized routes/titles.
-    resolved_timings = Path(timings_path) if timings_path else (repo_root / "tests" / "shard-timings.json")
+    resolved_timings = Path(timings_path) if timings_path else (repo_root / "config" / "ci" / "shard-timings.json")
+    if not resolved_timings.is_file() and timings_path is None:
+        resolved_timings = repo_root / "tests" / "shard-timings.json"
     if resolved_timings.is_file() and not resolved_timings.is_symlink():
         try:
             timings_data = loads_strict_json(resolved_timings.read_text(encoding="utf-8"))

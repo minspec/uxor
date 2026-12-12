@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "org": "minspec",
+  "repo": "minspec/uxor",
+  "branches": {
+    "default": "main",
+    "development": "dev"
+  },
+  "docsUrl": "https://minspec.github.io/uxor/",
+  "repos": {
+    "uxor": {
+      "repo": "minspec/uxor",
+      "docsUrl": "https://minspec.github.io/uxor/"
+    },
+    "uxor-companion": {
+      "repo": "minspec/uxor-companion",
+      "packageName": "minspec/uxor-companion",
+      "docsUrl": "https://minspec.github.io/uxor-companion/"
+    },
+    "symple": {
+      "repo": "minspec/symple",
+      "packageName": "minspec/symple",
+      "docsUrl": "https://minspec.github.io/symple/"
+    },
+    "uxor-demo-app": {
+      "repo": "minspec/uxor-demo-app",
+      "docsUrl": "https://minspec.github.io/uxor-demo-app/"
+    }
+  },
+  "ports": {
+    "testHost": 8000,
+    "website": 8037
+  }
+}

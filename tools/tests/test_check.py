@@ -240,7 +240,7 @@ class CheckRunnerTest(unittest.TestCase):
             r"ux-toolkit-kit-lint",
             r"\[php\] Kit PHP",
             r"CREATE_SNAPSHOTS=false bin/phpunit",
-            r"phpstan analyse -c tools/phpstan\.neon",
+            r"phpstan analyse -c config/tools/phpstan\.neon",
             r"\[static-site\] Static site",
             r"website/playwright\.config\.ts",
             r"\[runtime-export\] Runtime export",
@@ -405,7 +405,7 @@ class CheckRunnerTest(unittest.TestCase):
         write("tools/tests/fresh-install.sh", "install_kit_recipes kit-local \"$work\"\n")
         write("tools/tests/docker-install.sh", "install_kit_recipes \"$kit\" \"$work\" alert\n")
         write(
-            "tests/shard-timings.json",
+            "config/ci/shard-timings.json",
             dumps_strict_json(
                 {
                     "schema": 1,

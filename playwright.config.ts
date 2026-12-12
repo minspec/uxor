@@ -26,7 +26,7 @@ const shellQuote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 
 /*
  * The browser runs in UXor's pinned Playwright image so screenshot comparisons use a reproducible browser runtime.
- * tools/playwright-image.json pins its digest; the tag must match this @playwright/test version
+ * config/ci/playwright-image.json pins its digest; the tag must match this @playwright/test version
  * (tests/e2e/playwright-image.mjs). UXor maintains its own tests and screenshot baselines.
  * PW_BROWSER_SERVER overrides the managed command. PW_BROWSER_WS_ENDPOINT selects an already running server.
  */

@@ -25,6 +25,7 @@ try:
 except ModuleNotFoundError:  # pragma: no cover - Python 3.10 fallback
     tomllib = None  # type: ignore[assignment]
 
+from tools.lib.config import load_project_config
 from tools.lib.kit import REPO_ROOT, dumps_strict_json
 
 TRACKS: tuple[str, ...] = ("docs", "recipe", "php", "e2e", "all")
@@ -631,7 +632,8 @@ def _candidate_test_host_urls(env: Mapping[str, str]) -> tuple[list[str], bool]:
     if http_port:
         candidates.append(f"http://127.0.0.1:{http_port}")
 
-    native_port = _valid_port(env.get("TEST_HOST_PORT") or "") or "8000"
+    default_native_port = str(load_project_config(REPO_ROOT)["ports"]["testHost"])
+    native_port = _valid_port(env.get("TEST_HOST_PORT") or "") or default_native_port
     candidates.append(f"http://127.0.0.1:{native_port}")
 
     deduped: list[str] = []

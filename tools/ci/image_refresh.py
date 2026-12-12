@@ -13,7 +13,7 @@ import sys
 from typing import Any
 
 BROWSER_IMAGE = "mcr.microsoft.com/playwright"
-ROOT_BROWSER_PIN = "tools/playwright-image.json"
+ROOT_BROWSER_PIN = "config/ci/playwright-image.json"
 _DIGEST_RE = re.compile(r"^sha256:[0-9a-f]{64}$", re.ASCII)
 _COMMIT_RE = re.compile(r"^[0-9a-f]{40}$", re.ASCII)
 _PATCH_VERSION_RE = re.compile(r"^([0-9]+)\.([0-9]+)\.([0-9]+)$", re.ASCII)

@@ -7,7 +7,7 @@ Contributor guide for developing UXor (does not govern consuming applications). 
 - [CONTRIBUTING.md](CONTRIBUTING.md) — setup, checks, commits/PRs, releases, and [project boundaries](CONTRIBUTING.md#project-boundaries).
 - `./tools/doctor --json` (readiness), `./tools/check --changed --json` (diff-scoped checks + lanes), `./tools/check` (all static checks + Python tool tests), and `./tools/dev` (`php`, `phpstan`, `mago`, `mate`, `site`, `e2e`, `bootstrap`, `hooks`).
 - `./tools/setup-agent` — opt-in local MCP setup (Serena + Symfony AI Mate via a revision-bound Git-dir launcher; gitignored).
-- [docs/ONTOLOGY.md](docs/ONTOLOGY.md) — durable boundaries, canonical terms, and retired vocabulary (`tools/ontology.json`, maintainer-ratified only).
+- [docs/ONTOLOGY.md](docs/ONTOLOGY.md) — durable boundaries, canonical terms, and retired vocabulary (`config/project/ontology.json`, maintainer-ratified only).
 - [docs/CI.md](docs/CI.md) — workflows, lanes, targeted vs. full CI, and failure diagnosis.
 - [docs/TESTING.md](docs/TESTING.md) — test suites and [browser diagnostics](docs/TESTING.md#browser-request-profiles).
 - [.agents/skills/](.agents/skills/) — task checklists (mirror each in `.claude/skills/<name>` as a relative symlink).
@@ -15,7 +15,7 @@ Contributor guide for developing UXor (does not govern consuming applications). 
 
 ## Architecture
 
-- **Hard boundaries vs. revisable choices:** Hard boundaries are security trust boundaries, keeping Node.js out of `test-host/` and shipped recipes (AssetMapper, Stimulus, standalone Tailwind CLI; Playwright runs separately), `NOTICE`, human merge/release authority, and the project ontology. Treat `tools/ontology.json` as a low-entropy, maintainer-ratified carrier — never amend it or coin canonical terms in routine work. Existing CI checks, scripts, and tooling are **revisable**: if a constraint forces an awkward workaround or slows iteration, call it out and propose simplifying it rather than working around it.
+- **Hard boundaries vs. revisable choices:** Hard boundaries are security trust boundaries, keeping Node.js out of `test-host/` and shipped recipes (AssetMapper, Stimulus, standalone Tailwind CLI; Playwright runs separately), `NOTICE`, human merge/release authority, and the project ontology. Treat `config/project/ontology.json` as a low-entropy, maintainer-ratified carrier — never amend it or coin canonical terms in routine work. Existing CI checks, scripts, and tooling are **revisable**: if a constraint forces an awkward workaround or slows iteration, call it out and propose simplifying it rather than working around it.
 - **Ports & adapters, AST over regex, proportional guardrails:** Prefer small, reusable ports (`tools/lib/*`, `tools/ci/*`, `TwigAstContractAnalyzer`, `guides.json`, shared recipe primitives) and thin adapters (workflows, repo config, harness shims). Prefer AST/parsers over ad-hoc regexes for structured code or config (YAML, Twig, JS, PHP, JSON). Enforce each trust boundary once without stacking meta-guardrails.
 - **Generated indexes:** run `python3 -I -S -B tools/llms_txt.py` after catalog, companion, or release changes.
 

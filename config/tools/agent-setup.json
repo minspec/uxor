@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "serena": {
+    "serverName": "uxor-serena",
+    "repoUrl": "https://github.com/oraios/serena.git",
+    "commitSha": "46f5dca7a0847be965bee988b4efa3ca14cedb3b",
+    "defaultPhpBackend": "php",
+    "supportedPhpBackends": [
+      "php",
+      "php_phpactor",
+      "php_phpantom",
+      "mago"
+    ],
+    "projectConfigPath": ".serena/project.yml"
+  },
+  "mate": {
+    "serverName": "uxor-mate",
+    "wrapperGitPath": "uxor-agent/mate-serve",
+    "pinnedFiles": [
+      "test-host/compose.yaml",
+      "test-host/compose.override.yaml",
+      "test-host/.env",
+      "test-host/composer.json",
+      "test-host/composer.lock",
+      "test-host/mate/config.php",
+      "test-host/mate/extensions.php"
+    ]
+  }
+}

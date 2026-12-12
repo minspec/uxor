@@ -12,7 +12,7 @@ name: Release checks
 # - Once a day on dev (`Start on dev` dispatches `workflow_dispatch` with `daily=true` so failures show on dev, not main):
 #   a failure opens or comments on one issue labeled `release-checks`; a pass closes it.
 # - By hand (Actions › Release checks › Run workflow), on the branch it is started from; with `record`, it also uploads
-#   the run's timings as a new tests/perf/baseline.json (artifact release-baseline).
+#   the run's timings as a new config/tests/perf-baseline.json (artifact release-baseline).
 on:
     pull_request:
         branches: [main]
@@ -22,7 +22,7 @@ on:
     workflow_dispatch:
         inputs:
             record:
-                description: 'Upload the run''s timings as a new tests/perf/baseline.json (artifact release-baseline)'
+                description: 'Upload the run''s timings as a new config/tests/perf-baseline.json (artifact release-baseline)'
                 type: boolean
                 default: false
             daily:
@@ -241,7 +241,7 @@ jobs:
               working-directory: release-checks-target/test-host
               run: docker compose up --wait --no-build
 
-            # The browser runs in the Playwright image pinned by UXor (tools/playwright-image.json), as in CI
+            # The browser runs in the Playwright image pinned by UXor (config/ci/playwright-image.json), as in CI
             - name: Install Playwright
               id: install
               env:
@@ -347,7 +347,7 @@ jobs:
                   REPORT_STATUS: ${{ steps.results.outputs.status }}
               run: python3 -I -S -B "$RELEASE_TOOLS/release_failure.py"
 
-            # Report only: each timed step's metrics against tests/perf/baseline.json, in the job summary; with
+            # Report only: each timed step's metrics against config/tests/perf-baseline.json, in the job summary; with
             # `record`, the run's timings as a new baseline, only from a run where every test passed.
             - name: Timings against the baseline (report only)
               id: timings
@@ -359,7 +359,7 @@ jobs:
                   PROPERTIES_OUTCOME: ${{ steps.properties.outcome }}
                   EVIDENCE_OUTCOME: ${{ steps.evidence.outcome }}
               run: |
-                  args=(--baseline tests/perf/baseline.json --out release-timings)
+                  args=(--baseline config/tests/perf-baseline.json --out release-timings)
                   if [ "$RECORD" = true ] && [ "$TESTS_OUTCOME" = success ] && [ "$PROPERTIES_OUTCOME" = success ] && [ "$EVIDENCE_OUTCOME" = success ]; then
                       args+=(--record release-timings/baseline.json --commit "$(git rev-parse HEAD)" --date "$(date -u +%F)")
                   elif [ "$RECORD" = true ]; then
@@ -536,7 +536,7 @@ jobs:
                   read -r -a projects <<< "$BROWSER_PROJECTS"
                   PLAYWRIGHT_JSON_OUTPUT_FILE="$PLAN_DIR/all.json" npx playwright test --list --reporter=json "${projects[@]}" \
                       > "$PLAN_DIR/all.log" 2>&1 || { cat "$PLAN_DIR/all.log"; exit 1; }
-                  python3 -I -S -B "$RELEASE_TOOLS/shard_plan.py" plan --list "$PLAN_DIR/all.json" --timings tests/shard-timings.json \
+                  python3 -I -S -B "$RELEASE_TOOLS/shard_plan.py" plan --list "$PLAN_DIR/all.json" --timings config/ci/shard-timings.json \
                       --shard "$BROWSER_SHARD" --shards "$BROWSER_SHARD_COUNT" --out "$PLAN_DIR"
                   mkdir -p playwright-results
                   cp "$PLAN_DIR/plan.json" playwright-results/shard-plan.json

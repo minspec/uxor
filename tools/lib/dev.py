@@ -24,6 +24,7 @@ except ModuleNotFoundError:  # pragma: no cover - Python 3.10 fallback
     tomllib = None  # type: ignore[assignment]
 
 from tools.lib.commit_msg import MANAGED_HOOK_MARKER, render_commit_msg_hook
+from tools.lib.config import PHPSTAN_CONFIG_REL
 from tools.lib.doctor import TRACKS, CommandResult
 from tools.lib.kit import REPO_ROOT, list_recipes
 
@@ -237,7 +238,7 @@ def _phpstan_actions(ctx: DevContext, extra_args: Sequence[str] = ()) -> list[Ac
                 "tools/ci/phpstan/vendor/bin/phpstan",
                 "analyse",
                 "--no-progress",
-                "--configuration=tools/phpstan.neon",
+                f"--configuration={PHPSTAN_CONFIG_REL}",
                 "--autoload-file=test-host/vendor/autoload.php",
                 *extra_args,
                 "--",

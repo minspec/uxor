@@ -17,7 +17,7 @@ import unittest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 RUNNER = REPO_ROOT / "tools/plant-fault.py"
-CATALOG = REPO_ROOT / "tools/planted-faults.json"
+CATALOG = REPO_ROOT / "config/tests/planted-faults.json"
 IDS = [
     "calendar-select-nothing",
     "calendar-change-twice",

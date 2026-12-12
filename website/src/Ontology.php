@@ -7,7 +7,7 @@ namespace UXor\Website;
 use Symfony\Component\Filesystem\Path;
 
 /**
- * Loads public project boundaries and canonical terms from `tools/ontology.json` so `recipes.json`
+ * Loads public project boundaries and canonical terms from `config/project/ontology.json` so `recipes.json`
  * stays aligned with `docs/ONTOLOGY.md` and `llms.txt`.
  *
  * @phpstan-type OntologyBoundary array{id: string, title: string, rule: string}
@@ -32,14 +32,14 @@ final class Ontology
     /** @return PublicOntology */
     public static function fromSource(string $sourceRoot): array
     {
-        $path = Path::join($sourceRoot, 'tools/ontology.json');
+        $path = Path::join($sourceRoot, 'config/project/ontology.json');
         if (!is_file($path)) {
             return ['boundaries' => [], 'terms' => []];
         }
 
         $raw = json_decode((string) file_get_contents($path), true, flags: \JSON_THROW_ON_ERROR);
         if (!\is_array($raw)) {
-            throw new \RuntimeException('tools/ontology.json must contain a JSON object.');
+            throw new \RuntimeException('config/project/ontology.json must contain a JSON object.');
         }
 
         $boundaries = [];

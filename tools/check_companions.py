@@ -28,8 +28,11 @@ if _REPO_ROOT not in sys.path:
     sys.path.append(_REPO_ROOT)
 
 from tools.lib.companions import load_companions  # noqa: E402
+from tools.lib.config import load_project_config  # noqa: E402
 from tools.lib.kit import REPO_ROOT, loads_strict_json, read_utf8  # noqa: E402
 
+PROJECT_CONFIG: dict[str, Any] = load_project_config(REPO_ROOT)
+PROJECT_ORG: str = PROJECT_CONFIG["org"]
 COMPANION_POLICY: list[dict[str, Any]] = load_companions(REPO_ROOT)
 
 # Non-instructional historical/planning documents exempt from per-file handoff-link requirements
@@ -61,13 +64,14 @@ _INACCURATE_NO_DEV_RE = re.compile(
     re.IGNORECASE,
 )
 _COMPOSER_REQUIRE_LINE_RE = re.compile(r"\bcomposer\s+require\b", re.IGNORECASE)
-_MINSPEC_PKG_RE = re.compile(r"(?<![/\w.-])(minspec/[a-z0-9._-]+)(?![\w./-])", re.IGNORECASE)
+_ORG_ESC = re.escape(PROJECT_ORG)
+_MINSPEC_PKG_RE = re.compile(rf"(?<![/\w.-])({_ORG_ESC}/[a-z0-9._-]+)(?![\w./-])", re.IGNORECASE)
 _ALLOW_PLUGIN_RE = re.compile(
     r"""\bcomposer\s+config\s+['"]?allow-plugins\.([a-z0-9._-]+/[a-z0-9._-]+)['"]?\s+true\b""",
     re.IGNORECASE,
 )
 _COMPANION_ACTION_RE = re.compile(
-    r"\b(?:minspec/symple|composer\s+require\b[^\n]*\bminspec/[a-z0-9._-]+|"
+    rf"\b(?:{_ORG_ESC}/symple|composer\s+require\b[^\n]*\b{_ORG_ESC}/[a-z0-9._-]+|"
     r"""composer\s+config\s+['"]?allow-plugins\.[a-z0-9._-]+/[a-z0-9._-]+['"]?|"""
     r"vendor/bin/(?:uxor|symple)(?:-[a-z0-9-]+)?|extra\.symple\b|symple_[a-z0-9_]+)\b",
     re.IGNORECASE,
@@ -776,7 +780,7 @@ def _fetch_json(url: str, *, token: str = "", accept: str | None = None) -> dict
     parsed = _assert_allowed_url(url)
     headers = {
         "Accept": accept or ("application/vnd.github+json" if parsed.hostname == "api.github.com" else "application/json"),
-        "User-Agent": "minspec-uxor-companion-check",
+        "User-Agent": f"{PROJECT_CONFIG['repo'].replace('/', '-')}-companion-check",
     }
     if parsed.hostname == "api.github.com" and token:
         headers["Authorization"] = f"Bearer {token}"

@@ -1,4 +1,4 @@
-"""Unit and live-repository tests for tools/ontology.json, tools/lib/ontology.py, and tools/ontology.py.
+"""Unit and live-repository tests for config/project/ontology.json, tools/lib/ontology.py, and tools/ontology.py.
 
 Run: python3 -B -m unittest tools/tests/test_ontology.py
 """
@@ -40,7 +40,7 @@ class OntologyTest(unittest.TestCase):
             "version": 1,
             "authority": "Maintainers",
             "stabilityRule": "Low-entropy carrier: change only by dedicated maintainer-ratified amendment.",
-            "amendmentRule": "Edit tools/ontology.json and regenerate docs/ONTOLOGY.md.",
+            "amendmentRule": "Edit config/project/ontology.json and regenerate docs/ONTOLOGY.md.",
             "boundaries": [
                 {"id": "kit-vs-host", "title": "Kit vs. test host", "rule": "Keep kit and test host separate.", "public": True},
                 {"id": "ports-vs-adapters", "title": "Ports vs. adapters", "rule": "Keep ports pure and adapters thin.", "public": False},
@@ -172,7 +172,7 @@ class OntologyTest(unittest.TestCase):
     def test_render_ontology_doc_and_llms_lines_render_deterministic_docs_and_filter_internal_terms(self) -> None:
         _, ontology = self._make_fixture()
         doc = render_ontology_doc(ontology)
-        self.assertRegex(doc, r"<!-- Generated from tools/ontology\.json by `python3 -I -S -B tools/ontology\.py --write`\.")
+        self.assertRegex(doc, r"<!-- Generated from config/project/ontology\.json by `python3 -I -S -B tools/ontology\.py --write`\.")
         self.assertRegex(doc, r"\*\*Stability:\*\* Low-entropy carrier:")
         self.assertRegex(doc, r"Specimen rule:")
         self.assertRegex(doc, r"\*\*Ports vs\. adapters:\*\* Keep ports pure and adapters thin\.")

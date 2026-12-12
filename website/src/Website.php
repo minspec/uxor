@@ -25,9 +25,6 @@ use UXor\Kit\KitReader;
 
 final class Website
 {
-    /** The demo app: a separate application built with UXor, with its own site. */
-    private const DEMO_SITE = 'https://minspec.github.io/uxor-demo-app/';
-
     /** Concise home meta description kept within standard search snippet length (~160 chars). */
     private const HOME_DESCRIPTION = 'Symfony UX Toolkit of Twig components, layouts, Tailwind CSS v4 themes and Stimulus controllers owned directly by your Symfony application.';
 
@@ -48,6 +45,7 @@ final class Website
     private readonly string $ref;
     private readonly string $basePath;
     private readonly ?string $lastmod;
+    private readonly string $demoSiteUrl;
     /** @var list<array<string, mixed>> */
     private readonly array $companions;
     /** @var array{boundaries: list<array{id: string, title: string, rule: string}>, terms: list<array<string, mixed>>} */
@@ -96,6 +94,8 @@ final class Website
         $this->twig->addTest(new TwigTest('utf8', static fn (string $value): bool => mb_check_encoding($value, 'UTF-8')));
         $this->docs = new RecipeDocs($this->kit, $this->twig, $urls);
         $this->guides = new GuideDocs($sourceRoot, $this->docs, $urls);
+        $projectConfig = ProjectConfig::fromSource($sourceRoot);
+        $this->demoSiteUrl = $projectConfig['demoSiteUrl'];
         $this->companions = Companions::fromSource($sourceRoot);
         $this->ontology = Ontology::fromSource($sourceRoot);
         $ecosystem = [
@@ -106,12 +106,12 @@ final class Website
                 ],
                 $this->companions,
             ),
-            ['title' => 'UXor Demo App', 'url' => self::DEMO_SITE],
+            ['title' => 'UXor Demo App', 'url' => $this->demoSiteUrl],
         ];
         $this->ref = $release ?? $branch;
         $this->twig->addGlobal('kit', $this->kit->getKit());
         $this->twig->addGlobal('repository', $this->kit->getManifest()->homepage);
-        $this->twig->addGlobal('demo_site', self::DEMO_SITE);
+        $this->twig->addGlobal('demo_site', $this->demoSiteUrl);
         $this->twig->addGlobal('ecosystem', $ecosystem);
         $this->twig->addGlobal('companions', $this->companions);
         $this->twig->addGlobal('guides', $this->guides->all());
@@ -519,7 +519,7 @@ final class Website
             'siteUrl' => $site.'/',
             'entryPoints' => $entryPoints,
             'repository' => $manifest->homepage,
-            'demoSite' => self::DEMO_SITE,
+            'demoSite' => $this->demoSiteUrl,
             'llms' => $site.'/llms.txt',
             'llmsFull' => $site.'/llms-full.txt',
             'sitemap' => $site.'/sitemap.xml',

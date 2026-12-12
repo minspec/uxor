@@ -155,7 +155,7 @@ Companion Composer packages are optional, live in independent repositories with 
 release schedules, and are outside this kit archive's trust boundary. Install them only after reviewing their
 source and execution model:
 
-<!-- companions:start: written by tools/llms_txt.py from tools/companions.json; edit that file, then run it -->
+<!-- companions:start: written by tools/llms_txt.py from config/project/companions.json; edit that file, then run it -->
 | Package | Canonical docs, source &amp; registry | Private security disclosure | Type, compatibility &amp; boundaries |
 | --- | --- | --- | --- |
 | `minspec/uxor-companion` | [Docs](https://minspec.github.io/uxor-companion/) · [minspec/uxor-companion](https://github.com/minspec/uxor-companion) · [Packagist](https://packagist.org/packages/minspec/uxor-companion) | [Report privately](https://github.com/minspec/uxor-companion/security/advisories/new) | Composer `library` (all-in-one `require-dev` starter; installs no recipes; requires `symfony/ai-mate-composer-plugin`; pulls in `minspec/symple` with `auto-setup: false` by default). Tested on PHP 8.4+ and Symfony 7.4 LTS / 8.x (`symfony/ux-toolkit` `^3.8`). Pulls in `symfony/ux-toolkit`, `symfony/http-client`, `minspec/symple`, and offline UXor references, wiring checks, and Mate tools & skills; disable or replace `minspec/symple` if you do not want it. `--no-dev` omits the dev packages and binaries from production installs (`allow-plugins` and stability config stay in `composer.json` until unset). |

@@ -9,6 +9,7 @@ import re
 from typing import Any
 
 from tools.kit_identity import kit_identity
+from tools.lib.config import load_project_config
 from tools.lib.kit import (
     REPO_ROOT,
     dumps_strict_json,
@@ -21,7 +22,7 @@ DEFAULT_RECIPE_SCHEMA = (
     "https://raw.githubusercontent.com/symfony/ux/"
     "f152d0ba5b403e8086e90ce8f09bcade1405e217/src/Toolkit/schema-kit-recipe-v1.json"
 )
-DEFAULT_PAGES_URL = "https://minspec.github.io/uxor/"
+DEFAULT_PAGES_URL: str = load_project_config(REPO_ROOT)["docsUrl"]
 
 RECIPE_TYPES: tuple[str, ...] = ("component", "block", "layout")
 

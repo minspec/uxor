@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
  * UXor's browser runtime uses Microsoft's Playwright image (mcr.microsoft.com/playwright), in which the
- * screenshot baselines were taken. tools/playwright-image.json pins it by digest, `<image>:v<version>-noble@sha256:…`,
+ * screenshot baselines were taken. config/ci/playwright-image.json pins it by digest, `<image>:v<version>-noble@sha256:…`,
  * so the browser cannot change under the tests when Microsoft republishes the tag. Its tag must name the
  * @playwright/test version package-lock.json locks: the client and the browser server speak the same protocol, and a
  * Playwright bump moves the browser only with a new pin, never on its own.
@@ -23,13 +23,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const repository = fileURLToPath(new URL('../..', import.meta.url));
 export const IMAGE = 'mcr.microsoft.com/playwright';
-const PIN_FILE = 'tools/playwright-image.json';
+const PIN_FILE = 'config/ci/playwright-image.json';
 const REFRESH = 'node tests/e2e/playwright-image.mjs --refresh';
 
 /** The tag the image has for a Playwright version. */
 export const tagFor = (version) => `${IMAGE}:v${version}-noble`;
 
-/** The pinned image reference in tools/playwright-image.json, or undefined when there is none. */
+/** The pinned image reference in config/ci/playwright-image.json, or undefined when there is none. */
 export function readPin(root = repository) {
     try {
         return JSON.parse(readFileSync(join(root, PIN_FILE), 'utf8')).image;

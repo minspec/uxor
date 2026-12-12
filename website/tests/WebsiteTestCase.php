@@ -53,8 +53,9 @@ abstract class WebsiteTestCase extends TestCase
             'docs/CI.md',
             'docs/TESTING.md',
             'docs/AGENT-ASSURANCE.md',
-            'tools/companions.json',
-            'tools/ontology.json',
+            'config/project/project.json',
+            'config/project/companions.json',
+            'config/project/ontology.json',
         ] as $file) {
             $fs->copy($repository.'/'.$file, $root.'/'.$file);
         }

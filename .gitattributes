@@ -3,6 +3,7 @@
 # configuration, test host, website, tests, tools and build output.
 /.github export-ignore
 /.devcontainer export-ignore
+/config export-ignore
 /test-host export-ignore
 /website export-ignore
 /docs export-ignore
@@ -48,6 +49,7 @@ CLAUDE.local.md export-ignore
 # rather than CI workflows, Playwright/PHPUnit test suites, Node tools, container config, and the static website.
 .github/** linguist-detectable=false
 .devcontainer/** linguist-detectable=false
+config/** linguist-detectable=false
 tests/** linguist-detectable=false
 */tests/** linguist-detectable=false
 tools/** linguist-detectable=false

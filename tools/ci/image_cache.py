@@ -27,7 +27,8 @@ import time
 from typing import Any
 
 PLAYWRIGHT_UPSTREAM = "mcr.microsoft.com/playwright"
-PLAYWRIGHT_PIN_FILE = "tools/playwright-image.json"
+PLAYWRIGHT_PIN_FILE = "config/ci/playwright-image.json"
+_LEGACY_PLAYWRIGHT_PIN_FILE = "tools/playwright-image.json"
 DEV_DOCKERFILE = "test-host/Dockerfile"
 DEV_COMPOSE_FILES: tuple[str, ...] = (
     "test-host/compose.yaml",
@@ -171,7 +172,7 @@ def dev_image_tag(root: str | os.PathLike[str]) -> str:
 
 
 def read_pinned_playwright(root: str | os.PathLike[str]) -> dict[str, str]:
-    """Read and validate `tools/playwright-image.json` against `package-lock.json`."""
+    """Read and validate `config/ci/playwright-image.json` against `package-lock.json`."""
     root_path = Path(root)
     lock_data = _loads_strict_json(_regular_file(root_path, "package-lock.json").read_text(encoding="utf-8"))
     packages = lock_data.get("packages") if isinstance(lock_data, dict) else None
@@ -180,19 +181,22 @@ def read_pinned_playwright(root: str | os.PathLike[str]) -> dict[str, str]:
     if not isinstance(locked_version, str) or not locked_version:
         raise ValueError("package-lock.json locks no @playwright/test version")
 
-    pin_data = _loads_strict_json(_regular_file(root_path, PLAYWRIGHT_PIN_FILE).read_text(encoding="utf-8"))
+    pin_rel = PLAYWRIGHT_PIN_FILE
+    if not (root_path / pin_rel).exists() and (root_path / _LEGACY_PLAYWRIGHT_PIN_FILE).exists():
+        pin_rel = _LEGACY_PLAYWRIGHT_PIN_FILE
+    pin_data = _loads_strict_json(_regular_file(root_path, pin_rel).read_text(encoding="utf-8"))
     image = pin_data.get("image") if isinstance(pin_data, dict) else None
     if not isinstance(image, str) or not image:
-        raise ValueError(f"{PLAYWRIGHT_PIN_FILE}: missing pinned image")
+        raise ValueError(f"{pin_rel}: missing pinned image")
     match = _PLAYWRIGHT_PIN_RE.fullmatch(image)
     if match is None:
         raise ValueError(
-            f'{PLAYWRIGHT_PIN_FILE}: "{image}" is not {PLAYWRIGHT_UPSTREAM}:v<version>-noble@sha256:<digest>'
+            f'{pin_rel}: "{image}" is not {PLAYWRIGHT_UPSTREAM}:v<version>-noble@sha256:<digest>'
         )
     pin_version, digest = match.group(1), match.group(2)
     if pin_version != locked_version:
         raise ValueError(
-            f"{PLAYWRIGHT_PIN_FILE}: pinned at v{pin_version}-noble, but package-lock.json locks @playwright/test {locked_version}"
+            f"{pin_rel}: pinned at v{pin_version}-noble, but package-lock.json locks @playwright/test {locked_version}"
         )
     return {
         "image": image,

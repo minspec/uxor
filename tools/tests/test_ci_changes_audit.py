@@ -15,6 +15,9 @@ from tools.lib.kit import REPO_ROOT, dumps_strict_json, list_recipes, read_utf8
 ALLOWED_TEST_HOST_NON_RECIPE_PATHS: frozenset[str] = frozenset(
     {
         ".github/workflows/ci.yml",
+        "config/ci/playwright-image.json",
+        "config/ci/shard-timings.json",
+        "config/tests/lab-pages.json",
         "kit.css",
         "kit.js",
         "manifest.json",
@@ -31,7 +34,6 @@ ALLOWED_TEST_HOST_NON_RECIPE_PATHS: frozenset[str] = frozenset(
         "test-host/composer.lock",
         "test-host/importmap.php",
         "test-host/symfony.lock",
-        "tests/shard-timings.json",
         "tools/ci/background.py",
         "tools/ci/browser-checkout.patterns",
         "tools/ci/image_cache.py",
@@ -42,7 +44,6 @@ ALLOWED_TEST_HOST_NON_RECIPE_PATHS: frozenset[str] = frozenset(
         "tools/ci/shard_plan.py",
         "tools/ci/wait_for_job.py",
         "tools/test-host-php",
-        "tools/playwright-image.json",
     }
 )
 

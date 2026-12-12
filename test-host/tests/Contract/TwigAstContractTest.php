@@ -59,7 +59,7 @@ final class TwigAstContractTest extends KernelTestCase
 
         self::assertSame([], $autoescapeOff, implode("\n", $autoescapeOff));
 
-        $rawJson = file_get_contents($repoRoot.'/tools/security-sinks.json');
+        $rawJson = file_get_contents($repoRoot.'/config/security/sinks.json');
         self::assertIsString($rawJson);
         /** @var list<array{path: string, rule: string, contains: string, count: int, reason: string}> $allowlist */
         $allowlist = json_decode($rawJson, true, 512, \JSON_THROW_ON_ERROR);
@@ -87,7 +87,7 @@ final class TwigAstContractTest extends KernelTestCase
         self::assertSame(
             $expectedRawCounts,
             $actualRawCounts,
-            'Twig AST |raw occurrences across recipe templates must match the reviewed recipe twig-raw entries in tools/security-sinks.json.',
+            'Twig AST |raw occurrences across recipe templates must match the reviewed recipe twig-raw entries in config/security/sinks.json.',
         );
     }
 

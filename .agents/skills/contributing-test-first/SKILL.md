@@ -31,7 +31,7 @@ Name the guarantee first, check `docs/TEST-INVENTORY.md` for existing coverage, 
 ## 3. Prove red, or plant a fault for refactors
 
 1. Write or update the test before touching production code (commit the failing test first when practical), run it against unmodified code, and confirm the failure is the guarantee assertion.
-2. For behavior-preserving refactors where existing tests see nothing new, verify regression detection with a catalog fault (`tools/planted-faults.json`):
+2. For behavior-preserving refactors where existing tests see nothing new, verify regression detection with a catalog fault (`config/tests/planted-faults.json`):
    ```bash
    python3 -I -S -B tools/plant-fault.py --list
    python3 -I -S -B tools/plant-fault.py <fault-id> --confirm-only

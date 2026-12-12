@@ -900,7 +900,7 @@ bin/phpunit --filter testAPagePastTheEnd     # by name
 
 The tests render the recipes directly from the kit root (`test-host/config/packages/uxor_recipes.php`); run
 `bin/console tailwind:build` for the page tests (a page links the built CSS). PHPStan checks the tests with its PHPUnit
-and Symfony extensions (`tools/phpstan.neon`). For CI's *Kit PHP and Runtime export* step order (PHP syntax, Composer
+and Symfony extensions (`config/tools/phpstan.neon`). For CI's *Kit PHP and Runtime export* step order (PHP syntax, Composer
 validation, Mate discovery, `lint:twig`, PHPUnit, PHPStan, and Runtime export) and local copy-paste commands, see
 [CI and workflows](CI.md#kit-php-and-lint-kit) and `./tools/check --changed`.
 
@@ -1159,7 +1159,7 @@ await expectA11y(page, { impact: 'all', include: '#drawer-lab-mobile-nav' }, 'op
 ```
 
 Here: [`fixtures.ts`](../tests/e2e/fixtures.ts) (`expectA11y`, `controllersConnected`), [`a11y.spec.ts`](../tests/e2e/a11y.spec.ts) (every page),
-[`lab-pages.json`](../tests/e2e/lab-pages.json) (the lab URLs the spec scans),
+[`lab-pages.json`](../config/tests/lab-pages.json) (the lab URLs the spec scans),
 [`LabPageInventoryTest`](../test-host/tests/Functional/LabPageInventoryTest.php) (checks the list against Symfony's registered lab routes),
 and the specs of the dropzone, editor, markdown-editor, forms, lab.layouts, lab.side-nav, lab.section-nav, lab.mobile-nav
 and lab.nav-menu.
@@ -1196,7 +1196,7 @@ manifest, tests, workflows and agent rules when the branch ruleset requires code
 
 Here: [`security_policy.py`](../tools/security_policy.py),
 [`workflow_yaml.py`](../tools/lib/workflow_yaml.py), [`js_ast.py`](../tools/lib/js_ast.py),
-[`php-sinks.php`](../tools/lib/php-sinks.php), [`security-sinks.json`](../tools/security-sinks.json),
+[`php-sinks.php`](../tools/lib/php-sinks.php), [`sinks.json`](../config/security/sinks.json),
 [`test_security_policy.py`](../tools/tests/test_security_policy.py), [`witnesses.py`](../tools/tests/witnesses.py),
 [`AGENT-ASSURANCE.md`](AGENT-ASSURANCE.md). For dependency audits (`audit.yml`) and locked vs. moving CI inputs, see
 [CI and workflows](CI.md#locked-and-moving-lanes).
@@ -1234,7 +1234,7 @@ manifest contracts), and [`TwigAstContractAnalyzer.php`](../test-host/tests/Cont
 stops a test from failing: green before and after proves nothing about what the tests still detect.
 
 A cleanup is accepted when the same planted faults fail the same tests, by title, before and after it, and no test
-fails without them. [The fault catalog](../tools/planted-faults.json) records each edit and the marker to look for
+fails without them. [The fault catalog](../config/tests/planted-faults.json) records each edit and the marker to look for
 in a rendered page or its imported controller. Add `--baseline` to run the same specs on the unmodified revision and confirm the marker is absent.
 
 From a UXor checkout, select a committed revision with `--ref` (default `HEAD`). The runner prepares a temporary
@@ -1253,7 +1253,7 @@ python3 -I -S -B tools/plant-fault.py calendar-silent-removal --ref HEAD -- test
 python3 -I -S -B tools/plant-fault.py copy-button-stale-fallback --judge --ref HEAD -- tests/e2e/examples/recipes/copy-button.copy-button.spec.ts --project=examples --workers=1 --retries=0
 ```
 
-[The fault catalog](../tools/planted-faults.json) covers calendar picking and change events, dropzone remove labels,
+[The fault catalog](../config/tests/planted-faults.json) covers calendar picking and change events, dropzone remove labels,
 popover Escape focus, Turbo Frame and Live data-table status/selection/pagination, dropdown listener teardown, modal and
 drawer top-layer state, first-paint theme setup, layout permanence/tracking, `CopyButton` stale fallback suppression,
 and `DialogController` stream replacement rebinding. Each entry's schema and marker are validated by
@@ -1393,7 +1393,7 @@ that text, copied into a commit message or a pull request, reads as a GitHub acc
 and example sizes. The monthly job's coverage run, like CI, has no release project to run.
 
 **Report only, for now.** The timings never fail a run: each timed step's metrics are printed against
-[`tests/perf/baseline.json`](../tests/perf/baseline.json) in the job summary
+[`config/tests/perf-baseline.json`](../config/tests/perf-baseline.json) in the job summary
 ([`tools/ci/release_timings.py`](../tools/ci/release_timings.py)) until per-metric tolerances are configured. A
 behavior assertion, a leak counter over its tolerance, or a fuzzing or property failure fails the run as any test does.
 `main`'s ruleset requires *Release checks* on every release pull request. A recorded baseline comes only
@@ -1426,13 +1426,13 @@ RELEASE_CHECKS=1 FUZZ_BUDGET_MS=60000 npx playwright test tests/e2e/release.fuzz
 (cd test-host && SEED=$RANDOM PROPERTY_RUNS=2000 bin/phpunit --group property)
 # the timings against the baseline, and a baseline recorded from them (one worker: the timings are the point)
 RELEASE_CHECKS=1 PLAYWRIGHT_JSON_OUTPUT_NAME=test-results/timings.json npx playwright test tests/e2e/release.timings.spec.ts --project=release --workers=1 --reporter=json
-python3 -I -S -B tools/ci/release_timings.py --baseline tests/perf/baseline.json test-results/timings.json
-python3 -I -S -B tools/ci/release_timings.py --record tests/perf/baseline.json --commit "$(git rev-parse HEAD)" test-results/timings.json
+python3 -I -S -B tools/ci/release_timings.py --baseline config/tests/perf-baseline.json test-results/timings.json
+python3 -I -S -B tools/ci/release_timings.py --record config/tests/perf-baseline.json --commit "$(git rev-parse HEAD)" test-results/timings.json
 ```
 
 **Recording a baseline.** Run the workflow by hand on `dev` with `record` checked: the `release-baseline` artifact is
 the run's timings as a `baseline.json` (per step and metric, INP included, the median and the spread of the runs, with
-the commit, the date and the timing harness). It replaces `tests/perf/baseline.json` through a pull request that shows the
+the commit, the date and the timing harness). It replaces `config/tests/perf-baseline.json` through a pull request that shows the
 old and new numbers (the report of that run, which compares them). A baseline of another timing harness (`HARNESS` in
 `tools/ci/release_timings.py`, raised whenever a metric starts measuring something else) is not compared with: the
 report says to record it again.

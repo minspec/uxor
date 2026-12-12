@@ -3,7 +3,7 @@
 
 Playwright's --shard=N/M gives each shard the same number of tests, so the shard holding the slow
 ones (the axe scans, the value matrix) sets CI's critical path. This plans each browser's split from
-tests/shard-timings.json: every test Playwright lists for the job's projects, with its recorded time
+config/ci/shard-timings.json: every test Playwright lists for the job's projects, with its recorded time
 (an untimed one at its file's mean), assigned longest first to the least loaded shard (greedy LPT,
 ties to the lowest shard, the same plan from the same inputs in every shard job), and gives the
 shard its own list with Playwright's --test-list. Three commands:
@@ -545,7 +545,7 @@ def _cmd_plan(*, list_path: str, timings_file: str | None, shard: int, shards: i
             fh.write(markdown)
     print(markdown)
     if result["mode"] == "timings" and result["coverage"] < REFRESH_BELOW:
-        print(f"::notice title=Shard plan::{result['reason']}: refresh tests/shard-timings.json (docs/TESTING.md, *Shard balance*)")
+        print(f"::notice title=Shard plan::{result['reason']}: refresh config/ci/shard-timings.json (docs/TESTING.md, *Shard balance*)")
     return 0
 
 

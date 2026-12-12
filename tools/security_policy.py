@@ -115,6 +115,7 @@ REQUIRED_OWNERS: tuple[str, ...] = (
     "/AGENTS.md",
     "/CLAUDE.md",
     "/SECURITY.md",
+    "/config/",
     "/test-host/tests/Contract/",
     "/tools/",
 )
@@ -1091,7 +1092,7 @@ def sink_problems(files: Iterable[dict[str, Any]], allowlist: list[dict[str, Any
             or not entry["reason"]
         ):
             problems.append(
-                f"tools/security-sinks.json:{index + 1}: each entry needs path, rule, contains, positive count and reason"
+                f"config/security/sinks.json:{index + 1}: each entry needs path, rule, contains, positive count and reason"
             )
             continue
         matches = [
@@ -1103,12 +1104,12 @@ def sink_problems(files: Iterable[dict[str, Any]], allowlist: list[dict[str, Any
         ]
         if len(matches) != entry["count"]:
             problems.append(
-                f"tools/security-sinks.json:{index + 1}: expected {entry['count']} {entry['rule']} sink(s) "
+                f"config/security/sinks.json:{index + 1}: expected {entry['count']} {entry['rule']} sink(s) "
                 f"in {entry['path']} containing {_dumps_strict_json(entry['contains'])}, found {len(matches)}"
             )
         for finding_index, _finding in matches:
             if finding_index in claimed:
-                problems.append(f"tools/security-sinks.json:{index + 1}: overlaps another allowance for {entry['path']}")
+                problems.append(f"config/security/sinks.json:{index + 1}: overlaps another allowance for {entry['path']}")
             claimed.add(finding_index)
 
     for index, finding in enumerate(findings):
@@ -2466,7 +2467,7 @@ def agent_instruction_problems(source: str) -> list[str]:
         "Never read, print, copy or send credentials",
         "python3 -I -S -B tools/security_policy.py",
         "Every release verifies the full product fresh",
-        "Treat `tools/ontology.json` as a low-entropy, maintainer-ratified carrier",
+        "Treat `config/project/ontology.json` as a low-entropy, maintainer-ratified carrier",
     )
     return [f"AGENTS.md: missing required instruction: {text}" for text in required if text not in source]
 
@@ -2731,9 +2732,9 @@ def repository_problems(root: str | os.PathLike[str] = REPOSITORY_ROOT) -> list[
         if entry.is_file(follow_symlinks=False):
             problems.extend(workflow_problems(f".github/workflows/{entry.name}", _read_text(entry.path)))
 
-    allowlist = _loads_strict_json(_read_text(root_path / "tools" / "security-sinks.json"))
+    allowlist = _loads_strict_json(_read_text(root_path / "config" / "security" / "sinks.json"))
     if not isinstance(allowlist, list):
-        problems.append("tools/security-sinks.json: expected a JSON array")
+        problems.append("config/security/sinks.json: expected a JSON array")
     else:
         problems.extend(sink_problems(security_files(root_path), allowlist))
 
