@@ -4,14 +4,15 @@
 Generates gitignored local MCP client configs (preserving existing sibling servers)
 wiring:
   - Serena at the repository root (pinned commit SHA via uvx, read_only: true by default,
-    mago-lsp for PHP with Symfony container wiring pointing to test-host/var/cache/dev,
-    plus Python and TypeScript/JavaScript).
-  - Symfony AI Mate via an integrity-checked launcher in the Git directory
-    ($(git rev-parse --git-path uxor-agent/mate-serve)) that verifies SHA-256 digests of
-    tools/dev and tools/lib/dev.py before executing ./tools/dev mate serve.
+    built-in `php` LSP + Python + TypeScript/JavaScript; opt into `mago` with
+    `--serena-php-backend=mago` and a custom Mago-enabled `--serena-command`).
+  - Symfony AI Mate via a self-contained, revision-bound launcher in the Git directory
+    ($(git rev-parse --git-path uxor-agent/mate-serve)) that verifies the approved Git
+    HEAD commit and SHA-256 digests of test-host Compose/Mate config files before running
+    Docker Compose `vendor/bin/mate serve` or native `php vendor/bin/mate serve`.
 
 Usage:
-  ./tools/setup-agent --client=claude|codex|agy|cursor|custom [--dry-run] [--mate-only] [--serena-only] [--serena-writable] [--print]
+  ./tools/setup-agent --client=claude|codex|agy|cursor|custom [--dry-run] [--mate-only] [--serena-only] [--serena-php-backend=php|php_phpactor|php_phpantom|mago] [--serena-writable] [--print]
 """
 
 from __future__ import annotations
@@ -45,12 +46,23 @@ DEFAULT_SERENA_SERVER_NAME = "uxor-serena"
 DEFAULT_MATE_SERVER_NAME = "uxor-mate"
 DEFAULT_SERENA_COMMIT_SHA = "46f5dca7a0847be965bee988b4efa3ca14cedb3b"
 DEFAULT_SERENA_GIT_REF = f"git+https://github.com/oraios/serena.git@{DEFAULT_SERENA_COMMIT_SHA}"
+SERENA_PHP_BACKENDS: tuple[str, ...] = ("php", "php_phpactor", "php_phpantom", "mago")
+DEFAULT_SERENA_PHP_BACKEND = "php"
 SERENA_PROJECT_REL = ".serena/project.yml"
 AGY_PLUGIN_NAME = "uxor-local"
 AGY_PLUGIN_MANIFEST_REL = f".agents/plugins/{AGY_PLUGIN_NAME}/plugin.json"
 AGY_MCP_CONFIG_REL = f".agents/plugins/{AGY_PLUGIN_NAME}/mcp_config.json"
-MATE_PINNED_FILES: tuple[str, ...] = ("tools/dev", "tools/lib/dev.py")
+MATE_PINNED_FILES: tuple[str, ...] = (
+    "test-host/compose.yaml",
+    "test-host/compose.override.yaml",
+    "test-host/.env",
+    "test-host/composer.json",
+    "test-host/composer.lock",
+    "test-host/mate/config.php",
+    "test-host/mate/extensions.php",
+)
 MATE_WRAPPER_GIT_REL = "uxor-agent/mate-serve"
+MATE_WRAPPER_PLACEHOLDER = f"<git-dir>/{MATE_WRAPPER_GIT_REL}"
 MATE_WRAPPER_MODE = 0o755
 
 GENERATED_PATHS: tuple[str, ...] = (
@@ -66,6 +78,11 @@ _TOML_BARE_KEY_RE = re.compile(r"^[A-Za-z0-9_-]+\Z")
 _TOML_HEADER_RE = re.compile(r"^\s*\[(\[)?\s*(.+?)\s*(\])?\]\s*(?:#.*)?\Z")
 _PINNED_GIT_VCS_RE = re.compile(r"^git\+(?:https://[^\s@#]+|ssh://(?:[^\s@#/]+@)?[^\s@#]+)@[0-9a-fA-F]{40}\Z")
 _DISALLOWED_VCS_OR_URL_RE = re.compile(r"(?:^|\s)(?:hg|svn|bzr)\+|(?:https?|git)://", re.IGNORECASE)
+_HEX_SHA40_RE = re.compile(r"^[0-9a-f]{40}\Z")
+_STOCK_UPSTREAM_SERENA_RE = re.compile(
+    rf"^git\+(?:https://|ssh://(?:[^\s@#/]+@)?)github\.com/oraios/serena(?:\.git)?@{DEFAULT_SERENA_COMMIT_SHA}\Z",
+    re.IGNORECASE,
+)
 _MAX_CONFIG_BYTES = 1024 * 1024
 
 
@@ -219,9 +236,72 @@ def resolve_serena_launcher(serena_command: str | None) -> tuple[str, list[str]]
     return (serena_command, [])
 
 
-def verify_and_hash_mate_files(repo_root: Path) -> dict[str, str]:
-    """Fail-closed check and SHA-256 digest computation for tools/dev and tools/lib/dev.py."""
+def validate_serena_php_backend(serena_php_backend: str, serena_command: str | None) -> str:
+    """Validate `--serena-php-backend` against the chosen Serena launcher."""
+    if serena_php_backend not in SERENA_PHP_BACKENDS:
+        raise SetupError(
+            f"Unsupported --serena-php-backend {serena_php_backend!r}. "
+            f"Choose one of: {', '.join(SERENA_PHP_BACKENDS)}."
+        )
+    if serena_php_backend == "mago":
+        if serena_command is None or _STOCK_UPSTREAM_SERENA_RE.match(serena_command.strip()):
+            raise SetupError(
+                f"--serena-php-backend=mago requires a custom Mago-enabled --serena-command "
+                f"(stock upstream Serena at {DEFAULT_SERENA_COMMIT_SHA[:12]} does not bundle the mago language server adapter). "
+                "Use a built-in PHP backend (php, php_phpactor, or php_phpantom) with the default launcher, "
+                "or pass --serena-command with a local Mago-enabled executable or commit-pinned fork."
+            )
+    return serena_php_backend
+
+
+def resolve_approved_head(repo_root: Path) -> str:
+    """Resolve the committed Git HEAD SHA at `repo_root` so Mate startup binds to an approved revision."""
     root_resolved = repo_root.resolve()
+    if (root_resolved / ".git").is_symlink():
+        raise SetupError(f"Refusing symlinked .git entry at {root_resolved / '.git'}.")
+
+    top_proc = subprocess.run(
+        ["git", "-C", str(root_resolved), "rev-parse", "--show-toplevel"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if top_proc.returncode != 0 or not top_proc.stdout.strip():
+        raise SetupError(
+            f"Mate MCP setup requires a Git checkout at {root_resolved} so the revision-bound launcher "
+            "can be stored inside the Git directory (pass --serena-only to skip Mate, or --print to preview snippets)."
+        )
+    toplevel = Path(top_proc.stdout.strip()).resolve()
+    if toplevel != root_resolved:
+        raise SetupError(
+            f"Repository root {root_resolved} does not match Git top-level {toplevel}; "
+            "run setup-agent against the Git checkout root."
+        )
+
+    head_proc = subprocess.run(
+        ["git", "-C", str(root_resolved), "rev-parse", "--verify", "HEAD^{commit}"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    head_sha = head_proc.stdout.strip().lower()
+    if head_proc.returncode != 0 or not _HEX_SHA40_RE.match(head_sha):
+        raise SetupError(
+            f"Mate MCP setup requires a committed Git HEAD at {root_resolved} so startup can bind to an approved revision "
+            "(create an initial commit, pass --serena-only to skip Mate, or pass --print to preview snippets)."
+        )
+    return head_sha
+
+
+def verify_and_hash_mate_files(repo_root: Path) -> dict[str, str]:
+    """Fail-closed check and SHA-256 digest computation for pinned test-host Mate/Compose config files."""
+    root_resolved = repo_root.resolve()
+    test_host = root_resolved / "test-host"
+    if test_host.is_symlink() or not test_host.is_dir():
+        raise SetupError(
+            f"Mate MCP requires a non-symlink test-host/ directory at {root_resolved}. "
+            "Pass --serena-only to configure Serena without Mate, or --print to preview snippets."
+        )
     digests: dict[str, str] = {}
     open_flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
     for rel in MATE_PINNED_FILES:
@@ -238,13 +318,11 @@ def verify_and_hash_mate_files(repo_root: Path) -> dict[str, str]:
         try:
             fd = os.open(target, open_flags)
         except OSError as exc:
-            raise SetupError(f"Refusing unreadable or symlinked Mate launcher file {rel}: {exc}") from exc
+            raise SetupError(f"Refusing unreadable or symlinked Mate config file {rel}: {exc}") from exc
         try:
             fst = os.fstat(fd)
             if not stat.S_ISREG(fst.st_mode):
                 raise SetupError(f"Mate MCP requires a regular non-symlink file at {rel}.")
-            if rel == "tools/dev" and (not (fst.st_mode & 0o111) or not os.access(target, os.X_OK)):
-                raise SetupError(f"Mate MCP requires {rel} to be executable (+x).")
             hasher = hashlib.sha256()
             while True:
                 chunk = os.read(fd, 65536)
@@ -258,8 +336,10 @@ def verify_and_hash_mate_files(repo_root: Path) -> dict[str, str]:
 
 
 def mate_files_status(repo_root: Path) -> str | None:
-    """Return None when Mate launcher files are valid, or a diagnostic message otherwise."""
+    """Return None when Git revision binding and Mate config files are valid, or a diagnostic message otherwise."""
     try:
+        resolve_approved_head(repo_root)
+        resolve_mate_wrapper_path(repo_root)
         verify_and_hash_mate_files(repo_root)
     except SetupError as exc:
         return str(exc)
@@ -337,13 +417,22 @@ def resolve_mate_wrapper_path(repo_root: Path) -> Path:
     return current
 
 
-def render_mate_wrapper(repo_root: Path, digests: Mapping[str, str]) -> str:
-    """Render an out-of-worktree integrity-checking wrapper for `./tools/dev mate serve`."""
+def render_mate_wrapper(repo_root: Path, approved_head: str, digests: Mapping[str, str]) -> str:
+    """Render a self-contained, revision-bound out-of-worktree launcher for Symfony AI Mate.
+
+    Runs under isolated `python3 -I -S -B` with zero imports from the mutable repository checkout.
+    Verifies the approved Git HEAD commit and SHA-256 digests of pinned `test-host/` Compose/Mate
+    config files before execing Docker Compose `vendor/bin/mate serve` or native `php vendor/bin/mate serve`.
+    """
+    if not _HEX_SHA40_RE.match(approved_head):
+        raise SetupError(f"Invalid approved HEAD commit SHA: {approved_head!r}")
     root_json = json.dumps(str(repo_root.resolve()), ensure_ascii=False)
+    head_json = json.dumps(approved_head, ensure_ascii=False)
     pinned_json = json.dumps([[rel, digests[rel]] for rel in MATE_PINNED_FILES], ensure_ascii=False)
-    py_body = f"""import hashlib, hmac, os, stat, sys
+    py_body = f"""import hashlib, hmac, os, shutil, stat, subprocess, sys
 
 REPO_ROOT = {root_json}
+APPROVED_HEAD = {head_json}
 PINNED = {pinned_json}
 
 
@@ -355,6 +444,58 @@ def fail(message: str) -> None:
 repo_real = os.path.realpath(REPO_ROOT)
 if repo_real != REPO_ROOT or not os.path.isdir(repo_real):
     fail(f"repository root is unavailable or symlinked: {{REPO_ROOT}}")
+
+git_entry = os.path.join(repo_real, ".git")
+if os.path.islink(git_entry) or not os.path.exists(git_entry):
+    fail(f"invalid or symlinked .git entry at {{git_entry}}; re-run ./tools/setup-agent.")
+
+git_exe = shutil.which("git")
+if git_exe is None:
+    fail("git was not found on PATH; cannot verify approved repository revision.")
+
+try:
+    top_proc = subprocess.run(
+        [git_exe, "-C", repo_real, "rev-parse", "--show-toplevel"],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=5.0,
+        check=False,
+    )
+    head_proc = subprocess.run(
+        [git_exe, "-C", repo_real, "rev-parse", "--verify", "HEAD^{{commit}}"],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=5.0,
+        check=False,
+    )
+except (OSError, subprocess.TimeoutExpired) as exc:
+    fail(f"git verification failed: {{exc}}")
+
+if top_proc.returncode != 0 or os.path.realpath(top_proc.stdout.strip()) != repo_real:
+    fail("git top-level does not match approved repository root; re-run ./tools/setup-agent.")
+
+actual_head = head_proc.stdout.strip().lower()
+if head_proc.returncode != 0 or len(actual_head) != 40:
+    fail("cannot resolve current Git HEAD commit; inspect the checkout and re-run ./tools/setup-agent.")
+
+if not hmac.compare_digest(actual_head, APPROVED_HEAD):
+    fail(
+        f"repository HEAD changed (approved {{APPROVED_HEAD[:12]}}, current {{actual_head[:12]}}). "
+        "Refusing to start Mate on an unapproved revision; review the checkout and re-run ./tools/setup-agent to approve it."
+    )
+
+test_host = os.path.join(repo_real, "test-host")
+try:
+    th_st = os.lstat(test_host)
+except OSError:
+    fail("test-host directory is missing; inspect the checkout and re-run ./tools/setup-agent.")
+if stat.S_ISLNK(th_st.st_mode) or not stat.S_ISDIR(th_st.st_mode):
+    fail("refusing symlinked or non-directory test-host path.")
+test_host_real = os.path.realpath(test_host)
+if test_host_real != os.path.normpath(test_host):
+    fail("test-host resolves outside approved repository root.")
 
 for rel, expected in PINNED:
     cur = repo_real
@@ -368,10 +509,10 @@ for rel, expected in PINNED:
             )
         if stat.S_ISLNK(st.st_mode):
             fail(
-                f"refusing to execute symlinked path {{rel}}; inspect the checkout and re-run ./tools/setup-agent."
+                f"refusing symlinked path {{rel}}; inspect the checkout and re-run ./tools/setup-agent."
             )
     if not stat.S_ISREG(st.st_mode):
-        fail(f"refusing to execute non-regular file {{rel}}.")
+        fail(f"refusing non-regular file {{rel}}.")
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
     try:
         fd = os.open(cur, flags)
@@ -380,9 +521,9 @@ for rel, expected in PINNED:
     try:
         fst = os.fstat(fd)
         if not stat.S_ISREG(fst.st_mode):
-            fail(f"refusing to execute non-regular file {{rel}}.")
+            fail(f"refusing non-regular file {{rel}}.")
         if os.path.realpath(cur) != os.path.normpath(os.path.join(repo_real, rel)):
-            fail(f"refusing to execute path outside repository root: {{rel}}")
+            fail(f"refusing path outside repository root: {{rel}}")
         hasher = hashlib.sha256()
         while True:
             chunk = os.read(fd, 65536)
@@ -395,19 +536,64 @@ for rel, expected in PINNED:
     if not hmac.compare_digest(actual, expected):
         fail(
             f"integrity check failed for {{rel}} (expected {{expected[:12]}}..., got {{actual[:12]}}...). "
-            "Refusing to run modified repository tooling; review git diff -- tools/dev tools/lib/dev.py "
-            "and re-run ./tools/setup-agent to refresh this launcher."
+            "Refusing to start Mate with modified Compose/Mate config; review git diff -- "
+            f"{{rel}} and re-run ./tools/setup-agent to refresh this launcher."
         )
 
-dev_path = os.path.join(repo_real, "tools", "dev")
+compose_base = ["compose", "-f", "compose.yaml", "-f", "compose.override.yaml"]
+docker_exe = shutil.which("docker")
+if docker_exe is not None:
+    try:
+        ps_proc = subprocess.run(
+            [docker_exe, *compose_base, "ps", "--status", "running", "--services"],
+            cwd=test_host_real,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=5.0,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        ps_proc = None
+    if ps_proc is not None and ps_proc.returncode == 0:
+        services = {{line.strip() for line in ps_proc.stdout.splitlines() if line.strip()}}
+        if "php" in services:
+            os.chdir(test_host_real)
+            try:
+                os.execv(
+                    docker_exe,
+                    [docker_exe, *compose_base, "exec", "-T", "php", "vendor/bin/mate", "serve", *sys.argv[1:]],
+                )
+            except OSError as exc:
+                fail(f"failed to execute {{docker_exe}}: {{exc}}")
+
+vendor_dir = os.path.join(test_host_real, "vendor")
+if os.path.islink(vendor_dir) or not os.path.isdir(vendor_dir):
+    fail("test-host/vendor is missing (and Docker Compose php service is not running); run ./tools/dev bootstrap or ./tools/dev up.")
+vendor_real = os.path.realpath(vendor_dir)
+if vendor_real != os.path.normpath(vendor_dir):
+    fail("test-host/vendor resolves outside approved repository root.")
+
+mate_bin = os.path.join(vendor_real, "bin", "mate")
+if not os.path.exists(mate_bin):
+    fail("test-host/vendor/bin/mate is missing; run ./tools/dev bootstrap or ./tools/dev up.")
+mate_bin_real = os.path.realpath(mate_bin)
+if os.path.commonpath([vendor_real, mate_bin_real]) != vendor_real or not os.path.isfile(mate_bin_real):
+    fail("test-host/vendor/bin/mate escapes test-host/vendor or is not a regular file.")
+
+php_exe = shutil.which("php")
+if php_exe is None:
+    fail("php was not found on PATH and Docker Compose php service is not running.")
+
+os.chdir(test_host_real)
 try:
-    os.execv(dev_path, [dev_path, "mate", "serve", *sys.argv[1:]])
+    os.execv(php_exe, [php_exe, "vendor/bin/mate", "serve", *sys.argv[1:]])
 except OSError as exc:
-    fail(f"failed to execute {{dev_path}}: {{exc}}")
+    fail(f"failed to execute {{php_exe}}: {{exc}}")
 """
     return (
         "#!/usr/bin/env bash\n"
-        "# Generated by ./tools/setup-agent (integrity-checked Symfony AI Mate MCP launcher).\n"
+        "# Generated by ./tools/setup-agent (self-contained, revision-bound Symfony AI Mate MCP launcher).\n"
         "# Stored inside the Git directory so checking out an untrusted branch cannot overwrite it.\n"
         "set -euo pipefail\n"
         f'exec python3 -I -S -B -c {shlex.quote(py_body)} "$@"\n'
@@ -418,25 +604,19 @@ def build_mate_server(
     repo_root: Path,
     *,
     include_cwd: bool = False,
-    wrapper_path: Path | None = None,
+    wrapper_path: Path | str | None = None,
 ) -> dict[str, Any]:
     """Build the stdio MCP server config for Symfony AI Mate.
 
-    When `wrapper_path` is provided (all written configs), points at the out-of-worktree
-    integrity-checking launcher inside the Git directory (`args: []`).
-    When omitted (`--print` / `--client=custom` preview snippets), points at `<repo>/tools/dev mate serve`.
+    Always points at the out-of-worktree revision-bound Git-dir launcher (`args: []`) — never
+    directly at mutable repository scripts like `<repo>/tools/dev`.
     """
     root = str(repo_root)
-    if wrapper_path is not None:
-        server: dict[str, Any] = {
-            "command": str(wrapper_path),
-            "args": [],
-        }
-    else:
-        server = {
-            "command": str(repo_root / "tools" / "dev"),
-            "args": ["mate", "serve"],
-        }
+    command = str(wrapper_path) if wrapper_path is not None else MATE_WRAPPER_PLACEHOLDER
+    server: dict[str, Any] = {
+        "command": command,
+        "args": [],
+    }
     if include_cwd:
         server["cwd"] = root
     return server
@@ -448,8 +628,10 @@ def build_serena_server(
     context: str,
     include_cwd: bool = False,
     serena_command: str | None = None,
+    serena_php_backend: str = DEFAULT_SERENA_PHP_BACKEND,
 ) -> dict[str, Any]:
     """Build the stdio MCP server config for Serena at the repository root."""
+    validate_serena_php_backend(serena_php_backend, serena_command)
     root = str(repo_root)
     base_args = [
         "start-mcp-server",
@@ -465,18 +647,19 @@ def build_serena_server(
     command, prefix_args = resolve_serena_launcher(serena_command)
     args = [*prefix_args, *base_args]
 
-    cache_dir = repo_root / "test-host" / "var" / "cache" / "dev"
     server: dict[str, Any] = {
         "command": command,
         "args": args,
     }
     if include_cwd:
         server["cwd"] = root
-    server["env"] = {
-        "MAGO_EXPERIMENTAL_SERVER": "1",
-        "SYMFONY_CONTAINER_CACHE_DIR": str(cache_dir),
-        "SYMFONY_CONTAINER_XML_PATH": str(cache_dir / "App_KernelDevDebugContainer.xml"),
-    }
+    if serena_php_backend == "mago":
+        cache_dir = repo_root / "test-host" / "var" / "cache" / "dev"
+        server["env"] = {
+            "MAGO_EXPERIMENTAL_SERVER": "1",
+            "SYMFONY_CONTAINER_CACHE_DIR": str(cache_dir),
+            "SYMFONY_CONTAINER_XML_PATH": str(cache_dir / "App_KernelDevDebugContainer.xml"),
+        }
     return server
 
 
@@ -488,7 +671,8 @@ def build_servers(
     include_mate: bool = True,
     include_cwd: bool = False,
     serena_command: str | None = None,
-    mate_wrapper_path: Path | None = None,
+    serena_php_backend: str = DEFAULT_SERENA_PHP_BACKEND,
+    mate_wrapper_path: Path | str | None = None,
 ) -> dict[str, dict[str, Any]]:
     """Build the requested UXor MCP server map for a target client."""
     spec = CLIENT_SPECS[client]
@@ -499,6 +683,7 @@ def build_servers(
             context=spec.serena_context,
             include_cwd=include_cwd,
             serena_command=serena_command,
+            serena_php_backend=serena_php_backend,
         )
     if include_mate:
         servers[DEFAULT_MATE_SERVER_NAME] = build_mate_server(
@@ -509,17 +694,45 @@ def build_servers(
     return servers
 
 
-def render_serena_project_yml(*, read_only: bool = True) -> str:
-    """Render `.serena/project.yml` for UXor's root workspace (mago-lsp + Python + JS/TS)."""
+def render_serena_project_yml(
+    *,
+    read_only: bool = True,
+    php_backend: str = DEFAULT_SERENA_PHP_BACKEND,
+) -> str:
+    """Render `.serena/project.yml` for UXor's root workspace (PHP + Python + JS/TS)."""
+    if php_backend not in SERENA_PHP_BACKENDS:
+        raise SetupError(
+            f"Unsupported --serena-php-backend {php_backend!r}. "
+            f"Choose one of: {', '.join(SERENA_PHP_BACKENDS)}."
+        )
     read_only_value = "true" if read_only else "false"
+    if php_backend == "mago":
+        php_comment = (
+            "  # PHP via mago-lsp (requires a custom Mago-enabled Serena build and mago binary;\n"
+            "  # use --serena-php-backend=php|php_phpactor|php_phpantom for stock upstream Serena)."
+        )
+        ls_specific = (
+            "ls_specific_settings:\n"
+            "  mago:\n"
+            "    # Root mago.toml covers recipe src/, test-host/, and tools/kit/ against test-host/vendor.\n"
+            "    # website/ uses website/mago.toml separately to avoid dual-vendor collisions.\n"
+            '    config_path: "mago.toml"\n'
+            '    symfony_container_cache_dir: "test-host/var/cache/dev"\n'
+            '    symfony_container_xml_path: "test-host/var/cache/dev/App_KernelDevDebugContainer.xml"\n'
+        )
+    else:
+        php_comment = (
+            f"  # PHP via upstream Serena's built-in `{php_backend}` server (other built-ins: php, php_phpactor, php_phpantom;\n"
+            "  # opt into mago-lsp with --serena-php-backend=mago and a custom Mago-enabled --serena-command)."
+        )
+        ls_specific = ""
     return f"""# Generated locally by ./tools/setup-agent (gitignored).
 # Edit locally or re-run ./tools/setup-agent --force to refresh.
 project_name: "uxor"
 language_backend: LSP
 language_servers:
-  # PHP via mago-lsp (requires the serena-mago adapter and mago binary;
-  # switch to php_phpactor or php when using stock Serena without mago-lsp).
-  - mago
+{php_comment}
+  - {php_backend}
   - python
   - typescript
 encoding: "utf-8"
@@ -541,14 +754,7 @@ ignored_paths:
   - ".phpunit.cache/**"
 ls_workspace_folders:
   - "."
-ls_specific_settings:
-  mago:
-    # Root mago.toml covers recipe src/, test-host/, and tools/kit/ against test-host/vendor.
-    # website/ uses website/mago.toml separately to avoid dual-vendor collisions.
-    config_path: "mago.toml"
-    symfony_container_cache_dir: "test-host/var/cache/dev"
-    symfony_container_xml_path: "test-host/var/cache/dev/App_KernelDevDebugContainer.xml"
-# Defaults to read-only symbol navigation/search; pass --serena-writable --force to enable Serena edits.
+{ls_specific}# Defaults to read-only symbol navigation/search; pass --serena-writable --force to enable Serena edits.
 read_only: {read_only_value}
 """
 
@@ -922,6 +1128,7 @@ def plan_setup(
     include_mate: bool = True,
     force: bool = False,
     serena_command: str | None = None,
+    serena_php_backend: str = DEFAULT_SERENA_PHP_BACKEND,
     serena_writable: bool = False,
 ) -> SetupPlan:
     """Compute a dry-run/apply plan without modifying any files on disk."""
@@ -943,21 +1150,23 @@ def plan_setup(
         return plan
 
     if include_serena:
-        # Validate --serena-command up front before planning any file.
+        # Validate Serena backend and --serena-command up front before planning any file.
+        validate_serena_php_backend(serena_php_backend, serena_command)
         resolve_serena_launcher(serena_command)
 
     mate_wrapper_path: Path | None = None
     if include_mate:
+        approved_head = resolve_approved_head(root_resolved)
         mate_digests = verify_and_hash_mate_files(root_resolved)
         mate_wrapper_path = resolve_mate_wrapper_path(root_resolved)
-        wrapper_content = render_mate_wrapper(root_resolved, mate_digests)
+        wrapper_content = render_mate_wrapper(root_resolved, approved_head, mate_digests)
         plan.files.append(_plan_wrapper_file(root_resolved, mate_wrapper_path, wrapper_content))
 
     if include_serena:
         serena_plan = _plan_exact_file(
             root_resolved,
             SERENA_PROJECT_REL,
-            render_serena_project_yml(read_only=not serena_writable),
+            render_serena_project_yml(read_only=not serena_writable, php_backend=serena_php_backend),
             force=force,
         )
         plan.files.append(serena_plan)
@@ -980,6 +1189,7 @@ def plan_setup(
         include_mate=include_mate,
         include_cwd=(spec.mcp_format == "toml"),
         serena_command=serena_command,
+        serena_php_backend=serena_php_backend,
         mate_wrapper_path=mate_wrapper_path,
     )
 
@@ -1051,6 +1261,7 @@ def render_snippets(
     include_serena: bool = True,
     include_mate: bool = True,
     serena_command: str | None = None,
+    serena_php_backend: str = DEFAULT_SERENA_PHP_BACKEND,
     serena_writable: bool = False,
 ) -> str:
     """Render copy-paste JSON/TOML (and `.serena/project.yml`) snippets without writing files."""
@@ -1061,6 +1272,17 @@ def render_snippets(
 
     root_resolved = repo_root.resolve()
     spec = CLIENT_SPECS[client]
+    if include_serena:
+        validate_serena_php_backend(serena_php_backend, serena_command)
+        resolve_serena_launcher(serena_command)
+
+    mate_wrapper_ref: Path | str | None = None
+    if include_mate:
+        try:
+            mate_wrapper_ref = resolve_mate_wrapper_path(root_resolved)
+        except SetupError:
+            mate_wrapper_ref = MATE_WRAPPER_PLACEHOLDER
+
     sections: list[str] = []
 
     if spec.plugin_manifest is not None:
@@ -1074,6 +1296,8 @@ def render_snippets(
             include_mate=include_mate,
             include_cwd=False,
             serena_command=serena_command,
+            serena_php_backend=serena_php_backend,
+            mate_wrapper_path=mate_wrapper_ref,
         )
         json_label = spec.mcp_file or "JSON MCP config (e.g. .mcp.json or .cursor/mcp.json)"
         sections.append(f"# {json_label}\n{_format_json({'mcpServers': json_servers}).rstrip()}")
@@ -1086,6 +1310,8 @@ def render_snippets(
             include_mate=include_mate,
             include_cwd=True,
             serena_command=serena_command,
+            serena_php_backend=serena_php_backend,
+            mate_wrapper_path=mate_wrapper_ref,
         )
         toml_blocks = "\n\n".join(
             render_toml_server_block(name, cfg).rstrip("\n") for name, cfg in toml_servers.items()
@@ -1094,7 +1320,10 @@ def render_snippets(
         sections.append(f"# {toml_label}\n{toml_blocks}")
 
     if include_serena:
-        sections.append(f"# {SERENA_PROJECT_REL}\n{render_serena_project_yml(read_only=not serena_writable).rstrip()}")
+        sections.append(
+            f"# {SERENA_PROJECT_REL}\n"
+            f"{render_serena_project_yml(read_only=not serena_writable, php_backend=serena_php_backend).rstrip()}"
+        )
 
     return "\n\n".join(sections) + "\n"
 
@@ -1105,6 +1334,7 @@ def _environment_hints(
     include_serena: bool,
     include_mate: bool,
     serena_command: str | None,
+    serena_php_backend: str = DEFAULT_SERENA_PHP_BACKEND,
 ) -> list[str]:
     del repo_root, include_mate
     hints: list[str] = []
@@ -1112,10 +1342,12 @@ def _environment_hints(
         launcher, _ = resolve_serena_launcher(serena_command)
         if shutil.which(launcher) is None:
             hints.append(f"Note: {launcher!r} was not found on PATH; install it before starting Serena.")
-        if shutil.which("mago") is None:
+        if serena_php_backend == "mago" and shutil.which("mago") is None:
             hints.append(
-                "Note: `mago` was not found on PATH; install Mago for mago-lsp (or switch language_servers in .serena/project.yml to php_phpactor/php)."
+                "Note: `mago` was not found on PATH; install Mago for mago-lsp (or use --serena-php-backend=php)."
             )
+        elif serena_php_backend == "php_phpactor" and shutil.which("php") is None:
+            hints.append("Note: `php` was not found on PATH; Phpactor requires host PHP 8.1+.")
     return hints
 
 
@@ -1194,6 +1426,15 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--serena-php-backend",
+        choices=SERENA_PHP_BACKENDS,
+        default=DEFAULT_SERENA_PHP_BACKEND,
+        help=(
+            "PHP language server for .serena/project.yml (default: `php`, built into upstream Serena; "
+            "`php_phpactor` and `php_phpantom` are also built in; `mago` requires a custom Mago-enabled --serena-command)."
+        ),
+    )
+    parser.add_argument(
         "--serena-writable",
         action="store_true",
         help="Set `read_only: false` in .serena/project.yml (default is `read_only: true` for LSP navigation/search).",
@@ -1221,12 +1462,22 @@ def main(argv: list[str] | None = None) -> int:
                 include_serena=include_serena,
                 include_mate=include_mate,
                 serena_command=args.serena_command,
+                serena_php_backend=args.serena_php_backend,
                 serena_writable=args.serena_writable,
             )
             if include_mate:
                 mate_problem = mate_files_status(repo_root)
                 if mate_problem is not None:
                     print(f"setup-agent: warning: {mate_problem}", file=sys.stderr)
+                else:
+                    wrapper_path = resolve_mate_wrapper_path(repo_root)
+                    if not wrapper_path.is_file():
+                        target_hint = "claude|codex|agy|cursor" if args.client == "custom" else args.client
+                        print(
+                            f"setup-agent: note: {wrapper_path} has not been generated yet; "
+                            f"run ./tools/setup-agent --client={target_hint} to create the revision-bound launcher.",
+                            file=sys.stderr,
+                        )
             sys.stdout.write(snippets)
             return 0
 
@@ -1237,6 +1488,7 @@ def main(argv: list[str] | None = None) -> int:
             include_mate=include_mate,
             force=args.force,
             serena_command=args.serena_command,
+            serena_php_backend=args.serena_php_backend,
             serena_writable=args.serena_writable,
         )
         if not args.dry_run:
@@ -1246,6 +1498,7 @@ def main(argv: list[str] | None = None) -> int:
             include_serena=include_serena,
             include_mate=include_mate,
             serena_command=args.serena_command,
+            serena_php_backend=args.serena_php_backend,
         )
         sys.stdout.write(format_plan_summary(plan, dry_run=args.dry_run, hints=hints))
         return 0

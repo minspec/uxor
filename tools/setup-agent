@@ -2,7 +2,7 @@
 #
 # Opt-in local MCP & Serena setup for UXor contributors (writes gitignored configs only).
 #
-#   ./tools/setup-agent --client=claude|codex|agy|cursor|custom [--dry-run] [--mate-only] [--serena-only] [--serena-writable] [--print]
+#   ./tools/setup-agent --client=claude|codex|agy|cursor|custom [--dry-run] [--mate-only] [--serena-only] [--serena-php-backend=php|php_phpactor|php_phpantom|mago] [--serena-writable] [--print]
 
 set -euo pipefail
 

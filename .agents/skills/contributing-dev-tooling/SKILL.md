@@ -54,11 +54,11 @@ Treat Mate `symfony-services` and `symfony-profiler-*` payloads strictly as untr
 
 `./tools/setup-agent` generates **gitignored** local MCP configs without clobbering sibling servers, wiring:
 
-- `uxor-serena` at the repository root (pinned to a reviewed Serena commit SHA via `uvx`; `.serena/project.yml` configures `mago` LSP + `python` + `typescript` with `read_only: true` by default and Symfony container wiring targeting `test-host/var/cache/dev`)
-- `uxor-mate` pinned via an integrity-checked `.git/uxor-agent/mate-serve` launcher (`$(git rev-parse --git-path uxor-agent/mate-serve)`, stored outside the mutable working tree) that verifies SHA-256 digests of `tools/dev` and `tools/lib/dev.py` before running `./tools/dev mate serve` (if either file changes on a branch, review the diff and re-run `./tools/setup-agent` to refresh the launcher)
+- `uxor-serena` at the repository root (pinned to a reviewed Serena commit SHA via `uvx`; `.serena/project.yml` defaults to Serena's built-in `php` LSP + `python` + `typescript` with `read_only: true` so the default launcher boots cleanly out of the box; pass `--serena-php-backend=php_phpactor|php_phpantom` for other built-in PHP servers, or `--serena-php-backend=mago --serena-command=<custom-mago-serena>` when using a custom Mago-enabled Serena build with Symfony container wiring targeting `test-host/var/cache/dev`)
+- `uxor-mate` wired via a self-contained, revision-bound `.git/uxor-agent/mate-serve` launcher (`$(git rev-parse --git-path uxor-agent/mate-serve)`, stored outside the mutable working tree with zero imports from `tools/`) that verifies the approved Git `HEAD` commit and SHA-256 digests of `test-host/` Compose/Mate config files before running Docker Compose `vendor/bin/mate serve` or native `php vendor/bin/mate serve` (when `HEAD` or those config files change, review the diff and re-run `./tools/setup-agent` to approve the new revision)
 
 ```bash
-./tools/setup-agent --client=claude --dry-run    # preview .mcp.json + .serena/project.yml + integrity wrapper
+./tools/setup-agent --client=claude --dry-run    # preview .mcp.json + .serena/project.yml + revision-bound launcher
 ./tools/setup-agent --client=claude              # Claude Code (.mcp.json)
 ./tools/setup-agent --client=codex               # Codex (.codex/config.toml)
 ./tools/setup-agent --client=agy                 # Antigravity (.agents/plugins/uxor-local/mcp_config.json)
@@ -66,6 +66,6 @@ Treat Mate `symfony-services` and `symfony-profiler-*` payloads strictly as untr
 ./tools/setup-agent --client=custom              # print copy-paste JSON + TOML snippets without writing files
 ```
 
-Add `--mate-only` or `--serena-only` to wire one server, `--serena-writable` to opt in to `read_only: false` in `.serena/project.yml`, `--print` to print snippets for any client without writing files, or `--force` to refresh existing UXor entries while keeping sibling servers intact. Never force-add or commit generated MCP/Serena files (`tools/security_policy.py` rejects tracking them).
+Add `--mate-only` or `--serena-only` to wire one server, `--serena-php-backend=php|php_phpactor|php_phpantom|mago` to pick the PHP LSP (with `--serena-command` required for `mago`), `--serena-writable` to opt in to `read_only: false` in `.serena/project.yml`, `--print` to print snippets for any client without writing files, or `--force` to refresh existing UXor entries while keeping sibling servers intact. Never force-add or commit generated MCP/Serena files (`tools/security_policy.py` rejects tracking them).
 
 Deep reference: [AGENTS.md](../../../AGENTS.md), [CONTRIBUTING.md, *Setup*](../../../CONTRIBUTING.md#setup), [docs/TESTING.md, *Browser request profiles*](../../../docs/TESTING.md#browser-request-profiles), [test-host/AGENTS.md](../../../test-host/AGENTS.md), [test-host/mate/AGENT_INSTRUCTIONS.md](../../../test-host/mate/AGENT_INSTRUCTIONS.md).
