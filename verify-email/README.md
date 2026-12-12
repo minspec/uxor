@@ -20,7 +20,7 @@ An email verification prompt card with target address, feedback alert, CSRF-prot
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=verify-email#recipes). To install `verify-email` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://minspec.github.io/uxor/?recipe=verify-email#recipes). To install `verify-email` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 ## Usage
 

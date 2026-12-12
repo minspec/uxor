@@ -10,7 +10,7 @@ Pick a date, several dates or a range, inline in the page: keyboard navigation, 
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=calendar#recipes). To install `calendar` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://minspec.github.io/uxor/?recipe=calendar#recipes). To install `calendar` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 Formatting the month and day names needs PHP's `intl` extension for every locale but `en`.
 

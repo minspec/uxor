@@ -187,6 +187,55 @@ class LlmsTxtTest(unittest.TestCase):
         self.assertEqual(check.returncode, 1)
         self.assertRegex(check.stderr, r"llms\.txt is stale")
 
+    def test_rewrites_tagged_llms_txt_when_repository_homepage_changes_without_leaking_unreleased_entries(self) -> None:
+        k = self._kit("# Changelog\n\n## [Unreleased]\n\n## [1.2.0] - 2026-01-01\n")
+        k.git("init", "-q")
+        self.assertEqual(k.run().returncode, 0)
+        k.git("add", "-A")
+        k.git("commit", "-q", "-m", "release 1.2.0")
+        k.git("tag", "-a", "1.2.0", "-m", "Fixture 1.2.0")
+
+        # Add an unreleased recipe and unreleased guide after the 1.2.0 tag, and transfer the repository
+        # to a new organization while 1.2.0 remains the latest release tag.
+        k.write("CHANGELOG.md", UNRELEASED)
+        k.write("card/manifest.json", "{}")
+        k.write("card/README.md", "# Card\n\nA card.\n\n::: installation\n")
+        k.write("docs/RECIPES.md", f"{k.read('docs/RECIPES.md')}| [`card`](../card/README.md) | A card. |\n")
+        k.write("docs/NEW-GUIDE.md", "# New guide\n\nAdded after 1.2.0.\n")
+        guides = json.loads(k.read("website/resources/guides.json"))
+        guides["new-guide"] = {
+            "file": "docs/NEW-GUIDE.md",
+            "title": "New guide",
+            "description": "Added after 1.2.0.",
+            "section": "Guides",
+        }
+        k.write("website/resources/guides.json", json.dumps(guides, indent=2) + "\n")
+        k.write(
+            "manifest.json",
+            json.dumps(
+                {
+                    "name": "Fixture",
+                    "homepage": "https://github.com/neworg/kit",
+                    "description": "A fixture kit.",
+                }
+            ),
+        )
+        stale = k.run("--check")
+        self.assertEqual(stale.returncode, 1)
+        self.assertRegex(stale.stderr, r"llms\.txt is stale")
+
+        run = k.run()
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        llms = k.llms()
+        self.assertRegex(llms, r"--kit=https://github\.com/neworg/kit:1\.2\.0`")
+        self.assertRegex(llms, r"raw\.githubusercontent\.com/neworg/kit/1\.2\.0/button/README\.md")
+        self.assertNotIn("example/kit", llms)
+        self.assertNotIn("example.github.io/kit", llms)
+        self.assertNotIn("card", llms, "unreleased recipes added after the tag must stay out of llms.txt")
+        self.assertNotIn("NEW-GUIDE.md", llms, "unreleased guides added after the tag must stay out of llms.txt")
+        self.assertRegex(k.read("FOR-AGENTS.md"), r"`card`")
+        self.assertEqual(k.run("--check").returncode, 0)
+
     def test_website_category_index_preserves_order_and_fails_checks_on_missing_or_stale_output(self) -> None:
         k = self._kit(UNRELEASED)
         categories = "website/resources/recipe-categories.json"

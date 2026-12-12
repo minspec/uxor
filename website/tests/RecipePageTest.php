@@ -76,7 +76,7 @@ final class RecipePageTest extends WebsiteTestCase
     {
         $markdown = self::page('r/button.md');
         self::assertStringStartsWith("# Button\n", $markdown);
-        self::assertStringContainsString('php bin/console ux:install button --kit=https://github.com/xormania/uxor:0.4.0', $markdown);
+        self::assertStringContainsString('php bin/console ux:install button --kit=https://github.com/minspec/uxor:0.4.0', $markdown);
         self::assertStringContainsString('[spinner component](spinner.md)', $markdown, 'the spinner README, saved beside it');
         self::assertStringNotContainsString('{"preview"', $markdown);
 

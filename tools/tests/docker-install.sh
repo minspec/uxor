@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # On a fresh Symfony Docker project (dunglas/symfony-docker: FrankenPHP in worker mode, its PHP image, the latest
 # Symfony by default), README.md's install steps with the kit downloaded from GitHub, the archive users get
-# (`--kit=https://github.com/xormania/uxor:<ref>`), give the same pages as fresh-install.sh.
+# (`--kit=https://github.com/minspec/uxor:<ref>`), give the same pages as fresh-install.sh.
 # The CI smoke check uses a smaller fixture while still testing installation and HTTPS in the container.
 #
 #   KIT_REF=<tag or full commit SHA> tools/tests/docker-install.sh [--smoke]

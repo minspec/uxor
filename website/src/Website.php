@@ -26,7 +26,7 @@ use UXor\Kit\KitReader;
 final class Website
 {
     /** The demo app: a separate application built with UXor, with its own site. */
-    private const DEMO_SITE = 'https://xormania.github.io/uxor-demo-app/';
+    private const DEMO_SITE = 'https://minspec.github.io/uxor-demo-app/';
 
     /** Concise home meta description kept within standard search snippet length (~160 chars). */
     private const HOME_DESCRIPTION = 'Symfony UX Toolkit of Twig components, layouts, Tailwind CSS v4 themes and Stimulus controllers owned directly by your Symfony application.';

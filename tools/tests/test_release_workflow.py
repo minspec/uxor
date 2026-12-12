@@ -102,7 +102,7 @@ def _expand(
     release_commit: str,
     *,
     event_name: str = "workflow_run",
-    repository: str = "xormania/uxor",
+    repository: str = "minspec/uxor",
 ) -> str:
     """Expand `${{ steps.<id>.outputs.<name> }}`, `${{ needs.check.outputs.<name> }}`, from outputs so far."""
 
@@ -189,8 +189,8 @@ def _installs(calls: list[str]) -> list[str]:
 def _pull_json(
     *,
     sha: str,
-    url: str = "https://github.com/xormania/uxor/pull/999",
-    owner: str = "xormania",
+    url: str = "https://github.com/minspec/uxor/pull/999",
+    owner: str = "minspec",
     repo: str = "uxor",
     branch: str = "sync/0.2.0",
     base: str = "dev",
@@ -451,7 +451,7 @@ if [ "$1" = api ] && [[ "$*" == *"repos/"*"/pulls"* ]]; then
     if [ "${{GH_OPEN_PR_TRACK_ORIGIN:-}}" = 1 ]; then
         head_sha=$({quoted_git} --git-dir "$ORIGIN_GIT" rev-parse --verify "refs/heads/sync/$VERSION" 2>/dev/null || true)
         if [ -n "$head_sha" ]; then
-            printf '[{{"state":"open","html_url":"https://github.com/xormania/uxor/pull/999","base":{{"ref":"dev"}},"head":{{"ref":"sync/%s","sha":"%s","repo":{{"full_name":"xormania/uxor","name":"uxor","owner":{{"login":"xormania"}}}}}}}}]\\n' "$VERSION" "$head_sha"
+            printf '[{{"state":"open","html_url":"https://github.com/minspec/uxor/pull/999","base":{{"ref":"dev"}},"head":{{"ref":"sync/%s","sha":"%s","repo":{{"full_name":"minspec/uxor","name":"uxor","owner":{{"login":"minspec"}}}}}}}}]\\n' "$VERSION" "$head_sha"
         else
             echo '[]'
         fi
@@ -462,7 +462,7 @@ if [ "$1" = api ] && [[ "$*" == *"repos/"*"/pulls"* ]]; then
 fi
 case "$1 $2" in
     'pr create')
-        echo "https://github.com/xormania/uxor/pull/999"
+        echo "https://github.com/minspec/uxor/pull/999"
         exit 0 ;;
     'api users/'*)
         echo "123456"
@@ -506,8 +506,8 @@ exec {quoted_git} "$@"
                 "APP_SLUG": "uxor-release-sync",
                 "COMMIT": fx["rel2"],
                 "VERSION": "0.2.0",
-                "REPO": "xormania/uxor",
-                "REPO_OWNER": "xormania",
+                "REPO": "minspec/uxor",
+                "REPO_OWNER": "minspec",
                 **(gh_state or {}),
             },
             check=False,
@@ -725,8 +725,8 @@ exec {quoted_git} "$@"
         _git(fx["repo"], "tag", "-a", "0.1.0", fx["rel1"], "-m", "UXor 0.1.0")
 
         valid_run = {
-            "repository": {"full_name": "xormania/uxor"},
-            "head_repository": {"full_name": "xormania/uxor"},
+            "repository": {"full_name": "minspec/uxor"},
+            "head_repository": {"full_name": "minspec/uxor"},
             "path": ".github/workflows/ci.yml",
             "event": "push",
             "head_branch": "main",
@@ -768,7 +768,7 @@ exec {quoted_git} "$@"
         self.assertFalse(ok["failed"], ok["log"])
         self.assertTrue(
             any(
-                c.startswith("gh api -X GET repos/xormania/uxor/actions/workflows/ci.yml/runs")
+                c.startswith("gh api -X GET repos/minspec/uxor/actions/workflows/ci.yml/runs")
                 and f"head_sha={fx['rel2']}" in c
                 for c in ok["calls"]
             ),
@@ -837,7 +837,7 @@ exec {quoted_git} "$@"
         self.assertEqual(_git(origin, "merge-base", "--is-ancestor", fx["rel2"], sync_head), "")
         self.assertEqual(_git(origin, "merge-base", "--is-ancestor", diverged_dev, sync_head), "")
         self.assertTrue(
-            any("repos/xormania/uxor/pulls" in c and "head=xormania:sync/0.2.0" in c for c in res["gh_calls"]),
+            any("repos/minspec/uxor/pulls" in c and "head=minspec:sync/0.2.0" in c for c in res["gh_calls"]),
             "\n".join(res["gh_calls"]),
         )
         self.assertTrue(
@@ -860,7 +860,7 @@ exec {quoted_git} "$@"
 
         # An attacker opened a fork PR from attacker/uxor:sync/0.2.0 -> dev
         fork_pr = _pull_json(
-            url="https://github.com/xormania/uxor/pull/777",
+            url="https://github.com/minspec/uxor/pull/777",
             owner="attacker",
             repo="uxor",
             sha=diverged_dev,

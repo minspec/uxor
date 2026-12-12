@@ -14,14 +14,14 @@ before approving their Composer plugins, then run these commands from your Symfo
 composer config minimum-stability beta
 composer config prefer-stable true
 composer config allow-plugins.symfony/ai-mate-composer-plugin true
-composer config allow-plugins.xormania/php-xor true
-composer require --dev xormania/uxor
+composer config allow-plugins.minspec/symple true
+composer require --dev minspec/uxor-companion
 ```
 
 `minimum-stability: beta` (paired with `prefer-stable: true` so stable packages still win) is currently required
 because `symfony/ai-mate` and `symfony/ai-mate-composer-plugin` are in `1.0.0-BETA1`. One `require-dev` install
 brings in UXor Companion (`vendor/bin/uxor` plus Symfony AI Mate tools and skills), `symfony/ux-toolkit`,
-`symfony/http-client`, and `xormania/php-xor` (Mago static analysis, Serena PHP LSP/MCP, and headless browser
+`symfony/http-client`, and `minspec/symple` (Mago static analysis, Serena PHP LSP/MCP, and headless browser
 diagnostics with Symfony Profiler correlation; `auto-setup: false` by default). Production installs with `--no-dev`
 omit these dev packages and binaries; the `allow-plugins` entries (and any `minimum-stability` / `prefer-stable`
 settings) stay in `composer.json` — remove them with `composer config --unset` if you later drop the companions.
@@ -31,7 +31,7 @@ Then tell your coding agent: *"Set up UXor in this Symfony app and build [your s
 and live verification.
 
 See [Optional companion packages](#optional-companion-packages) for repository links, compatibility, plugin controls
-(including how to disable or replace `xormania/php-xor`), and private vulnerability reporting.
+(including how to disable or replace `minspec/symple`), and private vulnerability reporting.
 
 ### Option 2 — Recipes only (Zero dev companion packages)
 
@@ -39,13 +39,13 @@ Prefer zero dev companion packages? Follow [Requirements](#requirements) and [In
 to install recipes directly with Symfony UX Toolkit:
 
 ```bash
-php bin/console ux:install theme --kit=https://github.com/xormania/uxor:<version>
-php bin/console ux:install button --kit=https://github.com/xormania/uxor:<version>
+php bin/console ux:install theme --kit=https://github.com/minspec/uxor:<version>
+php bin/console ux:install button --kit=https://github.com/minspec/uxor:<version>
 ```
 
 <!-- bundle:omit:start -->
-Agents working without Composer companions can read [`llms.txt`](https://xormania.github.io/uxor/llms.txt) and
-[`recipes.json`](https://xormania.github.io/uxor/recipes.json) directly.
+Agents working without Composer companions can read [`llms.txt`](https://minspec.github.io/uxor/llms.txt) and
+[`recipes.json`](https://minspec.github.io/uxor/recipes.json) directly.
 <!-- bundle:omit:end -->
 
 ## Requirements
@@ -85,7 +85,7 @@ Keep `php bin/console tailwind:build --watch` running while you work.
    `border-default`. Then make `assets/styles/app.css` import Tailwind and `uxor.css`:
 
 ```bash
-php bin/console ux:install theme --kit=https://github.com/xormania/uxor:<version>
+php bin/console ux:install theme --kit=https://github.com/minspec/uxor:<version>
 ```
 
 `<version>` is the application's chosen tagged release (`X.Y.Z`) by default, the same for its recipes.
@@ -101,11 +101,11 @@ See [Choosing a revision](#choosing-a-revision) for a new installation, an updat
 /* @import './theme.css'; */
 ```
 
-2. Choose a recipe from [the toolkit catalog](https://github.com/xormania/uxor/blob/0.4.0/docs/RECIPES.md). After installing it, run
+2. Choose a recipe from [the toolkit catalog](https://github.com/minspec/uxor/blob/0.4.0/docs/RECIPES.md). After installing it, run
    the `composer require` and `importmap:require` commands that Toolkit prints for its dependencies.
 
 ```bash
-php bin/console ux:install <recipe> --kit=https://github.com/xormania/uxor:<version>
+php bin/console ux:install <recipe> --kit=https://github.com/minspec/uxor:<version>
 ```
 
 Before deploying a page that uses UX Icons, run `php bin/console ux:icons:lock` and commit the icons it saves.
@@ -113,7 +113,7 @@ Repeat this when your templates use new icons. That lets the application serve t
 
 ## Choosing a revision
 
-For a new installation, choose a tagged release from [Releases](https://github.com/xormania/uxor/releases).
+For a new installation, choose a tagged release from [Releases](https://github.com/minspec/uxor/releases).
 For an existing application, keep its chosen release unless the task includes an update. Use the explicit revision
 in every `--kit` argument; omitting it selects the repository's moving default branch.
 
@@ -147,7 +147,7 @@ reset, signed download links), render them inside a non-live `data-controller="u
 `as`, `variant`, `size`, and attribute names passed to component templates remain trusted developer input —
 never pass unchecked request parameters into them. When rendering user-supplied rich text or Markdown, use the
 sanitizing Twig filters and form types documented in the corresponding recipe README. Report kit vulnerabilities
-privately at <https://github.com/xormania/uxor/security/advisories/new>.
+privately at <https://github.com/minspec/uxor/security/advisories/new>.
 
 ## Optional companion packages
 
@@ -158,11 +158,11 @@ source and execution model:
 <!-- companions:start: written by tools/llms_txt.py from tools/companions.json; edit that file, then run it -->
 | Package | Canonical docs, source &amp; registry | Private security disclosure | Type, compatibility &amp; boundaries |
 | --- | --- | --- | --- |
-| `xormania/uxor` | [Docs](https://xormania.github.io/uxor-companion/) · [xormania/uxor-companion](https://github.com/xormania/uxor-companion) · [Packagist](https://packagist.org/packages/xormania/uxor) | [Report privately](https://github.com/xormania/uxor-companion/security/advisories/new) | Composer `library` (all-in-one `require-dev` starter; installs no recipes; requires `symfony/ai-mate-composer-plugin`; pulls in `xormania/php-xor` with `auto-setup: false` by default). Tested on PHP 8.4+ and Symfony 7.4 LTS / 8.x (`symfony/ux-toolkit` `^3.8`). Pulls in `symfony/ux-toolkit`, `symfony/http-client`, `xormania/php-xor`, and offline UXor references, wiring checks, and Mate tools & skills; disable or replace `xormania/php-xor` if you do not want it. `--no-dev` omits the dev packages and binaries from production installs (`allow-plugins` and stability config stay in `composer.json` until unset). |
-| `xormania/php-xor` | [Docs](https://xormania.github.io/php-xor/) · [xormania/php-xor](https://github.com/xormania/php-xor) · [Packagist](https://packagist.org/packages/xormania/php-xor) | [Report privately](https://github.com/xormania/php-xor/security/advisories/new) | Composer `composer-plugin` (standalone for any Symfony app; `extra.php-xor.auto-setup: false` by default; requires the `symfony/ai-mate-composer-plugin` Composer plugin). Tested on PHP 8.4+ and Symfony 7.4 LTS / 8.x. Provides optional Mago/Serena static analysis and headless browser diagnostics with Symfony Profiler correlation; commands that execute project code require explicit `--trust-project-code`. |
+| `minspec/uxor-companion` | [Docs](https://minspec.github.io/uxor-companion/) · [minspec/uxor-companion](https://github.com/minspec/uxor-companion) · [Packagist](https://packagist.org/packages/minspec/uxor-companion) | [Report privately](https://github.com/minspec/uxor-companion/security/advisories/new) | Composer `library` (all-in-one `require-dev` starter; installs no recipes; requires `symfony/ai-mate-composer-plugin`; pulls in `minspec/symple` with `auto-setup: false` by default). Tested on PHP 8.4+ and Symfony 7.4 LTS / 8.x (`symfony/ux-toolkit` `^3.8`). Pulls in `symfony/ux-toolkit`, `symfony/http-client`, `minspec/symple`, and offline UXor references, wiring checks, and Mate tools & skills; disable or replace `minspec/symple` if you do not want it. `--no-dev` omits the dev packages and binaries from production installs (`allow-plugins` and stability config stay in `composer.json` until unset). |
+| `minspec/symple` | [Docs](https://minspec.github.io/symple/) · [minspec/symple](https://github.com/minspec/symple) · [Packagist](https://packagist.org/packages/minspec/symple) | [Report privately](https://github.com/minspec/symple/security/advisories/new) | Composer `composer-plugin` (standalone for any Symfony app; `extra.symple.auto-setup: false` by default; requires the `symfony/ai-mate-composer-plugin` Composer plugin). Tested on PHP 8.4+ and Symfony 7.4 LTS / 8.x. Provides optional Mago/Serena static analysis and headless browser diagnostics with Symfony Profiler correlation; commands that execute project code require explicit `--trust-project-code`. |
 
-- **UXor Companion** (`xormania/uxor`): Recommended all-in-one dev starter (require-dev; packages and binaries omitted by --no-dev) bundling UXor recipe search, offline documentation references, static wiring checks, and Symfony AI Mate tools and skills — pulling in symfony/ux-toolkit, symfony/http-client, and xormania/php-xor. Guides: [Install & overview](https://xormania.github.io/uxor-companion/install/) · [CLI & operations](https://xormania.github.io/uxor-companion/docs/) · [Coding agent guide](https://xormania.github.io/uxor-companion/instructions/) · [llms.txt](https://xormania.github.io/uxor-companion/llms.txt).
-- **php-xor** (`xormania/php-xor`): Independent dev-only Symfony Composer plugin providing Mago static analysis, Serena PHP LSP/MCP navigation, headless browser diagnostics with Symfony profiler correlation, and Mate workflows for any Symfony application. Guides: [Install & overview](https://xormania.github.io/php-xor/install/) · [Agent onboarding](https://xormania.github.io/php-xor/onboarding/) · [CLI & operations](https://xormania.github.io/php-xor/docs/) · [Configuration](https://xormania.github.io/php-xor/configuration/) · [Coding agent guide](https://xormania.github.io/php-xor/instructions/) · [llms.txt](https://xormania.github.io/php-xor/llms.txt).
+- **UXor Companion** (`minspec/uxor-companion`): Recommended all-in-one dev starter (require-dev; packages and binaries omitted by --no-dev) bundling UXor recipe search, offline documentation references, static wiring checks, and Symfony AI Mate tools and skills — pulling in symfony/ux-toolkit, symfony/http-client, and minspec/symple. Guides: [Install & overview](https://minspec.github.io/uxor-companion/install/) · [CLI & operations](https://minspec.github.io/uxor-companion/docs/) · [Coding agent guide](https://minspec.github.io/uxor-companion/instructions/) · [llms.txt](https://minspec.github.io/uxor-companion/llms.txt).
+- **Symple** (`minspec/symple`): Independent dev-only Symfony Composer plugin providing Mago static analysis, Serena PHP LSP/MCP navigation, headless browser diagnostics with Symfony profiler correlation, and Mate workflows for any Symfony application. Guides: [Install & overview](https://minspec.github.io/symple/install/) · [Agent onboarding](https://minspec.github.io/symple/onboarding/) · [CLI & operations](https://minspec.github.io/symple/docs/) · [Configuration](https://minspec.github.io/symple/configuration/) · [Coding agent guide](https://minspec.github.io/symple/instructions/) · [llms.txt](https://minspec.github.io/symple/llms.txt).
 <!-- companions:end -->
 
 ## Application-owned files and guidance
@@ -171,11 +171,11 @@ The application owns and may customize installed recipe files. Read the recipe's
 points and security contracts. Before reinstalling with `--force`, preserve local changes using the application's
 normal workflow; review the resulting diff and reconcile customizations.
 
-When integrating the optional `xormania/uxor` companion package ([Optional companion packages](#optional-companion-packages)),
+When integrating the optional `minspec/uxor-companion` companion package ([Optional companion packages](#optional-companion-packages)),
 preserve the application's own instructions and check `resources/uxor/index.json` in the installed package if you
 need to confirm which kit release its bundled references represent. For kit-only use, adapt the
-[optional project snippet](https://github.com/xormania/uxor/blob/0.4.0/docs/PROJECT-AGENTS-SNIPPET.md)
+[optional project snippet](https://github.com/minspec/uxor/blob/0.4.0/docs/PROJECT-AGENTS-SNIPPET.md)
 if you want to keep UXor guidance alongside your application's existing instructions.
 
 Verify the installed components in their application context using
-[application testing](https://github.com/xormania/uxor/blob/0.4.0/docs/APPLICATION-TESTING.md).
+[application testing](https://github.com/minspec/uxor/blob/0.4.0/docs/APPLICATION-TESTING.md).

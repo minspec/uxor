@@ -35,7 +35,7 @@ ci.yml: Changes (ci-changes.sh + select_browser_tests.py + plan_lanes.py)
   +---> Importmap packages ---> Kit PHP and Runtime export / Browser checks (1-3 targeted or 8 full Chromium; + 6x Firefox & WebKit)
   +---> Static site (website PHPUnit + build + website.spec.ts)
   +---> Fresh install (Symfony 7.4 skeleton) & Fresh install (Symfony Docker 8.1)
-  +---> Build cache (dev/main pushes only; writes ghcr.io/xormania/uxor-cache)
+  +---> Build cache (dev/main pushes only; writes ghcr.io/minspec/uxor-cache)
   |
   v
 CI result (required)
@@ -58,7 +58,7 @@ release target runs all verification lanes unconditionally fresh without reusing
 | `type/short-topic` (same-repo push) | Ordinary feature/fix/docs branches created from `dev` | Diffed from merge-base with `dev` (or verified green ancestor on active `work/*` or `release/X.Y.Z`); targeted browser scope when eligible; `CI result` |
 | `work/<initiative>` and `work/<initiative>--<slice>` | Long-running multi-release integration branch and its slice branches | `work/*` diffs against `dev`; maintainer slice branches diff against their active `work/*` parent; `CI result` |
 | `release/X.Y.Z` | Short-lived hotfix cut from `main` or optional release freeze (deleted after merge) | Pushes run all lanes unconditionally fresh (Chromium-only in `ci.yml`); PR into `main` adds `release-checks.yml` cross-browser Firefox/WebKit; `CI result` + `Release checks` |
-| Same-repo `pull_request` | Pull request whose head lives in `xormania/uxor` | Runs `result` with step-level skips (no checkout or verdict) to publish `CI result (push runs separately)` (or `CI result (metadata edit only)` on title/body edits) so the branch push's `CI result` remains the required verdict; base-branch edits (`changes.base != null`) run fresh CI |
+| Same-repo `pull_request` | Pull request whose head lives in `minspec/uxor` | Runs `result` with step-level skips (no checkout or verdict) to publish `CI result (push runs separately)` (or `CI result (metadata edit only)` on title/body edits) so the branch push's `CI result` remains the required verdict; base-branch edits (`changes.base != null`) run fresh CI |
 | Fork `pull_request` | Pull request from a contributor fork | Runs selected lanes fresh on the proposed merge commit; first-time contributors may require maintainer workflow approval; `CI result` |
 | Daily / `engines_only` dispatch | Scheduled `dev` run or manual cross-browser dispatch | Publishes `CI result (daily)` or `CI result (engines only)` so partial/scheduled runs never satisfy required `CI result` |
 
@@ -282,17 +282,17 @@ python3 -I -S -B tools/ci/shard_plan.py timings --shards /tmp/shards --previous 
   builds, or Playwright browsers stay on `ubuntu-24.04` (`ci.yml`: `quick`, `static-site`, `docker-install`, `cache`,
   `test-host`; `release-checks.yml`: `checks`, `engines`; `monthly.yml`: `browsers`; `release.yml`: `check`;
   `codeql.yml`; `pages.yml`; `refresh-images.yml`).
-- **Build cache, prebuilt dev image & Playwright mirror:** `ghcr.io/xormania/uxor-cache` is written only by `ci.yml`'s
+- **Build cache, prebuilt dev image & Playwright mirror:** `ghcr.io/minspec/uxor-cache` is written only by `ci.yml`'s
   *Build cache* job (on `dev`/`main` pushes, job-scoped `packages: write`) and read by PRs, `release-checks.yml`, and
   `monthly.yml` ([`tools/tests/test_workflow_cache.py`](../tools/tests/test_workflow_cache.py),
   [`tools/tests/test_image_cache.py`](../tools/tests/test_image_cache.py)). Alongside the `:dev`/`:main` BuildKit
   layer cache, [`tools/ci/image_cache.py`](../tools/ci/image_cache.py) publishes:
-  1. a content-addressed `linux/amd64` prebuilt `frankenphp_dev` image (`ghcr.io/xormania/uxor-cache:dev-<16-hex>`,
+  1. a content-addressed `linux/amd64` prebuilt `frankenphp_dev` image (`ghcr.io/minspec/uxor-cache:dev-<16-hex>`,
      hashed over `test-host/Dockerfile`, `test-host/compose.yaml`, `test-host/compose.override.yaml`, and
      `test-host/frankenphp/**`) that non-release `ci.yml` browser shards and `monthly.yml` pull as `app-php-dev`
      (skipping Buildx setup and `bake --load` on hit, falling back to local build on miss; `main`, `release/*`, PRs
      targeting `main`, and `release-checks.yml` always build locally);
-  2. a digest-verified mirror of the pinned Playwright image (`ghcr.io/xormania/uxor-cache:playwright-<short12>`) that
+  2. a digest-verified mirror of the pinned Playwright image (`ghcr.io/minspec/uxor-cache:playwright-<short12>`) that
      all browser jobs (`ci.yml`, `release-checks.yml`, `monthly.yml`, and `tools/ci/with-playwright-browser.sh`) pull
      in the background via [`tools/ci/background.py`](../tools/ci/background.py) with 2-attempt pinned MCR fallback.
   Browser servers bind-mount local `node_modules` read-only (`node /opt/browser/node_modules/playwright/cli.js

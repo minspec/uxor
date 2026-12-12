@@ -366,13 +366,13 @@ class KitPhpWorkflowTest(unittest.TestCase):
         subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=directory, env=env_git, check=True)
 
         # Clean tree passes the guard and runs build-static.sh.
-        clean = _run(script, directory, {"GITHUB_REPOSITORY": "xormania/uxor"})
+        clean = _run(script, directory, {"GITHUB_REPOSITORY": "minspec/uxor"})
         self.assertEqual(clean.returncode, 0, clean.stdout + clean.stderr)
         self.assertIn("RAN_BUILD_STATIC", clean.stdout)
 
         # Tracked mutation left by a prior PHP step fails closed before build-static.sh runs.
         (directory / "button/templates/components/Button.html.twig").write_text("<button>mutated</button>\n", encoding="utf-8")
-        dirty = _run(script, directory, {"GITHUB_REPOSITORY": "xormania/uxor"})
+        dirty = _run(script, directory, {"GITHUB_REPOSITORY": "minspec/uxor"})
         self.assertNotEqual(dirty.returncode, 0)
         self.assertNotIn("RAN_BUILD_STATIC", dirty.stdout)
         self.assertIn("working tree is not clean before Runtime export", dirty.stdout + dirty.stderr)
@@ -380,7 +380,7 @@ class KitPhpWorkflowTest(unittest.TestCase):
         # Restore tracked file and leave a stray untracked file -> also fails closed before build-static.sh runs.
         (directory / "button/templates/components/Button.html.twig").write_text("<button>ok</button>\n", encoding="utf-8")
         (directory / "stray-artifact.txt").write_text("untracked\n", encoding="utf-8")
-        untracked = _run(script, directory, {"GITHUB_REPOSITORY": "xormania/uxor"})
+        untracked = _run(script, directory, {"GITHUB_REPOSITORY": "minspec/uxor"})
         self.assertNotEqual(untracked.returncode, 0)
         self.assertNotIn("RAN_BUILD_STATIC", untracked.stdout)
         self.assertIn("working tree is not clean before Runtime export", untracked.stdout + untracked.stderr)

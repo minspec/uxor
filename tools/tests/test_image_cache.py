@@ -164,7 +164,7 @@ class ImageCacheModuleTest(unittest.TestCase):
             root = Path(tmp)
             self._seed_repo(root)
             expected_tag = dev_image_tag(root)
-            cache_image = "ghcr.io/xormania/uxor-cache"
+            cache_image = "ghcr.io/minspec/uxor-cache"
             expected_ref = f"{cache_image}:{expected_tag}"
 
             # 1. Hit with matching linux/amd64 arch -> tags app-php-dev and writes hit=true.
@@ -256,7 +256,7 @@ class ImageCacheModuleTest(unittest.TestCase):
             pinned = read_pinned_playwright(root)
             digest = "sha256:" + "b" * 64
             short = "b" * 12
-            cache_image = "ghcr.io/xormania/uxor-cache"
+            cache_image = "ghcr.io/minspec/uxor-cache"
             mirror_tag = f"{cache_image}:playwright-{short}"
             mirror_ref = f"{mirror_tag}@{digest}"
             upstream_ref = f"mcr.microsoft.com/playwright:v1.65.1-noble@{digest}"

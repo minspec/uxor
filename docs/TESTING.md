@@ -1040,7 +1040,7 @@ The `dropped` counts identify entries omitted from noisy captures. Use the Playw
 Use normal test runs to measure timings, since collecting profiles changes server work.
 
 Consuming applications that want the same Playwright fixture and Mate tool can install the optional
-[`xormania/php-xor`](../INSTALL.md#optional-companion-packages) companion plugin.
+[`minspec/symple`](../INSTALL.md#optional-companion-packages) companion plugin.
 
 ## Hostile values in markup
 

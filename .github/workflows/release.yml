@@ -286,7 +286,7 @@ jobs:
         if: >-
             always()
             && !cancelled()
-            && github.repository == 'xormania/uxor'
+            && github.repository == 'minspec/uxor'
             && needs.check.result == 'success'
             && (needs.release.result == 'success' || needs.release.result == 'skipped')
             && needs.check.outputs.newest != ''

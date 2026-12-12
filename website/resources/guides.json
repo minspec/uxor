@@ -3,7 +3,7 @@
         "section": "Getting started",
         "file": "INSTALL.md",
         "title": "Set up the toolkit",
-        "description": "Two-lane quick start: fast coding-agent setup with xormania/uxor (require-dev) or recipes-only Symfony UX Toolkit setup with Tailwind CSS v4 and AssetMapper."
+        "description": "Two-lane quick start: fast agent setup with minspec/uxor-companion (require-dev) or recipes-only UX Toolkit setup with Tailwind CSS v4 and AssetMapper."
     },
     "docs": {
         "section": "Getting started",

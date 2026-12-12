@@ -27,7 +27,7 @@ For this example, install the [button](../button/README.md) and [label](../label
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=date-picker#recipes). To install `date-picker` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://minspec.github.io/uxor/?recipe=date-picker#recipes). To install `date-picker` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 Formatting dates needs PHP's `intl` extension for every locale but `en` (the `calendar` recipe's requirement).
 

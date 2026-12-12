@@ -145,7 +145,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
 }
 
 test('the public guide directory connects every registered guide to its portable edition and indexes', async ({ page, request }) => {
-    const publicSite = 'https://xormania.github.io/uxor';
+    const publicSite = 'https://minspec.github.io/uxor';
     const sitemap = await (await request.get('sitemap.xml')).text();
     const llms = await (await request.get('llms.txt')).text();
     await page.goto('./');
@@ -297,7 +297,7 @@ test('the site publishes SEO and AEO discovery files with streamlined assets', a
 
     const robots = await request.get('robots.txt');
     expect(robots.status()).toBe(200);
-    expect(await robots.text()).toContain('Sitemap: https://xormania.github.io/uxor/sitemap.xml');
+    expect(await robots.text()).toContain('Sitemap: https://minspec.github.io/uxor/sitemap.xml');
 
     const full = await request.get('llms-full.txt');
     expect(full.status()).toBe(200);
@@ -311,19 +311,19 @@ test('the site publishes SEO and AEO discovery files with streamlined assets', a
     expect(catalogResponse.status()).toBe(200);
     const catalog = await catalogResponse.json();
     expect(catalog.entryPoints).toEqual({
-        home: 'https://xormania.github.io/uxor/',
-        install: 'https://xormania.github.io/uxor/install/',
-        docs: 'https://xormania.github.io/uxor/docs/',
-        changelog: 'https://xormania.github.io/uxor/changelog/',
-        llms: 'https://xormania.github.io/uxor/llms.txt',
+        home: 'https://minspec.github.io/uxor/',
+        install: 'https://minspec.github.io/uxor/install/',
+        docs: 'https://minspec.github.io/uxor/docs/',
+        changelog: 'https://minspec.github.io/uxor/changelog/',
+        llms: 'https://minspec.github.io/uxor/llms.txt',
     });
     expect(catalog.recipes.map((r: { name: string }) => r.name).sort()).toEqual(recipes);
-    expect(catalog.companions.map((c: { package: string }) => c.package)).toEqual(['xormania/uxor', 'xormania/php-xor']);
+    expect(catalog.companions.map((c: { package: string }) => c.package)).toEqual(['minspec/uxor-companion', 'minspec/symple']);
     await page.goto('./');
     const companions = page.locator('#companions');
     await expect(companions).toBeVisible();
-    await expect(companions.getByRole('link', { name: 'UXor Companion', exact: true })).toHaveAttribute('href', 'https://xormania.github.io/uxor-companion/');
-    await expect(companions.getByRole('link', { name: 'php-xor', exact: true })).toHaveAttribute('href', 'https://xormania.github.io/php-xor/');
+    await expect(companions.getByRole('link', { name: 'UXor Companion', exact: true })).toHaveAttribute('href', 'https://minspec.github.io/uxor-companion/');
+    await expect(companions.getByRole('link', { name: 'Symple', exact: true })).toHaveAttribute('href', 'https://minspec.github.io/symple/');
     await expect(companions.getByRole('link', { name: 'Optional companion packages', exact: true })).toHaveAttribute('href', '/uxor/install/#optional-companion-packages');
 });
 
