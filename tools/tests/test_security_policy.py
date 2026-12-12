@@ -1342,6 +1342,7 @@ $other = buildHandler('unserialize')($arg);
             "/tools/ci/image_cache.py",
             "/tools/ci/image_refresh.py",
             "/tools/ci/plan_lanes.py",
+            "/tools/ci/run_python_tests.py",
             "/tools/ci/select_browser_tests.py",
             "/tools/php-surface.php",
             "/tools/release-plan.sh",
@@ -1812,6 +1813,7 @@ description: Use when asked what merging a release into main starts.
             )
 
         policy_cmd = [sys.executable, "-I", "-S", "-B", "tools/security_policy.py"]
+        healthy_cli = run_in_scratch_clone(REPO_ROOT, [], policy_cmd)
         assert_witnesses_detected(
             self,
             [
@@ -1819,41 +1821,41 @@ description: Use when asked what merging a release into main starts.
                     name="cli-non-empty-tools-init",
                     description="Scratch-clone security_policy.py rejects non-empty tools/__init__.py",
                     expected_diagnostic="tools/__init__.py: package initializer under tools/ must be empty (0 bytes)",
-                    run_healthy=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                    run_healthy=lambda: healthy_cli,
                     run_defective=lambda: run_in_scratch_clone(
                         REPO_ROOT, [("tools/__init__.py", "", "import os\n")], policy_cmd
                     ),
-                    run_control=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                    run_control=lambda: healthy_cli,
                 ),
                 WitnessCase(
                     name="cli-non-empty-tools-lib-init",
                     description="Scratch-clone security_policy.py rejects non-empty tools/lib/__init__.py",
                     expected_diagnostic="tools/lib/__init__.py: package initializer under tools/ must be empty (0 bytes)",
-                    run_healthy=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                    run_healthy=lambda: healthy_cli,
                     run_defective=lambda: run_in_scratch_clone(
                         REPO_ROOT, [("tools/lib/__init__.py", "", "x = 1\n")], policy_cmd
                     ),
-                    run_control=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                    run_control=lambda: healthy_cli,
                 ),
                 WitnessCase(
                     name="cli-deleted-tools-init",
                     description="Scratch-clone security_policy.py rejects deleting tools/__init__.py",
                     expected_diagnostic="tools/__init__.py: required Python package initializer under tools/ is missing from git-tracked files",
-                    run_healthy=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                    run_healthy=lambda: healthy_cli,
                     run_defective=lambda: run_in_scratch_clone(
                         REPO_ROOT, [], policy_cmd, delete_files=("tools/__init__.py",)
                     ),
-                    run_control=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                    run_control=lambda: healthy_cli,
                 ),
                 WitnessCase(
                     name="cli-deleted-tools-lib-init",
                     description="Scratch-clone security_policy.py rejects deleting tools/lib/__init__.py",
                     expected_diagnostic="tools/lib/__init__.py: required Python package initializer under tools/ is missing from git-tracked files",
-                    run_healthy=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                    run_healthy=lambda: healthy_cli,
                     run_defective=lambda: run_in_scratch_clone(
                         REPO_ROOT, [], policy_cmd, delete_files=("tools/lib/__init__.py",)
                     ),
-                    run_control=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                    run_control=lambda: healthy_cli,
                 ),
             ],
         )
@@ -2105,6 +2107,7 @@ description: Use when asked what merging a release into main starts.
 
         # End-to-end scratch-clone CLI witnesses proving tools/security_policy.py detects each bypass.
         policy_cmd = [sys.executable, "-I", "-S", "-B", "tools/security_policy.py"]
+        healthy_cli = run_in_scratch_clone(REPO_ROOT, [], policy_cmd)
         assert_witnesses_detected(
             self,
             [
@@ -2112,7 +2115,7 @@ description: Use when asked what merging a release into main starts.
                     name="cli-extra-unlisted-workflow",
                     description="Scratch-clone security_policy.py rejects new .github/workflows/extra.yml running plain python3",
                     expected_diagnostic=".github/workflows/extra.yml:",
-                    run_healthy=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                    run_healthy=lambda: healthy_cli,
                     run_defective=lambda: run_in_scratch_clone(
                         REPO_ROOT,
                         [],
@@ -2134,7 +2137,7 @@ description: Use when asked what merging a release into main starts.
                     name="cli-unversioned-python",
                     description="Scratch-clone security_policy.py rejects unversioned python tools/foo.py",
                     expected_diagnostic="Python invocation must pass -I -S -B (isolated, no-site, no-bytecode): python",
-                    run_healthy=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                    run_healthy=lambda: healthy_cli,
                     run_defective=lambda: run_in_scratch_clone(
                         REPO_ROOT,
                         [
@@ -2162,7 +2165,7 @@ description: Use when asked what merging a release into main starts.
                     name="cli-direct-executable-py-script",
                     description="Scratch-clone security_policy.py rejects direct ./tools/security_policy.py execution",
                     expected_diagnostic="direct execution of Python script bypasses python3 -I -S -B: ./tools/security_policy.py",
-                    run_healthy=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                    run_healthy=lambda: healthy_cli,
                     run_defective=lambda: run_in_scratch_clone(
                         REPO_ROOT,
                         [
@@ -2174,13 +2177,13 @@ description: Use when asked what merging a release into main starts.
                         ],
                         policy_cmd,
                     ),
-                    run_control=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                    run_control=lambda: healthy_cli,
                 ),
                 WitnessCase(
                     name="cli-trailing-fast-comment-bypass",
                     description="Scratch-clone security_policy.py rejects python3 tools/security_policy.py # --fast",
                     expected_diagnostic="Python invocation must pass -I -S -B (isolated, no-site, no-bytecode): python3",
-                    run_healthy=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                    run_healthy=lambda: healthy_cli,
                     run_defective=lambda: run_in_scratch_clone(
                         REPO_ROOT,
                         [

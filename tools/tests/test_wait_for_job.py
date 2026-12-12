@@ -65,7 +65,7 @@ class WaitForJobTest(unittest.TestCase):
                 return
 
         server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
         thread.start()
 
         def close() -> None:
@@ -103,7 +103,7 @@ class WaitForJobTest(unittest.TestCase):
                 {"jobs": [_job(NAME, "completed", "success")]},
             ]
         )
-        result = self.wait(server["url"], "--name", NAME, "--timeout", "30", "--interval", "0.05")
+        result = self.wait(server["url"], "--name", NAME, "--timeout", "30", "--interval", "0.01")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(len(server["requests"]), 3)
         self.assertRegex(
@@ -138,19 +138,19 @@ class WaitForJobTest(unittest.TestCase):
         ):
             server = self.api(pages)
             begin = time.monotonic()
-            result = self.wait(server["url"], "--name", NAME, "--timeout", "1", "--interval", "0.05")
+            result = self.wait(server["url"], "--name", NAME, "--timeout", "0.15", "--interval", "0.02")
             self.assertEqual(result.returncode, 1)
-            self.assertLess(time.monotonic() - begin, 10.0, "bounded")
-            self.assertRegex(result.stdout, rf"::error::{re.escape(NAME)} did not succeed within 1 s")
+            self.assertLess(time.monotonic() - begin, 5.0, "bounded")
+            self.assertRegex(result.stdout, rf"::error::{re.escape(NAME)} did not succeed within 0\.15 s")
 
     def test_api_error_is_retried_never_read_as_success(self) -> None:
         flaky = self.api([502, 503, {"jobs": [_job(NAME, "completed", "success")]}])
-        recovered = self.wait(flaky["url"], "--name", NAME, "--timeout", "30", "--interval", "0.05")
+        recovered = self.wait(flaky["url"], "--name", NAME, "--timeout", "30", "--interval", "0.01")
         self.assertEqual(recovered.returncode, 0, recovered.stdout + recovered.stderr)
         self.assertRegex(recovered.stdout, r"::warning::.*502")
 
         down = self.api([500])
-        failed = self.wait(down["url"], "--name", NAME, "--timeout", "1", "--interval", "0.05")
+        failed = self.wait(down["url"], "--name", NAME, "--timeout", "0.15", "--interval", "0.02")
         self.assertEqual(failed.returncode, 1)
         self.assertRegex(failed.stdout, r"::error::")
 
@@ -201,9 +201,9 @@ class WaitForJobTest(unittest.TestCase):
             "--timeout",
             "60",
             "--interval",
-            "0.05",
+            "0.025",
             "--max-interval",
-            "0.4",
+            "0.25",
             "--max-requests",
             "6",
         )
@@ -215,16 +215,16 @@ class WaitForJobTest(unittest.TestCase):
         self.assertGreater(gaps[-1], gaps[0] * 2, f"the interval grows ({', '.join(f'{g:.1f}' for g in gaps)} ms)")
 
     def test_rate_limit_waits_for_reset_then_retries(self) -> None:
-        reset = lambda: {"x-ratelimit-remaining": "0", "x-ratelimit-reset": str(math.ceil(time.time()) + 1)}
+        reset = lambda: {"x-ratelimit-remaining": "0", "x-ratelimit-reset": str(time.time() + 0.15)}
         server = self.api([{"status": 403, "headers": reset}, {"jobs": [_job(NAME, "completed", "success")]}])
-        result = self.wait(server["url"], "--name", NAME, "--timeout", "30", "--interval", "0.05")
+        result = self.wait(server["url"], "--name", NAME, "--timeout", "30", "--interval", "0.01")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(len(server["requests"]), 2, "no polling while limited")
         self.assertGreaterEqual(server["requests"][1]["at"] - server["requests"][0]["at"], 500, "it waited for the reset")
         self.assertRegex(result.stdout, r"(?i)rate limit")
 
-        later = self.api([{"status": 429, "headers": {"retry-after": "1"}}, {"jobs": [_job(NAME, "completed", "success")]}])
-        retried = self.wait(later["url"], "--name", NAME, "--timeout", "30", "--interval", "0.05")
+        later = self.api([{"status": 429, "headers": {"retry-after": "0.15"}}, {"jobs": [_job(NAME, "completed", "success")]}])
+        retried = self.wait(later["url"], "--name", NAME, "--timeout", "30", "--interval", "0.01")
         self.assertEqual(retried.returncode, 0, retried.stdout)
         self.assertEqual(len(later["requests"]), 2)
 

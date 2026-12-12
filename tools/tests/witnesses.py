@@ -265,7 +265,7 @@ def run_in_scratch_clone(
         has_git = (source_root / ".git").exists()
         if has_git:
             clone = subprocess.run(
-                ["git", "clone", "--quiet", "--no-hardlinks", "--", str(source_root), str(clone_root)],
+                ["git", "clone", "--quiet", "--shared", "--", str(source_root), str(clone_root)],
                 capture_output=True,
                 text=True,
                 check=False,

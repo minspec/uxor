@@ -120,7 +120,7 @@ def main(argv: list[str]) -> int:
                 pass
             print(f"::error::{name} did not finish in {timeout} s: stopped")
             return 1
-        time.sleep(0.25)
+        time.sleep(0.05)
 
     code_str, ended_str = status_file.read_text(encoding="utf-8").strip().split(" ")
     code = int(code_str)

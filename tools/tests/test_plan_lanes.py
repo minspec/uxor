@@ -248,7 +248,20 @@ class PlanLanesTest(unittest.TestCase):
             "targeted",
         )
 
-    def test_dev_main_release_dispatch_and_engines_always_force_full_suite_and_fresh_install(self) -> None:
+        # Targeted scoping and fresh-install closure skip also apply on dev pushes (dev runs full nightly + on release/*).
+        dev_plan = plan_lanes(
+            ref="refs/heads/dev",
+            event="push",
+            selection=selection,
+            browser_scope=scope,
+        )
+        self.assertFalse(dev_plan["fullSuiteRequired"])
+        self.assertEqual(dev_plan["lanes"]["test-host"], "run")
+        self.assertEqual(dev_plan["lanes"]["fresh-install"], "skip")
+        self.assertEqual(dev_plan["browser-scope"]["mode"], "targeted")
+        self.assertEqual(dev_plan["browser-scope"]["shards"], 1)
+
+    def test_main_release_dispatch_and_engines_always_force_full_suite_and_fresh_install(self) -> None:
         selection = {**NONE_SELECTED, "test-host": True, "fresh-install": True}
         targeted_scope = {
             "mode": "targeted",
@@ -261,7 +274,6 @@ class PlanLanesTest(unittest.TestCase):
             "fresh_install_reason": "only uninstalled recipe changed",
         }
         for label, params in (
-            ("dev push", {"ref": "refs/heads/dev", "event": "push"}),
             ("main push", {"ref": "refs/heads/main", "event": "push"}),
             ("release branch", {"ref": "refs/heads/release/0.4.0", "event": "push"}),
             ("PR to main", {"ref": "refs/pull/42/merge", "base_ref": "main", "event": "pull_request"}),
