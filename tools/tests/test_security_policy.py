@@ -1312,12 +1312,16 @@ $other = buildHandler('unserialize')($arg);
             "/.claude/skills/contributing-pr-review",
             "/.devcontainer/devcontainer.json",
             "/.github/workflows/ci.yml",
+            "/config/index.json",
             "/config/project/project.json",
+            "/config/project/kit.json",
             "/config/project/companions.json",
             "/config/project/ontology.json",
             "/config/security/sinks.json",
+            "/config/ci/browser-scope.json",
             "/config/ci/playwright-image.json",
             "/config/tools/agent-setup.json",
+            "/config/website/site.json",
             "/test-host/tests/Contract/TwigAstContractAnalyzer.php",
             "/test-host/tests/Contract/TwigAstContractTest.php",
             "/tools/__init__.py",
@@ -1582,10 +1586,12 @@ description: Use when asked what merging a release into main starts.
                 root = tmp_path / name
                 (root / ".github" / "workflows").mkdir(parents=True)
                 (root / "config" / "security").mkdir(parents=True)
+                (root / "config" / "tools").mkdir(parents=True)
                 (root / "tools" / "lib").mkdir(parents=True)
                 shutil.copy2(REPO_ROOT / "tools" / "check", root / "tools" / "check")
                 shutil.copy2(REPO_ROOT / "tools" / "security_policy.py", root / "tools" / "security_policy.py")
                 shutil.copy2(REPO_ROOT / "config" / "security" / "sinks.json", root / "config" / "security" / "sinks.json")
+                shutil.copy2(REPO_ROOT / "config" / "tools" / "agent-setup.json", root / "config" / "tools" / "agent-setup.json")
                 shutil.copy2(REPO_ROOT / "tools" / "lib" / "js_ast.py", root / "tools" / "lib" / "js_ast.py")
                 shutil.copy2(REPO_ROOT / "tools" / "lib" / "php-sinks.php", root / "tools" / "lib" / "php-sinks.php")
                 shutil.copy2(REPO_ROOT / "tools" / "lib" / "workflow_yaml.py", root / "tools" / "lib" / "workflow_yaml.py")

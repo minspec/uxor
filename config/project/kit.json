@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "description": "Shipped UXor kit archive root-file allowlist, upstream recipe schema URL, default category mapping, and reserved top-level directory names.",
+  "allowedRootFiles": [
+    "INSTALL.md",
+    "LICENSE",
+    "NOTICE",
+    "README.md",
+    "icon.svg",
+    "kit.css",
+    "kit.js",
+    "manifest.json"
+  ],
+  "recipeSchemaUrl": "https://raw.githubusercontent.com/symfony/ux/f152d0ba5b403e8086e90ce8f09bcade1405e217/src/Toolkit/schema-kit-recipe-v1.json",
+  "defaultCategoryByType": {
+    "component": "More components",
+    "block": "Blocks",
+    "layout": "Layouts"
+  },
+  "reservedTopLevelNames": [
+    "assets",
+    "blob-report",
+    "config",
+    "coverage",
+    "docs",
+    "node_modules",
+    "playwright-report",
+    "playwright-results",
+    "public",
+    "src",
+    "templates",
+    "test-host",
+    "test-results",
+    "tests",
+    "tools",
+    "var",
+    "vendor",
+    "website"
+  ]
+}

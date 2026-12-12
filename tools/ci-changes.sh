@@ -75,15 +75,19 @@ while IFS= read -r path; do
         .github/*) all ;;
 
         # Structured repository configuration under config/, classified per domain.
+        config/index.json) ;;
+        config/ci/browser-scope.json | config/ci/shard-timings.json) on test-host ;;
         config/ci/playwright-image.json) on static-site test-host ;;
-        config/ci/shard-timings.json) on test-host ;;
         config/project/project.json | config/project/companions.json | config/project/ontology.json) on static-site contrast ;;
+        config/project/kit.json) on lint-kit ;;
         config/security/sinks.json) on php ;;
+        config/tests/contrast-pairs.json) on contrast ;;
         # Kit PHP's LabPageInventoryTest and the browser accessibility scan read the same list of lab pages.
         config/tests/lab-pages.json) on php test-host ;;
         config/tests/perf-baseline.json | config/tests/planted-faults.json) ;;
         config/tools/agent-setup.json) ;;
         config/tools/phpstan.neon) on php ;;
+        config/website/site.json) on static-site ;;
         config/*) all ;;
 
         # The browser tests and their tools. tools/test_inventory.py runs unconditionally in Tool tests

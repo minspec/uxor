@@ -25,19 +25,6 @@ use UXor\Kit\KitReader;
 
 final class Website
 {
-    /** Concise home meta description kept within standard search snippet length (~160 chars). */
-    private const HOME_DESCRIPTION = 'Symfony UX Toolkit of Twig components, layouts, Tailwind CSS v4 themes and Stimulus controllers owned directly by your Symfony application.';
-
-    private const SERVER_ONLY = [
-        'oauth' => 'provider sign-in, callbacks and account connections require Symfony and configured provider applications; the static examples show the presentation only',
-        'social-login' => 'provider sign-in requires the application server; the static examples show the login and registration cards',
-        'connected-accounts' => 'connecting and disconnecting accounts requires authenticated server requests; the static examples use disabled actions',
-        'danger-zone' => 'submitting the destructive POST form requires the application server; the confirmation dialog opens and closes interactively',
-        'data-table' => 'the search, the sort links and the pages ask the server for the rows, so they do not change them',
-        'data-table-live' => 'the table is a Live Component: its search, sorting, pages and selection run on the server, so they do nothing',
-        'markdown-editor' => 'the Preview tab is rendered on the server by a Live Component, so it stays empty; the Write tab and its toolbar work',
-    ];
-
     private readonly KitReader $kit;
     private readonly RecipeDocs $docs;
     private readonly GuideDocs $guides;
@@ -46,6 +33,9 @@ final class Website
     private readonly string $basePath;
     private readonly ?string $lastmod;
     private readonly string $demoSiteUrl;
+    private readonly string $homeDescription;
+    /** @var array<string, string> */
+    private readonly array $serverOnly;
     /** @var list<array<string, mixed>> */
     private readonly array $companions;
     /** @var array{boundaries: list<array{id: string, title: string, rule: string}>, terms: list<array<string, mixed>>} */
@@ -95,7 +85,10 @@ final class Website
         $this->docs = new RecipeDocs($this->kit, $this->twig, $urls);
         $this->guides = new GuideDocs($sourceRoot, $this->docs, $urls);
         $projectConfig = ProjectConfig::fromSource($sourceRoot);
+        $siteConfig = SiteConfig::fromSource($sourceRoot);
         $this->demoSiteUrl = $projectConfig['demoSiteUrl'];
+        $this->homeDescription = $siteConfig['homeDescription'];
+        $this->serverOnly = $siteConfig['serverOnly'];
         $this->companions = Companions::fromSource($sourceRoot);
         $this->ontology = Ontology::fromSource($sourceRoot);
         $ecosystem = [
@@ -123,7 +116,7 @@ final class Website
         $this->twig->addGlobal('commit', $commit);
         $this->twig->addGlobal('base_path', $basePath);
         $this->twig->addGlobal('site_url', rtrim($siteUrl, '/'));
-        $this->twig->addGlobal('home_description', self::HOME_DESCRIPTION);
+        $this->twig->addGlobal('home_description', $this->homeDescription);
     }
 
     public static function pagesUrl(string $repository, string $basePath): string
@@ -171,7 +164,7 @@ final class Website
             'example_counts' => $counts,
             'json_ld' => StructuredData::home(
                 $siteName,
-                self::HOME_DESCRIPTION,
+                $this->homeDescription,
                 $site,
                 $repository,
                 $ogImage,
@@ -223,7 +216,7 @@ final class Website
                 'recipe_categories' => $categories,
                 'recipe_category' => $category,
                 'dependencies' => $dependencies,
-                'server_notice' => self::SERVER_ONLY[$recipe->name] ?? null,
+                'server_notice' => $this->serverOnly[$recipe->name] ?? null,
                 'json_ld' => StructuredData::recipe(
                     $siteName,
                     $recipe,
@@ -349,7 +342,7 @@ final class Website
         $manifest = $this->kit->getManifest();
         $parts = [
             "# {$manifest->name} — Full Documentation\n\n"
-            ."> ".self::HOME_DESCRIPTION."\n\n"
+            ."> ".$this->homeDescription."\n\n"
             ."- Website: {$site}/\n"
             ."- Index: {$site}/llms.txt\n"
             ."- Catalog JSON: {$site}/recipes.json\n"
@@ -512,7 +505,7 @@ final class Website
 
         $payload = array_filter([
             'name' => $manifest->name,
-            'description' => self::HOME_DESCRIPTION,
+            'description' => $this->homeDescription,
             'version' => $this->release,
             'ref' => $this->ref,
             'lastmod' => $this->lastmod,

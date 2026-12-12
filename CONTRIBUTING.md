@@ -319,7 +319,7 @@ discovery indexes.
 6. **Add browser & inventory coverage:** give any recipe with a controller a spec (`<recipe>/tests/*.spec.ts` or a `/lab`
    scenario in `test-host/src/Controller/LabController.php`, `test-host/templates/lab/`, `tests/e2e/lab.<scenario>.spec.ts`,
    and `config/tests/lab-pages.json` / `NON_PAGE_ROUTES` in `LabPageInventoryTest.php`), add its row to
-   [`docs/TEST-INVENTORY.md`](docs/TEST-INVENTORY.md), and add any new color pair to `tools/contrast/pairs.json` (4.5:1
+   [`docs/TEST-INVENTORY.md`](docs/TEST-INVENTORY.md), and add any new color pair to `config/tests/contrast-pairs.json` (4.5:1
    text; 3:1 icons, bars, and focus rings).
 7. **Register and verify:** add the recipe to [`docs/RECIPES.md`](docs/RECIPES.md) (mark `✦` if it ships a controller),
    run `python3 -I -S -B tools/llms_txt.py`, add a `CHANGELOG.md` entry under `## [Unreleased]`, commit, and run

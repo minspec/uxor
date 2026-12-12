@@ -3,7 +3,7 @@
 
 Resolves the color roles of theme/assets/styles/uxor.css (root seed, light: @theme, dark: .dark)
 through Tailwind's palette (tools/contrast/tailwind-palette.json, OKLCH) and CSS
-color-mix(in oklch, ...), converts them to sRGB and checks every pair of pairs.json against its
+color-mix(in oklch, ...), converts them to sRGB and checks every pair of config/tests/contrast-pairs.json against its
 WCAG 2 contrast minimum, in both themes. Exits 1 on any failure.
 
 Usage: python3 -I -B tools/contrast/check.py [theme/assets/styles/uxor.css]
@@ -21,9 +21,10 @@ _REPO_ROOT = str(_SCRIPT_DIR.parent.parent)
 if _REPO_ROOT not in sys.path:
     sys.path.append(_REPO_ROOT)
 
-from tools.lib.kit import load_strict_json, read_utf8  # noqa: E402
+from tools.lib.config import CONTRAST_PAIRS_CONFIG_REL  # noqa: E402
+from tools.lib.kit import REPO_ROOT, load_strict_json, read_utf8  # noqa: E402
 
-DEFAULT_PAIRS: list[dict[str, Any]] = load_strict_json(_SCRIPT_DIR / "pairs.json")
+DEFAULT_PAIRS: list[dict[str, Any]] = load_strict_json(REPO_ROOT / CONTRAST_PAIRS_CONFIG_REL)
 
 _CACHED_PALETTE: dict[str, str] | None = None
 

@@ -9,7 +9,7 @@ final class GuidePageTest extends WebsiteTestCase
 {
     public function testEachRegisteredGuideHasOneTitleAndLinksItsMarkdown(): void
     {
-        foreach (self::GUIDES as $slug => $guide) {
+        foreach (self::guides() as $slug => $guide) {
             $source = file(self::source().'/'.$guide['file'], FILE_IGNORE_NEW_LINES);
             self::assertIsArray($source);
             self::assertStringStartsWith('# ', $source[0]);
@@ -38,7 +38,7 @@ final class GuidePageTest extends WebsiteTestCase
         $directory = $dom->querySelector('main #guides');
         self::assertNotNull($directory);
         $expected = [];
-        foreach (self::GUIDES as $slug => $guide) {
+        foreach (self::guides() as $slug => $guide) {
             $expected[$guide['section']][] = '/uxor/'.$slug.'/';
             $link = $directory->querySelector('a[href="/uxor/'.$slug.'/"]');
             self::assertNotNull($link, $slug);
@@ -185,7 +185,7 @@ final class GuidePageTest extends WebsiteTestCase
         self::assertStringContainsString('](install.md)', $markdown);
         self::assertStringContainsString('](r/dropzone.md#in-a-live-component)', $markdown);
         self::assertStringContainsString('](changelog.md)', $markdown);
-        $guideSlugs = implode('|', array_keys(self::GUIDES));
+        $guideSlugs = implode('|', array_keys(self::guides()));
         self::assertDoesNotMatchRegularExpression('#\]\((?!https?:|mailto:|/|\#|(?:'.$guideSlugs.')\.md|r/[a-z0-9-]+\.md)#', $markdown);
         $install = self::page('install.md');
         self::assertStringContainsString('](application-testing.md)', $install);

@@ -1,5 +1,6 @@
 {
   "version": 1,
+  "description": "Pinned Serena upstream revision and PHP LSP defaults, Symfony AI Mate revision-bound launcher config inputs, and forbidden local generated paths.",
   "serena": {
     "serverName": "uxor-serena",
     "repoUrl": "https://github.com/oraios/serena.git",
@@ -25,5 +26,20 @@
       "test-host/mate/config.php",
       "test-host/mate/extensions.php"
     ]
-  }
+  },
+  "generatedPaths": [
+    ".mcp.json",
+    ".serena/project.yml",
+    ".codex/config.toml",
+    ".cursor/mcp.json",
+    ".agents/plugins/uxor-local/plugin.json",
+    ".agents/plugins/uxor-local/mcp_config.json"
+  ],
+  "forbiddenTrackedPaths": [
+    ".mcp.json",
+    ".serena",
+    ".codex/config.toml",
+    ".cursor/mcp.json",
+    ".agents/plugins/uxor-local"
+  ]
 }

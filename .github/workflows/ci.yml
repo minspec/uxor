@@ -479,7 +479,7 @@ jobs:
                   fi
 
 
-            - name: Token contrast (tools/contrast/pairs.json, both themes)
+            - name: Token contrast (config/tests/contrast-pairs.json, both themes)
               id: contrast-tokens
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
               run: python3 -I -S -B tools/contrast/check.py

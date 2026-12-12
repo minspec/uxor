@@ -139,7 +139,7 @@ check 'workflows'                 .github/workflows/monthly.yml
 # projects only; their cases are Tool tests', the inventory names the specs (Contrast)
 check 'workflows'                 .github/workflows/release-checks.yml
 check ''                          tools/ci/release_timings.py tools/ci/release_checks.py tools/ci/release_evidence.py tools/ci/release_failure.py
-check ''                          config/tests/perf-baseline.json config/tools/agent-setup.json
+check ''                          config/index.json config/tests/perf-baseline.json config/tools/agent-setup.json
 check ''                          tools/tests/test_release_timings.py
 check ''                          tests/e2e/release.fuzz.spec.ts tests/e2e/release.long-session.spec.ts
 check 'test-host'                 tests/e2e/leak-detector.mjs tests/e2e/coverage.test.mjs tests/e2e/leak-detector.test.mjs
@@ -229,7 +229,7 @@ check 'test-host'                      alert/tests/screenshots/default-light.png
 check 'php'                            test-host/tests/Editor/EditorTypeTest.php
 check 'php runtime-export test-host' test-host/src/Controller/LabController.php
 check 'static-site test-host'     package.json package-lock.json
-check 'contrast'                  tools/contrast/pairs.json tools/contrast/__init__.py tools/contrast/check.py tools/lib/__init__.py tools/lib/companions.py tools/lib/js_ast.py tools/lib/markdown.py tools/lib/ontology.py docs/ONTOLOGY.md
+check 'contrast'                  config/tests/contrast-pairs.json tools/contrast/__init__.py tools/contrast/check.py tools/lib/__init__.py tools/lib/companions.py tools/lib/js_ast.py tools/lib/markdown.py tools/lib/ontology.py docs/ONTOLOGY.md
 check 'static-site contrast'      config/project/project.json config/project/companions.json config/project/ontology.json
 check 'static-site runtime-export contrast' tools/lib/kit.py
 check 'php runtime-export test-host' test-host/src/DataTable/DataTableCollector.php
@@ -241,7 +241,9 @@ check 'fresh-install'             tools/tests/fixtures/fresh-app/templates/home.
 check 'test-host'                      tools/ci/playwright_summary.py tools/ci/run_provenance.py
 # the shard plan runs in the browser job (plan, verify); the timings it reads are a test file
 check 'test-host'                      tools/ci/shard_plan.py
-check 'test-host'                      config/ci/shard-timings.json
+check 'lint-kit'                  config/project/kit.json
+check 'static-site'               config/website/site.json
+check 'test-host'                      config/ci/browser-scope.json config/ci/shard-timings.json
 check ''                          tools/tests/test_shard_plan.py
 # tools' cases and their fixtures run in Tool tests, on every run: no other job
 check ''                          tools/tests/test_playwright_summary.py tools/tests/witnesses.py tools/tests/workflow_step.py tools/tests/__init__.py tools/__init__.py tools/tests/fixtures/playwright-results/timed.json tools/tests/fixtures/release-checks/projects.json

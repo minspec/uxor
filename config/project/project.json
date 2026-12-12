@@ -1,5 +1,6 @@
 {
   "version": 1,
+  "description": "Canonical UXor repository identity, branch names, cross-repo documentation URL contracts, default local ports, and minimum toolchain versions.",
   "org": "minspec",
   "repo": "minspec/uxor",
   "branches": {
@@ -30,5 +31,11 @@
   "ports": {
     "testHost": 8000,
     "website": 8037
+  },
+  "toolchain": {
+    "phpMin": "8.4",
+    "nodeMajor": 26,
+    "symfonyMin": "7.4",
+    "uxToolkitMin": "3.8.0"
   }
 }

@@ -43,13 +43,14 @@ SHARD_THRESHOLDS_S: tuple[tuple[float, int], ...] = (
 DEFAULT_UNTIMED_MS = 1000
 SCHEMA = 1
 
-# Foundational recipes whose code changes affect the entire kit and always require the full suite.
-FOUNDATIONAL_RECIPES: frozenset[str] = frozenset({"theme", "layouts", "theme-toggle", "attributes"})
+_BROWSER_SCOPE_CONFIG_REL = "config/ci/browser-scope.json"
 
-# Shared/global paths or prefixes that always force the full browser suite.
-_GLOBAL_EXACT_PATHS: frozenset[str] = frozenset(
+# Fallback constants only used when inspecting an older revision that predates config/ci/browser-scope.json.
+_DEFAULT_FOUNDATIONAL_RECIPES: frozenset[str] = frozenset({"theme", "layouts", "theme-toggle", "attributes"})
+_DEFAULT_GLOBAL_EXACT_PATHS: frozenset[str] = frozenset(
     {
         ".github/workflows/ci.yml",
+        "config/ci/browser-scope.json",
         "config/ci/playwright-image.json",
         "config/ci/shard-timings.json",
         "config/tests/lab-pages.json",
@@ -78,92 +79,91 @@ _GLOBAL_EXACT_PATHS: frozenset[str] = frozenset(
         "tools/test-host-php",
     }
 )
-_GLOBAL_PREFIXES: tuple[str, ...] = (
-    "test-host/",
-    "tools/ci/",
-    "tools/kit/",
-)
-# Reviewed non-browser tooling and GitHub files that never affect Playwright browser shards.
-# Any unknown path under tools/ or .github/ still fails closed to the full 8-shard suite.
-_NON_BROWSER_TOOLS_EXACT_PATHS: frozenset[str] = frozenset(
-    {
-        "tools/__init__.py",
-        "tools/build-static.sh",
-        "tools/check",
-        "tools/check_companions.py",
-        "tools/check_github_mentions.py",
-        "tools/check_kit_archive.py",
-        "tools/ci-changes.sh",
-        "tools/dev",
-        "tools/docs_lint.py",
-        "tools/doctor",
-        "tools/fence_coverage.py",
-        "tools/icon_lint.py",
-        "tools/js_duplication.py",
-        "tools/kit_identity.py",
-        "tools/llms_txt.py",
-        "tools/name_check.py",
-        "tools/ontology.py",
-        "tools/php-surface.php",
-        "tools/plant-fault.py",
-        "tools/readme_pairing.py",
-        "tools/readme_versions.py",
-        "tools/recipe_contracts.py",
-        "tools/recipe_imports.py",
-        "tools/release-plan.sh",
-        "tools/scaffold-recipe.py",
-        "tools/security_policy.py",
-        "tools/setup-agent",
-        "tools/test-host-router.php",
-        "tools/test_inventory.py",
-    }
-)
-_NON_BROWSER_TOOLS_PREFIXES: tuple[str, ...] = (
-    "tools/contrast/",
-    "tools/hooks/",
-    "tools/lib/",
-    "tools/monthly/",
-    "tools/tests/",
-)
-_NON_BROWSER_CONFIG_EXACT_PATHS: frozenset[str] = frozenset(
-    {
-        "config/project/project.json",
-        "config/project/companions.json",
-        "config/project/ontology.json",
-        "config/security/sinks.json",
-        "config/tests/perf-baseline.json",
-        "config/tests/planted-faults.json",
-        "config/tools/agent-setup.json",
-        "config/tools/phpstan.neon",
-    }
-)
-_NON_BROWSER_GITHUB_EXACT_PATHS: frozenset[str] = frozenset(
-    {
-        ".github/CODEOWNERS",
-        ".github/ai-credits",
-        ".github/dependabot.yml",
-        ".github/mention-allowlist",
-        ".github/pull_request_template.md",
-        ".github/workflows/audit.yml",
-        ".github/workflows/codeql.yml",
-        ".github/workflows/metadata.yml",
-        ".github/workflows/monthly.yml",
-        ".github/workflows/pages.yml",
-        ".github/workflows/refresh-images.yml",
-        ".github/workflows/release-checks.yml",
-        ".github/workflows/release.yml",
-    }
-)
+_DEFAULT_GLOBAL_PREFIXES: tuple[str, ...] = ("test-host/", "tools/ci/", "tools/kit/")
 
 
-def _is_non_browser_infra_path(path: str) -> bool:
+def _parse_browser_scope_rules(raw: Any) -> dict[str, Any]:
+    if not isinstance(raw, Mapping) or raw.get("version") != 1:
+        raise ValueError("config/ci/browser-scope.json must be a version 1 JSON object")
+
+    def _str_set(key: str) -> frozenset[str]:
+        val = raw.get(key)
+        if not isinstance(val, list) or not val or not all(isinstance(x, str) and x.strip() for x in val):
+            raise ValueError(f"config/ci/browser-scope.json: {key} must be a non-empty list of strings")
+        return frozenset(x.strip() for x in val)
+
+    def _str_tuple(key: str) -> tuple[str, ...]:
+        val = raw.get(key)
+        if not isinstance(val, list) or not val or not all(isinstance(x, str) and x.strip() for x in val):
+            raise ValueError(f"config/ci/browser-scope.json: {key} must be a non-empty list of strings")
+        return tuple(x.strip() for x in val)
+
+    return {
+        "foundational": _str_set("foundationalRecipes"),
+        "global_exact": _str_set("globalExactPaths"),
+        "global_prefixes": _str_tuple("globalPrefixes"),
+        "non_browser_tools_exact": _str_set("nonBrowserToolsExactPaths"),
+        "non_browser_tools_prefixes": _str_tuple("nonBrowserToolsPrefixes"),
+        "non_browser_config_exact": _str_set("nonBrowserConfigExactPaths"),
+        "non_browser_github_exact": _str_set("nonBrowserGithubExactPaths"),
+    }
+
+
+def _reject_early_json_constant(token: str) -> None:
+    raise ValueError(f"non-finite JSON constant is not allowed: {token}")
+
+
+def _load_default_browser_scope_rules() -> dict[str, Any]:
+    cfg_path = Path(__file__).resolve().parents[2] / _BROWSER_SCOPE_CONFIG_REL
+    if cfg_path.is_file() and not cfg_path.is_symlink():
+        try:
+            raw = json.loads(cfg_path.read_text(encoding="utf-8"), parse_constant=_reject_early_json_constant)
+            return _parse_browser_scope_rules(raw)
+        except (OSError, UnicodeDecodeError, ValueError):
+            pass
+    return {
+        "foundational": _DEFAULT_FOUNDATIONAL_RECIPES,
+        "global_exact": _DEFAULT_GLOBAL_EXACT_PATHS,
+        "global_prefixes": _DEFAULT_GLOBAL_PREFIXES,
+        "non_browser_tools_exact": frozenset(),
+        "non_browser_tools_prefixes": (),
+        "non_browser_config_exact": frozenset(),
+        "non_browser_github_exact": frozenset(),
+    }
+
+
+_DEFAULT_SCOPE_RULES: dict[str, Any] = _load_default_browser_scope_rules()
+FOUNDATIONAL_RECIPES: frozenset[str] = _DEFAULT_SCOPE_RULES["foundational"]
+_GLOBAL_EXACT_PATHS: frozenset[str] = _DEFAULT_SCOPE_RULES["global_exact"]
+_GLOBAL_PREFIXES: tuple[str, ...] = _DEFAULT_SCOPE_RULES["global_prefixes"]
+_NON_BROWSER_TOOLS_EXACT_PATHS: frozenset[str] = _DEFAULT_SCOPE_RULES["non_browser_tools_exact"]
+_NON_BROWSER_TOOLS_PREFIXES: tuple[str, ...] = _DEFAULT_SCOPE_RULES["non_browser_tools_prefixes"]
+_NON_BROWSER_CONFIG_EXACT_PATHS: frozenset[str] = _DEFAULT_SCOPE_RULES["non_browser_config_exact"]
+_NON_BROWSER_GITHUB_EXACT_PATHS: frozenset[str] = _DEFAULT_SCOPE_RULES["non_browser_github_exact"]
+
+
+def _is_non_browser_infra_path(path: str, rules: Mapping[str, Any] | None = None) -> bool:
     """Return True only for reviewed non-browser tools/, config/, and .github/ paths."""
+    active = rules if rules is not None else _DEFAULT_SCOPE_RULES
     return (
-        path in _NON_BROWSER_TOOLS_EXACT_PATHS
-        or path in _NON_BROWSER_CONFIG_EXACT_PATHS
-        or path in _NON_BROWSER_GITHUB_EXACT_PATHS
-        or any(path.startswith(prefix) for prefix in _NON_BROWSER_TOOLS_PREFIXES)
+        path in active["non_browser_tools_exact"]
+        or path in active["non_browser_config_exact"]
+        or path in active["non_browser_github_exact"]
+        or any(path.startswith(prefix) for prefix in active["non_browser_tools_prefixes"])
     )
+
+
+def _resolve_scope_rules(repo_root: Path, base_source: Any | None) -> dict[str, Any]:
+    """Load browser-scope rules from the trusted base revision (never PR HEAD when base_source is given)."""
+    if base_source is not None:
+        raw_text = base_source.read_text(_BROWSER_SCOPE_CONFIG_REL)
+        if raw_text is not None:
+            return _parse_browser_scope_rules(loads_strict_json(raw_text))
+        return _DEFAULT_SCOPE_RULES
+    cfg_path = repo_root / _BROWSER_SCOPE_CONFIG_REL
+    if cfg_path.is_file() and not cfg_path.is_symlink():
+        return _parse_browser_scope_rules(loads_strict_json(cfg_path.read_text(encoding="utf-8")))
+    return _DEFAULT_SCOPE_RULES
 _BROWSER_HELPER_RE = re.compile(r"^tests/e2e/(?:browser-[^/]+\.(?:mjs|d\.mts)|[^/]+\.test\.mjs)\Z")
 _RECIPE_GLOBAL_STYLE_RE = re.compile(r"^([^/]+)/assets/styles/[^/]+\.css\Z")
 _RECIPE_CODE_RE = re.compile(r"^([^/]+)/(?:(?:templates|assets|src|config)/.+|manifest\.json)\Z")
@@ -2182,16 +2182,21 @@ def compute_scope(
     if not browser_entries:
         return _fallback("no browser-affecting paths changed")
 
+    try:
+        scope_rules = _resolve_scope_rules(root, base_source)
+    except (OSError, UnicodeDecodeError, ValueError) as error:
+        return _fallback(f"browser-scope config invalid ({error})")
+
     for status, paths in browser_entries:
         for path in paths:
-            if path in _GLOBAL_EXACT_PATHS or _BROWSER_HELPER_RE.match(path):
+            if path in scope_rules["global_exact"] or _BROWSER_HELPER_RE.match(path):
                 return _fallback(f"shared/global path changed: {path}")
 
-            if any(path.startswith(prefix) for prefix in _GLOBAL_PREFIXES):
+            if any(path.startswith(prefix) for prefix in scope_rules["global_prefixes"]):
                 return _fallback(f"shared/global prefix changed: {path}")
 
             if path.startswith(("tools/", "config/", ".github/")):
-                if _is_non_browser_infra_path(path):
+                if _is_non_browser_infra_path(path, scope_rules):
                     ignored_non_browser.append(path)
                     continue
                 return _fallback(f"unclassified tools/config/.github path changed: {path}")
@@ -2234,7 +2239,7 @@ def compute_scope(
             m_code = _RECIPE_CODE_RE.match(path)
             if m_code and m_code.group(1) in known_recipes:
                 recipe = m_code.group(1)
-                if recipe in FOUNDATIONAL_RECIPES:
+                if recipe in scope_rules["foundational"]:
                     return _fallback(f"foundational recipe code changed: {recipe} ({path})")
                 changed_recipes.add(recipe)
                 continue

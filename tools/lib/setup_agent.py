@@ -62,14 +62,7 @@ MATE_WRAPPER_GIT_REL: str = _MATE_CFG["wrapperGitPath"]
 MATE_WRAPPER_PLACEHOLDER = f"<git-dir>/{MATE_WRAPPER_GIT_REL}"
 MATE_WRAPPER_MODE = 0o755
 
-GENERATED_PATHS: tuple[str, ...] = (
-    ".mcp.json",
-    ".serena/project.yml",
-    ".codex/config.toml",
-    ".cursor/mcp.json",
-    AGY_PLUGIN_MANIFEST_REL,
-    AGY_MCP_CONFIG_REL,
-)
+GENERATED_PATHS: tuple[str, ...] = _AGENT_SETUP_CONFIG["generatedPaths"]
 
 _TOML_BARE_KEY_RE = re.compile(r"^[A-Za-z0-9_-]+\Z")
 _TOML_HEADER_RE = re.compile(r"^\s*\[(\[)?\s*(.+?)\s*(\])?\]\s*(?:#.*)?\Z")

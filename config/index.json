@@ -1,0 +1,474 @@
+{
+  "version": 1,
+  "description": "Machine-readable catalog of every repository configuration file under config/ with domain, consumers, enforcing checks, documentation links, CI lanes, and semantic tags for docs generation and architecture graph indexing.",
+  "files": [
+    {
+      "id": "config.project.project",
+      "path": "config/project/project.json",
+      "domain": "project",
+      "format": "json",
+      "title": "Project identity and toolchain",
+      "description": "Canonical organization/repository identity, default branches, cross-repo documentation URL contracts (uxor, uxor-companion, symple, uxor-demo-app), default local ports, and minimum PHP/Node/Symfony/UX Toolkit versions.",
+      "docs": [
+        "CONTRIBUTING.md"
+      ],
+      "consumers": [
+        "tools/lib/config.py",
+        "tools/lib/doctor.py",
+        "tools/lib/scaffold.py",
+        "tools/check_companions.py",
+        "website/src/ProjectConfig.php",
+        "website/src/Website.php"
+      ],
+      "enforcedBy": [
+        "tools/tests/test_config.py"
+      ],
+      "ciLanes": [
+        "contrast",
+        "static-site"
+      ],
+      "tags": [
+        "identity",
+        "urls",
+        "toolchain",
+        "ports"
+      ],
+      "exportsToKit": false,
+      "public": true
+    },
+    {
+      "id": "config.project.kit",
+      "path": "config/project/kit.json",
+      "domain": "project",
+      "format": "json",
+      "title": "Kit archive allowlist and scaffolding defaults",
+      "description": "Allowed shipped kit archive root files, pinned upstream Symfony UX Toolkit recipe JSON schema URL, default recipe-type category mapping, and reserved top-level repository names.",
+      "docs": [
+        "CONTRIBUTING.md"
+      ],
+      "consumers": [
+        "tools/lib/config.py",
+        "tools/check_kit_archive.py",
+        "tools/lib/scaffold.py"
+      ],
+      "enforcedBy": [
+        "tools/tests/test_config.py",
+        "tools/tests/test_check_kit_archive.py",
+        "tools/tests/test_scaffold_recipe.py"
+      ],
+      "ciLanes": [
+        "lint-kit"
+      ],
+      "tags": [
+        "kit",
+        "archive",
+        "scaffolding"
+      ],
+      "exportsToKit": false,
+      "public": true
+    },
+    {
+      "id": "config.project.companions",
+      "path": "config/project/companions.json",
+      "domain": "project",
+      "format": "json",
+      "title": "Optional companion packages",
+      "description": "Declarative catalog of independent require-dev Composer companion packages (minspec/uxor-companion, minspec/symple), their trust boundaries, compatibility, and cross-repo documentation links.",
+      "docs": [
+        "INSTALL.md",
+        "SECURITY.md"
+      ],
+      "consumers": [
+        "tools/lib/companions.py",
+        "tools/check_companions.py",
+        "tools/llms_txt.py",
+        "website/src/Companions.php"
+      ],
+      "enforcedBy": [
+        "tools/tests/test_config.py",
+        "tools/tests/test_check_companions.py",
+        "tools/tests/test_llms_txt.py"
+      ],
+      "ciLanes": [
+        "contrast",
+        "static-site"
+      ],
+      "tags": [
+        "companions",
+        "ecosystem",
+        "urls",
+        "security"
+      ],
+      "exportsToKit": false,
+      "public": true
+    },
+    {
+      "id": "config.project.ontology",
+      "path": "config/project/ontology.json",
+      "domain": "project",
+      "format": "json",
+      "title": "Project ontology",
+      "description": "Maintainer-ratified architectural boundaries, canonical entities and relationships, external repo locations, and retired-term bans generating docs/ONTOLOGY.md and public recipes.json ontology metadata.",
+      "docs": [
+        "docs/ONTOLOGY.md"
+      ],
+      "consumers": [
+        "tools/lib/ontology.py",
+        "tools/ontology.py",
+        "tools/llms_txt.py",
+        "website/src/Ontology.php"
+      ],
+      "enforcedBy": [
+        "tools/tests/test_ontology.py",
+        "tools/tests/test_config.py"
+      ],
+      "ciLanes": [
+        "contrast",
+        "static-site"
+      ],
+      "tags": [
+        "ontology",
+        "boundaries",
+        "semantics",
+        "governance"
+      ],
+      "exportsToKit": false,
+      "public": true
+    },
+    {
+      "id": "config.ci.browser-scope",
+      "path": "config/ci/browser-scope.json",
+      "domain": "ci",
+      "format": "json",
+      "title": "Browser scope and shard budget",
+      "description": "Default Chromium shard count, foundational recipes, global browser-affecting paths, and reviewed non-browser infrastructure path allowlists read from the trusted base revision during CI.",
+      "docs": [
+        "docs/CI.md"
+      ],
+      "consumers": [
+        "tools/ci/select_browser_tests.py",
+        "tools/lib/config.py"
+      ],
+      "enforcedBy": [
+        "tools/tests/test_config.py",
+        "tools/tests/test_select_browser_tests.py",
+        "tools/tests/test_ci_changes_audit.py"
+      ],
+      "ciLanes": [
+        "test-host"
+      ],
+      "tags": [
+        "ci",
+        "playwright",
+        "targeting",
+        "shards"
+      ],
+      "exportsToKit": false,
+      "public": false
+    },
+    {
+      "id": "config.ci.playwright-image",
+      "path": "config/ci/playwright-image.json",
+      "domain": "ci",
+      "format": "json",
+      "title": "Pinned Playwright browser container image",
+      "description": "Digest-pinned mcr.microsoft.com/playwright container image matching package-lock.json so local runs and CI render reproducible Chromium screenshot baselines.",
+      "docs": [
+        "docs/CI.md",
+        "docs/NOTES.md"
+      ],
+      "consumers": [
+        "tests/e2e/playwright-image.mjs",
+        "tools/ci/image_cache.py",
+        "tools/ci/image_refresh.py"
+      ],
+      "enforcedBy": [
+        "tests/e2e/playwright-image.test.mjs",
+        "tools/tests/test_image_cache.py",
+        "tools/tests/test_image_refresh.py"
+      ],
+      "ciLanes": [
+        "static-site",
+        "test-host"
+      ],
+      "tags": [
+        "ci",
+        "playwright",
+        "docker",
+        "pin"
+      ],
+      "exportsToKit": false,
+      "public": false
+    },
+    {
+      "id": "config.ci.shard-timings",
+      "path": "config/ci/shard-timings.json",
+      "domain": "ci",
+      "format": "json",
+      "title": "Recorded Playwright shard timings",
+      "description": "Per-test recorded Chromium/Firefox/WebKit durations used by greedy LPT shard packing and targeted browser runtime estimation.",
+      "docs": [
+        "docs/CI.md",
+        "docs/TESTING.md"
+      ],
+      "consumers": [
+        "tools/ci/shard_plan.py",
+        "tools/ci/select_browser_tests.py",
+        "tools/check",
+        ".github/workflows/ci.yml",
+        ".github/workflows/monthly.yml",
+        ".github/workflows/release-checks.yml"
+      ],
+      "enforcedBy": [
+        "tools/tests/test_shard_plan.py",
+        "tools/tests/test_select_browser_tests.py"
+      ],
+      "ciLanes": [
+        "test-host"
+      ],
+      "tags": [
+        "ci",
+        "playwright",
+        "shards",
+        "timings"
+      ],
+      "exportsToKit": false,
+      "public": false
+    },
+    {
+      "id": "config.security.sinks",
+      "path": "config/security/sinks.json",
+      "domain": "security",
+      "format": "json",
+      "title": "Reviewed executable sink allowlist",
+      "description": "Exact path, rule, line shape, count, and rationale for every reviewed Twig |raw, DOM HTML-write, dynamic JS, PHP process, or deserialization sink across the repository.",
+      "docs": [
+        "docs/AGENT-ASSURANCE.md",
+        "docs/TESTING.md"
+      ],
+      "consumers": [
+        "tools/security_policy.py",
+        "test-host/tests/Contract/TwigAstContractTest.php"
+      ],
+      "enforcedBy": [
+        "tools/tests/test_security_policy.py",
+        "test-host/tests/Contract/TwigAstContractTest.php"
+      ],
+      "ciLanes": [
+        "php"
+      ],
+      "tags": [
+        "security",
+        "policy",
+        "sinks",
+        "twig"
+      ],
+      "exportsToKit": false,
+      "public": false
+    },
+    {
+      "id": "config.tests.contrast-pairs",
+      "path": "config/tests/contrast-pairs.json",
+      "domain": "tests",
+      "format": "json",
+      "title": "Theme WCAG token contrast pairs",
+      "description": "Foreground/background color token pairs and minimum WCAG 2 contrast ratios verified across light and dark themes.",
+      "docs": [
+        "CONTRIBUTING.md"
+      ],
+      "consumers": [
+        "tools/contrast/check.py"
+      ],
+      "enforcedBy": [
+        "tools/tests/test_contrast.py"
+      ],
+      "ciLanes": [
+        "contrast"
+      ],
+      "tags": [
+        "accessibility",
+        "contrast",
+        "theme",
+        "tokens"
+      ],
+      "exportsToKit": false,
+      "public": true
+    },
+    {
+      "id": "config.tests.lab-pages",
+      "path": "config/tests/lab-pages.json",
+      "domain": "tests",
+      "format": "json",
+      "title": "Test-host lab route inventory",
+      "description": "Canonical list of test-host /lab GET routes verified by PHPUnit route parity and walked by Playwright axe-core accessibility scans.",
+      "docs": [
+        "CONTRIBUTING.md",
+        "docs/TESTING.md"
+      ],
+      "consumers": [
+        "test-host/tests/Functional/LabPageInventoryTest.php",
+        "tests/e2e/a11y.spec.ts",
+        "tests/e2e/inventory.ts"
+      ],
+      "enforcedBy": [
+        "test-host/tests/Functional/LabPageInventoryTest.php"
+      ],
+      "ciLanes": [
+        "php",
+        "test-host"
+      ],
+      "tags": [
+        "accessibility",
+        "routes",
+        "test-host",
+        "playwright"
+      ],
+      "exportsToKit": false,
+      "public": false
+    },
+    {
+      "id": "config.tests.perf-baseline",
+      "path": "config/tests/perf-baseline.json",
+      "domain": "tests",
+      "format": "json",
+      "title": "Release interaction timing baseline",
+      "description": "Recorded Chromium interaction duration, INP, TBT, and renderer timing medians compared during release checks.",
+      "docs": [
+        "docs/TESTING.md"
+      ],
+      "consumers": [
+        "tools/ci/release_timings.py",
+        ".github/workflows/release-checks.yml"
+      ],
+      "enforcedBy": [
+        "tools/tests/test_release_timings.py"
+      ],
+      "ciLanes": [],
+      "tags": [
+        "performance",
+        "release-checks",
+        "timings"
+      ],
+      "exportsToKit": false,
+      "public": false
+    },
+    {
+      "id": "config.tests.planted-faults",
+      "path": "config/tests/planted-faults.json",
+      "domain": "tests",
+      "format": "json",
+      "title": "Planted fault verification catalog",
+      "description": "Catalog of intentional behavior regressions used by tools/plant-fault.py to verify Playwright and test suite detection sensitivity.",
+      "docs": [
+        "CONTRIBUTING.md",
+        "docs/TESTING.md"
+      ],
+      "consumers": [
+        "tools/plant-fault.py"
+      ],
+      "enforcedBy": [
+        "tools/tests/test_planted_faults.py"
+      ],
+      "ciLanes": [],
+      "tags": [
+        "testing",
+        "mutation",
+        "fault-injection"
+      ],
+      "exportsToKit": false,
+      "public": false
+    },
+    {
+      "id": "config.tools.agent-setup",
+      "path": "config/tools/agent-setup.json",
+      "domain": "tools",
+      "format": "json",
+      "title": "Local MCP and Serena setup defaults",
+      "description": "Pinned Serena upstream commit SHA and PHP LSP backends, revision-bound Symfony AI Mate launcher pinned files, and forbidden local generated config paths.",
+      "docs": [
+        "AGENTS.md",
+        ".agents/skills/contributing-dev-tooling/SKILL.md"
+      ],
+      "consumers": [
+        "tools/lib/config.py",
+        "tools/lib/setup_agent.py",
+        "tools/security_policy.py"
+      ],
+      "enforcedBy": [
+        "tools/tests/test_config.py",
+        "tools/tests/test_setup_agent.py",
+        "tools/tests/test_security_policy.py"
+      ],
+      "ciLanes": [],
+      "tags": [
+        "agents",
+        "mcp",
+        "serena",
+        "mate",
+        "security"
+      ],
+      "exportsToKit": false,
+      "public": false
+    },
+    {
+      "id": "config.tools.phpstan",
+      "path": "config/tools/phpstan.neon",
+      "domain": "tools",
+      "format": "neon",
+      "title": "PHPStan level 8 analysis configuration",
+      "description": "PHPStan level 8 static analysis configuration with Symfony container and PHPUnit extensions covering shipped recipe PHP and test-host PHP.",
+      "docs": [
+        "CONTRIBUTING.md",
+        "docs/CI.md",
+        "docs/TESTING.md"
+      ],
+      "consumers": [
+        "tools/lib/dev.py",
+        "tools/check",
+        ".github/workflows/ci.yml"
+      ],
+      "enforcedBy": [
+        "tools/tests/test_dev.py"
+      ],
+      "ciLanes": [
+        "php"
+      ],
+      "tags": [
+        "php",
+        "static-analysis",
+        "phpstan"
+      ],
+      "exportsToKit": false,
+      "public": false
+    },
+    {
+      "id": "config.website.site",
+      "path": "config/website/site.json",
+      "domain": "website",
+      "format": "json",
+      "title": "Static documentation website metadata",
+      "description": "Homepage meta description and server-only recipe static-preview notices rendered by the static documentation website.",
+      "docs": [
+        "CONTRIBUTING.md"
+      ],
+      "consumers": [
+        "website/src/SiteConfig.php",
+        "website/src/Website.php"
+      ],
+      "enforcedBy": [
+        "tools/tests/test_config.py",
+        "website/tests/SiteMetadataTest.php"
+      ],
+      "ciLanes": [
+        "static-site"
+      ],
+      "tags": [
+        "website",
+        "metadata",
+        "previews"
+      ],
+      "exportsToKit": false,
+      "public": true
+    }
+  ]
+}

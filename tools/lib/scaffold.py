@@ -9,7 +9,7 @@ import re
 from typing import Any
 
 from tools.kit_identity import kit_identity
-from tools.lib.config import load_project_config
+from tools.lib.config import load_kit_config, load_project_config
 from tools.lib.kit import (
     REPO_ROOT,
     dumps_strict_json,
@@ -18,53 +18,26 @@ from tools.lib.kit import (
     write_utf8,
 )
 
-DEFAULT_RECIPE_SCHEMA = (
-    "https://raw.githubusercontent.com/symfony/ux/"
-    "f152d0ba5b403e8086e90ce8f09bcade1405e217/src/Toolkit/schema-kit-recipe-v1.json"
-)
+_KIT_CONFIG = load_kit_config(REPO_ROOT)
+
+DEFAULT_RECIPE_SCHEMA: str = _KIT_CONFIG["recipeSchemaUrl"]
 DEFAULT_PAGES_URL: str = load_project_config(REPO_ROOT)["docsUrl"]
 
 RECIPE_TYPES: tuple[str, ...] = ("component", "block", "layout")
 
-DEFAULT_CATEGORY_BY_TYPE: dict[str, str] = {
-    "component": "More components",
-    "block": "Blocks",
-    "layout": "Layouts",
-}
+DEFAULT_CATEGORY_BY_TYPE: dict[str, str] = dict(_KIT_CONFIG["defaultCategoryByType"])
 
-DEFAULT_CATEGORIES: tuple[str, ...] = (
-    "Theme",
-    "Shared code",
-    "Basic components",
-    "More components",
-    "Forms",
-    "Authentication",
-    "Layouts",
-    "Blocks",
-)
 
-RESERVED_TOP_LEVEL_NAMES: frozenset[str] = frozenset(
-    {
-        "assets",
-        "blob-report",
-        "config",
-        "coverage",
-        "docs",
-        "node_modules",
-        "playwright-report",
-        "playwright-results",
-        "public",
-        "src",
-        "templates",
-        "test-host",
-        "test-results",
-        "tests",
-        "tools",
-        "var",
-        "vendor",
-        "website",
-    }
-)
+def _load_default_categories(root: Path) -> tuple[str, ...]:
+    raw = load_strict_json(root / "website" / "resources" / "recipe-categories.json")
+    if not isinstance(raw, list) or not raw:
+        raise ValueError("website/resources/recipe-categories.json must contain a non-empty JSON array.")
+    return tuple(str(entry["title"]).strip() for entry in raw if isinstance(entry, dict) and entry.get("title"))
+
+
+DEFAULT_CATEGORIES: tuple[str, ...] = _load_default_categories(REPO_ROOT)
+
+RESERVED_TOP_LEVEL_NAMES: frozenset[str] = _KIT_CONFIG["reservedTopLevelNames"]
 
 _RECIPE_SLUG_RE = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*\Z", re.ASCII)
 _PASCAL_NAME_RE = re.compile(r"^[A-Z][A-Za-z0-9]*\Z", re.ASCII)

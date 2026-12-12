@@ -10,41 +10,36 @@ import subprocess
 import unittest
 from typing import Any
 
+from tools.lib.config import load_browser_scope_config
 from tools.lib.kit import REPO_ROOT, dumps_strict_json, list_recipes, read_utf8
 
-ALLOWED_TEST_HOST_NON_RECIPE_PATHS: frozenset[str] = frozenset(
-    {
-        ".github/workflows/ci.yml",
-        "config/ci/playwright-image.json",
-        "config/ci/shard-timings.json",
-        "config/tests/lab-pages.json",
-        "kit.css",
-        "kit.js",
-        "manifest.json",
-        "package.json",
-        "package-lock.json",
-        "playwright.config.ts",
-        "test-host/.env",
-        "test-host/.env.dev",
-        "test-host/.gitignore",
-        "test-host/Dockerfile",
-        "test-host/compose.override.yaml",
-        "test-host/compose.yaml",
-        "test-host/composer.json",
-        "test-host/composer.lock",
-        "test-host/importmap.php",
-        "test-host/symfony.lock",
-        "tools/ci/background.py",
-        "tools/ci/browser-checkout.patterns",
-        "tools/ci/image_cache.py",
-        "tools/ci/plan_lanes.py",
-        "tools/ci/playwright_summary.py",
-        "tools/ci/run_provenance.py",
-        "tools/ci/select_browser_tests.py",
-        "tools/ci/shard_plan.py",
-        "tools/ci/wait_for_job.py",
-        "tools/test-host-php",
-    }
+_BROWSER_SCOPE = load_browser_scope_config(REPO_ROOT)
+
+ALLOWED_TEST_HOST_NON_RECIPE_PATHS: frozenset[str] = (
+    _BROWSER_SCOPE["globalExactPaths"]
+    | frozenset(
+        {
+            "test-host/.env",
+            "test-host/.env.dev",
+            "test-host/.gitignore",
+            "test-host/Dockerfile",
+            "test-host/compose.override.yaml",
+            "test-host/compose.yaml",
+            "test-host/composer.json",
+            "test-host/composer.lock",
+            "test-host/importmap.php",
+            "test-host/symfony.lock",
+            "tools/ci/background.py",
+            "tools/ci/browser-checkout.patterns",
+            "tools/ci/image_cache.py",
+            "tools/ci/plan_lanes.py",
+            "tools/ci/playwright_summary.py",
+            "tools/ci/run_provenance.py",
+            "tools/ci/select_browser_tests.py",
+            "tools/ci/shard_plan.py",
+            "tools/ci/wait_for_job.py",
+        }
+    )
 )
 
 ALLOWED_TEST_HOST_PREFIXES: tuple[str, ...] = (

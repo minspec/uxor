@@ -25,13 +25,15 @@ try:
 except ModuleNotFoundError:  # pragma: no cover - Python 3.10 fallback
     tomllib = None  # type: ignore[assignment]
 
-from tools.lib.config import load_project_config
+from tools.lib.config import load_project_config, parse_minor_version
 from tools.lib.kit import REPO_ROOT, dumps_strict_json
+
+_TOOLCHAIN = load_project_config(REPO_ROOT)["toolchain"]
 
 TRACKS: tuple[str, ...] = ("docs", "recipe", "php", "e2e", "all")
 MIN_PYTHON: tuple[int, int] = (3, 10)
-MIN_PHP: tuple[int, int] = (8, 4)
-MIN_NODE_MAJOR: int = 26
+MIN_PHP: tuple[int, int] = parse_minor_version(_TOOLCHAIN["phpMin"])
+MIN_NODE_MAJOR: int = _TOOLCHAIN["nodeMajor"]
 
 DOCS_PHP_EXTENSIONS: tuple[str, ...] = ("dom", "intl", "mbstring")
 FULL_PHP_EXTENSIONS: tuple[str, ...] = ("ctype", "dom", "iconv", "intl", "mbstring")
