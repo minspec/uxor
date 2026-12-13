@@ -282,6 +282,42 @@ class CheckCompanionsTemplateAndQuickStartTest(unittest.TestCase):
         )
         self.assertEqual(split_same_section_landing, "")
 
+    def test_template_html_parser_handles_quoted_gt_in_attributes_and_cross_heading_boundaries(self) -> None:
+        landing = "website/templates/pages/index.html.twig"
+        inline_placeholder = '<pre tabindex="0"><code>{{ quickstart_agent_commands|join("\\n") }}</code></pre>'
+
+        # Quoted `>` inside HTML attributes on <pre>, <p>, and <a> must not terminate tags early or leak attribute text as prose.
+        quoted_gt_valid = self._mutate(
+            landing,
+            lambda s: s.replace(
+                inline_placeholder,
+                '<p data-note="x > composer require --dev minspec/uxor-companion">Run setup:</p>'
+                '<pre data-title="a > b" tabindex="0"><code>composer config allow-plugins.symfony/ai-mate-composer-plugin true\n'
+                "composer config allow-plugins.minspec/symple true\n"
+                "composer require --dev minspec/uxor-companion</code></pre>",
+            ).replace(
+                '<a href="{{ path(\'app_guide\', {name: \'install\'}) }}#optional-companion-packages">Optional companion packages</a>',
+                '<a title="guide > companions" href="{{ path(\'app_guide\', {name: \'install\'}) }}#optional-companion-packages">Optional companion packages</a>',
+            ),
+        )
+        self.assertEqual(quoted_gt_valid, "")
+
+        # Approval placed before a heading in HTML cannot satisfy a composer require after the heading.
+        cross_heading_html = self._mutate(
+            landing,
+            lambda s: s.replace(
+                inline_placeholder,
+                '<pre><code>composer config allow-plugins.symfony/ai-mate-composer-plugin true\n'
+                "composer config allow-plugins.minspec/symple true</code></pre>"
+                "<h4>Install step</h4>"
+                "<pre><code>composer require --dev minspec/uxor-companion</code></pre>",
+            ),
+        )
+        self.assertRegex(
+            cross_heading_html,
+            r"website/templates/pages/index\.html\.twig runs composer require for minspec/uxor-companion without configuring required allow-plugins\.minspec/symple before composer require",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

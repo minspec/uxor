@@ -51,6 +51,15 @@ _HTML_TAG_MARKERS: tuple[str, ...] = (
     "<form",
     "<div",
     "<input",
+    "<section",
+    "</section",
+    "<pre",
+    "</pre",
+    "<code",
+    "</code",
+    "<h[1-6]",
+    "<[^>]+>",
+    "\\bhref\\s*=",
     "<twig:",
 )
 
@@ -210,6 +219,42 @@ class StructuredParsersTest(unittest.TestCase):
         self.assertEqual(jobs["php"]["name"], "Kit PHP and Runtime export")
         self.assertEqual(jobs["php"]["needs"], ["changes", "importmap"])
         self.assertEqual(jobs["php"]["steps"][0]["with"]["ini-values"], "zend.assertions=1, assert.exception=1")
+
+    def test_ci_changes_uses_shared_workflow_yaml_parser_not_line_scraping(self) -> None:
+        src = (REPO_ROOT / "tools/ci-changes.sh").read_text(encoding="utf-8")
+        self.assertIn("tools/lib/workflow_yaml.py", src)
+        self.assertIn("parse_workflow_yaml", src)
+        self.assertNotIn("JOB_RE", src)
+        self.assertNotIn("parse_sections", src)
+
+    def test_check_companions_template_parser_survives_quoted_gt_and_twig_comment_perturbations(self) -> None:
+        from tools.check_companions import extract_html_targets, parse_template_html
+
+        perturbed = (
+            '<section id="s1" data-note="a > b">'
+            '<p data-fake="x > composer require --dev minspec/uxor-companion">Intro</p>'
+            '<pre data-title="cmd > run"><code>composer config allow-plugins.minspec/symple true</code></pre>'
+            '<a title="guide > companions" href="{{ path(\'app_guide\', {name: \'install\'}) }}#optional-companion-packages">Guide</a>'
+            '<!-- <a href="https://example.com/commented">Hidden</a> -->'
+            '{# <a href="https://example.com/twig-commented">Hidden Twig</a> #}'
+            "</section>"
+        )
+        parsed = parse_template_html(perturbed)
+        self.assertEqual(len(parsed.sections), 1)
+        self.assertEqual(
+            [(is_code, chunk.strip()) for is_code, chunk in parsed.sections[0]],
+            [
+                (False, "Intro"),
+                (True, "composer config allow-plugins.minspec/symple true"),
+                (False, "Guide"),
+            ],
+        )
+        targets = extract_html_targets(perturbed)
+        self.assertEqual(
+            targets["relativeTargets"],
+            {"{{ path('app_guide', {name: 'install'}) }}#optional-companion-packages"},
+        )
+        self.assertEqual(targets["urls"], set())
 
 
 if __name__ == "__main__":
