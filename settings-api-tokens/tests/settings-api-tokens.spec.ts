@@ -153,10 +153,24 @@ describeRecipe('uxor/settings-api-tokens', () => {
             return `<!doctype html>\n${doc.documentElement.outerHTML}`;
         }, await seedResponse.text());
         expect(reloadedBody, 'preview contains an uxor-ephemeral element to remove on reload').not.toBeNull();
+        const reloadedHeaders = { ...seedResponse.headers(), 'cache-control': 'no-store' };
+        delete reloadedHeaders['content-encoding'];
+        delete reloadedHeaders['content-length'];
+        delete reloadedHeaders['transfer-encoding'];
 
         let loads = 0;
         await page.route('**/preview/settings-api-tokens/default*', async (route) => {
             loads++;
+            if (loads > 1) {
+                // Pair the DOM-stripped HTML with seedResponse's own headers so the CSP script/style nonces
+                // in Content-Security-Policy match the nonced <script>/<style> elements inside reloadedBody.
+                await route.fulfill({
+                    status: seedResponse.status(),
+                    headers: reloadedHeaders,
+                    body: reloadedBody!,
+                });
+                return;
+            }
             // Request uncompressed HTML: Firefox sends Accept-Encoding: zstd, which Caddy honors and Playwright's
             // response.text() does not decompress (compare tests/e2e/lab.layouts.spec.ts).
             const response = await route.fetch({
@@ -165,7 +179,7 @@ describeRecipe('uxor/settings-api-tokens', () => {
                     'accept-encoding': 'identity',
                 },
             });
-            const body = loads > 1 ? reloadedBody! : await response.text();
+            const body = await response.text();
             const headers = { ...response.headers(), 'cache-control': 'no-store' };
             delete headers['content-encoding'];
             delete headers['content-length'];
