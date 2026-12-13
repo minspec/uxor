@@ -101,7 +101,7 @@ See [Choosing a revision](#choosing-a-revision) for a new installation, an updat
 /* @import './theme.css'; */
 ```
 
-2. Choose a recipe from [the toolkit catalog](https://github.com/minspec/uxor/blob/0.4.0/docs/RECIPES.md). After installing it, run
+2. Choose a recipe from [the toolkit catalog](https://github.com/minspec/uxor/blob/0.4.1/docs/RECIPES.md). After installing it, run
    the `composer require` and `importmap:require` commands that Toolkit prints for its dependencies.
 
 ```bash
@@ -174,8 +174,8 @@ normal workflow; review the resulting diff and reconcile customizations.
 When integrating the optional `minspec/uxor-companion` companion package ([Optional companion packages](#optional-companion-packages)),
 preserve the application's own instructions and check `resources/uxor/index.json` in the installed package if you
 need to confirm which kit release its bundled references represent. For kit-only use, adapt the
-[optional project snippet](https://github.com/minspec/uxor/blob/0.4.0/docs/PROJECT-AGENTS-SNIPPET.md)
+[optional project snippet](https://github.com/minspec/uxor/blob/0.4.1/docs/PROJECT-AGENTS-SNIPPET.md)
 if you want to keep UXor guidance alongside your application's existing instructions.
 
 Verify the installed components in their application context using
-[application testing](https://github.com/minspec/uxor/blob/0.4.0/docs/APPLICATION-TESTING.md).
+[application testing](https://github.com/minspec/uxor/blob/0.4.1/docs/APPLICATION-TESTING.md).
