@@ -20,7 +20,7 @@ An expandable frequently asked questions section built on `Accordion`, with an o
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=faq-section#recipes). To install `faq-section` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://minspec.github.io/uxor/?recipe=faq-section#recipes). To install `faq-section` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 ## Usage
 

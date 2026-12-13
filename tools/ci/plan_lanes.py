@@ -13,6 +13,7 @@ and pull requests targeting `main` run every verification lane unconditionally f
 
 from collections.abc import Mapping
 import json
+from pathlib import Path
 import re
 import sys
 from typing import Any
@@ -26,10 +27,22 @@ LANES: tuple[str, ...] = (
     "contrast",
     "test-host",
     "workflows",
-    "prod-image",
     "engines",
 )
-DEFAULT_CHROMIUM_SHARDS = 8
+def _load_default_chromium_shards() -> int:
+    cfg = Path(__file__).resolve().parents[2] / "config" / "ci" / "browser-scope.json"
+    if cfg.is_file() and not cfg.is_symlink():
+        try:
+            raw = json.loads(cfg.read_text(encoding="utf-8"))
+            shards = raw.get("chromiumShards") if isinstance(raw, dict) else None
+            if isinstance(shards, int) and not isinstance(shards, bool) and 1 <= shards <= 20:
+                return shards
+        except (OSError, UnicodeDecodeError, ValueError):
+            pass
+    return 8
+
+
+DEFAULT_CHROMIUM_SHARDS = _load_default_chromium_shards()
 _IMPORTMAP_USERS = ("php", "runtime-export", "test-host", "engines")
 _ENGINE_BROWSERS = ("firefox", "webkit")
 _ENGINE_SHARDS = 6
@@ -118,8 +131,6 @@ def is_full_suite_required(
     engines_run: bool = False,
 ) -> bool:
     if is_release_target(ref=ref, base_ref=base_ref, event=event):
-        return True
-    if ref == "refs/heads/dev":
         return True
     if event in ("daily", "dispatch", "engines", "schedule"):
         return True
@@ -210,7 +221,7 @@ def plan_lanes(
         engines_run=(lanes["engines"] == "run"),
     )
 
-    # Feature-branch fresh-install closure scoping: never skip on dev/main/release/PR-to-main/dispatch/schedule/engines.
+    # Fresh-install closure scoping on feature branches, non-main PRs, and dev pushes; never skip on main/release/PR-to-main/dispatch/schedule/engines.
     fresh_install_note = ""
     if (
         not full_suite_required
@@ -229,7 +240,7 @@ def plan_lanes(
         elif isinstance(browser_scope, Mapping) and isinstance(browser_scope.get("fresh_install_reason"), str):
             fresh_install_note = browser_scope["fresh_install_reason"]
 
-    # Targeted browser selection: only on feature-branch runs when test-host runs and scope validates cleanly.
+    # Targeted browser selection: on feature branches, non-main PRs, and dev pushes when test-host runs and scope validates cleanly.
     chromium_mode = "full"
     effective_chromium_shards = chromium_shards
     scope_reason = "full suite"
@@ -356,7 +367,6 @@ def evaluate_verdict(
     check_job("Static site", lanes["static-site"], job_result("static-site"))
     check_job("Fresh install", lanes["fresh-install"], job_result("fresh-install"))
     check_job("Fresh install (Symfony Docker)", lanes["fresh-install"], job_result("docker-install"))
-    check_job("Production image", lanes["prod-image"], job_result("prod-image"))
     check_job("Browser checks", plan["browsers"], job_result("test-host"))
 
     summary = "\n".join(

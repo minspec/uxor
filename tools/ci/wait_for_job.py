@@ -27,7 +27,6 @@ from typing import Any
 import urllib.error
 import urllib.request
 
-_DIGITS_RE = re.compile(r"^\d+$", re.ASCII)
 _NUMBER_RE = re.compile(r"^\d+(\.\d+)?$", re.ASCII)
 _POSITIVE_INT_RE = re.compile(r"^[1-9]\d*$", re.ASCII)
 _OPTIONS = frozenset({"name", "timeout", "interval", "max-interval", "max-requests", "upstream"})
@@ -111,7 +110,7 @@ def main(argv: list[str], env: Mapping[str, str] | None = None) -> int:
     timeout_str = values.get("timeout", "")
     if not name:
         return _usage("--name is required")
-    if not _DIGITS_RE.fullmatch(timeout_str):
+    if not _NUMBER_RE.fullmatch(timeout_str):
         return _usage("--timeout <seconds> is required")
     if not _NUMBER_RE.fullmatch(values["interval"]):
         return _usage("--interval is a number of seconds")

@@ -72,7 +72,7 @@ def _step_by_id(job: MappingNode, step_id: str) -> MappingNode | None:
 class ImageCacheModuleTest(unittest.TestCase):
     def _seed_repo(self, root: Path) -> None:
         (root / "test-host/frankenphp/conf.d").mkdir(parents=True)
-        (root / "tools").mkdir(parents=True)
+        (root / "config/ci").mkdir(parents=True)
         (root / "test-host/Dockerfile").write_text(
             "FROM dunglas/frankenphp:1-php8.5@sha256:" + "a" * 64 + " AS frankenphp_upstream\n",
             encoding="utf-8",
@@ -90,7 +90,7 @@ class ImageCacheModuleTest(unittest.TestCase):
         (root / "test-host/frankenphp/conf.d/10-app.ini").write_text("expose_php=0\n", encoding="utf-8")
         (root / "test-host/frankenphp/conf.d/20-app.dev.ini").write_text("display_errors=1\n", encoding="utf-8")
         digest = "b" * 64
-        (root / "tools/playwright-image.json").write_text(
+        (root / "config/ci/playwright-image.json").write_text(
             json.dumps({"image": f"mcr.microsoft.com/playwright:v1.65.1-noble@sha256:{digest}"}) + "\n",
             encoding="utf-8",
         )
@@ -122,7 +122,7 @@ class ImageCacheModuleTest(unittest.TestCase):
             h_after_compose = dev_image_hash(root)
             self.assertNotEqual(h_after_compose, h_before_compose)
             (root / "test-host/compose.override.yaml").write_text(
-                "services:\n  php:\n    image: ${IMAGES_PREFIX:-}app-php-dev\n    build:\n      target: frankenphp_prod\n",
+                "services:\n  php:\n    image: ${IMAGES_PREFIX:-}app-php-dev\n    build:\n      target: frankenphp_base\n",
                 encoding="utf-8",
             )
             self.assertNotEqual(dev_image_hash(root), h_after_compose)
@@ -164,7 +164,7 @@ class ImageCacheModuleTest(unittest.TestCase):
             root = Path(tmp)
             self._seed_repo(root)
             expected_tag = dev_image_tag(root)
-            cache_image = "ghcr.io/xormania/uxor-cache"
+            cache_image = "ghcr.io/minspec/uxor-cache"
             expected_ref = f"{cache_image}:{expected_tag}"
 
             # 1. Hit with matching linux/amd64 arch -> tags app-php-dev and writes hit=true.
@@ -256,7 +256,7 @@ class ImageCacheModuleTest(unittest.TestCase):
             pinned = read_pinned_playwright(root)
             digest = "sha256:" + "b" * 64
             short = "b" * 12
-            cache_image = "ghcr.io/xormania/uxor-cache"
+            cache_image = "ghcr.io/minspec/uxor-cache"
             mirror_tag = f"{cache_image}:playwright-{short}"
             mirror_ref = f"{mirror_tag}@{digest}"
             upstream_ref = f"mcr.microsoft.com/playwright:v1.65.1-noble@{digest}"
@@ -376,7 +376,7 @@ class ImageCacheModuleTest(unittest.TestCase):
                 upstream_ref,
             )
 
-            # 7. Version mismatch between package-lock.json and tools/playwright-image.json fails closed.
+            # 7. Version mismatch between package-lock.json and config/ci/playwright-image.json fails closed.
             (root / "package-lock.json").write_text(
                 json.dumps({"packages": {"node_modules/@playwright/test": {"version": "1.99.0"}}}) + "\n",
                 encoding="utf-8",
@@ -393,6 +393,40 @@ class WorkflowRunnerTopologyTest(unittest.TestCase):
             re.compile(r"^\s+image:\s*\$\{IMAGES_PREFIX:-\}app-php-dev\s*$", re.MULTILINE),
             "compose.override.yaml uses app-php-dev so tagging the prebuilt image avoids any compose rebuild",
         )
+        self.assertRegex(
+            compose_override,
+            re.compile(r"^\s+target:\s*frankenphp_dev\s*$", re.MULTILINE),
+            "compose.override.yaml builds the frankenphp_dev target",
+        )
+        self.assertRegex(
+            compose_override,
+            re.compile(r"""^\s+-\s*['"]?\.\./:/app['"]?\s*$""", re.MULTILINE),
+            "compose.override.yaml bind-mounts the repository at /app",
+        )
+        self.assertRegex(
+            compose_override,
+            re.compile(r"^\s+working_dir:\s*/app/test-host\s*$", re.MULTILINE),
+            "compose.override.yaml sets working_dir to /app/test-host",
+        )
+        self.assertRegex(
+            compose_override,
+            re.compile(r"""^\s+SERVER_ROOT:\s*['"]?/app/test-host/public['"]?\s*$""", re.MULTILINE),
+            "compose.override.yaml sets SERVER_ROOT to /app/test-host/public",
+        )
+        for name in ("ci.yml", "monthly.yml", "release-checks.yml"):
+            text = (WORKFLOWS / name).read_text(encoding="utf-8")
+            sources = [
+                re.sub(r"""^['"]|['"]\Z""", "", match.group(1))
+                for match in re.finditer(r"^\s+source:\s*(\S+)\s*$", text, re.MULTILINE)
+            ]
+            self.assertGreater(len(sources), 0, f"{name} builds the test host image with a bake source")
+            for source in sources:
+                self.assertNotRegex(source, r"(?:^|/)test-host/?\Z", f"{name}: bake source {source} is test-host/, not the repository root")
+            self.assertRegex(
+                text,
+                re.compile(r"^\s+test-host/compose\.yaml\s*$", re.MULTILINE),
+                f"{name}: the bake files name test-host/compose.yaml from the root",
+            )
         for path in sorted(WORKFLOWS.glob("*.yml")):
             text = path.read_text(encoding="utf-8")
             self.assertNotRegex(
@@ -485,33 +519,78 @@ class WorkflowRunnerTopologyTest(unittest.TestCase):
         cache_job = _job_map(jobs, "cache")
         self.assertEqual(_scalar(cache_job, "runs-on"), "ubuntu-24.04", "cache must build linux/amd64 images")
 
+        steps = _steps_of(cache_job)
+        idx_by_id = {_scalar(step, "id"): idx for idx, step in enumerate(steps) if _scalar(step, "id")}
+
         dev_step = _step_by_id(cache_job, "dev-image")
         self.assertIsNotNone(dev_step)
         assert dev_step is not None
         self.assertIn("image_cache.py", _scalar(dev_step, "run"))
         self.assertIn("dev-tag", _scalar(dev_step, "run"))
 
-        bake_step = next(
-            (step for step in _steps_of(cache_job) if _scalar(step, "uses").startswith("docker/bake-action@")),
-            None,
+        # Bake evaluates repository Compose files BEFORE docker login ghcr.io so the packages: write token
+        # never sits in ~/.docker/config.json while Compose files or Dockerfile RUN layers execute.
+        build_step = _step_by_id(cache_job, "build")
+        self.assertIsNotNone(build_step, "cache job has pre-login build step")
+        assert build_step is not None
+        self.assertTrue(_scalar(build_step, "uses").startswith("docker/bake-action@"))
+        build_with = mapping_get(build_step, "with")
+        self.assertIsInstance(build_with, MappingNode)
+        assert isinstance(build_with, MappingNode)
+        self.assertEqual(_scalar(build_with, "targets"), "php")
+        build_set = _scalar(build_with, "set")
+        self.assertIn("php.platform=linux/amd64", build_set)
+        self.assertIn("php.output=type=cacheonly", build_set)
+        self.assertIn("php.cache-from=type=registry,ref=${{ steps.cache.outputs.image }}:${{ github.ref_name }}", build_set)
+        self.assertNotIn("cache-to=", build_set)
+        self.assertNotIn("type=registry\n", f"{build_set}\n")
+
+        registry_step = _step_by_id(cache_job, "registry")
+        self.assertIsNotNone(registry_step, "cache job logs into ghcr.io after build")
+        assert registry_step is not None
+        self.assertIn("docker login ghcr.io", _scalar(registry_step, "run"))
+        self.assertLess(
+            idx_by_id["build"],
+            idx_by_id["registry"],
+            "Bake must evaluate test-host/compose*.yaml before docker login ghcr.io",
         )
-        self.assertIsNotNone(bake_step)
-        assert bake_step is not None
-        with_block = mapping_get(bake_step, "with")
-        self.assertIsInstance(with_block, MappingNode)
-        assert isinstance(with_block, MappingNode)
-        bake_set = _scalar(with_block, "set")
-        self.assertIn("*.platform=linux/amd64", bake_set)
-        self.assertIn("*.tags=${{ steps.cache.outputs.image }}:${{ steps.dev-image.outputs.tag }}", bake_set)
-        self.assertIn("*.cache-to=type=registry,ref=${{ steps.cache.outputs.image }}:${{ github.ref_name }}", bake_set)
+
+        # Post-login push runs docker buildx build directly against test-host/Dockerfile (no Compose files, no secrets/ssh).
+        push_step = _step_by_id(cache_job, "push")
+        self.assertIsNotNone(push_step, "cache job has post-login push step")
+        assert push_step is not None
+        self.assertEqual(_scalar(push_step, "uses"), "", "post-login push does not invoke bake-action")
+        self.assertLess(idx_by_id["registry"], idx_by_id["push"], "push runs after registry login")
+        push_env = mapping_get(push_step, "env")
+        self.assertIsInstance(push_env, MappingNode)
+        assert isinstance(push_env, MappingNode)
+        self.assertEqual(_scalar(push_env, "CACHE_IMAGE"), "${{ steps.cache.outputs.image }}")
+        self.assertEqual(_scalar(push_env, "DEV_TAG"), "${{ steps.dev-image.outputs.tag }}")
+        self.assertEqual(_scalar(push_env, "REF_NAME"), "${{ github.ref_name }}")
+        push_run = _scalar(push_step, "run")
+        self.assertIn("docker buildx build", push_run)
+        self.assertIn("--platform linux/amd64", push_run)
+        self.assertIn("--file test-host/Dockerfile", push_run)
+        self.assertIn("--target frankenphp_dev", push_run)
+        self.assertIn('--tag "${CACHE_IMAGE}:${DEV_TAG}"', push_run)
+        self.assertIn("--output type=registry", push_run)
+        self.assertIn('"--cache-to=type=registry,ref=${CACHE_IMAGE}:${REF_NAME},mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true"', push_run)
+        for forbidden in ("compose.yaml", "compose.override.yaml", "--secret", "--ssh", "--build-context"):
+            self.assertNotIn(forbidden, push_run, f"post-login push must not reference {forbidden}")
 
         mirror_step = _step_by_id(cache_job, "mirror-playwright")
         self.assertIsNotNone(mirror_step)
         assert mirror_step is not None
+        self.assertLess(idx_by_id["registry"], idx_by_id["mirror-playwright"])
         mirror_run = _scalar(mirror_step, "run")
         self.assertIn("image_cache.py", mirror_run)
         self.assertIn("mirror-playwright", mirror_run)
         self.assertIn("-I -S -B", mirror_run)
+
+        logout_idx = next((idx for idx, step in enumerate(steps) if "docker logout ghcr.io" in _scalar(step, "run")), -1)
+        self.assertGreater(logout_idx, idx_by_id["push"], "cache job logs out after push")
+        self.assertGreater(logout_idx, idx_by_id["mirror-playwright"], "cache job logs out after mirror-playwright")
+        self.assertEqual(_scalar(steps[logout_idx], "if"), "always()", "logout runs even on failure")
 
     def test_with_playwright_browser_uses_image_cache_with_isolated_python(self) -> None:
         script = (REPO_ROOT / "tools/ci/with-playwright-browser.sh").read_text(encoding="utf-8")
@@ -570,7 +649,6 @@ class WorkflowRunnerTopologyTest(unittest.TestCase):
                 "static-site": "ubuntu-24.04",
                 "fresh-install": "ubuntu-24.04-arm",
                 "docker-install": "ubuntu-24.04",
-                "prod-image": "ubuntu-24.04",
                 "cache": "ubuntu-24.04",
                 "test-host": "ubuntu-24.04",
                 "result": "ubuntu-24.04-arm",
@@ -582,7 +660,6 @@ class WorkflowRunnerTopologyTest(unittest.TestCase):
                 "release-plan": "ubuntu-24.04-arm",
                 "checks": "ubuntu-24.04",
                 "engines": "ubuntu-24.04",
-                "prod-image": "ubuntu-24.04",
                 "complete": "ubuntu-24.04-arm",
                 "verdict": "ubuntu-24.04-arm",
                 "issue": "ubuntu-24.04-arm",

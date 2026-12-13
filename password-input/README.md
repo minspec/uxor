@@ -19,7 +19,7 @@ A password field with an accessible show/hide toggle, optional live strength met
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=password-input#recipes). To install `password-input` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://minspec.github.io/uxor/?recipe=password-input#recipes). To install `password-input` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 ## Usage
 

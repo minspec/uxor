@@ -15,7 +15,7 @@ A password-change settings card rendering a Symfony form through the form theme,
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=settings-password#recipes). To install `settings-password` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://minspec.github.io/uxor/?recipe=settings-password#recipes). To install `settings-password` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 ## Usage
 

@@ -59,7 +59,7 @@ For this example, install the [segmented-control](../segmented-control/README.md
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=resource-index#recipes). To install `resource-index` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://minspec.github.io/uxor/?recipe=resource-index#recipes). To install `resource-index` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 ## Usage
 

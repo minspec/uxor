@@ -20,7 +20,7 @@ An exclusive pill switcher with roving-tabindex keyboard navigation, RTL support
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=segmented-control#recipes). To install `segmented-control` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://minspec.github.io/uxor/?recipe=segmented-control#recipes). To install `segmented-control` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 ## Usage
 

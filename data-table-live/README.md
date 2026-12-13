@@ -10,7 +10,7 @@ The `data-table` recipe as a Live Component: search while typing, filters, sorta
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=data-table-live#recipes). To install `data-table-live` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://minspec.github.io/uxor/?recipe=data-table-live#recipes). To install `data-table-live` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 Run `ux:install` from your project's root directory: this recipe copies `AbstractLiveDataTable` into
 `src/UXor/DataTableLive/` (namespace `App\UXor\DataTableLive`), and installs the `data-table` recipe,

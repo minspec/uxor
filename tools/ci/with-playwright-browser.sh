@@ -29,7 +29,7 @@ fi
 [ "$#" -gt 0 ]
 image=$(python3 -I -S -B "$root/tools/ci/image_cache.py" resolve-playwright --root "$suite" "${cache_args[@]}")
 
-port=3000
+port=$(python3 -I -S -B -c 'import json, sys; print(int(json.load(open(sys.argv[1], encoding="utf-8"))["ports"]["playwrightBrowser"]))' "$root/config/project/project.json")
 if [ -n "$(ss -Hltn "sport = :$port")" ]; then
     echo "The loopback browser server port $port is already in use." >&2
     exit 1

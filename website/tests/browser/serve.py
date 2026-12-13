@@ -20,7 +20,7 @@ with tempfile.TemporaryDirectory(prefix="uxor-website-") as public:
     else:
         subprocess.run([
             os.environ.get("PHP_BINARY", "php"), "website/bin/build", str(site),
-            "--base-path=/uxor", "--site-url=https://xormania.github.io/uxor",
+            "--base-path=/uxor", "--site-url=https://minspec.github.io/uxor",
         ], check=True)
     if not (site / "index.html").is_file():
         raise FileNotFoundError(site / "index.html")

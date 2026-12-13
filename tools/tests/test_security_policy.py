@@ -18,6 +18,8 @@ import unittest
 from tools.lib.workflow_yaml import MAX_DECODED_BYTES
 from tools.security_policy import (
     ALLOWED_LEGACY_MJS,
+    FORBIDDEN_TRACKED_PATHS,
+    REQUIRED_OWNERS,
     REQUIRED_PYTHON_INITS,
     SETUP_NODE_JOBS,
     _dumps_strict_json,
@@ -26,6 +28,7 @@ from tools.security_policy import (
     agent_instruction_problems,
     agent_skill_problems,
     codeowner_problems,
+    compose_problems,
     generated_path_problems,
     mjs_ratchet_problems,
     python_init_problems,
@@ -35,7 +38,9 @@ from tools.security_policy import (
     sink_problems,
     skill_files,
     support_problems,
+    test_host_compose_problems,
     tools_init_problems,
+    tracked_symlink_problems,
     workflow_problems,
     workflow_python_isolation_problems,
 )
@@ -815,6 +820,35 @@ jobs:
             self.assertIn("widget/src/shebang-script:3: unreviewed php-process-execution", output)
             self.assertEqual(len(problems), 5)
 
+    def test_scans_nested_tests_directories_under_shipped_recipe_code_while_skipping_recipe_tests_dir(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="uxor-nested-tests-policy-") as tmp:
+            root = Path(tmp)
+            fixture_files = {
+                "widget/manifest.json": json.dumps({"copy-files": {"templates/": "templates/", "assets/": "assets/"}}),
+                "widget/tests/foo.spec.ts": "eval('ignored in recipe tests');\n",
+                "widget/tests/helper.js": "eval('ignored in recipe tests');\n",
+                "widget/templates/tests/Payload.html.twig": "<div>{{ payload|raw }}</div>\n",
+                "widget/assets/tests/payload.js": "target.innerHTML = userInput;\n",
+            }
+            for rel_path, content in fixture_files.items():
+                abs_path = root / rel_path
+                abs_path.parent.mkdir(parents=True, exist_ok=True)
+                abs_path.write_text(content, encoding="utf-8")
+
+            files = security_files(root)
+            self.assertEqual(
+                sorted(item["path"] for item in files),
+                [
+                    "widget/assets/tests/payload.js",
+                    "widget/templates/tests/Payload.html.twig",
+                ],
+            )
+            problems = sink_problems(files, [])
+            output = "\n".join(problems)
+            self.assertIn("widget/templates/tests/Payload.html.twig:1: unreviewed twig-raw", output)
+            self.assertIn("widget/assets/tests/payload.js:1: unreviewed dom-html-write", output)
+            self.assertEqual(len(problems), 2)
+
     def test_finds_symfony_process_as_php_process_execution(self) -> None:
         files = [
             {
@@ -1002,6 +1036,48 @@ $other = buildHandler('unserialize')($arg);
         self.assertIn("website/.phpunit.cache", composer)
         self.assertRegex(composer, re.compile(r"^vendor/autoload\.php: ", re.MULTILINE))
 
+    def test_rejects_tracked_local_mcp_and_serena_config_paths(self) -> None:
+        self.assertEqual(
+            FORBIDDEN_TRACKED_PATHS,
+            (
+                ".mcp.json",
+                ".serena",
+                ".codex/config.toml",
+                ".cursor/mcp.json",
+                ".agents/plugins/uxor-local",
+            ),
+        )
+        # Shared tracked agent files remain allowed.
+        self.assertEqual(
+            generated_path_problems(
+                [
+                    "AGENTS.md",
+                    "CLAUDE.md",
+                    ".agents/skills/contributing-dev-tooling/SKILL.md",
+                    ".claude/skills/contributing-dev-tooling",
+                    "test-host/AGENTS.md",
+                ]
+            ),
+            [],
+        )
+        # Every local generated MCP/Serena path (exact or nested) must be rejected.
+        forbidden_cases = (
+            ".mcp.json",
+            ".serena",
+            ".serena/project.yml",
+            ".serena/cache/index.json",
+            ".codex/config.toml",
+            ".cursor/mcp.json",
+            ".agents/plugins/uxor-local",
+            ".agents/plugins/uxor-local/plugin.json",
+            ".agents/plugins/uxor-local/mcp_config.json",
+        )
+        for path in forbidden_cases:
+            problems = generated_path_problems([path])
+            self.assertEqual(len(problems), 1, f"expected tracked path {path!r} to be rejected")
+            self.assertIn("local generated MCP/Serena configuration must not be tracked", problems[0])
+            self.assertTrue(problems[0].startswith(f"{path}: "), problems[0])
+
     def test_mjs_ratchet_is_locked_at_zero_allows_e2e_and_rejects_new_or_stale_entries(self) -> None:
         self.assertEqual(ALLOWED_LEGACY_MJS, ())
         baseline = [
@@ -1010,7 +1086,7 @@ $other = buildHandler('unserialize')($arg);
             "tests/e2e/coverage.ts",
             "tests/e2e/new-e2e-helper.mjs",
             "tools/security_policy.py",
-            "tools/tests/fixtures/sync-test-host/widget/assets/controllers/widget_controller.js",
+            "widget/assets/controllers/widget_controller.js",
             "playwright.config.ts",
             "kit.js",
         ]
@@ -1160,51 +1236,7 @@ $other = buildHandler('unserialize')($arg);
         self.assertIn("0.2.x", "\n".join(support_problems(changelog, "| 0.1.x | yes |\n")))
 
     def test_codeowners_allows_component_owners_while_retaining_final_maintainer_block(self) -> None:
-        protected_paths = [
-            "/.agents/",
-            "/.claude/",
-            "/.github/",
-            "/AGENTS.md",
-            "/CLAUDE.md",
-            "/SECURITY.md",
-            "/test-host/tests/Contract/TwigAstContractAnalyzer.php",
-            "/test-host/tests/Contract/TwigAstContractTest.php",
-            "/tools/__init__.py",
-            "/tools/check",
-            "/tools/check_companions.py",
-            "/tools/companions.json",
-            "/tools/contrast/__init__.py",
-            "/tools/lib/__init__.py",
-            "/tools/lib/js_ast.py",
-            "/tools/lib/ontology.py",
-            "/tools/lib/php-sinks.php",
-            "/tools/lib/workflow_yaml.py",
-            "/tools/monthly/__init__.py",
-            "/tools/ontology.json",
-            "/tools/ontology.py",
-            "/tools/check_kit_archive.py",
-            "/tools/ci-changes.sh",
-            "/tools/ci/__init__.py",
-            "/tools/ci/image_cache.py",
-            "/tools/ci/image_refresh.py",
-            "/tools/ci/plan_lanes.py",
-            "/tools/ci/select_browser_tests.py",
-            "/tools/php-surface.php",
-            "/tools/release-plan.sh",
-            "/tools/security_policy.py",
-            "/tools/security-sinks.json",
-            "/tools/tests/__init__.py",
-            "/tools/tests/release-plan.sh",
-            "/tools/tests/test_check_kit_archive.py",
-            "/tools/tests/test_check.py",
-            "/tools/tests/test_image_cache.py",
-            "/tools/tests/test_image_refresh.py",
-            "/tools/tests/test_js_ast.py",
-            "/tools/tests/test_security_policy.py",
-            "/tools/tests/test_select_browser_tests.py",
-            "/tools/tests/test_workflow_yaml.py",
-            "/tools/tests/witnesses.py",
-        ]
+        protected_paths = [pattern for pattern in REQUIRED_OWNERS if pattern != "*"]
 
         def policy(maintainers: str, components: list[str] | None = None) -> str:
             return "\n".join([f"* {maintainers}", *(components or []), *(f"{p} {maintainers}" for p in protected_paths)])
@@ -1236,12 +1268,14 @@ $other = buildHandler('unserialize')($arg);
             ("root rule after a component rule", f"/calendar/ @calendar-owner\n{valid}", r"first rule"),
             ("empty component ownership", policy("@example/maintainers", ["/button/"]), r"must have owners"),
             ("missing protected rule", valid.replace("/AGENTS.md @example/maintainers\n", ""), r"protected ownership rule for /AGENTS\.md"),
+            ("missing tools seam rule", valid.replace("/tools/ @example/maintainers", ""), r"protected ownership rule for /tools/"),
             ("duplicate protected rule", f"{valid}\n/AGENTS.md @example/maintainers\n", r"exactly one protected"),
             ("protected rule adds a non-maintainer", valid.replace("/AGENTS.md @example/maintainers", "/AGENTS.md @example/maintainers @component-owner"), r"only by the root maintainers"),
             ("protected rule drops a maintainer", valid.replace("/AGENTS.md @example/maintainers", "/AGENTS.md @component-owner"), r"retain the root maintainer"),
             ("one of two maintainers is dropped", policy("@maintainer-one @maintainer-two").replace("/AGENTS.md @maintainer-one @maintainer-two", "/AGENTS.md @maintainer-one"), r"retain the root maintainer"),
             ("later broad override", f"{valid}\n** @another-owner\n", r"final block"),
             ("later workflow override", f"{valid}\n/.github/workflows/ @another-owner\n", r"final block"),
+            ("later tools override", f"{valid}\n/tools/check @another-owner\n", r"final block"),
         )
         for name, source, expected in cases:
             self.assertRegex("\n".join(codeowner_problems(source)), expected, name)
@@ -1249,50 +1283,79 @@ $other = buildHandler('unserialize')($arg);
     def test_agent_setup_and_ci_controls_are_protected_in_codeowners_and_required_owners(self) -> None:
         source = (REPO_ROOT / ".github" / "CODEOWNERS").read_text(encoding="utf-8")
 
-        def matches_rule(line: str, path: str) -> bool:
+        def parse_rule(line: str) -> str | None:
             stripped = re.sub(r"\s+#.*\Z", "", line).strip()
             parts = stripped.split()
-            return bool(parts) and parts[0] == path
+            return parts[0] if parts else None
 
-        agent_setup = (
+        lines = source.split("\n")
+        protected_rules = [p for p in REQUIRED_OWNERS if p != "*"]
+        declared_rules = [r for line in lines if (r := parse_rule(line)) is not None]
+        missing_rules = [p for p in protected_rules if p not in declared_rules]
+        unrequired_rules = []
+        for pattern in protected_rules:
+            without = "\n".join(line for line in lines if parse_rule(line) != pattern)
+            if not any(problem.endswith(f"protected ownership rule for {pattern}") for problem in codeowner_problems(without)):
+                unrequired_rules.append(pattern)
+        self.assertEqual({"missing": missing_rules, "unrequired": unrequired_rules}, {"missing": [], "unrequired": []})
+
+        def covered_by(path: str) -> list[str]:
+            return [
+                pattern
+                for pattern in protected_rules
+                if pattern == path or (pattern.endswith("/") and path.startswith(pattern))
+            ]
+
+        critical_paths = (
             "/AGENTS.md",
             "/CLAUDE.md",
-            "/.agents/",
-            "/.claude/",
+            "/SECURITY.md",
+            "/.agents/skills/contributing-pr-review/SKILL.md",
+            "/.claude/skills/contributing-pr-review",
+            "/.devcontainer/devcontainer.json",
+            "/.github/workflows/ci.yml",
+            "/config/index.json",
+            "/config/project/project.json",
+            "/config/project/kit.json",
+            "/config/project/companions.json",
+            "/config/project/ontology.json",
+            "/config/security/sinks.json",
+            "/config/ci/browser-scope.json",
+            "/config/ci/playwright-image.json",
+            "/config/tools/agent-setup.json",
+            "/config/website/site.json",
             "/test-host/tests/Contract/TwigAstContractAnalyzer.php",
             "/test-host/tests/Contract/TwigAstContractTest.php",
             "/tools/__init__.py",
             "/tools/check",
+            "/tools/check_companions.py",
             "/tools/contrast/__init__.py",
             "/tools/lib/__init__.py",
+            "/tools/lib/config.py",
             "/tools/lib/js_ast.py",
+            "/tools/lib/ontology.py",
             "/tools/lib/php-sinks.php",
             "/tools/lib/workflow_yaml.py",
             "/tools/monthly/__init__.py",
+            "/tools/ontology.py",
+            "/tools/check_kit_archive.py",
             "/tools/ci-changes.sh",
             "/tools/ci/__init__.py",
             "/tools/ci/image_cache.py",
+            "/tools/ci/image_refresh.py",
             "/tools/ci/plan_lanes.py",
+            "/tools/ci/run_python_tests.py",
             "/tools/ci/select_browser_tests.py",
             "/tools/php-surface.php",
+            "/tools/release-plan.sh",
             "/tools/security_policy.py",
             "/tools/tests/__init__.py",
             "/tools/tests/test_check.py",
-            "/tools/tests/test_image_cache.py",
-            "/tools/tests/test_js_ast.py",
             "/tools/tests/test_security_policy.py",
-            "/tools/tests/test_select_browser_tests.py",
-            "/tools/tests/test_workflow_yaml.py",
             "/tools/tests/witnesses.py",
         )
-        lines = source.split("\n")
-        unprotected = [p for p in agent_setup if not any(matches_rule(line, p) for line in lines)]
-        unrequired = []
-        for path in agent_setup:
-            without = "\n".join(line for line in lines if not matches_rule(line, path))
-            if not any(problem.endswith(f"protected ownership rule for {path}") for problem in codeowner_problems(without)):
-                unrequired.append(path)
-        self.assertEqual({"unprotected": unprotected, "unrequired": unrequired}, {"unprotected": [], "unrequired": []})
+        uncovered = [p for p in critical_paths if not covered_by(p)]
+        self.assertEqual(uncovered, [], "seam-directory REQUIRED_OWNERS must cover every critical control path")
 
     def test_keeps_required_safety_and_policy_instructions_in_agents(self) -> None:
         instructions = "\n".join(
@@ -1301,7 +1364,7 @@ $other = buildHandler('unserialize')($arg);
                 "Never read, print, copy or send credentials",
                 "python3 -I -S -B tools/security_policy.py",
                 "Every release verifies the full product fresh",
-                "Treat `tools/ontology.json` as a low-entropy, maintainer-ratified carrier",
+                "Treat `config/project/ontology.json` as a low-entropy, maintainer-ratified carrier",
             )
         )
         self.assertEqual(agent_instruction_problems(instructions), [])
@@ -1525,10 +1588,16 @@ description: Use when asked what merging a release into main starts.
             def _make_repo(name: str, *, defective_agents: bool) -> Path:
                 root = tmp_path / name
                 (root / ".github" / "workflows").mkdir(parents=True)
+                (root / "config" / "security").mkdir(parents=True)
+                (root / "config" / "tools").mkdir(parents=True)
+                (root / "test-host").mkdir(parents=True)
                 (root / "tools" / "lib").mkdir(parents=True)
+                shutil.copy2(REPO_ROOT / "test-host" / "compose.yaml", root / "test-host" / "compose.yaml")
+                shutil.copy2(REPO_ROOT / "test-host" / "compose.override.yaml", root / "test-host" / "compose.override.yaml")
                 shutil.copy2(REPO_ROOT / "tools" / "check", root / "tools" / "check")
                 shutil.copy2(REPO_ROOT / "tools" / "security_policy.py", root / "tools" / "security_policy.py")
-                shutil.copy2(REPO_ROOT / "tools" / "security-sinks.json", root / "tools" / "security-sinks.json")
+                shutil.copy2(REPO_ROOT / "config" / "security" / "sinks.json", root / "config" / "security" / "sinks.json")
+                shutil.copy2(REPO_ROOT / "config" / "tools" / "agent-setup.json", root / "config" / "tools" / "agent-setup.json")
                 shutil.copy2(REPO_ROOT / "tools" / "lib" / "js_ast.py", root / "tools" / "lib" / "js_ast.py")
                 shutil.copy2(REPO_ROOT / "tools" / "lib" / "php-sinks.php", root / "tools" / "lib" / "php-sinks.php")
                 shutil.copy2(REPO_ROOT / "tools" / "lib" / "workflow_yaml.py", root / "tools" / "lib" / "workflow_yaml.py")
@@ -1538,7 +1607,7 @@ description: Use when asked what merging a release into main starts.
                     init_path = root / init_rel
                     init_path.parent.mkdir(parents=True, exist_ok=True)
                     init_path.write_text("", encoding="utf-8")
-                (root / "tools" / "security-sinks.json").write_text("[]\n", encoding="utf-8")
+                (root / "config" / "security" / "sinks.json").write_text("[]\n", encoding="utf-8")
                 (root / "CHANGELOG.md").write_text("# Changelog\n\n## [0.1.0]\n", encoding="utf-8")
                 (root / "SECURITY.md").write_text("| 0.1.x | yes |\n", encoding="utf-8")
                 if defective_agents:
@@ -1634,6 +1703,7 @@ description: Use when asked what merging a release into main starts.
                 *,
                 symlink: str | None = None,
                 unlink: str | None = None,
+                required_owners: tuple[str, ...] = REQUIRED_OWNERS,
             ) -> CheckOutcome:
                 target = None
                 original = b""
@@ -1651,7 +1721,7 @@ description: Use when asked what merging a release into main starts.
                     original = target.read_bytes()
                     target.unlink()
                 try:
-                    problems = python_init_problems(tracked, root=root)
+                    problems = python_init_problems(tracked, root=root, required_owners=required_owners)
                     return CheckOutcome(ok=not problems, output="\n".join(problems))
                 finally:
                     if target is not None:
@@ -1659,6 +1729,15 @@ description: Use when asked what merging a release into main starts.
                             target.unlink()
                         target.write_bytes(original)
 
+            narrow_owners = (
+                "*",
+                "/tools/__init__.py",
+                "/tools/ci/",
+                "/tools/contrast/",
+                "/tools/lib/",
+                "/tools/monthly/",
+                "/tools/tests/",
+            )
             base_tracked = list(REQUIRED_PYTHON_INITS)
             assert_witnesses_detected(
                 self,
@@ -1689,11 +1768,13 @@ description: Use when asked what merging a release into main starts.
                     ),
                     WitnessCase(
                         name="unit-unprotected-tools-init",
-                        description="Tracked tools/extra/__init__.py missing from REQUIRED_OWNERS is rejected",
+                        description="Tracked tools/extra/__init__.py uncovered by required_owners is rejected while /tools/ covers it",
                         expected_diagnostic="tools/extra/__init__.py: tracked Python package initializer under tools/ must be protected in REQUIRED_OWNERS",
-                        run_healthy=lambda: _check_init(base_tracked),
-                        run_defective=lambda: _check_init([*base_tracked, "tools/extra/__init__.py"]),
-                        run_control=lambda: _check_init(base_tracked),
+                        run_healthy=lambda: _check_init(base_tracked, required_owners=narrow_owners),
+                        run_defective=lambda: _check_init(
+                            [*base_tracked, "tools/extra/__init__.py"], required_owners=narrow_owners
+                        ),
+                        run_control=lambda: _check_init([*base_tracked, "tools/extra/__init__.py"]),
                     ),
                     WitnessCase(
                         name="unit-deleted-tools-init-from-tracked",
@@ -1737,6 +1818,7 @@ description: Use when asked what merging a release into main starts.
             )
 
         policy_cmd = [sys.executable, "-I", "-S", "-B", "tools/security_policy.py"]
+        healthy_cli = run_in_scratch_clone(REPO_ROOT, [], policy_cmd)
         assert_witnesses_detected(
             self,
             [
@@ -1744,41 +1826,41 @@ description: Use when asked what merging a release into main starts.
                     name="cli-non-empty-tools-init",
                     description="Scratch-clone security_policy.py rejects non-empty tools/__init__.py",
                     expected_diagnostic="tools/__init__.py: package initializer under tools/ must be empty (0 bytes)",
-                    run_healthy=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                    run_healthy=lambda: healthy_cli,
                     run_defective=lambda: run_in_scratch_clone(
                         REPO_ROOT, [("tools/__init__.py", "", "import os\n")], policy_cmd
                     ),
-                    run_control=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                    run_control=lambda: healthy_cli,
                 ),
                 WitnessCase(
                     name="cli-non-empty-tools-lib-init",
                     description="Scratch-clone security_policy.py rejects non-empty tools/lib/__init__.py",
                     expected_diagnostic="tools/lib/__init__.py: package initializer under tools/ must be empty (0 bytes)",
-                    run_healthy=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                    run_healthy=lambda: healthy_cli,
                     run_defective=lambda: run_in_scratch_clone(
                         REPO_ROOT, [("tools/lib/__init__.py", "", "x = 1\n")], policy_cmd
                     ),
-                    run_control=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                    run_control=lambda: healthy_cli,
                 ),
                 WitnessCase(
                     name="cli-deleted-tools-init",
                     description="Scratch-clone security_policy.py rejects deleting tools/__init__.py",
                     expected_diagnostic="tools/__init__.py: required Python package initializer under tools/ is missing from git-tracked files",
-                    run_healthy=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                    run_healthy=lambda: healthy_cli,
                     run_defective=lambda: run_in_scratch_clone(
                         REPO_ROOT, [], policy_cmd, delete_files=("tools/__init__.py",)
                     ),
-                    run_control=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                    run_control=lambda: healthy_cli,
                 ),
                 WitnessCase(
                     name="cli-deleted-tools-lib-init",
                     description="Scratch-clone security_policy.py rejects deleting tools/lib/__init__.py",
                     expected_diagnostic="tools/lib/__init__.py: required Python package initializer under tools/ is missing from git-tracked files",
-                    run_healthy=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                    run_healthy=lambda: healthy_cli,
                     run_defective=lambda: run_in_scratch_clone(
                         REPO_ROOT, [], policy_cmd, delete_files=("tools/lib/__init__.py",)
                     ),
-                    run_control=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                    run_control=lambda: healthy_cli,
                 ),
             ],
         )
@@ -2030,6 +2112,7 @@ description: Use when asked what merging a release into main starts.
 
         # End-to-end scratch-clone CLI witnesses proving tools/security_policy.py detects each bypass.
         policy_cmd = [sys.executable, "-I", "-S", "-B", "tools/security_policy.py"]
+        healthy_cli = run_in_scratch_clone(REPO_ROOT, [], policy_cmd)
         assert_witnesses_detected(
             self,
             [
@@ -2037,7 +2120,7 @@ description: Use when asked what merging a release into main starts.
                     name="cli-extra-unlisted-workflow",
                     description="Scratch-clone security_policy.py rejects new .github/workflows/extra.yml running plain python3",
                     expected_diagnostic=".github/workflows/extra.yml:",
-                    run_healthy=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                    run_healthy=lambda: healthy_cli,
                     run_defective=lambda: run_in_scratch_clone(
                         REPO_ROOT,
                         [],
@@ -2059,7 +2142,7 @@ description: Use when asked what merging a release into main starts.
                     name="cli-unversioned-python",
                     description="Scratch-clone security_policy.py rejects unversioned python tools/foo.py",
                     expected_diagnostic="Python invocation must pass -I -S -B (isolated, no-site, no-bytecode): python",
-                    run_healthy=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                    run_healthy=lambda: healthy_cli,
                     run_defective=lambda: run_in_scratch_clone(
                         REPO_ROOT,
                         [
@@ -2087,7 +2170,7 @@ description: Use when asked what merging a release into main starts.
                     name="cli-direct-executable-py-script",
                     description="Scratch-clone security_policy.py rejects direct ./tools/security_policy.py execution",
                     expected_diagnostic="direct execution of Python script bypasses python3 -I -S -B: ./tools/security_policy.py",
-                    run_healthy=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                    run_healthy=lambda: healthy_cli,
                     run_defective=lambda: run_in_scratch_clone(
                         REPO_ROOT,
                         [
@@ -2099,13 +2182,13 @@ description: Use when asked what merging a release into main starts.
                         ],
                         policy_cmd,
                     ),
-                    run_control=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                    run_control=lambda: healthy_cli,
                 ),
                 WitnessCase(
                     name="cli-trailing-fast-comment-bypass",
                     description="Scratch-clone security_policy.py rejects python3 tools/security_policy.py # --fast",
                     expected_diagnostic="Python invocation must pass -I -S -B (isolated, no-site, no-bytecode): python3",
-                    run_healthy=lambda: run_in_scratch_clone(REPO_ROOT, [], policy_cmd),
+                    run_healthy=lambda: healthy_cli,
                     run_defective=lambda: run_in_scratch_clone(
                         REPO_ROOT,
                         [
@@ -2233,6 +2316,196 @@ description: Use when asked what merging a release into main starts.
             "#!env " + "-= " * 10000 + "\n",
         ):
             self.assertFalse(_has_node_shebang(negative), negative[:60])
+
+    def test_rejects_tracked_symlinks_outside_claude_skills_mirrors(self) -> None:
+        tracked = subprocess.run(["git", "ls-files", "-z"], cwd=REPO_ROOT, capture_output=True, check=True)
+        repo_paths = [p for p in tracked.stdout.decode("utf-8", errors="surrogateescape").split("\0") if p]
+        self.assertEqual(tracked_symlink_problems(repo_paths, root=REPO_ROOT), [])
+
+        with tempfile.TemporaryDirectory(prefix="uxor-symlink-policy-") as tmp:
+            root = Path(tmp)
+            (root / ".agents/skills/sample").mkdir(parents=True)
+            (root / ".agents/skills/sample/SKILL.md").write_text("# Sample\n", encoding="utf-8")
+            (root / ".claude/skills").mkdir(parents=True)
+            os.symlink("../../.agents/skills/sample", root / ".claude/skills/sample")
+            (root / "button/templates").mkdir(parents=True)
+            (root / "button/templates/Button.html.twig").write_text("<button />\n", encoding="utf-8")
+            (root / "website/src").mkdir(parents=True)
+            (root / "tools").mkdir(parents=True)
+
+            self.assertEqual(
+                tracked_symlink_problems(
+                    [".agents/skills/sample/SKILL.md", ".claude/skills/sample", "button/templates/Button.html.twig"],
+                    root=root,
+                ),
+                [],
+            )
+
+            bad_links = (
+                "button/templates/Alias.html.twig",
+                "website/src/Alias.php",
+                "website/bin/alias",
+                "test-host/src/Alias.php",
+                "test-host/bin/alias",
+                ".github/alias.yml",
+                "tools/alias.py",
+                ".claude/skills/nested/link.md",
+            )
+            for rel in bad_links:
+                dest = root / rel
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                os.symlink(str(root / "button/templates/Button.html.twig"), dest)
+
+            problems = tracked_symlink_problems(bad_links, root=root)
+            self.assertEqual(len(problems), len(bad_links))
+            for rel in bad_links:
+                self.assertIn(f"{rel}: tracked symlink is not allowed outside .claude/skills/", problems)
+
+        # End-to-end CLI witness: tracking a symlink under an executable root fails security_policy.py closed.
+        policy_cmd = [sys.executable, "-I", "-S", "-B", "tools/security_policy.py"]
+        with tempfile.TemporaryDirectory(prefix="uxor-symlink-cli-") as tmp:
+            clone = Path(tmp) / "repo"
+            subprocess.run(["git", "clone", "-q", str(REPO_ROOT), str(clone)], check=True)
+            link_path = clone / "tools" / "symlink_witness.py"
+            os.symlink("security_policy.py", link_path)
+            subprocess.run(["git", "add", "tools/symlink_witness.py"], cwd=clone, check=True)
+            res = subprocess.run(policy_cmd, cwd=clone, text=True, capture_output=True, check=False)
+            self.assertNotEqual(res.returncode, 0, "tracked symlink under tools/ must fail security_policy.py")
+            self.assertIn(
+                "tools/symlink_witness.py: tracked symlink is not allowed outside .claude/skills/",
+                res.stdout + res.stderr,
+            )
+
+    def test_rejects_secrets_ssh_and_unreviewed_build_directives_in_test_host_compose_files(self) -> None:
+        tracked = subprocess.run(["git", "ls-files", "-z"], cwd=REPO_ROOT, capture_output=True, check=True)
+        repo_paths = [p for p in tracked.stdout.decode("utf-8", errors="surrogateescape").split("\0") if p]
+        self.assertEqual(test_host_compose_problems(repo_paths, root=REPO_ROOT), [])
+
+        safe_override = (
+            "---\n"
+            "services:\n"
+            "  php:\n"
+            "    image: app-php-dev\n"
+            "    build:\n"
+            "      context: ..\n"
+            "      dockerfile: test-host/Dockerfile\n"
+            "      target: frankenphp_dev\n"
+        )
+        self.assertEqual(compose_problems("test-host/compose.override.yaml", safe_override), [])
+
+        mutations = (
+            (
+                "top-level secrets",
+                f"{safe_override}\nsecrets:\n  ghcr:\n    file: /home/runner/.docker/config.json\n",
+                "secrets is forbidden in test-host Compose files",
+            ),
+            (
+                "build secrets",
+                f"{safe_override}      secrets:\n        - ghcr\n",
+                "secrets is forbidden in test-host Compose files",
+            ),
+            (
+                "build ssh",
+                f"{safe_override}      ssh:\n        - default\n",
+                "ssh is forbidden in test-host Compose files",
+            ),
+            (
+                "top-level include",
+                safe_override.replace("---\n", "---\ninclude:\n  - other.yaml\n", 1),
+                "top-level include is forbidden in test-host Compose files",
+            ),
+            (
+                "service extends",
+                f"{safe_override}    extends:\n      file: other.yaml\n      service: base\n",
+                "service php must not declare extends",
+            ),
+            (
+                "service privileged",
+                f"{safe_override}    privileged: true\n",
+                "service php must not declare privileged",
+            ),
+            (
+                "build additional_contexts",
+                f"{safe_override}      additional_contexts:\n        docker: /home/runner/.docker\n",
+                "build.additional_contexts is forbidden",
+            ),
+            (
+                "build entitlements",
+                f"{safe_override}      entitlements:\n        - network.host\n",
+                "build.entitlements is forbidden",
+            ),
+            (
+                "build dockerfile_inline",
+                f"{safe_override}      dockerfile_inline: |\n        FROM scratch\n",
+                "build.dockerfile_inline is forbidden",
+            ),
+            (
+                "build network host",
+                f"{safe_override}      network: host\n",
+                "build.network is forbidden",
+            ),
+            (
+                "build args",
+                f"{safe_override}      args:\n        TOKEN: ${{TOKEN}}\n",
+                "build.args is forbidden",
+            ),
+            (
+                "build context escape",
+                safe_override.replace("context: ..", "context: /home/runner/.docker"),
+                "build.context must stay within the repository",
+            ),
+            (
+                "wrong dockerfile",
+                safe_override.replace("dockerfile: test-host/Dockerfile", "dockerfile: test-host/Other.Dockerfile"),
+                "build.dockerfile must be test-host/Dockerfile",
+            ),
+            (
+                "wrong target",
+                safe_override.replace("target: frankenphp_dev", "target: frankenphp_prod"),
+                "build.target must be frankenphp_dev",
+            ),
+            (
+                "extra service with build",
+                f"{safe_override}  helper:\n    build:\n      context: ..\n",
+                "only service php may declare build:",
+            ),
+            (
+                "yaml alias smuggling",
+                "x-sec: &sec\n  secrets:\n    - ghcr\nservices:\n  php:\n    build: *sec\n",
+                "YAML alias '*sec' is not allowed",
+            ),
+        )
+        for label, content, expected in mutations:
+            with self.subTest(case=label):
+                out = "\n".join(compose_problems("test-host/compose.override.yaml", content))
+                self.assertIn(expected, out, label)
+
+        # End-to-end scratch-clone CLI witness proving security_policy.py rejects build.secrets in compose.override.yaml.
+        policy_cmd = [sys.executable, "-I", "-S", "-B", "tools/security_policy.py"]
+        healthy_cli = run_in_scratch_clone(REPO_ROOT, [], policy_cmd)
+        assert_witnesses_detected(
+            self,
+            [
+                WitnessCase(
+                    name="cli-compose-build-secrets",
+                    description="Scratch-clone security_policy.py rejects secrets: added to test-host/compose.override.yaml",
+                    expected_diagnostic="test-host/compose.override.yaml:",
+                    run_healthy=lambda: healthy_cli,
+                    run_defective=lambda: run_in_scratch_clone(
+                        REPO_ROOT,
+                        [
+                            (
+                                "test-host/compose.override.yaml",
+                                "      target: frankenphp_dev\n",
+                                "      target: frankenphp_dev\n      secrets:\n        - ghcr\n",
+                            )
+                        ],
+                        policy_cmd,
+                    ),
+                    run_control=lambda: healthy_cli,
+                ),
+            ],
+        )
 
 
 if __name__ == "__main__":

@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "description": "Canonical UXor repository identity, branch names, cross-repo documentation URL contracts, default local ports, and minimum toolchain versions.",
+  "org": "minspec",
+  "repo": "minspec/uxor",
+  "branches": {
+    "default": "main",
+    "development": "dev"
+  },
+  "docsUrl": "https://minspec.github.io/uxor/",
+  "repos": {
+    "uxor": {
+      "repo": "minspec/uxor",
+      "docsUrl": "https://minspec.github.io/uxor/"
+    },
+    "uxor-companion": {
+      "repo": "minspec/uxor-companion",
+      "packageName": "minspec/uxor-companion",
+      "docsUrl": "https://minspec.github.io/uxor-companion/"
+    },
+    "symple": {
+      "repo": "minspec/symple",
+      "packageName": "minspec/symple",
+      "docsUrl": "https://minspec.github.io/symple/"
+    },
+    "uxor-demo-app": {
+      "repo": "minspec/uxor-demo-app",
+      "docsUrl": "https://minspec.github.io/uxor-demo-app/"
+    }
+  },
+  "ports": {
+    "testHost": 8000,
+    "website": 8037,
+    "playwrightBrowser": 3000
+  },
+  "toolchain": {
+    "phpMin": "8.4",
+    "nodeMajor": 26,
+    "symfonyMin": "7.4",
+    "uxToolkitMin": "3.8.0"
+  }
+}

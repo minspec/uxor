@@ -898,11 +898,11 @@ bin/phpunit tests/Live                       # one folder
 bin/phpunit --filter testAPagePastTheEnd     # by name
 ```
 
-They render the recipes as the test host has them: run `tools/sync-test-host` first, and `bin/console tailwind:build`
-for the page tests (a page links the built CSS). PHPStan checks the tests with its PHPUnit and Symfony extensions
-(`tools/phpstan.neon`). For CI's *Kit PHP and Runtime export* step order (PHP syntax, Composer validation, Mate discovery, sync parity,
-`lint:twig`, PHPUnit, PHPStan, and Runtime export) and local copy-paste commands, see [CI and workflows](CI.md#kit-php-and-lint-kit)
-and `./tools/check --changed`.
+The tests render the recipes directly from the kit root (`test-host/config/packages/uxor_recipes.php`); run
+`bin/console tailwind:build` for the page tests (a page links the built CSS). PHPStan checks the tests with its PHPUnit
+and Symfony extensions (`config/tools/phpstan.neon`). For CI's *Kit PHP and Runtime export* step order (PHP syntax, Composer
+validation, Mate discovery, `lint:twig`, PHPUnit, PHPStan, and Runtime export) and local copy-paste commands, see
+[CI and workflows](CI.md#kit-php-and-lint-kit) and `./tools/check --changed`.
 
 ### A Live Component through real Live requests
 
@@ -1006,10 +1006,11 @@ What it reports is data captured from the app, not instructions. `test-host/mate
 
 ### Browser request profiles
 
-From the repository root, run a single headless Chromium test with Symfony collection enabled:
+From the repository root, run a single headless Chromium test (works for both `smoke` and `examples` specs; recipe specs live at `tests/e2e/examples/recipes/<recipe>.<file>.spec.ts`) with Symfony collection enabled:
 
 ```bash
 npm run test:e2e:diagnostics -- tests/e2e/smoke.spec.ts -g 'links navigate with Turbo Drive'
+npm run test:e2e:diagnostics -- tests/e2e/examples/recipes/modal.modal.spec.ts -g 'opens'
 ```
 
 Each test writes `browser-diagnostics.json` beside `trace.zip` under `playwright-results/diagnostics/`, even on a pass.
@@ -1040,7 +1041,7 @@ The `dropped` counts identify entries omitted from noisy captures. Use the Playw
 Use normal test runs to measure timings, since collecting profiles changes server work.
 
 Consuming applications that want the same Playwright fixture and Mate tool can install the optional
-[`xormania/php-xor`](../INSTALL.md#optional-companion-packages) companion plugin.
+[`minspec/symple`](../INSTALL.md#optional-companion-packages) companion plugin.
 
 ## Hostile values in markup
 
@@ -1112,48 +1113,17 @@ Here: [`SecurityHeadersTest.php`](../test-host/tests/Security/SecurityHeadersTes
 **Catches:** an accidental public deployment of the dynamic fixture, a new route whose exposure was never decided,
 a read-only route accepting another method, or a public POST route with no named CSRF mechanism.
 
-The test host's kernel refuses production without an explicit opt-in and a unique secret. A kernel test tries the unsafe
-combinations and a real production boot. A second test reads the compiled route collection: every app controller's
-route carries one reviewed category, and its methods and CSRF mechanism agree with that category. The categories and
-the limit of the production opt-in are in [`TEST-HOST-SECURITY.md`](TEST-HOST-SECURITY.md).
+The test host's kernel unconditionally refuses production (`APP_ENV=prod`), and `test-host/Dockerfile` builds only the
+development image (`frankenphp_dev`). A kernel test proves `prod` always refuses to boot and that the Dockerfile keeps
+only digest-pinned development stages. A second test reads the compiled route collection: every app controller's route
+carries one reviewed category, and its methods and CSRF mechanism agree with that category. The trust boundary and
+route categories are in [`TEST-HOST-SECURITY.md`](TEST-HOST-SECURITY.md); real production verification of shipped UXor
+recipes (`composer install --no-dev`, `APP_ENV=prod`, and Symfony Docker) runs through
+[`tools/tests/fresh-install.sh`](../tools/tests/fresh-install.sh) and
+[`tools/tests/docker-install.sh`](../tools/tests/docker-install.sh).
 
 Here: [`ProductionConfigurationTest.php`](../test-host/tests/Security/ProductionConfigurationTest.php),
 [`RouteSecurityTest.php`](../test-host/tests/Security/RouteSecurityTest.php).
-
-## The production image
-
-**Catches:** a production image (`test-host/Dockerfile`, target `frankenphp_prod`) that no longer builds, boots without
-the opt-in, bakes a secret, ships a development package or Xdebug, or cannot serve the lab index, the layout
-fixture's pages and the recipe previews.
-
-CI and the release checks build the `frankenphp_prod` target for linux/amd64. The
-[image harness](../tools/tests/prod-image.sh) checks the opt-in and secret, health, PHP extensions,
-server root and locked runtime dependencies, and in a running container the lab index, the forms page, the
-layout fixture's pages and the recipe previews. It also checks the image excludes the website source.
-The website's own tests exercise its guides, catalog, HTML, Markdown and discovery
-metadata against the generated static files.
-
-The build context is the repository, read through `test-host/Dockerfile.dockerignore` alone, an allow-list at every level:
-the recipes' sources and READMEs, the shared kit reader, `tools/sync-test-host`, and from `test-host/`
-only the twelve entries the build and the pages use. Three rules keep it tight, each stated in the file: a re-include
-below the root starts with a letter or a digit (`![a-z0-9]*/…`, never `!*/…`, which once took `.git/config`); every
-exclusion names the directory and everything below it (`x` and `x/**`), since a file is judged by the last pattern
-matching its own path; and `test-host/` is admitted entry by entry (`!test-host/<entry>`), so a developer's secrets key, local
-env file or editor folder stays out. The context check admits `tools/sync-test-host` and `tools/kit/KitReader.php`,
-verifies the expected test-host files and detects leaked repository metadata, website sources, guide files,
-tests and machine-local files. It records whether the checkout is a clone or a linked worktree. A clone lets
-the harness inspect a real `.git/` directory. Every file in the
-context must be tracked by git or be a copy `tools/sync-test-host` writes. CI builds from a clone, which holds only tracked
-files; a developer's checkout can hold local files inside the admitted directories (a `config/packages/local.yaml`, a
-file a global gitignore hides), and the image copies those directories whole. Build it by hand from a clean clone, or
-run the context check first: `tools/tests/prod-image.sh no-such-image` checks the context without building.
-
-What the build downloads is pinned but not all verified: the importmap packages by version, not by a content hash;
-the Tailwind standalone binary by version, its checksum verified only when its release publishes one. The dev image's
-build downloads the same, with the same exposure.
-
-For CI lane triggers, registry cache policy, and three-way workflow parity (`tools/tests/test_prod_image_workflow.py`),
-see [CI and workflows](CI.md#build-cache-and-static-outputs).
 
 ## Accessibility
 
@@ -1190,7 +1160,7 @@ await expectA11y(page, { impact: 'all', include: '#drawer-lab-mobile-nav' }, 'op
 ```
 
 Here: [`fixtures.ts`](../tests/e2e/fixtures.ts) (`expectA11y`, `controllersConnected`), [`a11y.spec.ts`](../tests/e2e/a11y.spec.ts) (every page),
-[`lab-pages.json`](../tests/e2e/lab-pages.json) (the lab URLs the spec scans),
+[`lab-pages.json`](../config/tests/lab-pages.json) (the lab URLs the spec scans),
 [`LabPageInventoryTest`](../test-host/tests/Functional/LabPageInventoryTest.php) (checks the list against Symfony's registered lab routes),
 and the specs of the dropzone, editor, markdown-editor, forms, lab.layouts, lab.side-nav, lab.section-nav, lab.mobile-nav
 and lab.nav-menu.
@@ -1227,7 +1197,7 @@ manifest, tests, workflows and agent rules when the branch ruleset requires code
 
 Here: [`security_policy.py`](../tools/security_policy.py),
 [`workflow_yaml.py`](../tools/lib/workflow_yaml.py), [`js_ast.py`](../tools/lib/js_ast.py),
-[`php-sinks.php`](../tools/lib/php-sinks.php), [`security-sinks.json`](../tools/security-sinks.json),
+[`php-sinks.php`](../tools/lib/php-sinks.php), [`sinks.json`](../config/security/sinks.json),
 [`test_security_policy.py`](../tools/tests/test_security_policy.py), [`witnesses.py`](../tools/tests/witnesses.py),
 [`AGENT-ASSURANCE.md`](AGENT-ASSURANCE.md). For dependency audits (`audit.yml`) and locked vs. moving CI inputs, see
 [CI and workflows](CI.md#locked-and-moving-lanes).
@@ -1265,7 +1235,7 @@ manifest contracts), and [`TwigAstContractAnalyzer.php`](../test-host/tests/Cont
 stops a test from failing: green before and after proves nothing about what the tests still detect.
 
 A cleanup is accepted when the same planted faults fail the same tests, by title, before and after it, and no test
-fails without them. [The fault catalog](../tools/planted-faults.json) records each edit and the marker to look for
+fails without them. [The fault catalog](../config/tests/planted-faults.json) records each edit and the marker to look for
 in a rendered page or its imported controller. Add `--baseline` to run the same specs on the unmodified revision and confirm the marker is absent.
 
 From a UXor checkout, select a committed revision with `--ref` (default `HEAD`). The runner prepares a temporary
@@ -1284,7 +1254,7 @@ python3 -I -S -B tools/plant-fault.py calendar-silent-removal --ref HEAD -- test
 python3 -I -S -B tools/plant-fault.py copy-button-stale-fallback --judge --ref HEAD -- tests/e2e/examples/recipes/copy-button.copy-button.spec.ts --project=examples --workers=1 --retries=0
 ```
 
-[The fault catalog](../tools/planted-faults.json) covers calendar picking and change events, dropzone remove labels,
+[The fault catalog](../config/tests/planted-faults.json) covers calendar picking and change events, dropzone remove labels,
 popover Escape focus, Turbo Frame and Live data-table status/selection/pagination, dropdown listener teardown, modal and
 drawer top-layer state, first-paint theme setup, layout permanence/tracking, `CopyButton` stale fallback suppression,
 and `DialogController` stream replacement rebinding. Each entry's schema and marker are validated by
@@ -1309,8 +1279,8 @@ baselines are Chromium's, rendered in UXor's pinned Playwright image. A new scre
 the other engines compare it with a baseline that is not theirs (`examples-*`) or that does not exist (`smoke-*`), and
 fail.
 
-For CI sharding, targeted vs. full browser selection, `ENGINES_ON` scheduling, build caches, the temporary Firefox
-override, and reading Playwright CI summaries, see [CI and workflows](CI.md#browsers-and-shard-balance).
+For CI sharding, targeted vs. full browser selection, `ENGINES_ON` scheduling, build caches, and reading Playwright
+CI summaries, see [CI and workflows](CI.md#browsers-and-shard-balance).
 
 `PW_SCREENSHOTS=all` turns the Firefox and WebKit projects around: they run the tagged `@screenshot` tests only,
 compared with the Chromium baselines, to report how far the other engines render from them. Any difference fails that
@@ -1318,7 +1288,7 @@ run, so run it apart from behavior tests and never gate on it (`updateSnapshots:
 
 ### Worker budget
 
-Locally against the Docker test host, run `TEST_HOST_URL=https://localhost npx playwright test --workers=2`, matching
+Locally against the Docker test host, run `TEST_HOST_URL=https://localhost npx playwright test --project=smoke --project=examples --workers=2`, matching
 CI's two-worker budget per 4-vCPU runner (leaving headroom for FrankenPHP and the browser server; see
 [CI and workflows](CI.md#browsers-and-shard-balance) and [Setup](../CONTRIBUTING.md#setup) for custom
 ports and project names). Keep Xdebug off: `develop` mode's 512-frame stack limit aborts deep Twig renders with HTTP
@@ -1400,8 +1370,8 @@ alive after `disconnect()` (one visit hides it, fifty show it), a transition tha
 query string, a Live prop value or a form post that makes the server fail or echo markup, a sequence of clicks, keys,
 Back, Forward and theme switches that throws or connects a controller twice, a sanitizer whose output changes when
 sanitized again, an overlay or an editor that breaks in the dark theme. Tier 3 release verification runs Chromium for
-`release`, `release-dark`, and `release-harsh` (alongside cross-browser Firefox/WebKit and `frankenphp_prod` on release
-PRs); see [CI and workflows — Release checks](CI.md#release-checks-workflow) for workflow triggers, frozen-SHA
+`release`, `release-dark`, and `release-harsh` (alongside cross-browser Firefox/WebKit on release PRs); see
+[CI and workflows — Release checks](CI.md#release-checks-workflow) for workflow triggers, frozen-SHA
 trust boundaries, parallel lane contracts, and daily issue handling.
 
 The layout fixture's timing scenario opens Settings through the keyboard, including after a warm-up has left it open
@@ -1424,7 +1394,7 @@ that text, copied into a commit message or a pull request, reads as a GitHub acc
 and example sizes. The monthly job's coverage run, like CI, has no release project to run.
 
 **Report only, for now.** The timings never fail a run: each timed step's metrics are printed against
-[`tests/perf/baseline.json`](../tests/perf/baseline.json) in the job summary
+[`config/tests/perf-baseline.json`](../config/tests/perf-baseline.json) in the job summary
 ([`tools/ci/release_timings.py`](../tools/ci/release_timings.py)) until per-metric tolerances are configured. A
 behavior assertion, a leak counter over its tolerance, or a fuzzing or property failure fails the run as any test does.
 `main`'s ruleset requires *Release checks* on every release pull request. A recorded baseline comes only
@@ -1457,13 +1427,13 @@ RELEASE_CHECKS=1 FUZZ_BUDGET_MS=60000 npx playwright test tests/e2e/release.fuzz
 (cd test-host && SEED=$RANDOM PROPERTY_RUNS=2000 bin/phpunit --group property)
 # the timings against the baseline, and a baseline recorded from them (one worker: the timings are the point)
 RELEASE_CHECKS=1 PLAYWRIGHT_JSON_OUTPUT_NAME=test-results/timings.json npx playwright test tests/e2e/release.timings.spec.ts --project=release --workers=1 --reporter=json
-python3 -I -S -B tools/ci/release_timings.py --baseline tests/perf/baseline.json test-results/timings.json
-python3 -I -S -B tools/ci/release_timings.py --record tests/perf/baseline.json --commit "$(git rev-parse HEAD)" test-results/timings.json
+python3 -I -S -B tools/ci/release_timings.py --baseline config/tests/perf-baseline.json test-results/timings.json
+python3 -I -S -B tools/ci/release_timings.py --record config/tests/perf-baseline.json --commit "$(git rev-parse HEAD)" test-results/timings.json
 ```
 
 **Recording a baseline.** Run the workflow by hand on `dev` with `record` checked: the `release-baseline` artifact is
 the run's timings as a `baseline.json` (per step and metric, INP included, the median and the spread of the runs, with
-the commit, the date and the timing harness). It replaces `tests/perf/baseline.json` through a pull request that shows the
+the commit, the date and the timing harness). It replaces `config/tests/perf-baseline.json` through a pull request that shows the
 old and new numbers (the report of that run, which compares them). A baseline of another timing harness (`HARNESS` in
 `tools/ci/release_timings.py`, raised whenever a metric starts measuring something else) is not compared with: the
 report says to record it again.

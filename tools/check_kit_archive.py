@@ -25,20 +25,10 @@ _REPO_ROOT = str(Path(__file__).resolve().parent.parent)
 if _REPO_ROOT not in sys.path:
     sys.path.append(_REPO_ROOT)
 
+from tools.lib.config import load_kit_config  # noqa: E402
 from tools.lib.kit import REPO_ROOT, loads_strict_json  # noqa: E402
 
-ALLOWED_ROOT_FILES: frozenset[str] = frozenset(
-    {
-        "INSTALL.md",
-        "LICENSE",
-        "NOTICE",
-        "README.md",
-        "icon.svg",
-        "kit.css",
-        "kit.js",
-        "manifest.json",
-    }
-)
+ALLOWED_ROOT_FILES: frozenset[str] = load_kit_config(REPO_ROOT)["allowedRootFiles"]
 
 REQUIRED_ROOT_FILES: frozenset[str] = frozenset(ALLOWED_ROOT_FILES)
 

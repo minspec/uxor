@@ -17,7 +17,7 @@ import unittest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 RUNNER = REPO_ROOT / "tools/plant-fault.py"
-CATALOG = REPO_ROOT / "tools/planted-faults.json"
+CATALOG = REPO_ROOT / "config/tests/planted-faults.json"
 IDS = [
     "calendar-select-nothing",
     "calendar-change-twice",
@@ -241,7 +241,7 @@ if ($_SERVER['REQUEST_URI'] === '/lab') {
     echo '<script type="importmap">{"imports":{"/assets/controllers/uxor_calendar_controller.js":"/assets/cal.js"}}</script>';
     return;
 }
-echo file_get_contents(__DIR__.'/../assets/controllers/uxor_calendar_controller.js');
+echo file_get_contents(__DIR__.'/../../calendar/assets/controllers/uxor_calendar_controller.js');
 PHP
 printf '%s\\n' '<?php' > bin/console
 """,

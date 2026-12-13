@@ -5,16 +5,11 @@ marked for preview. In the running Symfony fixture, the preview route can load a
 compile its Twig. The fixture also exposes routes for Live Components and uploads, and uses a known fixture
 login. Run it only from a trusted checkout and keep its Compose ports on loopback.
 
-Production mode therefore fails closed. `App\Kernel` refuses to boot in `prod` unless both conditions hold:
-
-- `UXOR_TEST_HOST_ALLOW_PRODUCTION=1` explicitly acknowledges that the dynamic fixture is being deployed;
-- `APP_SECRET` is an uncommitted, unique value of at least 32 characters. The committed development and test values
-  are refused.
-
-This guard prevents an accidental `APP_ENV=prod` deployment; it is not a production-hardening switch. A deliberate
-dynamic deployment must also remove or authenticate the lab and preview routes, replace the fixture user,
-review uploads and Live actions for its own authorization rules, restrict outbound traffic, and put the app behind a
-maintained TLS reverse proxy. Prefer the static export whenever interaction with a Symfony server is unnecessary.
+The dynamic test host is development- and test-only, and production mode fails closed unconditionally: `App\Kernel`
+refuses to boot whenever `APP_ENV=prod`. There is no production escape hatch or production container image for
+`test-host/`. Publish the static export from `website/` for public documentation and previews; real production
+verification of shipped UXor recipes (`composer install --no-dev`, `APP_ENV=prod`, and Symfony Docker) runs through
+`tools/tests/fresh-install.sh` and `tools/tests/docker-install.sh`.
 
 ## Route inventory
 
@@ -41,8 +36,9 @@ as documented in [OAuth reference fixture](#oauth-reference-fixture) below.
 
 ## Executable evidence
 
-- `ProductionConfigurationTest` tries the missing opt-in, missing/short/committed secrets, then boots a valid
-  production kernel and proves debug, the UX Toolkit bundle and the profiler are off.
+- `ProductionConfigurationTest` proves `App\Kernel` unconditionally refuses to boot in `prod` (in both debug modes,
+  with or without an `APP_SECRET`) and verifies `test-host/Dockerfile` keeps only digest-pinned development stages
+  with no production stage.
 - `RouteSecurityTest` reads Symfony's compiled route collection, so inherited route options and actual HTTP methods
   are checked as the router sees them.
 - `SecurityHeadersTest` (`test-host/tests/Security/SecurityHeadersTest.php`) requests 38 representative pages across the

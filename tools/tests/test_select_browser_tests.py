@@ -18,11 +18,13 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.append(str(REPO_ROOT))
 
+import tools.ci.select_browser_tests as _sbt  # noqa: E402
 from tools.ci.select_browser_tests import (  # noqa: E402
     _build_dynamic_spec_map,
     _match_test,
@@ -204,6 +206,61 @@ def _realistic_playwright_list() -> dict:
 
 
 class SelectBrowserTestsTest(unittest.TestCase):
+    _patches: list[mock._patch] = []
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        repo_real = REPO_ROOT.resolve()
+        orig_build_graph = _sbt._build_graph_from_source
+        orig_fresh_closure = _sbt._fresh_install_closure_from_source
+        orig_dynamic_map = _sbt._build_dynamic_spec_map
+        orig_load_timings = _sbt.loads_strict_json
+
+        cached_graph = orig_build_graph(_sbt._FsSource(repo_real))
+        cached_fresh = orig_fresh_closure(_sbt._FsSource(repo_real), cached_graph)
+        cached_dynamic_maps: dict[tuple[frozenset[str], tuple[tuple[str, str], ...]], dict[str, frozenset[str]]] = {}
+        timings_text = (repo_real / "config/ci/shard-timings.json").read_text(encoding="utf-8")
+        cached_timings = orig_load_timings(timings_text)
+
+        def _is_repo_fs(source: object) -> bool:
+            return isinstance(source, _sbt._FsSource) and source.root.resolve() == repo_real
+
+        def _memo_build_graph(source: object) -> dict:
+            return cached_graph if _is_repo_fs(source) else orig_build_graph(source)
+
+        def _memo_fresh_closure(source: object, graph: dict) -> set[str]:
+            return set(cached_fresh) if _is_repo_fs(source) and graph is cached_graph else orig_fresh_closure(source, graph)
+
+        def _memo_dynamic_map(root: Path, recipes: set[str], ctrl_owner: dict[str, str]) -> dict[str, frozenset[str]]:
+            if Path(root).resolve() != repo_real:
+                return orig_dynamic_map(root, recipes, ctrl_owner)
+            key = (frozenset(recipes), tuple(sorted(ctrl_owner.items())))
+            cached = cached_dynamic_maps.get(key)
+            if cached is None:
+                cached = orig_dynamic_map(root, recipes, ctrl_owner)
+                cached_dynamic_maps[key] = cached
+            return dict(cached)
+
+        def _memo_load_timings(raw: str) -> object:
+            return cached_timings if raw == timings_text else orig_load_timings(raw)
+
+        cls._patches = [
+            mock.patch.object(_sbt, "_build_graph_from_source", side_effect=_memo_build_graph),
+            mock.patch.object(_sbt, "_fresh_install_closure_from_source", side_effect=_memo_fresh_closure),
+            mock.patch.object(_sbt, "_build_dynamic_spec_map", side_effect=_memo_dynamic_map),
+            mock.patch.object(_sbt, "loads_strict_json", side_effect=_memo_load_timings),
+        ]
+        for patcher in cls._patches:
+            patcher.start()
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        for patcher in reversed(cls._patches):
+            patcher.stop()
+        cls._patches = []
+        super().tearDownClass()
+
     def test_live_dependency_graph_catches_hidden_code_edges_and_preserves_1_hop_readme_boundary(self) -> None:
         graph = build_dependency_graph(REPO_ROOT)
         self.assertGreaterEqual(len(graph["recipes"]), 89, "discovers all kit recipes")
@@ -258,7 +315,7 @@ class SelectBrowserTestsTest(unittest.TestCase):
             ("shared e2e fixtures", [("M", ["tests/e2e/fixtures.ts"])]),
             ("example fixtures", [("M", ["tests/e2e/examples/fixtures.ts"])]),
             ("prepare-tests", [("M", ["tests/e2e/prepare-tests.mjs"])]),
-            ("lab-pages.json", [("M", ["tests/e2e/lab-pages.json"])]),
+            ("lab-pages.json", [("M", ["config/tests/lab-pages.json"])]),
             ("root manifest", [("M", ["manifest.json"])]),
             ("root kit.css", [("M", ["kit.css"])]),
             ("playwright config", [("M", ["playwright.config.ts"])]),
@@ -377,7 +434,7 @@ class SelectBrowserTestsTest(unittest.TestCase):
                     "--list",
                     str(selected_json),
                     "--timings",
-                    str(REPO_ROOT / "tests/shard-timings.json"),
+                    str(REPO_ROOT / "config/ci/shard-timings.json"),
                     "--shard",
                     "1",
                     "--shards",
@@ -565,8 +622,8 @@ class SelectBrowserTestsTest(unittest.TestCase):
         self.assertFalse(full["skip_fresh_install"])
 
     def test_planted_fault_oracle_guarantees_every_cataloged_fault_is_covered(self) -> None:
-        faults = loads_strict_json((REPO_ROOT / "tools/planted-faults.json").read_text(encoding="utf-8"))
-        timings = loads_strict_json((REPO_ROOT / "tests/shard-timings.json").read_text(encoding="utf-8"))["tests"]
+        faults = loads_strict_json((REPO_ROOT / "config/tests/planted-faults.json").read_text(encoding="utf-8"))
+        timings = loads_strict_json((REPO_ROOT / "config/ci/shard-timings.json").read_text(encoding="utf-8"))["tests"]
 
         # Build a complete Playwright JSON --list oracle from all real Chromium shard-timings keys
         # plus newer recipe spec tests not yet recorded in shard-timings.json.
@@ -595,7 +652,7 @@ class SelectBrowserTestsTest(unittest.TestCase):
             parts = key[end_proj + 4 :].split(" › ")
             _add_test(project, parts[0], parts[1:])
 
-        # Include newer recipe-spec tests cited by tools/planted-faults.json.
+        # Include newer recipe-spec tests cited by config/tests/planted-faults.json.
         _add_test(
             "examples",
             "copy-button/tests/copy-button.spec.ts",
@@ -756,7 +813,7 @@ class SelectBrowserTestsTest(unittest.TestCase):
             _write("tools/tests/fresh-install.sh", "install_kit_recipes kit-local \"$work\"\n")
             _write("tools/tests/docker-install.sh", "install_kit_recipes \"$kit\" \"$work\" theme\n")
             _write(
-                "tests/shard-timings.json",
+                "config/ci/shard-timings.json",
                 json.dumps(
                     {
                         "schema": 1,
@@ -804,7 +861,6 @@ class SelectBrowserTestsTest(unittest.TestCase):
                         "contrast",
                         "test-host",
                         "workflows",
-                        "prod-image",
                     )
                 )
                 + "\n",
@@ -920,7 +976,7 @@ class SelectBrowserTestsTest(unittest.TestCase):
                 _write("tools/tests/fresh-install.sh", 'install_kit_recipes kit-local "$work"\n')
                 _write("tools/tests/docker-install.sh", 'install_kit_recipes "$kit" "$work" dialog\n')
                 _write(
-                    "tests/shard-timings.json",
+                    "config/ci/shard-timings.json",
                     json.dumps(
                         {
                             "schema": 1,
@@ -1026,7 +1082,7 @@ class SelectBrowserTestsTest(unittest.TestCase):
                 self.assertFalse(sc["skip_fresh_install"], f"{label} must fail closed with skip_fresh_install=False")
 
     def test_local_hint_commands_cover_100_percent_of_ci_selected_specs_and_tests(self) -> None:
-        timings = loads_strict_json((REPO_ROOT / "tests/shard-timings.json").read_text(encoding="utf-8"))["tests"]
+        timings = loads_strict_json((REPO_ROOT / "config/ci/shard-timings.json").read_text(encoding="utf-8"))["tests"]
         graph = build_dependency_graph(REPO_ROOT)
         dynamic_spec_map = _build_dynamic_spec_map(REPO_ROOT, set(graph["recipes"]), graph["ctrl_owner"])
 
@@ -1253,8 +1309,8 @@ class SelectBrowserTestsTest(unittest.TestCase):
                 dst = repo / rel
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(REPO_ROOT / rel, dst)
-            (repo / "tests").mkdir(parents=True, exist_ok=True)
-            shutil.copy2(REPO_ROOT / "tests/shard-timings.json", repo / "tests/shard-timings.json")
+            (repo / "config" / "ci").mkdir(parents=True, exist_ok=True)
+            shutil.copy2(REPO_ROOT / "config/ci/shard-timings.json", repo / "config/ci/shard-timings.json")
             (repo / "list-fixture.json").write_text(report_json, encoding="utf-8")
             _git("init", "-q", "-b", "dev")
             _git("add", "-A")
@@ -1402,6 +1458,7 @@ class SelectBrowserTestsTest(unittest.TestCase):
             ("M", ["CHANGELOG.md"]),
             ("M", ["docs/RECIPES.md"]),
             ("M", ["docs/TEST-INVENTORY.md"]),
+            ("M", ["config/tests/inventory.json"]),
             ("M", ["llms.txt"]),
             ("M", ["FOR-AGENTS.md"]),
             ("M", ["AGENTS.md"]),
@@ -1410,6 +1467,13 @@ class SelectBrowserTestsTest(unittest.TestCase):
             ("A", ["test-host/tests/Unit/PricingTableTest.php"]),
             ("M", ["website/src/Website.php"]),
             ("M", ["tools/tests/ci-changes.sh"]),
+            ("M", ["tools/ci/plan_lanes.py"]),
+            ("M", ["tools/ci/select_browser_tests.py"]),
+            ("M", ["tools/ci/background.py"]),
+            ("M", ["tools/ci/wait_for_job.py"]),
+            ("M", ["tools/ci/shard_plan.py"]),
+            ("M", ["config/ci/browser-scope.json"]),
+            ("M", ["config/ci/shard-timings.json"]),
         ]
         sc = compute_scope(repo_root=REPO_ROOT, entries=pricing_with_companions)
         self.assertEqual(sc["mode"], "targeted", sc)
@@ -1447,7 +1511,8 @@ class SelectBrowserTestsTest(unittest.TestCase):
 
         # Classifier-affecting or unknown root files MUST still fail closed to full 8 shards + fresh-install.
         for label, extra in (
-            ("ci-changes.sh", ("M", ["tools/ci-changes.sh"])),
+            ("ci.yml", ("M", [".github/workflows/ci.yml"])),
+            ("unknown github workflow", ("M", [".github/workflows/unknown.yml"])),
             ("unknown root file", ("A", ["unknown-root-file.txt"])),
             ("compose.yaml", ("M", ["test-host/compose.yaml"])),
             ("deleted recipe manifest", ("D", ["pricing-table/manifest.json"])),
@@ -1460,6 +1525,19 @@ class SelectBrowserTestsTest(unittest.TestCase):
             self.assertEqual(res["mode"], "full", f"{label}: {res}")
             self.assertEqual(res["shards"], 8, f"{label}: {res}")
             self.assertFalse(res["skip_fresh_install"], f"{label}: {res}")
+
+        # Browser-affecting or unknown tools/ and config/ files MUST fail closed to full 8 shards.
+        for label, extra in (
+            ("playwright-image.json", ("M", ["config/ci/playwright-image.json"])),
+            ("unknown tools script", ("M", ["tools/unknown.py"])),
+            ("unknown config file", ("M", ["config/unknown.json"])),
+        ):
+            res = compute_scope(
+                repo_root=REPO_ROOT,
+                entries=[("M", ["pricing-table/templates/components/PricingTable.html.twig"]), extra],
+            )
+            self.assertEqual(res["mode"], "full", f"{label}: {res}")
+            self.assertEqual(res["shards"], 8, f"{label}: {res}")
 
         # Trusted base_ref isolation: sabotaging HEAD's tools/ci-changes.sh must NOT bypass base_ref's classifier.
         with tempfile.TemporaryDirectory(prefix="uxor-scope-trust-") as tmp:
@@ -1519,6 +1597,89 @@ class SelectBrowserTestsTest(unittest.TestCase):
             self.assertEqual(broken["mode"], "full", broken)
             self.assertEqual(broken["shards"], 8, broken)
             self.assertFalse(broken["skip_fresh_install"], broken)
+
+    def test_narrowed_tools_and_github_rules_preserve_targeted_shards_and_fail_closed_on_unknown(self) -> None:
+        # 1. Editing alert/ + non-browser tools/ or .github/ paths stays targeted (1 shard for alert/README.md),
+        #    NEVER forcing full 8 Chromium shards.
+        for extra in (
+            ("M", ["tools/tests/test_check.py"]),
+            ("A", ["tools/tests/test_new_tool.py"]),
+            ("M", [".github/CODEOWNERS"]),
+            ("M", ["tools/ci-changes.sh"]),
+            ("M", ["tools/hooks/pre-commit"]),
+            ("M", ["tools/doctor"]),
+            ("M", ["tools/dev"]),
+            ("M", ["tools/setup-agent"]),
+            ("M", ["tools/scaffold-recipe.py"]),
+            ("M", [".devcontainer/devcontainer.json"]),
+            ("M", ["website/mago.toml"]),
+            ("M", [".github/workflows/release.yml"]),
+        ):
+            with self.subTest(extra=extra):
+                sc = compute_scope(
+                    repo_root=REPO_ROOT,
+                    entries=[("M", ["alert/README.md"]), extra],
+                )
+                self.assertEqual(sc["mode"], "targeted", sc)
+                self.assertEqual(sc["shards"], 1, sc)
+
+        # Also verify alert template + non-browser tooling matches alert's own targeted scope (not full 8 shards).
+        alert_only = compute_scope(
+            repo_root=REPO_ROOT,
+            entries=[("M", ["alert/templates/components/Alert.html.twig"])],
+        )
+        alert_plus_tools = compute_scope(
+            repo_root=REPO_ROOT,
+            entries=[
+                ("M", ["alert/templates/components/Alert.html.twig"]),
+                ("M", ["tools/tests/test_check.py"]),
+                ("M", [".github/CODEOWNERS"]),
+                ("M", ["tools/ci-changes.sh"]),
+            ],
+        )
+        self.assertEqual(alert_plus_tools["mode"], "targeted", alert_plus_tools)
+        self.assertEqual(alert_plus_tools["shards"], alert_only["shards"], alert_plus_tools)
+        self.assertLess(alert_plus_tools["shards"], 8)
+
+        # 2. Even when tools/ci-changes.sh is absent (direct select_browser_tests.py fallback path),
+        #    non-browser tools/.github paths stay targeted while browser-affecting and unknown paths fail closed.
+        with tempfile.TemporaryDirectory(prefix="uxor-scope-narrow-") as tmp:
+            repo = Path(tmp) / "repo"
+            subprocess.run(["git", "clone", "--quiet", "--shared", str(REPO_ROOT), str(repo)], check=True)
+            (repo / "tools/ci-changes.sh").unlink()
+
+            targeted_direct = compute_scope(
+                repo_root=repo,
+                entries=[
+                    ("M", ["alert/README.md"]),
+                    ("M", ["tools/tests/test_check.py"]),
+                    ("M", [".github/CODEOWNERS"]),
+                    ("M", ["config/project/project.json"]),
+                    ("M", ["tools/ci-changes.sh"]),
+                    ("M", ["tools/ci/select_browser_tests.py"]),
+                    ("M", ["config/ci/browser-scope.json"]),
+                ],
+            )
+            self.assertEqual(targeted_direct["mode"], "targeted", targeted_direct)
+            self.assertEqual(targeted_direct["shards"], 1, targeted_direct)
+
+            for label, global_path in (
+                ("ci.yml", ".github/workflows/ci.yml"),
+                ("browser-checkout.patterns", "tools/ci/browser-checkout.patterns"),
+                ("playwright-image.json", "config/ci/playwright-image.json"),
+                ("test-host-php", "tools/test-host-php"),
+                ("kit reader", "tools/kit/KitReader.php"),
+                ("unknown tools file", "tools/unknown.py"),
+                ("unknown config file", "config/unknown.json"),
+                ("unknown github file", ".github/workflows/unknown.yml"),
+            ):
+                with self.subTest(direct_fail_closed=label):
+                    full_sc = compute_scope(
+                        repo_root=repo,
+                        entries=[("M", ["alert/README.md"]), ("M", [global_path])],
+                    )
+                    self.assertEqual(full_sc["mode"], "full", f"{label}: {full_sc}")
+                    self.assertEqual(full_sc["shards"], 8, f"{label}: {full_sc}")
 
 
 if __name__ == "__main__":

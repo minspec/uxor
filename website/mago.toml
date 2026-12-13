@@ -1,0 +1,13 @@
+version = "1.61.0"
+php-version = "8.4"
+
+[source]
+paths = [
+    "bin/build",
+    "src",
+    "tests",
+]
+includes = ["vendor", "../tools/kit"]
+excludes = [
+    "vendor/composer/**",
+]

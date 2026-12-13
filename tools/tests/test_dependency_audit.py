@@ -18,11 +18,14 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from tools.tests.workflow_step import step_in  # noqa: E402
+from tools.tests.workflow_step import load_yaml, step_in, workflow_jobs  # noqa: E402
 
 WORKFLOW_PATH = ".github/workflows/audit.yml"
 WORKFLOW = (REPO_ROOT / WORKFLOW_PATH).read_text(encoding="utf-8")
+WORKFLOW_DATA = load_yaml(WORKFLOW, file=WORKFLOW_PATH)
+JOBS = workflow_jobs(WORKFLOW, file=WORKFLOW_PATH)
 DEPENDABOT = (REPO_ROOT / ".github/dependabot.yml").read_text(encoding="utf-8")
+DEPENDABOT_DATA = load_yaml(DEPENDABOT, file=".github/dependabot.yml")
 
 
 def _reject_json_constant(token: str) -> None:
@@ -33,34 +36,22 @@ def _loads_strict_json(text: str) -> Any:
     return json.loads(text, parse_constant=_reject_json_constant)
 
 
-def _job_text(name: str) -> str:
-    match = re.search(
-        rf"^    {re.escape(name)}:\n([\s\S]*?)(?=^    [a-z][a-z-]*:|\Z)",
-        WORKFLOW,
-        re.MULTILINE,
-    )
-    if not match:
+def _job(name: str) -> dict[str, Any]:
+    job = JOBS.get(name)
+    if not isinstance(job, dict):
         raise AssertionError(f"job {name} exists")
-    return match.group(1)
+    return job
 
 
-def _steps(job: str) -> list[str]:
-    return re.split(r"^ {12}- ", _job_text(job), flags=re.MULTILINE)[1:]
+def _steps(job: str) -> list[dict[str, Any]]:
+    return [step for step in (_job(job).get("steps") or []) if isinstance(step, dict)]
 
 
-def _property(text: str, name: str, depth: int) -> str | None:
-    match = re.search(rf"^ {{{depth}}}{re.escape(name)}: (.*)$", text, re.MULTILINE)
-    if not match:
-        return None
-    return re.sub(r"\s+#.*$", "", match.group(1)).strip()
-
-
-def _step_text(job: str, step_id: str) -> str:
-    pattern = re.compile(rf"^(?:id: {re.escape(step_id)}$| {{14}}id: {re.escape(step_id)}$)", re.MULTILINE)
-    step = next((text for text in _steps(job) if pattern.search(text)), None)
-    if step is None:
+def _step(job: str, step_id: str) -> dict[str, Any]:
+    found = next((s for s in _steps(job) if s.get("id") == step_id), None)
+    if found is None:
         raise AssertionError(f"step {job}/{step_id} exists")
-    return step
+    return found
 
 
 def _project_files(ecosystem: dict[str, Any], directory: str) -> list[str]:
@@ -88,9 +79,11 @@ for _eco in (
         "installed": "node_modules",
     },
 ):
+    _matrix = (_job(_eco["job"]).get("strategy") or {}).get("matrix") or {}
     _projects = [
-        {"project": match.group(1), "directory": match.group(2)}
-        for match in re.finditer(r"^ {20}- project: (\S+)\n {22}directory: (\S+)$", _job_text(_eco["job"]), re.MULTILINE)
+        {"project": str(item["project"]), "directory": str(item["directory"])}
+        for item in (_matrix.get("include") or [])
+        if isinstance(item, dict)
     ]
     ECOSYSTEMS.append({**_eco, "projects": _projects})
 
@@ -102,20 +95,17 @@ ALL_PROJECT_FILES = [
     for path in _project_files(eco, entry["directory"])
 ]
 
-_multi_match = re.search(r"^multi-ecosystem-groups:\n([\s\S]*?)(?=^[a-z-]+:|\Z)", DEPENDABOT, re.MULTILINE)
-MULTI_ECOSYSTEM_GROUPS = _multi_match.group(1) if _multi_match else ""
-UPDATES = re.split(r"^ {4}- package-ecosystem: ", DEPENDABOT, flags=re.MULTILINE)[1:]
+MULTI_ECOSYSTEM_GROUPS: dict[str, Any] = DEPENDABOT_DATA.get("multi-ecosystem-groups") or {}
+UPDATES: list[dict[str, Any]] = [
+    entry for entry in (DEPENDABOT_DATA.get("updates") or []) if isinstance(entry, dict)
+]
 
 
-def _multi_ecosystem_group_text(name: str) -> str:
-    match = re.search(
-        rf"^ {{4}}{re.escape(name)}:\n([\s\S]*?)(?=^ {{4}}[a-z0-9-]+:|\Z)",
-        MULTI_ECOSYSTEM_GROUPS,
-        re.MULTILINE,
-    )
-    if not match:
+def _multi_ecosystem_group(name: str) -> dict[str, Any]:
+    group = MULTI_ECOSYSTEM_GROUPS.get(name)
+    if not isinstance(group, dict):
         raise AssertionError(f"multi-ecosystem group {name} exists")
-    return match.group(1)
+    return group
 
 
 def _git(cwd: Path, *args: str) -> str:
@@ -188,35 +178,34 @@ class DependencyAuditTest(unittest.TestCase):
         self.assertEqual(len({p["project"] for p in projects}), len(projects), "unique project labels")
         self.assertEqual(sorted(p["directory"] for p in projects), directories, "no unaudited or duplicate lock directories")
 
-        entries = [entry for entry in UPDATES if entry.startswith(f"{tool}\n")]
+        entries = [entry for entry in UPDATES if entry.get("package-ecosystem") == tool]
         entry_dirs = sorted(
-            re.sub(r"^/", "", re.sub(r"^/$", ".", _property(entry, "directory", 6) or ""))
+            re.sub(r"^/", "", re.sub(r"^/$", ".", str(entry.get("directory") or "")))
             for entry in entries
         )
         self.assertEqual(entry_dirs, directories)
         for entry in entries:
-            group_name = _property(entry, "multi-ecosystem-group", 6)
+            group_name = entry.get("multi-ecosystem-group")
             self.assertTrue(group_name, "ecosystem entry joins a multi-ecosystem group")
-            assert group_name is not None
-            group = _multi_ecosystem_group_text(group_name)
-            self.assertEqual(_property(group, "target-branch", 8), "dev")
-            self.assertRegex(group, re.compile(r"^ {8}schedule:\n {12}interval: monthly$", re.MULTILINE))
-            self.assertEqual(_property(group, "open-pull-requests-limit", 8), "1")
-            self.assertEqual(_property(entry, "patterns", 6), "['*']")
-            self.assertEqual(_property(entry, "rebase-strategy", 6), "disabled")
-            self.assertRegex(entry, re.compile(r"^ {6}cooldown:\n {10}default-days: 7$", re.MULTILINE))
+            assert isinstance(group_name, str)
+            group = _multi_ecosystem_group(group_name)
+            self.assertEqual(group.get("target-branch"), "dev")
+            self.assertEqual((group.get("schedule") or {}).get("interval"), "monthly")
+            self.assertEqual(str(group.get("open-pull-requests-limit")), "1")
+            self.assertEqual(entry.get("patterns"), ["*"])
+            self.assertEqual(entry.get("rebase-strategy"), "disabled")
+            self.assertEqual(str((entry.get("cooldown") or {}).get("default-days")), "7")
             for group_only in ("target-branch", "schedule", "commit-message"):
-                self.assertIsNone(_property(entry, group_only, 6), f"{group_only} belongs on the multi-ecosystem group")
+                self.assertNotIn(group_only, entry, f"{group_only} belongs on the multi-ecosystem group")
 
-        paths = WORKFLOW[WORKFLOW.index("    pull_request:") : WORKFLOW.index("    workflow_dispatch:")]
+        pr_paths = ((WORKFLOW_DATA.get("on") or {}).get("pull_request") or {}).get("paths") or []
         expected_paths = [
             path
             for p in projects
             for path in _project_files(ecosystem, p["directory"])
         ] + [WORKFLOW_PATH]
-        path_lines = [line.strip() for line in paths.split("\n")]
         for path in expected_paths:
-            self.assertIn(f"- {path}", path_lines, f"pull requests changing {path} start the workflow")
+            self.assertIn(path, pr_paths, f"pull requests changing {path} start the workflow")
 
     def _assert_git_guard_selects_affected_projects(self, ecosystem: dict[str, Any]) -> None:
         job = ecosystem["job"]
@@ -236,8 +225,18 @@ class DependencyAuditTest(unittest.TestCase):
         changed = step_in(WORKFLOW, job, "changed")
         self.assertIsNotNone(changed)
         assert changed is not None and isinstance(changed["run"], str)
-        self.assertRegex(_step_text(job, "changed"), re.compile(r"^ {18}AUDIT_DIRECTORY: \$\{\{ matrix\.directory \}\}$", re.MULTILINE))
-        self.assertRegex(_job_text(job), re.compile(r"^ {18}fetch-depth: 2$", re.MULTILINE), "checkout includes the base parent used by the guard")
+        self.assertEqual((_step(job, "changed").get("env") or {}).get("AUDIT_DIRECTORY"), "${{ matrix.directory }}")
+        checkout_step = next(
+            (s for s in _steps(job) if str(s.get("uses") or "").startswith("actions/checkout@")),
+            None,
+        )
+        self.assertIsNotNone(checkout_step, "checkout step exists")
+        assert checkout_step is not None
+        self.assertEqual(
+            str((checkout_step.get("with") or {}).get("fetch-depth")),
+            "2",
+            "checkout includes the base parent used by the guard",
+        )
 
         for rel_path in [*ALL_PROJECT_FILES, WORKFLOW_PATH, "unrelated.txt"]:
             _git(directory, "reset", "--hard", "-q", base)
@@ -264,15 +263,14 @@ class DependencyAuditTest(unittest.TestCase):
     def _assert_manual_and_project_selection_guards(self, ecosystem: dict[str, Any]) -> None:
         tool = ecosystem["tool"]
         job = ecosystem["job"]
-        audit_guard = _property(_step_text(job, "audit"), "if", 14)
-        change_guard = _property(_step_text(job, "changed"), "if", 14)
+        audit_guard = _step(job, "audit").get("if")
+        change_guard = _step(job, "changed").get("if")
         guarded = [audit_guard]
         if tool == "composer":
-            setup = next((step for step in _steps(job) if "uses: shivammathur/setup-php@" in step), None)
+            setup = next((step for step in _steps(job) if str(step.get("uses") or "").startswith("shivammathur/setup-php@")), None)
             self.assertIsNotNone(setup, "Composer setup exists")
             assert setup is not None
-            match = re.search(r"^if: (.*)$", setup, re.MULTILINE)
-            guarded.append(match.group(1) if match else None)
+            guarded.append(setup.get("if"))
         for event in ("workflow_dispatch", "pull_request"):
             for files in ("", "true"):
                 self.assertEqual(_holds(change_guard, event=event, files=files), event == "pull_request")
@@ -285,10 +283,10 @@ class DependencyAuditTest(unittest.TestCase):
 
     def _assert_lanes_fail_independently(self, ecosystem: dict[str, Any]) -> None:
         job = ecosystem["job"]
-        self.assertRegex(_job_text(job), re.compile(r"^ {12}fail-fast: false$", re.MULTILINE))
-        audit = _step_text(job, "audit")
-        self.assertNotEqual(_property(audit, "continue-on-error", 14), "true")
-        self.assertEqual(_property(audit, "working-directory", 14), "${{ matrix.directory }}")
+        self.assertEqual(str((_job(job).get("strategy") or {}).get("fail-fast")), "false")
+        audit = _step(job, "audit")
+        self.assertNotEqual(str(audit.get("continue-on-error") or ""), "true")
+        self.assertEqual(audit.get("working-directory"), "${{ matrix.directory }}")
 
     def _assert_audit_shell_reads_only_lock_and_preserves_failure(self, ecosystem: dict[str, Any]) -> None:
         tool = ecosystem["tool"]
@@ -383,25 +381,32 @@ raise SystemExit(int(os.environ["AUDIT_STATUS"]))
         self._assert_audit_shell_reads_only_lock_and_preserves_failure(ECOSYSTEM_BY_TOOL["npm"])
 
     def test_scheduled_runs_only_dispatch_to_dev_and_leave_matrices_to_dispatched_run(self) -> None:
-        start_text = _job_text("start")
-        self.assertRegex(start_text, re.compile(r'run: gh workflow run audit\.yml --repo "\$REPO" --ref dev$', re.MULTILINE))
-        self.assertNotRegex(start_text, r"actions/checkout")
-        start_if = _property(start_text, "if", 8)
+        start_job = _job("start")
+        start_steps = _steps("start")
+        self.assertTrue(
+            any(str(s.get("run") or "").strip() == 'gh workflow run audit.yml --repo "$REPO" --ref dev' for s in start_steps)
+        )
+        self.assertFalse(any("actions/checkout" in str(s.get("uses") or "") for s in start_steps))
+        start_if = start_job.get("if")
         for event in ("schedule", "workflow_dispatch", "pull_request"):
             self.assertEqual(_holds(start_if, event=event), event == "schedule")
             for eco in ECOSYSTEMS:
                 self.assertEqual(
-                    _holds(_property(_job_text(eco["job"]), "if", 8), event=event),
+                    _holds(_job(eco["job"]).get("if"), event=event),
                     event != "schedule",
                     f"{event}/{eco['job']}",
                 )
 
     def test_dependabot_leaves_playwright_pins_to_coordinated_updater(self) -> None:
-        npm_entries = [entry for entry in UPDATES if entry.startswith("npm\n")]
-        tests_entry = next((entry for entry in npm_entries if _property(entry, "directory", 6) == "/"), None)
+        npm_entries = [entry for entry in UPDATES if entry.get("package-ecosystem") == "npm"]
+        tests_entry = next((entry for entry in npm_entries if entry.get("directory") == "/"), None)
         self.assertIsNotNone(tests_entry)
         assert tests_entry is not None
-        self.assertRegex(tests_entry, re.compile(r"^ {10}- dependency-name: '@playwright/test'$", re.MULTILINE))
+        ignored = tests_entry.get("ignore") or []
+        self.assertTrue(
+            any(isinstance(item, dict) and item.get("dependency-name") == "@playwright/test" for item in ignored),
+            f"expected @playwright/test in Dependabot ignore list: {ignored!r}",
+        )
 
 
 if __name__ == "__main__":

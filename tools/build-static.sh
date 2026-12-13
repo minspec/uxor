@@ -69,7 +69,6 @@ fi
 if [ "$scope" != website-only ]; then
     # Disable debug before Composer's cache:clear and all asset compilation.
     export APP_DEBUG=0
-    "$php" "$root/tools/sync-test-host"
     (
         cd "$root/test-host"
         "$composer" install --no-interaction --no-progress

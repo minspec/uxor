@@ -9,7 +9,7 @@ Follow `AGENTS.md` and the authorized task. Writing the test first is recommende
 
 ## 1. Port-vs-adapter and prove-red checkpoint
 
-- Prefer separating reusable **ports** from thin **adapters** and reusing existing AST/CI/recipe ports (`tools/lib/workflow_yaml.py`, `tools/lib/js_ast.py`, `TwigAstContractAnalyzer.php`, `tools/lib/php-sinks.php`, strict `json.loads`, `tools/check`, recipe primitives) over ad-hoc structured-language regexes, duplicated repo-config lists, or extra meta-guardrails. When an existing check gets in the way of clean work, call it out and propose simplifying it.
+- Never parse or scrape HTML, YAML, Twig, JS/TS, PHP, or JSON with ad-hoc regexes in tests or tools — use `DOMParser` / Playwright locators for HTML, `tools/lib/workflow_yaml.py`, `tools/lib/js_ast.py`, `TwigAstContractAnalyzer.php`, `tools/lib/php-sinks.php`, and strict `json.loads`. Keep structured repo data in canonical JSON under `config/` (never hand-parsed Markdown tables), separate reusable **ports** from thin **adapters**, and avoid stacking extra meta-guardrails. When an existing check gets in the way of clean work, call it out and propose simplifying it.
 - Prove-red pattern: **baseline green** -> **defect fails with the expected guarantee diagnostic** (expected vs received, not a timeout, syntax, or setup error) -> **safe control still passes**.
 
 ## 2. Place the test at the right layer
@@ -31,7 +31,7 @@ Name the guarantee first, check `docs/TEST-INVENTORY.md` for existing coverage, 
 ## 3. Prove red, or plant a fault for refactors
 
 1. Write or update the test before touching production code (commit the failing test first when practical), run it against unmodified code, and confirm the failure is the guarantee assertion.
-2. For behavior-preserving refactors where existing tests see nothing new, verify regression detection with a catalog fault (`tools/planted-faults.json`):
+2. For behavior-preserving refactors where existing tests see nothing new, verify regression detection with a catalog fault (`config/tests/planted-faults.json`):
    ```bash
    python3 -I -S -B tools/plant-fault.py --list
    python3 -I -S -B tools/plant-fault.py <fault-id> --confirm-only
@@ -44,7 +44,7 @@ Name the guarantee first, check `docs/TEST-INVENTORY.md` for existing coverage, 
 
 1. Implement the fix and re-run the targeted test to confirm green (plus safe control cases).
 2. Run `./tools/check --changed --run` plus any selected lane commands (`contributing-run-tests`), then re-run `./tools/check` after committing.
-3. Regenerate derived files in the same commit (`python3 -I -S -B tools/llms_txt.py` for catalog/guide/README changes), keep intentional screenshot baseline updates in their own commit, and update `docs/TEST-INVENTORY.md` when coverage changes (`python3 -I -S -B tools/test_inventory.py`).
+3. Regenerate derived files in the same commit (`python3 -I -S -B tools/llms_txt.py` for catalog/guide/README changes), keep intentional screenshot baseline updates in their own commit, and update `config/tests/inventory.json` + regenerate `docs/TEST-INVENTORY.md` when coverage changes (`python3 -I -S -B tools/test_inventory.py --write`).
 4. Record both red and green outputs and affected guarantees in the pull request description.
 
 Deep reference: [CONTRIBUTING.md, *Test first*](../../../CONTRIBUTING.md#test-first), [CONTRIBUTING.md, *CI and test names*](../../../CONTRIBUTING.md#ci-and-test-names), [docs/TESTING.md, *Testing patterns*](../../../docs/TESTING.md#testing-patterns), [docs/TESTING.md, *Fault catalog*](../../../docs/TESTING.md#fault-catalog).

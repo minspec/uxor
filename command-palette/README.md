@@ -27,7 +27,7 @@ A `Cmd+K` / `Ctrl+K` quick-search and command modal built on native `<dialog>`, 
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=command-palette#recipes). To install `command-palette` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://minspec.github.io/uxor/?recipe=command-palette#recipes). To install `command-palette` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 ## Usage
 

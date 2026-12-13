@@ -5,10 +5,50 @@ Versions use [Semantic Versioning](https://semver.org/)'s `X.Y.Z` format as git 
 UXor is in `0.x` development: its public interfaces are not yet stable, and changes may be incompatible.
 The maintainer chooses each release number and may skip numbers; the entries describe changes and migration needs.
 A new version's heading is its number alone, without the date older headings carry; on a release branch, it can
-describe a version being prepared. [GitHub Releases](https://github.com/xormania/uxor/releases) lists published
+describe a version being prepared. [GitHub Releases](https://github.com/minspec/uxor/releases) lists published
 versions and when each was published. See the [release policy](CONTRIBUTING.md#releases) for how UXor publishes a tag.
 
 ## [Unreleased]
+
+## [0.4.1]
+
+### Added
+
+- Contributor workflow CLI and environment tooling: `./tools/doctor`, `./tools/dev`,
+  `python3 -I -S -B tools/scaffold-recipe.py <recipe>`, `./tools/check --changed --json`, local
+  `.git/hooks/commit-msg` installation via `./tools/dev hooks install`, `.devcontainer/`, and cross-harness Mago,
+  Serena, and Symfony AI Mate setup via `./tools/setup-agent` (`#455`, `#456`, `#457`).
+- Consolidated repository configuration under `config/` (`config/index.json`, `config/project/{project,companions,ontology}.json`,
+  `config/ci/{browser-scope,shard-timings}.json`, `config/tests/inventory.json`, and `config/tools/phpstan.neon`), with
+  `docs/TEST-INVENTORY.md` generated and checked directly from `config/tests/inventory.json` (`#461`, `#464`).
+- Structured-parser guidance and automated checks: contributor rules (`AGENTS.md`, `CONTRIBUTING.md`, skills) forbid
+  regex scraping of structured formats (HTML, YAML, Twig, JS/TS, PHP, JSON), and `tools/tests/test_structured_parsers.py`
+  enforces an AST-backed shrinking ratchet over selected HTML, Twig-tag, and YAML regex patterns plus HTML/YAML parser
+  perturbation tests (`#467`, `#468`).
+
+### Changed
+
+- Migrated the kit repository, GitHub Pages site, ontology, and companion references to the `minspec` organization
+  (`https://github.com/minspec/uxor`, `https://minspec.github.io/uxor/`, `minspec/uxor-companion`, and
+  `minspec/symple`) (`#459`, `#460`).
+- Streamlined the local `test-host/` development harness: retired the `prod-image` lane, loaded kit recipes directly
+  without `sync-test-host`, updated Playwright to `1.66.0`, and aligned contributor onboarding docs and `CODEOWNERS`
+  (`#453`, `#454`, `#455`, `#458`, `#462`).
+- Optimized CI and Playwright E2E throughput: skipped unneeded Chromium runs on docs/metadata/Python-only changes,
+  parallelized isolated Python tool tests (`tools/ci/run_python_tests.py`), reused warm per-worker Turbo pages and
+  single-inject axe runs in E2E suites, and moved preview layout styling into `test-host/assets/styles/xor.css`
+  (`#463`, `#466`).
+- Hardened CI and release security policy: isolated GHCR registry login after `Build cache` bake builds, added Compose
+  build-policy checks in `tools/security_policy.py`, and reinforced immutable commit SHA guards in `release.yml`
+  (`#465`).
+
+### Fixed
+
+- Replaced remaining HTML and YAML regex extraction across `tests/e2e/lab.layouts.spec.ts`,
+  `settings-api-tokens/tests/settings-api-tokens.spec.ts`, `tools/plant-fault.py`, and eight workflow test suites with
+  `DOMParser`, Python `HTMLParser`, and `tools/lib/workflow_yaml.py` AST helpers (`#468`).
+- Resolved contributor CLI, preview harness, and onboarding documentation drift discovered during fresh-contributor
+  evaluation (`#462`).
 
 ## [0.4.0]
 
@@ -785,15 +825,16 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 - `layouts`: base, app (sidebar, navbar, page header, toasts), auth, settings, error and blank.
 - Blocks: `dashboard-home`, `login`, `signup`, `forgot-password`, `settings-profile`, `not-found`.
 
-[Unreleased]: https://github.com/xormania/uxor/compare/0.4.0...HEAD
-[0.4.0]: https://github.com/xormania/uxor/compare/0.3.9...0.4.0
-[0.3.9]: https://github.com/xormania/uxor/compare/0.3.8...0.3.9
-[0.3.8]: https://github.com/xormania/uxor/compare/0.3.7...0.3.8
-[0.3.7]: https://github.com/xormania/uxor/compare/0.3.6...0.3.7
-[0.3.6]: https://github.com/xormania/uxor/compare/0.3.5...0.3.6
-[0.3.5]: https://github.com/xormania/uxor/compare/0.3.2...0.3.5
-[0.3.2]: https://github.com/xormania/uxor/compare/0.3.1...0.3.2
-[0.3.1]: https://github.com/xormania/uxor/compare/0.3.0...0.3.1
-[0.3.0]: https://github.com/xormania/uxor/compare/0.2.0...0.3.0
-[0.2.0]: https://github.com/xormania/uxor/compare/0.1.0...0.2.0
-[0.1.0]: https://github.com/xormania/uxor/releases/tag/0.1.0
+[Unreleased]: https://github.com/minspec/uxor/compare/0.4.1...HEAD
+[0.4.1]: https://github.com/minspec/uxor/compare/0.4.0...0.4.1
+[0.4.0]: https://github.com/minspec/uxor/compare/0.3.9...0.4.0
+[0.3.9]: https://github.com/minspec/uxor/compare/0.3.8...0.3.9
+[0.3.8]: https://github.com/minspec/uxor/compare/0.3.7...0.3.8
+[0.3.7]: https://github.com/minspec/uxor/compare/0.3.6...0.3.7
+[0.3.6]: https://github.com/minspec/uxor/compare/0.3.5...0.3.6
+[0.3.5]: https://github.com/minspec/uxor/compare/0.3.2...0.3.5
+[0.3.2]: https://github.com/minspec/uxor/compare/0.3.1...0.3.2
+[0.3.1]: https://github.com/minspec/uxor/compare/0.3.0...0.3.1
+[0.3.0]: https://github.com/minspec/uxor/compare/0.2.0...0.3.0
+[0.2.0]: https://github.com/minspec/uxor/compare/0.1.0...0.2.0
+[0.1.0]: https://github.com/minspec/uxor/releases/tag/0.1.0

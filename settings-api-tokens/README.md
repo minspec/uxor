@@ -20,7 +20,7 @@ An API token management settings card with token generation, a one-time secret r
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=settings-api-tokens#recipes). To install `settings-api-tokens` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://minspec.github.io/uxor/?recipe=settings-api-tokens#recipes). To install `settings-api-tokens` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 ## Usage
 

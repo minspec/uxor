@@ -19,7 +19,7 @@ Searchable selects with [Symfony UX Autocomplete](https://symfony.com/bundles/ux
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=autocomplete#recipes). To install `autocomplete` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://minspec.github.io/uxor/?recipe=autocomplete#recipes). To install `autocomplete` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 Then:
 

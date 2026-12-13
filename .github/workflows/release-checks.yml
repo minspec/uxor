@@ -5,7 +5,6 @@ name: Release checks
 # no prior-run pass borrowing, and no doc-only skipping:
 # - Release suite (`release`, `dark`, `harsh` in Chromium) + randomized PHPUnit property tests
 # - Cross-browser verification (`firefox` and `webkit` behavior suites, on every pull request into main)
-# - Production image (`frankenphp_prod` build and live smoke checks)
 # - Release plan dry-run (`tools/release-plan.sh --dry-run --expect/--expect-new`) and companion readiness (`tools/check_companions.py --live`) in parallel so suites run from day one
 # - Target branch guard on pull requests into main (same-repository dev or release/X.Y.Z only)
 #
@@ -13,7 +12,7 @@ name: Release checks
 # - Once a day on dev (`Start on dev` dispatches `workflow_dispatch` with `daily=true` so failures show on dev, not main):
 #   a failure opens or comments on one issue labeled `release-checks`; a pass closes it.
 # - By hand (Actions › Release checks › Run workflow), on the branch it is started from; with `record`, it also uploads
-#   the run's timings as a new tests/perf/baseline.json (artifact release-baseline).
+#   the run's timings as a new config/tests/perf-baseline.json (artifact release-baseline).
 on:
     pull_request:
         branches: [main]
@@ -23,7 +22,7 @@ on:
     workflow_dispatch:
         inputs:
             record:
-                description: 'Upload the run''s timings as a new tests/perf/baseline.json (artifact release-baseline)'
+                description: 'Upload the run''s timings as a new config/tests/perf-baseline.json (artifact release-baseline)'
                 type: boolean
                 default: false
             daily:
@@ -242,12 +241,7 @@ jobs:
               working-directory: release-checks-target/test-host
               run: docker compose up --wait --no-build
 
-            - name: Sync recipes into the test host
-              id: sync
-              working-directory: release-checks-target/test-host
-              run: docker compose exec -T php php ../tools/sync-test-host
-
-            # The browser runs in the Playwright image pinned by UXor (tools/playwright-image.json), as in CI
+            # The browser runs in the Playwright image pinned by UXor (config/ci/playwright-image.json), as in CI
             - name: Install Playwright
               id: install
               env:
@@ -339,7 +333,6 @@ jobs:
                       Start pulling the Playwright image=${{ steps.pull.outcome }}
                       Build the test host image=${{ steps.image.outcome }}
                       Start the test host=${{ steps.start.outcome }}
-                      Sync recipes into the test host=${{ steps.sync.outcome }}
                       Install Playwright=${{ steps.install.outcome }}
                       Prepare the tests=${{ steps.prepare.outcome }}
                       Start the browser server=${{ steps.browser-server.outcome }}
@@ -354,7 +347,7 @@ jobs:
                   REPORT_STATUS: ${{ steps.results.outputs.status }}
               run: python3 -I -S -B "$RELEASE_TOOLS/release_failure.py"
 
-            # Report only: each timed step's metrics against tests/perf/baseline.json, in the job summary; with
+            # Report only: each timed step's metrics against config/tests/perf-baseline.json, in the job summary; with
             # `record`, the run's timings as a new baseline, only from a run where every test passed.
             - name: Timings against the baseline (report only)
               id: timings
@@ -366,7 +359,7 @@ jobs:
                   PROPERTIES_OUTCOME: ${{ steps.properties.outcome }}
                   EVIDENCE_OUTCOME: ${{ steps.evidence.outcome }}
               run: |
-                  args=(--baseline tests/perf/baseline.json --out release-timings)
+                  args=(--baseline config/tests/perf-baseline.json --out release-timings)
                   if [ "$RECORD" = true ] && [ "$TESTS_OUTCOME" = success ] && [ "$PROPERTIES_OUTCOME" = success ] && [ "$EVIDENCE_OUTCOME" = success ]; then
                       args+=(--record release-timings/baseline.json --commit "$(git rev-parse HEAD)" --date "$(date -u +%F)")
                   elif [ "$RECORD" = true ]; then
@@ -513,11 +506,6 @@ jobs:
               working-directory: release-checks-target/test-host
               run: docker compose up --wait --no-build
 
-            - name: Sync recipes into the test host
-              id: sync
-              working-directory: release-checks-target/test-host
-              run: docker compose exec -T php php ../tools/sync-test-host
-
             - name: Install Playwright
               id: install
               env:
@@ -548,7 +536,7 @@ jobs:
                   read -r -a projects <<< "$BROWSER_PROJECTS"
                   PLAYWRIGHT_JSON_OUTPUT_FILE="$PLAN_DIR/all.json" npx playwright test --list --reporter=json "${projects[@]}" \
                       > "$PLAN_DIR/all.log" 2>&1 || { cat "$PLAN_DIR/all.log"; exit 1; }
-                  python3 -I -S -B "$RELEASE_TOOLS/shard_plan.py" plan --list "$PLAN_DIR/all.json" --timings tests/shard-timings.json \
+                  python3 -I -S -B "$RELEASE_TOOLS/shard_plan.py" plan --list "$PLAN_DIR/all.json" --timings config/ci/shard-timings.json \
                       --shard "$BROWSER_SHARD" --shards "$BROWSER_SHARD_COUNT" --out "$PLAN_DIR"
                   mkdir -p playwright-results
                   cp "$PLAN_DIR/plan.json" playwright-results/shard-plan.json
@@ -568,18 +556,12 @@ jobs:
                   fi
                   [ -f "$PWD/node_modules/playwright/cli.js" ] || { echo "::error::node_modules/playwright/cli.js is missing"; exit 1; }
                   image=$(python3 -I -S -B "$RELEASE_TOOLS/image_cache.py" resolve-playwright --root . --cache-image "$CACHE_IMAGE")
-                  mounts=(--mount "type=bind,source=$PWD/node_modules,target=/opt/browser/node_modules,readonly")
-                  override=() rm=(--rm)
-                  if [ "$BROWSER_NAME" = firefox ]; then
-                      mounts+=(-v "$GITHUB_WORKSPACE/tools/ci/firefox-override.json:/opt/uxor-firefox/firefox-override.json:ro"
-                          -v "$GITHUB_WORKSPACE/tools/ci/firefox-override.sh:/opt/uxor-firefox/firefox-override.sh:ro")
-                      override=(sh /opt/uxor-firefox/firefox-override.sh) rm=()
-                  fi
-                  docker run -d "${rm[@]}" --init --name playwright-browser --network host "${mounts[@]}" "$image" \
-                      "${override[@]}" node /opt/browser/node_modules/playwright/cli.js run-server --port 3000 --host 127.0.0.1 > /dev/null
+                  docker run -d --rm --init --name playwright-browser --network host \
+                      --mount "type=bind,source=$PWD/node_modules,target=/opt/browser/node_modules,readonly" "$image" \
+                      node /opt/browser/node_modules/playwright/cli.js run-server --port 3000 --host 127.0.0.1 > /dev/null
                   for _ in $(seq 1 120); do
                       if [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/)" != 000 ]; then
-                          echo "browser server up: $image"; docker logs playwright-browser 2>&1 | grep '^firefox-override:' || true; exit 0
+                          echo "browser server up: $image"; exit 0
                       fi
                       [ "$(docker inspect --format '{{.State.Running}}' playwright-browser 2>/dev/null)" = true ] || break
                       sleep 1
@@ -612,7 +594,6 @@ jobs:
                       Start pulling the Playwright image=${{ steps.pull.outcome }}
                       Build the test host image=${{ steps.image.outcome }}
                       Start the test host=${{ steps.start.outcome }}
-                      Sync recipes into the test host=${{ steps.sync.outcome }}
                       Install Playwright=${{ steps.install.outcome }}
                       Prepare the tests=${{ steps.prepare.outcome }}
                       Plan the shard's tests=${{ steps.plan.outcome }}
@@ -649,64 +630,6 @@ jobs:
               if: ${{ !cancelled() }}
               run: |
                   cat playwright-results/summary.md 2>/dev/null || echo "No summary, the Read the results step did not run to the end"
-
-    # The test host's production image (test-host/Dockerfile, target frankenphp_prod) on the release target:
-    # always built and tested fresh with no CI pass borrowing.
-    prod-image:
-        name: Production image
-        needs: changed
-        runs-on: ubuntu-24.04
-        timeout-minutes: 20
-        permissions:
-            contents: read
-        defaults:
-            run:
-                working-directory: release-checks-target
-        steps:
-            - id: checkout
-              name: Check out the target
-              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              with:
-                  persist-credentials: false
-                  ref: ${{ github.sha }}
-                  path: release-checks-target
-
-            - name: Verify the tested revision
-              id: provenance
-              env:
-                  RESOLVED_SHA: ${{ needs.changed.outputs.ref }}
-              run: |
-                  tested=$(git rev-parse HEAD)
-                  if [ "$tested" != "$RESOLVED_SHA" ]; then
-                      echo "::error::Checkout $tested differs from resolved target $RESOLVED_SHA"
-                      exit 1
-                  fi
-
-            - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-            - name: Name the build cache
-              id: cache
-              env:
-                  REPO: ${{ github.repository }}
-              run: |
-                  image="ghcr.io/${REPO,,}-cache"
-                  echo "image=$image" >> "$GITHUB_OUTPUT"
-
-            - name: Build the production image
-              id: build
-              run: |
-                  docker buildx build \
-                      --platform linux/amd64 \
-                      --target frankenphp_prod \
-                      --cache-from=type=registry,ref=${{ steps.cache.outputs.image }}:dev \
-                      --cache-from=type=registry,ref=${{ steps.cache.outputs.image }}:main \
-                      --load --progress plain \
-                      -t uxor-test-host-prod:release \
-                      -f test-host/Dockerfile .
-
-            - name: Run the production image
-              id: prod-image
-              run: tools/tests/prod-image.sh uxor-test-host-prod:release
 
     complete:
         name: Complete release suite
@@ -759,7 +682,7 @@ jobs:
     # The required check (main's ruleset: *Release checks*): every release check runs fresh and must pass.
     verdict:
         name: ${{ github.event_name == 'pull_request' && 'Release checks' || inputs.daily && github.ref == 'refs/heads/dev' && 'Release checks (daily)' || 'Release checks (manual)' }}
-        needs: [changed, release-plan, checks, complete, prod-image, engines]
+        needs: [changed, release-plan, checks, complete, engines]
         if: ${{ always() && github.event_name != 'schedule' }}
         runs-on: ubuntu-24.04-arm
         timeout-minutes: 5
@@ -774,7 +697,6 @@ jobs:
                   RELEASE_PLAN: ${{ needs.release-plan.result }}
                   SUITE: ${{ needs.checks.result }}
                   COMPLETE: ${{ needs.complete.result }}
-                  PROD_IMAGE: ${{ needs.prod-image.result }}
                   ENGINES: ${{ needs.engines.result }}
               run: |
                   if [ "$CHANGED" != success ]; then
@@ -787,10 +709,6 @@ jobs:
                   fi
                   if [ "$EVENT" = pull_request ] && [ "$ENGINES" != success ]; then
                       echo "::error::Cross-browser verification (Firefox and WebKit) ended with ${ENGINES:-no result}"
-                      exit 1
-                  fi
-                  if [ "$PROD_IMAGE" != success ]; then
-                      echo "::error::The production image ended with ${PROD_IMAGE:-no result}"
                       exit 1
                   fi
                   if [ "$SUITE" != success ]; then
@@ -811,8 +729,8 @@ jobs:
     # a pass closes it. Pull requests and runs by hand show their result where they ran.
     issue:
         name: Release checks issue
-        needs: [changed, checks, complete, prod-image]
-        if: ${{ always() && inputs.daily && github.ref == 'refs/heads/dev' && needs.changed.result != 'cancelled' && needs.checks.result != 'cancelled' && needs.complete.result != 'cancelled' && needs.prod-image.result != 'cancelled' }}
+        needs: [changed, checks, complete]
+        if: ${{ always() && inputs.daily && github.ref == 'refs/heads/dev' && needs.changed.result != 'cancelled' && needs.checks.result != 'cancelled' && needs.complete.result != 'cancelled' }}
         runs-on: ubuntu-24.04-arm
         timeout-minutes: 5
         permissions:
@@ -825,7 +743,6 @@ jobs:
                   CHANGED: ${{ needs.changed.result }}
                   RESULT: ${{ needs.checks.result }}
                   COMPLETE: ${{ needs.complete.result }}
-                  PROD_IMAGE: ${{ needs.prod-image.result }}
                   COMMIT: ${{ needs.changed.outputs.ref }}
                   RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
               run: |
@@ -836,11 +753,8 @@ jobs:
                           RESULT=$COMPLETE
                       fi
                   fi
-                  if [ "$RESULT" = success ] && [ "$complete_ok" = true ] && [ "$PROD_IMAGE" != success ]; then
-                      RESULT="production image ${PROD_IMAGE:-no result}"
-                  fi
                   open=$(gh issue list --repo "$REPO" --label release-checks --state open --limit 1 --json number --jq '.[0].number // empty')
-                  if [ "$CHANGED" = success ] && [ "$RESULT" = success ] && [ "$complete_ok" = true ] && [ "$PROD_IMAGE" = success ]; then
+                  if [ "$CHANGED" = success ] && [ "$RESULT" = success ] && [ "$complete_ok" = true ]; then
                       if [ -n "$open" ]; then
                           gh issue close "$open" --repo "$REPO" --comment "The release checks passed on dev at $COMMIT: $RUN_URL"
                       fi

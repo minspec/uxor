@@ -1,26 +1,27 @@
-"""Shared loader and documentation renderer for tools/companions.json."""
+"""Shared loader and documentation renderer for config/project/companions.json."""
 
 import os
 from pathlib import Path
 import re
 from typing import Any
 
+from tools.lib.config import COMPANIONS_CONFIG_REL
 from tools.lib.kit import REPO_ROOT, load_strict_json
 
 
 def load_companions(root: str | os.PathLike[str] = REPO_ROOT) -> list[dict[str, Any]]:
-    """Load declarative companion metadata from ``tools/companions.json``.
+    """Load declarative companion metadata from ``config/project/companions.json``.
 
     Derives canonical URLs and compiles stable trust-boundary regex patterns once.
     """
-    raw = load_strict_json(Path(root) / "tools/companions.json")
+    raw = load_strict_json(Path(root) / COMPANIONS_CONFIG_REL)
     if not isinstance(raw, list):
-        raise ValueError("tools/companions.json must contain a JSON array.")
+        raise ValueError(f"{COMPANIONS_CONFIG_REL} must contain a JSON array.")
 
     companions: list[dict[str, Any]] = []
     for entry in raw:
         if not isinstance(entry, dict):
-            raise ValueError("tools/companions.json entries must be JSON objects.")
+            raise ValueError(f"{COMPANIONS_CONFIG_REL} entries must be JSON objects.")
         raw_docs_url = entry.get("docsUrl")
         docs_url = (
             (raw_docs_url if raw_docs_url.endswith("/") else f"{raw_docs_url}/")
@@ -66,7 +67,7 @@ def replace_marked_block(markdown: str, marker_name: str, content: str, file_pat
 def render_install_companions_block(companions: list[dict[str, Any]]) -> str:
     """Render the Markdown table and documentation links block for ``INSTALL.md`` (``## Optional companion packages``)."""
     lines = [
-        "<!-- companions:start: written by tools/llms_txt.py from tools/companions.json; edit that file, then run it -->",
+        f"<!-- companions:start: written by tools/llms_txt.py from {COMPANIONS_CONFIG_REL}; edit that file, then run it -->",
         "| Package | Canonical docs, source &amp; registry | Private security disclosure | Type, compatibility &amp; boundaries |",
         "| --- | --- | --- | --- |",
     ]
@@ -101,7 +102,7 @@ def render_install_companions_block(companions: list[dict[str, Any]]) -> str:
 def render_security_companions_block(companions: list[dict[str, Any]]) -> str:
     """Render the Markdown bullet list block for ``SECURITY.md`` (``## Companion packages``)."""
     lines = [
-        "<!-- companions:start: written by tools/llms_txt.py from tools/companions.json; edit that file, then run it -->",
+        f"<!-- companions:start: written by tools/llms_txt.py from {COMPANIONS_CONFIG_REL}; edit that file, then run it -->",
     ]
     for entry in companions:
         lines.append(

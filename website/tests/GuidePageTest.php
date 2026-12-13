@@ -9,7 +9,7 @@ final class GuidePageTest extends WebsiteTestCase
 {
     public function testEachRegisteredGuideHasOneTitleAndLinksItsMarkdown(): void
     {
-        foreach (self::GUIDES as $slug => $guide) {
+        foreach (self::guides() as $slug => $guide) {
             $source = file(self::source().'/'.$guide['file'], FILE_IGNORE_NEW_LINES);
             self::assertIsArray($source);
             self::assertStringStartsWith('# ', $source[0]);
@@ -38,7 +38,7 @@ final class GuidePageTest extends WebsiteTestCase
         $directory = $dom->querySelector('main #guides');
         self::assertNotNull($directory);
         $expected = [];
-        foreach (self::GUIDES as $slug => $guide) {
+        foreach (self::guides() as $slug => $guide) {
             $expected[$guide['section']][] = '/uxor/'.$slug.'/';
             $link = $directory->querySelector('a[href="/uxor/'.$slug.'/"]');
             self::assertNotNull($link, $slug);
@@ -83,7 +83,7 @@ final class GuidePageTest extends WebsiteTestCase
     {
         foreach (['install/index.html', 'docs/index.html', 'install.md', 'docs.md'] as $page) {
             $content = self::page($page);
-            self::assertStringContainsString('--kit=https://github.com/xormania/uxor:0.4.0', $content, $page);
+            self::assertStringContainsString('--kit=https://github.com/minspec/uxor:0.4.0', $content, $page);
             self::assertStringNotContainsString('uxor:&lt;version&gt;', $content);
             self::assertStringNotContainsString('uxor:<version>', $content);
         }
@@ -100,22 +100,65 @@ final class GuidePageTest extends WebsiteTestCase
         self::assertStringContainsString('href="/uxor/changelog/"', $guide);
         $install = self::page('install/index.html');
         self::assertStringContainsString('href="/uxor/#recipes"', $install);
-        self::assertStringContainsString('href="https://github.com/xormania/uxor/releases"', $install);
+        self::assertStringContainsString('href="https://github.com/minspec/uxor/releases"', $install);
         self::assertStringContainsString('href="/uxor/application-testing/"', $install);
 
         $contributing = self::page('contributing/index.html');
         self::assertStringContainsString('href="/uxor/ci/"', $contributing);
         self::assertStringContainsString('href="/uxor/testing/"', $contributing);
         self::assertStringContainsString('href="/uxor/agent-assurance/"', $contributing);
-        self::assertStringContainsString('href="https://github.com/xormania/uxor/blob/0.4.0/tools/check"', $contributing);
+        self::assertStringContainsString('href="https://github.com/minspec/uxor/blob/0.4.0/tools/check"', $contributing);
         $ci = self::page('ci/index.html');
         self::assertStringContainsString('href="/uxor/contributing/"', $ci);
         self::assertStringContainsString('href="/uxor/testing/#release-checks"', $ci);
-        self::assertStringContainsString('href="https://github.com/xormania/uxor/blob/0.4.0/.github/workflows/ci.yml"', $ci);
+        self::assertStringContainsString('href="https://github.com/minspec/uxor/blob/0.4.0/.github/workflows/ci.yml"', $ci);
         self::assertStringContainsString('](ci.md)', self::page('contributing.md'));
-        self::assertStringContainsString('](https://github.com/xormania/uxor/blob/0.4.0/tools/check)', self::page('contributing.md'));
+        self::assertStringContainsString('](https://github.com/minspec/uxor/blob/0.4.0/tools/check)', self::page('contributing.md'));
         self::assertStringContainsString('](contributing.md)', self::page('ci.md'));
-        self::assertStringContainsString('](https://github.com/xormania/uxor/blob/0.4.0/.github/workflows/ci.yml)', self::page('ci.md'));
+        self::assertStringContainsString('](https://github.com/minspec/uxor/blob/0.4.0/.github/workflows/ci.yml)', self::page('ci.md'));
+    }
+
+    public function testContributingGuideOffersOnboardingTracksAndCrossLinksSiblingContributorGuides(): void
+    {
+        $contributingHtml = self::page('contributing/index.html');
+        foreach ([
+            'Track 1: Docs &amp; Website',
+            'Track 2: Recipe &amp; PHP',
+            'Track 3: Interactive &amp; E2E',
+            './tools/doctor',
+            './tools/dev',
+            './tools/setup-agent',
+            './tools/check --changed',
+            '--changed --json',
+            'website/vendor/bin/phpunit -c website/phpunit.xml.dist',
+            'composer -d test-host install',
+            'php test-host/bin/console tailwind:build',
+            'CREATE_SNAPSHOTS=false test-host/vendor/bin/phpunit -c test-host/phpunit.dist.xml',
+            'npx playwright test --project=smoke --project=examples --workers=2',
+        ] as $expected) {
+            self::assertStringContainsString($expected, $contributingHtml, 'contributing page includes '.$expected);
+        }
+        self::assertStringNotContainsString('sync-test-host', $contributingHtml, 'contributing page omits retired sync-test-host');
+
+        foreach (['contributing', 'ci', 'testing', 'agent-assurance'] as $slug) {
+            $dom = \Dom\HTMLDocument::createFromString(self::page($slug.'/index.html'), LIBXML_NOERROR);
+            $hub = $dom->querySelector('nav[aria-label="Contributing guides"]');
+            self::assertNotNull($hub, $slug.' renders the contributor guides hub');
+            foreach (['contributing', 'ci', 'testing', 'agent-assurance'] as $sibling) {
+                $link = $hub->querySelector('a[href="/uxor/'.$sibling.'/"]');
+                self::assertNotNull($link, $slug.' links sibling contributor guide '.$sibling);
+                if ($sibling === $slug) {
+                    self::assertSame('page', $link->getAttribute('aria-current'), $slug.' marks current contributor guide');
+                } else {
+                    self::assertNull($link->getAttribute('aria-current'), $slug.' does not mark sibling '.$sibling.' as current');
+                }
+            }
+        }
+
+        foreach (['install', 'docs'] as $consumerSlug) {
+            $dom = \Dom\HTMLDocument::createFromString(self::page($consumerSlug.'/index.html'), LIBXML_NOERROR);
+            self::assertNull($dom->querySelector('nav[aria-label="Contributing guides"]'), $consumerSlug.' omits contributor hub');
+        }
     }
 
     public function testNestedGuidesResolveSiblingAndRootLinksInHtmlAndMarkdown(): void
@@ -136,14 +179,17 @@ final class GuidePageTest extends WebsiteTestCase
         self::assertStringContainsString('](install.md)', $markdown);
         self::assertStringContainsString('](r/dropzone.md#in-a-live-component)', $markdown);
         self::assertStringContainsString('](changelog.md)', $markdown);
-        $guideSlugs = implode('|', array_keys(self::GUIDES));
+        $guideSlugs = implode('|', array_keys(self::guides()));
         self::assertDoesNotMatchRegularExpression('#\]\((?!https?:|mailto:|/|\#|(?:'.$guideSlugs.')\.md|r/[a-z0-9-]+\.md)#', $markdown);
         $install = self::page('install.md');
         self::assertStringContainsString('](application-testing.md)', $install);
+        $changelog = file_get_contents(self::source().'/CHANGELOG.md');
+        self::assertIsString($changelog);
+        self::assertSame(1, preg_match('/^## \[(\d+\.\d+\.\d+)\]/m', $changelog, $latest));
         foreach (['docs/RECIPES.md', 'docs/PROJECT-AGENTS-SNIPPET.md'] as $document) {
-            self::assertStringContainsString('](https://github.com/xormania/uxor/blob/0.4.0/'.$document.')', $install);
+            self::assertStringContainsString('](https://github.com/minspec/uxor/blob/'.$latest[1].'/'.$document.')', $install);
         }
-        self::assertStringContainsString('](https://github.com/xormania/uxor/releases)', $install);
+        self::assertStringContainsString('](https://github.com/minspec/uxor/releases)', $install);
     }
 
     public function testTheHomeAndInstallPagesOfferBothQuickStartLanes(): void
@@ -154,11 +200,11 @@ final class GuidePageTest extends WebsiteTestCase
         $recipesLane = $homeDom->querySelector('#install');
         self::assertNotNull($agentLane, 'homepage exposes Option 1 coding-agent quick start');
         self::assertNotNull($recipesLane, 'homepage exposes Option 2 recipes-only quick start');
-        self::assertStringContainsString('composer require --dev xormania/uxor', $agentLane->textContent);
-        self::assertStringContainsString('allow-plugins.xormania/php-xor true', $agentLane->textContent);
+        self::assertStringContainsString('composer require --dev minspec/uxor-companion', $agentLane->textContent);
+        self::assertStringContainsString('allow-plugins.minspec/symple true', $agentLane->textContent);
         self::assertNotNull($agentLane->querySelector('a[href="/uxor/install/#optional-companion-packages"]'));
         self::assertCount(1, $recipesLane->querySelectorAll('pre'), '#install keeps one code block for copy-button checks');
-        self::assertStringContainsString('php bin/console ux:install theme --kit=https://github.com/xormania/uxor:'.self::RELEASE, $recipesLane->textContent);
+        self::assertStringContainsString('php bin/console ux:install theme --kit=https://github.com/minspec/uxor:'.self::RELEASE, $recipesLane->textContent);
         self::assertNotNull($recipesLane->querySelector('a[href="/uxor/install/"]'));
         self::assertNotNull($recipesLane->querySelector('a[href="/uxor/llms.txt"]'));
         self::assertNotNull($recipesLane->querySelector('a[href="/uxor/recipes.json"]'));
@@ -167,7 +213,7 @@ final class GuidePageTest extends WebsiteTestCase
         self::assertSame(array_unique($ids[1]), $ids[1], 'homepage keeps unique ids');
 
         $install = self::page('install/index.html');
-        self::assertStringContainsString('composer require --dev xormania/uxor', $install);
+        self::assertStringContainsString('composer require --dev minspec/uxor-companion', $install);
         self::assertStringContainsString('uxor-setup', $install);
         self::assertStringContainsString('Option 2 — Recipes only', $install);
     }

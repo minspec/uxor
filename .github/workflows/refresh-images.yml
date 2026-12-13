@@ -64,7 +64,7 @@ jobs:
         name: Open or update the image pin PR
         needs: discover
         if: >-
-            ${{ github.repository == 'xormania/uxor'
+            ${{ github.repository == 'minspec/uxor'
             && github.ref == 'refs/heads/main'
             && (github.event_name == 'schedule' || inputs.propose)
             && needs.discover.outputs.changed == 'true'

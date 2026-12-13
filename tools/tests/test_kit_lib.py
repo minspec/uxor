@@ -123,7 +123,7 @@ class KitLibTest(unittest.TestCase):
     def test_companions_loader_derives_canonical_urls_and_compiles_boundary_regexes(self) -> None:
         root = self._make_tree(
             {
-                "tools/companions.json": json.dumps(
+                "config/project/companions.json": json.dumps(
                     [
                         {
                             "packageName": "example/tool",

@@ -13,9 +13,15 @@ Run: python3 -B -m unittest tools/tests/test_test_host_xdebug.py
 import os
 from pathlib import Path
 import re
+import sys
+from typing import Any
 import unittest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from tools.tests.workflow_step import load_yaml, workflow_jobs  # noqa: E402
 
 
 def _read(rel_path: str) -> str:
@@ -37,40 +43,36 @@ def _interpolate(value: str, env: dict[str, str]) -> str:
     return re.sub(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?:(:?-)([^}]*))?\}", replace, value)
 
 
-def _scalar(raw: str) -> str:
-    """Value YAML gives a single-line scalar: unquoted, or single/double quoted, trailing comment dropped."""
-    text = raw.strip()
-    quoted = re.fullmatch(r"""(['"])(.*?)\1(?:\s+#.*)?""", text)
-    if quoted:
-        return quoted.group(2)
-    return re.sub(r"\s+#.*$", "", text)
-
-
 def _php_xdebug_modes(rel_path: str) -> list[str]:
-    """The XDEBUG_MODE values of a Compose file's php service, as written."""
-    text = _read(rel_path)
-    service = re.search(r"^ {2}php:\n((?:^(?: {4}.*)?\n)*)", text, re.MULTILINE)
-    if not service:
+    """The XDEBUG_MODE values of a Compose file's php service, read via YAML AST."""
+    compose = load_yaml(_read(rel_path), file=rel_path)
+    services = compose.get("services")
+    if not isinstance(services, dict) or not isinstance(services.get("php"), dict):
         raise AssertionError(f"{rel_path}: no php service")
-    return [_scalar(match.group(1)) for match in re.finditer(r"^\s+XDEBUG_MODE:\s*(.+)$", service.group(1), re.MULTILINE)]
+    env = services["php"].get("environment")
+    if isinstance(env, dict):
+        return [str(env["XDEBUG_MODE"])] if "XDEBUG_MODE" in env else []
+    if isinstance(env, list):
+        modes: list[str] = []
+        for entry in env:
+            if isinstance(entry, str) and entry.startswith("XDEBUG_MODE="):
+                modes.append(entry.split("=", 1)[1])
+        return modes
+    return []
 
 
-def _jobs(text: str) -> dict[str, str]:
-    """The jobs of a workflow, by name, as their text (the lines under `jobs:` indented once)."""
-    parts = re.split(r"^jobs:\s*$", text, maxsplit=1, flags=re.MULTILINE)
-    body = parts[1] if len(parts) > 1 else ""
-    found: dict[str, str] = {}
-    name: str | None = None
-    for line in body.split("\n"):
-        header = re.fullmatch(r" {4}([\w-]+):\s*", line)
-        if header:
-            name = header.group(1)
-            found[name] = ""
-        elif name is not None and (line.startswith("     ") or line.strip() == ""):
-            found[name] += line + "\n"
-        elif line and not line[0].isspace():
-            name = None
-    return found
+def _collect_xdebug_modes(job_cfg: dict[str, Any]) -> list[str]:
+    modes: list[str] = []
+    job_env = job_cfg.get("env")
+    if isinstance(job_env, dict) and "XDEBUG_MODE" in job_env:
+        modes.append(str(job_env["XDEBUG_MODE"]))
+    for step in job_cfg.get("steps") or []:
+        if not isinstance(step, dict):
+            continue
+        step_env = step.get("env")
+        if isinstance(step_env, dict) and "XDEBUG_MODE" in step_env:
+            modes.append(str(step_env["XDEBUG_MODE"]))
+    return modes
 
 
 class TestHostXdebugTest(unittest.TestCase):
@@ -95,19 +97,22 @@ class TestHostXdebugTest(unittest.TestCase):
         starting: list[str] = []
         with os.scandir(workflows_dir) as entries:
             yaml_entries = sorted(
-                (entry for entry in entries if entry.is_file(follow_symlinks=False) and re.search(r"\.ya?ml\Z", entry.name)),
+                (entry for entry in entries if entry.is_file(follow_symlinks=False) and entry.name.endswith((".yml", ".yaml"))),
                 key=lambda entry: entry.name,
             )
         for entry in yaml_entries:
             content = Path(entry.path).read_text(encoding="utf-8")
-            for job, text in _jobs(content).items():
-                if not re.search(r"docker compose\b[^\n]*\bup\b", text):
+            for job_id, job_cfg in workflow_jobs(content, file=entry.name).items():
+                if not isinstance(job_cfg, dict):
+                    continue
+                runs = [str(s.get("run") or "") for s in (job_cfg.get("steps") or []) if isinstance(s, dict)]
+                if not any(re.search(r"docker compose\b[^\n]*\bup\b", run) for run in runs):
                     continue
                 starting.append(entry.name)
-                modes = [_scalar(match.group(1)) for match in re.finditer(r"^\s+XDEBUG_MODE:\s*(.+)$", text, re.MULTILINE)]
-                self.assertGreater(len(modes), 0, f"{entry.name} › {job}: starts the test host without setting XDEBUG_MODE")
+                modes = _collect_xdebug_modes(job_cfg)
+                self.assertGreater(len(modes), 0, f"{entry.name} › {job_id}: starts the test host without setting XDEBUG_MODE")
                 for mode in modes:
-                    self.assertEqual(_interpolate(mode, {}), "off", f"{entry.name} › {job}: XDEBUG_MODE: {mode}")
+                    self.assertEqual(_interpolate(mode, {}), "off", f"{entry.name} › {job_id}: XDEBUG_MODE: {mode}")
         # the jobs that start the test host today: a parser that finds none would pass on nothing
         for filename in ("ci.yml", "monthly.yml", "release-checks.yml"):
             self.assertIn(filename, starting, f"{filename}: no job found starting the test host with docker compose up")
@@ -119,8 +124,6 @@ class TestHostXdebugTest(unittest.TestCase):
         self.assertEqual(_interpolate("${X:-off}", {"X": "debug"}), "debug")
         self.assertEqual(_interpolate("${X}", {}), "")
         self.assertEqual(_interpolate("off", {"X": "debug"}), "off")
-        self.assertEqual(_scalar("'off' # a comment"), "off")
-        self.assertEqual(_scalar('"${XDEBUG_MODE:-develop}"'), "${XDEBUG_MODE:-develop}")
 
 
 if __name__ == "__main__":

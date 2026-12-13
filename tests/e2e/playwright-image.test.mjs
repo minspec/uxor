@@ -1,4 +1,4 @@
-// The cases of tests/e2e/playwright-image.mjs: the browser image is pinned by digest in tools/playwright-image.json, and
+// The cases of tests/e2e/playwright-image.mjs: the browser image is pinned by digest in config/ci/playwright-image.json, and
 // its tag names the @playwright/test version package-lock.json locks, so a Playwright bump cannot run another browser.
 // Run: node --test tests/e2e/playwright-image.test.mjs
 import { test } from 'node:test';

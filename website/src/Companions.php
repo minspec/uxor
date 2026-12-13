@@ -7,7 +7,7 @@ namespace UXor\Website;
 use Symfony\Component\Filesystem\Path;
 
 /**
- * Loads declarative companion-package metadata from `tools/companions.json` so the website homepage,
+ * Loads declarative companion-package metadata from `config/project/companions.json` so the website homepage,
  * ecosystem footer, and `recipes.json` stay in sync with `INSTALL.md` and `SECURITY.md`.
  *
  * @phpstan-type CompanionLink array{label: string, url: string}
@@ -32,14 +32,14 @@ final class Companions
     /** @return list<Companion> */
     public static function fromSource(string $sourceRoot): array
     {
-        $path = Path::join($sourceRoot, 'tools/companions.json');
+        $path = Path::join($sourceRoot, 'config/project/companions.json');
         if (!is_file($path)) {
             return [];
         }
 
         $raw = json_decode((string) file_get_contents($path), true, flags: \JSON_THROW_ON_ERROR);
         if (!\is_array($raw)) {
-            throw new \RuntimeException('tools/companions.json must contain a JSON array.');
+            throw new \RuntimeException('config/project/companions.json must contain a JSON array.');
         }
 
         $companions = [];

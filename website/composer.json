@@ -1,5 +1,5 @@
 {
-    "name": "xormania/uxor-website",
+    "name": "minspec/uxor-website",
     "type": "project",
     "description": "Build the static UXor project website from the kit and its published guides.",
     "license": "MIT",

@@ -4,14 +4,14 @@ This is a short starting point for a Symfony application using UXor recipes. Ada
 UXor guidance is part of the application's setup, and merge it with existing project-owned instructions.
 The application's workflow and permissions remain authoritative for work in that application.
 
-If the optional `xormania/uxor` Composer companion already supplies UXor Mate skills and references, use its
+If the optional `minspec/uxor-companion` Composer companion already supplies UXor Mate skills and references, use its
 integration rather than duplicating this block. Component details belong in the recipe READMEs; use
 [FOR-AGENTS.md](../FOR-AGENTS.md) and [application testing](APPLICATION-TESTING.md) as reference guides.
 
 ````markdown
 ## UI: UXor
 
-This application uses UXor recipes from https://github.com/xormania/uxor.
+This application uses UXor recipes from https://github.com/minspec/uxor.
 Installed recipe revision: unknown (replace with a tag or full commit SHA only when the application's records establish it).
 The companion package's version does not prove the origin of copied or customized recipe files.
 

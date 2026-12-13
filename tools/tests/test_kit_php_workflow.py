@@ -9,33 +9,37 @@ from pathlib import Path
 import re
 import shlex
 import subprocess
+import sys
 import tempfile
 from typing import Any
 import unittest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from tools.tests.workflow_step import workflow_jobs  # noqa: E402
+
 WORKFLOW = (REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-JOB = next(
-    (
-        text
-        for text in re.split(r"\n(?= {4}[a-z0-9-]+:\n)", WORKFLOW)
-        if re.search(r"^ {4}php:\n {8}name: Kit PHP and Runtime export$", text, re.MULTILINE)
-    ),
-    None,
-)
-if JOB is None:
+JOB = workflow_jobs(WORKFLOW, file=".github/workflows/ci.yml").get("php")
+if JOB is None or JOB.get("name") != "Kit PHP and Runtime export":
     raise AssertionError("ci.yml has a Kit PHP and Runtime export job")
-STEPS = re.split(r"\n(?= {12}- )", JOB)[1:]
+STEPS: list[dict[str, Any]] = [step for step in (JOB.get("steps") or []) if isinstance(step, dict)]
 
 BROKEN = "<?php\nfunction (\n"
 
 
 def _named(name: str) -> dict[str, Any]:
-    index = next((i for i, step in enumerate(STEPS) if f"- name: {name}\n" in step), -1)
+    index = next((i for i, step in enumerate(STEPS) if step.get("name") == name), -1)
     if index < 0:
         raise AssertionError(f"Kit PHP has a step named {name}")
-    match = re.search(r"^ {14}if: (.+)$", STEPS[index], re.MULTILINE)
-    return {"index": index, "text": STEPS[index], "if": match.group(1) if match else ""}
+    step = STEPS[index]
+    return {
+        "index": index,
+        "step": step,
+        "run": str(step.get("run") or ""),
+        "if": str(step.get("if") or ""),
+    }
 
 
 def _run(script: str, cwd: Path, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
@@ -55,10 +59,10 @@ def _linted(output: str, rel_path: str) -> bool:
 
 
 def _script(step: dict[str, Any]) -> str:
-    match = re.search(r"^ {14}run: \|\n([\s\S]*)\Z", step["text"], re.MULTILINE)
-    if not match:
-        raise AssertionError("step has a block run script")
-    return re.sub(r"^ {18}", "", match.group(1), flags=re.MULTILINE)
+    script = step.get("run")
+    if not isinstance(script, str) or not script:
+        raise AssertionError("step has a run script")
+    return script
 
 
 class KitPhpWorkflowTest(unittest.TestCase):
@@ -75,7 +79,7 @@ class KitPhpWorkflowTest(unittest.TestCase):
         return directory, temp
 
     def test_installs_analyzer_and_extensions_from_committed_lock(self) -> None:
-        source = _named("Install PHPStan")["text"]
+        source = _named("Install PHPStan")["run"]
         for extension in ("json", "lock"):
             self.assertIn(
                 f'git show "$GITHUB_SHA:tools/ci/phpstan/composer.{extension}" > "$RUNNER_TEMP/phpstan/composer.{extension}"',
@@ -85,10 +89,10 @@ class KitPhpWorkflowTest(unittest.TestCase):
 
     def test_checks_tracked_php_outside_website_including_extensionless_scripts_before_phpunit(self) -> None:
         syntax = _named("Syntax")
-        self.assertIn("git ls-files -z '*.php' ':(exclude)website/**'", syntax["text"])
-        for script_path in ("test-host/bin/console", "tools/sync-test-host"):
-            self.assertIn(script_path, syntax["text"], f"{script_path} (PHP without an extension)")
-        self.assertRegex(syntax["text"], r"php -l")
+        self.assertIn("git ls-files -z '*.php' ':(exclude)website/**'", syntax["run"])
+        for script_path in ("test-host/bin/console", "test-host/bin/phpunit"):
+            self.assertIn(script_path, syntax["run"], f"{script_path} (PHP without an extension)")
+        self.assertRegex(syntax["run"], r"php -l")
         self.assertLess(syntax["index"], _named("PHPUnit")["index"], "before PHPUnit")
 
     def test_compiles_every_template_before_phpunit_even_when_syntax_failed(self) -> None:
@@ -103,7 +107,7 @@ class KitPhpWorkflowTest(unittest.TestCase):
 
     def test_phpunit_and_phpstan_each_run_once_test_host_is_installed_independently(self) -> None:
         install = _named("Install the test host")
-        self.assertRegex(install["text"], re.compile(r"^ {14}id: php-test-host-install$", re.MULTILINE))
+        self.assertEqual(install["step"].get("id"), "php-test-host-install")
         self.assertRegex(
             install["if"],
             r"!cancelled\(\)",
@@ -117,24 +121,26 @@ class KitPhpWorkflowTest(unittest.TestCase):
         self.assertRegex(_named("PHPStan")["if"], r"steps\.php-phpstan-install\.outcome == 'success'", "PHPStan runs once installed")
 
     def test_checks_after_php_setup_run_only_on_that_php(self) -> None:
-        setup = next((i for i, step in enumerate(STEPS) if "uses: shivammathur/setup-php@" in step), -1)
+        setup = next((i for i, step in enumerate(STEPS) if str(step.get("uses") or "").startswith("shivammathur/setup-php@")), -1)
         self.assertGreaterEqual(setup, 0, "Kit PHP sets PHP up")
-        self.assertRegex(STEPS[setup], re.compile(r"^ {14}id: setup-php$", re.MULTILINE))
-        download = next((i for i, step in enumerate(STEPS) if "name: importmap-packages" in step), -1)
+        self.assertEqual(STEPS[setup].get("id"), "setup-php")
+        download = next(
+            (i for i, step in enumerate(STEPS) if isinstance(step.get("with"), dict) and step["with"].get("name") == "importmap-packages"),
+            -1,
+        )
         self.assertGreaterEqual(download, 0, "Kit PHP downloads importmap packages")
-        for what, step_text in (
+        for what, step_dict in (
             ("the importmap packages' download", STEPS[download]),
-            ("Install the test host", _named("Install the test host")["text"]),
-            ("Build and check the runtime export", _named("Build and check the runtime export")["text"]),
+            ("Install the test host", _named("Install the test host")["step"]),
+            ("Build and check the runtime export", _named("Build and check the runtime export")["step"]),
         ):
-            match = re.search(r"^ {14}if: (.+)$", step_text, re.MULTILINE)
-            condition = match.group(1) if match else ""
+            condition = str(step_dict.get("if") or "")
             self.assertRegex(condition, r"steps\.setup-php\.outcome == 'success'", f"{what} runs only after the PHP setup passed")
 
     def test_phpstan_reads_paths_in_its_own_step_not_from_shared_file(self) -> None:
         phpstan = _named("PHPStan")
-        self.assertRegex(phpstan["text"], r"\*/manifest\.json", "it finds the recipes' src directories itself")
-        self.assertNotRegex(JOB, r"php-dirs", "no file of paths passed between steps")
+        self.assertRegex(phpstan["run"], r"\*/manifest\.json", "it finds the recipes' src directories itself")
+        self.assertNotIn("php-dirs", json.dumps(JOB), "no file of paths passed between steps")
 
     def test_syntax_lints_dash_prefixed_tracked_file_as_file_never_as_option(self) -> None:
         directory, temp = self._repository(
@@ -220,25 +226,18 @@ class KitPhpWorkflowTest(unittest.TestCase):
         for rel_path in ("-l/src", "ok/src", "test-host/src/DataTable", "test-host/tests"):
             self.assertIn(rel_path, paths, f"{rel_path} is a path PHPStan analyses: {json.dumps(args)}")
 
-    def test_validates_composer_and_sync_parity_before_phpunit(self) -> None:
+    def test_validates_composer_before_phpunit(self) -> None:
         composer = _named("The test host's composer.json and composer.lock are valid")
-        self.assertRegex(composer["text"], re.compile(r"^ {14}working-directory: test-host$", re.MULTILINE))
-        self.assertIn("composer validate --no-check-publish --strict", composer["text"])
+        self.assertEqual(composer["step"].get("working-directory"), "test-host")
+        self.assertIn("composer validate --no-check-publish --strict", composer["run"])
         self.assertRegex(composer["if"], r"!cancelled\(\)")
         self.assertRegex(composer["if"], r"steps\.setup-php\.outcome == 'success'")
         self.assertLess(composer["index"], _named("PHPUnit")["index"], "before PHPUnit")
 
-        sync_parity = _named("sync-test-host copies what ux:install copies")
-        self.assertRegex(sync_parity["text"], re.compile(r"^ {14}working-directory: test-host$", re.MULTILINE))
-        self.assertIn("bash ../tools/tests/sync-test-host.sh", sync_parity["text"])
-        self.assertRegex(sync_parity["if"], r"!cancelled\(\)")
-        self.assertRegex(sync_parity["if"], r"steps\.php-test-host-install\.outcome == 'success'")
-        self.assertLess(sync_parity["index"], _named("PHPUnit")["index"], "before PHPUnit")
-
     def test_mate_guidance_check_compares_committed_extensions_list_with_discovery(self) -> None:
         step = _named("Check the test host's Mate guidance")
-        self.assertRegex(step["text"], re.compile(r"^ {14}working-directory: test-host$", re.MULTILINE), "the step runs in test-host/")
-        lines = [line.strip() for line in step["text"].split("\n")]
+        self.assertEqual(step["step"].get("working-directory"), "test-host", "the step runs in test-host/")
+        lines = [line.strip() for line in step["run"].split("\n")]
         discover = next((i for i, line in enumerate(lines) if re.search(r"^php vendor/bin/mate discover\b", line)), -1)
         diff = next((i for i, line in enumerate(lines) if line.startswith("git diff --exit-code HEAD -- ")), -1)
         self.assertGreaterEqual(discover, 0, "the step runs discovery")
@@ -261,7 +260,6 @@ class KitPhpWorkflowTest(unittest.TestCase):
             "php-composer-validate": ok,
             "php-test-host-install": ok,
             "php-mate": ok,
-            "php-sync-parity": ok,
             "php-twig-syntax": ok,
             "php-phpunit": ok,
             "php-phpstan-install": ok,
@@ -354,10 +352,11 @@ class KitPhpWorkflowTest(unittest.TestCase):
     def test_runtime_export_rejects_tracked_mutations_from_prior_php_steps(self) -> None:
         step = _named("Build and check the runtime export")
         script = _script(step)
-        self.assertIn("git diff --quiet HEAD --", script)
+        self.assertIn('test -z "$(git status --porcelain)"', script)
 
         directory, _ = self._repository(
             {
+                ".gitignore": "/test-host/vendor/\n/test-host/var/\n/test-host/assets/vendor/\n",
                 "button/templates/components/Button.html.twig": "<button>ok</button>\n",
                 "tools/build-static.sh": "#!/usr/bin/env bash\necho RAN_BUILD_STATIC\n",
             }
@@ -373,17 +372,29 @@ class KitPhpWorkflowTest(unittest.TestCase):
         }
         subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=directory, env=env_git, check=True)
 
-        # Clean tree passes the guard and runs build-static.sh.
-        clean = _run(script, directory, {"GITHUB_REPOSITORY": "xormania/uxor"})
+        # Clean tree (including expected gitignored build outputs) passes the guard and runs build-static.sh.
+        for ignored_rel in ("test-host/vendor/autoload.php", "test-host/var/cache/dev.php", "test-host/assets/vendor/installed.php"):
+            ignored_file = directory / ignored_rel
+            ignored_file.parent.mkdir(parents=True, exist_ok=True)
+            ignored_file.write_text("<?php\n", encoding="utf-8")
+        clean = _run(script, directory, {"GITHUB_REPOSITORY": "minspec/uxor"})
         self.assertEqual(clean.returncode, 0, clean.stdout + clean.stderr)
         self.assertIn("RAN_BUILD_STATIC", clean.stdout)
 
         # Tracked mutation left by a prior PHP step fails closed before build-static.sh runs.
         (directory / "button/templates/components/Button.html.twig").write_text("<button>mutated</button>\n", encoding="utf-8")
-        dirty = _run(script, directory, {"GITHUB_REPOSITORY": "xormania/uxor"})
+        dirty = _run(script, directory, {"GITHUB_REPOSITORY": "minspec/uxor"})
         self.assertNotEqual(dirty.returncode, 0)
         self.assertNotIn("RAN_BUILD_STATIC", dirty.stdout)
-        self.assertIn("tracked files were modified before Runtime export", dirty.stdout + dirty.stderr)
+        self.assertIn("working tree is not clean before Runtime export", dirty.stdout + dirty.stderr)
+
+        # Restore tracked file and leave a stray untracked file -> also fails closed before build-static.sh runs.
+        (directory / "button/templates/components/Button.html.twig").write_text("<button>ok</button>\n", encoding="utf-8")
+        (directory / "stray-artifact.txt").write_text("untracked\n", encoding="utf-8")
+        untracked = _run(script, directory, {"GITHUB_REPOSITORY": "minspec/uxor"})
+        self.assertNotEqual(untracked.returncode, 0)
+        self.assertNotIn("RAN_BUILD_STATIC", untracked.stdout)
+        self.assertIn("working tree is not clean before Runtime export", untracked.stdout + untracked.stderr)
 
 
 if __name__ == "__main__":

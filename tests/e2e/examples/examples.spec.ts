@@ -4,7 +4,7 @@
  * <recipe>/tests/screenshots/<example>-<theme>.png.
  */
 import { examples } from '../inventory';
-import { expect, screenshotAnnotation, test, themes } from './fixtures';
+import { expect, screenshotAnnotation, warmExampleTest as test, themes } from './fixtures';
 
 for (const { recipe, id } of examples) {
     for (const theme of themes) {

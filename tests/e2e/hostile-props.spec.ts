@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
+import { withLock } from './prepare-tests.mjs';
 
 /*
  * The props that shape markup, given hostile values: `bin/console app:hostile-props`
@@ -50,31 +51,46 @@ function getCases(): Cases {
     const runId = process.env.UXOR_PW_RUN_ID;
     const cacheDir = join(root, 'tests', '.prepare');
     const cacheFile = runId ? join(cacheDir, `hostile-props-${runId}.json`) : null;
-    if (cacheFile && existsSync(cacheFile)) {
-        try {
-            cachedCases = JSON.parse(readFileSync(cacheFile, 'utf8')) as Cases;
-            return cachedCases;
-        } catch {
-            // fall through and regenerate cleanly
+    const loadCached = (): Cases | null => {
+        if (!cacheFile || !existsSync(cacheFile)) {
+            return null;
         }
-    }
-    // the command renders every component under several hostile sets: well past PHP's default 128M
-    const raw = execFileSync(process.env.PHP_BINARY ?? 'php', ['-d', 'memory_limit=512M', 'bin/console', 'app:hostile-props'], {
-        cwd: join(root, 'test-host'),
-        encoding: 'utf8',
-        maxBuffer: 64 * 1024 * 1024,
-    });
-    cachedCases = JSON.parse(raw) as Cases;
-    if (cacheFile) {
         try {
-            mkdirSync(cacheDir, { recursive: true });
-            const tmp = `${cacheFile}.${process.pid}.${randomBytes(4).toString('hex')}`;
-            writeFileSync(tmp, raw);
-            renameSync(tmp, cacheFile);
+            return JSON.parse(readFileSync(cacheFile, 'utf8')) as Cases;
         } catch {
-            // cache is strictly an optimization
+            return null;
         }
+    };
+    const existing = loadCached();
+    if (existing) {
+        cachedCases = existing;
+        return cachedCases;
     }
+    const generate = (): Cases => {
+        const again = loadCached();
+        if (again) {
+            return again;
+        }
+        // the command renders every component under several hostile sets: well past PHP's default 128M
+        const raw = execFileSync(process.env.PHP_BINARY ?? 'php', ['-d', 'memory_limit=512M', 'bin/console', 'app:hostile-props'], {
+            cwd: join(root, 'test-host'),
+            encoding: 'utf8',
+            maxBuffer: 64 * 1024 * 1024,
+        });
+        const parsed = JSON.parse(raw) as Cases;
+        if (cacheFile) {
+            try {
+                mkdirSync(cacheDir, { recursive: true });
+                const tmp = `${cacheFile}.${process.pid}.${randomBytes(4).toString('hex')}`;
+                writeFileSync(tmp, raw);
+                renameSync(tmp, cacheFile);
+            } catch {
+                // cache is strictly an optimization
+            }
+        }
+        return parsed;
+    };
+    cachedCases = cacheFile ? withLock(root, 'hostile-props', generate) : generate();
     return cachedCases;
 }
 const SAFE_PROTOCOLS = ['http:', 'https:', 'mailto:', 'tel:'];
@@ -181,27 +197,34 @@ async function parse(page: Page, html: string, link = '', text = ''): Promise<Pa
 
 /** A case for parseAll(): its markup, and the link text and URL text inspect() reads. */
 type Item = { html: string; link?: string; text?: string };
-const BATCH = 50;
+const BATCH = 100;
 
 /**
  * Loads each case as a document of its own, a frame's (`srcdoc`), `BATCH` frames to a page, and reports what the
- * browser built from each, read in one call per page instead of a page load and a call per case. A case's document is
+ * browser built from each, read in one call per chunk instead of a page load and a call per case. A case's document is
  * its own: its markup, `<base>`, scripts and handlers reach no other case. A page's frames have all loaded (their
  * images too, so the handlers have run) before they are read, as a loaded page is.
  */
 async function parseAll(page: Page, items: Item[]): Promise<Parsed[]> {
+    if (0 === items.length) {
+        return [];
+    }
+    await page.setContent('<!doctype html><title>Cases</title>');
+    await page.evaluate(`window.__hostileInspect = (${inspect});`);
     const found: Parsed[] = [];
     for (let start = 0; start < items.length; start += BATCH) {
         const chunk = items.slice(start, start + BATCH).map(({ html, link = '', text = '' }) => ({ html, link, text }));
-        await page.setContent('<!doctype html><title>Cases</title>');
         found.push(
-            ...(await page.evaluate<Parsed[]>(`(async (inspect, chunk) => {
+            ...(await page.evaluate(async (chunk) => {
+                const runInspect = (window as any).__hostileInspect as typeof inspect;
                 const frames = chunk.map(({ html }) => Object.assign(document.createElement('iframe'), { srcdoc: html }));
                 const loaded = frames.map((frame) => new Promise((resolve) => frame.addEventListener('load', resolve, { once: true })));
-                document.body.append(...frames);
+                document.body.replaceChildren(...frames);
                 await Promise.all(loaded);
-                return frames.map((frame, index) => inspect(frame.contentDocument, chunk[index].link, chunk[index].text));
-            })(${inspect}, ${JSON.stringify(chunk)})`)),
+                const results = frames.map((frame, index) => runInspect(frame.contentDocument!, chunk[index].link, chunk[index].text));
+                document.body.replaceChildren();
+                return results;
+            }, chunk)),
         );
     }
 

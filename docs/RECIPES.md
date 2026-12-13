@@ -5,7 +5,7 @@ Choose a recipe by the kind of interface you are building. For first-time setup,
 In a configured application, install your chosen recipe at the [revision your application uses](../INSTALL.md#choosing-a-revision).
 
 ```sh
-php bin/console ux:install <recipe> --kit=https://github.com/xormania/uxor:<version>
+php bin/console ux:install <recipe> --kit=https://github.com/minspec/uxor:<version>
 ```
 
 Recipes marked ✦ come with a Stimulus controller, copied to `assets/controllers/` and loaded by StimulusBundle.

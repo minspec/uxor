@@ -65,7 +65,7 @@ class ImageRefreshTest(unittest.TestCase):
         git("init", "--quiet")
         put("package-lock.json", {"packages": {"node_modules/@playwright/test": {"version": "1.58.2"}}})
         put(
-            "tools/playwright-image.json",
+            "config/ci/playwright-image.json",
             json.dumps({"image": _browser("1.58.2") + "@" + _digest("a")}, indent=4) + "\n",
         )
         git("add", "-A")
@@ -163,9 +163,9 @@ print(json.dumps(output))
         directory, git, _ = self.scratch()
         plan = discover(str(directory), inspect=_simulated_inspection)
         self.assertEqual(git("status", "--porcelain"), "")
-        self.assertEqual([item["path"] for item in plan["files"]], ["tools/playwright-image.json"])
+        self.assertEqual([item["path"] for item in plan["files"]], ["config/ci/playwright-image.json"])
         self.assertRegex(plan["files"][0]["after"], r":v1\.58\.2-noble@sha256:b{64}")
-        self.assertEqual(apply(str(directory), plan), ["tools/playwright-image.json"])
+        self.assertEqual(apply(str(directory), plan), ["config/ci/playwright-image.json"])
         self.assertNotRegex(git("status", "--porcelain"), r"(?m)^ M package-lock\.json")
 
     def test_rejects_stale_out_of_scope_and_mismatched_version_edits_before_writing_any_file(self) -> None:
@@ -186,12 +186,12 @@ print(json.dumps(output))
             apply(str(directory), {**plan, "files": [*plan["files"], {"path": "../outside", "after": "x"}]})
         self.assertEqual(git("status", "--porcelain"), "")
         put(
-            "tools/playwright-image.json",
+            "config/ci/playwright-image.json",
             json.dumps({"image": _browser("1.58.2") + "@" + _digest("c")}, indent=4) + "\n",
         )
         with self.assertRaisesRegex(ValueError, r"Invalid or stale"):
             apply(str(directory), plan)
-        self.assertRegex((directory / "tools/playwright-image.json").read_text(encoding="utf-8"), _digest("c"))
+        self.assertRegex((directory / "config/ci/playwright-image.json").read_text(encoding="utf-8"), _digest("c"))
 
     def test_first_automated_proposal_creates_branch_and_reviewable_pr(self) -> None:
         outcome = self.fake_github(self.scratch())

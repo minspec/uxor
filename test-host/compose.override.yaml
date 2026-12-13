@@ -4,7 +4,7 @@ services:
   php:
     image: ${IMAGES_PREFIX:-}app-php-dev
     build:
-      # UXor: the repository is the context (the production image takes the kit beside the test host, as on disk)
+      # UXor: the repository is the context so Dockerfile COPY paths match repo-root builds
       context: ..
       dockerfile: test-host/Dockerfile
       target: frankenphp_dev
@@ -40,7 +40,7 @@ services:
     # UXor: the image's HEALTHCHECK (test-host/Dockerfile, frankenphp_base), probed every second while the test host starts
     # instead of Docker's default 5 s, so `docker compose up --wait` returns about when the server answers. The check
     # itself stays the image's; start_period restates the image's 60 s, which Compose requires beside start_interval
-    # (Docker Engine 25, Compose 2.20). Development only: the production image is run without this file.
+    # (Docker Engine 25, Compose 2.20).
     healthcheck:
       start_period: 60s
       start_interval: 1s

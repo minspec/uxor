@@ -15,7 +15,7 @@ import sys
 import tempfile
 import unittest
 
-from tools.lib.kit import REPO_ROOT, dumps_strict_json, read_utf8
+from tools.lib.kit import REPO_ROOT, dumps_strict_json, loads_strict_json, read_utf8
 
 CHECK_SCRIPT = Path(__file__).resolve().parent.parent / "check"
 
@@ -184,6 +184,8 @@ class CheckRunnerTest(unittest.TestCase):
             (["--base"], r"Missing value for --base <ref>"),
             (["--run"], r"--run can only be used together with --changed"),
             (["--committed"], r"--committed can only be used together with --changed"),
+            (["--json"], r"--json can only be used together with --changed"),
+            (["--changed", "--run", "--json"], r"--json cannot be combined with --run"),
         ):
             res = self._run_check(args)
             self.assertEqual(res.returncode, 64, f"{' '.join(args)} should exit 64")
@@ -238,18 +240,16 @@ class CheckRunnerTest(unittest.TestCase):
             r"ux-toolkit-kit-lint",
             r"\[php\] Kit PHP",
             r"CREATE_SNAPSHOTS=false bin/phpunit",
-            r"phpstan analyse -c tools/phpstan\.neon",
+            r"tools/ci/phpstan/vendor/bin/phpstan analyse -c config/tools/phpstan\.neon",
             r"\[static-site\] Static site",
             r"website/playwright\.config\.ts",
             r"\[runtime-export\] Runtime export",
-            r"tools/build-static\.sh _site --runtime-only --base-path=/uxor",
+            r"tools/build-static\.sh _site/uxor --runtime-only --base-path=/uxor",
             r"\[test-host\] Toolkit browser verification",
             r"node --test 'tests/e2e/\*\.test\.mjs'",
             r"npx playwright test --project=smoke --project=examples --workers=2",
             r"\[fresh-install\] Fresh install",
             r"tools/tests/fresh-install\.sh",
-            r"\[prod-image\] Production image",
-            r"tools/tests/prod-image\.sh",
         ):
             self.assertRegex(working.stdout, expected)
         self.assertNotRegex(working.stdout, r"npm run check")
@@ -405,7 +405,7 @@ class CheckRunnerTest(unittest.TestCase):
         write("tools/tests/fresh-install.sh", "install_kit_recipes kit-local \"$work\"\n")
         write("tools/tests/docker-install.sh", "install_kit_recipes \"$kit\" \"$work\" alert\n")
         write(
-            "tests/shard-timings.json",
+            "config/ci/shard-timings.json",
             dumps_strict_json(
                 {
                     "schema": 1,
@@ -426,7 +426,51 @@ class CheckRunnerTest(unittest.TestCase):
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
         self.assertIn("targeted: 1 shard", res.stdout)
         self.assertIn("Scope: recipes=pricing-table", res.stdout)
-        self.assertIn("Feature-branch CI skips fresh-install", res.stdout)
+        self.assertIn("Feature-branch/dev CI skips fresh-install", res.stdout)
+
+        # --changed --json emits exact schema with targeted browserScope and commands.
+        json_res = self._run_check(["--changed", "--json", "--base=origin/dev"], root=repo_dir)
+        self.assertEqual(json_res.returncode, 0, json_res.stdout + json_res.stderr)
+        self.assertEqual(json_res.stderr, "")
+        payload = loads_strict_json(json_res.stdout)
+        self.assertEqual(set(payload.keys()), {"base", "changedFiles", "lanes", "browserScope", "commands"})
+        self.assertRegex(payload["base"], r"^[0-9a-f]{40}\Z")
+        self.assertEqual(payload["changedFiles"], ["pricing-table/templates/components/PricingTable.html.twig"])
+        self.assertIsInstance(payload["lanes"], dict)
+        self.assertTrue(payload["lanes"]["test-host"])
+        self.assertTrue(payload["lanes"]["php"])
+        self.assertTrue(payload["lanes"]["contrast"])
+        self.assertIsInstance(payload["browserScope"], dict)
+        self.assertEqual(payload["browserScope"]["mode"], "targeted")
+        self.assertEqual(payload["browserScope"]["changed_recipes"], ["pricing-table"])
+        self.assertTrue(payload["browserScope"]["skip_fresh_install"])
+        self.assertIsInstance(payload["commands"], list)
+        self.assertTrue(any("tools/check --base " in cmd for cmd in payload["commands"]))
+        self.assertTrue(any("npx playwright test" in cmd for cmd in payload["commands"]))
+        self.assertFalse(any(cmd.startswith("#") or cmd.startswith("Scope:") for cmd in payload["commands"]))
+
+    def test_changed_json_empty_and_non_browser_diffs_emit_null_browser_scope(self) -> None:
+        repo_dir, git, write = self._create_stub_repo()
+        head_sha = git("rev-parse", "HEAD").strip()
+
+        empty = self._run_check(["--changed", "--json", "--base", "HEAD", "--committed"], root=repo_dir)
+        self.assertEqual(empty.returncode, 0, empty.stderr)
+        empty_data = loads_strict_json(empty.stdout)
+        self.assertEqual(empty_data["base"], head_sha)
+        self.assertEqual(empty_data["changedFiles"], [])
+        self.assertIsNone(empty_data["browserScope"])
+        self.assertTrue(all(val is False for val in empty_data["lanes"].values()))
+        self.assertEqual(empty_data["commands"], [f"tools/check --base {head_sha}"])
+
+        write("docs/NOTES.md", "# Updated notes\n")
+        docs = self._run_check(["--changed", "--json"], root=repo_dir)
+        self.assertEqual(docs.returncode, 0, docs.stderr)
+        docs_data = loads_strict_json(docs.stdout)
+        self.assertEqual(docs_data["changedFiles"], ["docs/NOTES.md"])
+        self.assertTrue(docs_data["lanes"]["contrast"])
+        self.assertFalse(docs_data["lanes"]["test-host"])
+        self.assertIsNone(docs_data["browserScope"])
+        self.assertEqual(docs_data["commands"], ["tools/check", "tools/check --fast"])
 
     def test_changed_emits_resolved_40_char_commit_sha_instead_of_raw_base_ref_metacharacters(self) -> None:
         repo_dir, git, write = self._create_stub_repo()
@@ -447,6 +491,12 @@ class CheckRunnerTest(unittest.TestCase):
             self.assertNotIn(ref, res.stdout, f'raw metacharacter ref "{ref}" must not appear in output')
             self.assertNotIn(";echo_pwned", res.stdout)
             self.assertNotIn("$(id)", res.stdout)
+
+            json_res = self._run_check(["--changed", "--json", "--base", ref], root=repo_dir)
+            self.assertEqual(json_res.returncode, 0, json_res.stdout + json_res.stderr)
+            json_data = loads_strict_json(json_res.stdout)
+            self.assertEqual(json_data["base"], dev_sha)
+            self.assertNotIn(ref, json_res.stdout)
 
     def test_fails_closed_without_running_python_tool_tests_when_untracked_or_symlinked_test_py_exist(self) -> None:
         repo_dir, git, write = self._create_stub_repo()
@@ -593,6 +643,60 @@ class CheckRunnerTest(unittest.TestCase):
             r"missing required python tool test suite under tools/monthly/test_\*\.py",
         )
         self.assertNotRegex(read_utf8(repo_dir / "invocations.log"), r"py-test:")
+
+    def test_parallel_python_runner_honors_worker_cap_propagates_failures_and_narrows_package_scripts(self) -> None:
+        repo_dir, git, write = self._create_stub_repo()
+
+        # 1. UXOR_CHECK_WORKERS=1 executes every suite serially and passes.
+        (repo_dir / "invocations.log").write_text("", encoding="utf-8")
+        serial_res = self._run_check([], root=repo_dir, env={"UXOR_CHECK_WORKERS": "1"})
+        self.assertEqual(serial_res.returncode, 0, serial_res.stdout + serial_res.stderr)
+        serial_log = read_utf8(repo_dir / "invocations.log")
+        self.assertRegex(serial_log, r"py-test:tests")
+        self.assertRegex(serial_log, r"py-test:monthly")
+
+        # 2. A failing parallel worker reports its module and traceback without short-circuiting siblings.
+        write(
+            "tools/tests/test_boom.py",
+            "\n".join(
+                [
+                    "import unittest",
+                    "class BoomTest(unittest.TestCase):",
+                    "    def test_boom(self):",
+                    "        self.fail('boom from parallel worker')",
+                    "",
+                ]
+            ),
+        )
+        git("add", "tools/tests/test_boom.py")
+        git("commit", "-qm", "test: add failing python suite")
+        (repo_dir / "invocations.log").write_text("", encoding="utf-8")
+        fail_res = self._run_check([], root=repo_dir, env={"UXOR_CHECK_WORKERS": "2"})
+        self.assertEqual(fail_res.returncode, 1)
+        self.assertIn("=== FAIL: tools/tests/test_boom.py", fail_res.stdout)
+        self.assertIn("boom from parallel worker", fail_res.stdout)
+        self.assertRegex(read_utf8(repo_dir / "invocations.log"), r"py-test:monthly")
+
+        # 3. package.json scripts-only edit skips static-site and test-host in --changed --json.
+        (repo_dir / "invocations.log").unlink(missing_ok=True)
+        write(
+            "package.json",
+            '{"name":"uxor","scripts":{"a":"echo 1"},"devDependencies":{"@playwright/test":"1.0.0"}}\n',
+        )
+        git("add", "package.json")
+        git("commit", "-qm", "base package.json")
+        git("update-ref", "refs/remotes/origin/dev", "HEAD")
+        write(
+            "package.json",
+            '{"name":"uxor","scripts":{"a":"echo 2"},"devDependencies":{"@playwright/test":"1.0.0"}}\n',
+        )
+        pkg_res = self._run_check(["--changed", "--json", "--base=origin/dev"], root=repo_dir)
+        self.assertEqual(pkg_res.returncode, 0, pkg_res.stdout + pkg_res.stderr)
+        pkg_data = loads_strict_json(pkg_res.stdout)
+        self.assertEqual(pkg_data["changedFiles"], ["package.json"])
+        self.assertFalse(pkg_data["lanes"]["test-host"])
+        self.assertFalse(pkg_data["lanes"]["static-site"])
+        self.assertIsNone(pkg_data["browserScope"])
 
 
 if __name__ == "__main__":

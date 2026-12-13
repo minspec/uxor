@@ -378,7 +378,7 @@ def report(root: str | Path, recordings: list[dict]) -> dict:
         matching = [script for script in recorded if script["sha256"] == digest]
         if len(matching) != len(recorded):
             mismatches.append(
-                f"{file_rel}: {len(recorded) - len(matching)} of {len(recorded)} recordings served another copy (run tools/sync-test-host)"
+                f"{file_rel}: {len(recorded) - len(matching)} of {len(recorded)} recordings served another copy (clear test-host cache / remove stale public/assets)"
             )
             continue
 

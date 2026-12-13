@@ -21,7 +21,7 @@ A workspace setup card with an automatic completion `Progress` bar, ordered step
 
 ::: installation
 
-[Find this recipe in the latest published catalog](https://xormania.github.io/uxor/?recipe=onboarding-checklist#recipes). To install `onboarding-checklist` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
+[Find this recipe in the latest published catalog](https://minspec.github.io/uxor/?recipe=onboarding-checklist#recipes). To install `onboarding-checklist` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
 ## Usage
 

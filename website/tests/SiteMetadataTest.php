@@ -9,7 +9,7 @@ final class SiteMetadataTest extends WebsiteTestCase
     public function testEachPublicPageNamesItsCanonicalUrlAndDescribesItself(): void
     {
         $descriptions = [];
-        $guidePaths = array_map(static fn (string $slug): string => $slug.'/', array_keys(self::GUIDES));
+        $guidePaths = array_map(static fn (string $slug): string => $slug.'/', array_keys(self::guides()));
         foreach (['', ...$guidePaths, 'r/button/', 'r/data-table/'] as $path) {
             $html = self::page($path.'index.html');
             $dom = \Dom\HTMLDocument::createFromString($html, LIBXML_NOERROR);
@@ -71,7 +71,7 @@ final class SiteMetadataTest extends WebsiteTestCase
             }
         }
         self::assertLessThanOrEqual(165, mb_strlen($descriptions['']), 'Home meta description fits search snippet length');
-        foreach (self::GUIDES as $slug => $guide) {
+        foreach (self::guides() as $slug => $guide) {
             self::assertLessThanOrEqual(160, mb_strlen($descriptions[$slug.'/']), $slug.': guide meta description fits 160-char snippet length');
         }
         self::assertSame(array_unique($descriptions), $descriptions);
@@ -156,7 +156,7 @@ final class SiteMetadataTest extends WebsiteTestCase
             self::assertSame(self::LASTMOD, (string) $url->lastmod);
         }
         $expected = [self::SITE.'/'];
-        foreach (array_keys(self::GUIDES) as $slug) {
+        foreach (array_keys(self::guides()) as $slug) {
             $expected[] = self::SITE.'/'.$slug.'/';
         }
         foreach (array_keys(self::kit()->getRecipes()) as $name) {
@@ -181,10 +181,10 @@ final class SiteMetadataTest extends WebsiteTestCase
         self::assertStringContainsString('('.self::SITE.'/recipes.json)', $llms);
         self::assertStringContainsString('## Optional companion packages', $llms);
         self::assertStringContainsString('## Terminology and boundaries', $llms);
-        self::assertStringContainsString('(https://xormania.github.io/uxor-companion/llms.txt)', $llms);
-        self::assertStringContainsString('(https://xormania.github.io/php-xor/llms.txt)', $llms);
+        self::assertStringContainsString('(https://minspec.github.io/uxor-companion/llms.txt)', $llms);
+        self::assertStringContainsString('(https://minspec.github.io/symple/llms.txt)', $llms);
         self::assertStringStartsWith("# UXor — Full Documentation\n", $full);
-        foreach (self::GUIDES as $slug => $guide) {
+        foreach (self::guides() as $slug => $guide) {
             self::assertSame(1, substr_count($llms, '('.self::SITE.'/'.$slug.'.md)'), $slug.': linked once in llms.txt');
             self::assertStringStartsWith('# ', self::page($slug.'.md'), $slug.': portable markdown published');
             if ('contributor' === ($guide['audience'] ?? 'consumer')) {
@@ -253,7 +253,7 @@ final class SiteMetadataTest extends WebsiteTestCase
         self::assertSame(self::SITE.'/llms.txt', $catalog['entryPoints']['llms']);
         self::assertSame(self::SITE.'/llms.txt', $catalog['llms']);
         self::assertSame(self::SITE.'/llms-full.txt', $catalog['llmsFull']);
-        self::assertCount(\count(self::GUIDES), $catalog['guides']);
+        self::assertCount(\count(self::guides()), $catalog['guides']);
         self::assertCount(\count(self::kit()->getRecipes()), $catalog['recipes']);
 
         $guidesBySlug = array_column($catalog['guides'], null, 'slug');
@@ -270,7 +270,7 @@ final class SiteMetadataTest extends WebsiteTestCase
         self::assertArrayHasKey('button', $byName);
         self::assertSame(self::SITE.'/r/button/', $byName['button']['url']);
         self::assertSame(self::SITE.'/r/button.md', $byName['button']['markdownUrl']);
-        self::assertSame('php bin/console ux:install button --kit=https://github.com/xormania/uxor:0.4.0', $byName['button']['installCommand']);
+        self::assertSame('php bin/console ux:install button --kit=https://github.com/minspec/uxor:0.4.0', $byName['button']['installCommand']);
         self::assertGreaterThan(0, $byName['button']['examples']);
         self::assertSame('Button', $byName['button']['twigComponents'][0]['name']);
         self::assertNotEmpty($byName['button']['twigComponents'][0]['props']);
@@ -333,12 +333,12 @@ final class SiteMetadataTest extends WebsiteTestCase
         }
 
         $companionsByPackage = array_column($catalog['companions'], null, 'package');
-        self::assertArrayHasKey('xormania/uxor', $companionsByPackage);
-        self::assertArrayHasKey('xormania/php-xor', $companionsByPackage);
-        self::assertSame('https://xormania.github.io/uxor-companion/', $companionsByPackage['xormania/uxor']['docsUrl']);
-        self::assertSame('https://xormania.github.io/uxor-companion/llms.txt', $companionsByPackage['xormania/uxor']['llmsUrl']);
-        self::assertSame('https://xormania.github.io/php-xor/', $companionsByPackage['xormania/php-xor']['docsUrl']);
-        self::assertSame('https://xormania.github.io/php-xor/llms.txt', $companionsByPackage['xormania/php-xor']['llmsUrl']);
+        self::assertArrayHasKey('minspec/uxor-companion', $companionsByPackage);
+        self::assertArrayHasKey('minspec/symple', $companionsByPackage);
+        self::assertSame('https://minspec.github.io/uxor-companion/', $companionsByPackage['minspec/uxor-companion']['docsUrl']);
+        self::assertSame('https://minspec.github.io/uxor-companion/llms.txt', $companionsByPackage['minspec/uxor-companion']['llmsUrl']);
+        self::assertSame('https://minspec.github.io/symple/', $companionsByPackage['minspec/symple']['docsUrl']);
+        self::assertSame('https://minspec.github.io/symple/llms.txt', $companionsByPackage['minspec/symple']['llmsUrl']);
 
         self::assertArrayHasKey('ontology', $catalog);
         $boundariesById = array_column($catalog['ontology']['boundaries'], null, 'id');
@@ -351,10 +351,10 @@ final class SiteMetadataTest extends WebsiteTestCase
 
     public function testThePublicUrlIsTheRepositorysGitHubPagesSite(): void
     {
-        self::assertSame(self::SITE, Website::pagesUrl('https://github.com/xormania/uxor', '/uxor'));
-        self::assertSame('https://xormania.github.io', Website::pagesUrl('https://github.com/XorMania/uxor', ''));
+        self::assertSame(self::SITE, Website::pagesUrl('https://github.com/minspec/uxor', '/uxor'));
+        self::assertSame('https://minspec.github.io', Website::pagesUrl('https://github.com/MinSpec/uxor', ''));
         $this->expectException(\InvalidArgumentException::class);
-        Website::pagesUrl('https://gitlab.com/xormania/uxor', '/uxor');
+        Website::pagesUrl('https://gitlab.com/minspec/uxor', '/uxor');
     }
 
     public function testInvalidGuideAudienceIsRejected(): void

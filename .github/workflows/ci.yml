@@ -85,12 +85,12 @@ jobs:
             lint-kit: ${{ steps.plan.outputs.lint-kit }}
             php: ${{ steps.plan.outputs.php }}
             static-site: ${{ steps.plan.outputs.static-site }}
+            static-site-browser: ${{ steps.jobs.outputs.static-site-browser }}
             runtime-export: ${{ steps.plan.outputs.runtime-export }}
             fresh-install: ${{ steps.plan.outputs.fresh-install }}
             contrast: ${{ steps.plan.outputs.contrast }}
             test-host: ${{ steps.plan.outputs.test-host }}
             workflows: ${{ steps.plan.outputs.workflows }}
-            prod-image: ${{ steps.plan.outputs.prod-image }}
             importmap: ${{ steps.plan.outputs.importmap }}
             engines: ${{ steps.plan.outputs.engines }}
             browsers: ${{ steps.plan.outputs.browsers }}
@@ -189,12 +189,12 @@ jobs:
                   echo "comparison-base=$from" >> "$GITHUB_OUTPUT"
                   if [ "$EVENT" = workflow_dispatch ] && [ "$ENGINES_ONLY" = true ]; then
                       echo "Firefox and WebKit only"
-                      for job in lint-kit php static-site runtime-export fresh-install contrast test-host workflows prod-image; do
+                      for job in lint-kit php static-site runtime-export fresh-install contrast test-host workflows; do
                           echo "$job=false"
                       done > "$RUNNER_TEMP/jobs"
                   elif [ "$EVENT" = workflow_dispatch ] && [ "$DAILY" = true ] && [ "$REF" = refs/heads/dev ]; then
                       echo "The daily run: fresh install checks and cross-browser engines"
-                      for job in lint-kit php static-site runtime-export fresh-install contrast test-host workflows prod-image; do
+                      for job in lint-kit php static-site runtime-export fresh-install contrast test-host workflows; do
                           case "$job" in fresh-install) echo "$job=true" ;; *) echo "$job=false" ;; esac
                       done > "$RUNNER_TEMP/jobs"
                   elif [ "$EVENT" = pull_request ] && [ "$PR_BASE_REF" = main ]; then
@@ -202,15 +202,63 @@ jobs:
                       : > "$RUNNER_TEMP/jobs"
                   elif [ -n "$from" ] && git show "$from:tools/ci-changes.sh" > "$RUNNER_TEMP/ci-changes.sh" 2>/dev/null; then
                       echo "Changed since $from:"
-                      git diff --name-only --no-renames "$from" HEAD | tee /dev/stderr | bash "$RUNNER_TEMP/ci-changes.sh" "$from" > "$RUNNER_TEMP/jobs"
+                      git diff --name-only --no-renames "$from" HEAD | tee /dev/stderr > "$RUNNER_TEMP/changed-paths"
+                      bash "$RUNNER_TEMP/ci-changes.sh" "$from" HEAD < "$RUNNER_TEMP/changed-paths" > "$RUNNER_TEMP/jobs"
                   else
                       echo "Everything runs fresh ($EVENT on $REF)"
                       : > "$RUNNER_TEMP/jobs"
                   fi
-                  for job in lint-kit php static-site runtime-export fresh-install contrast test-host workflows prod-image; do
+                  for job in lint-kit php static-site runtime-export fresh-install contrast test-host workflows; do
                       grep -q "^$job=" "$RUNNER_TEMP/jobs" || echo "$job=true" >> "$RUNNER_TEMP/jobs"
                   done
                   cat "$RUNNER_TEMP/jobs"
+                  static_site_browser=run
+                  if [ "$EVENT" != workflow_dispatch ] \
+                      && [ "$REF" != refs/heads/main ] \
+                      && [[ "$REF" != refs/heads/release/* ]] \
+                      && ! { [ "$EVENT" = pull_request ] && [ "$PR_BASE_REF" = main ]; } \
+                      && [ -n "$from" ] \
+                      && [ -f "$RUNNER_TEMP/changed-paths" ]; then
+                      static_site_browser=skip
+                      while IFS= read -r changed_path; do
+                          [ -n "$changed_path" ] || continue
+                          case "$changed_path" in
+                              docs/* | CONTRIBUTING.md | AGENTS.md | CLAUDE.md | README.md | CHANGELOG.md | FOR-AGENTS.md | SECURITY.md | llms.txt | .agents/* | .claude/* | .gitignore | .gitattributes | .editorconfig | mago.toml | website/mago.toml | website/.gitignore | website/phpunit.xml.dist | website/tests/*.php | website/tests/fixtures/* | .devcontainer/* | LICENSE | NOTICE | icon.svg | kit.css | kit.js | playwright.config.ts | test-host/* | package.json)
+                                  if [ "$changed_path" = package.json ]; then
+                                      pkg_filter='if type == "object" then .scripts = ((.scripts // {}) | if type == "object" then with_entries(select(.key | IN("preinstall","install","postinstall","prepublish","preprepare","prepare","postprepare"))) else error("bad scripts") end) | del(.description, .keywords, .homepage, .repository, .bugs) else error("not object") end'
+                                      base_pkg=$(git show "$from:package.json" 2>/dev/null | jq -eS "$pkg_filter" 2>/dev/null || true)
+                                      head_pkg=$(git show "HEAD:package.json" 2>/dev/null | jq -eS "$pkg_filter" 2>/dev/null || true)
+                                      if [ -z "$base_pkg" ] || [ "$base_pkg" != "$head_pkg" ]; then
+                                          static_site_browser=run
+                                          break
+                                      fi
+                                  fi
+                                  ;;
+                              tests/e2e/playwright-image.mjs)
+                                  static_site_browser=run
+                                  break
+                                  ;;
+                              tests/*)
+                                  ;;
+                              tools/tests/* | tools/hooks/* | tools/monthly/* | tools/contrast/* | tools/check | tools/dev | tools/doctor | tools/setup-agent | tools/scaffold-recipe.py | tools/ci-changes.sh | tools/ci/__init__.py | tools/ci/background.py | tools/ci/browser-checkout.patterns | tools/ci/image_cache.py | tools/ci/image_refresh.py | tools/ci/phpstan/* | tools/ci/plan_lanes.py | tools/ci/playwright_summary.py | tools/ci/release_checks.py | tools/ci/release_evidence.py | tools/ci/release_failure.py | tools/ci/release_timings.py | tools/ci/run_provenance.py | tools/ci/run_python_tests.py | tools/ci/select_browser_tests.py | tools/ci/shard_plan.py | tools/ci/wait_for_job.py | tools/lib/__init__.py | tools/lib/commit_msg.py | tools/lib/companions.py | tools/lib/config.py | tools/lib/dev.py | tools/lib/doctor.py | tools/lib/js_ast.py | tools/lib/markdown.py | tools/lib/ontology.py | tools/lib/php-sinks.php | tools/lib/scaffold.py | tools/lib/setup_agent.py | tools/lib/workflow_yaml.py | tools/docs_lint.py | tools/llms_txt.py | tools/icon_lint.py | tools/name_check.py | tools/ontology.py | tools/security_policy.py | tools/test_inventory.py | tools/check_kit_archive.py | tools/check_companions.py | tools/check_github_mentions.py | tools/js_duplication.py | tools/recipe_contracts.py | tools/recipe_imports.py | tools/readme_versions.py | tools/readme_pairing.py | tools/php-surface.php | tools/kit_identity.py | tools/plant-fault.py | tools/test-host-php | tools/test-host-router.php | tools/release-plan.sh | tools/__init__.py)
+                                  ;;
+                              config/index.json | config/ci/browser-scope.json | config/ci/shard-timings.json | config/project/kit.json | config/security/sinks.json | config/tests/* | config/tools/*)
+                                  ;;
+                              .github/CODEOWNERS | .github/ai-credits | .github/dependabot.yml | .github/mention-allowlist | .github/pull_request_template.md | .github/workflows/audit.yml | .github/workflows/codeql.yml | .github/workflows/metadata.yml | .github/workflows/monthly.yml | .github/workflows/refresh-images.yml | .github/workflows/release-checks.yml)
+                                  ;;
+                              *)
+                                  if [[ $changed_path =~ ^[^/]+/tests/ ]]; then
+                                      :
+                                  else
+                                      static_site_browser=run
+                                      break
+                                  fi
+                                  ;;
+                          esac
+                      done < "$RUNNER_TEMP/changed-paths"
+                  fi
+                  echo "static-site-browser=$static_site_browser" >> "$GITHUB_OUTPUT"
+                  echo "static-site-browser=$static_site_browser"
 
             - name: Scope browser tests
               id: scope
@@ -229,7 +277,7 @@ jobs:
                   full_reason=''
                   if [ "$EVENT" = workflow_dispatch ] || [ "$EVENT" = schedule ]; then
                       full_reason="full suite required ($EVENT)"
-                  elif [ "$REF" = refs/heads/main ] || [ "$REF" = refs/heads/dev ] || [[ "$REF" == refs/heads/release/* ]]; then
+                  elif [ "$REF" = refs/heads/main ] || [[ "$REF" == refs/heads/release/* ]]; then
                       full_reason="full suite required ($REF)"
                   elif [ "$EVENT" = pull_request ] && [ "$PR_BASE_REF" = main ]; then
                       full_reason="full suite required (pull request targeting main)"
@@ -249,7 +297,7 @@ jobs:
                           --repo-root . \
                           --base "$COMPARISON_BASE" \
                           --name-status "$RUNNER_TEMP/name-status" \
-                          --timings tests/shard-timings.json \
+                          --timings config/ci/shard-timings.json \
                           --default-shards "$CHROMIUM_SHARDS" \
                           --out "$RUNNER_TEMP/browser-scope.json"
                   else
@@ -450,19 +498,7 @@ jobs:
                       echo "::error::expected tracked Python test suites under both tools/tests/test_*.py and tools/monthly/test_*.py"
                       exit 1
                   fi
-                  python3 -I -S -B -c '
-                  import os, sys, unittest
-                  sys.path.append(os.path.realpath(os.getcwd()))
-                  loader = unittest.TestLoader()
-                  suite = unittest.TestSuite()
-                  for rel in sys.argv[1:]:
-                      suite.addTests(loader.loadTestsFromName(rel[:-3].replace("/", ".")))
-                  if suite.countTestCases() == 0:
-                      raise SystemExit("zero Python tool tests loaded")
-                  result = unittest.TextTestRunner(verbosity=2).run(suite)
-                  if result.testsRun == 0 or not result.wasSuccessful():
-                      raise SystemExit(1)
-                  ' "${py_tests[@]}"
+                  python3 -I -S -B tools/ci/run_python_tests.py "${py_tests[@]}"
 
 
             # Contrast -------------------------------------------------------------------------------------------------
@@ -480,7 +516,7 @@ jobs:
                   fi
 
 
-            - name: Token contrast (tools/contrast/pairs.json, both themes)
+            - name: Token contrast (config/tests/contrast-pairs.json, both themes)
               id: contrast-tokens
               if: ${{ !cancelled() && needs.changes.outputs.contrast == 'run' }}
               run: python3 -I -S -B tools/contrast/check.py
@@ -752,7 +788,7 @@ jobs:
                   # -f: a path starting with a dash (-d/x.php) is the file to lint, never PHP's options
                   # shellcheck disable=SC2016 # $1 is the inner shell's
                   { git ls-files -z '*.php' ':(exclude)website/**'
-                    git ls-files -z test-host/bin/console test-host/bin/phpunit tools/sync-test-host
+                    git ls-files -z test-host/bin/console test-host/bin/phpunit
                   } | xargs -0 -n1 -P4 sh -c '
                       # PHP writes some parse errors in pieces. Print the finished report once per file.
                       result=0
@@ -773,13 +809,14 @@ jobs:
               working-directory: test-host
               run: composer validate --no-check-publish --strict # also fails on a stale composer.lock
 
-            # The tests render the recipes' templates as the test host has them, and its pages with their CSS
+            # The tests load the recipes directly from the kit root, and compile the test host's Tailwind CSS
             - name: Install the test host
               id: php-test-host-install
               if: ${{ !cancelled() && needs.changes.outputs.php == 'run' && steps.setup-php.outcome == 'success' && steps.setup-importmap.outcome == 'success' }}
+              working-directory: test-host
               run: |
-                  php tools/sync-test-host
-                  (cd test-host && composer install --no-interaction --no-progress && bin/console tailwind:build)
+                  composer install --no-interaction --no-progress
+                  bin/console tailwind:build
 
             - name: Check the test host's Mate guidance
               id: php-mate
@@ -792,14 +829,8 @@ jobs:
                   grep -Fqx '@../AGENTS.md' CLAUDE.md
                   grep -Eq '^@([.]/)?AGENTS[.]md$' CLAUDE.md
 
-            - name: sync-test-host copies what ux:install copies
-              id: php-sync-parity
-              if: ${{ !cancelled() && needs.changes.outputs.php == 'run' && steps.php-test-host-install.outcome == 'success' }}
-              working-directory: test-host
-              run: bash ../tools/tests/sync-test-host.sh
-
-            # Every template the test host compiles, its own and the recipes' (as tools/sync-test-host copied them; the paths below are
-            # the recipes' originals, which give the error its source file), through the test host's Twig and its extensions:
+            # Every template the test host compiles, its own and the recipes' (loaded directly from each recipe's templates/
+            # directory), through the test host's Twig and its extensions:
             # a syntax error, an unknown tag (a misspelled `props`), filter or function fails here in about 2 s. PHPUnit
             # renders only some of the recipes' templates, so before this step most such errors first failed in the
             # browser jobs. It does not render: an HTML component tag naming no component (`<twig:NoSuch />`), a wrong
@@ -831,7 +862,7 @@ jobs:
 
             # PHPStan reads the classes the kit's PHP uses (Symfony) from the test host's dependencies, and also checks the
             # test host's tables and tests; it is installed in a scratch directory with its Symfony and PHPUnit extensions
-            # (tools/phpstan.neon), whose Symfony one reads the test host's test container. It runs whether or not PHPUnit
+            # (config/tools/phpstan.neon), whose Symfony one reads the test host's test container. It runs whether or not PHPUnit
             # passed: a failing test no longer hides what PHPStan finds.
             - name: Install PHPStan
               id: php-phpstan-install
@@ -854,7 +885,7 @@ jobs:
                       if [ -d "${manifest%/manifest.json}/src" ]; then dirs+=("${manifest%/manifest.json}/src"); fi
                   done
                   # --: a directory starting with a dash (-l/src) is a path to analyse, never PHPStan's options
-                  "$RUNNER_TEMP/phpstan/vendor/bin/phpstan" analyse --no-progress --configuration=tools/phpstan.neon \
+                  "$RUNNER_TEMP/phpstan/vendor/bin/phpstan" analyse --no-progress --configuration=config/tools/phpstan.neon \
                       --autoload-file=test-host/vendor/autoload.php -- "${dirs[@]}" test-host/src/DataTable test-host/tests
 
             # Runtime export -------------------------------------------------------------------------------------------
@@ -864,11 +895,11 @@ jobs:
               id: runtime-export-build
               if: ${{ !cancelled() && needs.changes.outputs.runtime-export == 'run' && steps.setup-php.outcome == 'success' && steps.setup-importmap.outcome == 'success' }}
               run: |
-                  if ! git diff --quiet HEAD --; then
-                      echo '::error::tracked files were modified before Runtime export'
-                      git status --short --untracked-files=no
+                  test -z "$(git status --porcelain)" || {
+                      echo '::error::working tree is not clean before Runtime export'
+                      git status --short
                       exit 1
-                  fi
+                  }
                   tools/build-static.sh _site --runtime-only --base-path="/${GITHUB_REPOSITORY#*/}"
 
             # Each lane's outcome from its steps: the job's outputs (CI result reads them per lane) and the summary page
@@ -934,12 +965,14 @@ jobs:
                   coverage: none
 
             - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              if: needs.changes.outputs.static-site-browser != 'skip'
               with:
                   node-version: 26
                   cache: npm
 
             - name: Start pulling the website Playwright image
               id: pull-website-browser
+              if: needs.changes.outputs.static-site-browser != 'skip'
               run: python3 -I -S -B tools/ci/background.py start website-browser -- bash tools/ci/with-playwright-browser.sh website --pull
 
             - name: Check website PHP syntax
@@ -956,10 +989,12 @@ jobs:
 
             - name: Install the website test client
               id: website-browser-install
+              if: needs.changes.outputs.static-site-browser != 'skip'
               run: npm ci --no-audit --no-fund
 
             - name: Wait for the website Playwright image
               id: wait-website-browser
+              if: needs.changes.outputs.static-site-browser != 'skip'
               run: |
                   status=0
                   python3 -I -S -B tools/ci/background.py wait website-browser --timeout 300 || status=$?
@@ -971,6 +1006,7 @@ jobs:
 
             - name: Check website navigation in Chromium
               id: navigation
+              if: needs.changes.outputs.static-site-browser != 'skip'
               env:
                   WEBSITE_OUTPUT: ${{ github.workspace }}/_site/uxor
               run: bash tools/ci/with-playwright-browser.sh website npx playwright test --config=website/playwright.config.ts
@@ -1021,53 +1057,13 @@ jobs:
                   UX_TOOLKIT_VERSION: ${{ env.UX_TOOLKIT_MINIMUM_VERSION }}
               run: tools/tests/docker-install.sh --smoke
 
-    # The test host's production image (test-host/Dockerfile, target frankenphp_prod), which no other job builds: built from the
-    # repository as the dev image is (the kit beside the test host, test-host/Dockerfile.dockerignore naming what it holds), for
-    # linux/amd64 only, then run by tools/tests/prod-image.sh: it refuses to boot without the explicit opt-in, holds no
-    # baked secret, development package or Xdebug, runs as www-data, turns healthy, serves the test host's pages and a live
-    # preview of each recipe in both themes, and holds nothing the allow-list leaves out. It runs when the image's build
-    # inputs change (tools/ci-changes.sh); it imports read-only layers from the shared build cache (frankenphp_base) while
-    # always building the production target and running its smoke checks fresh.
-    prod-image:
-        name: Production image
-        needs: changes
-        if: needs.changes.outputs.prod-image == 'run'
-        runs-on: ubuntu-24.04
-        timeout-minutes: 20
-        steps:
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              with:
-                  persist-credentials: false
-
-            - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-            - name: Name the build cache
-              id: cache
-              env:
-                  REPO: ${{ github.repository }}
-              run: |
-                  image="ghcr.io/${REPO,,}-cache"
-                  echo "image=$image" >> "$GITHUB_OUTPUT"
-
-            - name: Build the production image
-              id: build
-              run: |
-                  docker buildx build \
-                      --platform linux/amd64 \
-                      --target frankenphp_prod \
-                      --cache-from=type=registry,ref=${{ steps.cache.outputs.image }}:dev \
-                      --cache-from=type=registry,ref=${{ steps.cache.outputs.image }}:main \
-                      --load --progress plain \
-                      -t uxor-test-host-prod:ci \
-                      -f test-host/Dockerfile .
-
-            - name: Run the production image
-              id: prod-image
-              run: tools/tests/prod-image.sh uxor-test-host-prod:ci
-
     # The test host build cache. This is the only job that can write a package.
     # It runs only on dev and main, whose code changes through reviewed pull requests, and only builds images and
     # exports layers. It never decides CI result: a cache it fails to write only makes the next builds slower.
+    # The image is built before `docker login ghcr.io` so the packages: write token is never in ~/.docker/config.json
+    # while Bake evaluates repository Compose files or executes Dockerfile layers; after login, `docker buildx build`
+    # pushes the warmed cache and prebuilt dev-<hash> image directly against test-host/Dockerfile without reading
+    # Compose files.
     cache:
         name: Build cache
         needs: changes
@@ -1099,14 +1095,8 @@ jobs:
                   tag=$(python3 -I -S -B tools/ci/image_cache.py dev-tag --root .)
                   echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
-            - name: Log in to the build cache's registry
-              id: registry
-              env:
-                  TOKEN: ${{ github.token }}
-              run: printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-
-            - name: Build the test host image into the cache
-              if: needs.changes.outputs.test-host == 'run'
+            - name: Build the test host image
+              id: build
               uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
               env:
                   DOCKER_BUILD_SUMMARY: 'false' # no build summary and no .dockerbuild record artifact per build
@@ -1116,14 +1106,36 @@ jobs:
                   files: |
                       test-host/compose.yaml
                       test-host/compose.override.yaml
+                  targets: php
                   pull: true
                   set: |
-                      *.context=.
-                      *.platform=linux/amd64
-                      *.tags=${{ steps.cache.outputs.image }}:${{ steps.dev-image.outputs.tag }}
-                      *.output=type=registry
-                      *.cache-from=type=registry,ref=${{ steps.cache.outputs.image }}:${{ github.ref_name }}
-                      *.cache-to=type=registry,ref=${{ steps.cache.outputs.image }}:${{ github.ref_name }},mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true
+                      php.context=.
+                      php.platform=linux/amd64
+                      php.output=type=cacheonly
+                      php.cache-from=type=registry,ref=${{ steps.cache.outputs.image }}:${{ github.ref_name }}
+
+            - name: Log in to the build cache's registry
+              id: registry
+              env:
+                  TOKEN: ${{ github.token }}
+              run: printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+            - name: Push the test host image and build cache
+              id: push
+              env:
+                  CACHE_IMAGE: ${{ steps.cache.outputs.image }}
+                  DEV_TAG: ${{ steps.dev-image.outputs.tag }}
+                  REF_NAME: ${{ github.ref_name }}
+              run: |
+                  docker buildx build \
+                      --platform linux/amd64 \
+                      --file test-host/Dockerfile \
+                      --target frankenphp_dev \
+                      --tag "${CACHE_IMAGE}:${DEV_TAG}" \
+                      --output type=registry \
+                      "--cache-from=type=registry,ref=${CACHE_IMAGE}:${REF_NAME}" \
+                      "--cache-to=type=registry,ref=${CACHE_IMAGE}:${REF_NAME},mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true" \
+                      .
 
             - name: Mirror the pinned Playwright image into the cache
               id: mirror-playwright
@@ -1203,7 +1215,7 @@ jobs:
               if: ${{ steps.dev-image.outputs.hit != 'true' }}
               uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-            # The pinned Playwright image (2.4 GB, tools/playwright-image.json) is pulled in the background from the
+            # The pinned Playwright image (2.4 GB, config/ci/playwright-image.json) is pulled in the background from the
             # digest-verified GHCR mirror (falling back to pinned MCR with retry) while the test host starts and npm ci
             # runs, and waited for in Install Playwright (tools/ci/background.py). Started after buildx (when needed)
             # so unpacking layers never contends with buildx builder creation.
@@ -1267,21 +1279,15 @@ jobs:
                   diff "$RUNNER_TEMP/importmap.sha256" <(cd test-host/assets/vendor && find . -type f -print0 | sort -z | xargs -0 sha256sum) \
                       || { echo "::error::the test host's install changed test-host/assets/vendor: it did not use the run's importmap packages"; exit 1; }
 
-            - name: Sync recipes into the test host
-              id: sync
-              working-directory: test-host
-              run: docker compose exec -T php php ../tools/sync-test-host
-
-            # The copies sync-test-host writes are gitignored (test-host/.gitignore), so this cannot compare them with anything: it
-            # checks that the sync and the test host's start left every tracked file alone. Kit PHP runs
-            # tools/tests/sync-test-host.sh to verify the copies match ux:install. Deterministic checks run on one shard only (Chromium's 1).
-            - name: The sync leaves tracked files unchanged
+            # Verify the test host's start left every tracked file untouched. Deterministic checks run on one shard only
+            # (Chromium's 1).
+            - name: The test host start leaves tracked files unchanged
               id: tracked
               if: env.BROWSER_ARTIFACT_KEY == 'chromium' && env.BROWSER_SHARD == '1'
               run: |
                   if [ -n "$(git status --porcelain)" ]; then
                       git status --porcelain
-                      echo "::error::tools/sync-test-host or the test host's start changed tracked files: it must only write gitignored copies"
+                      echo "::error::the test host's start changed tracked files or left untracked files behind"
                       exit 1
                   fi
 
@@ -1323,7 +1329,7 @@ jobs:
               run: node tests/e2e/prepare-tests.mjs
 
             # The shard's tests, split by recorded test time instead of Playwright's count split (tools/ci/shard_plan.py,
-            # tests/shard-timings.json): every shard lists the job's tests with the same projects and filters as the run
+            # config/ci/shard-timings.json): every shard lists the job's tests with the same projects and filters as the run
             # below, computes the same plan (longest first to the least loaded shard), and runs its own list
             # (--test-list), after checking that Playwright selects exactly its planned tests. Missing or stale timings
             # (under half the listed tests timed) fall back to --shard=N/M in every shard alike. A list that cannot be
@@ -1380,7 +1386,7 @@ jobs:
                       plan_list="$PLAN_DIR/selected.json"
                       plan_flags=(--force-list)
                   fi
-                  "$py_bin" -I -S -B "$control_dir/shard_plan.py" plan --list "$plan_list" --timings tests/shard-timings.json \
+                  "$py_bin" -I -S -B "$control_dir/shard_plan.py" plan --list "$plan_list" --timings config/ci/shard-timings.json \
                       --shard "$BROWSER_SHARD" --shards "$BROWSER_SHARD_COUNT" --out "$PLAN_DIR" "${plan_flags[@]}"
                   mkdir -p playwright-results
                   cp "$PLAN_DIR/plan.json" playwright-results/shard-plan.json
@@ -1409,21 +1415,12 @@ jobs:
                   fi
                   [ -f "$PWD/node_modules/playwright/cli.js" ] || { echo "::error::node_modules/playwright/cli.js is missing"; exit 1; }
                   image=$(python3 -I -S -B tools/ci/image_cache.py resolve-playwright --root . --cache-image "$CACHE_IMAGE")
-                  # Temporary, Firefox lanes only: the Firefox build tools/ci/firefox-override.json pins, in place of the image's own,
-                  # without --rm so that the reason a failed override gives stays for the log below
-                  mounts=(--mount "type=bind,source=$PWD/node_modules,target=/opt/browser/node_modules,readonly")
-                  override=() rm=(--rm)
-                  case "$BROWSER_PROJECTS" in
-                      *-firefox*)
-                          mounts+=(-v "$PWD/tools/ci/firefox-override.json:/opt/uxor-firefox/firefox-override.json:ro"
-                              -v "$PWD/tools/ci/firefox-override.sh:/opt/uxor-firefox/firefox-override.sh:ro")
-                          override=(sh /opt/uxor-firefox/firefox-override.sh) rm=() ;;
-                  esac
-                  docker run -d "${rm[@]}" --init --name playwright-browser --network host "${mounts[@]}" "$image" \
-                      "${override[@]}" node /opt/browser/node_modules/playwright/cli.js run-server --port 3000 --host 127.0.0.1 > /dev/null
+                  docker run -d --rm --init --name playwright-browser --network host \
+                      --mount "type=bind,source=$PWD/node_modules,target=/opt/browser/node_modules,readonly" "$image" \
+                      node /opt/browser/node_modules/playwright/cli.js run-server --port 3000 --host 127.0.0.1 > /dev/null
                   for _ in $(seq 1 120); do
                       if [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/)" != 000 ]; then
-                          echo "browser server up: $image"; docker logs playwright-browser 2>&1 | grep '^firefox-override:' || true; exit 0
+                          echo "browser server up: $image"; exit 0
                       fi
                       [ "$(docker inspect --format '{{.State.Running}}' playwright-browser 2>/dev/null)" = true ] || break
                       sleep 1
@@ -1477,8 +1474,7 @@ jobs:
                       Build the test host image=${{ steps.image.outcome }}
                       Wait for the importmap packages=${{ steps.importmap.outcome }}
                       Start the test host=${{ steps.start.outcome }}
-                      Sync recipes into the test host=${{ steps.sync.outcome }}
-                      The sync leaves tracked files unchanged=${{ steps.tracked.outcome }}
+                      The test host start leaves tracked files unchanged=${{ steps.tracked.outcome }}
                       Install Playwright=${{ steps.install.outcome }}
                       Playwright helper unit tests=${{ steps.playwright-unit-tests.outcome }}
                       Prepare the tests=${{ steps.prepare.outcome }}
@@ -1539,7 +1535,7 @@ jobs:
     result:
         name: ${{ github.event_name == 'pull_request' && github.event.action == 'edited' && github.event.changes.base == null && 'CI result (metadata edit only)' || github.event_name == 'pull_request' && github.event.action != 'edited' && github.event.pull_request.head.repo.full_name == github.repository && 'CI result (push runs separately)' || github.event_name == 'workflow_dispatch' && inputs.engines_only && 'CI result (engines only)' || github.event_name == 'workflow_dispatch' && inputs.daily && github.ref == 'refs/heads/dev' && 'CI result (daily)' || 'CI result' }}
         if: ${{ always() && github.event_name != 'schedule' }}
-        needs: [changes, quick, importmap, lint-kit, php, static-site, fresh-install, docker-install, test-host, prod-image]
+        needs: [changes, quick, importmap, lint-kit, php, static-site, fresh-install, docker-install, test-host]
         runs-on: ubuntu-24.04-arm
         outputs:
             engines-status: ${{ steps.finish.outputs.engines-status }}

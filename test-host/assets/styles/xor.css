@@ -6,3 +6,20 @@
 .xor-glow {
     box-shadow: 0 0 12px rgb(45 230 200 / 0.55);
 }
+
+/* Preview body layouts (test-host/templates/preview.html.twig), kept in the shared stylesheet so Turbo Drive visits between previews add no inline <style> tags. */
+body.uxor-preview-block {
+    display: block;
+    margin: 0;
+    width: 100%;
+}
+
+body.uxor-preview-component {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    width: 100%;
+    padding: 48px;
+    min-height: 200px;
+}

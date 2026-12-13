@@ -2,6 +2,8 @@
 # (archive/<version>.zip). Keep shipped kit files; exclude contributor
 # configuration, test host, website, tests, tools and build output.
 /.github export-ignore
+/.devcontainer export-ignore
+/config export-ignore
 /test-host export-ignore
 /website export-ignore
 /docs export-ignore
@@ -9,6 +11,10 @@
 /tools export-ignore
 /.claude export-ignore
 /.agents export-ignore
+/.mcp.json export-ignore
+/.serena export-ignore
+/.codex export-ignore
+/.cursor export-ignore
 CLAUDE.local.md export-ignore
 **/.claude/settings.local.json export-ignore
 /mago.toml export-ignore
@@ -29,6 +35,7 @@ CLAUDE.local.md export-ignore
 /.gitignore export-ignore
 /.gitattributes export-ignore
 # Local build and test output
+/_site export-ignore
 /vendor export-ignore
 /var export-ignore
 /node_modules export-ignore
@@ -42,6 +49,8 @@ CLAUDE.local.md export-ignore
 # Keep GitHub's language detection focused on the Symfony UX Toolkit kit and Symfony host
 # rather than CI workflows, Playwright/PHPUnit test suites, Node tools, container config, and the static website.
 .github/** linguist-detectable=false
+.devcontainer/** linguist-detectable=false
+config/** linguist-detectable=false
 tests/** linguist-detectable=false
 */tests/** linguist-detectable=false
 tools/** linguist-detectable=false

@@ -2,7 +2,7 @@
 """Writes and verifies the website and agent-facing lists of recipes and companion sections.
 
 Sources: docs/RECIPES.md, CHANGELOG.md, manifest.json, website/resources/guides.json,
-tools/companions.json, tools/ontology.json.
+config/project/companions.json, config/project/ontology.json.
 
 Outputs:
 - llms.txt (pinned to CHANGELOG.md's latest X.Y.Z release tag when tagged)
@@ -35,6 +35,7 @@ from tools.lib.companions import (  # noqa: E402
     render_security_companions_block,
     replace_marked_block,
 )
+from tools.lib.config import COMPANIONS_CONFIG_REL, ONTOLOGY_CONFIG_REL  # noqa: E402
 from tools.lib.kit import (  # noqa: E402
     REPO_ROOT,
     dumps_strict_json,
@@ -66,6 +67,49 @@ def _plain(text: str) -> str:
     return _STAR_MARKER_RE.sub(" ", _MD_LINK_TEXT_RE.sub(r"\1", text)).strip()
 
 
+_COMPANIONS_SECTION_RE = re.compile(
+    r"(?m)^## Optional companion packages\n.*?(?=^## |\Z)",
+    re.DOTALL,
+)
+_ONTOLOGY_SECTION_RE = re.compile(
+    r"(?m)^## Terminology and boundaries\n.*?(?=^## |\Z)",
+    re.DOTALL,
+)
+
+
+def _rewrite_tagged_llms(
+    tagged_text: str,
+    tagged_kit: dict[str, Any],
+    current_kit: dict[str, Any],
+    ref: str,
+    companions: list[dict[str, Any]] | None,
+    ontology: dict[str, Any] | None = None,
+) -> str:
+    """Preserve the tagged llms.txt catalog while rewriting repository URLs after an org/homepage change."""
+    rewritten = tagged_text
+    replacements = (
+        (tagged_kit["raw"](ref), current_kit["raw"](ref)),
+        (tagged_kit["homepage"], current_kit["homepage"]),
+        (tagged_kit["pages"], current_kit["pages"]),
+    )
+    for old, new in replacements:
+        if old != new:
+            rewritten = rewritten.replace(old, new)
+    if companions is not None:
+        section_lines = render_llms_companions_lines(
+            companions, f"{current_kit['raw'](ref)}/INSTALL.md#optional-companion-packages"
+        )
+        if section_lines and _COMPANIONS_SECTION_RE.search(rewritten) is not None:
+            replacement = "\n".join(section_lines) + "\n"
+            rewritten = _COMPANIONS_SECTION_RE.sub(lambda _m: replacement, rewritten, count=1)
+    if ontology is not None:
+        ontology_lines = render_llms_ontology_lines(ontology, f"{current_kit['raw'](ref)}/docs/ONTOLOGY.md")
+        if ontology_lines and _ONTOLOGY_SECTION_RE.search(rewritten) is not None:
+            replacement = "\n".join(ontology_lines) + "\n"
+            rewritten = _ONTOLOGY_SECTION_RE.sub(lambda _m: replacement, rewritten, count=1)
+    return rewritten
+
+
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     root = Path(REPO_ROOT)
@@ -83,16 +127,34 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     ref = ref_match.group(1)
 
-    # Once the release is tagged, its llms.txt is the one the tag holds
+    manifest = loads_strict_json(_read("manifest.json"))
+    kit = kit_identity(manifest)
+    raw = kit["raw"](ref)
+
+    # Once the release is tagged, its llms.txt is the one the tag holds — preserving the tagged
+    # recipe/guide catalog so unreleased entries never get broken links to the older tag. If the kit's
+    # repository homepage changed since that tag (e.g. an organization transfer), rewrite only the
+    # repository coordinates (and evergreen companion links) inside the tagged index.
+    released: str | None = None
+    tagged_llms_text: str | None = None
+    tagged_kit: dict[str, Any] | None = None
     tagged = subprocess.run(
         ["git", "-C", str(root), "show", f"refs/tags/{ref}:llms.txt"],
         capture_output=True,
     )
-    released = tagged.stdout.decode("utf-8") if tagged.returncode == 0 else None
-
-    manifest = loads_strict_json(_read("manifest.json"))
-    kit = kit_identity(manifest)
-    raw = kit["raw"](ref)
+    if tagged.returncode == 0:
+        tagged_llms_text = tagged.stdout.decode("utf-8")
+        tagged_manifest_proc = subprocess.run(
+            ["git", "-C", str(root), "show", f"refs/tags/{ref}:manifest.json"],
+            capture_output=True,
+        )
+        if tagged_manifest_proc.returncode == 0:
+            try:
+                tagged_kit = kit_identity(loads_strict_json(tagged_manifest_proc.stdout.decode("utf-8")))
+            except Exception:
+                tagged_kit = None
+        if tagged_kit is None or tagged_kit["homepage"] == kit["homepage"]:
+            released = tagged_llms_text
     recipes = list_recipes(root)
 
     # docs/RECIPES.md: each "## Group" heading, then rows "| [`name`](../name/README.md) ... | description |"
@@ -176,8 +238,8 @@ def main(argv: list[str] | None = None) -> int:
             lines.append(f"- [{row['name']}]({raw}/{row['name']}/README.md): {_plain(row['description'])}")
         lines.append("")
 
-    companions = load_companions(root) if (root / "tools/companions.json").exists() else None
-    ontology = load_ontology(root) if (root / "tools/ontology.json").exists() else None
+    companions = load_companions(root) if (root / COMPANIONS_CONFIG_REL).exists() else None
+    ontology = load_ontology(root) if (root / ONTOLOGY_CONFIG_REL).exists() else None
 
     optional_docs: list[str] = []
     if not any(guide.get("file") == "CHANGELOG.md" for guide in guides):
@@ -200,6 +262,8 @@ def main(argv: list[str] | None = None) -> int:
             lines.append(f"- [{entry['title']}]({raw}/{entry['file']}): {entry['description']}")
         lines.append("")
     lines.extend(["## Optional", "", *optional_docs, ""])
+    if released is None and tagged_llms_text is not None and tagged_kit is not None:
+        released = _rewrite_tagged_llms(tagged_llms_text, tagged_kit, kit, ref, companions, ontology)
     llms = released if released is not None else "\n".join(lines)
 
     # --- FOR-AGENTS.md, *Which recipe*: one table per group, as docs/RECIPES.md has them (without the ✦)

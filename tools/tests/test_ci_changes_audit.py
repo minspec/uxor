@@ -10,45 +10,27 @@ import subprocess
 import unittest
 from typing import Any
 
+from tools.lib.config import load_browser_scope_config
 from tools.lib.kit import REPO_ROOT, dumps_strict_json, list_recipes, read_utf8
 
-ALLOWED_TEST_HOST_NON_RECIPE_PATHS: frozenset[str] = frozenset(
-    {
-        ".github/workflows/ci.yml",
-        "kit.css",
-        "kit.js",
-        "manifest.json",
-        "package.json",
-        "package-lock.json",
-        "playwright.config.ts",
-        "test-host/.env",
-        "test-host/.env.dev",
-        "test-host/.gitignore",
-        "test-host/Dockerfile",
-        "test-host/Dockerfile.dockerignore",
-        "test-host/compose.override.yaml",
-        "test-host/compose.yaml",
-        "test-host/composer.json",
-        "test-host/composer.lock",
-        "test-host/importmap.php",
-        "test-host/symfony.lock",
-        "tests/shard-timings.json",
-        "tools/ci-changes.sh",
-        "tools/ci/background.py",
-        "tools/ci/browser-checkout.patterns",
-        "tools/ci/firefox-override.json",
-        "tools/ci/firefox-override.sh",
-        "tools/ci/image_cache.py",
-        "tools/ci/plan_lanes.py",
-        "tools/ci/playwright_summary.py",
-        "tools/ci/run_provenance.py",
-        "tools/ci/select_browser_tests.py",
-        "tools/ci/shard_plan.py",
-        "tools/ci/wait_for_job.py",
-        "tools/test-host-php",
-        "tools/playwright-image.json",
-        "tools/sync-test-host",
-    }
+_BROWSER_SCOPE = load_browser_scope_config(REPO_ROOT)
+
+ALLOWED_TEST_HOST_NON_RECIPE_PATHS: frozenset[str] = (
+    _BROWSER_SCOPE["globalExactPaths"]
+    | frozenset(
+        {
+            "test-host/.env",
+            "test-host/.env.dev",
+            "test-host/.gitignore",
+            "test-host/Dockerfile",
+            "test-host/compose.override.yaml",
+            "test-host/compose.yaml",
+            "test-host/composer.json",
+            "test-host/composer.lock",
+            "test-host/importmap.php",
+            "test-host/symfony.lock",
+        }
+    )
 )
 
 ALLOWED_TEST_HOST_PREFIXES: tuple[str, ...] = (
@@ -83,7 +65,7 @@ class CiChangesAuditTest(unittest.TestCase):
         self.assertTrue(_is_recipe_code_path("alert/README.md", recipes))
         for non_recipe in (
             "tools/tests/fixtures/release-checks/projects.json",
-            "tools/tests/sync-test-host.sh",
+            "tools/tests/fresh-install.sh",
             "website/tests/SiteMetadataTest.php",
             "website/templates/pages/base.html.twig",
             "test-host/tests/Security/RouteSecurityTest.php",
@@ -158,7 +140,7 @@ class CiChangesAuditTest(unittest.TestCase):
         self.assertIsNotNone(filter_match, "extracts the jq target-branch filter from ci.yml")
         assert filter_match is not None
         jq_filter = filter_match.group(1)
-        repo = "xormania/uxor"
+        repo = "minspec/uxor"
 
         def _pr(head: str, base: str, association: str = "OWNER", head_repo: str = repo) -> dict[str, Any]:
             return {

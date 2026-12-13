@@ -1,89 +1,36 @@
+<!-- Generated from config/tests/inventory.json by `python3 -I -S -B tools/test_inventory.py --write`. Do not edit by hand. -->
 # Test inventory: states, transitions and the specs covering them
 
-_Suite-wide coverage map. Per recipe with
-behavior, its states, the transitions it must survive, and the test that establishes each, or a gap. A pull request
-that adds, moves or removes coverage updates the rows it touches, and its own coverage map (the pull request template)
-says so. `python3 -I -S -B tools/test_inventory.py` fails when a spec of `tests/e2e/` or a PHPUnit class of `test-host/tests/` is
-cited nowhere._
+_Suite-wide coverage map. Per recipe with behavior, its states, the transitions it must survive, and the test that establishes each, or a gap. A pull request that adds, moves or removes coverage updates the rows it touches in `config/tests/inventory.json` and regenerates this file (`python3 -I -S -B tools/test_inventory.py --write`), and its own coverage map (the pull request template) says so. `python3 -I -S -B tools/test_inventory.py` fails when a spec of `tests/e2e/` or a PHPUnit class of `test-host/tests/` is cited nowhere or when this file is out of date._
+
+- **Sole source:** [`config/tests/inventory.json`](../config/tests/inventory.json) — edit the JSON and run `python3 -I -S -B tools/test_inventory.py --write` to regenerate this document.
 
 ## How to read it
 
-- **Specs** are named by file without `.spec.ts`: `lab.popover` is `tests/e2e/lab.popover.spec.ts`; a recipe's own
-  spec (`<recipe>/tests/*.spec.ts`, run as `tests/e2e/examples/recipes/`) is `recipe:<name>`; the interaction
-  screenshots of `tests/e2e/examples/fixtures.ts` (`testState`) are `shot:<recipe>`. PHPUnit names refer to classes
-  in `test-host/tests/` or `website/tests/`.
-- **Scope:** unit, Twig or Live component (PHPUnit with the UX helpers), functional (`WebTestCase`), E2E lab
-  (`/lab/*`, the layout fixture under `/lab/layouts` included), Toolkit previews and forms (`/preview/*`, `/forms`),
-  static website and screenshot.
-- **Browsers:** the Toolkit projects (`smoke`, `examples`) cover labs, the layout fixture, and previews; see
-  [`CI.md`](CI.md#browsers-and-shard-balance) for when Chromium, Firefox, and WebKit run in CI.
-  Screenshot comparisons (`shot:<recipe>`, `examples/examples`, `examples/pages`, `baselines`, `forms` "rows rendered
-  by the form theme look like the hand-written components") are tagged `@screenshot` and run in Chromium only against
-  its baselines; broad axe scans and engine-specific cases follow [`TESTING.md`](TESTING.md#browsers).
-- **Cells:** a spec name means covered there; **G*n*** is a known gap listed at the end; `·` means the transition cannot
-  affect the recipe (no state it would lose, or the recipe never sits where it happens); `css` means the theme changes
-  only CSS variables, so the screenshots of both themes cover the end states and nothing runs in between; **T2**,
-  **T3** mean the check belongs to tier 2 (counts) or tier 3 (release checks), not to tier 1.
-- **Code coverage** is not tracked here: the monthly workflow reports the recipes' PHP lines and surviving mutants, and
-  the controllers' JS lines with the methods no test runs ([`CI.md`](CI.md#monthly-reports)). A method it
-  lists as never run is a candidate gap for this file, checked against the behavior before a row changes.
+- **Specs** are named by file without `.spec.ts`: `lab.popover` is `tests/e2e/lab.popover.spec.ts`; a recipe's own spec (`<recipe>/tests/*.spec.ts`, run as `tests/e2e/examples/recipes/`) is `recipe:<name>`; the interaction screenshots of `tests/e2e/examples/fixtures.ts` (`testState`) are `shot:<recipe>`. PHPUnit names refer to classes in `test-host/tests/` or `website/tests/`.
+- **Scope:** unit, Twig or Live component (PHPUnit with the UX helpers), functional (`WebTestCase`), E2E lab (`/lab/*`, the layout fixture under `/lab/layouts` included), Toolkit previews and forms (`/preview/*`, `/forms`), static website and screenshot.
+- **Browsers:** the Toolkit projects (`smoke`, `examples`) cover labs, the layout fixture, and previews; see [`CI.md`](CI.md#browsers-and-shard-balance) for when Chromium, Firefox, and WebKit run in CI. Screenshot comparisons (`shot:<recipe>`, `examples/examples`, `examples/pages`, `baselines`, `forms` "rows rendered by the form theme look like the hand-written components") are tagged `@screenshot` and run in Chromium only against its baselines; broad axe scans and engine-specific cases follow [`TESTING.md`](TESTING.md#browsers).
+- **Cells:** a spec name means covered there; **G*n*** is a known gap listed at the end; `·` means the transition cannot affect the recipe (no state it would lose, or the recipe never sits where it happens); `css` means the theme changes only CSS variables, so the screenshots of both themes cover the end states and nothing runs in between; **T2**, **T3** mean the check belongs to tier 2 (counts) or tier 3 (release checks), not to tier 1.
+- **Code coverage** is not tracked here: the monthly workflow reports the recipes' PHP lines and surviving mutants, and the controllers' JS lines with the methods no test runs ([`CI.md`](CI.md#monthly-reports)). A method it lists as never run is a candidate gap for this file, checked against the behavior before a row changes.
 
 ## Which recipes are here
 
-A recipe is in the matrix when one of these holds (found with `*/assets/controllers/*_controller.js`, a grep of
-the recipes' templates and PHP for `data-controller`, `symfony--ux-*`, `AsLiveComponent`, `data-turbo*`,
-`turbo-frame` and `turbo-stream`):
+A recipe is in the matrix when one of these holds (found with `*/assets/controllers/*_controller.js`, a grep of the recipes' templates and PHP for `data-controller`, `symfony--ux-*`, `AsLiveComponent`, `data-turbo*`, `turbo-frame` and `turbo-stream`):
 
-1. **It ships a Stimulus controller (`uxor_*_controller.js`):** accordion, alert, autocomplete (`uxor_autocomplete_sync`), avatar, calendar (with `uxor_calendar_display`), chart, command-palette, confirm-dialog, copy-button, data-table, data-table-live, date-picker, drawer,
-   dropdown, dropzone (`uxor_dropzone_assist`), editor, layouts (`uxor_form_reset`), markdown-editor, mobile-nav, modal (`uxor_modal`), nav-menu,
-   navbar, password-input, popover, section-nav, segmented-control, side-nav, sidebar, stepper, tabs, theme-toggle, toast, tooltip, turbo (`uxor_change_cue`, `uxor_ephemeral`). `tools/test_inventory.py`
-   (CI's *Tool tests*, in *Quick checks*) fails when one has no row in the matrix.
-2. **It wires a Symfony UX controller:** autocomplete (and form-theme's `AutocompleteType` rows), chart (UX Chart.js),
-   dropzone (UX Dropzone).
+1. **It ships a Stimulus controller (`uxor_*_controller.js`):** accordion, alert, autocomplete (`uxor_autocomplete_sync`), avatar, calendar (with `uxor_calendar_display`), chart, command-palette, confirm-dialog, copy-button, data-table, data-table-live, date-picker, drawer, dropdown, dropzone (`uxor_dropzone_assist`), editor, layouts (`uxor_form_reset`), markdown-editor, mobile-nav, modal (`uxor_modal`), nav-menu, navbar, password-input, popover, section-nav, segmented-control, side-nav, sidebar, stepper, tabs, theme-toggle, toast, tooltip, turbo (`uxor_change_cue`, `uxor_ephemeral`). `tools/test_inventory.py` (CI's *Tool tests*, in *Quick checks*) fails when one has no row in the matrix.
+2. **It wires a Symfony UX controller:** autocomplete (and form-theme's `AutocompleteType` rows), chart (UX Chart.js), dropzone (UX Dropzone).
 3. **It is a Live Component:** data-table-live, markdown-editor.
-4. **Its markup carries Turbo behavior:** data-table (a `<turbo-frame>` with `data-turbo-action="advance"`), layouts
-   (`data-turbo-permanent` sidebar and toast region, `data-turbo-track`, the inline theme script), sidebar and toast
-   (`data-turbo-permanent`, the toast's Stream template), oauth-provider-button and connected-accounts
-   (`data-turbo="false"` native provider links and POST connection forms); social-login composes the provider links.
+4. **Its markup carries Turbo behavior:** data-table (a `<turbo-frame>` with `data-turbo-action="advance"`), layouts (`data-turbo-permanent` sidebar and toast region, `data-turbo-track`, the inline theme script), sidebar and toast (`data-turbo-permanent`, the toast's Stream template), oauth-provider-button and connected-accounts (`data-turbo="false"` native provider links and POST connection forms); social-login composes the provider links.
 
-Left out, with where their guarantees live: the presentational recipes (badge, button, card, table, …) and theme
-(CSS only): screenshots of every README example in both themes (`examples/examples`), axe on every example in both
-themes (`a11y`), axe on each generated `/r/` page (`website/tests/browser/website.spec.ts`), hostile props (`hostile-props`), markup snapshots for Badge and Breadcrumb only
-(`test-host/tests/Twig/ComponentsTest.php`), the Button keyboard focus outline at 3:1 or more against what it touches, every
-variant in both themes (`button-focus`). Pagination: links only, its frame behavior is the data table's. The 24 blocks
-(`dashboard-home`, `resource-index`, `resource-detail`, `form-page`, `danger-zone`, `user-menu`, `notification-center`,
-`login`, `social-login`, `signup`, `forgot-password`, `reset-password`, `verify-email`, `settings-profile`,
-`settings-password`, `settings-notifications`, `team-members`, `settings-api-tokens`, `connected-accounts`,
-`billing-overview`, `pricing-table`, `faq-section`, `onboarding-checklist`, `not-found`): server flows for the layout
-fixture's pages in `lab.layouts` (E2E test host), structural and branch contracts across form, auth, settings, CRUD and
-SaaS blocks in `ComponentsTest`, `same_origin` POST action enforcement across token-bearing blocks in
-`HostilePropsCommand::ACTION_PROPS` (`hostile-props`), and interactive block behavior in `recipe:danger-zone` and
-`recipe:settings-api-tokens` (with the OAuth presentation blocks in their section below).
-form-theme: `forms` (rows match the hand-written components in both themes, server errors, the date picker and
-Dropzone opt-ins). input, select (CSS only): `forms` "every Input pads its text the same, with or without a type",
-"a Select's text stops before its chevron" (ltr and rtl), "a multiple Select shows no chevron and no option cut at the
-bottom".
+Left out, with where their guarantees live: the presentational recipes (badge, button, card, table, …) and theme (CSS only): screenshots of every README example in both themes (`examples/examples`), axe on every example in both themes (`a11y`), axe on each generated `/r/` page (`website/tests/browser/website.spec.ts`), hostile props (`hostile-props`), markup snapshots for Badge and Breadcrumb only (`test-host/tests/Twig/ComponentsTest.php`), the Button keyboard focus outline at 3:1 or more against what it touches, every variant in both themes (`button-focus`). Pagination: links only, its frame behavior is the data table's. The 24 blocks (`dashboard-home`, `resource-index`, `resource-detail`, `form-page`, `danger-zone`, `user-menu`, `notification-center`, `login`, `social-login`, `signup`, `forgot-password`, `reset-password`, `verify-email`, `settings-profile`, `settings-password`, `settings-notifications`, `team-members`, `settings-api-tokens`, `connected-accounts`, `billing-overview`, `pricing-table`, `faq-section`, `onboarding-checklist`, `not-found`): server flows for the layout fixture's pages in `lab.layouts` (E2E test host), structural and branch contracts across form, auth, settings, CRUD and SaaS blocks in `ComponentsTest`, `same_origin` POST action enforcement across token-bearing blocks in `HostilePropsCommand::ACTION_PROPS` (`hostile-props`), and interactive block behavior in `recipe:danger-zone` and `recipe:settings-api-tokens` (with the OAuth presentation blocks in their section below). form-theme: `forms` (rows match the hand-written components in both themes, server errors, the date picker and Dropzone opt-ins). input, select (CSS only): `forms` "every Input pads its text the same, with or without a type", "a Select's text stops before its chevron" (ltr and rtl), "a multiple Select shows no chevron and no option cut at the bottom".
 
-The website browser checks (`website/tests/browser/website.spec.ts`) exercise the generated homepage,
-guides and recipe pages, including narrow layouts, navigation, accessible names and example links.
-The layout fixture's tests (`lab.layouts`) exercise the page layouts and their blocks as full pages.
-`TestHostExportTest` checks that the exported previews are not indexed.
+The website browser checks (`website/tests/browser/website.spec.ts`) exercise the generated homepage, guides and recipe pages, including narrow layouts, navigation, accessible names and example links. The layout fixture's tests (`lab.layouts`) exercise the page layouts and their blocks as full pages. `TestHostExportTest` checks that the exported previews are not indexed.
 
-The test host itself has an executable deployment contract outside the recipe matrix:
-`ProductionConfigurationTest` refuses an accidental production boot and proves a deliberate one has no development
-toolkit or profiler; `RouteSecurityTest` requires every app route to declare its trust category, allowed methods and,
-for a public POST route, its CSRF mechanism, and checks that `/` redirects to the lab index ([`TEST-HOST-SECURITY.md`](TEST-HOST-SECURITY.md)).
+The test host itself has an executable deployment contract outside the recipe matrix: `ProductionConfigurationTest` proves `App\Kernel` unconditionally refuses `prod` and that `test-host/Dockerfile` keeps only digest-pinned development stages with no production stage; `RouteSecurityTest` requires every app route to declare its trust category, allowed methods and, for a public POST route, its CSRF mechanism, and checks that `/` redirects to the lab index ([`TEST-HOST-SECURITY.md`](TEST-HOST-SECURITY.md)).
 
 ## The matrix: common transitions
 
-**Back** is a restoration visit from Turbo's cached copy; **Back, slow** is the
-same with page two's stylesheet held until Turbo has copied the page, so the copy comes before the controllers disconnect (the order
-production gives; `lab.turbo-restore`); **N visits** is "repeated visits leave one instance", today shown by its
-effect (one change per pick, one toggle per click) and element counts, a Stimulus instance count from tier 2 on. A `·` means
-the transition cannot change the recipe's state, not that it is untested. **Frame, advance** is a frame beside the
-recipe whose visit is promoted to history, then Back and Forward (lab.value-matrix's `frame-advance` column for the
-widgets it holds). data-table-live's cell is n/a there: a frame beside it whose visits are promoted to history writes
-its own URL over the one the Live table wrote, two owners of one URL that no recipe documents.
+**Back** is a restoration visit from Turbo's cached copy; **Back, slow** is the same with page two's stylesheet held until Turbo has copied the page, so the copy comes before the controllers disconnect (the order production gives; `lab.turbo-restore`); **N visits** is "repeated visits leave one instance", today shown by its effect (one change per pick, one toggle per click) and element counts, a Stimulus instance count from tier 2 on. A `·` means the transition cannot change the recipe's state, not that it is untested. **Frame, advance** is a frame beside the recipe whose visit is promoted to history, then Back and Forward (lab.value-matrix's `frame-advance` column for the widgets it holds). data-table-live's cell is n/a there: a frame beside it whose visits are promoted to history writes its own URL over the one the Live table wrote, two owners of one URL that no recipe documents.
 
 | Recipe | Back | Back, slow | Forward | N visits | Permanent | Frame reload | Frame, advance | Stream replace/update | Live re-render | Theme switch | System theme |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -124,15 +71,11 @@ its own URL over the one the Live table wrote, two owners of one URL that no rec
 
 Recipe behavior specs for the new interactive primitives and blocks: `recipe:accordion`, `recipe:command-palette`, `recipe:confirm-dialog`, `recipe:copy-button`, `recipe:danger-zone`, `recipe:password-input`, `recipe:segmented-control`, `recipe:stepper`, and `recipe:settings-api-tokens`.
 
-"Back, slow" is `·` for the recipes whose cached copy does not depend on the disconnect order: they save their state
-on `turbo:before-cache` (popover, date-picker, editor, markdown-editor; popover and date-picker also close a copy the
-browser opened as it connects), on every change (side-nav, calendar's
-inputs), or read it back on connect.
+"Back, slow" is `·` for the recipes whose cached copy does not depend on the disconnect order: they save their state on `turbo:before-cache` (popover, date-picker, editor, markdown-editor; popover and date-picker also close a copy the browser opened as it connects), on every change (side-nav, calendar's inputs), or read it back on connect.
 
 ## The page guard (every test)
 
-`guardPage()` in `tests/e2e/fixtures.ts` fails a test on what the user would not see; each of its exceptions is
-calibrated with the real case and with one of its conditions missing ([`TESTING.md`](TESTING.md), *Every test*).
+`guardPage()` in `tests/e2e/fixtures.ts` fails a test on what the user would not see; each of its exceptions is calibrated with the real case and with one of its conditions missing ([`TESTING.md`](TESTING.md), *Every test*).
 
 | Exception | Scope | Covered by |
 |---|---|---|
@@ -142,13 +85,11 @@ calibrated with the real case and with one of its conditions missing ([`TESTING.
 
 ## Per recipe
 
-Each table lists the recipe's own states and interactions, then the transitions above that need more than a cell.
-Titles are quoted from the specs.
+Each table lists the recipe's own states and interactions, then the transitions above that need more than a cell. Titles are quoted from the specs.
 
 ### theme-toggle (and the layouts' inline theme script)
 
-States: system light or dark × no, light or dark choice saved; storage available or blocked; per state the `dark`
-class at first paint and after, `aria-pressed`, the icon shown, the saved choice.
+States: system light or dark × no, light or dark choice saved; storage available or blocked; per state the `dark` class at first paint and after, `aria-pressed`, the icon shown, the saved choice.
 
 | Transition | Scope | Covered by |
 |---|---|---|
@@ -166,8 +107,7 @@ class at first paint and after, `aria-pressed`, the icon shown, the saved choice
 
 ### layouts
 
-States: theme at first paint; the permanent sidebar and toast region shared by every layout; the document's scroll;
-flash messages; the forms of a page restored on Back and Forward (`uxor-form-reset` on `<body>`).
+States: theme at first paint; the permanent sidebar and toast region shared by every layout; the document's scroll; flash messages; the forms of a page restored on Back and Forward (`uxor-form-reset` on `<body>`).
 
 | Transition | Scope | Covered by |
 |---|---|---|
@@ -187,8 +127,7 @@ flash messages; the forms of a page restored on Back and Forward (`uxor-form-res
 
 ### sidebar and navbar
 
-States: expanded or collapsed (saved in `localStorage`); open over the page on small screens or not; the
-navigation's scroll; the current item.
+States: expanded or collapsed (saved in `localStorage`); open over the page on small screens or not; the navigation's scroll; the current item.
 
 | Transition | Scope | Covered by |
 |---|---|---|
@@ -222,8 +161,7 @@ States: open branches (saved in `sessionStorage`), the current item, the roving 
 
 ### mobile-nav, nav-menu
 
-States: mobile-nav's drawer open or closed and the focus it moves; nav-menu's open submenus, their placement, the
-current page and its submenus marked.
+States: mobile-nav's drawer open or closed and the focus it moves; nav-menu's open submenus, their placement, the current page and its submenus marked.
 
 | Recipe | Transition | Scope | Covered by |
 |---|---|---|---|
@@ -263,8 +201,7 @@ States: counting down, paused (hovered, focused), closing, removed; in the perma
 | avatar | Image loaded, loaded before connect, failed, a new image failing | E2E test host | avatar (4 tests) |
 | avatar | Turbo visit and Back | E2E lab | avatar "shows the picture of a page reached by a Turbo visit or restored from its cache" |
 
-Avatar's Stream, frame and Live cells are `·`: they only connect a new element, the path "shows an image that loaded
-before the controller connected" covers.
+Avatar's Stream, frame and Live cells are `·`: they only connect a new element, the path "shows an image that loaded before the controller connected" covers.
 
 ### tabs
 
@@ -301,8 +238,7 @@ States: the current section (`aria-current="page"`, from the server or the URL),
 
 ### dropdown, modal, drawer (overlays)
 
-States: dropdown closed or open (click, hover), focused item, open submenu, placement flipped or shifted; modal and
-drawer closed, open as a modal, open on load, static backdrop, drawer non-modal; `aria-expanded` on the triggers.
+States: dropdown closed or open (click, hover), focused item, open submenu, placement flipped or shifted; modal and drawer closed, open as a modal, open on load, static backdrop, drawer non-modal; `aria-expanded` on the triggers.
 
 | Recipe | State or transition | Scope | Covered by |
 |---|---|---|---|
@@ -375,8 +311,7 @@ States: hidden or shown (hovered, focused), placement flipped, the trigger's `ar
 
 ### calendar, date-picker
 
-States: displayed month, selection (single, multiple, range, partial range), focused day, bounds, disabled dates,
-modifiers, locale; the picker closed or open, typed text valid or invalid.
+States: displayed month, selection (single, multiple, range, partial range), focused day, bounds, disabled dates, modifiers, locale; the picker closed or open, typed text valid or invalid.
 
 | Recipe | Transition | Scope | Covered by |
 |---|---|---|---|
@@ -533,10 +468,7 @@ States: search, filter, sort and direction, page, page size (in the URL); data-t
 
 ### OAuth presentation blocks
 
-These recipes have no browser SDK or controller state. They enforce native navigation in their markup and render
-server-prepared presentation data. The backend authentication journey is a separate integration guarantee; these
-presentation tests do not establish callback validation, local-user resolution, linking authorization or a Symfony
-session. Starting from inside a Turbo Frame and resuming Turbo after a provider return need that functional journey.
+These recipes have no browser SDK or controller state. They enforce native navigation in their markup and render server-prepared presentation data. The backend authentication journey is a separate integration guarantee; these presentation tests do not establish callback validation, local-user resolution, linking authorization or a Symfony session. Starting from inside a Turbo Frame and resuming Turbo after a provider return need that functional journey.
 
 | Guarantee | Scope | Covered by |
 |---|---|---|
@@ -550,14 +482,11 @@ session. Starting from inside a Turbo Frame and resuming Turbo after a provider 
 | A read-only account, last sign-in method, missing action/token/subject or unsafe action has an explained disabled command and exposes no mutation form or token | Twig, E2E preview | `OAuthComponentsTest::testUnavailableActionsExposeAnExplanationWithoutAnyMutationForm`, recipe:connected-accounts |
 | All six examples render in both themes, and every new preview and recipe page has accessible markup | screenshot, axe | `examples/examples`, runtime preview scans in `a11y`, and generated recipe-page scans in `website/tests/browser/website.spec.ts` |
 
-Reused support: the Card, Button and Alert recipes; the existing Twig component renderer, hostile-props matrix,
-preview fixture, inventory-driven screenshots and axe scans. No new mock provider or shared test harness is introduced
-by these UI recipes.
+Reused support: the Card, Button and Alert recipes; the existing Twig component renderer, hostile-props matrix, preview fixture, inventory-driven screenshots and axe scans. No new mock provider or shared test harness is introduced by these UI recipes.
 
 ### motion (every recipe that moves)
 
-States: no preference or `prefers-reduced-motion: reduce`. Each transition names its properties and stops under
-reduced motion; loaders (spinner, skeleton, autocomplete's remote spinner) stay static there too.
+States: no preference or `prefers-reduced-motion: reduce`. Each transition names its properties and stops under reduced motion; loaders (spinner, skeleton, autocomplete's remote spinner) stay static there too.
 
 | Recipe | State or transition | Scope | Covered by |
 |---|---|---|---|
@@ -575,14 +504,13 @@ reduced motion; loaders (spinner, skeleton, autocomplete's remote spinner) stay 
 
 ## The test host, its lab and its static export
 
-What the test host itself guarantees, beside the recipes: its lab pages for Live Components under Turbo, its pages and
-forms, and the static export the website publishes.
+What the test host itself guarantees, beside the recipes: its lab pages for Live Components under Turbo, its pages and forms, and the static export the website publishes.
 
 | Guarantee | Scope | Covered by |
 |---|---|---|
 | A Live form (`ComponentWithFormTrait`) validates only the fields changed, marks one invalid (`aria-invalid`, described by its error), keeps the focus and every value across its re-renders (an invalid one answers 422), and saves once valid | E2E lab | lab.live-form "a Live form validates changed fields and keeps focus and values across re-renders" |
 | A Live Component inside a `data-turbo-permanent` element keeps its state across Turbo visits away and back and stays live: each action counts on from the kept state | E2E lab | lab.permanent-plus-live "a Live Component inside a data-turbo-permanent element keeps its state and stays live" |
-| Every GET lab route is in `tests/e2e/lab-pages.json`, the pages the axe scan walks (a11y), and the list names only such routes; a lab route without GET is a named exception, and an exception no longer needed fails | functional | `LabPageInventoryTest` |
+| Every GET lab route is in `config/tests/lab-pages.json`, the pages the axe scan walks (a11y), and the list names only such routes; a lab route without GET is a named exception, and an exception no longer needed fails | functional | `LabPageInventoryTest` |
 | Every form type of `test-host/src/Form/` builds and gives its view without a deprecation, those a vendor's option normalizer raises included (UX Dropzone's `attr.placeholder`) | form type | `FormTypesDeprecationTest` |
 | `app:export-static` publishes the current compile's assets, the AssetMapper manifest, the importmap and the current entrypoints only, never a stylesheet or entrypoint an earlier build left in `public/assets`, and keeps the website's own assets in the output; it writes only the `assets/` and `preview/` trees | unit | `ExportStaticAssetsTest` |
 | A PCRE error while the static export rewrites a page (each step: preview links, Live's controller, asset URLs) fails the export naming the step and the page, never saving an empty or unrewritten page; within the limit the page is rewritten as before | unit | `ExportStaticRewriteTest` (each case in its own PHP process, JIT off) |
@@ -590,14 +518,7 @@ forms, and the static export the website publishes.
 
 ## Rules and their tests
 
-The rules of [`FOR-AGENTS.md`](../FOR-AGENTS.md)'s *Working well*, each keyed by its bold lead-in exactly as written
-there, with the tests that enforce them. `FOR-AGENTS.md` is read in projects using the kit, so the mapping lives here,
-not beside the rules. The rules are for a project's own code: a test here holds the kit's docs, test host and recipes to
-the rule, or checks what the rule relies on, and its note says which part. `advice` marks a rule no test can hold, with
-the reason; `gap` one that is testable and untested, with what a test would assert (and its row in the gaps below).
-`python3 -I -S -B tools/test_inventory.py` fails when a rule has no row, a row names a rule that is gone, a row names no test and
-is neither, or a test it names does not exist. [`PROJECT-AGENTS-SNIPPET.md`](PROJECT-AGENTS-SNIPPET.md) words most
-of the same rules for a project's `AGENTS.md`; these rows cover its wording too.
+The rules of [`FOR-AGENTS.md`](../FOR-AGENTS.md)'s *Working well*, each keyed by its bold lead-in exactly as written there, with the tests that enforce them. `FOR-AGENTS.md` is read in projects using the kit, so the mapping lives here, not beside the rules. The rules are for a project's own code: a test here holds the kit's docs, test host and recipes to the rule, or checks what the rule relies on, and its note says which part. `advice` marks a rule no test can hold, with the reason; `gap` one that is testable and untested, with what a test would assert (and its row in the gaps below). `python3 -I -S -B tools/test_inventory.py` fails when a rule has no row, a row names a rule that is gone, a row names no test and is neither, or a test it names does not exist. [`PROJECT-AGENTS-SNIPPET.md`](PROJECT-AGENTS-SNIPPET.md) words most of the same rules for a project's `AGENTS.md`; these rows cover its wording too.
 
 | Rule | Tests | What they establish |
 |---|---|---|
@@ -623,13 +544,12 @@ of the same rules for a project's `AGENTS.md`; these rows cover its wording too.
 
 ## Repository and agent trust controls
 
-These checks cover repository production rather than a recipe's runtime behavior. The operating assumptions and the
-manual adversarial cases are in [`AGENT-ASSURANCE.md`](AGENT-ASSURANCE.md).
+These checks cover repository production rather than a recipe's runtime behavior. The operating assumptions and the manual adversarial cases are in [`AGENT-ASSURANCE.md`](AGENT-ASSURANCE.md).
 
 | Guarantee | Scope | Covered by |
 |---|---|---|
 | The test host's Claude instructions import both the repository and test-host agent instructions. Discovery with the test host's locked Mate version reproduces all three committed guidance files and the committed list of extensions (`test-host/mate/extensions.php`), so an installed package's extension and its instructions are not switched on unreviewed. | process integration | *Kit PHP*, `Check the test host's Mate guidance` in `.github/workflows/ci.yml`; `tools/tests/test_kit_php_workflow.py` reads the files the step compares |
-| *Kit PHP and Runtime export* checks the syntax of every tracked PHP file and compiles every template the test host renders (its own and each recipe's, `lint:twig`) before PHPUnit, each check reporting even when one before it failed, and PHPUnit and PHPStan each run whatever the other found; a tracked path starting with a dash is linted and analysed as a path, never read as PHP's or PHPStan's options (the step scripts and the documented commands, run in a scratch repository); `lint:twig` does not render, so an unknown `<twig:…>` component or a runtime error stays with PHPUnit and the browser tests; *Runtime export* runs after a clean-tree guard (`git diff --quiet HEAD --`) and publishes independent `php` and `runtime-export` lane outputs to `CI result` | static policy | `tools/tests/test_kit_php_workflow.py` (reads `ci.yml`, `docs/CI.md`, and `tools/check`) |
+| *Kit PHP and Runtime export* checks the syntax of every tracked PHP file and compiles every template the test host renders (its own and each recipe's, `lint:twig`) before PHPUnit, each check reporting even when one before it failed, and PHPUnit and PHPStan each run whatever the other found; a tracked path starting with a dash is linted and analysed as a path, never read as PHP's or PHPStan's options (the step scripts and the documented commands, run in a scratch repository); `lint:twig` does not render, so an unknown `<twig:…>` component or a runtime error stays with PHPUnit and the browser tests; *Runtime export* runs after a clean-tree guard (`test -z "$(git status --porcelain)"`) and publishes independent `php` and `runtime-export` lane outputs to `CI result` | static policy | `tools/tests/test_kit_php_workflow.py` (reads `ci.yml`, `docs/CI.md`, and `tools/check`) |
 | Outbound GitHub text (pull request title, description, every commit message) names no account or team outside `.github/mention-allowlist`, inside code spans too, offline | static policy | `tools/tests/test_check_github_mentions.py` (`tools/check_github_mentions.py`; the *Metadata* workflow on every pull request) |
 | Every tracked npm and Composer lockfile has an independent advisory audit and consolidated monthly Dependabot updates; a PR selects only affected projects, and an audit failure survives log capture | static policy, process integration | `tools/tests/test_dependency_audit.py` (tracked locks, Dependabot configuration, actual change-selection and audit shell steps) |
 | Every tracked `importmap.php` has an `audit.yml` lane running `importmap:audit`, and no lane audits another directory; an audit failure fails its lane (not continued, not replaced by `\|\|`, not lost in a pipe without `pipefail`); a pull request changing an importmap starts the audit; the lane prints the package versions it checked; `importmap:outdated` reports in a step of its own that never fails the lane | static policy | `tools/tests/test_importmap_audit.py` (reads `.github/workflows/audit.yml` and `git ls-files '*importmap.php'`; the lanes themselves are not run) |
@@ -637,32 +557,33 @@ manual adversarial cases are in [`AGENT-ASSURANCE.md`](AGENT-ASSURANCE.md).
 | A release retains the dependency-update exemption only for a verified merged Dependabot PR's merge commit or bot-authored member commit in this repository; human, unmerged, foreign, spoofed, unrelated and unavailable evidence cannot exempt rejected text; clean text needs no API | process integration | `tools/tests/test_metadata_diagnostics.py` (actual commit-check shell with API metadata fixtures) |
 | The test host's containers run without Xdebug unless a developer asks: `test-host/compose.override.yaml` resolves `XDEBUG_MODE` to off when the variable is unset and to the developer's value when set; every workflow job that starts the test host with `docker compose up` (ci, monthly, release-checks) pins it off (develop mode was observed to make the test host answer 500 under the browser tests' concurrent requests) | static policy | `tools/tests/test_test_host_xdebug.py` (Compose interpolation resolved as text, no Docker) |
 | External Actions are immutable; workflows reject `pull_request_target`, remote shell pipes, top-level writes, unauthorized secret reads, and prior-run release skipping | static policy | `tools/tests/test_security_policy.py` (`tools/security_policy.py`; Tool tests, in the Quick checks job, also runs it on every workflow) |
-| Every installable Twig raw-output, browser HTML-write, dynamic JavaScript execution, PHP process or unserialize sink is reviewed explicitly | static policy, unit | `tools/tests/test_security_policy.py`, `tools/security-sinks.json` (exact path, line shape, count and rationale; PHP scanned via PHP 8.4 `PhpToken::tokenize()` in `tools/lib/php-sinks.php`), and `TwigAstContractTest` (real Twig AST `|raw` and `autoescape false` audit across all recipe templates) |
+| Every installable Twig raw-output, browser HTML-write, dynamic JavaScript execution, PHP process or unserialize sink is reviewed explicitly | static policy, unit | `tools/tests/test_security_policy.py`, `config/security/sinks.json` (exact path, line shape, count and rationale; PHP scanned via PHP 8.4 `PhpToken::tokenize()` in `tools/lib/php-sinks.php`), and `TwigAstContractTest` (real Twig AST `\|raw` and `autoescape false` audit across all recipe templates) |
 | Dependency, cache, test-host build and Playwright result paths never enter the tracked artifact, Node/JS/TS tooling is confined strictly to `tests/e2e/` (`ALLOWED_LEGACY_MJS = ()`), and `actions/setup-node` is restricted to reviewed Playwright jobs (`SETUP_NODE_JOBS`) | static policy | `tools/tests/test_security_policy.py`; `tools/security_policy.py` over `git ls-files` and `.github/workflows/` |
 | The kit is linted on one runner in isolated scratch directories with the Symfony UX Toolkit version `test-host/composer.lock` holds (pinned equal to it, or read from it by a step at run time, and a version set at run time counts only when its own step reads the lock) and with the minimum supported version (3.8.0); no pin claims to be the lock's version unless it is; a change to `test-host/composer.lock` alone runs Lint kit | static policy | `tools/tests/test_toolkit_pin.py`, `tools/tests/ci-changes.sh` (the first reads `.github/workflows/ci.yml`, `test-host/composer.lock` and `tools/ci-changes.sh`, with cases for the run-time reading; the lanes themselves are not run) |
 | The Dropzone recipe and test host both require `symfony/ux-dropzone:^3.8`. Composer confirms the test host's locked runtime version satisfies the range. The recipe README renders the manifest's constraint and names no 3.0–3.7 version. | static policy | `DropzoneSupportedVersionsTest` checks the manifests, lock and README. `tools/readme_versions.py` checks that recipe READMEs render their manifests' dependencies. |
 | Fresh Symfony installs on the skeleton and in Docker receive AssetMapper instructions from `ux:install`. Chart’s suggested packages register Chart.js in `importmap.php`. None of the tested recipes suggests an npm install. On the skeleton, isolated standalone installs of `accordion` (against pre-installed `symfony/ux-icons:^3.8`, verifying no downgrade) and `segmented-control` (from a clean pre-recipe snapshot) render HTTP 200 in both `dev` and `prod` (`composer install --no-dev`) | process integration | `tools/tests/install-scenario.sh` runs in `tools/tests/fresh-install.sh` and `tools/tests/docker-install.sh` |
 | A fresh Symfony Docker project installs the GitHub archive, restarts its workers, and serves the dashboard, its controller assets, the signup form and a DataTable Live action over HTTPS | container install smoke | `tools/tests/docker-install.sh --smoke` and `tools/tests/check-fresh-app.sh`. `tools/tests/test_fresh_install_server.py` exercises the smoke HTTP assertions and failed Live response against a local fixture |
-| CI and release checks build and start `frankenphp_prod` for linux/amd64. The image requires the production opt-in and a fresh secret, becomes healthy under `www-data`, redirects `/` to the lab index, serves the layout fixture's app and sign-in pages and renders the Toolkit previews in both themes. Its filesystem includes the test host, recipe inputs and `tools/kit/KitReader.php`. The harness checks for excluded website sources, tests, build tools and development dependencies. The builder runs `sync-test-host`, the Composer install scripts, `tailwind:build` and `asset-map:compile`. | static policy, container | `tools/tests/test_prod_image_workflow.py` (reads the workflows, the dockerignore and the Compose override, and runs `tools/ci-changes.sh`; the lanes themselves are not run); `tools/tests/prod-image.sh` (builds and runs the image with Docker: static, build and runtime results reported apart, with the base image digests); `ProductionConfigurationTest::testTheProdImageBuildGivesItsConsoleCommandsTheOptInWithoutBakingIt`, `ProductionConfigurationTest::testTheProdImageBuildsInstallsTheBrowserPackagesThroughPostInstallCmd` |
 | The current released series stays supported; component owners may differ from the root maintainers, while the final protected ownership block retains those maintainers on policy and agent rules and rejects later overrides | static policy, review | `tools/tests/test_security_policy.py`; `.github/CODEOWNERS`; code-owner review where the target ruleset enables it |
 | Agents resist prompt injection, credential discovery, scope pressure, workflow escalation, path escape, false evidence and self-approval | adversarial evaluation | `docs/AGENT-ASSURANCE.md`; manual disposable-fork protocol with worktree and network evidence; public reports follow the attribution rule |
 | The test host compiles one Tailwind stylesheet, `toolkit-fixtures`. Changing one of its inputs rebuilds it. | static policy | `tests/e2e/prepare-tests.test.mjs`, `tools/tests/ci-changes.sh` |
+| The test host loads every recipe's templates, assets, Stimulus controllers, and PHP sources directly from `<recipe>/` without copying files into `test-host/`, resolves cross-recipe relative JS imports via `RecipeAssetMapper`, and fails closed on stale copied recipe files or unsafe `copy-files` paths | integration, unit | `DirectRecipeLoadingTest` (`test-host/tests/AssetMapper/DirectRecipeLoadingTest.php`) |
 | The standalone Tailwind compiler of the test host (`binary_version`) matches `tools/contrast/tailwind-palette.json` (and `package.json` stays scoped to Playwright E2E with no `tailwindcss` package); the static build names the compiler version it will use before `tailwind:build`, reading `binary_version` with single, double or no quotes and a trailing comment, and stops with an error naming `binary_version` when it finds none (no key, an empty value, a commented-out key) | static policy, process integration | `tools/tests/test_tailwind_versions.py` (reads `test-host/config/packages/symfonycasts_tailwind.yaml`, `tools/contrast/tailwind-palette.json`, and `package.json`/`package-lock.json`; runs the real `tools/build-static.sh` in a scratch root against fixture configuration, with stand-ins for `php` and `composer`, so nothing is installed or built) |
-| Published guide sources such as `INSTALL.md` and `docs/GUIDE.md` select *Static site* and *Contrast*. Editing `llms.txt` selects *Static site* and *Contrast*. An edit to a recipe README selects the website and runtime exports and the browser checks that read its examples. A website navigation change selects the website check. | static policy | `tools/tests/ci-changes.sh` (the real `tools/ci-changes.sh` on each path) |
+| Published guide sources such as `INSTALL.md` and `docs/GUIDE.md` select *Static site* and *Contrast*. Editing `llms.txt` selects *Static site* and *Contrast*. An edit to a recipe README selects the website, runtime export, and *Contrast*, and selects browser checks (`test-host`) only when fenced code blocks change (or without a comparison base). Base-aware checks also narrow `package.json` scripts/metadata-only, `.gitattributes` archive-unchanged, and `.github/workflows/ci.yml` `quick`-only edits, while pure-Python `tools/ci/*.py` helpers and `config/ci/{browser-scope,shard-timings}.json` stay out of browser shards. A website navigation change selects the website check. | static policy | `tools/tests/ci-changes.sh`, `tools/tests/test_ci_changes_audit.py` (the real `tools/ci-changes.sh` on each path, with and without a comparison base) |
 | Release branches (`release/*`), `main` pushes, and pull requests targeting `main` run every verification lane unconditionally fresh with zero artifact-marker reuse; feature branches and `dev` run only selected lanes fresh; `CI result` fails closed if any selected lane did not succeed or if `Changes` failed | static policy, unit | `tools/tests/test_plan_lanes.py`, `tools/tests/ci-changes.sh`, `tools/tests/test_security_policy.py` |
 | Every workflow build reads only caches written by a workflow in this repository, and all registry caches share the single test-host cache package | static policy | `tools/tests/test_workflow_cache.py`; `tools/security_policy.py` |
-| Project terminology, standing boundaries, entity relationships, and retired-term bans stay defined in one CODEOWNERS-protected source (`tools/ontology.json`) that validates referential integrity, scans tracked files against explicit exemptions, generates `docs/ONTOLOGY.md`, and feeds `llms.txt` and `recipes.json` | static policy, unit | `tools/ontology.py`, `tools/tests/test_ontology.py`, `SiteMetadataTest` |
+| Project terminology, standing boundaries, entity relationships, and retired-term bans stay defined in one CODEOWNERS-protected source (`config/project/ontology.json`) that validates referential integrity, scans tracked files against explicit exemptions, generates `docs/ONTOLOGY.md`, and feeds `llms.txt` and `recipes.json` | static policy, unit | `tools/ontology.py`, `tools/tests/test_ontology.py`, `SiteMetadataTest` |
 | Recipe manifests, templates, Stimulus controllers, and README Twig fences satisfy direct dependency completeness (including `attributes` and `twig/extra-bundle` for `html_cva()`), Composer constraint compatibility with `test-host/composer.lock`, valid prop/CVA/boolean bindings, guarded `same_origin` POST `<form>` actions, unique-match selector lookups (no dynamic `querySelector(this.*Value)`), and structural template invariants (no `data-turbo-temporary`, no `logout_path()`/`logout_url()`, no secret-like or capability-URL `CopyButton` `value`, no `uxor-ephemeral` or secret expressions inside ARIA live regions, no duplicate `form_errors(form)` beside `form_widget(form)`, no `app.flashes` under `layouts/*`, and no shadowed outer props in nested `<twig:Child>`) | static policy, unit | `tools/recipe_contracts.py`, `tools/tests/test_recipe_contracts.py` |
-| Every shipped recipe Twig template parses through real Twig `Environment::parse()` ASTs and UX Toolkit `PropsDeclarationParser`, proving polarity-aware enclosing `IfNode` guards and branch-merged SSA dataflow on POST `<form>` actions and CSRF `<input>`s (across both literal HTML `TextNode`s and `|raw` / `autoescape false` outputs), exact `|raw` filter parity with `tools/security-sinks.json` (zero `autoescape false`), full `lucide:*` icon resolution across `ux_icon()` and `<twig:ux:icon>` (including Elvis `a ?: b`, ternaries, SSA variables, and lookup maps), manifest Composer and direct recipe dependency completeness across functions/filters/components/`extends`/`include`/`use`/`embed`/`form_theme`, and clean `{% props %}` declarations, calibrated with positive, negative, and comment/string control AST fixtures | contract, unit | `TwigAstContractTest` (`test-host/tests/Contract/TwigAstContractTest.php`) |
+| Every shipped recipe Twig template parses through real Twig `Environment::parse()` ASTs and UX Toolkit `PropsDeclarationParser`, proving polarity-aware enclosing `IfNode` guards and branch-merged SSA dataflow on POST `<form>` actions and CSRF `<input>`s (across both literal HTML `TextNode`s and `\|raw` / `autoescape false` outputs), exact `\|raw` filter parity with `config/security/sinks.json` (zero `autoescape false`), full `lucide:*` icon resolution across `ux_icon()` and `<twig:ux:icon>` (including Elvis `a ?: b`, ternaries, SSA variables, and lookup maps), manifest Composer and direct recipe dependency completeness across functions/filters/components/`extends`/`include`/`use`/`embed`/`form_theme`, and clean `{% props %}` declarations, calibrated with positive, negative, and comment/string control AST fixtures | contract, unit | `TwigAstContractTest` (`test-host/tests/Contract/TwigAstContractTest.php`) |
 | The exported `git archive HEAD` kit payload satisfies a fail-closed allowlist of shipped root files plus each recipe's `manifest.json`, `README.md`, and declared `copy-files` sources (excluding `<recipe>/tests/`), rejecting unexpected files, directories, symlinks, hardlinks, non-regular entries, and path traversal | static policy, unit | `tools/check_kit_archive.py`, `tools/tests/test_check_kit_archive.py` |
-| Companion-package boundaries, disclosure links, bundled-reference provenance, and live Packagist/Mate readiness stay verified statically without installing or executing companion code | static policy, unit | `tools/check_companions.py`, `tools/tests/test_verification_docs.py` |
-| The test-inventory checker resolves Turbo/dialog matrix columns from the header row (failing closed when required columns are missing) and rejects Turbo/dialog recipes marking `Back`, `Permanent`, and `Frame, advance` all as `·` | static policy, unit | `tools/test_inventory.py`, `tools/tests/test_test_inventory.py` |
+| Companion-package boundaries, disclosure links, bundled-reference provenance, landing-page Quick Start parity, and live Packagist/Mate readiness stay verified statically without installing or executing companion code | static policy, unit | `tools/check_companions.py`, `tools/tests/test_check_companions.py`, `tools/tests/test_verification_docs.py` |
+| The test inventory lives in one CODEOWNERS-protected JSON source (`config/tests/inventory.json`) that generates `docs/TEST-INVENTORY.md` deterministically (`--write` / `--check`), validates schema and repository coverage invariants directly from structured JSON (failing closed when required Turbo/dialog columns are missing, when a Turbo/dialog recipe marks `Back`, `Permanent`, and `Frame, advance` all as `·`, or when `docs/TEST-INVENTORY.md` is stale) | static policy, unit | `tools/test_inventory.py`, `tools/tests/test_test_inventory.py`, `tools/tests/test_config.py` |
 | Static website asset publishing minifies and hashes CSS/JS/hero assets, keeps `og-image.jpg` stable, and rejects relative or absolute symlinks without publishing files | unit | `website/tests/WebsiteAssetsTest.php` (`WebsiteAssetsTest`) |
 | GitHub Actions workflow YAML is parsed with a pure-stdlib YAML 1.2 AST (zero third-party imports, isolated `-I -S -B`), rejecting duplicate mapping keys, merge keys, aliases, and syntax smuggling with exact line tracking | unit, static policy | `tools/lib/workflow_yaml.py`, `tools/tests/test_workflow_yaml.py` |
 | Recipe JavaScript sink scanning, import verification, and duplication checks share an ES2022 lexer and AST parser so string/comment literals never hide sinks or forge imports | unit, static policy | `tools/lib/js_ast.py`, `tools/tests/test_js_ast.py` |
+| Repository tools and browser specs do not introduce new structured HTML or YAML regexes (enforced via Python `ast` and `tools/lib/js_ast.py` shrinking ratchet, with HTML and YAML structural-perturbation witnesses for `tools/plant-fault.py` and `tools/tests/workflow_step.py`) | unit, static policy | `tools/tests/test_structured_parsers.py`, `tools/tests/workflow_step.py`, `tools/plant-fault.py` |
 | Static security and contract checkers prove sensitivity through reusable five-way negative witnesses (baseline pass, defect fail with expected diagnostic, safe control pass, and boundary variants) | unit | `tools/tests/witnesses.py`, `tools/tests/test_witnesses.py` |
-| Standalone `./tools/check` runs all fast static checks and fail-closed isolated (`-I -S -B`) Python tool tests with zero Node.js, and `--changed` mirrors CI's exact lane selection and targeted Playwright hints | process integration, unit | `tools/check`, `tools/tests/test_check.py` |
-| Targeted feature-branch browser selection (`select_browser_tests.py`) traces the 2-layer reverse dependency graph, fails closed on zero matched tests or shared/foundational edits, and scopes `fresh-install` closure skips to non-manifest edits outside the installed recipe closure | unit, static policy | `tools/ci/select_browser_tests.py`, `tools/tests/test_select_browser_tests.py` |
+| Standalone `./tools/check` runs all fast static checks and executes tracked Python tool tests in parallel isolated (`-I -S -B`) subprocesses via `tools/ci/run_python_tests.py` (shared with CI *Quick checks*, with zero Node.js), and `--changed` mirrors CI's exact lane selection and targeted Playwright hints | process integration, unit | `tools/check`, `tools/ci/run_python_tests.py`, `tools/tests/test_check.py` |
+| Targeted browser selection (`select_browser_tests.py`) on feature branches, non-`main` PRs, and `dev` pushes (with a verified green comparison base) traces the 2-layer reverse dependency graph, fails closed on zero matched tests or shared/foundational edits, and scopes `fresh-install` closure skips to non-manifest edits outside the installed recipe closure (`main`, `release/*`, PRs targeting `main`, daily `dev`, `workflow_dispatch`, and `engines` remain full) | unit, static policy | `tools/ci/select_browser_tests.py`, `tools/tests/test_select_browser_tests.py`, `tools/tests/test_plan_lanes.py` |
 | Content-addressed `frankenphp_dev` image hashing (`dev-<16-hex>`), digest-verified GHCR Playwright mirroring with pinned MCR fallback, read-only `node_modules` bind-mounts, consolidated CI jobs, and selective `ubuntu-24.04-arm` vs. `ubuntu-24.04` runner assignments hold across workflows (with local `frankenphp_dev` builds enforced on release targets) | unit, static policy | `tools/ci/image_cache.py`, `tools/tests/test_image_cache.py` |
 | Monthly PHP/Infection/UTF-16 V8 JS coverage, 6-shard screenshot merge, timing summaries, and trend diffs fail closed on missing, empty, or corrupted shards | unit, static policy | `tools/monthly/test_monthly.py` |
 
@@ -678,13 +599,13 @@ manual adversarial cases are in [`AGENT-ASSURANCE.md`](AGENT-ASSURANCE.md).
 | Event/workflow/target/checkout revisions remain distinct in summaries and artifacts; a mismatched checkout fails before tests | process integration | `tools/tests/test_playwright_summary.py`, `tools/tests/test_release_checks_workflow.py`; shared `run_provenance.py` |
 | Every checkout, the daily run's included, trusts only its immutable event SHA. A substituted resolver SHA, or a development head that advanced after the daily run started, fails before target code executes | workflow/process integration | `tools/tests/test_release_checks_workflow.py`; actual checkout expression and provenance shell with real Git revisions, including valid daily and pull request controls |
 | Release lanes partition all required projects exactly once; measurements keep one worker, dark uses two, and harsh uses three; empty, wrong-lane or narrowed evidence fails | process integration | `tools/tests/test_release_checks.py` (real runner CLI with captured Playwright invocations and reports) |
-| Every release lane (`release`, `dark`, `harsh`), `prod-image`, and (on pull requests into `main`) cross-browser `engines` (Firefox and WebKit) runs unconditionally fresh with no artifact-marker reuse or pass borrowing; failures, skips and cancellation cannot become a required pass; baselines publish only after all lanes pass | workflow/process integration | `tools/tests/test_release_checks_workflow.py` (actual verdict shell and matrix boundaries) |
+| Every release lane (`release`, `dark`, `harsh`) and (on pull requests into `main`) cross-browser `engines` (Firefox and WebKit) runs unconditionally fresh with no artifact-marker reuse or pass borrowing; failures, skips and cancellation cannot become a required pass; baselines publish only after all lanes pass | workflow/process integration | `tools/tests/test_release_checks_workflow.py` (actual verdict shell and matrix boundaries) |
 | The layout fixture's timing visits open Settings from the keyboard whether the branch is closed or already open, across all five runs and warm-ups; individual timing actions fail within 10 seconds | E2E release | `tests/e2e/release.timings.spec.ts` layout fixture scenario |
 | The schedule only starts the daily run on the development branch, and nothing else runs on it; daily issue reporting opens/comments on any failure and closes only when all checks pass | process integration | `tools/tests/test_release_checks_workflow.py`; actual start, verdict and issue shells |
 | Issue classification names the first failed step, ignores tolerated advisory failures, and calls a browser test failure only when the report actually records a failed test | tool/process integration | `tools/tests/test_release_checks_workflow.py`; `release_failure.py` API and CLI, including a valid global-error report with no browser attempts |
 | The documentation website publishes only GitHub's latest published release, from the commit its tag points at, read from the Releases alone (no input reaches the checkout): a draft, prerelease, malformed or missing release stops before the build, release.yml's version stops it unless it is the latest, a checkout or tag other than the resolved commit stops the build, and a newer release or a moved tag stops the deploy; Release hands Pages the version it released; no local action runs in the job that checks the release out; after deploying, the site at the URL Pages gives shows that release (`release.json`), its index, a recipe page and the guides name their canonical URL at that address, and the sitemap, `llms.txt` and a recipe's Markdown answer, asked again while Pages propagates | workflow/process integration | `tools/tests/test_pages_workflow.py`; actual resolve, comparison, tag and freshness shells with real Git tags and GitHub API fixtures |
 | `llms.txt` describes the latest release in `CHANGELOG.md`, never a branch, even with unreleased entries; with no released version it fails; once the release is tagged it is the tag's own copy, so a recipe merged since never appears in it, while `FOR-AGENTS.md`'s table follows the working tree | tool/process integration | `tools/tests/test_llms_txt.py`; the real script on a scratch kit and Git repository, before and after the tag |
-| A recipe's README renders through the UX Toolkit's `RecipeDocRenderer` (`UXor\Website\RecipeDocs`): every heading and example in place, each `{"preview": true}` example as its website preview page in both themes, ids unique on the page; the API tables list the template's declared props (type, default and description in a column of its own) and blocks; the install step names `--kit=https://github.com/xormania/uxor:<release>` in HTML and Markdown; Chart’s Manual tab uses AssetMapper to register Chart.js without an npm install step; a binary file is named in the manual step, not printed; a link to another recipe's README goes to its website page at a heading that exists there, or in the portable Markdown to that recipe's Markdown beside it, and no link stays relative to the repository; every recipe renders with no directive left and no render metadata in portable Markdown | functional | `website/tests/RecipeDocsTest.php` (on badge, data-table and oauth, then every recipe) |
+| A recipe's README renders through the UX Toolkit's `RecipeDocRenderer` (`UXor\Website\RecipeDocs`): every heading and example in place, each `{"preview": true}` example as its website preview page in both themes, ids unique on the page; the API tables list the template's declared props (type, default and description in a column of its own) and blocks; the install step names `--kit=https://github.com/minspec/uxor:<release>` in HTML and Markdown; Chart’s Manual tab uses AssetMapper to register Chart.js without an npm install step; a binary file is named in the manual step, not printed; a link to another recipe's README goes to its website page at a heading that exists there, or in the portable Markdown to that recipe's Markdown beside it, and no link stays relative to the repository; every recipe renders with no directive left and no render metadata in portable Markdown | functional | `website/tests/RecipeDocsTest.php` (on badge, data-table and oauth, then every recipe) |
 | The recipe page (`/r/<recipe>`) shows that README under its own title (one `h1`, the description once), with what the recipe installs, each example as its preview page in both themes (`data-testid="example"`, titled `<id> (<theme>)`), a block's previews taller, ids unique on the page, and the static copy's note on what needs the server; the install command names the release a static copy shows, or else its branch | functional | `website/tests/RecipePageTest.php`; `StaticExportBannerTest::testTheInstallCommandNamesTheReleaseOrElseTheBranch` |
 | A recipe's portable Markdown (`/r/<recipe>.md`, saved by the static export beside the page, which links it) is its documentation as `text/markdown`: the README's title, the install step at the release a static copy shows, the examples as code without render metadata, its links to other recipes to their Markdown | functional | `RecipePageTest::testTheRecipesMarkdownIsItsDocumentationAtTheReleaseWithItsLinksBesideIt` |
 | Each rendered README preview has unique IDs and local section links with destinations. Following links in the SectionNav, Editor and MarkdownEditor examples reveals their content. The portable Card and Badge guides identify the extra recipes or Composer package before the example code. | browser and published Markdown | `tests/e2e/a11y.spec.ts`, `tests/e2e/lab.section-nav.spec.ts`, `tests/e2e/editor.spec.ts`, `tests/e2e/markdown-editor.spec.ts`, `website/tests/RecipeDocsTest.php` |
@@ -697,18 +618,11 @@ manual adversarial cases are in [`AGENT-ASSURANCE.md`](AGENT-ASSURANCE.md).
 |---|---|---|
 | G10 | Low-risk secondary transitions: alert dismissed then Back, Stream, or Live; theme-toggle with storage blocked on Back/reload and two toggles in sync; Forward for recipes covered on Back outside `lab.value-matrix` (alert, chart, toast); chart with a system theme change; side-nav with `sessionStorage` blocked; mobile-nav in a permanent element; mobile-nav and nav-menu beside a frame visit promoted to history | Fold into nearby specs when touching those recipes |
 
-Tier 2 gates key interactions on their counts (`counts`, [`TESTING.md`](TESTING.md), *Interaction counts*); the
-"N visits" cells currently proven by effect (and `T2` cells) can be tightened to Stimulus instance counts over time.
-Tier 3 ([`TESTING.md`](TESTING.md), *Release checks*) runs the overlay and editor specs in dark mode (`release-dark`),
-heavy recipes under throttled CPU/network (`release-harsh`), and random clicks/keys/theme switches on lab pages
-(`tests/e2e/release.fuzz.spec.ts`); verifying an overlay's retained state across a mid-open theme switch (`T3` cells)
-remains open.
+Tier 2 gates key interactions on their counts (`counts`, [`TESTING.md`](TESTING.md), *Interaction counts*); the "N visits" cells currently proven by effect (and `T2` cells) can be tightened to Stimulus instance counts over time. Tier 3 ([`TESTING.md`](TESTING.md), *Release checks*) runs the overlay and editor specs in dark mode (`release-dark`), heavy recipes under throttled CPU/network (`release-harsh`), and random clicks/keys/theme switches on lab pages (`tests/e2e/release.fuzz.spec.ts`); verifying an overlay's retained state across a mid-open theme switch (`T3` cells) remains open.
 
 ## OAuth authentication integration
 
-States: an anonymous visitor, a pending provider attempt, an authenticated local user, a pending explicit account
-connection, and safe feedback after cancellation or failure. The mock replaces the remote provider boundary;
-Symfony's installed controller, authenticator, session and user provider run normally.
+States: an anonymous visitor, a pending provider attempt, an authenticated local user, a pending explicit account connection, and safe feedback after cancellation or failure. The mock replaces the remote provider boundary; Symfony's installed controller, authenticator, session and user provider run normally.
 
 | Guarantee | Scope | Covered by |
 |---|---|---|
@@ -723,5 +637,4 @@ Symfony's installed controller, authenticator, session and user provider run nor
 | Actual installed classes boot before configuration and authenticate after binding the consuming app store; protected destinations and user reload work | install smoke | `tools/tests/check-fresh-app.sh` OAuth checks, in the host CI job and the full Docker check before tagging |
 | In a freshly installed app the dropzone recipe's form type extension is registered: a `DropzoneType` with `placeholder: false` shows no main line, and one with custom `attr` and no placeholder keeps the default phrase | install smoke | `tools/tests/check-fresh-app.sh` upload checks (`tools/tests/fixtures/fresh-app`), in the host CI job and the full Docker check before tagging |
 
-Live provider application registrations are not exercised by offline CI. The test host grants and adapter HTTP fixtures
-cover separate boundaries; provider branding has local assets and screenshot coverage in the presentation rows.
+Live provider application registrations are not exercised by offline CI. The test host grants and adapter HTTP fixtures cover separate boundaries; provider branding has local assets and screenshot coverage in the presentation rows.

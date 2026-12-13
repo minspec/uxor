@@ -17,7 +17,7 @@ Recipes are copies you own, so an update is a change you review like any other. 
 the application's normal workflow, then reinstall the recipe from the newer version with `--force`:
 
 ```bash
-php bin/console ux:install <recipe> --kit=https://github.com/xormania/uxor:<version> --force
+php bin/console ux:install <recipe> --kit=https://github.com/minspec/uxor:<version> --force
 ```
 
 `--force` replaces every file of the recipe and of every recipe it depends on: `ux:install dashboard-home --force`

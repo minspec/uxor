@@ -342,6 +342,23 @@ pre { max-width: 100%; overflow: auto; padding: 1rem; border-radius: var(--radiu
 .guide-back { display: inline-flex; align-items: center; gap: .35rem; margin-bottom: 1.1rem; font-weight: 600; text-decoration: none; }
 .guide-back::before { content: "←"; }
 .guide-back:hover { text-decoration: underline; }
+.guide-siblings { margin: 0 0 1.25rem; }
+.guide-siblings ul { display: flex; flex-wrap: wrap; gap: .45rem .55rem; padding: 0; margin: 0; list-style: none; }
+.guide-siblings a {
+    display: inline-block;
+    padding: .28rem .78rem;
+    font-size: .86rem;
+    font-weight: 600;
+    color: var(--ink);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    text-decoration: none;
+    transition: border-color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.guide-siblings a:hover,
+.guide-siblings a[aria-current="page"] { border-color: var(--link); background: var(--accent-soft); color: var(--link); text-decoration: none; }
+.guide-siblings a[aria-current="page"] { font-weight: 700; }
 .guide-layout { display: grid; gap: 1.25rem; }
 .guide { width: 100%; max-width: 54rem; min-width: 0; }
 .guide-toc { min-width: 0; font-size: .94rem; }
