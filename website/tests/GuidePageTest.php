@@ -183,8 +183,11 @@ final class GuidePageTest extends WebsiteTestCase
         self::assertDoesNotMatchRegularExpression('#\]\((?!https?:|mailto:|/|\#|(?:'.$guideSlugs.')\.md|r/[a-z0-9-]+\.md)#', $markdown);
         $install = self::page('install.md');
         self::assertStringContainsString('](application-testing.md)', $install);
+        $changelog = file_get_contents(self::source().'/CHANGELOG.md');
+        self::assertIsString($changelog);
+        self::assertSame(1, preg_match('/^## \[(\d+\.\d+\.\d+)\]/m', $changelog, $latest));
         foreach (['docs/RECIPES.md', 'docs/PROJECT-AGENTS-SNIPPET.md'] as $document) {
-            self::assertStringContainsString('](https://github.com/minspec/uxor/blob/0.4.0/'.$document.')', $install);
+            self::assertStringContainsString('](https://github.com/minspec/uxor/blob/'.$latest[1].'/'.$document.')', $install);
         }
         self::assertStringContainsString('](https://github.com/minspec/uxor/releases)', $install);
     }
