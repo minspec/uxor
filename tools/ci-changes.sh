@@ -8,10 +8,13 @@
 # runs everything. Tool tests runs on every push, so a file only it reads selects no job; it also checks the test
 # inventory, which a renamed or added file anywhere can break.
 #
-# Usage: git diff --name-only --no-renames <base> HEAD | tools/ci-changes.sh <base>
+# Usage: git diff --name-only --no-renames <base> HEAD | tools/ci-changes.sh [<base> [<head>]]
 # Test:  tools/tests/ci-changes.sh
 
 set -euo pipefail
+
+base=${1:-}
+head_ref=${2:-}
 
 jobs=(lint-kit php static-site runtime-export fresh-install contrast test-host workflows)
 declare -A run
@@ -19,6 +22,204 @@ for job in "${jobs[@]}"; do run[$job]=false; done
 
 all() { for job in "${jobs[@]}"; do run[$job]=true; done; }
 on() { for job in "$@"; do run[$job]=true; done; }
+
+read_candidate_file() {
+    local rel=$1
+    if [ -n "$head_ref" ]; then
+        git show "$head_ref:$rel" 2>/dev/null
+    else
+        [ -f "$rel" ] && [ ! -L "$rel" ] && cat -- "$rel"
+    fi
+}
+
+# Returns 0 (fail-closed: changed) unless base is provided and all non-metadata fields plus npm lifecycle hooks
+# of package.json are identical (npm ci executes preinstall/install/postinstall/prepublish/prepare hooks).
+package_json_runtime_changed() {
+    [ -n "$base" ] || return 0
+    local base_norm head_norm filter
+    filter='if type == "object" then .scripts = ((.scripts // {}) | if type == "object" then with_entries(select(.key | IN("preinstall","install","postinstall","prepublish","preprepare","prepare","postprepare"))) else error("bad scripts") end) | del(.description, .keywords, .homepage, .repository, .bugs) else error("not object") end'
+    base_norm=$(git show "$base:package.json" 2>/dev/null | jq -eS "$filter" 2>/dev/null) || return 0
+    head_norm=$(read_candidate_file package.json | jq -eS "$filter" 2>/dev/null) || return 0
+    [ "$base_norm" = "$head_norm" ] && return 1
+    return 0
+}
+
+# Returns 0 (fail-closed: changed) unless base is provided, only export-ignore/linguist/comment lines changed in
+# .gitattributes, and the sorted file list produced by `git archive` is identical.
+gitattributes_archive_changed() {
+    [ -n "$base" ] || return 0
+    local target_ref=${head_ref:-HEAD}
+    if [ -z "$head_ref" ]; then
+        git diff --quiet HEAD -- .gitattributes 2>/dev/null || return 0
+    fi
+    local base_tree head_tree
+    python3 -I -S -B -c '
+import difflib, subprocess, sys
+base_ref, target_ref = sys.argv[1], sys.argv[2]
+def show(ref: str) -> str:
+    p = subprocess.run(["git", "show", f"{ref}:.gitattributes"], capture_output=True, text=True, check=False)
+    if p.returncode != 0:
+        raise SystemExit(1)
+    return p.stdout
+a = show(base_ref).splitlines()
+b = show(target_ref).splitlines()
+def allowed(line: str) -> bool:
+    s = line.strip()
+    if not s or s.startswith("#"):
+        return True
+    parts = s.split()
+    return len(parts) >= 2 and all(p == "export-ignore" or p.startswith("linguist-") for p in parts[1:])
+for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(a=a, b=b).get_opcodes():
+    if tag == "equal":
+        continue
+    if not all(allowed(x) for x in a[i1:i2]) or not all(allowed(x) for x in b[j1:j2]):
+        raise SystemExit(1)
+' "$base" "$target_ref" 2>/dev/null || return 0
+    base_tree=$(git archive --format=tar "$base" 2>/dev/null | tar -tf - 2>/dev/null | LC_ALL=C sort) || return 0
+    head_tree=$(git archive --format=tar "$target_ref" 2>/dev/null | tar -tf - 2>/dev/null | LC_ALL=C sort) || return 0
+    [ "$base_tree" = "$head_tree" ] && return 1
+    return 0
+}
+
+# Returns 0 (fail-closed: changed) unless base is provided and all ATX headings (which KitReader derives preview
+# example IDs from) and fenced code blocks (preserving exact fence syntax/indentation) in <path> are identical.
+readme_fences_changed() {
+    local rel=$1
+    [ -n "$base" ] || return 0
+    python3 -I -S -B -c '
+import os, re, subprocess, sys
+base_ref, head_ref, rel = sys.argv[1], sys.argv[2], sys.argv[3]
+p = subprocess.run(["git", "show", f"{base_ref}:{rel}"], capture_output=True, text=True, check=False)
+if p.returncode != 0:
+    raise SystemExit(1)
+base_md = p.stdout
+if head_ref:
+    q = subprocess.run(["git", "show", f"{head_ref}:{rel}"], capture_output=True, text=True, check=False)
+    if q.returncode != 0:
+        raise SystemExit(1)
+    head_md = q.stdout
+else:
+    if os.path.islink(rel) or not os.path.isfile(rel):
+        raise SystemExit(1)
+    with open(rel, encoding="utf-8") as fh:
+        head_md = fh.read()
+
+OPEN_RE = re.compile(r"^ {0,3}(\x60{3,}|~{3,})(.*)$")
+HEADING_RE = re.compile(r"^ {0,3}#{1,6}(?:[ \t]|$)")
+def signature(text: str) -> list[tuple]:
+    out = []
+    in_fence = None
+    buf = []
+    for line in text.splitlines():
+        if in_fence is None:
+            if HEADING_RE.match(line):
+                out.append(("h", line.strip()))
+                continue
+            m = OPEN_RE.match(line)
+            if m:
+                marker, info = m.group(1), m.group(2)
+                if marker[0] == chr(96) and chr(96) in info:
+                    continue
+                in_fence = (marker[0], len(marker), line)
+                buf = []
+        else:
+            ch, n, open_line = in_fence
+            if re.match(rf"^ {{0,3}}{re.escape(ch)}{{{n},}}[ \t]*$", line):
+                out.append(("f", open_line, buf))
+                in_fence = None
+                buf = []
+            else:
+                buf.append(line)
+    if in_fence is not None:
+        out.append(("f", in_fence[2], buf))
+    return out
+raise SystemExit(0 if signature(base_md) == signature(head_md) else 1)
+' "$base" "$head_ref" "$rel" 2>/dev/null && return 1
+    return 0
+}
+
+# Returns 0 iff base is provided and ONLY top-level comments and/or the `quick:` job changed in .github/workflows/ci.yml.
+ci_yml_only_quick_changed() {
+    [ -n "$base" ] || return 1
+    python3 -I -S -B -c '
+import os, re, subprocess, sys
+base_ref, head_ref = sys.argv[1], sys.argv[2]
+p = subprocess.run(["git", "show", f"{base_ref}:.github/workflows/ci.yml"], capture_output=True, text=True, check=False)
+if p.returncode != 0:
+    raise SystemExit(1)
+base_yml = p.stdout
+if head_ref:
+    q = subprocess.run(["git", "show", f"{head_ref}:.github/workflows/ci.yml"], capture_output=True, text=True, check=False)
+    if q.returncode != 0:
+        raise SystemExit(1)
+    head_yml = q.stdout
+else:
+    rel = ".github/workflows/ci.yml"
+    if os.path.islink(rel) or not os.path.isfile(rel):
+        raise SystemExit(1)
+    with open(rel, encoding="utf-8") as fh:
+        head_yml = fh.read()
+
+JOB_RE = re.compile(r"^ {4}([A-Za-z_][A-Za-z0-9_-]*):[ \t]*(?:#.*)?$")
+def parse_sections(text: str):
+    pre = []
+    jobs = {}
+    in_jobs = False
+    cur = None
+    for raw in text.splitlines():
+        if not in_jobs:
+            if raw == "jobs:":
+                in_jobs = True
+            elif not raw.strip() or raw.lstrip().startswith("#"):
+                continue
+            else:
+                pre.append(raw)
+        else:
+            if not raw.strip():
+                if cur is not None:
+                    jobs[cur].append(raw)
+                continue
+            indent = len(raw) - len(raw.lstrip(" "))
+            if raw.startswith("\t") or indent < 4:
+                if indent == 0 and raw.startswith("#"):
+                    continue
+                return None
+            if indent == 4:
+                if raw[4:].startswith("#"):
+                    continue
+                m = JOB_RE.match(raw)
+                if not m:
+                    return None
+                cur = m.group(1)
+                if cur in jobs:
+                    return None
+                jobs[cur] = [raw]
+            elif cur is not None:
+                jobs[cur].append(raw)
+            else:
+                return None
+    if not jobs or "quick" not in jobs:
+        return None
+    # Strip trailing blank lines from each job block so comments between jobs do not perturb neighbors.
+    for k, lines in jobs.items():
+        while lines and not lines[-1].strip():
+            lines.pop()
+    return pre, jobs
+
+a = parse_sections(base_yml)
+b = parse_sections(head_yml)
+if a is None or b is None:
+    raise SystemExit(1)
+pre_a, jobs_a = a
+pre_b, jobs_b = b
+if pre_a != pre_b or set(jobs_a) != set(jobs_b):
+    raise SystemExit(1)
+for k in jobs_a:
+    if k != "quick" and jobs_a[k] != jobs_b[k]:
+        raise SystemExit(1)
+raise SystemExit(0)
+' "$base" "$head_ref" 2>/dev/null
+}
 
 # The static website publishes the guides listed in this catalog. A newly added guide must select static-site
 # whatever directory its source lives in. A malformed catalog selects static-site conservatively.
@@ -34,15 +235,21 @@ while IFS= read -r path; do
     case "$path" in
         # The standalone website owns its templates, dependencies, static browser tests and assets.
         # tools/llms_txt.py (Contrast) reads website/resources/guides.json and verifies website/resources/recipe-categories.json.
-        website/mago.toml) ;;
+        website/mago.toml | website/.gitignore) ;;
         website/resources/guides.json | website/resources/recipe-categories.json) on static-site contrast ;;
         website/*) on static-site ;;
-        # The workflow, the lane planner (tools/ci/plan_lanes.py), and the browser selector
-        # (tools/ci/select_browser_tests.py) decide what runs: a change to any of them runs everything fresh.
-        # tools/ci-changes.sh itself is read from the trusted base commit in CI and verified by unconditional Tool tests
-        # (tools/tests/ci-changes.sh and tools/tests/test_ci_changes_audit.py), so editing it needs no browser shards.
-        .github/workflows/ci.yml | tools/ci/plan_lanes.py | tools/ci/select_browser_tests.py) all ;;
-        tools/ci-changes.sh) ;;
+        # The workflow decides what runs; editing only comments or the unconditional `quick` job needs only Workflows
+        # (actionlint) + unconditional Quick checks. Any other edit to ci.yml fails closed and runs everything fresh.
+        # tools/ci-changes.sh, tools/ci/plan_lanes.py, and tools/ci/select_browser_tests.py are read from the trusted
+        # comparison base in CI and verified by unconditional Tool tests (Quick checks), so editing them needs no browser shards.
+        .github/workflows/ci.yml)
+            if ci_yml_only_quick_changed; then
+                on workflows contrast
+            else
+                all
+            fi
+            ;;
+        tools/ci-changes.sh | tools/ci/plan_lanes.py | tools/ci/select_browser_tests.py) ;;
 
         # Legal files shipped in the kit archive: checked by Tool tests (kit archive allowlist and bundled-guide checks).
         LICENSE | NOTICE) ;;
@@ -75,8 +282,7 @@ while IFS= read -r path; do
         .github/*) all ;;
 
         # Structured repository configuration under config/, classified per domain.
-        config/index.json) ;;
-        config/ci/browser-scope.json | config/ci/shard-timings.json) on test-host ;;
+        config/index.json | config/ci/browser-scope.json | config/ci/shard-timings.json) ;;
         config/ci/playwright-image.json) on static-site test-host ;;
         config/project/project.json | config/project/companions.json | config/project/ontology.json) on static-site contrast ;;
         config/project/kit.json) on lint-kit ;;
@@ -101,7 +307,13 @@ while IFS= read -r path; do
         tests/e2e/leak-detector.mjs | tests/e2e/*.test.mjs | tests/e2e/prepare-tests.mjs) on test-host ;;
         tests/* | playwright.config.ts) on test-host ;;
         # Quick checks runs pure Python + PHP without Node.js; only Playwright jobs install npm dependencies.
-        package.json | package-lock.json) on static-site test-host ;;
+        # CI never invokes package.json "scripts"; skip static-site/test-host when only scripts or metadata changed.
+        package.json)
+            if package_json_runtime_changed; then
+                on static-site test-host
+            fi
+            ;;
+        package-lock.json) on static-site test-host ;;
 
         # Repository tools, each with the jobs that run it
         tools/ci/image_refresh* | tools/ci/__init__.py) ;;
@@ -126,8 +338,11 @@ while IFS= read -r path; do
         # The release checks' tools: no CI push job runs them, so their cases (Tool tests) check them
         tools/ci/release_checks.py | tools/ci/release_evidence.py | tools/ci/release_failure.py | tools/ci/release_timings.py) ;;
         tools/ci/with-playwright-browser.sh) on static-site ;;
-        tools/ci/background.py | tools/ci/image_cache.py) on static-site test-host ;;
-        # the shard plan and the results summary (run_provenance.py is its import) decide the browser job's verdict
+        tools/ci/browser-checkout.patterns) on test-host ;;
+        # Pure-Python CI orchestration helpers: zero browser-output impact; covered by unconditional Tool tests
+        # (including workflow-invocation contract assertions against .github/workflows/ci.yml).
+        tools/ci/background.py | tools/ci/image_cache.py | tools/ci/playwright_summary.py | tools/ci/run_provenance.py | tools/ci/run_python_tests.py | tools/ci/shard_plan.py | tools/ci/wait_for_job.py) ;;
+        # Fail-closed catch-all for any new/unclassified file under tools/ci/.
         tools/ci/*) on test-host ;;
         # release.yml's plan: Workflows runs its cases and its dry run (must precede tools/tests/*)
         tools/release-plan.sh | tools/tests/release-plan.sh) on workflows ;;
@@ -164,7 +379,8 @@ while IFS= read -r path; do
         test-host/composer.lock) on php runtime-export test-host lint-kit ;;
         test-host/composer.json | test-host/config/*) on php runtime-export test-host ;;
         # PHPUnit tests, test-only env/config, and Mate guidance are checked exclusively by Kit PHP (Tool tests' inventory check runs unconditionally).
-        test-host/tests/* | test-host/phpunit.dist.xml | test-host/.env.test | test-host/AGENTS.md | test-host/CLAUDE.md | test-host/mate/*) on php ;;
+        test-host/src/Command/ExportStaticCommand.php) on php runtime-export ;;
+        test-host/bin/phpunit | test-host/tests/* | test-host/phpunit.dist.xml | test-host/.env.test | test-host/AGENTS.md | test-host/CLAUDE.md | test-host/mate/*) on php ;;
         test-host/*) on php runtime-export test-host ;;
 
         # The kit's README.md is read by people and agents and by Contrast (what the markdown teaches);
@@ -174,7 +390,12 @@ while IFS= read -r path; do
 
         # Repository metadata and archive-only root files: never need the test host browser shards.
         .gitignore | .editorconfig | mago.toml | .devcontainer/*) ;;
-        .gitattributes) on lint-kit fresh-install ;;
+        .gitattributes)
+            on lint-kit
+            if gitattributes_archive_changed; then
+                on fresh-install
+            fi
+            ;;
         icon.svg) on lint-kit ;;
 
         # The runtime and installs consume the root kit assets. The published website serves its own CSS and JS.
@@ -195,9 +416,12 @@ while IFS= read -r path; do
                 on test-host
             elif [[ $path =~ ^[^/]+/README\.md$ ]]; then
                 # A recipe's README.md (one level down): the toolkit's lint checks its headings, the website's page
-                # renders it, the test host and browser tests render its preview examples, Kit PHP checks those examples
-                # for known recipes, and Contrast reads it; the installs never read it.
-                on lint-kit static-site runtime-export test-host contrast
+                # renders it, Kit PHP checks its examples for known recipes, and Contrast reads it; the installs never
+                # read it. Browser tests (test-host) only render fenced code examples, so prose-only edits skip test-host.
+                on lint-kit static-site runtime-export contrast
+                if readme_fences_changed "$path"; then
+                    on test-host
+                fi
                 [ -f "${path%%/*}/manifest.json" ] && on php
                 continue
             else

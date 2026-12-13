@@ -55,10 +55,11 @@ class BackgroundTest(unittest.TestCase):
     def test_start_returns_before_the_command_ends(self) -> None:
         scratch_dir = self.scratch()
         begin = time.monotonic()
-        started, _ = _run(scratch_dir, "start", "slow", "--", "sleep", "5")
+        started, _ = _run(scratch_dir, "start", "slow", "--", "sleep", "30")
         self.assertEqual(started.returncode, 0, started.stderr)
-        self.assertLess(time.monotonic() - begin, 3.0, "start did not wait for the command")
-        _run(scratch_dir, "wait", "slow", "--timeout", "30")
+        self.assertLess(time.monotonic() - begin, 2.0, "start did not wait for the command")
+        # Stop the detached process group cleanly without waiting 30 s.
+        _run(scratch_dir, "wait", "slow", "--timeout", "0")
 
     def test_command_that_fails_exits_with_its_status_and_output(self) -> None:
         scratch_dir = self.scratch()

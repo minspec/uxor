@@ -18,11 +18,13 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.append(str(REPO_ROOT))
 
+import tools.ci.select_browser_tests as _sbt  # noqa: E402
 from tools.ci.select_browser_tests import (  # noqa: E402
     _build_dynamic_spec_map,
     _match_test,
@@ -204,6 +206,61 @@ def _realistic_playwright_list() -> dict:
 
 
 class SelectBrowserTestsTest(unittest.TestCase):
+    _patches: list[mock._patch] = []
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        repo_real = REPO_ROOT.resolve()
+        orig_build_graph = _sbt._build_graph_from_source
+        orig_fresh_closure = _sbt._fresh_install_closure_from_source
+        orig_dynamic_map = _sbt._build_dynamic_spec_map
+        orig_load_timings = _sbt.loads_strict_json
+
+        cached_graph = orig_build_graph(_sbt._FsSource(repo_real))
+        cached_fresh = orig_fresh_closure(_sbt._FsSource(repo_real), cached_graph)
+        cached_dynamic_maps: dict[tuple[frozenset[str], tuple[tuple[str, str], ...]], dict[str, frozenset[str]]] = {}
+        timings_text = (repo_real / "config/ci/shard-timings.json").read_text(encoding="utf-8")
+        cached_timings = orig_load_timings(timings_text)
+
+        def _is_repo_fs(source: object) -> bool:
+            return isinstance(source, _sbt._FsSource) and source.root.resolve() == repo_real
+
+        def _memo_build_graph(source: object) -> dict:
+            return cached_graph if _is_repo_fs(source) else orig_build_graph(source)
+
+        def _memo_fresh_closure(source: object, graph: dict) -> set[str]:
+            return set(cached_fresh) if _is_repo_fs(source) and graph is cached_graph else orig_fresh_closure(source, graph)
+
+        def _memo_dynamic_map(root: Path, recipes: set[str], ctrl_owner: dict[str, str]) -> dict[str, frozenset[str]]:
+            if Path(root).resolve() != repo_real:
+                return orig_dynamic_map(root, recipes, ctrl_owner)
+            key = (frozenset(recipes), tuple(sorted(ctrl_owner.items())))
+            cached = cached_dynamic_maps.get(key)
+            if cached is None:
+                cached = orig_dynamic_map(root, recipes, ctrl_owner)
+                cached_dynamic_maps[key] = cached
+            return dict(cached)
+
+        def _memo_load_timings(raw: str) -> object:
+            return cached_timings if raw == timings_text else orig_load_timings(raw)
+
+        cls._patches = [
+            mock.patch.object(_sbt, "_build_graph_from_source", side_effect=_memo_build_graph),
+            mock.patch.object(_sbt, "_fresh_install_closure_from_source", side_effect=_memo_fresh_closure),
+            mock.patch.object(_sbt, "_build_dynamic_spec_map", side_effect=_memo_dynamic_map),
+            mock.patch.object(_sbt, "loads_strict_json", side_effect=_memo_load_timings),
+        ]
+        for patcher in cls._patches:
+            patcher.start()
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        for patcher in reversed(cls._patches):
+            patcher.stop()
+        cls._patches = []
+        super().tearDownClass()
+
     def test_live_dependency_graph_catches_hidden_code_edges_and_preserves_1_hop_readme_boundary(self) -> None:
         graph = build_dependency_graph(REPO_ROOT)
         self.assertGreaterEqual(len(graph["recipes"]), 89, "discovers all kit recipes")
@@ -1409,6 +1466,13 @@ class SelectBrowserTestsTest(unittest.TestCase):
             ("A", ["test-host/tests/Unit/PricingTableTest.php"]),
             ("M", ["website/src/Website.php"]),
             ("M", ["tools/tests/ci-changes.sh"]),
+            ("M", ["tools/ci/plan_lanes.py"]),
+            ("M", ["tools/ci/select_browser_tests.py"]),
+            ("M", ["tools/ci/background.py"]),
+            ("M", ["tools/ci/wait_for_job.py"]),
+            ("M", ["tools/ci/shard_plan.py"]),
+            ("M", ["config/ci/browser-scope.json"]),
+            ("M", ["config/ci/shard-timings.json"]),
         ]
         sc = compute_scope(repo_root=REPO_ROOT, entries=pricing_with_companions)
         self.assertEqual(sc["mode"], "targeted", sc)
@@ -1446,8 +1510,6 @@ class SelectBrowserTestsTest(unittest.TestCase):
 
         # Classifier-affecting or unknown root files MUST still fail closed to full 8 shards + fresh-install.
         for label, extra in (
-            ("plan_lanes.py", ("M", ["tools/ci/plan_lanes.py"])),
-            ("select_browser_tests.py", ("M", ["tools/ci/select_browser_tests.py"])),
             ("ci.yml", ("M", [".github/workflows/ci.yml"])),
             ("unknown github workflow", ("M", [".github/workflows/unknown.yml"])),
             ("unknown root file", ("A", ["unknown-root-file.txt"])),
@@ -1593,6 +1655,8 @@ class SelectBrowserTestsTest(unittest.TestCase):
                     ("M", [".github/CODEOWNERS"]),
                     ("M", ["config/project/project.json"]),
                     ("M", ["tools/ci-changes.sh"]),
+                    ("M", ["tools/ci/select_browser_tests.py"]),
+                    ("M", ["config/ci/browser-scope.json"]),
                 ],
             )
             self.assertEqual(targeted_direct["mode"], "targeted", targeted_direct)
@@ -1600,7 +1664,7 @@ class SelectBrowserTestsTest(unittest.TestCase):
 
             for label, global_path in (
                 ("ci.yml", ".github/workflows/ci.yml"),
-                ("select_browser_tests.py", "tools/ci/select_browser_tests.py"),
+                ("browser-checkout.patterns", "tools/ci/browser-checkout.patterns"),
                 ("playwright-image.json", "config/ci/playwright-image.json"),
                 ("test-host-php", "tools/test-host-php"),
                 ("kit reader", "tools/kit/KitReader.php"),

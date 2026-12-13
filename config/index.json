@@ -159,9 +159,7 @@
         "tools/tests/test_select_browser_tests.py",
         "tools/tests/test_ci_changes_audit.py"
       ],
-      "ciLanes": [
-        "test-host"
-      ],
+      "ciLanes": [],
       "tags": [
         "ci",
         "playwright",
@@ -228,9 +226,7 @@
         "tools/tests/test_shard_plan.py",
         "tools/tests/test_select_browser_tests.py"
       ],
-      "ciLanes": [
-        "test-host"
-      ],
+      "ciLanes": [],
       "tags": [
         "ci",
         "playwright",

@@ -426,7 +426,7 @@ class CheckRunnerTest(unittest.TestCase):
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
         self.assertIn("targeted: 1 shard", res.stdout)
         self.assertIn("Scope: recipes=pricing-table", res.stdout)
-        self.assertIn("Feature-branch CI skips fresh-install", res.stdout)
+        self.assertIn("Feature-branch/dev CI skips fresh-install", res.stdout)
 
         # --changed --json emits exact schema with targeted browserScope and commands.
         json_res = self._run_check(["--changed", "--json", "--base=origin/dev"], root=repo_dir)
@@ -643,6 +643,60 @@ class CheckRunnerTest(unittest.TestCase):
             r"missing required python tool test suite under tools/monthly/test_\*\.py",
         )
         self.assertNotRegex(read_utf8(repo_dir / "invocations.log"), r"py-test:")
+
+    def test_parallel_python_runner_honors_worker_cap_propagates_failures_and_narrows_package_scripts(self) -> None:
+        repo_dir, git, write = self._create_stub_repo()
+
+        # 1. UXOR_CHECK_WORKERS=1 executes every suite serially and passes.
+        (repo_dir / "invocations.log").write_text("", encoding="utf-8")
+        serial_res = self._run_check([], root=repo_dir, env={"UXOR_CHECK_WORKERS": "1"})
+        self.assertEqual(serial_res.returncode, 0, serial_res.stdout + serial_res.stderr)
+        serial_log = read_utf8(repo_dir / "invocations.log")
+        self.assertRegex(serial_log, r"py-test:tests")
+        self.assertRegex(serial_log, r"py-test:monthly")
+
+        # 2. A failing parallel worker reports its module and traceback without short-circuiting siblings.
+        write(
+            "tools/tests/test_boom.py",
+            "\n".join(
+                [
+                    "import unittest",
+                    "class BoomTest(unittest.TestCase):",
+                    "    def test_boom(self):",
+                    "        self.fail('boom from parallel worker')",
+                    "",
+                ]
+            ),
+        )
+        git("add", "tools/tests/test_boom.py")
+        git("commit", "-qm", "test: add failing python suite")
+        (repo_dir / "invocations.log").write_text("", encoding="utf-8")
+        fail_res = self._run_check([], root=repo_dir, env={"UXOR_CHECK_WORKERS": "2"})
+        self.assertEqual(fail_res.returncode, 1)
+        self.assertIn("=== FAIL: tools/tests/test_boom.py", fail_res.stdout)
+        self.assertIn("boom from parallel worker", fail_res.stdout)
+        self.assertRegex(read_utf8(repo_dir / "invocations.log"), r"py-test:monthly")
+
+        # 3. package.json scripts-only edit skips static-site and test-host in --changed --json.
+        (repo_dir / "invocations.log").unlink(missing_ok=True)
+        write(
+            "package.json",
+            '{"name":"uxor","scripts":{"a":"echo 1"},"devDependencies":{"@playwright/test":"1.0.0"}}\n',
+        )
+        git("add", "package.json")
+        git("commit", "-qm", "base package.json")
+        git("update-ref", "refs/remotes/origin/dev", "HEAD")
+        write(
+            "package.json",
+            '{"name":"uxor","scripts":{"a":"echo 2"},"devDependencies":{"@playwright/test":"1.0.0"}}\n',
+        )
+        pkg_res = self._run_check(["--changed", "--json", "--base=origin/dev"], root=repo_dir)
+        self.assertEqual(pkg_res.returncode, 0, pkg_res.stdout + pkg_res.stderr)
+        pkg_data = loads_strict_json(pkg_res.stdout)
+        self.assertEqual(pkg_data["changedFiles"], ["package.json"])
+        self.assertFalse(pkg_data["lanes"]["test-host"])
+        self.assertFalse(pkg_data["lanes"]["static-site"])
+        self.assertIsNone(pkg_data["browserScope"])
 
 
 if __name__ == "__main__":

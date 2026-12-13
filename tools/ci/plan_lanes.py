@@ -132,8 +132,6 @@ def is_full_suite_required(
 ) -> bool:
     if is_release_target(ref=ref, base_ref=base_ref, event=event):
         return True
-    if ref == "refs/heads/dev":
-        return True
     if event in ("daily", "dispatch", "engines", "schedule"):
         return True
     return bool(engines_run)
@@ -223,7 +221,7 @@ def plan_lanes(
         engines_run=(lanes["engines"] == "run"),
     )
 
-    # Feature-branch fresh-install closure scoping: never skip on dev/main/release/PR-to-main/dispatch/schedule/engines.
+    # Fresh-install closure scoping on feature branches, non-main PRs, and dev pushes; never skip on main/release/PR-to-main/dispatch/schedule/engines.
     fresh_install_note = ""
     if (
         not full_suite_required
@@ -242,7 +240,7 @@ def plan_lanes(
         elif isinstance(browser_scope, Mapping) and isinstance(browser_scope.get("fresh_install_reason"), str):
             fresh_install_note = browser_scope["fresh_install_reason"]
 
-    # Targeted browser selection: only on feature-branch runs when test-host runs and scope validates cleanly.
+    # Targeted browser selection: on feature branches, non-main PRs, and dev pushes when test-host runs and scope validates cleanly.
     chromium_mode = "full"
     effective_chromium_shards = chromium_shards
     scope_reason = "full suite"

@@ -29,15 +29,6 @@ ALLOWED_TEST_HOST_NON_RECIPE_PATHS: frozenset[str] = (
             "test-host/composer.lock",
             "test-host/importmap.php",
             "test-host/symfony.lock",
-            "tools/ci/background.py",
-            "tools/ci/browser-checkout.patterns",
-            "tools/ci/image_cache.py",
-            "tools/ci/plan_lanes.py",
-            "tools/ci/playwright_summary.py",
-            "tools/ci/run_provenance.py",
-            "tools/ci/select_browser_tests.py",
-            "tools/ci/shard_plan.py",
-            "tools/ci/wait_for_job.py",
         }
     )
 )

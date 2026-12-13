@@ -23,6 +23,7 @@ fi
 
 CI_CHANGES_SCRIPT="$SCRIPT_DIR/ci-changes.sh"
 SELECT_BROWSER_SCRIPT="$SCRIPT_DIR/ci/select_browser_tests.py"
+RUN_PYTHON_TESTS_SCRIPT="$SCRIPT_DIR/ci/run_python_tests.py"
 
 TMP_DIR=''
 cleanup() {
@@ -211,16 +212,40 @@ verify_select_browser_script() {
     fi
 }
 
+verify_run_python_tests_script() {
+    if [ -L "$RUN_PYTHON_TESTS_SCRIPT" ] || [ ! -f "$RUN_PYTHON_TESTS_SCRIPT" ]; then
+        printf 'tools/check: Refusing to run %s (must be a regular non-symlink file).\n' "$RUN_PYTHON_TESTS_SCRIPT" >&2
+        exit 1
+    fi
+    local resolved_script
+    if ! resolved_script=$(realpath -- "$RUN_PYTHON_TESTS_SCRIPT" 2>/dev/null); then
+        printf 'tools/check: Could not resolve path for %s.\n' "$RUN_PYTHON_TESTS_SCRIPT" >&2
+        exit 1
+    fi
+    if [ "$resolved_script" != "$SCRIPT_DIR/ci/run_python_tests.py" ]; then
+        printf 'tools/check: Refusing to run %s outside %s.\n' "$RUN_PYTHON_TESTS_SCRIPT" "$SCRIPT_DIR/ci" >&2
+        exit 1
+    fi
+}
+
 declare -A selected_map=()
 selected_lanes=()
 ci_changes_raw=''
 classify_changed_files() {
+    local base_arg=${1:-}
     verify_ci_changes_script
     local output line lane value
+    local -a cls_args=()
+    if [ -n "$base_arg" ]; then
+        cls_args+=("$base_arg")
+        if [ "$committed" = true ]; then
+            cls_args+=(HEAD)
+        fi
+    fi
     if [ "${#changed_files[@]}" -gt 0 ]; then
-        output=$(printf '%s\n' "${changed_files[@]}" | (cd -- "$REPO_ROOT" && bash "$CI_CHANGES_SCRIPT"))
+        output=$(printf '%s\n' "${changed_files[@]}" | (cd -- "$REPO_ROOT" && bash "$CI_CHANGES_SCRIPT" "${cls_args[@]}"))
     else
-        output=$(printf '' | (cd -- "$REPO_ROOT" && bash "$CI_CHANGES_SCRIPT"))
+        output=$(printf '' | (cd -- "$REPO_ROOT" && bash "$CI_CHANGES_SCRIPT" "${cls_args[@]}"))
     fi
     ci_changes_raw=$output
 
@@ -395,7 +420,7 @@ if data.get("skip_fresh_install") is True:
     print(data.get("fresh_install_reason") or "only uninstalled recipe files changed")
 ' "$scope_json_file")
             if [ -n "$fi_note" ]; then
-                printf '  # Feature-branch CI skips fresh-install (%s); runs unconditionally on dev/main/release.\n' "$fi_note"
+                printf '  # Feature-branch/dev CI skips fresh-install (%s); runs unconditionally on main/release/daily.\n' "$fi_note"
             fi
         fi
     fi
@@ -639,20 +664,8 @@ run_python_tool_tests() {
         return 0
     fi
 
-    local py_runner
-    py_runner='import os, sys, unittest
-root = os.path.realpath(os.getcwd())
-sys.path.append(root)
-loader = unittest.TestLoader()
-suite = unittest.TestSuite()
-for rel in sys.argv[1:]:
-    suite.addTests(loader.loadTestsFromName(rel[:-3].replace("/", ".")))
-if suite.countTestCases() == 0:
-    raise SystemExit("python-tool-tests: zero tests loaded")
-result = unittest.TextTestRunner(verbosity=2).run(suite)
-if result.testsRun == 0 or not result.wasSuccessful():
-    raise SystemExit(1)'
-    run_check python-tool-tests tools python3 -I -S -B -c "$py_runner" "${tracked[@]}"
+    verify_run_python_tests_script
+    run_check python-tool-tests tools python3 -I -S -B "$RUN_PYTHON_TESTS_SCRIPT" "${tracked[@]}"
 }
 
 run_selected_checks() {
@@ -756,7 +769,7 @@ print_summary_table() {
 if [ "$changed" = true ]; then
     resolved_base=$(resolve_base)
     collect_changed_files "$resolved_base"
-    classify_changed_files
+    classify_changed_files "$resolved_base"
     if [ "$json_output" = true ]; then
         print_changed_json "$resolved_base"
         exit 0
