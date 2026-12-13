@@ -10,7 +10,8 @@ Usage:
 
 from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor
-import html
+from dataclasses import dataclass
+from html.parser import HTMLParser
 import json
 import os
 from pathlib import Path
@@ -45,7 +46,6 @@ COMPANION_CHECKED_CONFIGS: tuple[str, ...] = (WEBSITE_SITE_CONFIG_REL,)
 
 _MD_LINK_RE = re.compile(r"\[[^\]\n]+\]\(\s*(?:<([^>\n]+)>|([^\s)]+))\s*\)")
 _AUTOLINK_RE = re.compile(r"<(https?://[^>\s]+)>")
-_HTML_HREF_RE = re.compile(r"""\bhref\s*=\s*(?:"([^"]+)"|'([^']+)')""", re.IGNORECASE)
 _TWIG_INSTALL_HANDOFF_RE = re.compile(
     r"path\(\s*['\"]app_guide['\"]\s*,\s*\{\s*name\s*:\s*['\"]install['\"]\s*\}\s*\)\s*\}\}#optional-companion-packages\Z"
 )
@@ -61,7 +61,7 @@ _COMPAT_PHP_RE = re.compile(rf"PHP\s*{re.escape(PROJECT_CONFIG['toolchain']['php
 _COMPAT_SYMFONY_RE = re.compile(rf"Symfony\s*{re.escape(PROJECT_CONFIG['toolchain']['symfonyMin'])}", re.IGNORECASE)
 _NO_PLUGIN_RE = re.compile(r"no install-time Composer plugin", re.IGNORECASE)
 _INACCURATE_NO_DEV_RE = re.compile(
-    r"\bdisappears(?:\s+completely)?\s+with\s+(?:`|<code>)?--no-dev\b",
+    r"\bdisappears(?:\s+completely)?\s+with\s+`?--no-dev\b",
     re.IGNORECASE,
 )
 _COMPOSER_REQUIRE_LINE_RE = re.compile(r"\bcomposer\s+require\b", re.IGNORECASE)
@@ -80,17 +80,202 @@ _COMPANION_ACTION_RE = re.compile(
 )
 _VERSION_MATCHED_RE = re.compile(r"\b(?:version-matched|shared[- ]version)\b", re.IGNORECASE)
 _STABLE_SEMVER_RE = re.compile(r"^v?(\d+)\.(\d+)(?:\.(\d+))?(?:\.(\d+))?\Z")
-_HTML_COMMENT_RE = re.compile(r"<!--[\s\S]*?(?:-->|\Z)")
-_TWIG_COMMENT_RE = re.compile(r"\{#[\s\S]*?(?:#\}|\Z)")
 _FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 _MD_HEADING_RE = re.compile(r"^ {0,3}#{1,6}\s+")
-_TEMPLATE_SECTION_SPLIT_RE = re.compile(r"</?section\b[^>]*>|<h[1-6]\b[^>]*>", re.IGNORECASE)
-_TEMPLATE_CODE_BLOCK_RE = re.compile(r"<pre\b[^>]*>([\s\S]*?)</pre>|<code\b[^>]*>([\s\S]*?)</code>", re.IGNORECASE)
-_HTML_TAG_RE = re.compile(r"<[^>]+>")
 _INLINE_CODE_RE = re.compile(r"`([^`\n]+)`")
 _SHELL_STMT_SPLIT_RE = re.compile(r"(?:&&|\|\||;)")
 _INLINE_SHELL_COMMENT_RE = re.compile(r"(?:^|\s)#.*\Z")
 _LINE_CONTINUATION_RE = re.compile(r"\\\r?\n")
+
+_SECTION_BOUNDARY_TAGS: frozenset[str] = frozenset({"section", "h1", "h2", "h3", "h4", "h5", "h6"})
+_CODE_TAGS: frozenset[str] = frozenset({"pre", "code"})
+_BLOCK_SEPARATOR_TAGS: frozenset[str] = frozenset(
+    {
+        "p",
+        "div",
+        "li",
+        "ul",
+        "ol",
+        "section",
+        "article",
+        "header",
+        "footer",
+        "nav",
+        "main",
+        "aside",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "br",
+        "hr",
+        "tr",
+        "td",
+        "th",
+        "dt",
+        "dd",
+        "blockquote",
+        "pre",
+    }
+)
+
+
+@dataclass(frozen=True)
+class ParsedTemplateHtml:
+    """Structured parse of an HTML/Twig template: sections of (is_code, text), visible text, and href values."""
+
+    sections: tuple[tuple[tuple[bool, str], ...], ...]
+    visible_text: str
+    hrefs: tuple[str, ...]
+
+
+def _strip_twig_comments(text: str) -> str:
+    """Remove Twig `{# ... #}` comments outside `{{ ... }}` / `{% ... %}` string literals."""
+    out: list[str] = []
+    pos = 0
+    length = len(text)
+    while pos < length:
+        pair = text[pos : pos + 2]
+        if pair == "{#":
+            end = text.find("#}", pos + 2)
+            if end < 0:
+                break
+            pos = end + 2
+            continue
+        if pair in ("{{", "{%"):
+            close_delim = "}}" if pair == "{{" else "%}"
+            start = pos
+            pos += 2
+            quote: str | None = None
+            while pos < length:
+                ch = text[pos]
+                if quote is not None:
+                    if ch == "\\" and pos + 1 < length:
+                        pos += 2
+                        continue
+                    if ch == quote:
+                        quote = None
+                    pos += 1
+                    continue
+                if ch in ("'", '"'):
+                    quote = ch
+                    pos += 1
+                    continue
+                if text[pos : pos + 2] == close_delim:
+                    pos += 2
+                    break
+                pos += 1
+            out.append(text[start:pos])
+            continue
+        out.append(text[pos])
+        pos += 1
+    return "".join(out)
+
+
+class _TemplateHtmlParser(HTMLParser):
+    """Parse HTML/Twig template structure via stdlib HTMLParser without HTML regexes."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self._sections: list[list[tuple[bool, str]]] = [[]]
+        self._buf: list[str] = []
+        self._buf_is_code = False
+        self._code_depth = 0
+        self._visible_parts: list[str] = []
+        self._hrefs: list[str] = []
+
+    def _flush_buf(self) -> None:
+        if self._buf:
+            self._sections[-1].append((self._buf_is_code, "".join(self._buf)))
+            self._buf.clear()
+
+    def _start_new_section(self) -> None:
+        self._flush_buf()
+        self._code_depth = 0
+        self._buf_is_code = False
+        if self._sections[-1]:
+            self._sections.append([])
+
+    def _record_hrefs(self, attrs: list[tuple[str, str | None]]) -> None:
+        for name, value in attrs:
+            if name.lower() == "href" and value is not None:
+                stripped = value.strip()
+                if stripped:
+                    self._hrefs.append(stripped)
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        low = tag.lower()
+        self._record_hrefs(attrs)
+        if low in _SECTION_BOUNDARY_TAGS:
+            self._start_new_section()
+            self._visible_parts.append(" ")
+        elif low in _CODE_TAGS:
+            if self._code_depth == 0:
+                self._flush_buf()
+                self._buf_is_code = True
+            self._code_depth += 1
+            if low == "pre":
+                self._visible_parts.append("\n")
+        elif low in _BLOCK_SEPARATOR_TAGS:
+            if self._code_depth == 0 and self._buf:
+                self._buf.append(" ")
+            self._visible_parts.append(" ")
+        elif self._code_depth == 0 and self._buf:
+            self._buf.append(" ")
+
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        low = tag.lower()
+        self._record_hrefs(attrs)
+        if low in _BLOCK_SEPARATOR_TAGS:
+            if self._code_depth == 0 and self._buf:
+                self._buf.append(" ")
+            self._visible_parts.append(" ")
+
+    def handle_endtag(self, tag: str) -> None:
+        low = tag.lower()
+        if low == "section":
+            self._start_new_section()
+            self._visible_parts.append(" ")
+        elif low in _CODE_TAGS:
+            if self._code_depth > 0:
+                self._code_depth -= 1
+                if self._code_depth == 0:
+                    self._flush_buf()
+                    self._buf_is_code = False
+            if low == "pre":
+                self._visible_parts.append("\n")
+        elif low in _BLOCK_SEPARATOR_TAGS:
+            if self._code_depth == 0 and self._buf:
+                self._buf.append(" ")
+            self._visible_parts.append(" ")
+        elif self._code_depth == 0 and self._buf:
+            self._buf.append(" ")
+
+    def handle_data(self, data: str) -> None:
+        self._buf.append(data)
+        self._visible_parts.append(data)
+
+    def handle_comment(self, data: str) -> None:
+        # HTML comments are ignored so commented-out approvals or links cannot satisfy policy.
+        return
+
+    def finish(self) -> ParsedTemplateHtml:
+        self.close()
+        self._flush_buf()
+        return ParsedTemplateHtml(
+            sections=tuple(tuple(section) for section in self._sections if section),
+            visible_text="".join(self._visible_parts),
+            hrefs=tuple(self._hrefs),
+        )
+
+
+def parse_template_html(template: str) -> ParsedTemplateHtml:
+    """Strip Twig comments and parse HTML structure with stdlib HTMLParser."""
+    parser = _TemplateHtmlParser()
+    parser.feed(_strip_twig_comments(template))
+    return parser.finish()
 
 
 def _strip_markdown_html_comments(markdown: str) -> str:
@@ -158,9 +343,9 @@ def _strip_markdown_html_comments(markdown: str) -> str:
 
 
 def strip_visible_comments(text: str, *, is_template: bool) -> str:
-    """Remove Twig/HTML comments so commented-out approvals or handoff links cannot satisfy policy."""
+    """Remove visible comments so commented-out approvals or handoff links cannot satisfy policy."""
     if is_template:
-        return _HTML_COMMENT_RE.sub("", _TWIG_COMMENT_RE.sub("", text))
+        return parse_template_html(text).visible_text
     return _strip_markdown_html_comments(text)
 
 
@@ -211,6 +396,31 @@ def _scan_command_snippet(
                         )
 
 
+def _template_command_problems(
+    path: str,
+    parsed: ParsedTemplateHtml,
+    *,
+    policy_by_name: Mapping[str, dict[str, Any]],
+    all_declared_plugins: set[str],
+) -> list[str]:
+    problems: list[str] = []
+    seen_problems: set[str] = set()
+    for section in parsed.sections:
+        approved_plugins: set[str] = set()
+        for is_code, snippet in section:
+            _scan_command_snippet(
+                path,
+                snippet,
+                approved_plugins,
+                allow_approvals=is_code,
+                policy_by_name=policy_by_name,
+                all_declared_plugins=all_declared_plugins,
+                seen_problems=seen_problems,
+                problems=problems,
+            )
+    return problems
+
+
 def _companion_command_problems(
     path: str,
     visible_text: str,
@@ -219,52 +429,16 @@ def _companion_command_problems(
     policy_by_name: Mapping[str, dict[str, Any]],
     all_declared_plugins: set[str],
 ) -> list[str]:
+    if is_template:
+        return _template_command_problems(
+            path,
+            parse_template_html(visible_text),
+            policy_by_name=policy_by_name,
+            all_declared_plugins=all_declared_plugins,
+        )
+
     problems: list[str] = []
     seen_problems: set[str] = set()
-
-    if is_template:
-        for section in _TEMPLATE_SECTION_SPLIT_RE.split(visible_text):
-            approved_plugins: set[str] = set()
-            cursor = 0
-            for match in _TEMPLATE_CODE_BLOCK_RE.finditer(section):
-                prose_gap = section[cursor : match.start()]
-                if prose_gap:
-                    _scan_command_snippet(
-                        path,
-                        html.unescape(_HTML_TAG_RE.sub(" ", prose_gap)),
-                        approved_plugins,
-                        allow_approvals=False,
-                        policy_by_name=policy_by_name,
-                        all_declared_plugins=all_declared_plugins,
-                        seen_problems=seen_problems,
-                        problems=problems,
-                    )
-                raw_block = match.group(1) if match.group(1) is not None else match.group(2)
-                block_text = html.unescape(_HTML_TAG_RE.sub("", raw_block))
-                _scan_command_snippet(
-                    path,
-                    block_text,
-                    approved_plugins,
-                    allow_approvals=True,
-                    policy_by_name=policy_by_name,
-                    all_declared_plugins=all_declared_plugins,
-                    seen_problems=seen_problems,
-                    problems=problems,
-                )
-                cursor = match.end()
-            trailing_prose = section[cursor:]
-            if trailing_prose:
-                _scan_command_snippet(
-                    path,
-                    html.unescape(_HTML_TAG_RE.sub(" ", trailing_prose)),
-                    approved_plugins,
-                    allow_approvals=False,
-                    policy_by_name=policy_by_name,
-                    all_declared_plugins=all_declared_plugins,
-                    seen_problems=seen_problems,
-                    problems=problems,
-                )
-        return problems
 
     approved_plugins = set()
     fence_char: str | None = None
@@ -388,11 +562,10 @@ def extract_markdown_targets(markdown: str) -> dict[str, set[str]]:
     return {"urls": urls, "relativeTargets": relative_targets}
 
 
-def extract_html_targets(template: str) -> dict[str, set[str]]:
+def _targets_from_hrefs(hrefs: tuple[str, ...]) -> dict[str, set[str]]:
     urls: set[str] = set()
     relative_targets: set[str] = set()
-    for match in _HTML_HREF_RE.finditer(template):
-        raw = (match.group(1) if match.group(1) is not None else match.group(2)).strip()
+    for raw in hrefs:
         if _HTTP_SCHEME_RE.match(raw) is not None:
             normalized = _normalize_http_url(raw)
             if normalized is not None:
@@ -400,6 +573,10 @@ def extract_html_targets(template: str) -> dict[str, set[str]]:
         else:
             relative_targets.add(raw)
     return {"urls": urls, "relativeTargets": relative_targets}
+
+
+def extract_html_targets(template: str) -> dict[str, set[str]]:
+    return _targets_from_hrefs(parse_template_html(template).hrefs)
 
 
 def _extract_section(markdown: str, heading_re: re.Pattern[str]) -> str | None:
@@ -608,7 +785,12 @@ def companion_docs_policy_problems(docs_by_path: Mapping[str, str]) -> list[str]
             continue
 
         is_template = path.endswith((".twig", ".html"))
-        visible_text = strip_visible_comments(text, is_template=is_template)
+        parsed_template = parse_template_html(text) if is_template else None
+        visible_text = (
+            parsed_template.visible_text
+            if parsed_template is not None
+            else strip_visible_comments(text, is_template=False)
+        )
 
         if _INACCURATE_NO_DEV_RE.search(visible_text) is not None:
             problems.append(
@@ -616,20 +798,34 @@ def companion_docs_policy_problems(docs_by_path: Mapping[str, str]) -> list[str]
                 "(allow-plugins and stability config stay in composer.json)"
             )
 
-        problems.extend(
-            _companion_command_problems(
-                path,
-                visible_text,
-                is_template=is_template,
-                policy_by_name=policy_by_name,
-                all_declared_plugins=all_declared_plugins,
+        if parsed_template is not None:
+            problems.extend(
+                _template_command_problems(
+                    path,
+                    parsed_template,
+                    policy_by_name=policy_by_name,
+                    all_declared_plugins=all_declared_plugins,
+                )
             )
-        )
+        else:
+            problems.extend(
+                _companion_command_problems(
+                    path,
+                    visible_text,
+                    is_template=False,
+                    policy_by_name=policy_by_name,
+                    all_declared_plugins=all_declared_plugins,
+                )
+            )
 
         if path in ("INSTALL.md", "SECURITY.md"):
             continue
         if _COMPANION_ACTION_RE.search(visible_text) is not None:
-            targets = extract_html_targets(visible_text) if is_template else extract_markdown_targets(visible_text)
+            targets = (
+                _targets_from_hrefs(parsed_template.hrefs)
+                if parsed_template is not None
+                else extract_markdown_targets(visible_text)
+            )
             links_handoff = any(
                 target.endswith("INSTALL.md#optional-companion-packages")
                 or target.endswith("SECURITY.md#companion-packages")

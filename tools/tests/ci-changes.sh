@@ -369,6 +369,17 @@ check_git_with_base 'lint-kit php static-site runtime-export contrast test-host'
 check_git_with_base 'contrast workflows' \
     'printf "name: CI\njobs:\n    quick:\n        runs-on: ubuntu-24.04\n        steps:\n            - run: echo a\n    test-host:\n        runs-on: ubuntu-24.04\n" > .github/workflows/ci.yml' \
     'printf "name: CI\njobs:\n    quick:\n        runs-on: ubuntu-24.04\n        steps:\n            - run: echo b\n    test-host:\n        runs-on: ubuntu-24.04\n" > .github/workflows/ci.yml'
+# YAML formatting perturbations (2-space indent, comments, quoted key) parsed through workflow_yaml.py AST still recognize quick-only edits
+check_git_with_base 'contrast workflows' \
+    'printf "name: CI\njobs:\n  quick:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: echo a\n  test-host:\n    runs-on: ubuntu-24.04\n" > .github/workflows/ci.yml' \
+    'printf "name: CI\n# comment\njobs:\n  quick:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: echo b\n  test-host:\n    runs-on: ubuntu-24.04 # trailing comment\n" > .github/workflows/ci.yml'
+# YAML anchors/aliases, top-level env edits, sibling job edits, or extra jobs fail closed to all lanes
+check_git_with_base "$all" \
+    'printf "name: CI\njobs:\n    quick:\n        runs-on: ubuntu-24.04\n    test-host:\n        runs-on: ubuntu-24.04\n" > .github/workflows/ci.yml' \
+    'printf "name: CI\nenv:\n    FOO: bar\njobs:\n    quick:\n        runs-on: ubuntu-24.04\n    test-host:\n        runs-on: ubuntu-24.04\n" > .github/workflows/ci.yml'
+check_git_with_base "$all" \
+    'printf "name: CI\njobs:\n    quick:\n        runs-on: ubuntu-24.04\n    test-host:\n        runs-on: ubuntu-24.04\n" > .github/workflows/ci.yml' \
+    'printf "name: CI\njobs:\n    quick:\n        runs-on: &r ubuntu-24.04\n    test-host:\n        runs-on: *r\n" > .github/workflows/ci.yml'
 check_git_with_base "$all" \
     'printf "name: CI\njobs:\n    quick:\n        runs-on: ubuntu-24.04\n    test-host:\n        runs-on: ubuntu-24.04\n" > .github/workflows/ci.yml' \
     'printf "name: CI\njobs:\n    quick:\n        runs-on: ubuntu-24.04\n    extra_job:\n        runs-on: ubuntu-24.04\n    test-host:\n        runs-on: ubuntu-24.04\n" > .github/workflows/ci.yml'

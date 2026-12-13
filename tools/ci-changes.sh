@@ -13,6 +13,8 @@
 
 set -euo pipefail
 
+script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+
 base=${1:-}
 head_ref=${2:-}
 
@@ -138,21 +140,52 @@ raise SystemExit(0 if signature(base_md) == signature(head_md) else 1)
     return 0
 }
 
-# Returns 0 iff base is provided and ONLY top-level comments and/or the `quick:` job changed in .github/workflows/ci.yml.
+# Returns 0 iff base is provided and ONLY YAML comments and/or the `jobs.quick` job changed in .github/workflows/ci.yml.
+# Parses both revisions through the trusted base's shared YAML 1.2 AST parser (tools/lib/workflow_yaml.py).
 ci_yml_only_quick_changed() {
     [ -n "$base" ] || return 1
     python3 -I -S -B -c '
-import os, re, subprocess, sys
-base_ref, head_ref = sys.argv[1], sys.argv[2]
-p = subprocess.run(["git", "show", f"{base_ref}:.github/workflows/ci.yml"], capture_output=True, text=True, check=False)
-if p.returncode != 0:
-    raise SystemExit(1)
-base_yml = p.stdout
-if head_ref:
-    q = subprocess.run(["git", "show", f"{head_ref}:.github/workflows/ci.yml"], capture_output=True, text=True, check=False)
-    if q.returncode != 0:
+import importlib.util, os, subprocess, sys, tempfile
+
+base_ref, head_ref, script_dir = sys.argv[1], sys.argv[2], sys.argv[3]
+
+def git_show(ref: str, rel: str) -> str | None:
+    p = subprocess.run(["git", "show", f"{ref}:{rel}"], capture_output=True, text=True, check=False)
+    return p.stdout if p.returncode == 0 else None
+
+# Load workflow_yaml.py from the trusted base revision so an untrusted candidate tree cannot tamper
+# with the YAML parser. Fall back beside script_dir only when invoked from a separate trusted
+# checkout against a synthetic test repository (e.g. tools/tests/ci-changes.sh temp repos).
+parser_src = git_show(base_ref, "tools/lib/workflow_yaml.py")
+if parser_src is None:
+    top = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=False)
+    script_repo = os.path.realpath(os.path.dirname(script_dir))
+    cwd_repo = os.path.realpath(top.stdout.strip()) if top.returncode == 0 and top.stdout.strip() else ""
+    local_parser = os.path.join(script_dir, "lib", "workflow_yaml.py")
+    if cwd_repo and cwd_repo != script_repo and not os.path.islink(local_parser) and os.path.isfile(local_parser):
+        with open(local_parser, encoding="utf-8") as fh:
+            parser_src = fh.read()
+    else:
         raise SystemExit(1)
-    head_yml = q.stdout
+
+with tempfile.TemporaryDirectory() as tmpdir:
+    mod_path = os.path.join(tmpdir, "workflow_yaml.py")
+    with open(mod_path, "w", encoding="utf-8") as fh:
+        fh.write(parser_src)
+    spec = importlib.util.spec_from_file_location("_ci_changes_workflow_yaml", mod_path)
+    if spec is None or spec.loader is None:
+        raise SystemExit(1)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+
+base_yml = git_show(base_ref, ".github/workflows/ci.yml")
+if base_yml is None:
+    raise SystemExit(1)
+if head_ref:
+    head_yml = git_show(head_ref, ".github/workflows/ci.yml")
+    if head_yml is None:
+        raise SystemExit(1)
 else:
     rel = ".github/workflows/ci.yml"
     if os.path.islink(rel) or not os.path.isfile(rel):
@@ -160,65 +193,46 @@ else:
     with open(rel, encoding="utf-8") as fh:
         head_yml = fh.read()
 
-JOB_RE = re.compile(r"^ {4}([A-Za-z_][A-Za-z0-9_-]*):[ \t]*(?:#.*)?$")
-def parse_sections(text: str):
-    pre = []
-    jobs = {}
-    in_jobs = False
-    cur = None
-    for raw in text.splitlines():
-        if not in_jobs:
-            if raw == "jobs:":
-                in_jobs = True
-            elif not raw.strip() or raw.lstrip().startswith("#"):
-                continue
-            else:
-                pre.append(raw)
-        else:
-            if not raw.strip():
-                if cur is not None:
-                    jobs[cur].append(raw)
-                continue
-            indent = len(raw) - len(raw.lstrip(" "))
-            if raw.startswith("\t") or indent < 4:
-                if indent == 0 and raw.startswith("#"):
-                    continue
-                return None
-            if indent == 4:
-                if raw[4:].startswith("#"):
-                    continue
-                m = JOB_RE.match(raw)
-                if not m:
-                    return None
-                cur = m.group(1)
-                if cur in jobs:
-                    return None
-                jobs[cur] = [raw]
-            elif cur is not None:
-                jobs[cur].append(raw)
-            else:
-                return None
-    if not jobs or "quick" not in jobs:
-        return None
-    # Strip trailing blank lines from each job block so comments between jobs do not perturb neighbors.
-    for k, lines in jobs.items():
-        while lines and not lines[-1].strip():
-            lines.pop()
-    return pre, jobs
+class _InvalidYaml(Exception):
+    pass
 
-a = parse_sections(base_yml)
-b = parse_sections(head_yml)
-if a is None or b is None:
-    raise SystemExit(1)
-pre_a, jobs_a = a
-pre_b, jobs_b = b
-if pre_a != pre_b or set(jobs_a) != set(jobs_b):
-    raise SystemExit(1)
-for k in jobs_a:
-    if k != "quick" and jobs_a[k] != jobs_b[k]:
-        raise SystemExit(1)
-raise SystemExit(0)
-' "$base" "$head_ref" 2>/dev/null
+def normalize_without_quick(source: str):
+    doc = mod.parse_workflow_yaml(source, file=".github/workflows/ci.yml")
+    if doc.fatal or doc.problems or doc.root is None or doc.anchors or doc.explicit_tags or doc.alias_references:
+        return None
+
+    def to_data(node):
+        if isinstance(node, mod.ScalarNode):
+            return ("s", node.value, node.style in ("\x27", "\""))
+        if isinstance(node, mod.SequenceNode):
+            return ("seq", [to_data(item) for item in node.value])
+        if isinstance(node, mod.MappingNode):
+            out = {}
+            for k, v in node.value:
+                if not isinstance(k, mod.ScalarNode):
+                    raise _InvalidYaml()
+                out[k.value] = to_data(v)
+            return ("map", out)
+        raise _InvalidYaml()
+
+    try:
+        root = to_data(doc.root)
+    except _InvalidYaml:
+        return None
+    if root[0] != "map":
+        return None
+    top_map = dict(root[1])
+    jobs = top_map.get("jobs")
+    if not isinstance(jobs, tuple) or jobs[0] != "map" or "quick" not in jobs[1]:
+        return None
+    other_jobs = {k: v for k, v in jobs[1].items() if k != "quick"}
+    top_map["jobs"] = ("map", other_jobs)
+    return top_map
+
+a = normalize_without_quick(base_yml)
+b = normalize_without_quick(head_yml)
+raise SystemExit(0 if a is not None and b is not None and a == b else 1)
+' "$base" "$head_ref" "$script_dir" 2>/dev/null
 }
 
 # The static website publishes the guides listed in this catalog. A newly added guide must select static-site
