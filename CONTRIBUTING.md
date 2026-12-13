@@ -129,6 +129,13 @@ archive allowlist.
 | `docs/`, `CONTRIBUTING.md`, `AGENTS.md`, `FOR-AGENTS.md`, `llms.txt` | no | Contributor references, agent references, and release-pinned `llms.txt` index |
 | `.github/`, `.agents/`, `.claude/` | no | GitHub Actions workflows, CODEOWNERS, mention/AI-credit lists, PR template, Dependabot, and contributor skills |
 
+### Parsing and configuration discipline
+
+Structured formats and repository data must stay resilient to formatting and markup changes:
+
+- **Never parse structured formats with ad-hoc regexes:** Use the real parser, AST, or DOM API instead of regex or line-scraping — `DOMParser` and Playwright locators for HTML/DOM, `tools/lib/workflow_yaml.py` for YAML, `tools/lib/js_ast.py` for JS, `TwigAstContractAnalyzer` for Twig, `PhpToken` (`tools/lib/php-sinks.php`) for PHP, and strict `json.loads` for JSON. Limit regexes to flat scalar tokens (recipe slugs, semver strings, commit SHAs).
+- **Single source of truth in `config/`:** Define structured repository metadata once in canonical JSON under `config/` (registered in [`config/index.json`](config/index.json)) and generate Markdown views from it (such as `config/project/ontology.json` → `docs/ONTOLOGY.md` and `config/tests/inventory.json` → `docs/TEST-INVENTORY.md`) instead of parsing hand-edited Markdown tables.
+
 ## Setup
 
 Docker is enough to run the Symfony test host locally ([Symfony Docker](https://github.com/dunglas/symfony-docker),

@@ -9,7 +9,7 @@ Follow `AGENTS.md` and the authorized task. Writing the test first is recommende
 
 ## 1. Port-vs-adapter and prove-red checkpoint
 
-- Prefer separating reusable **ports** from thin **adapters** and reusing existing AST/CI/recipe ports (`tools/lib/workflow_yaml.py`, `tools/lib/js_ast.py`, `TwigAstContractAnalyzer.php`, `tools/lib/php-sinks.php`, strict `json.loads`, `tools/check`, recipe primitives) over ad-hoc structured-language regexes, duplicated repo-config lists, or extra meta-guardrails. When an existing check gets in the way of clean work, call it out and propose simplifying it.
+- Never parse or scrape HTML, YAML, Twig, JS/TS, PHP, or JSON with ad-hoc regexes in tests or tools — use `DOMParser` / Playwright locators for HTML, `tools/lib/workflow_yaml.py`, `tools/lib/js_ast.py`, `TwigAstContractAnalyzer.php`, `tools/lib/php-sinks.php`, and strict `json.loads`. Keep structured repo data in canonical JSON under `config/` (never hand-parsed Markdown tables), separate reusable **ports** from thin **adapters**, and avoid stacking extra meta-guardrails. When an existing check gets in the way of clean work, call it out and propose simplifying it.
 - Prove-red pattern: **baseline green** -> **defect fails with the expected guarantee diagnostic** (expected vs received, not a timeout, syntax, or setup error) -> **safe control still passes**.
 
 ## 2. Place the test at the right layer
