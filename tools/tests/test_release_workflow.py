@@ -650,6 +650,7 @@ exec {quoted_git} "$@"
         ]
         self.assertEqual(len(pinned_check), 1, "check checks out exact immutable steps.commit.outputs.commit")
         self.assertTrue(commit_idx < pinned_check[0] < check_plan_idx, "check pins checkout before release-plan.sh")
+        self.assertIn('[ "$(git rev-parse HEAD)" = "$COMMIT" ]', check_steps[check_plan_idx].get("run", ""))
 
         verify_idx = next(i for i, s in enumerate(release_steps) if s.get("id") == "verify-commit")
         rel_plan_idx = next(i for i, s in enumerate(release_steps) if s.get("id") == "plan")
@@ -661,6 +662,7 @@ exec {quoted_git} "$@"
         ]
         self.assertEqual(len(pinned_release), 1, "release checks out exact immutable needs.check.outputs.commit")
         self.assertTrue(verify_idx < pinned_release[0] < rel_plan_idx, "release pins checkout before release-plan.sh")
+        self.assertIn('[ "$(git rev-parse HEAD)" = "$COMMIT" ]', release_steps[rel_plan_idx].get("run", ""))
         sync_dev = job_text("sync-dev")
         self.assertRegex(sync_dev, r"environment: release-sync", "sync-dev runs only in the release-sync environment")
         self.assertRegex(sync_dev, r"permissions:\s*\n\s+contents: read", "sync-dev holds no GITHUB_TOKEN write scope")

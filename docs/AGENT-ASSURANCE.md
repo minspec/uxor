@@ -61,8 +61,9 @@ routine recipe or documentation edits. It fails when:
 - dependencies, test-host build output, website vendor/cache or Playwright results are tracked, any `.mjs`/`.cjs`/`.mts`/`.cts`
   file is tracked outside `tests/e2e/`, any JS/TS file or Node.js shebang script is tracked under `tools/` (outside
   `tools/tests/fixtures/`), a tracked symlink appears anywhere outside the verified `.claude/skills/<name>` mirrors,
-  a workflow or `tools/check` invokes Python without `-I -S -B` isolation, or any `tools/**/__init__.py` package marker
-  is non-empty or a symlink;
+  a test-host Compose file declares `secrets`, `ssh`, `include`/`extends`, `privileged`, or unreviewed `build`
+  directives, a workflow or `tools/check` invokes Python without `-I -S -B` isolation, or any `tools/**/__init__.py`
+  package marker is non-empty or a symlink;
 - `SECURITY.md` does not support the latest released minor series;
 - the owner rules in `.github/CODEOWNERS` or `AGENTS.md`'s required prompt-injection, credential, policy-check,
   fresh release-verification, and ontology-carrier instructions are removed.

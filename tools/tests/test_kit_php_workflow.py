@@ -350,6 +350,7 @@ class KitPhpWorkflowTest(unittest.TestCase):
 
         directory, _ = self._repository(
             {
+                ".gitignore": "/test-host/vendor/\n/test-host/var/\n/test-host/assets/vendor/\n",
                 "button/templates/components/Button.html.twig": "<button>ok</button>\n",
                 "tools/build-static.sh": "#!/usr/bin/env bash\necho RAN_BUILD_STATIC\n",
             }
@@ -365,7 +366,11 @@ class KitPhpWorkflowTest(unittest.TestCase):
         }
         subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=directory, env=env_git, check=True)
 
-        # Clean tree passes the guard and runs build-static.sh.
+        # Clean tree (including expected gitignored build outputs) passes the guard and runs build-static.sh.
+        for ignored_rel in ("test-host/vendor/autoload.php", "test-host/var/cache/dev.php", "test-host/assets/vendor/installed.php"):
+            ignored_file = directory / ignored_rel
+            ignored_file.parent.mkdir(parents=True, exist_ok=True)
+            ignored_file.write_text("<?php\n", encoding="utf-8")
         clean = _run(script, directory, {"GITHUB_REPOSITORY": "minspec/uxor"})
         self.assertEqual(clean.returncode, 0, clean.stdout + clean.stderr)
         self.assertIn("RAN_BUILD_STATIC", clean.stdout)
