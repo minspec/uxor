@@ -67,6 +67,7 @@ class VerificationDocsTest(unittest.TestCase):
             "tools/lib/__init__.py",
             "tools/lib/kit.py",
             "tools/test_inventory.py",
+            "config/tests/inventory.json",
             "docs/TEST-INVENTORY.md",
             "FOR-AGENTS.md",
             *(rel for rel in tracked_tools if rel and (REPO_ROOT / rel).is_file()),

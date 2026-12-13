@@ -21,12 +21,14 @@ from tools.lib.config import (
     KIT_CONFIG_REL,
     ONTOLOGY_CONFIG_REL,
     PROJECT_CONFIG_REL,
+    TEST_INVENTORY_CONFIG_REL,
     WEBSITE_SITE_CONFIG_REL,
     load_agent_setup_config,
     load_browser_scope_config,
     load_config_index,
     load_kit_config,
     load_project_config,
+    load_test_inventory_config,
     validate_config_index,
     validate_project_config_consistency,
     validate_toolchain_parity,
@@ -93,6 +95,12 @@ class ConfigTest(unittest.TestCase):
         index = load_config_index(REPO_ROOT)
         self.assertEqual(len(index["files"]), len(ALL_CONFIG_RELS))
         self.assertEqual(validate_config_index(REPO_ROOT), [])
+
+    def test_live_test_inventory_config_loads_strictly(self) -> None:
+        inv = load_test_inventory_config(REPO_ROOT)
+        self.assertEqual(inv["version"], 1)
+        self.assertTrue(inv["matrix"]["rows"])
+        self.assertTrue(inv["rulesAndTests"]["rows"])
 
     def test_website_quickstart_commands_match_install_md(self) -> None:
         site_data = json.loads((REPO_ROOT / WEBSITE_SITE_CONFIG_REL).read_text(encoding="utf-8"))
@@ -163,6 +171,12 @@ class ConfigTest(unittest.TestCase):
             kit.write_text('{"version": 2}\n', encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "version must be 1"):
                 load_kit_config(root)
+
+            inv = root / TEST_INVENTORY_CONFIG_REL
+            inv.parent.mkdir(parents=True, exist_ok=True)
+            inv.write_text('{"version": 2}\n', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "version must be 1"):
+                load_test_inventory_config(root)
 
             agent = root / AGENT_SETUP_CONFIG_REL
             agent.parent.mkdir(parents=True, exist_ok=True)

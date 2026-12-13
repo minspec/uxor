@@ -16,7 +16,7 @@ Follow `AGENTS.md` and the authorized task. Reuse existing recipe ports (`attrib
 4. **Optional PHP (`<recipe>/src/UXor/<Recipe>/`, namespace `App\UXor\<Recipe>`)**: add PSR-4 autoloading in `test-host/composer.json`, register services in `test-host/config/services.yaml` when defining Twig extensions/components/services, add `<recipe>/src` to `mago.toml` (`[source].paths`), and document the PHP API by hand in `<recipe>/README.md`.
 5. **Documentation (`<recipe>/README.md`)**: `# Title`, one-line summary, first example, `## Installation` with only `::: installation`, `## Usage` with ```` ```twig {"preview":true} ```` examples, and `## API Reference` with `::: api-reference`.
 6. **Test-host fixtures, hostile props, CSS, and screenshots**: register form blocks in `test-host/src/Kit/PreviewForms.php`, tag/link/image/POST props in `test-host/src/Command/HostilePropsCommand.php`, and new CSS source paths in `test-host/assets/styles/toolkit-fixtures.css` + `tests/e2e/prepare-tests.mjs`; rebuild CSS (`(cd test-host && php bin/console tailwind:build)`), then record and inspect missing baselines (`npx playwright test --project=examples --update-snapshots=missing`).
-7. **Tests, contrast, catalog, and changelog**: add a Playwright spec (and `/lab` route/template/`lab-pages.json` for Turbo/Live labs), add the `docs/TEST-INVENTORY.md` row (`python3 -I -S -B tools/test_inventory.py`), add new token pairs to `config/tests/contrast-pairs.json`, add the `docs/RECIPES.md` row (`✦` for controllers), run `python3 -I -S -B tools/llms_txt.py`, and add a `CHANGELOG.md` entry.
+7. **Tests, contrast, catalog, and changelog**: add a Playwright spec (and `/lab` route/template/`lab-pages.json` for Turbo/Live labs), update `config/tests/inventory.json` and regenerate `docs/TEST-INVENTORY.md` (`python3 -I -S -B tools/test_inventory.py --write`), add new token pairs to `config/tests/contrast-pairs.json`, add the `docs/RECIPES.md` row (`✦` for controllers), run `python3 -I -S -B tools/llms_txt.py`, and add a `CHANGELOG.md` entry.
 
 ## Adding, moving, or removing a test-host route
 
@@ -24,11 +24,11 @@ Update every route registry together:
 - `uxor_security` category on the route or controller (plus `uxor_csrf` for non-`/lab` POST routes; verified by `RouteSecurityTest`).
 - `/lab` path in `config/tests/lab-pages.json` (or non-GET entry with reason in `NON_PAGE_ROUTES` in `test-host/tests/Functional/LabPageInventoryTest.php`).
 - Path lists in `test-host/tests/Security/SecurityHeadersTest.php` and `tests/e2e/inventory.ts`.
-- Citations and screenshot baselines in `docs/TEST-INVENTORY.md`.
+- Citations and screenshot baselines in `config/tests/inventory.json` (regenerate `docs/TEST-INVENTORY.md` with `python3 -I -S -B tools/test_inventory.py --write`).
 
 ## Renaming or removing recipes, routes, or CI/test names
 
-- Update every reader and fixture together (`tools/ci-changes.sh`, `tools/tests/ci-changes.sh`, `tools/ci/plan_lanes.py`, `.github/workflows/*.yml`, `docs/TEST-INVENTORY.md`, `tools/monthly/trends.py`, `playwright.config.ts`).
+- Update every reader and fixture together (`tools/ci-changes.sh`, `tools/tests/ci-changes.sh`, `tools/ci/plan_lanes.py`, `.github/workflows/*.yml`, `config/tests/inventory.json`, `docs/TEST-INVENTORY.md`, `tools/monthly/trends.py`, `playwright.config.ts`).
 - Remove obsolete `<recipe>/tests/screenshots/*.png` baselines when renaming or deleting examples (recipes load directly from `<recipe>/`, so there are no synced copies under `test-host/`).
 - Shipped names are compatibility interfaces: document breaking changes and migration steps in `CHANGELOG.md`.
 

@@ -290,7 +290,7 @@ while IFS= read -r path; do
         config/tests/contrast-pairs.json) on contrast ;;
         # Kit PHP's LabPageInventoryTest and the browser accessibility scan read the same list of lab pages.
         config/tests/lab-pages.json) on php test-host ;;
-        config/tests/perf-baseline.json | config/tests/planted-faults.json) ;;
+        config/tests/inventory.json | config/tests/perf-baseline.json | config/tests/planted-faults.json) ;;
         config/tools/agent-setup.json) ;;
         config/tools/phpstan.neon) on php ;;
         config/website/site.json) on static-site ;;

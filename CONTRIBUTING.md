@@ -71,7 +71,7 @@ Use this index to find the canonical guide, local verification command, or task 
 | [`.devcontainer/devcontainer.json`](.devcontainer/devcontainer.json) | Optional digest-pinned PHP 8.4 + Composer + Git devcontainer (no Docker socket forwarding, no automatic lifecycle hooks) |
 | [`docs/CI.md`](docs/CI.md) | Unified CI and workflows reference: all 9 GitHub Actions workflows, change-based lane selection, targeted vs. full browser shards, caches, audits, release checks, and failure diagnosis |
 | [`docs/TESTING.md`](docs/TESTING.md) | Testing patterns cookbook: Playwright, Turbo, Live Components, PHPUnit, Symfony profiler diagnostics, hostile props, CSP, accessibility, Tier 3 mechanics, and fault injection |
-| [`docs/TEST-INVENTORY.md`](docs/TEST-INVENTORY.md) | Executable coverage matrix mapping recipes, transitions, browser specs, and PHPUnit classes (enforced by `tools/test_inventory.py`) |
+| [`docs/TEST-INVENTORY.md`](docs/TEST-INVENTORY.md) | Executable coverage matrix mapping recipes, transitions, browser specs, and PHPUnit classes (source: `config/tests/inventory.json`, generated and enforced by `tools/test_inventory.py`) |
 | [`docs/AGENT-ASSURANCE.md`](docs/AGENT-ASSURANCE.md) | Repository trust boundaries, `tools/security_policy.py` review-aid gates, CODEOWNERS seam protection, and adversarial agent evaluation |
 | [`docs/ONTOLOGY.md`](docs/ONTOLOGY.md) | Maintainer-ratified project ontology: durable architectural boundaries, canonical terms, and retired vocabulary (source: `config/project/ontology.json`) |
 | [`docs/TEST-HOST-SECURITY.md`](docs/TEST-HOST-SECURITY.md) | Test host deployment boundary, production fail-closed guard, and route trust inventory |
@@ -328,8 +328,9 @@ checks, and discovery indexes:
    `<recipe>/tests/screenshots/*-{light,dark}.png`, and commit them with the recipe.
 6. **Add browser & inventory coverage:** give any recipe with a controller a spec (`<recipe>/tests/*.spec.ts` or a `/lab`
    scenario in `test-host/src/Controller/LabController.php`, `test-host/templates/lab/`, `tests/e2e/lab.<scenario>.spec.ts`,
-   and `config/tests/lab-pages.json` / `NON_PAGE_ROUTES` in `LabPageInventoryTest.php`), add both its `## The matrix`
-   row and `recipe:<slug>` citation in [`docs/TEST-INVENTORY.md`](docs/TEST-INVENTORY.md) (`python3 -I -S -B tools/test_inventory.py`),
+   and `config/tests/lab-pages.json` / `NON_PAGE_ROUTES` in `LabPageInventoryTest.php`), add both its `matrix` row
+   and `recipe:<slug>` citation in `config/tests/inventory.json` and regenerate
+   [`docs/TEST-INVENTORY.md`](docs/TEST-INVENTORY.md) (`python3 -I -S -B tools/test_inventory.py --write`),
    and add any new color pair to `config/tests/contrast-pairs.json` (4.5:1 text; 3:1 icons, bars, and focus rings).
 7. **Register and verify:** add the recipe to [`docs/RECIPES.md`](docs/RECIPES.md) (mark `✦` if it ships a controller),
    run `python3 -I -S -B tools/llms_txt.py`, add a `CHANGELOG.md` entry under `## [Unreleased]`, commit, and run
@@ -338,7 +339,7 @@ checks, and discovery indexes:
 **A test-host route** updates four places together: its `uxor_security` category (and `uxor_csrf` for non-`/lab` POST
 routes, checked by `RouteSecurityTest`; see [`docs/TEST-HOST-SECURITY.md`](docs/TEST-HOST-SECURITY.md)),
 `config/tests/lab-pages.json` or `NON_PAGE_ROUTES`, path lists in `SecurityHeadersTest.php` and `tests/e2e/inventory.ts`,
-and rows/baselines in `docs/TEST-INVENTORY.md`.
+and rows/baselines in `config/tests/inventory.json` (regenerating `docs/TEST-INVENTORY.md` with `python3 -I -S -B tools/test_inventory.py --write`).
 
 ## Docs
 
@@ -407,7 +408,7 @@ commits (no squash or rebase), and target every ordinary contribution at `dev`.
 - **Commit format:** `type` is `feat`, `fix`, `docs`, `test`, `ci`, `chore`, or `refactor`; `scope` is a recipe or area
   in `lower-kebab-case` (for example `feat(stat-card): show the trend as text`). Pull request titles follow the same
   format; keep each PR to one topic and use [the PR template](.github/pull_request_template.md) to explain affected
-  guarantees, `docs/TEST-INVENTORY.md` updates, and exact check results (passed, failed, or not run).
+  guarantees, test inventory updates (`config/tests/inventory.json` -> `docs/TEST-INVENTORY.md`), and exact check results (passed, failed, or not run).
 - **Branches:**
   - `main`: latest published release (only same-repository `dev` or `release/X.Y.Z` may target it; *Release checks*
     rejects ordinary PRs to `main`).

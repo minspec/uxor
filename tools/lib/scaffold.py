@@ -885,7 +885,7 @@ def format_next_steps(
     )
     if spec.stimulus or spec.with_test:
         lines.append(
-            f"  {step}. Update docs/TEST-INVENTORY.md ({inv_hint}) and add a CHANGELOG.md entry under `## [Unreleased]`."
+            f"  {step}. Update config/tests/inventory.json ({inv_hint}), run `python3 -I -S -B tools/test_inventory.py --write`, and add a CHANGELOG.md entry under `## [Unreleased]`."
         )
         step += 1
 

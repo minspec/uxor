@@ -139,7 +139,7 @@ check 'workflows'                 .github/workflows/monthly.yml
 # projects only; their cases are Tool tests', the inventory names the specs (Contrast)
 check 'workflows'                 .github/workflows/release-checks.yml
 check ''                          tools/ci/release_timings.py tools/ci/release_checks.py tools/ci/release_evidence.py tools/ci/release_failure.py
-check ''                          config/index.json config/tests/perf-baseline.json config/tools/agent-setup.json
+check ''                          config/index.json config/tests/inventory.json config/tests/perf-baseline.json config/tools/agent-setup.json
 check ''                          tools/tests/test_release_timings.py
 check ''                          tests/e2e/release.fuzz.spec.ts tests/e2e/release.long-session.spec.ts
 check 'test-host'                 tests/e2e/leak-detector.mjs tests/e2e/coverage.test.mjs tests/e2e/leak-detector.test.mjs
