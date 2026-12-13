@@ -2819,6 +2819,11 @@
         "coveredBy": "`tools/lib/js_ast.py`, `tools/tests/test_js_ast.py`"
       },
       {
+        "guarantee": "Repository tools and browser specs do not introduce new structured HTML or YAML regexes (enforced via Python `ast` and `tools/lib/js_ast.py` shrinking ratchet, with HTML and YAML structural-perturbation witnesses for `tools/plant-fault.py` and `tools/tests/workflow_step.py`)",
+        "scope": "unit, static policy",
+        "coveredBy": "`tools/tests/test_structured_parsers.py`, `tools/tests/workflow_step.py`, `tools/plant-fault.py`"
+      },
+      {
         "guarantee": "Static security and contract checkers prove sensitivity through reusable five-way negative witnesses (baseline pass, defect fail with expected diagnostic, safe control pass, and boundary variants)",
         "scope": "unit",
         "coveredBy": "`tools/tests/witnesses.py`, `tools/tests/test_witnesses.py`"

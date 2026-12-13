@@ -13,13 +13,21 @@ import posixpath
 import re
 import shlex
 import subprocess
+import sys
 import tempfile
 from typing import Any
 import unittest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from tools.tests.workflow_step import load_yaml, workflow_jobs  # noqa: E402
+
 WORKFLOW_PATH = ".github/workflows/audit.yml"
 WORKFLOW = (REPO_ROOT / WORKFLOW_PATH).read_text(encoding="utf-8")
+WORKFLOW_DATA = load_yaml(WORKFLOW, file=WORKFLOW_PATH)
+JOBS_MAP = workflow_jobs(WORKFLOW, file=WORKFLOW_PATH)
 
 TOKEN_VARIABLE = "AUDIT_GITHUB_TOKEN"
 LANE_CONFIG = "config/packages/zz_audit_github.yaml"
@@ -51,74 +59,67 @@ def _tracked_importmaps() -> list[str]:
 IMPORTMAPS = _tracked_importmaps()
 
 
-def _jobs() -> list[dict[str, str]]:
-    """The jobs of audit.yml (this repository's layout: jobs at 4 spaces, steps at 12), by id."""
-    body = WORKFLOW[WORKFLOW.index("\njobs:\n") :]
+def _jobs() -> list[dict[str, Any]]:
+    """The jobs of audit.yml parsed via workflow_yaml AST."""
     return [
-        {"id": match.group(1), "text": match.group(2)}
-        for match in re.finditer(
-            r"^ {4}([a-z][a-z0-9-]*):\n([\s\S]*?)(?=^ {4}[a-z][a-z0-9-]*:\n|\Z)",
-            body,
-            re.MULTILINE,
-        )
+        {"id": job_id, "cfg": job_cfg}
+        for job_id, job_cfg in JOBS_MAP.items()
+        if isinstance(job_cfg, dict)
     ]
 
 
-def _steps(job: dict[str, str]) -> list[str]:
-    return re.split(r"^ {12}- ", job["text"], flags=re.MULTILINE)[1:]
+def _steps(job: dict[str, Any]) -> list[dict[str, Any]]:
+    return [step for step in (job["cfg"].get("steps") or []) if isinstance(step, dict)]
 
 
-def _script(step: str) -> str:
-    """A step's shell script: its `run:` value, one line or a block, comment lines left out."""
-    match = re.search(r"^ {12,14}run: ?(.*)\n((?: {16,}.*\n?|\s*\n)*)", f"{step}\n", re.MULTILINE)
-    if not match:
-        return ""
-    body = match.group(2) if match.group(1) in ("|", ">") else f"{match.group(1)}\n"
-    # dedented as YAML's block scalar is, so a heredoc keeps its own indentation
-    lines = [line for line in body.split("\n") if line.strip() and not line.strip().startswith("#")]
-    if not lines:
-        return ""
-    indent = min(len(line) - len(line.lstrip()) for line in lines)
-    return "\n".join(line[indent:] for line in lines)
+def _script(step: dict[str, Any]) -> str:
+    """A step's shell script: its `run:` value with comment lines left out."""
+    raw = str(step.get("run") or "")
+    lines = [line for line in raw.split("\n") if line.strip() and not line.strip().startswith("#")]
+    return "\n".join(lines)
 
 
-def _runs_command(step: str, command: str) -> bool:
+def _runs_command(step: dict[str, Any], command: str) -> bool:
     """Whether a step's script runs `bin/console [options] <command>` as a command, not as an argument."""
     pattern = rf"(?:^\s*|[;&|]\s*)(?:php\s+)?(?:\./)?bin/console(?:\s+-[^\s]+)*\s+{re.escape(command)}\b"
     return re.search(pattern, _script(step), re.MULTILINE) is not None
 
 
-def _non_failing(step: str) -> bool:
-    return bool(re.search(r"^ {14}continue-on-error: true\b", step, re.MULTILINE)) or bool(
-        re.search(r"\|\|\s*(?:true|:)\s*$", step, re.MULTILINE)
+def _non_failing(step: dict[str, Any]) -> bool:
+    return str(step.get("continue-on-error") or "").strip().lower() == "true" or bool(
+        re.search(r"\|\|\s*(?:true|:)\s*$", _script(step), re.MULTILINE)
     )
 
 
-def _directories(job: dict[str, str]) -> list[str]:
+def _directories(job: dict[str, Any]) -> list[str]:
     """The directories a job works in: its matrix's `directory:` values, or its literal working directories."""
-    matrix = [match.group(1) for match in re.finditer(r"^ {20,22}directory: (\S+)\s*$", job["text"], re.MULTILINE)]
-    if matrix:
-        return matrix
-    return [match.group(1) for match in re.finditer(r"^ {14}working-directory: ([^$\s][^\s]*)\s*$", job["text"], re.MULTILINE)]
+    matrix = (job["cfg"].get("strategy") or {}).get("matrix") or {}
+    include = matrix.get("include") or []
+    matrix_dirs = [str(item["directory"]) for item in include if isinstance(item, dict) and "directory" in item]
+    if matrix_dirs:
+        return matrix_dirs
+    return [
+        str(step["working-directory"])
+        for step in _steps(job)
+        if isinstance(step.get("working-directory"), str) and not str(step["working-directory"]).startswith("$")
+    ]
 
 
-def _audit_jobs() -> list[dict[str, str]]:
+def _audit_jobs() -> list[dict[str, Any]]:
     return [job for job in _jobs() if any(_runs_command(step, "importmap:audit") for step in _steps(job))]
 
 
-def _required_audit_jobs() -> list[dict[str, str]]:
+def _required_audit_jobs() -> list[dict[str, Any]]:
     found = _audit_jobs()
     if not found:
         raise AssertionError(f"{WORKFLOW_PATH} has a job running importmap:audit")
     return found
 
 
-def _condition(text: str, indent: int) -> str | None:
-    """A step's or job's `if:` (none: always), at its own indentation."""
-    match = re.search(rf"^ {{{indent}}}if: (.+)$", text, re.MULTILINE)
-    if not match:
-        return None
-    return re.sub(r"\s+#.*$", "", match.group(1)).strip()
+def _condition(node: dict[str, Any]) -> str | None:
+    """A step's or job's `if:` (none: always)."""
+    raw = node.get("if")
+    return str(raw).strip() if raw is not None else None
 
 
 def _evaluate(expression: str | None, *, event: str, outputs: dict[str, str] | None = None) -> bool:
@@ -147,25 +148,18 @@ def _evaluate(expression: str | None, *, event: str, outputs: dict[str, str] | N
     )
 
 
-def _step_env(step: str) -> dict[str, str]:
-    """A step's own `env:` mapping (at 14 spaces, its entries at 16 or more), as name => value."""
-    match = re.search(r"^ {14}env:\n((?: {16,}.*\n?)*)", f"{step}\n", re.MULTILINE)
-    block = match.group(1) if match else ""
-    return {
-        m.group(1): m.group(2)
-        for m in re.finditer(r"^ {16,}([A-Za-z_][A-Za-z0-9_]*):\s*(.*?)\s*$", block, re.MULTILINE)
-    }
+def _step_env(step: dict[str, Any]) -> dict[str, str]:
+    """A step's own `env:` mapping, as name => value."""
+    env = step.get("env")
+    return {str(k): str(v) for k, v in env.items()} if isinstance(env, dict) else {}
 
 
 class ImportmapAuditTest(unittest.TestCase):
-    def _guard_selects(self, job: dict[str, str], directory: str, changed: str) -> bool:
-        guard = next(
-            (step for step in _steps(job) if re.search(r"^id: changed$|^ {14}id: changed$", step, re.MULTILINE)),
-            None,
-        )
+    def _guard_selects(self, job: dict[str, Any], directory: str, changed: str) -> bool:
+        guard = next((step for step in _steps(job) if step.get("id") == "changed"), None)
         self.assertIsNotNone(guard, f"{job['id']} has a changed-files guard")
         assert guard is not None
-        self.assertTrue(_evaluate(_condition(guard, 14), event="pull_request"), f"{job['id']}: its guard runs on a pull request")
+        self.assertTrue(_evaluate(_condition(guard), event="pull_request"), f"{job['id']}: its guard runs on a pull request")
 
         with tempfile.TemporaryDirectory(prefix="importmap-audit-guard-") as tmp:
             scratch = Path(tmp)
@@ -211,8 +205,8 @@ class ImportmapAuditTest(unittest.TestCase):
             output = scratch / ".github-output"
             output.write_text("", encoding="utf-8")
             env = {**os.environ, "GITHUB_OUTPUT": str(output)}
-            for match in re.finditer(r"^ {18}([A-Z_][A-Z0-9_]*): (.+)$", guard, re.MULTILINE):
-                env[match.group(1)] = re.sub(r"\$\{\{\s*matrix\.directory\s*\}\}", directory, match.group(2).strip())
+            for env_name, env_val in _step_env(guard).items():
+                env[env_name] = re.sub(r"\$\{\{\s*matrix\.directory\s*\}\}", directory, env_val.strip())
 
             result = subprocess.run(
                 ["bash", "-e", "-c", _script(guard)],
@@ -365,27 +359,24 @@ class ImportmapAuditTest(unittest.TestCase):
         for item in audits:
             job_id, step = item["job"], item["step"]
             self.assertFalse(_non_failing(step), f"{job_id}: the importmap:audit step neither continues on error nor ends in || true")
-            for line in [text for text in step.split("\n") if "importmap:audit" in text]:
+            script = _script(step)
+            for line in [text for text in script.split("\n") if "importmap:audit" in text]:
                 self.assertNotRegex(line, r"\|\|", f"{job_id}: importmap:audit's status is not replaced: {line.strip()}")
                 if re.search(r"[^|]\|[^|]", line):
                     self.assertRegex(
-                        step,
+                        script,
                         r"set -o pipefail|set -[a-z]*o pipefail",
                         f"{job_id}: a piped importmap:audit keeps its status (pipefail)",
                     )
 
     def test_pull_requests_changing_importmap_start_audit_and_lane_runs(self) -> None:
-        paths = WORKFLOW[WORKFLOW.index("    pull_request:") : WORKFLOW.index("    workflow_dispatch:")]
-        path_lines = [line.strip() for line in paths.split("\n")]
+        pr_paths = ((WORKFLOW_DATA.get("on") or {}).get("pull_request") or {}).get("paths") or []
         for path in IMPORTMAPS:
-            self.assertIn(f"- {path}", path_lines, f"pull requests changing {path} start {WORKFLOW_PATH}")
+            self.assertIn(path, pr_paths, f"pull requests changing {path} start {WORKFLOW_PATH}")
         for job in _audit_jobs():
-            changed = next(
-                (step for step in _steps(job) if re.search(r"^id: changed$|^ {14}id: changed$", step, re.MULTILINE)),
-                None,
-            )
+            changed = next((step for step in _steps(job) if step.get("id") == "changed"), None)
             if changed is not None:
-                self.assertRegex(changed, r"importmap\.php", f"{job['id']}: its changed-files guard looks at importmap.php")
+                self.assertRegex(_script(changed), r"importmap\.php", f"{job['id']}: its changed-files guard looks at importmap.php")
 
     def test_each_importmap_audit_lane_prints_package_versions_checked(self) -> None:
         with tempfile.TemporaryDirectory(prefix="importmap-audit-listing-") as tmp:
@@ -431,9 +422,9 @@ class ImportmapAuditTest(unittest.TestCase):
                     for step in _steps(job)
                     if not _runs_command(step, "importmap:audit")
                     and not _runs_command(step, "importmap:outdated")
-                    and "importmap" in step
-                    and re.search(r"version", step, re.IGNORECASE)
-                    and re.search(r"\b(?:run|echo|printf|php|cat|jq)\b", step)
+                    and "importmap" in f"{step.get('name', '')}\n{_script(step)}"
+                    and re.search(r"version", f"{step.get('name', '')}\n{_script(step)}", re.IGNORECASE)
+                    and bool(_script(step))
                 ),
                 None,
             )
@@ -454,7 +445,11 @@ class ImportmapAuditTest(unittest.TestCase):
                 for step in _steps(job)
                 if _runs_command(step, "importmap:audit")
                 or re.search(r"composer install\b", _script(step))
-                or ("importmap" in step and re.search(r"version", step, re.IGNORECASE) and not _runs_command(step, "importmap:outdated"))
+                or (
+                    "importmap" in f"{step.get('name', '')}\n{_script(step)}"
+                    and re.search(r"version", f"{step.get('name', '')}\n{_script(step)}", re.IGNORECASE)
+                    and not _runs_command(step, "importmap:outdated")
+                )
             ]
             self.assertGreaterEqual(len(needed), 3, f"{job['id']}: an install, a listing and an audit step")
             scenarios: list[tuple[str, str, dict[str, str]]] = [
@@ -462,12 +457,12 @@ class ImportmapAuditTest(unittest.TestCase):
                 ("a pull request whose guard selected the lane", "pull_request", {"changed.files": "true"}),
             ]
             for label, event, outputs in scenarios:
-                self.assertTrue(_evaluate(_condition(job["text"], 8), event=event, outputs=outputs), f"{job['id']} runs on {label}")
+                self.assertTrue(_evaluate(_condition(job["cfg"]), event=event, outputs=outputs), f"{job['id']} runs on {label}")
                 for step in needed:
-                    first_line = step.split("\n", 1)[0]
+                    step_label = str(step.get("name") or step.get("id") or "<unnamed>")
                     self.assertTrue(
-                        _evaluate(_condition(step, 14), event=event, outputs=outputs),
-                        f'{job["id"]}: "{first_line}" runs on {label}',
+                        _evaluate(_condition(step), event=event, outputs=outputs),
+                        f'{job["id"]}: "{step_label}" runs on {label}',
                     )
 
     def test_guard_selects_lane_for_importmap_or_workflow_and_not_unrelated_file(self) -> None:
@@ -546,13 +541,11 @@ class ImportmapAuditTest(unittest.TestCase):
                 self.assertRegex(run["stderr"], r"the registry cannot be reached", f"{job['id']}, {label}: the command's error reaches the log")
 
     def test_only_importmap_audit_step_gets_job_token_at_step_level(self) -> None:
-        wf_match = re.search(r"^env:\n((?: {4,}.*\n?)*)", WORKFLOW, re.MULTILINE)
-        workflow_env = wf_match.group(1) if wf_match else ""
-        self.assertNotRegex(workflow_env, re.escape(TOKEN_VARIABLE), "no workflow-level env carries it")
+        workflow_env = WORKFLOW_DATA.get("env") or {}
+        self.assertNotIn(TOKEN_VARIABLE, workflow_env, "no workflow-level env carries it")
         for job in _required_audit_jobs():
-            job_match = re.search(r"^ {8}env:\n((?: {12,}.*\n?)*)", job["text"], re.MULTILINE)
-            job_env = job_match.group(1) if job_match else ""
-            self.assertNotRegex(job_env, re.escape(TOKEN_VARIABLE), f"{job['id']}: no job-level env carries it")
+            job_env = job["cfg"].get("env") or {}
+            self.assertNotIn(TOKEN_VARIABLE, job_env, f"{job['id']}: no job-level env carries it")
             all_steps = _steps(job)
             audit_steps = [step for step in all_steps if _runs_command(step, "importmap:audit")]
             self.assertEqual(len(audit_steps), 1, f"{job['id']}: one importmap:audit step")
@@ -564,11 +557,12 @@ class ImportmapAuditTest(unittest.TestCase):
             for step in all_steps:
                 if step is audit_steps[0]:
                     continue
-                first_line = step.split("\n", 1)[0]
+                step_label = str(step.get("name") or step.get("id") or "<unnamed>")
+                serialized = json.dumps(step)
                 self.assertNotRegex(
-                    step,
+                    serialized,
                     rf"{re.escape(TOKEN_VARIABLE)}|github\.token",
-                    f'{job["id"]}: "{first_line}" does not get the token',
+                    f'{job["id"]}: "{step_label}" does not get the token',
                 )
 
     def test_with_token_audit_step_writes_config_hides_token_and_removes_config(self) -> None:

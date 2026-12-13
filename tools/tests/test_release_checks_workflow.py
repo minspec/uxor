@@ -21,67 +21,32 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from tools.ci.release_failure import classify_failure  # noqa: E402
-from tools.tests.workflow_step import step_in  # noqa: E402
+from tools.tests.workflow_step import load_yaml, step_in, workflow_jobs  # noqa: E402
 
 WORKFLOW_FILE = ".github/workflows/release-checks.yml"
 WORKFLOW = (REPO_ROOT / WORKFLOW_FILE).read_text(encoding="utf-8")
+JOBS = workflow_jobs(WORKFLOW, file=WORKFLOW_FILE)
 
 
-def _indent(line: str) -> int:
-    return len(line) - len(line.lstrip())
-
-
-def _unquote(value: str) -> str:
-    text = re.sub(r"\s+#.*$", "", value)
-    match = re.fullmatch(r"(['\"])(.*)\1", text)
-    return match.group(2) if match else text
-
-
-def _job_text(job: str, definition: str = WORKFLOW) -> str:
-    lines = definition.split("\n")
-    target = f"    {job}:"
-    if target not in lines:
+def _job(job: str, definition: str | None = None) -> dict[str, Any]:
+    jobs = JOBS if definition is None else workflow_jobs(definition, file="<workflow>")
+    found = jobs.get(job)
+    if not isinstance(found, dict):
         raise AssertionError(f"missing job {job}")
-    first = lines.index(target)
-    end = first + 1
-    while end < len(lines) and not re.match(r"^ {4}[a-z-]+:\s*$", lines[end]):
-        end += 1
-    return "\n".join(lines[first:end])
+    return found
 
 
-def _steps(job: str) -> list[dict[str, Any]]:
-    lines = _job_text(job).split("\n")
-    items: list[dict[str, Any]] = []
-    step: dict[str, Any] | None = None
-    i = lines.index("        steps:") + 1
-    while i < len(lines):
-        line = lines[i]
-        if line.startswith("            - "):
-            step = {"env": {}, "with": {}}
-            items.append(step)
-        entry = re.match(r"^ {12}(?:- | {2})([a-z-]+):\s?(.*)$", line)
-        if not entry or step is None:
-            i += 1
-            continue
-        key, value = entry.group(1), entry.group(2)
-        if key == "run" and value.startswith("|"):
-            block: list[str] = []
-            while i + 1 < len(lines) and (not lines[i + 1].strip() or _indent(lines[i + 1]) > 14):
-                i += 1
-                block.append(lines[i])
-            depths = [_indent(ln) for ln in block if ln.strip()]
-            depth = min(depths) if depths else 0
-            step["run"] = "\n".join(ln[depth:] for ln in block)
-        elif key in ("with", "env"):
-            while i + 1 < len(lines) and (not lines[i + 1].strip() or _indent(lines[i + 1]) > 14):
-                i += 1
-                item = re.match(r"^ {18}([A-Za-z_][A-Za-z0-9_-]*):\s*(.*)$", lines[i])
-                if item:
-                    step[key][item.group(1)] = _unquote(item.group(2))
-        else:
-            step[key] = _unquote(value)
-        i += 1
-    return items
+def _steps(job: str, definition: str | None = None) -> list[dict[str, Any]]:
+    raw_steps = _job(job, definition).get("steps") or []
+    return [
+        {
+            **s,
+            "env": s.get("env") if isinstance(s.get("env"), dict) else {},
+            "with": s.get("with") if isinstance(s.get("with"), dict) else {},
+        }
+        for s in raw_steps
+        if isinstance(s, dict)
+    ]
 
 
 _TOKEN_RE = re.compile(
@@ -289,9 +254,10 @@ class ReleaseChecksWorkflowTest(unittest.TestCase):
         self.assertEqual(ev.returncode, 1, ev.stdout + ev.stderr)
 
     def test_release_checks_run_suite_and_engines_unconditionally_fresh(self) -> None:
-        self.assertNotRegex(_job_text("checks"), r"(?m)^ {8}if:", "checks has no skip condition")
-        self.assertRegex(_job_text("engines"), r"(?m)^ {8}if: github\.event_name == 'pull_request'$", "engines runs fresh on every PR into main")
-        self.assertRegex(_job_text("engines"), r"browser: \[firefox, webkit\]")
+        self.assertNotIn("if", _job("checks"), "checks has no skip condition")
+        engines = _job("engines")
+        self.assertEqual(engines.get("if"), "github.event_name == 'pull_request'", "engines runs fresh on every PR into main")
+        self.assertEqual(((engines.get("strategy") or {}).get("matrix") or {}).get("browser"), ["firefox", "webkit"])
 
     def test_required_verdict_fails_closed_whenever_any_fresh_lane_fails_or_skips(self) -> None:
         fx = self.scratch()
@@ -337,9 +303,8 @@ class ReleaseChecksWorkflowTest(unittest.TestCase):
                 expected,
                 f"{event}/record={record}/{changed}/plan={release_plan}/suite={suite}/complete={complete}/engines={engines}: {out.stdout}{out.stderr}",
             )
-        self.assertRegex(
-            _job_text("verdict"),
-            r"(?m)^ {8}name: \$\{\{ github\.event_name == 'pull_request' && 'Release checks' \|\| ",
+        self.assertTrue(
+            str(_job("verdict").get("name") or "").startswith("${{ github.event_name == 'pull_request' && 'Release checks' || "),
             "only the pull request publishes Release checks",
         )
 
@@ -385,11 +350,11 @@ class ReleaseChecksWorkflowTest(unittest.TestCase):
         start = _steps("start")
         self.assertEqual(len(start), 1)
         self.assertRegex(start[0]["run"], r'^gh workflow run release-checks\.yml --repo "\$REPO" --ref dev -f daily=true$')
-        self.assertNotRegex(_job_text("start"), r"actions/checkout")
+        self.assertFalse(any("actions/checkout" in str(s.get("uses") or "") for s in start))
         for job in ("changed", "verdict"):
-            condition = re.search(r"(?m)^ {8}if: (.*)$", _job_text(job)).group(1)
+            condition = str(_job(job).get("if") or "")
             self.assertFalse(_holds(condition, {"github": {"event_name": "schedule"}}), f"{job} does not run on the schedule")
-        issue_cond = re.search(r"(?m)^ {8}if: (.*)$", _job_text("issue")).group(1)
+        issue_cond = str(_job("issue").get("if") or "")
         needs = {"changed": {"result": "success"}, "checks": {"result": "failure"}, "complete": {"result": "skipped"}}
         for event, daily, ref, expected in (
             ("workflow_dispatch", True, "refs/heads/dev", True),
@@ -405,11 +370,15 @@ class ReleaseChecksWorkflowTest(unittest.TestCase):
             )
 
     def test_matrix_cannot_publish_baselines_until_all_lanes_and_frozen_checkout_succeed(self) -> None:
-        self.assertRegex(_job_text("checks"), r"fail-fast: false")
-        self.assertRegex(_job_text("checks"), r"lane: \[release, dark, harsh\]")
-        self.assertRegex(_job_text("checks"), r"RELEASE_LANE: \$\{\{ matrix\.lane \}\}")
-        self.assertNotRegex(_job_text("checks"), r"name: release-(?:checks-(?:pr-)?passed|baseline)")
-        complete_cond = re.search(r"(?m)^ {8}if: (.*)$", _job_text("complete")).group(1)
+        checks_job = _job("checks")
+        checks_strategy = checks_job.get("strategy") or {}
+        self.assertEqual(str(checks_strategy.get("fail-fast")), "false")
+        self.assertEqual((checks_strategy.get("matrix") or {}).get("lane"), ["release", "dark", "harsh"])
+        self.assertEqual((checks_job.get("env") or {}).get("RELEASE_LANE"), "${{ matrix.lane }}")
+        for s in _steps("checks"):
+            art_name = str(s["with"].get("name") or "")
+            self.assertNotRegex(art_name, r"^release-(?:checks-(?:pr-)?passed|baseline)$")
+        complete_cond = str(_job("complete").get("if") or "")
         for event, record, state, expected in (
             ("workflow_dispatch", True, "success", True),
             ("workflow_dispatch", True, "failure", False),
@@ -475,15 +444,19 @@ class ReleaseChecksWorkflowTest(unittest.TestCase):
 
     def test_monthly_runs_for_non_draft_same_repo_release_branches_and_uses_dev_baseline(self) -> None:
         monthly = (REPO_ROOT / ".github/workflows/monthly.yml").read_text(encoding="utf-8")
-        self.assertRegex(
-            monthly,
-            r"(?m)^ {4}pull_request:\n {8}types: \[opened, synchronize, reopened, ready_for_review\]\n {8}branches: \[main\]",
-        )
-        check = _job_text("eligible", monthly)
-        condition = re.search(r"(?m)^ {8}if: (.*)$", check).group(1)
+        monthly_data = load_yaml(monthly, file=".github/workflows/monthly.yml")
+        pr_trigger = (monthly_data.get("on") or {}).get("pull_request") or {}
+        self.assertEqual(pr_trigger.get("types"), ["opened", "synchronize", "reopened", "ready_for_review"])
+        self.assertEqual(pr_trigger.get("branches"), ["main"])
+        check = _job("eligible", monthly)
+        condition = str(check.get("if") or "")
         eligibility = step_in(monthly, "eligible", "select")
         self.assertTrue(eligibility and eligibility["run"], "the central eligibility decision can be exercised")
-        self.assertNotRegex(check, r"actions: write|actions/checkout", "eligibility reads only the event")
+        self.assertNotEqual((check.get("permissions") or {}).get("actions"), "write", "eligibility reads only the event")
+        self.assertFalse(
+            any("actions/checkout" in str(s.get("uses") or "") for s in _steps("eligible", monthly)),
+            "eligibility reads only the event",
+        )
 
         fx = self.scratch()
         output = fx["temp"] / "monthly-output"
@@ -520,11 +493,17 @@ class ReleaseChecksWorkflowTest(unittest.TestCase):
             self.assertEqual(bool(re.search(r"(?m)^run=true$", output.read_text(encoding="utf-8"))), eligible, label)
 
         for job in ("php", "browsers", "report"):
-            text = _job_text(job, monthly)
-            self.assertRegex(text, r"(?m)^ {8}needs: .*\beligible\b", f"{job} waits on the same eligibility decision")
-            self.assertRegex(text, r"needs\.eligible\.outputs\.run == 'true'", f"{job} uses the decision")
-        report_text = _job_text("report", monthly)
-        baseline = re.search(r"(?m)^ {18}REF: (.*)$", report_text).group(1)
+            job_cfg = _job(job, monthly)
+            raw_needs = job_cfg.get("needs")
+            needs_list = [str(n) for n in raw_needs] if isinstance(raw_needs, list) else ([str(raw_needs)] if raw_needs else [])
+            self.assertIn("eligible", needs_list, f"{job} waits on the same eligibility decision")
+            self.assertIn("needs.eligible.outputs.run == 'true'", str(job_cfg.get("if") or ""), f"{job} uses the decision")
+        report_steps = _steps("report", monthly)
+        baseline = next(
+            (str(s["env"]["REF"]) for s in report_steps if "REF" in s["env"]),
+            "",
+        )
+        self.assertTrue(baseline, "report job sets REF for baseline resolution")
         self.assertEqual(
             _expression_value(baseline, {"github": {"event_name": "pull_request", "head_ref": "release/0.3.5", "ref_name": "270/merge"}}),
             "dev",
@@ -747,11 +726,15 @@ class ReleaseChecksWorkflowTest(unittest.TestCase):
                 self.assertRegex(run.stdout + run.stderr, r"gh pr edit 421 --base dev")
 
     def test_parallel_release_plan_job_plans_dev_and_release_branches_and_gates_verdict(self) -> None:
-        plan_job_text = _job_text("release-plan")
-        self.assertRegex(plan_job_text, r"(?m)^ {8}needs: changed$", "release-plan runs in parallel with checks/engines after changed")
-        self.assertRegex(plan_job_text, r"(?m)^ {8}if: github\.event_name == 'pull_request'$", "release-plan runs only on pull requests into main")
-        match = re.search(r"(?m)^ {8}needs:\s*\[([^\]]*)\]", _job_text("verdict"))
-        verdict_needs = [name.strip() for name in match.group(1).split(",")] if match else []
+        plan_job = _job("release-plan")
+        self.assertEqual(plan_job.get("needs"), "changed", "release-plan runs in parallel with checks/engines after changed")
+        self.assertEqual(plan_job.get("if"), "github.event_name == 'pull_request'", "release-plan runs only on pull requests into main")
+        raw_verdict_needs = _job("verdict").get("needs")
+        verdict_needs = (
+            [str(name) for name in raw_verdict_needs]
+            if isinstance(raw_verdict_needs, list)
+            else ([str(raw_verdict_needs)] if raw_verdict_needs else [])
+        )
         self.assertIn("release-plan", verdict_needs, f"verdict gates Release checks on release-plan: {', '.join(verdict_needs)}")
 
         job = _steps("release-plan")

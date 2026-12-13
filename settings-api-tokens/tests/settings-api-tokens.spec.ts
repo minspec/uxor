@@ -137,6 +137,23 @@ describeRecipe('uxor/settings-api-tokens', () => {
         await expect(page.getByText(secret)).toHaveCount(0);
 
         // 2. Real native full-document navigation (data-turbo="false") from a single-use Cache-Control: no-store page -> Back.
+        // Pre-build the single-use reloaded HTML (without the ephemeral reveal element) through a real DOMParser
+        // before navigating, avoiding regex HTML rewriting inside the route handler.
+        const seedResponse = await page.request.get('/preview/settings-api-tokens/default?theme=light', {
+            headers: { 'accept-encoding': 'identity' },
+        });
+        expect(seedResponse.status()).toBe(200);
+        const reloadedBody = await page.evaluate((html) => {
+            const doc = new DOMParser().parseFromString(html, 'text/html');
+            const ephemerals = doc.querySelectorAll('[data-controller~="uxor-ephemeral"]');
+            if (ephemerals.length === 0) return null;
+            for (const el of ephemerals) {
+                el.remove();
+            }
+            return `<!doctype html>\n${doc.documentElement.outerHTML}`;
+        }, await seedResponse.text());
+        expect(reloadedBody, 'preview contains an uxor-ephemeral element to remove on reload').not.toBeNull();
+
         let loads = 0;
         await page.route('**/preview/settings-api-tokens/default*', async (route) => {
             loads++;
@@ -148,11 +165,7 @@ describeRecipe('uxor/settings-api-tokens', () => {
                     'accept-encoding': 'identity',
                 },
             });
-            let body = await response.text();
-            if (loads > 1) {
-                // Simulate a real single-use session reveal that is only rendered on the initial GET.
-                body = body.replace(/<div\b[^>]*data-controller="uxor-ephemeral"[\s\S]*?<\/div>\s*<\/div>/, '');
-            }
+            const body = loads > 1 ? reloadedBody! : await response.text();
             const headers = { ...response.headers(), 'cache-control': 'no-store' };
             delete headers['content-encoding'];
             delete headers['content-length'];

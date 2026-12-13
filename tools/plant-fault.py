@@ -167,14 +167,44 @@ class PageLinks(HTMLParser):
             self.links.append(dict(attrs))
 
 
+class ImportMapParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self._in_importmap = False
+        self._chunks = []
+        self.importmap_text = None
+
+    def handle_starttag(self, tag, attrs):
+        if tag.lower() == "script" and self.importmap_text is None:
+            attr_map = {k.lower(): (v or "") for k, v in attrs}
+            if attr_map.get("type", "").strip().lower() == "importmap":
+                self._in_importmap = True
+                self._chunks = []
+
+    def handle_data(self, data):
+        if self._in_importmap:
+            self._chunks.append(data)
+
+    def handle_endtag(self, tag):
+        if tag.lower() == "script" and self._in_importmap:
+            self._in_importmap = False
+            self.importmap_text = "".join(self._chunks)
+
+
+def extract_importmap(html):
+    parser = ImportMapParser()
+    parser.feed(html)
+    parser.close()
+    if parser.importmap_text is None:
+        raise ValueError("The test host did not serve an import map")
+    return json.loads(parser.importmap_text)
+
+
 def confirm(base_url, fault, baseline):
     marker = fault["confirm"]
     if "asset" in marker:
         page = served_text(base_url, "/lab")
-        script = re.search(r'<script\s+type="importmap"[^>]*>(.*?)</script>', page, re.S)
-        if not script:
-            raise ValueError("The test host did not serve an import map")
-        path = json.loads(script[1])["imports"][marker["asset"]]
+        path = extract_importmap(page)["imports"][marker["asset"]]
     else:
         path = marker["page"]
     content = served_text(base_url, path)

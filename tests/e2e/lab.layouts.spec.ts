@@ -418,7 +418,11 @@ test('every layout fixture page and a recipe preview name an icon, so a browser 
     for (const path of [previewUrl('button', 'default'), ...layoutRoutePaths]) {
         const response = await page.request.get(path);
         expect(response.status(), path).toBe(path === layoutPages.error ? 404 : 200); // the error page answers 404 on purpose
-        const head = (await response.text()).match(/<head[\s\S]*?<\/head>/i)?.[0] ?? '';
-        expect(head.match(/<link\b[^>]*\brel=["'][^"']*\bicon\b/gi) ?? [], path).toHaveLength(1);
+        const markup = await response.text();
+        const iconCount = await page.evaluate((html) => {
+            const doc = new DOMParser().parseFromString(html, 'text/html');
+            return doc.head ? doc.head.querySelectorAll('link[rel~="icon"]').length : 0;
+        }, markup);
+        expect(iconCount, path).toBe(1);
     }
 });

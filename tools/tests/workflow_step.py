@@ -1,4 +1,4 @@
-"""Read a step's name and run block from a repository workflow file (for workflow contract tests)."""
+"""Read structured workflow and YAML data through tools/lib/workflow_yaml.py (for contract tests)."""
 
 from typing import Any
 
@@ -11,6 +11,36 @@ from tools.lib.workflow_yaml import (
     node_line,
     parse_workflow_yaml,
 )
+
+
+def yaml_to_python(node: Any) -> Any:
+    """Convert a workflow_yaml AST node into plain Python dicts, lists, and strings."""
+    if isinstance(node, ScalarNode):
+        return node.value.rstrip("\n") if node.style in ("|", ">") else node.value
+    if isinstance(node, SequenceNode):
+        return [yaml_to_python(item) for item in node.value]
+    if isinstance(node, MappingNode):
+        return {key.value: yaml_to_python(val) for key, val in node.value if isinstance(key, ScalarNode)}
+    return None
+
+
+def load_yaml(text: str, *, file: str = "<yaml>") -> dict[str, Any]:
+    """Parse a YAML mapping document via workflow_yaml.py AST (failing on parse errors)."""
+    doc = parse_workflow_yaml(text, file=file, allow_aliases=True, reject_escaped_double_quotes=False)
+    if doc.fatal or not isinstance(doc.root, MappingNode):
+        raise AssertionError(f"Failed to parse {file}: {doc.problems}")
+    data = yaml_to_python(doc.root)
+    assert isinstance(data, dict)
+    return data
+
+
+def workflow_jobs(text: str, *, file: str = "<workflow>") -> dict[str, dict[str, Any]]:
+    """Return the parsed `jobs:` mapping of a GitHub Actions workflow."""
+    data = load_yaml(text, file=file)
+    jobs = data.get("jobs")
+    if not isinstance(jobs, dict):
+        raise AssertionError(f"{file}: missing jobs mapping")
+    return jobs
 
 
 def step_in(text: str, job: str, step_id: str) -> dict[str, Any] | None:
