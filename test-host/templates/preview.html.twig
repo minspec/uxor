@@ -9,17 +9,8 @@
         <meta name="robots" content="noindex">
         <link rel="icon" href="data:,">
         <meta name="csp-nonce" nonce="{{ csp_style_nonce }}">
-        <style nonce="{{ csp_style_nonce }}">
-            body {
-                {% if is_block %}
-                    display: block; margin: 0; width: 100%;
-                {% else %}
-                    display: flex; align-items: center; justify-content: center; margin: 0; width: 100%; padding: 48px; min-height: 200px;
-                {% endif %}
-            }
-        </style>
         <link rel="stylesheet" href="{{ asset('styles/toolkit-fixtures.css') }}">
         {{ importmap('app', {nonce: csp_script_nonce ~ ''}) }}
     </head>
-    <body>{{ html|raw }}</body>
+    <body class="{{ is_block ? 'uxor-preview-block' : 'uxor-preview-component' }}">{{ html|raw }}</body>
 </html>

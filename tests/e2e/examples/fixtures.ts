@@ -9,7 +9,7 @@
  *   violation (the test host enforces a strict policy) and a failed local request fail the test too.
  */
 import { expect, type Page } from '@playwright/test';
-import { guardedTest } from '../fixtures';
+import { createWarmTurboTest, guardedTest } from '../fixtures';
 import { previewUrl } from '../inventory';
 
 export type Theme = 'light' | 'dark';
@@ -62,15 +62,60 @@ export const test = guardedTest.extend<Fixtures>({
             }
 
             await page.goto(previewUrl(recipe, example, theme));
-            await page.evaluate(async () => {
+            const hasEditorPreview = await page.evaluate(async () => {
                 await document.fonts.ready;
+                return null !== document.querySelector('[data-uxor-editor-target="preview"]');
             });
 
             if ('fake' === timers) {
                 await page.clock.runFor(1000);
             }
             // lazy controllers load after the page: an editor replaces its server-rendered content once mounted
-            await expect(page.locator('[data-uxor-editor-target="preview"]')).toHaveCount(0);
+            if (hasEditorPreview) {
+                await expect(page.locator('[data-uxor-editor-target="preview"]')).toHaveCount(0);
+            }
+        });
+    },
+});
+
+const warmFakeBase = createWarmTurboTest({ timers: 'fake', fixedTime: FIXED_TIME });
+const warmRealBase = createWarmTurboTest({ timers: 'real' });
+
+/** Warm per-worker preview test with fake timers fixed at FIXED_TIME (for examples.spec.ts). */
+export const warmExampleTest = warmFakeBase.extend<Fixtures>({
+    gotoExample: async ({ page, warmVisit }, use) => {
+        await use(async (path, { theme = 'light', timers = 'fake' } = {}) => {
+            const [recipe, example] = recipeAndExample(path);
+            const { hasEditorPreview } = await warmVisit(previewUrl(recipe, example, theme), {
+                theme,
+                reducedMotion: 'reduce',
+                waitForFonts: true,
+            });
+            if ('fake' === timers) {
+                await page.clock.runFor(1000);
+            }
+            // lazy controllers load after the page: an editor replaces its server-rendered content once mounted
+            if (hasEditorPreview) {
+                await expect(page.locator('[data-uxor-editor-target="preview"]')).toHaveCount(0);
+            }
+        });
+    },
+});
+
+/** Warm per-worker preview test with real timers (for fit.spec.ts). */
+export const warmPreviewTest = warmRealBase.extend<Fixtures>({
+    gotoExample: async ({ page, warmVisit }, use) => {
+        await use(async (path, { theme = 'light' } = {}) => {
+            const [recipe, example] = recipeAndExample(path);
+            const { hasEditorPreview } = await warmVisit(previewUrl(recipe, example, theme), {
+                theme,
+                reducedMotion: 'reduce',
+                waitForFonts: true,
+            });
+            // lazy controllers load after the page: an editor replaces its server-rendered content once mounted
+            if (hasEditorPreview) {
+                await expect(page.locator('[data-uxor-editor-target="preview"]')).toHaveCount(0);
+            }
         });
     },
 });

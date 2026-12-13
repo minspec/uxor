@@ -1,5 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
-import { test, expect } from './fixtures';
+import { createWarmTurboTest, test as coldTest, expect, type WarmVisitOptions } from './fixtures';
+
+const test = createWarmTurboTest({ timers: 'real', resetPointer: true });
 
 /*
  * Motion: every transition in a recipe names the properties it animates (never `all`, never a layout property it does
@@ -12,7 +14,13 @@ type Motion = 'reduce' | 'no-preference';
 
 const preview = (id: string) => `/preview/${id}?theme=light`;
 
-async function open(page: Page, id: string, motion: Motion) {
+type WarmVisit = (url: string, options?: WarmVisitOptions) => Promise<unknown>;
+
+async function open(page: Page, id: string, motion: Motion, warmVisit?: WarmVisit) {
+    if (warmVisit) {
+        await warmVisit(preview(id), { reducedMotion: motion });
+        return;
+    }
     await page.emulateMedia({ reducedMotion: motion });
     await page.goto(preview(id));
 }
@@ -58,8 +66,8 @@ const transitions: { name: string; id: string; target: (page: Page) => Locator; 
 ];
 
 for (const { name, id, target, pseudo, animates } of transitions) {
-    test(`${name}: animates only what it names, and nothing under reduced motion`, async ({ page }) => {
-        await open(page, id, 'no-preference');
+    test(`${name}: animates only what it names, and nothing under reduced motion`, async ({ page, warmVisit }) => {
+        await open(page, id, 'no-preference', warmVisit);
         const free = await transitionOf(target(page), pseudo);
         expect(properties(free.property), `${name}: transition-property without a preference`).toEqual(expect.arrayContaining(animates));
         // a layout property only when it is the point: the sidebar's width
@@ -67,14 +75,14 @@ for (const { name, id, target, pseudo, animates } of transitions) {
             expect(LAYOUT, `${name}: transitions ${property}`).not.toContain(property);
         }
 
-        await open(page, id, 'reduce');
+        await open(page, id, 'reduce', warmVisit);
         const reduced = await transitionOf(target(page), pseudo);
         expect(reduced.property, `${name}: transition-property under reduced motion`).toBe('none');
     });
 }
 
-test('a tabs trigger animates its colors only, no layout property, without a preference', async ({ page }) => {
-    await open(page, 'tabs/default', 'no-preference');
+test('a tabs trigger animates its colors only, no layout property, without a preference', async ({ page, warmVisit }) => {
+    await open(page, 'tabs/default', 'no-preference', warmVisit);
     const { property, duration } = await transitionOf(page.getByRole('tab', { name: 'Profile' }));
     expect(property).not.toBe('all');
     for (const animated of properties(property)) {
@@ -84,8 +92,8 @@ test('a tabs trigger animates its colors only, no layout property, without a pre
 });
 
 for (const motion of ['reduce', 'no-preference'] as const) {
-    test(`a tab panel enters on selection with ${motion} motion and keeps its selection for Turbo`, async ({ page }) => {
-        await open(page, 'tabs/default', motion);
+    test(`a tab panel enters on selection with ${motion} motion and keeps its selection for Turbo`, async ({ page, warmVisit }) => {
+        await open(page, 'tabs/default', motion, warmVisit);
         const profile = page.getByRole('tabpanel', { name: 'Profile' });
         await expect(profile).toBeVisible();
         await expect(profile).not.toHaveAttribute('data-tabs-enter');
@@ -111,8 +119,8 @@ for (const motion of ['reduce', 'no-preference'] as const) {
         await expect(panel).toBeVisible();
     });
 
-    test(`a drawer opening with ${motion} motion takes focus immediately and closes cleanly`, async ({ page }) => {
-        await open(page, 'drawer/default', motion);
+    test(`a drawer opening with ${motion} motion takes focus immediately and closes cleanly`, async ({ page, warmVisit }) => {
+        await open(page, 'drawer/default', motion, warmVisit);
         const dialog = page.locator('dialog').first();
         await expect(dialog).toBeVisible();
         await expect(dialog).not.toHaveAttribute('data-drawer-enter');
@@ -146,8 +154,8 @@ for (const motion of ['reduce', 'no-preference'] as const) {
         await expect(trigger).toHaveAttribute('aria-expanded', 'false');
     });
 
-    test(`a dropdown enters cleanly with ${motion} motion without leaving transient attributes`, async ({ page }) => {
-        await open(page, 'dropdown/default', motion);
+    test(`a dropdown enters cleanly with ${motion} motion without leaving transient attributes`, async ({ page, warmVisit }) => {
+        await open(page, 'dropdown/default', motion, warmVisit);
         const trigger = page.locator('[data-uxor-dropdown-target="trigger"]').first();
         const content = page.locator('[data-uxor-dropdown-target="content"]').first();
         // The default preview starts open; close it first to exercise an interactive open.
@@ -168,8 +176,8 @@ for (const motion of ['reduce', 'no-preference'] as const) {
     });
 
     if (motion === 'no-preference') {
-        test('a body-positioned dropdown deep down a scrolled page does not jump during its entrance', async ({ page }) => {
-            await open(page, 'dropdown/default', 'no-preference');
+        test('a body-positioned dropdown deep down a scrolled page does not jump during its entrance', async ({ page, warmVisit }) => {
+            await open(page, 'dropdown/default', 'no-preference', warmVisit);
             const trigger = page.locator('[data-uxor-dropdown-target="trigger"]').first();
             const content = page.locator('[data-uxor-dropdown-target="content"]').first();
             if ('true' === (await trigger.getAttribute('aria-expanded'))) {
@@ -198,8 +206,8 @@ for (const motion of ['reduce', 'no-preference'] as const) {
         });
     }
 
-    test(`a popover enters cleanly with ${motion} motion without leaving transient attributes`, async ({ page }) => {
-        await open(page, 'popover/default', motion);
+    test(`a popover enters cleanly with ${motion} motion without leaving transient attributes`, async ({ page, warmVisit }) => {
+        await open(page, 'popover/default', motion, warmVisit);
         const trigger = page.locator('[data-uxor-popover-target="trigger"]').first();
         const content = page.locator('[data-uxor-popover-target="content"]').first();
         // The default preview starts open; close it first to exercise an interactive open.
@@ -220,8 +228,8 @@ for (const motion of ['reduce', 'no-preference'] as const) {
         await expect(content).toBeVisible();
     });
 
-    test(`a markdown editor panel enters using the theme subtle motion token with ${motion} motion while keeping the header bar still`, async ({ page }) => {
-        await open(page, 'markdown-editor/default', motion);
+    test(`a markdown editor panel enters using the theme subtle motion token with ${motion} motion while keeping the header bar still`, async ({ page, warmVisit }) => {
+        await open(page, 'markdown-editor/default', motion, warmVisit);
         const editor = page.locator('[data-controller="uxor-markdown-editor"]').first();
         const header = editor.locator('> div').first();
         const previewPanel = page.locator('#markdown-default_preview');
@@ -265,7 +273,7 @@ for (const motion of ['reduce', 'no-preference'] as const) {
     });
 }
 
-test('a markdown editor header bar keeps its height on Write -> Preview at phone width', async ({ page }) => {
+coldTest('a markdown editor header bar keeps its height on Write -> Preview at phone width', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 });
     await open(page, 'markdown-editor/default', 'no-preference');
     const header = page.locator('[data-controller="uxor-markdown-editor"] > div').first();
@@ -280,23 +288,23 @@ test('a markdown editor header bar keeps its height on Write -> Preview at phone
 
 const animationNameOf = (locator: Locator) => locator.evaluate((element) => getComputedStyle(element).animationName);
 
-test('the spinner and skeleton animate normally and stay static under reduced motion', async ({ page }) => {
-    await open(page, 'spinner/default', 'no-preference');
+test('the spinner and skeleton animate normally and stay static under reduced motion', async ({ page, warmVisit }) => {
+    await open(page, 'spinner/default', 'no-preference', warmVisit);
     await expect.poll(() => animationDurationOf(page.locator('svg.animate-spin').first())).toBe('1s');
-    await open(page, 'spinner/default', 'reduce');
+    await open(page, 'spinner/default', 'reduce', warmVisit);
     await expect.poll(() => animationNameOf(page.locator('svg.animate-spin').first())).toBe('none');
 
-    await open(page, 'skeleton/default', 'no-preference');
+    await open(page, 'skeleton/default', 'no-preference', warmVisit);
     await expect.poll(() => animationDurationOf(page.locator('.animate-pulse').first())).toBe('2s');
-    await open(page, 'skeleton/default', 'reduce');
+    await open(page, 'skeleton/default', 'reduce', warmVisit);
     await expect.poll(() => animationNameOf(page.locator('.animate-pulse').first())).toBe('none');
 });
 
 // every animated element of the skeleton and spinner previews stays static under reduced motion, and the skeleton
 // card placeholder exposes a single status region without nested pulses
 for (const id of ['skeleton/default', 'skeleton/card-placeholder', 'skeleton/cold-load-versus-warm-refresh', 'spinner/default', 'spinner/spinner-with-card', 'spinner/buttons']) {
-    test(`every loader in ${id} is static under reduced motion`, async ({ page }) => {
-        await open(page, id, 'reduce');
+    test(`every loader in ${id} is static under reduced motion`, async ({ page, warmVisit }) => {
+        await open(page, id, 'reduce', warmVisit);
         const loaders = page.locator('.animate-pulse, .animate-spin');
         const count = await loaders.count();
         expect(count, `${id}: expected loader elements`).toBeGreaterThan(0);
@@ -307,15 +315,15 @@ for (const id of ['skeleton/default', 'skeleton/card-placeholder', 'skeleton/col
     });
 }
 
-test('the skeleton card placeholder uses one status region without nested pulses', async ({ page }) => {
-    await open(page, 'skeleton/card-placeholder', 'no-preference');
+test('the skeleton card placeholder uses one status region without nested pulses', async ({ page, warmVisit }) => {
+    await open(page, 'skeleton/card-placeholder', 'no-preference', warmVisit);
     await expect(page.getByRole('status')).toHaveCount(1);
     const nestedPulses = await page.locator('.animate-pulse .animate-pulse').count();
     expect(nestedPulses).toBe(0);
 });
 
-test('the skeleton cold-versus-warm example places its status regions outside aria-busy subtrees', async ({ page }) => {
-    await open(page, 'skeleton/cold-load-versus-warm-refresh', 'no-preference');
+test('the skeleton cold-versus-warm example places its status regions outside aria-busy subtrees', async ({ page, warmVisit }) => {
+    await open(page, 'skeleton/cold-load-versus-warm-refresh', 'no-preference', warmVisit);
     const statuses = page.getByRole('status');
     await expect(statuses).toHaveCount(2);
     const insideBusy = await statuses.evaluateAll((elements) => elements.some((el) => el.closest('[aria-busy="true"]') !== null));
@@ -327,23 +335,23 @@ test('the skeleton cold-versus-warm example places its status regions outside ar
  * both finish at once, within the click (checked in the same task, before any timer could run).
  */
 for (const motion of ['reduce', 'no-preference'] as const) {
-    test(`an alert dismissed with ${motion} motion is hidden`, async ({ page }) => {
-        await open(page, 'alert/dismissing', motion);
+    test(`an alert dismissed with ${motion} motion is hidden`, async ({ page, warmVisit }) => {
+        await open(page, 'alert/dismissing', motion, warmVisit);
         const alert = page.getByRole('alert').filter({ hasText: 'A simple info alert' });
         await alert.getByRole('button', { name: 'Close' }).click();
         await expect(alert).toBeHidden();
     });
 
-    test(`a toast closed with ${motion} motion leaves the DOM`, async ({ page }) => {
-        await open(page, 'toast/default', motion);
+    test(`a toast closed with ${motion} motion leaves the DOM`, async ({ page, warmVisit }) => {
+        await open(page, 'toast/default', motion, warmVisit);
         const toasts = page.locator('[data-controller="uxor-toast"]');
         await expect(toasts).toHaveCount(2);
         await toasts.first().getByRole('button', { name: 'Close' }).click();
         await expect(toasts).toHaveCount(1);
     });
 
-    test(`a modal opened and closed with ${motion} motion updates its trigger and hides`, async ({ page }) => {
-        await open(page, 'modal/default', motion);
+    test(`a modal opened and closed with ${motion} motion updates its trigger and hides`, async ({ page, warmVisit }) => {
+        await open(page, 'modal/default', motion, warmVisit);
         const trigger = page.getByRole('button', { name: 'Open Modal' });
         const dialog = page.locator('dialog').first();
         await trigger.click();
@@ -481,9 +489,9 @@ const declineMidFadeIn = (dialog: Locator) =>
     });
 const fadeOutWatch = (page: Page) => page.evaluate(() => ({ ...(window as unknown as { fadeOutWatch: FadeOutWatch }).fadeOutWatch }));
 
-test('the modal backdrop fades in as the dialog opens and out before it closes', async ({ page, browserName }) => {
+test('the modal backdrop fades in as the dialog opens and out before it closes', async ({ page, browserName, warmVisit }) => {
     const fades = BACKDROP_FADES[browserName];
-    await open(page, 'modal/default', 'no-preference');
+    await open(page, 'modal/default', 'no-preference', warmVisit);
     const trigger = page.getByRole('button', { name: 'Open Modal' });
     const dialog = page.locator('dialog').first();
     await recordBackdropTransitions(dialog);
@@ -521,8 +529,8 @@ test('the modal backdrop fades in as the dialog opens and out before it closes',
     }
 });
 
-test('under reduced motion the modal backdrop does not fade, and the dialog closes at once', async ({ page }) => {
-    await open(page, 'modal/default', 'reduce');
+test('under reduced motion the modal backdrop does not fade, and the dialog closes at once', async ({ page, warmVisit }) => {
+    await open(page, 'modal/default', 'reduce', warmVisit);
     const trigger = page.getByRole('button', { name: 'Open Modal' });
     const dialog = page.locator('dialog').first();
     await recordBackdropTransitions(dialog);
@@ -534,8 +542,8 @@ test('under reduced motion the modal backdrop does not fade, and the dialog clos
     await expect.poll(() => backdropTransitions(page), 'closed, with no backdrop transition').toEqual(['close']);
 });
 
-test('a modal whose backdrop runs an endless animation of its own still closes', async ({ page }) => {
-    await open(page, 'modal/default', 'no-preference');
+test('a modal whose backdrop runs an endless animation of its own still closes', async ({ page, warmVisit }) => {
+    await open(page, 'modal/default', 'no-preference', warmVisit);
     const trigger = page.getByRole('button', { name: 'Open Modal' });
     const dialog = page.locator('dialog').first();
 
@@ -556,8 +564,8 @@ test('a modal whose backdrop runs an endless animation of its own still closes',
     await expect(trigger).toHaveAttribute('aria-expanded', 'false');
 });
 
-test('a modal with an endlessly spinning child closes on Escape and reopens immediately', async ({ page }) => {
-    await open(page, 'modal/default', 'no-preference');
+test('a modal with an endlessly spinning child closes on Escape and reopens immediately', async ({ page, warmVisit }) => {
+    await open(page, 'modal/default', 'no-preference', warmVisit);
     const trigger = page.getByRole('button', { name: 'Open Modal' });
     const dialog = page.locator('dialog').first();
 
@@ -579,7 +587,7 @@ test('a modal with an endlessly spinning child closes on Escape and reopens imme
     await expect.poll(() => dialog.evaluate((element: HTMLDialogElement) => element.matches(':modal'))).toBe(true);
 });
 
-test('the opt-in change cue highlights a newer visible revision once and stays quiet on unchanged, older, offscreen, cached and reduced-motion updates', async ({ page }) => {
+coldTest('the opt-in change cue highlights a newer visible revision once and stays quiet on unchanged, older, offscreen, cached and reduced-motion updates', async ({ page }) => {
     await open(page, 'dashboard-home/default', 'no-preference');
     const row = page.locator('#dashboard-home-order-1041');
     await row.scrollIntoViewIfNeeded();
@@ -703,8 +711,8 @@ test('the opt-in change cue highlights a newer visible revision once and stays q
     await expect(reducedBadge).not.toHaveAttribute('data-uxor-change-cue');
 });
 
-test('a demoted modal reconnecting with motion enabled closes synchronously and reopens in the top layer', async ({ page }) => {
-    await open(page, 'modal/default', 'no-preference');
+test('a demoted modal reconnecting with motion enabled closes synchronously and reopens in the top layer', async ({ page, warmVisit }) => {
+    await open(page, 'modal/default', 'no-preference', warmVisit);
     const trigger = page.getByRole('button', { name: 'Open Modal' });
     const dialog = page.locator('dialog').first();
 
@@ -738,8 +746,8 @@ test('a demoted modal reconnecting with motion enabled closes synchronously and 
     ).toEqual({ open: true, modal: true, closing: false, expanded: 'true' });
 });
 
-test('under reduced motion an alert hides at once, without waiting for a fade', async ({ page }) => {
-    await open(page, 'alert/dismissing', 'reduce');
+test('under reduced motion an alert hides at once, without waiting for a fade', async ({ page, warmVisit }) => {
+    await open(page, 'alert/dismissing', 'reduce', warmVisit);
     const hidden = await page.getByRole('alert').filter({ hasText: 'A simple info alert' }).evaluate((alert) => {
         (alert.querySelector('button') as HTMLButtonElement).click();
         return !alert.checkVisibility();
@@ -747,8 +755,8 @@ test('under reduced motion an alert hides at once, without waiting for a fade', 
     expect(hidden, 'hidden within the click').toBe(true);
 });
 
-test('under reduced motion a closed toast leaves the DOM at once, without waiting for a fade', async ({ page }) => {
-    await open(page, 'toast/default', 'reduce');
+test('under reduced motion a closed toast leaves the DOM at once, without waiting for a fade', async ({ page, warmVisit }) => {
+    await open(page, 'toast/default', 'reduce', warmVisit);
     const connected = await page.locator('[data-controller="uxor-toast"]').first().evaluate((toast) => {
         (toast.querySelector('button') as HTMLButtonElement).click();
         return toast.isConnected;

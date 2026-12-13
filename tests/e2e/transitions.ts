@@ -47,11 +47,17 @@ function installTurboRecorder() {
     if (w.__turboEvents) {
         return;
     }
-    const recorder = (w.__turboEvents = { doc: `${Date.now()}-${Math.random()}`, seq: 0, events: [] as unknown[] });
+    const waiters = new Set<() => void>();
+    const recorder = (w.__turboEvents = { doc: `${Date.now()}-${Math.random()}`, seq: 0, events: [] as unknown[], waiters });
     const record = (type: string, url: string, frame?: string) => {
         recorder.events.push({ seq: ++recorder.seq, type, url, location: location.href, frame });
         if (recorder.events.length > 500) {
             recorder.events.shift();
+        }
+        if ('turbo:load' === type && waiters.size > 0) {
+            for (const notify of [...waiters]) {
+                notify();
+            }
         }
     };
     const types = ['turbo:visit', 'turbo:before-render', 'turbo:render', 'turbo:load', 'turbo:frame-render', 'turbo:frame-load', 'turbo:fetch-request-error', 'turbo:frame-missing'];
@@ -120,8 +126,38 @@ export async function observeTurbo(page: Page, completion: TurboCompletion = {})
         recorded.add(page);
         await page.addInitScript(installTurboRecorder);
     }
-    await page.evaluate(installTurboRecorder);
-    const armed = await readTurboEvents(page);
+    const armed = await page.evaluate(() => {
+        const w = window as any;
+        if (!w.__turboEvents) {
+            const waiters = new Set<() => void>();
+            const recorder = (w.__turboEvents = { doc: `${Date.now()}-${Math.random()}`, seq: 0, events: [] as unknown[], waiters });
+            const record = (type: string, url: string, frame?: string) => {
+                recorder.events.push({ seq: ++recorder.seq, type, url, location: location.href, frame });
+                if (recorder.events.length > 500) {
+                    recorder.events.shift();
+                }
+                if ('turbo:load' === type && waiters.size > 0) {
+                    for (const notify of [...waiters]) {
+                        notify();
+                    }
+                }
+            };
+            const types = ['turbo:visit', 'turbo:before-render', 'turbo:render', 'turbo:load', 'turbo:frame-render', 'turbo:frame-load', 'turbo:fetch-request-error', 'turbo:frame-missing'];
+            for (const type of types) {
+                document.addEventListener(
+                    type,
+                    (event: any) => {
+                        const target = event.target as Element | null;
+                        record(type, event.detail?.url ?? location.href, 'TURBO-FRAME' === target?.tagName ? target.id : undefined);
+                    },
+                    true,
+                );
+            }
+            window.addEventListener('popstate', () => record('popstate', location.href), true);
+        }
+        const recorder = w.__turboEvents;
+        return recorder ? { doc: recorder.doc as string, seq: recorder.seq as number } : null;
+    });
     if (!armed) {
         throw new Error('observeTurbo: no Turbo event recorder in the page');
     }
@@ -143,23 +179,78 @@ export async function observeTurbo(page: Page, completion: TurboCompletion = {})
 
     return {
         done: async () => {
+            const timeout = completion.timeout ?? 10_000;
+            const deadline = Date.now() + timeout;
             let events: TurboEvent[] = [];
-            await expect
-                .poll(
-                    async () => {
-                        const read = await readTurboEvents(page);
-                        if (read) {
-                            events = since(read);
-                        }
-                        if (completed(events)) {
-                            return DONE;
-                        }
-                        const seen = events.map((event) => `${event.newDocument ? '(new document) ' : ''}${event.type} ${event.frame ? `#${event.frame} ` : ''}${event.url}`).join('\n  ') || '(none)';
-                        return `waiting for ${expected}\nat ${page.url()}, Turbo events since the observer was armed:\n  ${seen}`;
-                    },
-                    { message: `Turbo operation did not complete: expected ${expected}`, timeout: completion.timeout ?? 10_000, intervals: [25, 50, 100, 250] },
-                )
-                .toBe(DONE);
+            let afterSeq = armed.seq;
+            let lastDoc = armed.doc;
+            for (;;) {
+                const read = await readTurboEvents(page);
+                if (read) {
+                    events = since(read);
+                    if (completed(events)) {
+                        return;
+                    }
+                    if (read.doc !== lastDoc) {
+                        lastDoc = read.doc;
+                        afterSeq = read.seq;
+                    } else {
+                        afterSeq = Math.max(afterSeq, read.seq);
+                    }
+                }
+                const remaining = deadline - Date.now();
+                if (remaining <= 0) {
+                    break;
+                }
+                const capMs = Math.min(remaining, 250);
+                let nodeTimer: ReturnType<typeof setTimeout> | undefined;
+                const waited = await Promise.race([
+                    page
+                        .evaluate(
+                            ({ doc, afterSeq, maxMs }) => {
+                                const recorder = (window as any).__turboEvents;
+                                if (!recorder) {
+                                    return 'missing';
+                                }
+                                if (recorder.doc !== doc || recorder.events.some((event: any) => event.seq > afterSeq && 'turbo:load' === event.type)) {
+                                    return 'ready';
+                                }
+                                return new Promise<string>((resolve) => {
+                                    const onLoad = () => {
+                                        clearTimeout(timer);
+                                        recorder.waiters.delete(onLoad);
+                                        resolve('load');
+                                    };
+                                    const timer = setTimeout(() => {
+                                        recorder.waiters.delete(onLoad);
+                                        resolve('timeout');
+                                    }, maxMs);
+                                    recorder.waiters.add(onLoad);
+                                });
+                            },
+                            { doc: lastDoc, afterSeq, maxMs: capMs },
+                        )
+                        .catch(() => 'reloading'),
+                    new Promise<string>((resolve) => {
+                        nodeTimer = setTimeout(() => resolve('node-timeout'), capMs + 50);
+                    }),
+                ]);
+                if (nodeTimer) {
+                    clearTimeout(nodeTimer);
+                }
+                if ('missing' === waited || 'reloading' === waited) {
+                    const pause = Math.min(20, Math.max(1, deadline - Date.now()));
+                    await new Promise((resolve) => setTimeout(resolve, pause));
+                }
+            }
+            const seen =
+                events
+                    .map((event) => `${event.newDocument ? '(new document) ' : ''}${event.type} ${event.frame ? `#${event.frame} ` : ''}${event.url}`)
+                    .join('\n  ') || '(none)';
+            expect(
+                `waiting for ${expected}\nat ${page.url()}, Turbo events since the observer was armed:\n  ${seen}`,
+                `Turbo operation did not complete: expected ${expected}`,
+            ).toBe(DONE);
         },
     };
 }
@@ -194,7 +285,7 @@ export async function shown(page: Page, shown: Shown): Promise<void> {
         await expect(page.getByTestId('page')).toHaveText(shown);
     } else {
         await expect(page.getByTestId('history-step')).toHaveText(String(shown.step));
-        await expect.poll(() => Number(new URL(page.url()).searchParams.get('step') ?? 0)).toBe(shown.step);
+        await expect.poll(() => Number(new URL(page.url()).searchParams.get('step') ?? 0), { intervals: [15, 30, 50, 100, 250] }).toBe(shown.step);
     }
     await turboVisitDone(page);
 }
@@ -373,7 +464,7 @@ export async function recordFirstFrames(page: Page, selectors: Record<string, st
                         : 'no render since recording started';
                     return `${renders} (and ${noRender} page visit(s) of a promoted frame visit, which render nothing)`;
                 },
-                { message: `first-frame observations of ${count} render(s)`, timeout: 10_000 },
+                { message: `first-frame observations of ${count} render(s)`, timeout: 10_000, intervals: [15, 30, 50, 100, 250] },
             )
             .toBe(count);
 

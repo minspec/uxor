@@ -5,7 +5,7 @@
  */
 import type { Page } from '@playwright/test';
 import { examples, layoutPages, previewUrl } from '../inventory';
-import { expect, test } from './fixtures';
+import { expect, test, warmPreviewTest } from './fixtures';
 
 /**
  * The boxes of the page's layout that stick out of the viewport, left or right. Left out: the boxes in a scroll or
@@ -36,11 +36,11 @@ function overflowingBoxes(page: Page): Promise<string[]> {
     });
 }
 
-test.describe('a phone, 390px wide', () => {
-    test.use({ viewport: { width: 390, height: 844 } });
+warmPreviewTest.describe('a phone, 390px wide', () => {
+    warmPreviewTest.use({ viewport: { width: 390, height: 844 } });
 
     for (const { recipe, id } of examples) {
-        test(`the README example ${recipe}/${id} fits`, async ({ page, gotoExample }) => {
+        warmPreviewTest(`the README example ${recipe}/${id} fits`, async ({ page, gotoExample }) => {
             await gotoExample(`${recipe}/${id}`);
 
             expect(await overflowingBoxes(page), 'boxes outside the page').toEqual([]);

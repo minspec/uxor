@@ -201,10 +201,9 @@ test('a file over upload_max_filesize gives its field the size error', async ({ 
  * The Input component's text starts at the same inline padding with or without a `type`, matching the base form rule
  * in `uxor.css` for every text-like Input of every README example that renders one.
  *
- * One page load: every preview has the same layout (app.css, the importmap); only its body differs. So the first
- * preview is loaded, and each example's body is swapped in, fetched with the page's request context and put in through
- * an inert <template> (the body's markup alone: a whole document parsed into this page would carry the layout's nonced
- * <style>, another response's nonce, which the policy refuses), then its controllers connect before it is measured.
+ * One page load: every preview shares the same layout (app.css, the importmap); only its body differs. The first
+ * preview is loaded once, and each example's response is parsed through an inert `DOMParser` document (importing only
+ * `doc.body` nodes, never `doc.head`) and swapped into `document.body`, then its controllers connect before measurement.
  */
 test('every Input pads its text the same, with or without a type', async ({ page }) => {
     const recipes = ['input', 'form-field', 'date-picker', 'label', 'card', 'navbar', 'popover'];
@@ -214,13 +213,15 @@ test('every Input pads its text the same, with or without a type', async ({ page
     for (const { recipe, id } of chosen) {
         const response = await page.request.get(`/preview/${recipe}/${id}?theme=light`);
         expect(response.status(), `${recipe}/${id}`).toBe(200);
-        const body = (await response.text()).match(/<body>([\s\S]*)<\/body>/)?.[1];
-        expect(body, `${recipe}/${id}: its body`).toBeDefined();
-        await page.evaluate((html) => {
-            const template = document.createElement('template');
-            template.innerHTML = html;
-            document.body.replaceChildren(document.importNode(template.content, true));
-        }, body!);
+        const markup = await response.text();
+        const swapped = await page.evaluate((html) => {
+            const doc = new DOMParser().parseFromString(html, 'text/html');
+            if (!doc.body || doc.body.childElementCount === 0) return false;
+            document.body.className = doc.body.className;
+            document.body.replaceChildren(...Array.from(doc.body.childNodes, (node) => document.importNode(node, true)));
+            return true;
+        }, markup);
+        expect(swapped, `${recipe}/${id}: its body`).toBe(true);
         await controllersConnected(page);
         const inputs = await page.locator('input.bg-neutral-secondary-medium.border-default-medium:is(:not([type]), [type=text], [type=email], [type=password], [type=search], [type=number], [type=tel], [type=url])').evaluateAll((inputs) =>
             inputs.map((input) => {

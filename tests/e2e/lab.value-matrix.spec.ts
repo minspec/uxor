@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { test, expect, listenerChanges, stimulusControllers, trackGlobalListeners, turboVisitDone, dialogState } from './fixtures';
+import { createWarmTurboTest, test, expect, listenerChanges, stimulusControllers, turboVisitDone, dialogState } from './fixtures';
 import { advanceFrame, back, forward, observeTurbo, shown, turboOperation } from './transitions';
 import { day } from './calendar';
 import { selectionStatus, tableStatus } from './data-table';
@@ -173,7 +173,7 @@ function autocomplete(method: 'get' | 'post'): Pick<Component, 'change' | 'shows
             // Tom Select's own display of the choice, once, on screen
             await expect(group(scope, method).locator('.ts-wrapper')).toHaveCount(1);
             // not hidden as the `<select>` is (a Tom Select set up on a copy of the page took the classes Tom Select gave it)
-            await expect.poll(() => group(scope, method).locator('.ts-wrapper').evaluate((wrapper) => wrapper.getBoundingClientRect().width)).toBeGreaterThan(100);
+            await expect.poll(() => group(scope, method).locator('.ts-wrapper').evaluate((wrapper) => wrapper.getBoundingClientRect().width), { intervals: [15, 30, 50, 100, 250] }).toBeGreaterThan(100);
             await expect(group(scope, method).locator('.ts-wrapper .ts-control .item')).toHaveText([label]);
             // in the Tab order (a copy's `<select>` carries the tabindex="-1" Tom Select gave it)
             expect(await control(scope).evaluate((element) => (element as HTMLElement).tabIndex)).toBeGreaterThanOrEqual(0);
@@ -402,7 +402,8 @@ const themeToggle: Pick<Component, 'change' | 'shows' | 'undo'> = {
 // ---------------------------------------------------------------------------------------------------------------------
 // The sites: where each transition runs, and how
 
-type Cell = (page: Page, component: Component, expected: State) => Promise<void>;
+type OpenPage = (url: string) => Promise<unknown>;
+type Cell = (page: Page, component: Component, expected: State, open: OpenPage) => Promise<void>;
 type Site = { name: string; cells: Partial<Record<Transition, Cell>> };
 
 /** Starts a Turbo Drive visit from the page's code and waits until it has rendered `heading` (or `url`'s page). */
@@ -458,7 +459,7 @@ async function settled(page: Page) {
                 const selects = [...document.querySelectorAll<HTMLSelectElement>('select[data-controller~="symfony--ux-autocomplete--autocomplete"]')];
                 return selects.every((select) => (select as any).tomselect) && document.querySelectorAll('.ts-wrapper').length === selects.length && !document.querySelector('[data-uxor-editor-target="preview"]');
             }),
-            { message: 'the widgets are set up: one Tom Select per autocomplete field, the editors mounted' },
+            { message: 'the widgets are set up: one Tom Select per autocomplete field, the editors mounted', intervals: [15, 30, 50, 100, 250] },
         )
         .toBe(true);
 }
@@ -468,8 +469,8 @@ const region = (page: Page, name: 'plain' | 'framed' | 'streamed' | 'kept') => p
 /** The value matrix's page `one` or `two` with the component's widget alone. */
 const matrixPage = (component: Component, which: 'one' | 'two' = 'one') => `${MATRIX[which]}?only=${component.widget}`;
 
-async function openMatrix(page: Page, component: Component) {
-    await page.goto(matrixPage(component));
+async function openMatrix(page: Page, component: Component, open: OpenPage) {
+    await open(matrixPage(component));
     await settled(page);
 }
 
@@ -480,20 +481,45 @@ async function openMatrix(page: Page, component: Component) {
 async function check(component: Component, scope: Locator, state: State) {
     await component.shows(scope, state);
     const page = scope.page();
-    expect(await page.evaluate(() => Boolean((window as any).__vmStart)), 'the document the cell started in: no full load').toBe(true);
-    for (const identifier of component.controllers ?? []) {
-        await expect
-            .poll(async () => {
-                const { controllers, elements, distinctElements } = await stimulusControllers(page, identifier);
-                return { 'controllers beyond one per element': controllers - elements, 'elements without one': elements - distinctElements };
-            }, { message: `one ${identifier} controller per element` })
-            .toEqual({ 'controllers beyond one per element': 0, 'elements without one': 0 });
+    const identifiers = component.controllers ?? [];
+    const listenerNames = component.listeners ? Object.keys(component.listeners) : null;
+    const snapshot = await page.evaluate(
+        ({ identifiers, listenerNames }) => {
+            const w = window as any;
+            const started = Boolean(w.__vmStart);
+            const allControllers = (w.Stimulus?.controllers ?? []) as { identifier: string; element: Element }[];
+            const controllers = identifiers.map((id) => {
+                const matching = allControllers.filter((controller) => controller.identifier === id);
+                return {
+                    id,
+                    controllers: matching.length,
+                    elements: document.querySelectorAll(`[data-controller~="${id}"]`).length,
+                    distinctElements: new Set(matching.map((controller) => controller.element)).size,
+                };
+            });
+            const listeners = listenerNames && started ? { start: w.__vmStart.listeners as Record<string, number>, now: w.__globalListeners() as Record<string, number> } : null;
+            return { started, controllers, listeners };
+        },
+        { identifiers, listenerNames },
+    );
+    expect(snapshot.started, 'the document the cell started in: no full load').toBe(true);
+    for (const entry of snapshot.controllers) {
+        if (entry.controllers - entry.elements !== 0 || entry.elements - entry.distinctElements !== 0) {
+            await expect
+                .poll(
+                    async () => {
+                        const { controllers, elements, distinctElements } = await stimulusControllers(page, entry.id);
+                        return { 'controllers beyond one per element': controllers - elements, 'elements without one': elements - distinctElements };
+                    },
+                    { message: `one ${entry.id} controller per element`, intervals: [15, 30, 50, 100, 250] },
+                )
+                .toEqual({ 'controllers beyond one per element': 0, 'elements without one': 0 });
+        }
     }
-    if (component.listeners) {
+    if (component.listeners && snapshot.listeners) {
         const names = Object.keys(component.listeners);
-        const [start, now] = await page.evaluate(() => [(window as any).__vmStart.listeners, (window as any).__globalListeners()]);
         const only = (counts: Record<string, number>) => Object.fromEntries(Object.entries(counts).filter(([name]) => names.includes(name)));
-        expect(listenerChanges(only(start), only(now)), `the listeners it holds, ${state}`).toEqual('changed' === state ? component.listeners : {});
+        expect(listenerChanges(only(snapshot.listeners.start), only(snapshot.listeners.now)), `the listeners it holds, ${state}`).toEqual('changed' === state ? component.listeners : {});
     }
 }
 
@@ -546,16 +572,16 @@ async function runCell(component: Component, scope: Locator, expected: State, tr
 const matrixSite: Site = {
     name: 'value-matrix',
     cells: {
-        back: async (page, component, expected) => {
-            await openMatrix(page, component);
+        back: async (page, component, expected, open) => {
+            await openMatrix(page, component, open);
             await runCell(component, region(page, 'plain'), expected, async () => {
                 await visitFromCode(page, matrixPage(component, 'two'), 'Page two');
                 await back(page, 'Page one');
                 await settled(page);
             });
         },
-        forward: async (page, component, expected) => {
-            await openMatrix(page, component);
+        forward: async (page, component, expected, open) => {
+            await openMatrix(page, component, open);
             await visitFromCode(page, matrixPage(component, 'two'), 'Page two');
             await settled(page);
             await runCell(component, region(page, 'plain'), expected, async () => {
@@ -564,19 +590,19 @@ const matrixSite: Site = {
                 await settled(page);
             });
         },
-        'frame-inside': async (page, component, expected) => {
-            await openMatrix(page, component);
+        'frame-inside': async (page, component, expected, open) => {
+            await openMatrix(page, component, open);
             await runCell(component, region(page, 'framed'), expected, async () => {
                 await reloadFrame(page, 'value-matrix-frame', matrixPage(component));
                 await settled(page);
             });
         },
-        'frame-outside': async (page, component, expected) => {
-            await openMatrix(page, component);
+        'frame-outside': async (page, component, expected, open) => {
+            await openMatrix(page, component, open);
             await runCell(component, region(page, 'plain'), expected, () => reloadFrame(page, 'value-matrix-frame', matrixPage(component)), { inPlace: true });
         },
-        'frame-advance': async (page, component, expected) => {
-            await openMatrix(page, component);
+        'frame-advance': async (page, component, expected, open) => {
+            await openMatrix(page, component, open);
             const scope = region(page, 'plain');
             const before = page.url();
             await runCell(component, scope, expectation(component, 'frame-outside'), () => advanceFrame(page, 'value-matrix-frame', matrixPage(component)), { inPlace: true, last: false });
@@ -592,22 +618,22 @@ const matrixSite: Site = {
             await check(component, scope, afterForward);
             await stillWorks(component, scope, afterForward);
         },
-        'stream-replace': async (page, component, expected) => {
-            await openMatrix(page, component);
+        'stream-replace': async (page, component, expected, open) => {
+            await openMatrix(page, component, open);
             await runCell(component, region(page, 'streamed'), expected, async () => {
                 await streamFromCode(page, MATRIX.one, 'replace', region(page, 'streamed').getByTestId('stream-action'), { only: component.widget! });
                 await settled(page);
             });
         },
-        'stream-update': async (page, component, expected) => {
-            await openMatrix(page, component);
+        'stream-update': async (page, component, expected, open) => {
+            await openMatrix(page, component, open);
             await runCell(component, region(page, 'streamed'), expected, async () => {
                 await streamFromCode(page, MATRIX.one, 'update', region(page, 'streamed').getByTestId('stream-action'), { only: component.widget! });
                 await settled(page);
             });
         },
-        'stream-rest': async (page, component, expected) => {
-            await openMatrix(page, component);
+        'stream-rest': async (page, component, expected, open) => {
+            await openMatrix(page, component, open);
             await runCell(
                 component,
                 region(page, 'plain'),
@@ -616,14 +642,14 @@ const matrixSite: Site = {
                 { inPlace: true },
             );
         },
-        live: async (page, component, expected) => {
+        live: async (page, component, expected, open) => {
             if (component.rerender) {
                 // a component that is a Live Component itself re-renders on the matrix page
-                await openMatrix(page, component);
+                await openMatrix(page, component, open);
                 await runCell(component, region(page, 'plain'), expected, () => component.rerender!(page, region(page, 'plain')), { inPlace: true });
                 return;
             }
-            await page.goto(MATRIX.live);
+            await open(component.widget ? `${MATRIX.live}?only=${component.widget}` : MATRIX.live);
             await settled(page);
             const root = page.getByTestId('live-values');
             await runCell(
@@ -638,8 +664,8 @@ const matrixSite: Site = {
                 { inPlace: true },
             );
         },
-        permanent: async (page, component, expected) => {
-            await openMatrix(page, component);
+        permanent: async (page, component, expected, open) => {
+            await openMatrix(page, component, open);
             await runCell(component, region(page, 'kept'), expected, async () => {
                 await visitFromCode(page, matrixPage(component, 'two'), 'Page two');
                 await settled(page);
@@ -658,16 +684,16 @@ const DT = { table: '/lab/data-table-frame', away: '/lab/turbo-nav/two' };
 const dataTableSite: Site = {
     name: 'data-table-frame',
     cells: {
-        back: async (page, component, expected) => {
-            await page.goto(DT.table);
+        back: async (page, component, expected, open) => {
+            await open(DT.table);
             await runCell(component, page.locator('main'), expected, async () => {
                 await visitFromCode(page, DT.away);
                 await turboOperation(page, { url: DT.table }, () => page.goBack());
                 await turboVisitDone(page);
             });
         },
-        forward: async (page, component, expected) => {
-            await page.goto(DT.away);
+        forward: async (page, component, expected, open) => {
+            await open(DT.away);
             await visitFromCode(page, DT.table);
             await runCell(component, page.locator('main'), expected, async () => {
                 await turboOperation(page, { url: DT.away }, () => page.goBack());
@@ -675,8 +701,8 @@ const dataTableSite: Site = {
                 await turboVisitDone(page);
             });
         },
-        'frame-inside': async (page, component, expected) => {
-            await page.goto(DT.table);
+        'frame-inside': async (page, component, expected, open) => {
+            await open(DT.table);
             await runCell(component, page.locator('main'), expected, async () => {
                 // the table's own frame visit, promoted to history (its pager's link, from the page's code)
                 const observer = await observeTurbo(page, { frame: 'orders', url: (url) => '2' === url.searchParams.get('page') });
@@ -699,8 +725,8 @@ const liveTable = (page: Page) => page.locator('[data-controller~="live"]').filt
 const dataTableLiveSite: Site = {
     name: 'data-table-live',
     cells: {
-        back: async (page, component, expected) => {
-            await page.goto(DTL.table);
+        back: async (page, component, expected, open) => {
+            await open(DTL.table);
             await runCell(component, page.locator('main'), expected, async () => {
                 await visitFromCode(page, DTL.away);
                 await page.goBack();
@@ -708,8 +734,8 @@ const dataTableLiveSite: Site = {
                 await turboVisitDone(page);
             });
         },
-        forward: async (page, component, expected) => {
-            await page.goto(DTL.away);
+        forward: async (page, component, expected, open) => {
+            await open(DTL.away);
             await visitFromCode(page, DTL.table);
             await runCell(component, page.locator('main'), expected, async () => {
                 await turboOperation(page, { url: DTL.away }, () => page.goBack());
@@ -718,32 +744,32 @@ const dataTableLiveSite: Site = {
                 await turboVisitDone(page);
             });
         },
-        'frame-inside': async (page, component, expected) => {
-            await page.goto(DTL.frame);
+        'frame-inside': async (page, component, expected, open) => {
+            await open(DTL.frame);
             await runCell(component, page.locator('main'), expected, () => reloadFrame(page, 'live-table-frame', DTL.frame));
         },
-        'frame-outside': async (page, component, expected) => {
-            await page.goto(DTL.table);
+        'frame-outside': async (page, component, expected, open) => {
+            await open(DTL.table);
             await runCell(component, page.locator('main'), expected, () => reloadFrame(page, 'beside-table-frame', DTL.table));
         },
-        'stream-replace': async (page, component, expected) => {
-            await page.goto(DTL.stream);
+        'stream-replace': async (page, component, expected, open) => {
+            await open(DTL.stream);
             await runCell(component, page.locator('main'), expected, () => streamFromCode(page, DTL.stream, 'replace', page.getByTestId('stream-action')));
         },
-        'stream-update': async (page, component, expected) => {
-            await page.goto(DTL.stream);
+        'stream-update': async (page, component, expected, open) => {
+            await open(DTL.stream);
             await runCell(component, page.locator('main'), expected, () => streamFromCode(page, DTL.stream, 'update', page.getByTestId('stream-action')));
         },
-        'stream-rest': async (page, component, expected) => {
-            await page.goto(DTL.table);
+        'stream-rest': async (page, component, expected, open) => {
+            await open(DTL.table);
             await runCell(component, page.locator('main'), expected, () => streamFromCode(page, DTL.table, 'replace', page.getByTestId('stream-action')));
         },
-        live: async (page, component, expected) => {
-            await page.goto(DTL.table);
+        live: async (page, component, expected, open) => {
+            await open(DTL.table);
             await runCell(component, page.locator('main'), expected, () => component.rerender!(page, page.locator('main')), { inPlace: true });
         },
-        permanent: async (page, component, expected) => {
-            await page.goto(DTL.kept);
+        permanent: async (page, component, expected, open) => {
+            await open(DTL.kept);
             await runCell(component, page.locator('main'), expected, async () => {
                 await visitFromCode(page, '/lab/data-table-live-permanent/two', 'Page two');
                 await check(component, page.locator('main'), expected);
@@ -751,8 +777,8 @@ const dataTableLiveSite: Site = {
                 await back(page, 'Page one');
             });
         },
-        'leave-return': async (page, component, expected) => {
-            await page.goto(DTL.table);
+        'leave-return': async (page, component, expected, open) => {
+            await open(DTL.table);
             await runCell(component, page.locator('main'), expected, async () => {
                 await visitFromCode(page, DTL.away);
                 await visitFromCode(page, DTL.table);
@@ -837,13 +863,13 @@ const COMPONENTS: Component[] = [
         change: async (scope) => {
             await scope.getByRole('link', { name: 'Page 2' }).click();
             await expect(tableStatus(scope)).toHaveText('Showing 11–20 of 57');
-            await expect.poll(() => new URL(scope.page().url()).searchParams.get('page')).toBe('2');
+            await expect.poll(() => new URL(scope.page().url()).searchParams.get('page'), { intervals: [15, 30, 50, 100, 250] }).toBe('2');
         },
         shows: async (scope, state) => expect(tableStatus(scope)).toHaveText(pick(state, { rendered: 'Showing 1–10 of 57', changed: 'Showing 11–20 of 57', server: 'Showing 1–25 of 57' })),
         // the table is still live: its pager loads the first page
         undo: async (scope) => {
             await scope.getByRole('link', { name: 'Page 1', exact: true }).click();
-            await expect.poll(() => new URL(scope.page().url()).searchParams.get('page')).toBe('1');
+            await expect.poll(() => new URL(scope.page().url()).searchParams.get('page'), { intervals: [15, 30, 50, 100, 250] }).toBe('1');
         },
         // a page size change: the server goes back to the first page
         rerender: async (page, scope) => {
@@ -916,18 +942,17 @@ function expectation(component: Component, transition: Transition): State {
     return expected;
 }
 
+const matrixTest = createWarmTurboTest({ timers: 'real', trackListeners: true, resetPointer: true });
+
 for (const component of COMPONENTS) {
-    test.describe(component.row, () => {
+    matrixTest.describe(component.row, () => {
         for (const transition of TRANSITIONS) {
             const expected = cell(component, transition);
             if ('object' === typeof expected) {
                 continue; // n/a, with its reason: listed by the completeness test below
             }
-            test(`${transition}: ${ruleOf(component, transition)}, shows it ${expected}`, async ({ page }) => {
-                if (component.listeners) {
-                    await trackGlobalListeners(page);
-                }
-                await component.site.cells[transition]!(page, component, expected);
+            matrixTest(`${transition}: ${ruleOf(component, transition)}, shows it ${expected}`, async ({ page, warmVisit }) => {
+                await component.site.cells[transition]!(page, component, expected, (url) => warmVisit(url));
             });
         }
     });

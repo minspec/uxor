@@ -28,15 +28,44 @@ function measure(elements: Element[]): TextContrast[] {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 1;
     const ctx = canvas.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D;
+    const rgbaCache = new Map<string, number[]>();
     const rgba = (css: string): number[] => {
+        const cached = rgbaCache.get(css);
+        if (cached) return cached;
         ctx.clearRect(0, 0, 1, 1);
         ctx.fillStyle = '#000';
         ctx.fillStyle = css;
         ctx.fillRect(0, 0, 1, 1);
         const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
-        return [r, g, b, a / 255];
+        const parsed = [r, g, b, a / 255];
+        rgbaCache.set(css, parsed);
+        return parsed;
+    };
+    const styleCache = new WeakMap<Element, CSSStyleDeclaration>();
+    const styleOf = (node: Element): CSSStyleDeclaration => {
+        let style = styleCache.get(node);
+        if (!style) {
+            style = getComputedStyle(node);
+            styleCache.set(node, style);
+        }
+        return style;
     };
     const over = (top: number[], bottom: number[]) => [0, 1, 2].map((i) => top[i] * top[3] + bottom[i] * (1 - top[3]));
+    const bgCache = new WeakMap<Element, number[]>();
+    const backgroundOf = (node: Element | null): number[] => {
+        if (!node) return [255, 255, 255];
+        const cached = bgCache.get(node);
+        if (cached) return cached;
+        const layer = rgba(styleOf(node).backgroundColor);
+        const result =
+            layer[3] >= 1
+                ? [layer[0], layer[1], layer[2]]
+                : layer[3] > 0
+                  ? over(layer, backgroundOf(node.parentElement))
+                  : backgroundOf(node.parentElement);
+        bgCache.set(node, result);
+        return result;
+    };
     const luminance = (rgb: number[]) => {
         const [r, g, b] = rgb.map((value) => {
             const c = value / 255;
@@ -52,17 +81,8 @@ function measure(elements: Element[]): TextContrast[] {
     for (const el of elements) {
         if (![...el.childNodes].some((node) => Node.TEXT_NODE === node.nodeType && node.textContent?.trim())) continue;
         if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || exempt(el)) continue;
-        const layers: number[][] = [];
-        for (let node: Element | null = el; node; node = node.parentElement) {
-            const layer = rgba(getComputedStyle(node).backgroundColor);
-            if (layer[3] > 0) {
-                layers.push(layer);
-                if (1 === layer[3]) break;
-            }
-        }
-        let background = [255, 255, 255];
-        for (const layer of layers.reverse()) background = over(layer, background);
-        const style = getComputedStyle(el);
+        const background = backgroundOf(el);
+        const style = styleOf(el);
         const color = over(rgba(style.color), background);
         const [lighter, darker] = [luminance(color), luminance(background)].sort((a, b) => b - a);
         const size = parseFloat(style.fontSize);

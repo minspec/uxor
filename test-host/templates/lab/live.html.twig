@@ -4,5 +4,5 @@
 
 {% block body %}
     {{ include('lab/_header.html.twig') }}
-    {{ component(component) }}
+    {{ component(component, props|default({})) }}
 {% endblock %}
