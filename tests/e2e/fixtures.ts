@@ -1,8 +1,19 @@
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import AxeBuilder from '@axe-core/playwright';
-import { test as base, expect, type Frame, type Locator, type Page, type Request } from '@playwright/test';
+import { test as base, expect, type BrowserContext, type Frame, type Locator, type Page, type Request } from '@playwright/test';
 import { recordBrowserDiagnostics } from './browser-diagnostics.mjs';
 import { startJsCoverage } from './coverage';
+
+const require = createRequire(import.meta.url);
+let axeScript: string | undefined;
+
+function getAxeScript(): string {
+    if (!axeScript) {
+        const axe = createRequire(require.resolve('@axe-core/playwright'))('axe-core') as { source: string };
+        axeScript = `${axe.source}\n;window.axe.configure({ allowedOrigins: ['<same_origin>'], branding: { application: 'playwright' } });`;
+    }
+    return axeScript;
+}
 
 const PLACEHOLDER_IMAGE = fileURLToPath(new URL('./examples/placeholder.png', import.meta.url));
 
@@ -76,18 +87,20 @@ const WEBKIT_SYNC_STYLE_CSP = /^style-src(?:-elem)? blocked inline on \S+(?:: bo
  */
 export async function recordCspViolations(page: Page): Promise<string[]> {
     const violations: string[] = [];
-    await page.exposeBinding('__recordCspViolation', (_source, violation: string) => void violations.push(violation));
-    await page.addInitScript(() => {
-        document.addEventListener(
-            'securitypolicyviolation',
-            (event) => {
-                const blocked = event.blockedURI || 'inline';
-                const sample = event.sample ? `: ${event.sample}` : '';
-                (window as any).__recordCspViolation(`${event.effectiveDirective} blocked ${blocked} on ${event.documentURI}${sample}`);
-            },
-            true,
-        );
-    });
+    await Promise.all([
+        page.exposeBinding('__recordCspViolation', (_source, violation: string) => void violations.push(violation)),
+        page.addInitScript(() => {
+            document.addEventListener(
+                'securitypolicyviolation',
+                (event) => {
+                    const blocked = event.blockedURI || 'inline';
+                    const sample = event.sample ? `: ${event.sample}` : '';
+                    (window as any).__recordCspViolation(`${event.effectiveDirective} blocked ${blocked} on ${event.documentURI}${sample}`);
+                },
+                true,
+            );
+        }),
+    ]);
 
     return violations;
 }
@@ -158,9 +171,10 @@ export async function guardPage(page: Page, baseURL: string | undefined) {
         }
     };
     const isLocal = (url: string) => url.startsWith(`${baseURL}/`);
-    const cspViolations = await recordCspViolations(page);
-
-    await page.route(leavingTheTestHost(baseURL), (route) => ('image' === route.request().resourceType() ? route.fulfill({ path: PLACEHOLDER_IMAGE }) : route.abort()));
+    const [cspViolations] = await Promise.all([
+        recordCspViolations(page),
+        page.route(leavingTheTestHost(baseURL), (route) => ('image' === route.request().resourceType() ? route.fulfill({ path: PLACEHOLDER_IMAGE }) : route.abort())),
+    ]);
 
     // a local image the browser cancelled, held until check(): excused only if the same URL is requested again from the
     // same frame, by the same document (no navigation request of that frame between the two requests), after the
@@ -284,6 +298,22 @@ export async function guardPage(page: Page, baseURL: string | undefined) {
             }
             cancellable.push({ ...allowance });
         },
+        reset: () => {
+            errors.length = 0;
+            allowed.length = 0;
+            cancellable.length = 0;
+            documents.clear();
+            pendingDocument = null;
+            step = 0;
+            prefetches.clear();
+            prefetchRejections.length = 0;
+            navigations.length = 0;
+            commits.length = 0;
+            cspViolations.length = 0;
+            order = 0;
+            received.length = 0;
+            cancelledImages.length = 0;
+        },
         check: () => {
             // each of Turbo's prefetch rejections, its own request cancelled, needs the full load that cancelled it: a
             // main-frame navigation request after the last commit before the rejection, and the document it commits
@@ -383,6 +413,406 @@ export const test = guardedTest.extend<{
 });
 
 export { expect };
+
+export type WarmVisitOptions = {
+    /** Preview theme for `<html class="dark">` (also inferred from `?theme=dark`). */
+    theme?: 'light' | 'dark';
+    /** Media emulation override applied only when changed on the reused page. */
+    reducedMotion?: 'reduce' | 'no-preference';
+    /** Wait for `document.fonts.ready` before returning. */
+    waitForFonts?: boolean;
+};
+
+export type WarmVisitResult = {
+    status: number | null;
+    hasEditorPreview: boolean;
+};
+
+export type WarmTurboOptions = {
+    timers?: 'real' | 'fake';
+    fixedTime?: Date;
+    /** Install `trackListeners()` before the first load so listener-leak checks work on warm pages. */
+    trackListeners?: boolean;
+    /** Move the virtual pointer to `(0, 0)` before navigating so previous clicks never trigger hover/prefetch. */
+    resetPointer?: boolean;
+};
+
+type WarmSlot = {
+    context: BrowserContext;
+    page: Page;
+    guard: Guard;
+    key: string;
+    viewport: { width: number; height: number } | null;
+    colorScheme: 'light' | 'dark' | 'no-preference' | null;
+    reducedMotion: 'reduce' | 'no-preference' | null;
+    loaded: boolean;
+};
+
+type WarmPageHandle = {
+    context: BrowserContext;
+    page: Page;
+    guard: Guard;
+    slot: WarmSlot | null;
+};
+
+type WarmTestFixtures = {
+    _warmPage: WarmPageHandle;
+    context: BrowserContext;
+    page: Page;
+    pageGuard: Guard;
+    allowHttpError: (url: RegExp, status: number) => void;
+    allowCancelledRequest: (allowance: CancelledRequest) => void;
+    documentStatus: number | undefined;
+    browserDiagnostics: void;
+    harshConditions: boolean;
+    harsh: void;
+    fileChoosers: void;
+    warmVisit: (url: string, options?: WarmVisitOptions) => Promise<WarmVisitResult>;
+};
+
+type WarmWorkerFixtures = {
+    _warmSlot: { slot: WarmSlot | null };
+};
+
+/**
+ * A Playwright `test` fixture that keeps one warm `BrowserContext` + `Page` per worker and navigates between
+ * independent tests with `Turbo.visit(url, { action: 'replace' })` instead of tearing down and re-downloading all
+ * CSS/JS/importmap assets on every test.
+ *
+ * Isolation guarantees:
+ * - Before every warm navigation: clears `localStorage`, `sessionStorage`, Turbo's snapshot cache, `data-turbo-permanent`
+ *   attributes, open `<dialog>`s, scroll position, `<html>` theme/style attributes, and test helper globals, plus resets
+ *   the page guard (and fake clock / pointer when configured).
+ * - Automatically falls back to a fresh per-test context on retries (`testInfo.retry > 0`), `JS_COVERAGE`,
+ *   `PROFILER_COLLECT=1`, `PW_WARM_TURBO=0`, `documentStatus !== undefined`, or `harshConditions === true`.
+ * - Because `pageGuard` depends on `_warmPage`, Playwright checks `guard.check()` before `_warmPage` tears down: any
+ *   test or guard failure closes and discards the warm context cleanly so traces/`error-context.md` are captured and the
+ *   next test starts on a fresh context.
+ */
+export function createWarmTurboTest({ timers = 'real', fixedTime = new Date('2026-03-15T10:00:00Z'), trackListeners: enableListenerTracker = false, resetPointer = false }: WarmTurboOptions = {}) {
+    return base.extend<WarmTestFixtures, WarmWorkerFixtures>({
+        documentStatus: [undefined, { option: true }],
+        harshConditions: [false, { option: true }],
+        browserDiagnostics: [recordBrowserDiagnostics, { auto: true }],
+        _warmSlot: [
+            async ({}, use) => {
+                const holder: { slot: WarmSlot | null } = { slot: null };
+                await use(holder);
+                if (holder.slot) {
+                    const old = holder.slot;
+                    holder.slot = null;
+                    await old.context.close().catch(() => {});
+                }
+            },
+            { scope: 'worker' },
+        ],
+        _warmPage: async (
+            {
+                _warmSlot,
+                browser,
+                baseURL,
+                viewport,
+                deviceScaleFactor,
+                colorScheme,
+                reducedMotion,
+                ignoreHTTPSErrors,
+                hasTouch,
+                isMobile,
+                userAgent,
+                locale,
+                timezoneId,
+                documentStatus,
+                harshConditions,
+            },
+            use,
+            testInfo,
+        ) => {
+            const contextOptions: Parameters<typeof browser.newContext>[0] = {};
+            if (undefined !== baseURL) contextOptions.baseURL = baseURL;
+            if (undefined !== viewport) contextOptions.viewport = viewport;
+            if (undefined !== deviceScaleFactor) contextOptions.deviceScaleFactor = deviceScaleFactor;
+            if (undefined !== colorScheme) contextOptions.colorScheme = colorScheme;
+            if (undefined !== reducedMotion) contextOptions.reducedMotion = reducedMotion;
+            if (undefined !== ignoreHTTPSErrors) contextOptions.ignoreHTTPSErrors = ignoreHTTPSErrors;
+            if (undefined !== hasTouch) contextOptions.hasTouch = hasTouch;
+            if (undefined !== isMobile) contextOptions.isMobile = isMobile;
+            if (undefined !== userAgent) contextOptions.userAgent = userAgent;
+            if (undefined !== locale) contextOptions.locale = locale;
+            if (undefined !== timezoneId) contextOptions.timezoneId = timezoneId;
+
+            const createPage = async () => {
+                const context = await browser.newContext(contextOptions);
+                const page = await context.newPage();
+                page.on('filechooser', () => {});
+                const setup: Promise<unknown>[] = [guardPage(page, baseURL)];
+                if (enableListenerTracker) {
+                    setup.push(trackListeners(page));
+                }
+                if ('fake' === timers) {
+                    setup.push(page.clock.install({ time: fixedTime }));
+                }
+                const [guard] = (await Promise.all(setup)) as [Guard];
+                return { context, page, guard };
+            };
+
+            const forceFresh =
+                Boolean(process.env.JS_COVERAGE) ||
+                '1' === process.env.PROFILER_COLLECT ||
+                '0' === process.env.PW_WARM_TURBO ||
+                testInfo.retry > 0 ||
+                undefined !== documentStatus ||
+                harshConditions;
+
+            if (forceFresh) {
+                const { context, page, guard } = await createPage();
+                try {
+                    await use({ context, page, guard, slot: null });
+                } finally {
+                    await context.close().catch(() => {});
+                }
+                return;
+            }
+
+            const key = JSON.stringify({
+                baseURL,
+                deviceScaleFactor,
+                ignoreHTTPSErrors,
+                hasTouch,
+                isMobile,
+                userAgent,
+                locale,
+                timezoneId,
+            });
+            const wantViewport = viewport ?? null;
+            let slot = _warmSlot.slot;
+            const sameViewport =
+                slot &&
+                ((null === wantViewport && null === slot.viewport) ||
+                    (null !== wantViewport && null !== slot.viewport && wantViewport.width === slot.viewport.width && wantViewport.height === slot.viewport.height));
+
+            if (!slot || slot.key !== key || slot.page.isClosed() || (null === wantViewport && null !== slot.viewport)) {
+                if (slot) {
+                    _warmSlot.slot = null;
+                    await slot.context.close().catch(() => {});
+                }
+                const { context, page, guard } = await createPage();
+                slot = {
+                    context,
+                    page,
+                    guard,
+                    key,
+                    viewport: wantViewport ? { ...wantViewport } : null,
+                    colorScheme: colorScheme ?? null,
+                    reducedMotion: reducedMotion ?? null,
+                    loaded: false,
+                };
+                _warmSlot.slot = slot;
+            } else {
+                if (!sameViewport && wantViewport) {
+                    await slot.page.setViewportSize(wantViewport);
+                    slot.viewport = { ...wantViewport };
+                }
+                slot.guard.reset();
+            }
+
+            try {
+                await use({ context: slot.context, page: slot.page, guard: slot.guard, slot });
+            } finally {
+                if (testInfo.status !== testInfo.expectedStatus || testInfo.errors.length > 0 || slot.page.isClosed()) {
+                    if (_warmSlot.slot === slot) {
+                        _warmSlot.slot = null;
+                    }
+                    await slot.context.close().catch(() => {});
+                }
+            }
+        },
+        context: async ({ _warmPage }, use) => {
+            await use(_warmPage.context);
+        },
+        page: async ({ _warmPage }, use) => {
+            await use(_warmPage.page);
+        },
+        pageGuard: [
+            async ({ _warmPage, documentStatus }, use, testInfo) => {
+                if (undefined !== documentStatus) {
+                    _warmPage.guard.allowHttpError('document', documentStatus);
+                }
+                const stopCoverage = await startJsCoverage(_warmPage.page, testInfo);
+                await use(_warmPage.guard);
+                let guardFailed = false;
+                try {
+                    _warmPage.guard.check();
+                } catch (error) {
+                    guardFailed = true;
+                    throw error;
+                } finally {
+                    await stopCoverage(guardFailed ? 'failed' : undefined);
+                }
+            },
+            { auto: true },
+        ],
+        allowHttpError: async ({ pageGuard }, use) => use(pageGuard.allowHttpError),
+        allowCancelledRequest: async ({ pageGuard }, use) => use(pageGuard.allowCancelledRequest),
+        fileChoosers: [
+            async ({}, use) => {
+                // Already attached when the page was created in _warmPage.
+                await use();
+            },
+            { auto: true },
+        ],
+        harsh: [
+            async ({ page, harshConditions, browserName }, use) => {
+                if (harshConditions && 'chromium' === browserName) {
+                    const cdp = await page.context().newCDPSession(page);
+                    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+                    await cdp.send('Network.enable');
+                    await cdp.send('Network.emulateNetworkConditions', HARSH_NETWORK);
+                }
+                await use();
+            },
+            { auto: true },
+        ],
+        warmVisit: async ({ _warmPage, baseURL, colorScheme, reducedMotion }, use) => {
+            await use(async (url, visitOptions = {}) => {
+                const { page, slot } = _warmPage;
+                const resolved = new URL(url, baseURL);
+                const theme = visitOptions.theme ?? ('dark' === resolved.searchParams.get('theme') ? 'dark' : undefined);
+                const wantColorScheme = visitOptions.theme ?? colorScheme ?? null;
+                const wantReducedMotion = visitOptions.reducedMotion ?? reducedMotion ?? null;
+
+                if (!slot) {
+                    if (undefined !== visitOptions.theme || undefined !== visitOptions.reducedMotion) {
+                        await page.emulateMedia({
+                            colorScheme: visitOptions.theme,
+                            reducedMotion: visitOptions.reducedMotion,
+                        });
+                    }
+                } else if (wantColorScheme !== slot.colorScheme || wantReducedMotion !== slot.reducedMotion) {
+                    await page.emulateMedia({
+                        colorScheme: wantColorScheme ?? undefined,
+                        reducedMotion: wantReducedMotion ?? undefined,
+                    });
+                    slot.colorScheme = wantColorScheme;
+                    slot.reducedMotion = wantReducedMotion;
+                }
+
+                const canWarmNavigate = Boolean(slot?.loaded && !page.isClosed() && baseURL && page.url().startsWith(`${baseURL}/`));
+                if (canWarmNavigate) {
+                    if ('fake' === timers) {
+                        await page.clock.setSystemTime(fixedTime);
+                    }
+                    if (resetPointer) {
+                        await page.mouse.move(0, 0);
+                    }
+                    try {
+                        const targetHref = resolved.href;
+                        const dark = 'dark' === theme;
+                        const outcome = await page.evaluate(
+                            async ({ targetHref, dark, waitForFonts }) => {
+                                const turbo = (window as any).Turbo;
+                                if (!turbo || 'function' !== typeof turbo.visit) {
+                                    return { fallback: true as const };
+                                }
+                                try {
+                                    localStorage.clear();
+                                } catch {}
+                                try {
+                                    sessionStorage.clear();
+                                } catch {}
+                                for (const el of document.querySelectorAll('[data-turbo-permanent]')) {
+                                    el.removeAttribute('data-turbo-permanent');
+                                }
+                                for (const dialog of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) {
+                                    try {
+                                        dialog.close();
+                                    } catch {}
+                                }
+                                try {
+                                    (document.activeElement as HTMLElement | null)?.blur?.();
+                                } catch {}
+                                const w = window as any;
+                                delete w.__vmStart;
+                                delete w.__sameDocument;
+                                delete w.__firstFrames;
+                                delete w.__firstFramesNoRender;
+                                delete w.__eventCounts;
+                                delete w.__dropzoneEvents;
+                                delete w.__uxorCopied;
+                                if (location.hash) {
+                                    history.replaceState(history.state, '', location.pathname + location.search);
+                                }
+                                turbo.cache?.clear?.();
+                                const html = document.documentElement;
+                                delete html.dataset.themeChoice;
+                                html.removeAttribute('style');
+                                html.removeAttribute('aria-busy');
+                                html.removeAttribute('data-turbo-preview');
+
+                                let status: number | null = null;
+                                await new Promise<void>((resolve, reject) => {
+                                    let settled = false;
+                                    const finish = (error?: Error) => {
+                                        if (settled) return;
+                                        settled = true;
+                                        document.removeEventListener('turbo:before-fetch-response', onResponse);
+                                        document.removeEventListener('turbo:before-render', onBeforeRender);
+                                        document.removeEventListener('turbo:load', onLoad);
+                                        document.removeEventListener('turbo:fetch-request-error', onError);
+                                        if (error) reject(error);
+                                        else resolve();
+                                    };
+                                    const onResponse = (event: any) => {
+                                        status = event.detail?.fetchResponse?.statusCode ?? null;
+                                    };
+                                    const onBeforeRender = () => {
+                                        html.className = dark ? 'dark' : '';
+                                        delete html.dataset.themeChoice;
+                                    };
+                                    const onLoad = () => finish();
+                                    const onError = () => finish(new Error('turbo:fetch-request-error'));
+                                    document.addEventListener('turbo:before-fetch-response', onResponse);
+                                    document.addEventListener('turbo:before-render', onBeforeRender);
+                                    document.addEventListener('turbo:load', onLoad);
+                                    document.addEventListener('turbo:fetch-request-error', onError);
+                                    turbo.visit(targetHref, { action: 'replace' });
+                                });
+                                turbo.cache?.clear?.();
+                                window.scrollTo(0, 0);
+                                if (waitForFonts) {
+                                    await document.fonts.ready;
+                                }
+                                return {
+                                    fallback: false as const,
+                                    status,
+                                    hasEditorPreview: null !== document.querySelector('[data-uxor-editor-target="preview"]'),
+                                };
+                            },
+                            { targetHref, dark, waitForFonts: Boolean(visitOptions.waitForFonts) },
+                        );
+
+                        if (!outcome.fallback) {
+                            return { status: outcome.status, hasEditorPreview: outcome.hasEditorPreview };
+                        }
+                    } catch {
+                        // Turbo fell back to a full load or could not navigate in place: recover cleanly with page.goto.
+                    }
+                }
+
+                const response = await page.goto(url);
+                if (slot) {
+                    slot.loaded = true;
+                }
+                const hasEditorPreview = await page.evaluate(async (waitForFonts) => {
+                    if (waitForFonts) {
+                        await document.fonts.ready;
+                    }
+                    return null !== document.querySelector('[data-uxor-editor-target="preview"]');
+                }, Boolean(visitOptions.waitForFonts));
+                return { status: response?.status() ?? null, hasEditorPreview };
+            });
+        },
+    });
+}
 
 /** Reads a preview's decoded CSS background, independent of the URL scheme the controller uses. */
 export function decodedBackgroundImage(image: Locator): Promise<{ url: string; width: number } | null> {
@@ -587,7 +1017,7 @@ export async function controllersConnected(page: Page): Promise<void> {
                     }
                     return waiting;
                 }),
-            { message: 'controllers named in data-controller and not connected' },
+            { message: 'controllers named in data-controller and not connected', intervals: [15, 30, 50, 100, 250] },
         )
         .toEqual([]);
 }
@@ -720,28 +1150,90 @@ export type A11yPolicy = { impact: 'serious' | 'all'; include?: string; exclude?
  * automated rules can find.
  */
 export async function expectA11y(page: Page, policy: A11yPolicy, label?: string): Promise<void> {
-    // the state the spec drove, settled: a color transition it started (a tab's fill on selection) is finished, or axe
-    // can read its colors half-way. Endless (a spinner) and paused animations (a hovered toast's timer) are not awaited
-    await page.evaluate(() =>
-        Promise.all(
-            document
-                .getAnimations()
-                .filter((animation) => 'running' === animation.playState && Number.isFinite(animation.effect?.getComputedTiming().endTime ?? Infinity))
-                .map((animation) => animation.finished.catch(() => undefined)),
-        ),
-    );
-    // axe.run in the page itself (legacy mode), not runPartial here and finishRun in a blank page of its own: the same
-    // results, without injecting axe a second time and opening a page per scan. Safe because every frame of the test host
-    // has its origin; legacy mode does not scan a cross-origin frame (docs/TESTING.md, *Accessibility*)
-    let builder = new AxeBuilder({ page }).setLegacyMode();
-    if (policy.include) {
-        builder = builder.include(policy.include);
+    const context = {
+        include: policy.include ? [policy.include] : [],
+        exclude: policy.exclude ? [policy.exclude] : [],
+    };
+    type AxeViolation = { id: string; impact?: string | null; nodes: { target: string[] }[] };
+    type ScanOutcome = { ready: false } | { ready: true; error: string | null; violations: AxeViolation[] };
+
+    const runInPage = async (skipAnimationWait: boolean): Promise<ScanOutcome> =>
+        page.evaluate(
+            async ({ context, skipAnimationWait }) => {
+                if (!skipAnimationWait) {
+                    // the state the spec drove, settled: a color transition it started (a tab's fill on selection) is finished, or axe
+                    // can read its colors half-way. Endless (a spinner) and paused animations (a hovered toast's timer) are not awaited
+                    await Promise.all(
+                        document
+                            .getAnimations()
+                            .filter((animation) => 'running' === animation.playState && Number.isFinite(animation.effect?.getComputedTiming().endTime ?? Infinity))
+                            .map((animation) => animation.finished.catch(() => undefined)),
+                    );
+                }
+                const axeCore = (window as any).axe;
+                if ('function' !== typeof axeCore?.run) {
+                    return { ready: false as const };
+                }
+                try {
+                    const results = await axeCore.run(context, {});
+                    return {
+                        ready: true as const,
+                        error: null,
+                        violations: results.violations.map((violation: any) => ({
+                            id: violation.id,
+                            impact: violation.impact,
+                            nodes: violation.nodes.map((node: any) => ({ target: node.target })),
+                        })),
+                    };
+                } catch (error) {
+                    return { ready: true as const, error: error instanceof Error ? error.message : String(error), violations: [] };
+                }
+            },
+            { context, skipAnimationWait },
+        );
+
+    // axe.run in the page itself (same legacy mode as @axe-core/playwright's setLegacyMode()), injecting axe-core at
+    // most once per frame instead of twice per call and reusing the already-loaded instance across Turbo visits.
+    // Safe because every frame of the test host has its origin (docs/TESTING.md, *Accessibility*).
+    const frames = page.frames();
+    let outcome: ScanOutcome | null = null;
+    if (1 === frames.length) {
+        outcome = await runInPage(false);
+        if (!outcome.ready) {
+            await page.mainFrame().evaluate(getAxeScript());
+            outcome = await runInPage(true);
+        }
+    } else {
+        const script = getAxeScript();
+        for (const frame of frames) {
+            const isMain = frame === page.mainFrame();
+            const injectFrame = async () => {
+                const loaded = await frame.evaluate(() => 'function' === typeof (window as any).axe?.run);
+                if (!loaded) {
+                    await frame.evaluate(script);
+                }
+            };
+            if (isMain) {
+                await injectFrame();
+            } else {
+                const race = new Promise<void>((_, reject) => setTimeout(() => reject(new Error('Script Timeout')), 1000));
+                try {
+                    await Promise.race([injectFrame(), race]);
+                } catch {
+                    // match @axe-core/playwright's legacy inject(): ignore child frames that cannot run scripts
+                }
+            }
+        }
+        outcome = await runInPage(false);
     }
-    if (policy.exclude) {
-        builder = builder.exclude(policy.exclude);
+
+    if (!outcome.ready) {
+        throw new Error('expectA11y: axe-core did not initialize in page');
     }
-    const results = await builder.analyze();
-    const counted = results.violations
+    if (outcome.error) {
+        throw new Error(outcome.error);
+    }
+    const counted = outcome.violations
         .filter((violation) => 'all' === policy.impact || 'serious' === violation.impact || 'critical' === violation.impact)
         .map((violation) => `${violation.id} (${violation.impact}): ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`);
     const scope = [policy.include && `in ${policy.include}`, policy.exclude && `without ${policy.exclude}`].filter(Boolean).join(' ');

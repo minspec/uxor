@@ -101,14 +101,22 @@ final class LabController extends AbstractController
     #[Route('/live-editor', name: 'app_lab_live_editor')]
     #[Route('/live-values', name: 'app_lab_live_values')]
     #[Route('/live-primitives', name: 'app_lab_live_primitives')]
-    public function live(string $_route): Response
+    public function live(Request $request, string $_route): Response
     {
         $name = str_replace('_', '-', substr($_route, \strlen('app_lab_')));
+        $props = [];
+        if ('live-values' === $name) {
+            $only = $request->query->getString('only');
+            if (1 === preg_match('/^[a-z-]{1,20}$/', $only)) {
+                $props['only'] = $only;
+            }
+        }
 
         return $this->render('lab/live.html.twig', [
             'name' => $name,
             'description' => self::SCENARIOS[$name],
             'component' => 'Lab:'.str_replace(' ', '', ucwords(str_replace('-', ' ', $name))),
+            'props' => $props,
         ]);
     }
 

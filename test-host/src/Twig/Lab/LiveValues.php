@@ -24,6 +24,9 @@ final class LiveValues extends AbstractController
     use ComponentWithFormTrait;
     use DefaultActionTrait;
 
+    #[LiveProp]
+    public string $only = '';
+
     #[LiveProp(writable: true)]
     public string $name = 'Ada';
 
