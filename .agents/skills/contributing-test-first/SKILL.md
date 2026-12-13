@@ -44,7 +44,7 @@ Name the guarantee first, check `docs/TEST-INVENTORY.md` for existing coverage, 
 
 1. Implement the fix and re-run the targeted test to confirm green (plus safe control cases).
 2. Run `./tools/check --changed --run` plus any selected lane commands (`contributing-run-tests`), then re-run `./tools/check` after committing.
-3. Regenerate derived files in the same commit (`python3 -I -S -B tools/llms_txt.py` for catalog/guide/README changes), keep intentional screenshot baseline updates in their own commit, and update `docs/TEST-INVENTORY.md` when coverage changes (`python3 -I -S -B tools/test_inventory.py`).
+3. Regenerate derived files in the same commit (`python3 -I -S -B tools/llms_txt.py` for catalog/guide/README changes), keep intentional screenshot baseline updates in their own commit, and update `config/tests/inventory.json` + regenerate `docs/TEST-INVENTORY.md` when coverage changes (`python3 -I -S -B tools/test_inventory.py --write`).
 4. Record both red and green outputs and affected guarantees in the pull request description.
 
 Deep reference: [CONTRIBUTING.md, *Test first*](../../../CONTRIBUTING.md#test-first), [CONTRIBUTING.md, *CI and test names*](../../../CONTRIBUTING.md#ci-and-test-names), [docs/TESTING.md, *Testing patterns*](../../../docs/TESTING.md#testing-patterns), [docs/TESTING.md, *Fault catalog*](../../../docs/TESTING.md#fault-catalog).

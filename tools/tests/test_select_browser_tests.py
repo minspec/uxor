@@ -1458,6 +1458,7 @@ class SelectBrowserTestsTest(unittest.TestCase):
             ("M", ["CHANGELOG.md"]),
             ("M", ["docs/RECIPES.md"]),
             ("M", ["docs/TEST-INVENTORY.md"]),
+            ("M", ["config/tests/inventory.json"]),
             ("M", ["llms.txt"]),
             ("M", ["FOR-AGENTS.md"]),
             ("M", ["AGENTS.md"]),

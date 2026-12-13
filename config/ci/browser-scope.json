@@ -106,6 +106,7 @@
     "config/project/project.json",
     "config/security/sinks.json",
     "config/tests/contrast-pairs.json",
+    "config/tests/inventory.json",
     "config/tests/perf-baseline.json",
     "config/tests/planted-faults.json",
     "config/tools/agent-setup.json",

@@ -296,6 +296,34 @@
       "public": true
     },
     {
+      "id": "config.tests.inventory",
+      "path": "config/tests/inventory.json",
+      "domain": "tests",
+      "format": "json",
+      "title": "Canonical test inventory",
+      "description": "Machine-readable coverage matrix mapping shipped recipes, transitions, browser specs, PHPUnit suites, FOR-AGENTS.md rules, repository trust controls, release contracts, and known gaps; generates docs/TEST-INVENTORY.md.",
+      "docs": [
+        "docs/TEST-INVENTORY.md"
+      ],
+      "consumers": [
+        "tools/lib/config.py",
+        "tools/test_inventory.py"
+      ],
+      "enforcedBy": [
+        "tools/tests/test_test_inventory.py",
+        "tools/tests/test_config.py"
+      ],
+      "ciLanes": [],
+      "tags": [
+        "testing",
+        "inventory",
+        "coverage",
+        "matrix"
+      ],
+      "exportsToKit": false,
+      "public": false
+    },
+    {
       "id": "config.tests.lab-pages",
       "path": "config/tests/lab-pages.json",
       "domain": "tests",

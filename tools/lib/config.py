@@ -20,6 +20,7 @@ PLAYWRIGHT_IMAGE_CONFIG_REL = "config/ci/playwright-image.json"
 SHARD_TIMINGS_CONFIG_REL = "config/ci/shard-timings.json"
 SECURITY_SINKS_CONFIG_REL = "config/security/sinks.json"
 CONTRAST_PAIRS_CONFIG_REL = "config/tests/contrast-pairs.json"
+TEST_INVENTORY_CONFIG_REL = "config/tests/inventory.json"
 LAB_PAGES_CONFIG_REL = "config/tests/lab-pages.json"
 PERF_BASELINE_CONFIG_REL = "config/tests/perf-baseline.json"
 PLANTED_FAULTS_CONFIG_REL = "config/tests/planted-faults.json"
@@ -37,6 +38,7 @@ ALL_CONFIG_RELS: tuple[str, ...] = (
     SHARD_TIMINGS_CONFIG_REL,
     SECURITY_SINKS_CONFIG_REL,
     CONTRAST_PAIRS_CONFIG_REL,
+    TEST_INVENTORY_CONFIG_REL,
     LAB_PAGES_CONFIG_REL,
     PERF_BASELINE_CONFIG_REL,
     PLANTED_FAULTS_CONFIG_REL,
@@ -291,6 +293,40 @@ def load_agent_setup_config(root: str | os.PathLike[str] = REPO_ROOT) -> dict[st
         "generatedPaths": generated_paths,
         "forbiddenTrackedPaths": forbidden_tracked_paths,
     }
+
+
+_TEST_INVENTORY_SECTION_KEYS: tuple[str, ...] = (
+    "howToRead",
+    "whichRecipesAreHere",
+    "matrix",
+    "pageGuard",
+    "perRecipe",
+    "testHost",
+    "rulesAndTests",
+    "trustControls",
+    "releaseContracts",
+    "knownGaps",
+    "oauthIntegration",
+)
+
+
+def load_test_inventory_config(root: str | os.PathLike[str] = REPO_ROOT) -> dict[str, Any]:
+    """Load and structurally pre-validate ``config/tests/inventory.json`` strictly."""
+    path = config_path(TEST_INVENTORY_CONFIG_REL, root)
+    if path.is_symlink() or not path.is_file():
+        raise ValueError(f"{TEST_INVENTORY_CONFIG_REL} must be a regular non-symlink file.")
+    raw = load_strict_json(path)
+    if not isinstance(raw, dict):
+        raise ValueError(f"{TEST_INVENTORY_CONFIG_REL} must contain a JSON object.")
+    version = raw.get("version")
+    if isinstance(version, bool) or version != 1:
+        raise ValueError(f"{TEST_INVENTORY_CONFIG_REL}: version must be 1.")
+    for field in ("description", "title", "lead"):
+        _require_non_empty_str(raw, field, TEST_INVENTORY_CONFIG_REL)
+    for section in _TEST_INVENTORY_SECTION_KEYS:
+        if not isinstance(raw.get(section), dict):
+            raise ValueError(f"{TEST_INVENTORY_CONFIG_REL}: {section!r} must be a JSON object.")
+    return raw
 
 
 def validate_project_config_consistency(root: str | os.PathLike[str] = REPO_ROOT) -> list[str]:

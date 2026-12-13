@@ -18,7 +18,7 @@
 <!-- List the checks run and their results, including anything not run or still failing.
      For behavior or test changes, name the affected guarantees and the tests that cover them.
      Mention coverage removed or moved, reused support and remaining gaps; use a table if it helps.
-     Update docs/TEST-INVENTORY.md when its coverage map changes.
+     Update config/tests/inventory.json and regenerate docs/TEST-INVENTORY.md (python3 -I -S -B tools/test_inventory.py --write) when its coverage map changes.
      For documentation-only changes, say that no runtime behavior changed. -->
 
 - Validation:
