@@ -1060,6 +1060,10 @@ jobs:
     # The test host build cache. This is the only job that can write a package.
     # It runs only on dev and main, whose code changes through reviewed pull requests, and only builds images and
     # exports layers. It never decides CI result: a cache it fails to write only makes the next builds slower.
+    # The image is built before `docker login ghcr.io` so the packages: write token is never in ~/.docker/config.json
+    # while Bake evaluates repository Compose files or executes Dockerfile layers; after login, `docker buildx build`
+    # pushes the warmed cache and prebuilt dev-<hash> image directly against test-host/Dockerfile without reading
+    # Compose files.
     cache:
         name: Build cache
         needs: changes
@@ -1091,14 +1095,8 @@ jobs:
                   tag=$(python3 -I -S -B tools/ci/image_cache.py dev-tag --root .)
                   echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
-            - name: Log in to the build cache's registry
-              id: registry
-              env:
-                  TOKEN: ${{ github.token }}
-              run: printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-
-            - name: Build the test host image into the cache
-              if: needs.changes.outputs.test-host == 'run'
+            - name: Build the test host image
+              id: build
               uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
               env:
                   DOCKER_BUILD_SUMMARY: 'false' # no build summary and no .dockerbuild record artifact per build
@@ -1108,14 +1106,36 @@ jobs:
                   files: |
                       test-host/compose.yaml
                       test-host/compose.override.yaml
+                  targets: php
                   pull: true
                   set: |
-                      *.context=.
-                      *.platform=linux/amd64
-                      *.tags=${{ steps.cache.outputs.image }}:${{ steps.dev-image.outputs.tag }}
-                      *.output=type=registry
-                      *.cache-from=type=registry,ref=${{ steps.cache.outputs.image }}:${{ github.ref_name }}
-                      *.cache-to=type=registry,ref=${{ steps.cache.outputs.image }}:${{ github.ref_name }},mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true
+                      php.context=.
+                      php.platform=linux/amd64
+                      php.output=type=cacheonly
+                      php.cache-from=type=registry,ref=${{ steps.cache.outputs.image }}:${{ github.ref_name }}
+
+            - name: Log in to the build cache's registry
+              id: registry
+              env:
+                  TOKEN: ${{ github.token }}
+              run: printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+            - name: Push the test host image and build cache
+              id: push
+              env:
+                  CACHE_IMAGE: ${{ steps.cache.outputs.image }}
+                  DEV_TAG: ${{ steps.dev-image.outputs.tag }}
+                  REF_NAME: ${{ github.ref_name }}
+              run: |
+                  docker buildx build \
+                      --platform linux/amd64 \
+                      --file test-host/Dockerfile \
+                      --target frankenphp_dev \
+                      --tag "${CACHE_IMAGE}:${DEV_TAG}" \
+                      --output type=registry \
+                      "--cache-from=type=registry,ref=${CACHE_IMAGE}:${REF_NAME}" \
+                      "--cache-to=type=registry,ref=${CACHE_IMAGE}:${REF_NAME},mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true" \
+                      .
 
             - name: Mirror the pinned Playwright image into the cache
               id: mirror-playwright

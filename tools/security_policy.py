@@ -2717,6 +2717,134 @@ def tracked_symlink_problems(
     return problems
 
 
+REQUIRED_COMPOSE_FILES: tuple[str, ...] = (
+    "test-host/compose.yaml",
+    "test-host/compose.override.yaml",
+)
+_COMPOSE_FORBIDDEN_ANYWHERE_KEYS: frozenset[str] = frozenset({"secrets", "ssh"})
+_COMPOSE_FORBIDDEN_TOP_KEYS: frozenset[str] = frozenset({"include"})
+_COMPOSE_FORBIDDEN_SERVICE_KEYS: frozenset[str] = frozenset({"extends", "privileged"})
+_COMPOSE_FORBIDDEN_BUILD_KEYS: frozenset[str] = frozenset(
+    {
+        "additional_contexts",
+        "contexts",
+        "entitlements",
+        "privileged",
+        "dockerfile_inline",
+        "network",
+        "args",
+    }
+)
+
+
+def _is_test_host_compose_path(path: str) -> bool:
+    if not path.startswith("test-host/"):
+        return False
+    name = path[len("test-host/") :]
+    if "/" in name:
+        return False
+    lower = name.lower()
+    return (lower.startswith("compose") or lower.startswith("docker-compose")) and lower.endswith((".yml", ".yaml"))
+
+
+def compose_problems(file: str, source: str) -> list[str]:
+    """Forbid host-credential, SSH, include/extends, and unreviewed build directives in test-host Compose files."""
+    doc = parse_workflow_yaml(source, file=file, allow_aliases=False, reject_escaped_double_quotes=True)
+    problems = list(doc.problems)
+    if doc.fatal or doc.root is None:
+        return problems
+
+    root = doc.root
+    for mapping in iter_mappings(root):
+        for key_node, _val_node in mapping.value:
+            if isinstance(key_node, ScalarNode) and key_node.value.strip().lower() in _COMPOSE_FORBIDDEN_ANYWHERE_KEYS:
+                key = key_node.value.strip().lower()
+                problems.append(
+                    f"{file}:{node_line(key_node)}: {key} is forbidden in test-host Compose files "
+                    "(can expose host credentials to builds)"
+                )
+
+    for key_node, _val_node in root.value:
+        if isinstance(key_node, ScalarNode) and key_node.value.strip().lower() in _COMPOSE_FORBIDDEN_TOP_KEYS:
+            key = key_node.value.strip().lower()
+            problems.append(f"{file}:{node_line(key_node)}: top-level {key} is forbidden in test-host Compose files")
+
+    for _sidx, svc_root_key, services_val in mapping_entries(root, "services", case_insensitive=True):
+        if not isinstance(services_val, MappingNode) or services_val.flow_style or doc.has_explicit_tag(services_val):
+            problems.append(f"{file}:{node_line(svc_root_key)}: services must be a block mapping")
+            continue
+        for svc_key, svc_val in services_val.value:
+            if not _is_literal_scalar(doc, svc_key) or not isinstance(svc_val, MappingNode) or svc_val.flow_style:
+                problems.append(f"{file}:{node_line(svc_key)}: each service must be a literal key and block mapping")
+                continue
+            svc_name = svc_key.value.strip()
+            for key_node, _val_node in svc_val.value:
+                if isinstance(key_node, ScalarNode) and key_node.value.strip().lower() in _COMPOSE_FORBIDDEN_SERVICE_KEYS:
+                    key = key_node.value.strip().lower()
+                    problems.append(f"{file}:{node_line(key_node)}: service {svc_name} must not declare {key}")
+
+            for _bidx, build_key, build_val in mapping_entries(svc_val, "build", case_insensitive=True):
+                if svc_name != "php":
+                    problems.append(
+                        f"{file}:{node_line(build_key)}: only service php may declare build: in test-host Compose files"
+                    )
+                if not isinstance(build_val, MappingNode) or build_val.flow_style or doc.has_explicit_tag(build_val):
+                    problems.append(f"{file}:{node_line(build_key)}: service {svc_name} build: must be a block mapping")
+                    continue
+                for bkey, bval in build_val.value:
+                    if not _is_literal_scalar(doc, bkey):
+                        problems.append(f"{file}:{node_line(bkey)}: service {svc_name} build: keys must be literal scalars")
+                        continue
+                    bname = bkey.value.strip().lower()
+                    if bname in _COMPOSE_FORBIDDEN_BUILD_KEYS:
+                        problems.append(
+                            f"{file}:{node_line(bkey)}: service {svc_name} build.{bname} is forbidden in test-host Compose files"
+                        )
+                    elif bname == "dockerfile":
+                        if not _is_literal_scalar(doc, bval) or bval.value.strip() != "test-host/Dockerfile":
+                            problems.append(
+                                f"{file}:{node_line(bkey)}: service {svc_name} build.dockerfile must be test-host/Dockerfile"
+                            )
+                    elif bname == "target":
+                        if not _is_literal_scalar(doc, bval) or bval.value.strip() != "frankenphp_dev":
+                            problems.append(
+                                f"{file}:{node_line(bkey)}: service {svc_name} build.target must be frankenphp_dev"
+                            )
+                    elif bname == "context":
+                        if not _is_literal_scalar(doc, bval) or bval.value.strip() not in (".", ".."):
+                            problems.append(
+                                f"{file}:{node_line(bkey)}: service {svc_name} build.context must stay within the repository ('.' or '..')"
+                            )
+
+    return problems
+
+
+def test_host_compose_problems(
+    tracked_files: Iterable[str],
+    *,
+    root: str | os.PathLike[str] = REPOSITORY_ROOT,
+) -> list[str]:
+    """Validate every tracked test-host Compose file against compose_problems()."""
+    root_str = os.fspath(root)
+    root_real = os.path.realpath(root_str)
+    tracked_set = set(tracked_files)
+    problems: list[str] = []
+
+    for required in REQUIRED_COMPOSE_FILES:
+        if required not in tracked_set:
+            problems.append(f"{required}: required test-host Compose file is missing from git-tracked files")
+
+    for compose_path in sorted(p for p in tracked_set if _is_test_host_compose_path(p)):
+        text, errs = _read_regular_in_root(root_str, root_real, compose_path, "Compose file")
+        if errs:
+            problems.extend(errs)
+            continue
+        assert text is not None
+        problems.extend(compose_problems(compose_path, text))
+
+    return problems
+
+
 def repository_problems(root: str | os.PathLike[str] = REPOSITORY_ROOT) -> list[str]:
     """Run the full repository security policy against root."""
     root_path = Path(root)
@@ -2751,6 +2879,7 @@ def repository_problems(root: str | os.PathLike[str] = REPOSITORY_ROOT) -> list[
         problems.extend(python_init_problems(tracked_paths, root=root_path))
         problems.extend(python_isolation_problems(tracked_paths, root=root_path))
         problems.extend(tracked_symlink_problems(tracked_paths, root=root_path))
+        problems.extend(test_host_compose_problems(tracked_paths, root=root_path))
 
     problems.extend(support_problems(_read_text(root_path / "CHANGELOG.md"), _read_text(root_path / "SECURITY.md")))
     problems.extend(codeowner_problems(_read_text(root_path / ".github" / "CODEOWNERS")))

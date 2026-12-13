@@ -28,6 +28,7 @@ from tools.security_policy import (
     agent_instruction_problems,
     agent_skill_problems,
     codeowner_problems,
+    compose_problems,
     generated_path_problems,
     mjs_ratchet_problems,
     python_init_problems,
@@ -37,6 +38,7 @@ from tools.security_policy import (
     sink_problems,
     skill_files,
     support_problems,
+    test_host_compose_problems,
     tools_init_problems,
     tracked_symlink_problems,
     workflow_problems,
@@ -1588,7 +1590,10 @@ description: Use when asked what merging a release into main starts.
                 (root / ".github" / "workflows").mkdir(parents=True)
                 (root / "config" / "security").mkdir(parents=True)
                 (root / "config" / "tools").mkdir(parents=True)
+                (root / "test-host").mkdir(parents=True)
                 (root / "tools" / "lib").mkdir(parents=True)
+                shutil.copy2(REPO_ROOT / "test-host" / "compose.yaml", root / "test-host" / "compose.yaml")
+                shutil.copy2(REPO_ROOT / "test-host" / "compose.override.yaml", root / "test-host" / "compose.override.yaml")
                 shutil.copy2(REPO_ROOT / "tools" / "check", root / "tools" / "check")
                 shutil.copy2(REPO_ROOT / "tools" / "security_policy.py", root / "tools" / "security_policy.py")
                 shutil.copy2(REPO_ROOT / "config" / "security" / "sinks.json", root / "config" / "security" / "sinks.json")
@@ -2339,6 +2344,10 @@ description: Use when asked what merging a release into main starts.
             bad_links = (
                 "button/templates/Alias.html.twig",
                 "website/src/Alias.php",
+                "website/bin/alias",
+                "test-host/src/Alias.php",
+                "test-host/bin/alias",
+                ".github/alias.yml",
                 "tools/alias.py",
                 ".claude/skills/nested/link.md",
             )
@@ -2351,6 +2360,152 @@ description: Use when asked what merging a release into main starts.
             self.assertEqual(len(problems), len(bad_links))
             for rel in bad_links:
                 self.assertIn(f"{rel}: tracked symlink is not allowed outside .claude/skills/", problems)
+
+        # End-to-end CLI witness: tracking a symlink under an executable root fails security_policy.py closed.
+        policy_cmd = [sys.executable, "-I", "-S", "-B", "tools/security_policy.py"]
+        with tempfile.TemporaryDirectory(prefix="uxor-symlink-cli-") as tmp:
+            clone = Path(tmp) / "repo"
+            subprocess.run(["git", "clone", "-q", str(REPO_ROOT), str(clone)], check=True)
+            link_path = clone / "tools" / "symlink_witness.py"
+            os.symlink("security_policy.py", link_path)
+            subprocess.run(["git", "add", "tools/symlink_witness.py"], cwd=clone, check=True)
+            res = subprocess.run(policy_cmd, cwd=clone, text=True, capture_output=True, check=False)
+            self.assertNotEqual(res.returncode, 0, "tracked symlink under tools/ must fail security_policy.py")
+            self.assertIn(
+                "tools/symlink_witness.py: tracked symlink is not allowed outside .claude/skills/",
+                res.stdout + res.stderr,
+            )
+
+    def test_rejects_secrets_ssh_and_unreviewed_build_directives_in_test_host_compose_files(self) -> None:
+        tracked = subprocess.run(["git", "ls-files", "-z"], cwd=REPO_ROOT, capture_output=True, check=True)
+        repo_paths = [p for p in tracked.stdout.decode("utf-8", errors="surrogateescape").split("\0") if p]
+        self.assertEqual(test_host_compose_problems(repo_paths, root=REPO_ROOT), [])
+
+        safe_override = (
+            "---\n"
+            "services:\n"
+            "  php:\n"
+            "    image: app-php-dev\n"
+            "    build:\n"
+            "      context: ..\n"
+            "      dockerfile: test-host/Dockerfile\n"
+            "      target: frankenphp_dev\n"
+        )
+        self.assertEqual(compose_problems("test-host/compose.override.yaml", safe_override), [])
+
+        mutations = (
+            (
+                "top-level secrets",
+                f"{safe_override}\nsecrets:\n  ghcr:\n    file: /home/runner/.docker/config.json\n",
+                "secrets is forbidden in test-host Compose files",
+            ),
+            (
+                "build secrets",
+                f"{safe_override}      secrets:\n        - ghcr\n",
+                "secrets is forbidden in test-host Compose files",
+            ),
+            (
+                "build ssh",
+                f"{safe_override}      ssh:\n        - default\n",
+                "ssh is forbidden in test-host Compose files",
+            ),
+            (
+                "top-level include",
+                safe_override.replace("---\n", "---\ninclude:\n  - other.yaml\n", 1),
+                "top-level include is forbidden in test-host Compose files",
+            ),
+            (
+                "service extends",
+                f"{safe_override}    extends:\n      file: other.yaml\n      service: base\n",
+                "service php must not declare extends",
+            ),
+            (
+                "service privileged",
+                f"{safe_override}    privileged: true\n",
+                "service php must not declare privileged",
+            ),
+            (
+                "build additional_contexts",
+                f"{safe_override}      additional_contexts:\n        docker: /home/runner/.docker\n",
+                "build.additional_contexts is forbidden",
+            ),
+            (
+                "build entitlements",
+                f"{safe_override}      entitlements:\n        - network.host\n",
+                "build.entitlements is forbidden",
+            ),
+            (
+                "build dockerfile_inline",
+                f"{safe_override}      dockerfile_inline: |\n        FROM scratch\n",
+                "build.dockerfile_inline is forbidden",
+            ),
+            (
+                "build network host",
+                f"{safe_override}      network: host\n",
+                "build.network is forbidden",
+            ),
+            (
+                "build args",
+                f"{safe_override}      args:\n        TOKEN: ${{TOKEN}}\n",
+                "build.args is forbidden",
+            ),
+            (
+                "build context escape",
+                safe_override.replace("context: ..", "context: /home/runner/.docker"),
+                "build.context must stay within the repository",
+            ),
+            (
+                "wrong dockerfile",
+                safe_override.replace("dockerfile: test-host/Dockerfile", "dockerfile: test-host/Other.Dockerfile"),
+                "build.dockerfile must be test-host/Dockerfile",
+            ),
+            (
+                "wrong target",
+                safe_override.replace("target: frankenphp_dev", "target: frankenphp_prod"),
+                "build.target must be frankenphp_dev",
+            ),
+            (
+                "extra service with build",
+                f"{safe_override}  helper:\n    build:\n      context: ..\n",
+                "only service php may declare build:",
+            ),
+            (
+                "yaml alias smuggling",
+                "x-sec: &sec\n  secrets:\n    - ghcr\nservices:\n  php:\n    build: *sec\n",
+                "YAML alias '*sec' is not allowed",
+            ),
+        )
+        for label, content, expected in mutations:
+            with self.subTest(case=label):
+                out = "\n".join(compose_problems("test-host/compose.override.yaml", content))
+                self.assertIn(expected, out, label)
+
+        # End-to-end scratch-clone CLI witness proving security_policy.py rejects build.secrets in compose.override.yaml.
+        policy_cmd = [sys.executable, "-I", "-S", "-B", "tools/security_policy.py"]
+        healthy_cli = run_in_scratch_clone(REPO_ROOT, [], policy_cmd)
+        assert_witnesses_detected(
+            self,
+            [
+                WitnessCase(
+                    name="cli-compose-build-secrets",
+                    description="Scratch-clone security_policy.py rejects secrets: added to test-host/compose.override.yaml",
+                    expected_diagnostic="test-host/compose.override.yaml:",
+                    run_healthy=lambda: healthy_cli,
+                    run_defective=lambda: run_in_scratch_clone(
+                        REPO_ROOT,
+                        [
+                            (
+                                "test-host/compose.override.yaml",
+                                "      target: frankenphp_dev\n",
+                                "      target: frankenphp_dev\n      secrets:\n        - ghcr\n",
+                            )
+                        ],
+                        policy_cmd,
+                    ),
+                    run_control=lambda: healthy_cli,
+                ),
+            ],
+        )
 
 
 if __name__ == "__main__":

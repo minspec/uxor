@@ -115,6 +115,7 @@ jobs:
                   VERSIONS: ${{ steps.versions.outputs.versions }}
                   COMMIT: ${{ steps.commit.outputs.commit }}
               run: |
+                  [ "$(git rev-parse HEAD)" = "$COMMIT" ] || { echo "::error::HEAD does not match verified commit $COMMIT"; exit 1; }
                   # shellcheck disable=SC2086 # the versions, split on spaces
                   tools/release-plan.sh --dry-run --ref "$COMMIT" $VERSIONS
                   # shellcheck disable=SC2086
