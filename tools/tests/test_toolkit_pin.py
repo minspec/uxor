@@ -10,12 +10,20 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import sys
 from typing import Any
 import unittest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from tools.tests.workflow_step import load_yaml, workflow_jobs  # noqa: E402
+
 WORKFLOW_PATH = ".github/workflows/ci.yml"
-LINES = (REPO_ROOT / WORKFLOW_PATH).read_text(encoding="utf-8").split("\n")
+WORKFLOW_TEXT = (REPO_ROOT / WORKFLOW_PATH).read_text(encoding="utf-8")
+LINES = WORKFLOW_TEXT.split("\n")
+JOBS_MAP = workflow_jobs(WORKFLOW_TEXT, file=WORKFLOW_PATH)
 MINIMUM = "3.8.0"
 
 
@@ -64,36 +72,44 @@ def _required_variables() -> set[str]:
     return {src["name"] for src in _required_versions() if "name" in src}
 
 
-def _steps_of(text: str) -> list[str]:
-    """The steps of a workflow's text (steps at 12 spaces), their comment lines left out."""
+def _step_run(step: dict[str, Any]) -> str:
+    raw = str(step.get("run") or "")
+    return "\n".join(line for line in raw.split("\n") if not line.lstrip().startswith("#"))
+
+
+def _all_steps() -> list[dict[str, Any]]:
     return [
-        "\n".join(line for line in step.split("\n") if not re.match(r"^\s*#", line))
-        for step in re.split(r"^ {12}- ", text, flags=re.MULTILINE)[1:]
+        step
+        for job_cfg in JOBS_MAP.values()
+        if isinstance(job_cfg, dict)
+        for step in (job_cfg.get("steps") or [])
+        if isinstance(step, dict)
     ]
 
 
-STEPS = _steps_of("\n".join(LINES))
+STEPS = _all_steps()
 
 
-def _reads_lock(step: str) -> bool:
-    return "test-host/composer.lock" in step
+def _reads_lock(step: dict[str, Any]) -> bool:
+    return "test-host/composer.lock" in _step_run(step)
 
 
-def _set_from_lock(source: dict[str, str], step_list: list[str] = STEPS) -> bool:
+def _set_from_lock(source: dict[str, str], step_list: list[dict[str, Any]] = STEPS) -> bool:
     """Whether a step sets source at run time from test-host/composer.lock to $GITHUB_ENV or $GITHUB_OUTPUT."""
     if "step" in source:
-        step_pat = re.compile(rf"^(?:id: {re.escape(source['step'])}| {{14}}id: {re.escape(source['step'])})\s*$", re.MULTILINE)
-        step = next((text for text in step_list if step_pat.search(text)), None)
+        step = next((item for item in step_list if item.get("id") == source["step"]), None)
+        if step is None:
+            return False
+        run = _step_run(step)
         return (
-            step is not None
-            and _reads_lock(step)
-            and re.search(rf"\b{re.escape(source['output'])}=", step) is not None
-            and re.search(r"\$\{?GITHUB_OUTPUT\}?", step) is not None
+            _reads_lock(step)
+            and re.search(rf"\b{re.escape(source['output'])}=", run) is not None
+            and re.search(r"\$\{?GITHUB_OUTPUT\}?", run) is not None
         )
     return any(
         _reads_lock(step)
-        and re.search(rf"\b{re.escape(source['name'])}=", step) is not None
-        and re.search(r"\$\{?GITHUB_(?:ENV|OUTPUT)\}?", step) is not None
+        and re.search(rf"\b{re.escape(source['name'])}=", _step_run(step)) is not None
+        and re.search(r"\$\{?GITHUB_(?:ENV|OUTPUT)\}?", _step_run(step)) is not None
         for step in step_list
     )
 
@@ -126,25 +142,25 @@ def _installed_lanes() -> list[dict[str, Any]]:
 
 
 def _jobs() -> list[dict[str, Any]]:
-    """The jobs of ci.yml (jobs at 4 spaces), with the steps of each (steps at 12 spaces), comment lines left out."""
-    text = "\n".join(LINES)
-    body = text[text.index("\njobs:\n") :]
+    """The jobs of ci.yml parsed via workflow_yaml AST."""
     return [
-        {"id": match.group(1), "text": match.group(2), "steps": _steps_of(match.group(2))}
-        for match in re.finditer(
-            r"^ {4}([a-z][a-z0-9_-]*):\n([\s\S]*?)(?=^ {4}[a-z][a-z0-9_-]*:\n|\Z)",
-            body,
-            re.MULTILINE,
-        )
+        {
+            "id": job_id,
+            "cfg": job_cfg,
+            "steps": [s for s in (job_cfg.get("steps") or []) if isinstance(s, dict)],
+        }
+        for job_id, job_cfg in JOBS_MAP.items()
+        if isinstance(job_cfg, dict)
     ]
 
 
-def _installs(step: str) -> bool:
-    return re.search(r"composer require\b.*symfony/ux-toolkit:", step) is not None
+def _installs(step: dict[str, Any]) -> bool:
+    return re.search(r"composer require\b.*symfony/ux-toolkit:", _step_run(step)) is not None
 
 
-def _matrix_condition(step: str) -> re.Match[str] | None:
-    return re.search(r"^ {14}if:\s*matrix\.([A-Za-z_][\w-]*)\s*==\s*'([^']*)'\s*$", step, re.MULTILINE | re.ASCII)
+def _matrix_condition(step: dict[str, Any]) -> re.Match[str] | None:
+    cond = str(step.get("if") or "").strip()
+    return re.fullmatch(r"matrix\.([A-Za-z_][\w-]*)\s*==\s*'([^']*)'", cond, re.ASCII)
 
 
 class ToolkitPinTest(unittest.TestCase):
@@ -158,46 +174,45 @@ class ToolkitPinTest(unittest.TestCase):
         )
 
     def test_runtime_version_counts_as_lock_lane_only_when_its_step_reads_composer_lock(self) -> None:
-        def make_step(step_id: str | None, reads: bool, line: str) -> str:
+        def make_step(step_id: str | None, reads: bool, line: str) -> dict[str, Any]:
             cmd = (
                 "jq -r '.packages[] | select(.name == \"symfony/ux-toolkit\") | .version' test-host/composer.lock"
                 if reads
                 else "echo 3.7.0"
             )
-            parts = [
-                "            - name: The toolkit version",
-                *([f"              id: {step_id}"] if step_id else []),
-                "              run: |",
-                f"                  version=$({cmd})",
-                '                  [ -n "$version" ] || exit 1',
-                f"                  {line}",
-                "",
-            ]
-            return "\n".join(parts)
+            step: dict[str, Any] = {
+                "name": "The toolkit version",
+                "run": f'version=$({cmd})\n[ -n "$version" ] || exit 1\n{line}\n',
+            }
+            if step_id:
+                step["id"] = step_id
+            return step
 
-        cases: list[tuple[str, dict[str, str], str, bool]] = [
-            ("env, lock read", {"name": "UX_TOOLKIT_VERSION"}, make_step(None, True, 'echo "UX_TOOLKIT_VERSION=$version" >> "$GITHUB_ENV"'), True),
-            ("env, lock not read", {"name": "UX_TOOLKIT_VERSION"}, make_step(None, False, 'echo "UX_TOOLKIT_VERSION=$version" >> "$GITHUB_ENV"'), False),
+        cases: list[tuple[str, dict[str, str], list[dict[str, Any]], bool]] = [
+            ("env, lock read", {"name": "UX_TOOLKIT_VERSION"}, [make_step(None, True, 'echo "UX_TOOLKIT_VERSION=$version" >> "$GITHUB_ENV"')], True),
+            ("env, lock not read", {"name": "UX_TOOLKIT_VERSION"}, [make_step(None, False, 'echo "UX_TOOLKIT_VERSION=$version" >> "$GITHUB_ENV"')], False),
             (
                 "env, lock named only in a comment",
                 {"name": "UX_TOOLKIT_VERSION"},
-                make_step(None, False, '# the version of test-host/composer.lock\n                  echo "UX_TOOLKIT_VERSION=$version" >> "$GITHUB_ENV"'),
+                [make_step(None, False, '# the version of test-host/composer.lock\necho "UX_TOOLKIT_VERSION=$version" >> "$GITHUB_ENV"')],
                 False,
             ),
-            ("env, another name written", {"name": "UX_TOOLKIT_VERSION"}, make_step(None, True, 'echo "OTHER=$version" >> "$GITHUB_ENV"'), False),
-            ("env, not written to the runner", {"name": "UX_TOOLKIT_VERSION"}, make_step(None, True, "UX_TOOLKIT_VERSION=$version"), False),
-            ("step output, lock read", {"step": "toolkit", "output": "version"}, make_step("toolkit", True, 'echo "version=$version" >> "$GITHUB_OUTPUT"'), True),
-            ("step output, lock not read", {"step": "toolkit", "output": "version"}, make_step("toolkit", False, 'echo "version=$version" >> "$GITHUB_OUTPUT"'), False),
+            ("env, another name written", {"name": "UX_TOOLKIT_VERSION"}, [make_step(None, True, 'echo "OTHER=$version" >> "$GITHUB_ENV"')], False),
+            ("env, not written to the runner", {"name": "UX_TOOLKIT_VERSION"}, [make_step(None, True, "UX_TOOLKIT_VERSION=$version")], False),
+            ("step output, lock read", {"step": "toolkit", "output": "version"}, [make_step("toolkit", True, 'echo "version=$version" >> "$GITHUB_OUTPUT"')], True),
+            ("step output, lock not read", {"step": "toolkit", "output": "version"}, [make_step("toolkit", False, 'echo "version=$version" >> "$GITHUB_OUTPUT"')], False),
             (
                 "step output, another step reads the lock",
                 {"step": "toolkit", "output": "version"},
-                make_step("toolkit", False, 'echo "version=$version" >> "$GITHUB_OUTPUT"')
-                + make_step("other", True, 'echo "version=$version" >> "$GITHUB_OUTPUT"'),
+                [
+                    make_step("toolkit", False, 'echo "version=$version" >> "$GITHUB_OUTPUT"'),
+                    make_step("other", True, 'echo "version=$version" >> "$GITHUB_OUTPUT"'),
+                ],
                 False,
             ),
         ]
-        for label, source, text, expected in cases:
-            self.assertEqual(_set_from_lock(source, _steps_of(text)), expected, label)
+        for label, source, step_list, expected in cases:
+            self.assertEqual(_set_from_lock(source, step_list), expected, label)
 
     def test_ci_keeps_minimum_supported_toolkit_lane_labelled_minimum(self) -> None:
         minimum = [lane for lane in _installed_lanes() if lane["version"] == MINIMUM]
@@ -223,15 +238,15 @@ class ToolkitPinTest(unittest.TestCase):
         owners = [job for job in _jobs() if any(_installs(step) for step in job["steps"])]
         self.assertGreater(len(owners), 0, f"{WORKFLOW_PATH} installs symfony/ux-toolkit")
         for job in owners:
+            matrix = (job["cfg"].get("strategy") or {}).get("matrix") or {}
             for step in [s for s in job["steps"] if _installs(s)]:
                 condition = _matrix_condition(step)
                 if not condition:
                     continue
                 key, value = condition.group(1), condition.group(2)
-                list_match = re.search(rf"^ {{16}}{re.escape(key)}:\s*\[([^\]]*)\]", job["text"], re.MULTILINE)
-                self.assertIsNotNone(list_match, f"{job['id']}: matrix.{key} is a list")
-                assert list_match is not None
-                values = [re.sub(r"""^['"]|['"]\Z""", "", item.strip()) for item in list_match.group(1).split(",")]
+                raw_values = matrix.get(key)
+                self.assertIsInstance(raw_values, list, f"{job['id']}: matrix.{key} is a list")
+                values = [str(item) for item in raw_values]
                 self.assertIn(
                     value,
                     values,
@@ -240,19 +255,20 @@ class ToolkitPinTest(unittest.TestCase):
 
     def test_in_job_with_toolkit_matrix_each_install_names_its_own_lane_and_every_lane_installs_once(self) -> None:
         for job in [candidate for candidate in _jobs() if any(_installs(step) for step in candidate["steps"])]:
-            matrix = re.search(r"^ {16}([A-Za-z_][\w-]*):\s*\[([^\]]*)\]", job["text"], re.MULTILINE | re.ASCII)
+            matrix = (job["cfg"].get("strategy") or {}).get("matrix") or {}
+            list_items = [(k, v) for k, v in matrix.items() if isinstance(v, list)]
             install_steps = [s for s in job["steps"] if _installs(s)]
-            if not matrix or len(install_steps) < 2:
+            if not list_items or len(install_steps) < 2:
                 continue
-            key, raw_list = matrix.group(1), matrix.group(2)
-            values = [re.sub(r"""^['"]|['"]\Z""", "", item.strip()) for item in raw_list.split(",")]
+            key, raw_values = list_items[0]
+            values = [str(item) for item in raw_values]
             lanes: list[str] = []
             for step in install_steps:
                 condition = _matrix_condition(step)
-                first_line = step.split("\n", 1)[0]
+                label = str(step.get("name") or step.get("id") or "<unnamed>")
                 self.assertTrue(
                     condition is not None and condition.group(1) == key,
-                    f"{job['id']}: an install step runs only in a lane of matrix.{key}: {first_line}",
+                    f"{job['id']}: an install step runs only in a lane of matrix.{key}: {label}",
                 )
                 assert condition is not None
                 lanes.append(condition.group(2))
@@ -261,12 +277,11 @@ class ToolkitPinTest(unittest.TestCase):
     def test_locked_and_minimum_installs_each_run_in_a_lane_and_locked_where_version_read(self) -> None:
         for job in [candidate for candidate in _jobs() if any(_installs(step) for step in candidate["steps"])]:
             for step in [s for s in job["steps"] if _installs(s)]:
-                output_match = re.search(r"symfony/ux-toolkit:\$\{\{\s*steps\.([A-Za-z_][\w-]*)\.outputs\.", step, re.ASCII)
+                output_match = re.search(r"symfony/ux-toolkit:\$\{\{\s*steps\.([A-Za-z_][\w-]*)\.outputs\.", _step_run(step), re.ASCII)
                 if not output_match:
                     continue
                 output_id = output_match.group(1)
-                reader_pat = re.compile(rf"^(?:id: {re.escape(output_id)}| {{14}}id: {re.escape(output_id)})\s*$", re.MULTILINE)
-                reader = next((candidate for candidate in job["steps"] if reader_pat.search(candidate)), None)
+                reader = next((candidate for candidate in job["steps"] if candidate.get("id") == output_id), None)
                 self.assertIsNotNone(reader, f"{job['id']}: the step {output_id}, whose output the install takes, is in the same job")
                 assert reader is not None
                 needed_match = _matrix_condition(step)
@@ -299,7 +314,7 @@ class ToolkitPinTest(unittest.TestCase):
         self.assertEqual(selected.returncode, 0, selected.stderr)
         outputs = {line[: -len("=true")] for line in selected.stdout.split("\n") if line.endswith("=true")}
         for job in readers:
-            gate_match = re.search(r"^ {8}if:.*\bneeds\.changes\.outputs\.([a-z0-9_-]+)\b", job["text"], re.MULTILINE)
+            gate_match = re.search(r"\bneeds\.changes\.outputs\.([a-z0-9_-]+)\b", str(job["cfg"].get("if") or ""))
             if not gate_match:
                 continue
             gate = gate_match.group(1)
