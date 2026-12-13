@@ -14,15 +14,17 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 
 ### Added
 
-- Contributor workflow CLI and environment tooling: `./tools/doctor`, `./tools/dev`, `./tools/new-recipe`,
-  `./tools/check --json`, local `.githooks/commit-msg` hook installer, `.devcontainer/`, and cross-harness Mago,
-  Serena, and Symfony AI Mate setup (`#455`, `#456`, `#457`).
+- Contributor workflow CLI and environment tooling: `./tools/doctor`, `./tools/dev`,
+  `python3 -I -S -B tools/scaffold-recipe.py <recipe>`, `./tools/check --changed --json`, local
+  `.git/hooks/commit-msg` installation via `./tools/dev hooks install`, `.devcontainer/`, and cross-harness Mago,
+  Serena, and Symfony AI Mate setup via `./tools/setup-agent` (`#455`, `#456`, `#457`).
 - Consolidated repository configuration under `config/` (`config/index.json`, `config/project/{project,companions,ontology}.json`,
   `config/ci/{browser-scope,shard-timings}.json`, `config/tests/inventory.json`, and `config/tools/phpstan.neon`), with
   `docs/TEST-INVENTORY.md` generated and checked directly from `config/tests/inventory.json` (`#461`, `#464`).
-- Structured-parser enforcement across contributor rules and tests: `tools/tests/test_structured_parsers.py` adds an
-  AST-backed shrinking ratchet forbidding regex scraping of structured formats (HTML, YAML, Twig, JS/TS, PHP, JSON)
-  and exercises HTML/YAML parser perturbations (`#467`, `#468`).
+- Structured-parser guidance and automated checks: contributor rules (`AGENTS.md`, `CONTRIBUTING.md`, skills) forbid
+  regex scraping of structured formats (HTML, YAML, Twig, JS/TS, PHP, JSON), and `tools/tests/test_structured_parsers.py`
+  enforces an AST-backed shrinking ratchet over selected HTML, Twig-tag, and YAML regex patterns plus HTML/YAML parser
+  perturbation tests (`#467`, `#468`).
 
 ### Changed
 
@@ -34,7 +36,7 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
   (`#453`, `#454`, `#455`, `#458`, `#462`).
 - Optimized CI and Playwright E2E throughput: skipped unneeded Chromium runs on docs/metadata/Python-only changes,
   parallelized isolated Python tool tests (`tools/ci/run_python_tests.py`), reused warm per-worker Turbo pages and
-  single-inject axe runs in E2E suites, and moved preview layout styling into `theme/assets/styles/uxor.css`
+  single-inject axe runs in E2E suites, and moved preview layout styling into `test-host/assets/styles/xor.css`
   (`#463`, `#466`).
 - Hardened CI and release security policy: isolated GHCR registry login after `Build cache` bake builds, added Compose
   build-policy checks in `tools/security_policy.py`, and reinforced immutable commit SHA guards in `release.yml`
