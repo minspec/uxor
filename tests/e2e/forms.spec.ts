@@ -214,7 +214,7 @@ test('every Input pads its text the same, with or without a type', async ({ page
     for (const { recipe, id } of chosen) {
         const response = await page.request.get(`/preview/${recipe}/${id}?theme=light`);
         expect(response.status(), `${recipe}/${id}`).toBe(200);
-        const body = (await response.text()).match(/<body>([\s\S]*)<\/body>/)?.[1];
+        const body = (await response.text()).match(/<body\b[^>]*>([\s\S]*)<\/body>/)?.[1];
         expect(body, `${recipe}/${id}: its body`).toBeDefined();
         await page.evaluate((html) => {
             const template = document.createElement('template');
