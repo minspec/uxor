@@ -4,6 +4,7 @@ Run: python3 -B -m unittest tools/tests/test_check_companions.py
 """
 
 from collections.abc import Callable
+import json
 import unittest
 
 from tools.check_companions import (
@@ -172,16 +173,11 @@ class CheckCompanionsTemplateAndQuickStartTest(unittest.TestCase):
         )
 
         # Markdown: HTML-commented fenced approval block and HTML-commented handoff link must both fail.
+        commands = json.loads(self.checked_files[WEBSITE_SITE_CONFIG_REL])["quickStart"]["agentCommands"]
         md_commented_fence = self._mutate(
             "README.md",
             lambda s: s.replace(
-                "```bash\n"
-                "composer config minimum-stability beta\n"
-                "composer config prefer-stable true\n"
-                "composer config allow-plugins.symfony/ai-mate-composer-plugin true\n"
-                "composer config allow-plugins.minspec/symple true\n"
-                "composer require --dev minspec/uxor-companion\n"
-                "```",
+                "```bash\n" + "\n".join(commands) + "\n```",
                 "<!--\n```bash\n"
                 "composer config allow-plugins.symfony/ai-mate-composer-plugin true\n"
                 "composer config allow-plugins.minspec/symple true\n"
@@ -210,13 +206,15 @@ class CheckCompanionsTemplateAndQuickStartTest(unittest.TestCase):
         landing = "website/templates/pages/index.html.twig"
         inline_placeholder = '<pre tabindex="0"><code>{{ quickstart_agent_commands|join("\\n") }}</code></pre>'
 
-        reversed_site_cfg = self._mutate(
-            site_cfg,
-            lambda s: s.replace(
-                '      "composer config allow-plugins.minspec/symple true",\n      "composer require --dev minspec/uxor-companion"',
-                '      "composer require --dev minspec/uxor-companion",\n      "composer config allow-plugins.minspec/symple true"',
-            ),
-        )
+        def approve_after_install(source: str) -> str:
+            config = json.loads(source)
+            commands = config["quickStart"]["agentCommands"]
+            approval = "composer config allow-plugins.minspec/symple true"
+            commands.remove(approval)
+            commands.append(approval)
+            return json.dumps(config)
+
+        reversed_site_cfg = self._mutate(site_cfg, approve_after_install)
         self.assertRegex(
             reversed_site_cfg,
             r"config/website/site\.json runs composer require for minspec/uxor-companion without configuring required allow-plugins\.minspec/symple before composer require",

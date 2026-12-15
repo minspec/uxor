@@ -28,19 +28,20 @@ Choose the lane that fits your workflow — both install the exact same UXor rec
 
 ### Option 1 — Fast start with a coding agent (Recommended, dev-only)
 
+Starting from scratch? The [Symfony Docker quick start](INSTALL.md#symfony-docker-quick-start) takes you through a working Tabs page and a clean production boot.
+
+In an existing application, check your runtime dependencies and review [Optional companion packages](INSTALL.md#optional-companion-packages) before allowing Composer plugins. Run from the Symfony project root in its PHP environment.
+
 ```bash
-composer config minimum-stability beta
-composer config prefer-stable true
+composer require symfony/twig-bundle symfony/ux-twig-component symfony/monolog-bundle
 composer config allow-plugins.symfony/ai-mate-composer-plugin true
 composer config allow-plugins.minspec/symple true
-composer require --dev minspec/uxor-companion
+composer require --dev minspec/uxor-companion:^0.2 \
+    'symfony/ai-mate:^1.0@beta' 'symfony/ai-mate-composer-plugin:^1.0@beta' \
+    'symfony/ai-monolog-mate-extension:^1.0@beta' 'symfony/ai-symfony-mate-extension:^1.0@beta'
 ```
 
-One `require-dev` install brings in UXor Companion (`vendor/bin/uxor` plus Symfony AI Mate tools and skills), `symfony/ux-toolkit`, `symfony/http-client`, and `minspec/symple` (Mago static analysis, Serena PHP LSP/MCP, and headless browser diagnostics with Symfony Profiler correlation; `auto-setup: false` by default). Production installs with `--no-dev` omit the dev packages and binaries, while `allow-plugins` and stability settings remain in `composer.json` (remove them with `composer config --unset` if you later drop the companions).
-
-Then tell your coding agent: *"Set up UXor in this Symfony app and build [your screen]."* The bundled skills (`uxor-setup`, `uxor-build`, `uxor-verify`) handle prerequisites, recipe planning and installation, wiring checks, and live verification.
-
-Review compatibility, plugin opt-in controls (including how to disable or replace `minspec/symple`), and security boundaries in [Optional companion packages](INSTALL.md#optional-companion-packages).
+The first command keeps the bundles Flex enables in production available with `--no-dev`. The beta allowances apply only to Mate packages. Companion provides `vendor/bin/uxor`, Symfony UX Toolkit, the HTTP client and Symple for development. [Check the kit version and set up Mate](INSTALL.md#symfony-docker-quick-start) before using the bundled skills.
 
 ### Option 2 — Recipes only (Zero dev companion packages)
 
