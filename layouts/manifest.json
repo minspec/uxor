@@ -20,7 +20,7 @@
         ],
         "composer": [
             "symfony/asset-mapper",
-            "symfony/ux-turbo:^3.5"
+            "symfony/ux-turbo:^3.9"
         ]
     }
 }

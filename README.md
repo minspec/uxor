@@ -38,7 +38,7 @@ and installed skills. **To opt out before installing or upgrading**, run
 `composer config --json extra.symple.auto-setup false` first.
 
 ```bash
-composer require symfony/twig-bundle symfony/ux-twig-component symfony/monolog-bundle
+composer require symfony/twig-bundle symfony/ux-twig-component:^3.9 symfony/monolog-bundle
 composer config allow-plugins.symfony/ai-mate-composer-plugin true
 composer config allow-plugins.minspec/symple true
 composer require --dev minspec/uxor-companion:^0.2.1 \

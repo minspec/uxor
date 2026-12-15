@@ -34,7 +34,7 @@ Use the indicator component to show a number count, account status, or as a load
 
 This example can be used to show a number count inside the indicator and position it relative to a button component.
 
-For this example, install the [button](../button/README.md) recipe and run `composer require symfony/ux-icons`.
+For this example, install the [button](../button/README.md) recipe and run `composer require symfony/ux-icons:^3.9`.
 
 ```twig {"preview":true}
 <twig:Button class="relative">

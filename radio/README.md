@@ -54,7 +54,7 @@ For this example, install the [label](../label/README.md) recipe.
 
 This example can be used to create a radio component with a bordered style, a description text and an icon.
 
-For this example, install the [label](../label/README.md) recipe and run `composer require symfony/ux-icons`.
+For this example, install the [label](../label/README.md) recipe and run `composer require symfony/ux-icons:^3.9`.
 
 ```twig {"preview":true}
 <div class="grid gap-6 md:grid-cols-2">

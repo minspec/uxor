@@ -1,7 +1,7 @@
 """The Symfony UX Toolkit versions ci.yml installs to lint and install the kit.
 
 Checks that one lane installs the version test-host/composer.lock holds (pinned or read from the lock at run time),
-one lane installs the minimum supported version (3.8.0) labelled minimum, matrix lane conditions stay aligned, and a
+one lane installs the minimum supported version labelled minimum, matrix lane conditions stay aligned, and a
 change to test-host/composer.lock alone selects the job reading it.
 Run: python3 -B -m unittest tools/tests/test_toolkit_pin.py
 """
@@ -18,13 +18,15 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from tools.lib.config import load_project_config  # noqa: E402
+from tools.lib.kit import list_recipes, load_strict_json  # noqa: E402
 from tools.tests.workflow_step import load_yaml, workflow_jobs  # noqa: E402
 
 WORKFLOW_PATH = ".github/workflows/ci.yml"
 WORKFLOW_TEXT = (REPO_ROOT / WORKFLOW_PATH).read_text(encoding="utf-8")
 LINES = WORKFLOW_TEXT.split("\n")
 JOBS_MAP = workflow_jobs(WORKFLOW_TEXT, file=WORKFLOW_PATH)
-MINIMUM = "3.8.0"
+MINIMUM = load_project_config()["toolchain"]["uxToolkitMin"]
 
 
 def _reject_json_constant(token: str) -> None:
@@ -164,6 +166,22 @@ def _matrix_condition(step: dict[str, Any]) -> re.Match[str] | None:
 
 
 class ToolkitPinTest(unittest.TestCase):
+    def test_symfony_ux_requirements_match_the_supported_release(self) -> None:
+        expected = "^" + MINIMUM.removesuffix(".0")
+        for app in ("test-host", "website"):
+            requirements = load_strict_json(REPO_ROOT / app / "composer.json")["require"]
+            self.assertIn("symfony/ux-toolkit", requirements, app)
+            for package, constraint in requirements.items():
+                if package.startswith("symfony/ux-") or package == "symfony/stimulus-bundle":
+                    self.assertEqual(expected, constraint, f"{app}: {package}")
+
+        for recipe in list_recipes():
+            manifest = load_strict_json(REPO_ROOT / recipe / "manifest.json")
+            for requirement in manifest.get("dependencies", {}).get("composer", []):
+                package, _, constraint = requirement.partition(":")
+                if package.startswith("symfony/ux-"):
+                    self.assertEqual(expected, constraint, f"{recipe}: {package}")
+
     def test_ci_installs_toolkit_version_from_lock_pinned_or_read_at_runtime(self) -> None:
         versions = [lane["version"] for lane in _installed_lanes()]
         from_lock = [source for source in _required_versions() if _set_from_lock(source)]

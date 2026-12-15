@@ -12,7 +12,7 @@
 # Composer packages of its own
 install_recipes=(dashboard-home signup data-table data-table-live autocomplete date-picker chart dropzone editor markdown-editor oauth)
 # the minimum supported Toolkit by default, as CI's fresh installs pass it (UX_TOOLKIT_VERSION=… for another one)
-toolkit_version="${UX_TOOLKIT_VERSION:-3.8.0}"
+toolkit_version="${UX_TOOLKIT_VERSION:-3.9.0}"
 
 # INSTALL.md's install steps, command for command:
 # - contrib recipes: tales-from-a-dev/twig-tailwind-extra (the `tailwind_classes` filter of every recipe) registers
@@ -27,9 +27,9 @@ require_kit_packages() {
     # shellcheck disable=SC2086 # app_composer may be several words
     {
         app $app_composer config extra.symfony.allow-contrib true
-        app $app_composer require --no-interaction --no-progress symfony/twig-bundle "symfony/ux-twig-component:^3.8"
+        app $app_composer require --no-interaction --no-progress symfony/twig-bundle "symfony/ux-twig-component:^3.9"
         app $app_composer require --no-interaction --no-progress --dev "symfony/ux-toolkit:$toolkit_version" symfony/http-client
-        app $app_composer require --no-interaction --no-progress symfony/asset-mapper symfony/stimulus-bundle
+        app $app_composer require --no-interaction --no-progress symfony/asset-mapper symfony/stimulus-bundle:^3.9
     }
 }
 
@@ -143,9 +143,9 @@ verify_one_standalone_recipe() {
                 $lock = json_decode((string) file_get_contents("composer.lock"), true, 512, JSON_THROW_ON_ERROR);
                 $pkgs = array_merge($lock["packages"] ?? [], $lock["packages-dev"] ?? []);
                 $icons = array_values(array_filter($pkgs, static fn (array $p): bool => ($p["name"] ?? "") === "symfony/ux-icons"));
-                $ver = $icons[0]["version"] ?? "";
-                if (!preg_match("/^v?3\./", $ver)) {
-                    fwrite(STDERR, "FAIL: symfony/ux-icons drifted from 3.x to {$ver}\n");
+                $ver = ltrim($icons[0]["version"] ?? "", "v");
+                if (!str_starts_with($ver, "3.") || version_compare($ver, "3.9.0", "<")) {
+                    fwrite(STDERR, "FAIL: symfony/ux-icons {$ver} is outside ^3.9\n");
                     exit(1);
                 }
                 echo "standalone ".$argv[1].": symfony/ux-icons stayed at {$ver}\n";
@@ -225,11 +225,11 @@ verify_standalone_recipes() {
     <twig:SegmentedControl:Item value="annual">Annual</twig:SegmentedControl:Item>
 </twig:SegmentedControl>'
 
-    # Accordion: pre-installed symfony/ux-icons:^3.8 must not be downgraded, and html_cva() must render standalone.
+    # Accordion: pre-installed symfony/ux-icons:^3.9 must not be downgraded, and html_cva() must render standalone.
     verify_one_standalone_recipe \
         "$root" "$baseline" "$work" \
         accordion \
-        'symfony/ux-icons:^3.8' \
+        'symfony/ux-icons:^3.9' \
         "$accordion_twig" \
         'uxor-accordion' \
         1

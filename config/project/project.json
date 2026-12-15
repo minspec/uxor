@@ -37,6 +37,6 @@
     "phpMin": "8.4",
     "nodeMajor": 26,
     "symfonyMin": "7.4",
-    "uxToolkitMin": "3.8.0"
+    "uxToolkitMin": "3.9.0"
   }
 }

@@ -98,7 +98,7 @@ You can also use badges as anchor elements to link to another page.
 
 You can also use [SVG icons](https://ux.symfony.com/icons) inside the badge elements.
 
-For this example, install Symfony UX Icons with `composer require symfony/ux-icons`.
+For this example, install Symfony UX Icons with `composer require symfony/ux-icons:^3.9`.
 
 ```twig {"preview":true}
 <div class="flex flex-wrap justify-center gap-4">

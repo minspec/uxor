@@ -318,8 +318,8 @@ checks, and discovery indexes:
    (`component` or `block`), `name`, `copy-files` (`templates/`, plus `assets/` and `src/` when present), direct
    `dependencies.recipe` (including `attributes` when calling `uxor_safe_attributes` or `uxor_safe_url`), and
    `dependencies.composer` (`tailwind_classes` needs `tales-from-a-dev/twig-tailwind-extra:^1.3.0`,
-   `twig/html-extra:^3.24.0`, and `symfony/ux-twig-component:^3.5`; `html_cva` needs `twig/html-extra` and
-   `twig/extra-bundle`; icons need `symfony/ux-icons`). Give each package a single constraint (`^3.5`) or none, never
+   `twig/html-extra:^3.24.0`, and `symfony/ux-twig-component:^3.9`; `html_cva` needs `twig/html-extra` and
+   `twig/extra-bundle`; icons need `symfony/ux-icons:^3.9`). Give each package a single constraint (`^3.9`) or none, never
    `^7.4|^8.0` because shells read `|` as a pipe.
 2. **Add source files & optional PHP wiring:** `<recipe>/templates/components/<Name>.html.twig` (parts in
    `<Name>/<Part>.html.twig`), optional `<recipe>/assets/controllers/uxor_<snake>_controller.js`, and optional

@@ -12,7 +12,7 @@
         "symfony/filesystem": "^8.1",
         "symfony/routing": "^8.1",
         "symfony/string": "^8.1",
-        "symfony/ux-toolkit": "^3.8",
+        "symfony/ux-toolkit": "^3.9",
         "twig/twig": "^3.29"
     },
     "require-dev": {

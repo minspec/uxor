@@ -18,7 +18,7 @@ project configuration, initializes Mate and runs discovery on development instal
 in existing projects. Flex and other plugins can still make their own changes.
 
 ```bash
-composer require symfony/twig-bundle symfony/ux-twig-component symfony/monolog-bundle
+composer require symfony/twig-bundle symfony/ux-twig-component:^3.9 symfony/monolog-bundle
 composer config allow-plugins.symfony/ai-mate-composer-plugin true
 composer config allow-plugins.minspec/symple true
 composer require --dev minspec/uxor-companion:^0.2.1 \
@@ -80,10 +80,12 @@ For an existing application, check which dependencies, asset configuration and c
 
 ### Symfony
 
+UXor 0.4.2 requires Symfony UX 3.9 or later in the 3.x series. Each recipe lists the packages it needs.
+
 - Allow Symfony Flex contrib recipes: `composer config extra.symfony.allow-contrib true`. Every component uses the `tailwind_classes` Twig filter of `tales-from-a-dev/twig-tailwind-extra`, and a contrib recipe enables its bundle. Do it before running the `composer require` command that `ux:install` prints, or components fail with `Unknown "tailwind_classes" filter`.
-- Require Twig and Twig components as regular dependencies, before the toolkit: `composer require symfony/twig-bundle symfony/ux-twig-component`. TwigComponentBundle needs TwigBundle, but does not require it. And if Twig components only come in with the toolkit, a dev dependency, `symfony/property-access` is dev-only too, and `cache:clear` fails with "non-existent service property_accessor".
-- Require Symfony UX Toolkit and the HTTP client it uses to fetch kits from GitHub: `composer require --dev symfony/ux-toolkit:^3.8 symfony/http-client`.
-- Require AssetMapper and StimulusBundle: `composer require symfony/asset-mapper symfony/stimulus-bundle`. The layouts load the `app` importmap entrypoint, and StimulusBundle loads the recipes' Stimulus controllers from `assets/controllers/`.
+- Require Twig and Twig components as regular dependencies, before the toolkit: `composer require symfony/twig-bundle symfony/ux-twig-component:^3.9`. TwigComponentBundle needs TwigBundle, but does not require it. And if Twig components only come in with the toolkit, a dev dependency, `symfony/property-access` is dev-only too, and `cache:clear` fails with "non-existent service property_accessor".
+- Install Symfony UX Toolkit and the HTTP client it uses to fetch kits from GitHub with `composer require --dev symfony/ux-toolkit:^3.9 symfony/http-client`.
+- Require AssetMapper and StimulusBundle: `composer require symfony/asset-mapper symfony/stimulus-bundle:^3.9`. The layouts load the `app` importmap entrypoint, and StimulusBundle loads the recipes' Stimulus controllers from `assets/controllers/`.
 
 ### Tailwind CSS
 
@@ -213,11 +215,11 @@ Enable contrib recipes before installing Twig Tailwind Extra. At the interactive
 
 ```bash
 composer config extra.symfony.allow-contrib true
-composer require symfony/asset-mapper symfony/stimulus-bundle symfony/ux-turbo symfonycasts/tailwind-bundle
+composer require symfony/asset-mapper symfony/stimulus-bundle:^3.9 symfony/ux-turbo:^3.9 symfonycasts/tailwind-bundle
 php bin/console tailwind:init
 php bin/console ux:install theme --kit=https://github.com/minspec/uxor:0.4.2
 php bin/console ux:install tabs --kit=https://github.com/minspec/uxor:0.4.2
-composer require twig/extra-bundle twig/html-extra:^3.24.0 symfony/ux-twig-component:^3.5 tales-from-a-dev/twig-tailwind-extra:^1.3.0
+composer require twig/extra-bundle twig/html-extra:^3.24.0 symfony/ux-twig-component:^3.9 tales-from-a-dev/twig-tailwind-extra:^1.3.0
 ```
 
 ### Render the page
@@ -464,7 +466,7 @@ source and execution model:
 <!-- companions:start: written by tools/llms_txt.py from config/project/companions.json; edit that file, then run it -->
 | Package | Canonical docs, source &amp; registry | Private security disclosure | Type, compatibility &amp; boundaries |
 | --- | --- | --- | --- |
-| `minspec/uxor-companion` | [Docs](https://minspec.github.io/uxor-companion/) · [minspec/uxor-companion](https://github.com/minspec/uxor-companion) · [Packagist](https://packagist.org/packages/minspec/uxor-companion) | [Report privately](https://github.com/minspec/uxor-companion/security/advisories/new) | Composer `library` (all-in-one `require-dev` starter with the `symfony/ai-mate-composer-plugin` and `minspec/symple` plugins). Tested on PHP 8.4+ and Symfony 7.4 LTS / 8.x (`symfony/ux-toolkit` `^3.8`). Companion installs no recipes. Symple configures the project and initializes Mate by default (`extra.symple.auto-setup: true`). Discovery can update project instructions and skills. `--no-dev` omits development packages and binaries. Plugin approvals remain in `composer.json`. |
+| `minspec/uxor-companion` | [Docs](https://minspec.github.io/uxor-companion/) · [minspec/uxor-companion](https://github.com/minspec/uxor-companion) · [Packagist](https://packagist.org/packages/minspec/uxor-companion) | [Report privately](https://github.com/minspec/uxor-companion/security/advisories/new) | Composer `library` (all-in-one `require-dev` starter with the `symfony/ai-mate-composer-plugin` and `minspec/symple` plugins). Tested on PHP 8.4+ and Symfony 7.4 LTS / 8.x (`symfony/ux-toolkit` `^3.9`). Companion installs no recipes. Symple configures the project and initializes Mate by default (`extra.symple.auto-setup: true`). Discovery can update project instructions and skills. `--no-dev` omits development packages and binaries. Plugin approvals remain in `composer.json`. |
 | `minspec/symple` | [Docs](https://minspec.github.io/symple/) · [minspec/symple](https://github.com/minspec/symple) · [Packagist](https://packagist.org/packages/minspec/symple) | [Report privately](https://github.com/minspec/symple/security/advisories/new) | Composer `composer-plugin` (standalone for Symfony applications, requires `symfony/ai-mate-composer-plugin`). Tested on PHP 8.4+ and Symfony 7.4 LTS / 8.x. Development installs set up Symple and Mate by default (`extra.symple.auto-setup: true`). Commands that run application code still require explicit `--trust-project-code`. |
 
 - **UXor Companion** (`minspec/uxor-companion`): Development library for UXor recipe search, offline references, wiring checks and Symfony AI Mate tools and skills. Includes Symfony UX Toolkit, the HTTP client and Symple. Guides: [Install & overview](https://minspec.github.io/uxor-companion/install/) · [CLI & operations](https://minspec.github.io/uxor-companion/docs/) · [Coding agent guide](https://minspec.github.io/uxor-companion/instructions/) · [llms.txt](https://minspec.github.io/uxor-companion/llms.txt).
