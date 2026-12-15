@@ -1,13 +1,17 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Tests\Command;
 
 use App\Command\ExportStaticCommand;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\AssetMapper\ImportMap\ImportMapGenerator;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\ArrayInput;
-use Symfony\Component\Console\Output\NullOutput;
+use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\Response;
@@ -17,66 +21,146 @@ use UXor\Kit\KitReader;
 
 final class ExportStaticAssetsTest extends TestCase
 {
+    private Filesystem $files;
+    private string $root;
+    private string $assets;
+    private string $output;
+    private BufferedOutput $console;
+    private SymfonyStyle $io;
+    private ExportStaticCommand $export;
+
+    protected function setUp(): void
+    {
+        $this->files = new Filesystem();
+        $this->root = sys_get_temp_dir().'/uxor-export-'.bin2hex(random_bytes(8));
+        $this->assets = $this->root.'/app/public/assets';
+        $this->output = $this->root.'/output';
+
+        $source = \dirname(__DIR__, levels: 3);
+        foreach (['manifest.json', 'button/manifest.json', 'button/README.md'] as $file) {
+            $this->files->copy($source.'/'.$file, $this->root.'/kit/'.$file);
+        }
+        $this->files->dumpFile($this->assets.'/manifest.json', '{"styles/app.css":"/assets/styles/app-current.css"}');
+        foreach (['styles/app-current.css', 'entrypoint.app.json', 'importmap.json'] as $file) {
+            $this->files->dumpFile($this->assets.'/'.$file, 'fixture');
+        }
+
+        $this->console = new BufferedOutput();
+        $this->io = new SymfonyStyle(new ArrayInput([]), $this->console);
+        $imports = self::createStub(ImportMapGenerator::class);
+        $imports->method('getEntrypointNames')->willReturn(['app']);
+        $kernel = self::createStub(HttpKernelInterface::class);
+        $kernel->method('handle')->willReturn(new Response('<html><body></body></html>'));
+        $this->export = new ExportStaticCommand(
+            new KitReader($this->root.'/kit'),
+            $imports,
+            $kernel,
+            self::createStub(ResetInterface::class),
+            $this->root.'/app',
+        );
+    }
+
+    protected function tearDown(): void
+    {
+        $this->files->remove($this->root);
+    }
+
     public function testAWarmBuildPublishesOnlyTheAssetsAndEntrypointsOfTheCurrentCompile(): void
     {
-        $files = new Filesystem();
-        $root = sys_get_temp_dir().'/uxor-export-'.bin2hex(random_bytes(8));
-        $assets = $root.'/app/public/assets';
-        $output = $root.'/output';
-        try {
-            $source = \dirname(__DIR__, 3);
-            $files->copy($source.'/manifest.json', $root.'/kit/manifest.json');
-            $files->copy($source.'/button/manifest.json', $root.'/kit/button/manifest.json');
-            $files->dumpFile($assets.'/manifest.json', '{"styles/app.css":"/assets/styles/app-current.css"}');
-            foreach (['styles/app-current.css', 'styles/retired-website.css', 'entrypoint.app.json', 'entrypoint.retired.json', 'importmap.json'] as $file) {
-                $files->dumpFile($assets.'/'.$file, 'fixture');
-            }
-            $files->dumpFile($output.'/website-assets/site.css', 'website');
-            $imports = self::createStub(ImportMapGenerator::class);
-            $imports->method('getEntrypointNames')->willReturn(['app']);
-            $kernel = self::createStub(HttpKernelInterface::class);
-            $kernel->method('handle')->willReturn(new Response('<html><body></body></html>'));
-            $export = new ExportStaticCommand(new KitReader($root.'/kit'), $imports, $kernel, self::createStub(ResetInterface::class), $root.'/app');
+        $this->files->dumpFile($this->assets.'/styles/retired-website.css', 'retired');
+        $this->files->dumpFile($this->assets.'/entrypoint.retired.json', 'retired');
+        $this->files->dumpFile($this->output.'/website-assets/site.css', 'website');
 
-            self::assertSame(Command::SUCCESS, $export(new SymfonyStyle(new ArrayInput([]), new NullOutput()), $output));
-            foreach (['styles/app-current.css', 'manifest.json', 'entrypoint.app.json', 'importmap.json'] as $file) {
-                self::assertFileExists($output.'/assets/'.$file);
-            }
-            self::assertFileDoesNotExist($output.'/assets/styles/retired-website.css');
-            self::assertFileDoesNotExist($output.'/assets/entrypoint.retired.json');
-            self::assertSame('website', $files->readFile($output.'/website-assets/site.css'));
-        } finally {
-            $files->remove($root);
+        self::assertSame(Command::SUCCESS, ($this->export)($this->io, $this->output));
+        foreach (['styles/app-current.css', 'manifest.json', 'entrypoint.app.json', 'importmap.json'] as $file) {
+            self::assertFileEquals($this->assets.'/'.$file, $this->output.'/assets/'.$file);
         }
+        self::assertFileDoesNotExist($this->output.'/assets/styles/retired-website.css');
+        self::assertFileDoesNotExist($this->output.'/assets/entrypoint.retired.json');
+        self::assertSame('website', $this->files->readFile($this->output.'/website-assets/site.css'));
     }
 
     public function testTheExportWritesOnlyTheAssetsAndThePreviews(): void
     {
-        $files = new Filesystem();
-        $root = sys_get_temp_dir().'/uxor-export-'.bin2hex(random_bytes(8));
-        $output = $root.'/output';
-        try {
-            $source = \dirname(__DIR__, 3);
-            $files->copy($source.'/manifest.json', $root.'/kit/manifest.json');
-            $files->copy($source.'/button/manifest.json', $root.'/kit/button/manifest.json');
-            // the README's examples are the previews the export renders
-            $files->copy($source.'/button/README.md', $root.'/kit/button/README.md');
-            $files->dumpFile($root.'/app/public/assets/manifest.json', '{"styles/app.css":"/assets/styles/app-current.css"}');
-            foreach (['styles/app-current.css', 'entrypoint.app.json', 'importmap.json'] as $file) {
-                $files->dumpFile($root.'/app/public/assets/'.$file, 'fixture');
-            }
-            $imports = self::createStub(ImportMapGenerator::class);
-            $imports->method('getEntrypointNames')->willReturn(['app']);
-            $kernel = self::createStub(HttpKernelInterface::class);
-            $kernel->method('handle')->willReturn(new Response('<html><body></body></html>'));
-            $export = new ExportStaticCommand(new KitReader($root.'/kit'), $imports, $kernel, self::createStub(ResetInterface::class), $root.'/app');
+        self::assertSame(Command::SUCCESS, ($this->export)($this->io, $this->output));
+        $written = scandir($this->output);
+        self::assertIsArray($written);
+        self::assertSame(['assets', 'preview'], array_values(array_diff($written, ['.', '..'])));
+    }
 
-            self::assertSame(Command::SUCCESS, $export(new SymfonyStyle(new ArrayInput([]), new NullOutput()), $output));
-            $written = array_values(array_diff(scandir($output) ?: [], ['.', '..']));
-            sort($written);
-            self::assertSame(['assets', 'preview'], $written, 'the trees the export writes');
-        } finally {
-            $files->remove($root);
+    public function testAnEmptyCompileCopiesOnlyItsMetadata(): void
+    {
+        $this->files->dumpFile($this->assets.'/manifest.json', '[]');
+
+        self::assertSame(Command::SUCCESS, ($this->export)($this->io, $this->output));
+        self::assertFileDoesNotExist($this->output.'/assets/styles/app-current.css');
+        self::assertFileEquals($this->assets.'/manifest.json', $this->output.'/assets/manifest.json');
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function invalidManifests(): iterable
+    {
+        yield 'invalid JSON' => ['{', 'manifest.json'];
+        yield 'null' => ['null', 'manifest.json'];
+        yield 'string' => ['"/assets/styles/app-current.css"', 'manifest.json'];
+        yield 'boolean' => ['true', 'manifest.json'];
+        yield 'number' => ['42', 'manifest.json'];
+        yield 'number as first path' => ['{"bad.js":42}', 'bad.js'];
+
+        // A failure after a valid entry must leave the staging directory ready to retry.
+        $prefix = '{"styles/app.css":"/assets/styles/app-current.css","bad.js":';
+        yield 'nested object' => [$prefix.'{}}', 'bad.js'];
+        yield 'nested array' => [$prefix.'[]}', 'bad.js'];
+        yield 'null path' => [$prefix.'null}', 'bad.js'];
+        yield 'number path' => [$prefix.'42}', 'bad.js'];
+        yield 'empty path' => [$prefix.'""}', 'bad.js'];
+        yield 'relative path' => [$prefix.'"styles/app-current.css"}', 'outside /assets/'];
+        yield 'outside the asset directory' => [$prefix.'"/assets/../app.js"}', 'outside /assets/'];
+        yield 'missing file' => [$prefix.'"/assets/missing.js"}', 'missing.js'];
+    }
+
+    #[DataProvider('invalidManifests')]
+    public function testInvalidManifestsFailBeforeAnyCopy(string $manifest, string $reason): void
+    {
+        $this->files->dumpFile($this->assets.'/manifest.json', $manifest);
+        $this->assertRejectedBeforeCopy($reason);
+    }
+
+    public function testMissingEntrypointMetadataFailsBeforeAnyCopy(): void
+    {
+        $this->files->remove($this->assets.'/entrypoint.app.json');
+        $this->assertRejectedBeforeCopy('entrypoint.app.json');
+    }
+
+    #[RunInSeparateProcess]
+    public function testARelativeOutputRequiresAWorkingDirectory(): void
+    {
+        if ('\\' === \DIRECTORY_SEPARATOR) {
+            self::markTestSkipped('Windows does not allow removing the working directory.');
         }
+        $original = getcwd();
+        self::assertIsString($original);
+        $temporary = $this->root.'/cwd';
+        $this->files->mkdir($temporary);
+        try {
+            self::assertTrue(chdir($temporary));
+            self::assertTrue(rmdir($temporary));
+            self::assertFalse(getcwd());
+            self::assertSame(Command::FAILURE, ($this->export)($this->io, dir: 'output'));
+        } finally {
+            chdir($original);
+        }
+    }
+
+    private function assertRejectedBeforeCopy(string $reason): void
+    {
+        try {
+            ($this->export)($this->io, $this->output);
+            self::fail('The export accepted an invalid compile.');
+        } catch (\UnexpectedValueException $exception) {
+            self::assertStringContainsString($reason, $exception->getMessage());
+        }
+        self::assertStringNotContainsString('pages and the compiled assets written', $this->console->fetch());
+        self::assertDirectoryDoesNotExist($this->output);
     }
 }

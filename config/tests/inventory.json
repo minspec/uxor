@@ -2522,7 +2522,7 @@
         "coveredBy": "`FormTypesDeprecationTest`"
       },
       {
-        "guarantee": "`app:export-static` publishes the current compile's assets, the AssetMapper manifest, the importmap and the current entrypoints only, never a stylesheet or entrypoint an earlier build left in `public/assets`, and keeps the website's own assets in the output; it writes only the `assets/` and `preview/` trees",
+        "guarantee": "`app:export-static` publishes only the current compile's assets, manifest, importmap and entrypoints. It writes only the `assets/` and `preview/` trees and keeps the website's own assets. A malformed manifest, invalid path or missing file fails the export before it copies anything. A missing working directory reports failure",
         "scope": "unit",
         "coveredBy": "`ExportStaticAssetsTest`"
       },
@@ -2749,7 +2749,7 @@
         "coveredBy": "`tests/e2e/prepare-tests.test.mjs`, `tools/tests/ci-changes.sh`"
       },
       {
-        "guarantee": "The test host loads every recipe's templates, assets, Stimulus controllers, and PHP sources directly from `<recipe>/` without copying files into `test-host/`, resolves cross-recipe relative JS imports via `RecipeAssetMapper`, and fails closed on stale copied recipe files or unsafe `copy-files` paths",
+        "guarantee": "The test host loads every recipe's templates, assets, Stimulus controllers, and PHP sources directly from `<recipe>/` without copying files into `test-host/`, maps the recipe asset directory with an empty prefix, resolves cross-recipe relative JS imports via `RecipeAssetMapper`, and fails closed on stale copied recipe files or unsafe `copy-files` paths",
         "scope": "integration, unit",
         "coveredBy": "`DirectRecipeLoadingTest` (`test-host/tests/AssetMapper/DirectRecipeLoadingTest.php`)"
       },
