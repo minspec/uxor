@@ -8,6 +8,8 @@ use App\UXor\Attributes\SafeAttributesExtension;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\UX\TwigComponent\ComponentAttributes;
+use Twig\Environment;
+use Twig\Loader\ArrayLoader;
 use Twig\Markup;
 use Twig\Runtime\EscaperRuntime;
 
@@ -164,6 +166,21 @@ final class SafeAttributesExtensionTest extends TestCase
         ], new EscaperRuntime()));
         self::assertIsString($attrs->all()['href']);
         self::assertSame('https://example.com', $attrs->all()['href']);
+    }
+
+    public function testTwigCanExcludeKeysTakenFromAnotherArray(): void
+    {
+        $twig = new Environment(new ArrayLoader([
+            'keys' => "{{ attrs|uxor_safe_attributes(omitted|keys)|keys|join(',') }}",
+        ]));
+        $twig->addExtension(new SafeAttributesExtension());
+        $omitted = [42 => true, 'title' => true];
+
+        self::assertSame('007,-1', $twig->render('keys', [
+            'attrs' => [42 => 'blue', '007' => 'red', -1 => 'green', 'title' => 'remove'],
+            'omitted' => $omitted,
+        ]));
+        self::assertSame('', $twig->render('keys', ['attrs' => [], 'omitted' => $omitted]));
     }
 
     public function testSafeAttributesAlsoSanitizesPlainArrays(): void

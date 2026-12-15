@@ -26,7 +26,8 @@ Filters a `ComponentAttributes` bag or plain attribute array before rendering:
 
 - Drops any attribute whose normalized name (ignoring leading ASCII whitespace/control bytes and case) starts with `on` (inline event handlers) or equals `srcset` or `ping`.
 - Keeps the original keys of retained array entries, including integer keys.
-- Optionally accepts a list of additional exact attribute names or `prefix*` patterns to drop:
+- Optionally accepts a list of additional exact attribute keys or `prefix*` patterns to drop. You can pass
+  `omitted|keys` in Twig even when the array includes integer keys.
 
 ```twig
 {%- set attributes = attributes|uxor_safe_attributes(['as', 'href', 'target', 'data-turbo', 'data-turbo-*']) -%}

@@ -38,7 +38,7 @@ final class SafeAttributesExtension extends AbstractExtension
      * @template TKey of array-key
      *
      * @param ComponentAttributes|array<TKey, mixed> $attributes
-     * @param list<string> $exclude Exact attribute names or `prefix*` patterns to drop.
+     * @param list<array-key> $exclude Exact attribute keys or `prefix*` patterns to drop.
      *
      * @return ($attributes is ComponentAttributes ? ComponentAttributes : array<TKey, mixed>)
      */
@@ -62,7 +62,7 @@ final class SafeAttributesExtension extends AbstractExtension
      * @template TKey of array-key
      *
      * @param array<TKey, mixed> $all
-     * @param list<string> $exclude
+     * @param list<array-key> $exclude
      *
      * @return array<TKey, mixed>
      */
@@ -71,7 +71,7 @@ final class SafeAttributesExtension extends AbstractExtension
         $exact = ['srcset' => true, 'ping' => true];
         $prefixes = ['on'];
         foreach ($exclude as $pattern) {
-            $pattern = strtolower(trim($pattern));
+            $pattern = strtolower(trim((string) $pattern));
             if (\in_array($pattern, ['', '*'], strict: true)) {
                 continue;
             }
