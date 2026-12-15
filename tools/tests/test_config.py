@@ -102,16 +102,17 @@ class ConfigTest(unittest.TestCase):
         self.assertTrue(inv["matrix"]["rows"])
         self.assertTrue(inv["rulesAndTests"]["rows"])
 
-    def test_website_quickstart_commands_match_install_md(self) -> None:
+    def test_website_quickstart_commands_match_the_application_guides(self) -> None:
         site_data = json.loads((REPO_ROOT / WEBSITE_SITE_CONFIG_REL).read_text(encoding="utf-8"))
         cmds = site_data["quickStart"]["agentCommands"]
         expected_fence = "```bash\n" + "\n".join(cmds) + "\n```"
-        install_md = (REPO_ROOT / "INSTALL.md").read_text(encoding="utf-8")
-        self.assertIn(
-            expected_fence,
-            install_md,
-            f"{WEBSITE_SITE_CONFIG_REL} quickStart.agentCommands must match INSTALL.md Quick start block",
-        )
+        for guide in ("INSTALL.md", "README.md", "FOR-AGENTS.md"):
+            with self.subTest(guide=guide):
+                self.assertIn(
+                    expected_fence,
+                    (REPO_ROOT / guide).read_text(encoding="utf-8"),
+                    f"{WEBSITE_SITE_CONFIG_REL} quickStart.agentCommands must match {guide} Quick start block",
+                )
 
     def test_project_config_consistency_catches_url_and_manifest_drift(self) -> None:
         with tempfile.TemporaryDirectory(prefix="uxor-config-drift-") as tmp:

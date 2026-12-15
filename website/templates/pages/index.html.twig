@@ -39,9 +39,9 @@
         <div class="examples-overview">
             <section id="quickstart-agent" aria-labelledby="quickstart-agent-heading">
                 <h3 id="quickstart-agent-heading">Option 1 — Fast start with a coding agent</h3>
-                <p><strong>Recommended (dev-only):</strong> one <code>require-dev</code> install pulls in UXor Companion (<code>vendor/bin/uxor</code> plus Mate tools and skills), <code>symfony/ux-toolkit</code>, <code>symfony/http-client</code>, and <code>{{ project_repos.symple.packageName }}</code> (<code>auto-setup: false</code> by default). Production installs with <code>--no-dev</code> omit the dev packages and binaries, while <code>allow-plugins</code> and stability settings stay in <code>composer.json</code> (unset them if you later drop the companions).</p>
+                <p>Start with the <a href="{{ path('app_guide', {name: 'install'}) }}#symfony-docker-quick-start">Symfony Docker quick start</a> or run these commands in your Symfony app. Check existing runtime dependencies and review <a href="{{ path('app_guide', {name: 'install'}) }}#optional-companion-packages">Optional companion packages</a> before authorizing the plugins.</p>
                 <pre tabindex="0"><code>{{ quickstart_agent_commands|join("\n") }}</code></pre>
-                <p>Then tell your coding agent: <em>"Set up UXor in this Symfony app and build [your screen]."</em> The bundled skills (<code>uxor-setup</code>, <code>uxor-build</code>, <code>uxor-verify</code>) handle prerequisites, recipe planning and installation, wiring checks, and live verification. Review compatibility, plugin controls, and security boundaries in <a href="{{ path('app_guide', {name: 'install'}) }}#optional-companion-packages">Optional companion packages</a>.</p>
+                <p>The first command keeps the runtime bundles available with <code>--no-dev</code>. Only Mate packages allow beta releases. Companion adds <code>vendor/bin/uxor</code>, Toolkit, the HTTP client and <code>{{ project_repos.symple.packageName }}</code> for development.</p>
             </section>
             <section id="install" aria-labelledby="install-heading">
                 <h3 id="install-heading">Option 2 — Recipes only</h3>
