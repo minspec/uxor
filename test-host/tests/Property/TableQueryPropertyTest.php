@@ -69,12 +69,14 @@ final class TableQueryPropertyTest extends TestCase
      */
     private static function pageSizes(Randomizer $random): array
     {
-        $sizes = [];
-        for ($i = $random->getInt(1, 4); $i > 0; --$i) {
-            $sizes[] = $random->getInt(1, 500);
+        $first = max(1, $random->getInt(1, 500));
+        $sizes = [$first => $first];
+        for ($i = $random->getInt(0, 3); $i > 0; --$i) {
+            $size = max(1, $random->getInt(1, 500));
+            $sizes[$size] = $size;
         }
 
-        return array_values(array_unique($sizes));
+        return array_values($sizes);
     }
 
     /**

@@ -79,6 +79,7 @@ final class MarkdownTypeTest extends WebTestCase
         $client->catchExceptions(false);
         $form = $client->request('GET', '/lab/markdown-turbo')->selectButton('Publish')->form();
         $values = $form->getPhpValues();
+        self::assertIsArray($values['markdown_fixture'] ?? null);
         $values['markdown_fixture']['body'] = str_repeat('a', MarkdownRenderer::MAX_INPUT_BYTES + 1);
 
         $client->request('POST', '/lab/markdown-turbo', $values);

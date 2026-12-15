@@ -62,14 +62,14 @@ final class MarkupPropertyTest extends TestCase
         $seed = $this->seed(20261013);
         $random = $this->randomizer($seed);
         $over = EditorHtmlPolicy::MAX_INPUT_BYTES + $random->getInt(1, 1_000);
-        $html = '<p>'.str_repeat('x', $over - 7).'</p>';
+        $html = '<p>'.str_repeat('x', max(0, $over - 7)).'</p>';
         try {
             (new EditorHtmlPolicy())->sanitize($html);
             self::fail(\sprintf('SEED=%d: %d bytes of HTML were not refused', $seed, \strlen($html)));
         } catch (\LengthException) {
         }
         try {
-            (new MarkdownRenderer())->toHtml(str_repeat('y', MarkdownRenderer::MAX_INPUT_BYTES + $random->getInt(1, 1_000)));
+            (new MarkdownRenderer())->toHtml(str_repeat('y', max(0, MarkdownRenderer::MAX_INPUT_BYTES + $random->getInt(1, 1_000))));
             self::fail(\sprintf('SEED=%d: Markdown over the limit was not refused', $seed));
         } catch (\LengthException) {
         }
@@ -123,7 +123,7 @@ final class MarkupPropertyTest extends TestCase
                 0 => '**'.$this->text($random).'**',
                 1 => '_'.$this->text($random).'_ ~~'.$this->text($random).'~~',
                 2 => '`'.$this->text($random).'`',
-                3 => "\n\n".str_repeat('#', $random->getInt(1, 7)).' '.$this->text($random)."\n\n",
+                3 => "\n\n".str_repeat('#', max(1, $random->getInt(1, 7))).' '.$this->text($random)."\n\n",
                 4 => "\n- ".$this->text($random)."\n  - ".$this->text($random)."\n",
                 5 => "\n".$random->getInt(0, 99).'. '.$this->text($random)."\n",
                 6 => "\n> ".$this->text($random)."\n",

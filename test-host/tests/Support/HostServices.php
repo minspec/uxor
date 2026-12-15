@@ -16,7 +16,7 @@ trait HostServices
 {
     abstract protected static function getContainer(): ContainerInterface;
 
-    private static function hostTwig(): Environment
+    protected static function hostTwig(): Environment
     {
         $twig = self::getContainer()->get('twig');
         self::checkHostService($twig, Environment::class);
@@ -24,7 +24,7 @@ trait HostServices
         return $twig;
     }
 
-    private static function hostFormFactory(): FormFactoryInterface
+    protected static function hostFormFactory(): FormFactoryInterface
     {
         $factory = self::getContainer()->get('form.factory');
         self::checkHostService($factory, FormFactoryInterface::class);
@@ -32,7 +32,7 @@ trait HostServices
         return $factory;
     }
 
-    private static function hostFormExtension(): FormExtensionInterface
+    protected static function hostFormExtension(): FormExtensionInterface
     {
         $extension = self::getContainer()->get('form.extension');
         self::checkHostService($extension, FormExtensionInterface::class);
@@ -40,7 +40,7 @@ trait HostServices
         return $extension;
     }
 
-    private static function hostRouter(): RouterInterface
+    protected static function hostRouter(): RouterInterface
     {
         $router = self::getContainer()->get('router');
         self::checkHostService($router, RouterInterface::class);
@@ -48,7 +48,7 @@ trait HostServices
         return $router;
     }
 
-    private static function hostRequestStack(): RequestStack
+    protected static function hostRequestStack(): RequestStack
     {
         $stack = self::getContainer()->get('request_stack');
         self::checkHostService($stack, RequestStack::class);
@@ -56,7 +56,7 @@ trait HostServices
         return $stack;
     }
 
-    private static function hostKitReader(): KitReader
+    protected static function hostKitReader(): KitReader
     {
         $reader = self::getContainer()->get(KitReader::class);
         self::checkHostService($reader, KitReader::class);
@@ -72,7 +72,7 @@ trait HostServices
      * @param class-string<T> $type
      * @mago-assert T $service
      */
-    private static function checkHostService(?object $service, string $type): void
+    protected static function checkHostService(?object $service, string $type): void
     {
         if (!$service instanceof $type) {
             throw new \LogicException(\sprintf('Expected service %s, got %s.', $type, get_debug_type($service)));
