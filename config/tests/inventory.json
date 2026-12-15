@@ -2538,9 +2538,9 @@
         "coveredBy": "`ExportStaticRewriteTest` (each case in its own PHP process, JIT off)"
       },
       {
-        "guarantee": "A PCRE error while reading a recipe README's examples (`KitReader::getExamples()`) fails naming the step, never reading as no examples or giving an example the id `default`; within the limit the same README gives its examples",
+        "guarantee": "A PCRE error while reading a recipe README's examples (`KitReader::getExamples()`) fails naming the step, never reading as no examples or giving an example the id `default`; within the limit the same README gives its examples; manifest access matches before and after loading the kit and example heading slugs and numeric option keys stay consistent",
         "scope": "unit",
-        "coveredBy": "`KitReaderPcreTest`"
+        "coveredBy": "`KitReaderPcreTest`, `KitReaderContractTest`"
       }
     ],
     "notes": []
