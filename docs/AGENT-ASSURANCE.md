@@ -52,10 +52,15 @@ routine recipe or documentation edits. It fails when:
 - an `actions/checkout` step omits `persist-credentials: false`, a job uses `actions/setup-node` outside the reviewed
   Playwright jobs (`SETUP_NODE_JOBS`), a job requests a write permission outside the
   reviewed `JOB_WRITES` allowlist, a workflow uses `secrets: inherit` or reads a secret outside the reviewed GitHub App
-  private-key inputs (`refresh-images.yml` `propose` and `release.yml` `sync-dev`), an untrusted GitHub expression (`${{ github.event.* }}`,
+  private-key inputs (`refresh-images.yml` `propose` and `release.yml` `sync-dev`) and the manual test review's
+  TypeSafe binding, an untrusted GitHub expression (`${{ github.event.* }}`,
   `${{ github.head_ref }}`, `${{ inputs.* }}`, or whole/computed `github` context) is expanded directly inside a
   `run:` script instead of passed through `env:`, or `.github/workflows/release-checks.yml` tries to skip release
   verification via prior-run reuse (`steps.reuse`) or `run=false`;
+- the manual test review differs from the exact workflow pinned by `TEST_REVIEW_SHA256` in
+  `tools/security_policy.py`. Review the trigger, repository and branch guard, job permissions, single
+  provider binding, fixed destination and summary output before updating the digest with a workflow change.
+  The job has no checkout or pull request input and runs only on manual dispatch on `main`.
 - a new Twig raw-output, browser HTML-insertion, dynamic JavaScript execution, PHP process-execution or PHP
   deserialization sink appears without a narrow entry and rationale in `config/security/sinks.json`;
 - dependencies, test-host build output, website vendor/cache or Playwright results are tracked, any `.mjs`/`.cjs`/`.mts`/`.cts`

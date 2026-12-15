@@ -1,0 +1,105 @@
+name: Test change review
+
+on:
+    workflow_dispatch:
+        inputs:
+            model:
+                description: Pinned TypeSafe model ID including the full version
+                required: true
+                type: string
+            before:
+                description: Public summary of the original setup, actions and assertions
+                required: true
+                type: string
+            after:
+                description: Public summary of the new setup, actions and assertions
+                required: true
+                type: string
+
+permissions:
+    contents: read
+
+jobs:
+    review:
+        if: ${{ github.repository == 'minspec/uxor' && github.ref == 'refs/heads/main' }}
+        runs-on: ubuntu-24.04
+        timeout-minutes: 3
+        permissions:
+            contents: none
+        steps:
+            - name: Compare the supplied test descriptions
+              shell: python3 -I -S -B {0}
+              env:
+                  MODEL: ${{ inputs.model }}
+                  BEFORE: ${{ inputs.before }}
+                  AFTER: ${{ inputs.after }}
+                  TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
+              run: |
+                  import http.client
+                  import json
+                  import os
+                  import re
+
+                  model, before, after = (os.environ[name].strip() for name in ("MODEL", "BEFORE", "AFTER"))
+                  if not re.fullmatch(r"[a-z][a-z0-9-]{0,48}-[0-9]+\.[0-9]+\.[0-9]+", model):
+                      raise SystemExit("Supply a versioned TypeSafe model ID.")
+                  if not before or not after or max(len(before), len(after)) > 4000:
+                      raise SystemExit("Supply two public summaries of 1 to 4000 characters each.")
+                  if not os.environ.get("TYPESAFE_API_KEY"):
+                      raise SystemExit("The TypeSafe integration is unavailable.")
+
+                  def choice(question, **criteria):
+                      return {"type": "choice", "instructions": question, "criteria": criteria}
+
+                  questions = {
+                      "evidence": choice(
+                          "Is the pair sufficiently described to compare? A missing helper body can hide a check.",
+                          available="Both descriptions establish the relevant steps and checks.",
+                          missing="An important step or assertion is hidden or ambiguous."),
+                      "setup": choice(
+                          "Compare starting conditions, inputs and actions. Ignore the final expectations.",
+                          same="Same conditions and actions.", changed="A condition or action differs.",
+                          unknown="The steps cannot be determined."),
+                      "outcome": choice(
+                          "Compare only what each test requires to pass. Never guess what a hidden helper asserts.",
+                          same="The same properties and values are required.",
+                          changed="An expectation is added, removed or changed.", unknown="An expectation is unclear."),
+                  }
+                  body = json.dumps({"model": model, "state": f"Before\n{before}\n\nAfter\n{after}", "questions": questions})
+
+                  def ask():
+                      connection = http.client.HTTPSConnection("api.typesafe.ai", timeout=20)
+                      try:
+                          connection.request("POST", "/v1/systemone", body, {
+                              "Authorization": "Bearer " + os.environ["TYPESAFE_API_KEY"],
+                              "Content-Type": "application/json",
+                          })
+                          response = connection.getresponse()
+                          if response.status != 200:
+                              raise SystemExit(f"TypeSafe returned HTTP {response.status}.")
+                          data = json.loads(response.read(65537))
+                          if data["model"] != model or data["answers"].keys() != questions.keys():
+                              raise ValueError
+                          results = []
+                          for name, question in questions.items():
+                              answer = data["answers"][name]
+                              if answer["type"] != "choice" or answer["choice"] not in question["criteria"]:
+                                  raise ValueError
+                              results.append(answer["choice"])
+                          return tuple(results)
+                      except Exception:
+                          raise SystemExit("TypeSafe request failed or returned an incomplete decision.") from None
+                      finally:
+                          connection.close()
+
+                  votes = [ask() for _ in range(3)]
+                  with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+                      print("### Test change review\n\n| Run | Evidence | Setup and actions | Expected outcome |", file=summary)
+                      print("| --- | --- | --- | --- |", file=summary)
+                      for index, vote in enumerate(votes, 1):
+                          print(f"| {index} | {' | '.join(vote)} |", file=summary)
+                      if len(set(votes)) > 1:
+                          print("\nThe runs disagree. Compare the underlying tests.", file=summary)
+                      if any("missing" in vote or "unknown" in vote for vote in votes):
+                          print("\nCheck the omitted setup and assertions before judging coverage.", file=summary)
+                      print("\nAdvisory only. Confirm the behavior with an executable test.", file=summary)

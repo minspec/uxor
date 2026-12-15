@@ -2704,6 +2704,11 @@
         "coveredBy": "`tools/tests/test_security_policy.py` (`tools/security_policy.py`; Tool tests, in the Quick checks job, also runs it on every workflow)"
       },
       {
+        "guarantee": "The optional test change review accepts only the reviewed manual workflow on main. Isolated checks exercise the three decisions and reject missing inputs, invalid provider responses and incomplete results without a network request.",
+        "scope": "static policy",
+        "coveredBy": "`tools/tests/test_security_policy.py` and `tools/tests/test_test_review.py`"
+      },
+      {
         "guarantee": "Every installable Twig raw-output, browser HTML-write, dynamic JavaScript execution, PHP process or unserialize sink is reviewed explicitly",
         "scope": "static policy, unit",
         "coveredBy": "`tools/tests/test_security_policy.py`, `config/security/sinks.json` (exact path, line shape, count and rationale; PHP scanned via PHP 8.4 `PhpToken::tokenize()` in `tools/lib/php-sinks.php`), and `TwigAstContractTest` (real Twig AST `|raw` and `autoescape false` audit across all recipe templates)"

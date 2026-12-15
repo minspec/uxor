@@ -126,6 +126,7 @@
     ".github/workflows/pages.yml",
     ".github/workflows/refresh-images.yml",
     ".github/workflows/release-checks.yml",
-    ".github/workflows/release.yml"
+    ".github/workflows/release.yml",
+    ".github/workflows/test-review.yml"
   ]
 }

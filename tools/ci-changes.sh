@@ -282,6 +282,7 @@ while IFS= read -r path; do
         # refresh-images.yml runs on its schedule and by hand, never on a push: actionlint only. Its updater's cases
         # (tools/ci/image_refresh.py) run in Tool tests, on every run
         .github/workflows/refresh-images.yml) on workflows ;;
+        .github/workflows/test-review.yml) on workflows ;;
         # monthly.yml runs on its schedule and by hand on dev, never on a push, and no job here runs what it runs (the
         # browser tests' opt-in coverage, tests/e2e/coverage.ts, is part of the browser tests below)
         .github/workflows/monthly.yml) on workflows ;;
