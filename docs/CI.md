@@ -7,7 +7,7 @@ see [Contributing to UXor](../CONTRIBUTING.md); for Playwright and PHPUnit testi
 
 ## Workflow overview
 
-UXor runs nine GitHub Actions workflows under `.github/workflows/`, each with read-only top-level permissions
+UXor runs ten GitHub Actions workflows under `.github/workflows/`, each with read-only top-level permissions
 (`contents: read`), commit-SHA-pinned actions, and job-scoped writes only where reviewed by
 [`tools/security_policy.py`](../tools/security_policy.py). Every scheduled workflow runs its cron trigger on the default
 branch (`main`) and dispatches actual checks against `dev` via a *Start on dev* job so failures appear where fixes land.
@@ -23,6 +23,25 @@ branch (`main`) and dispatches actual checks against `dev` via a *Start on dev* 
 | *Metadata* | [`.github/workflows/metadata.yml`](../.github/workflows/metadata.yml) | `pull_request` (`opened`, `edited`, `reopened`, `synchronize`) | Required `Mentions` check verifying PR title, description, and commits via [`tools/check_github_mentions.py`](../tools/check_github_mentions.py) |
 | *Monthly* | [`.github/workflows/monthly.yml`](../.github/workflows/monthly.yml) | Monthly on the 3rd -> `dev`, ready-for-review release PRs to `main`, manual | Report-only PHP coverage/Infection mutants, JS controller coverage, cross-browser screenshot diffs, interaction timings, trends |
 | *Refresh image pins* | [`.github/workflows/refresh-images.yml`](../.github/workflows/refresh-images.yml) | Daily schedule (`13 0 * * *`), manual | Reads `dev` as data from `main` to check `config/ci/playwright-image.json` and opens a pin PR via the `image-refresh` App |
+| *Test change review* | [`.github/workflows/test-review.yml`](../.github/workflows/test-review.yml) | Manual on `main` | Optional TypeSafe comparison of two public test descriptions |
+
+To review a moved test, choose **Actions → Test change review → Run workflow** on `main`. Supply a
+[versioned TypeSafe model ID](https://docs.typesafe.ai/models) and four short descriptions. For each version
+of the test, describe the fixture state and actions in one field and the required outcome in the other.
+Each field accepts up to 500 characters. Use public information only. The inputs can appear in Actions
+logs and are sent to TypeSafe. Leave out logs, personal information and private code.
+
+For example, compare a warm asset export that contains retired files with a clean export. Both can produce
+the expected output. Only the warm run proves that the exporter leaves retired files behind.
+Each request asks one question. The setup and outcome questions each receive only their two corresponding
+fields. The evidence question needs all four to identify missing context. Three runs make nine requests
+for the same pair. The summary shows the model ID and each answer. If the requests take longer
+than two minutes in total, the job stops without publishing partial results. Check differences
+against the tests themselves. Agreement does not establish coverage.
+
+This workflow has no checkout, job token permissions or pull request trigger. Only its one step uses
+the configured `TYPESAFE_API_KEY` binding. No contributor setup is needed. Review results are independent
+of the required checks, browser selection and release decisions.
 
 ```text
 Push / Fork PR / Daily

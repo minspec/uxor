@@ -52,7 +52,7 @@ from tools.tests.witnesses import (
     evaluate_witness,
     run_in_scratch_clone,
 )
-from tools.tests.workflow_step import step_in
+from tools.tests.workflow_step import load_yaml, step_in
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SHA = "0123456789abcdef0123456789abcdef01234567"
@@ -71,6 +71,36 @@ jobs:
 
 
 class SecurityPolicyTest(unittest.TestCase):
+    def test_review_binding_is_limited_to_the_reviewed_manual_workflow(self) -> None:
+        file = ".github/workflows/test-review.yml"
+        source = (REPO_ROOT / file).read_text(encoding="utf-8")
+        workflow = load_yaml(source, file=file)
+        self.assertEqual(list(workflow["on"]), ["workflow_dispatch"])
+        self.assertEqual(list(workflow["jobs"]), ["review"])
+        job = workflow["jobs"]["review"]
+        self.assertEqual(job["if"], "${{ github.repository == 'minspec/uxor' && github.ref == 'refs/heads/main' }}")
+        self.assertEqual(job["permissions"], {"contents": "none"})
+        self.assertEqual(job["runs-on"], "ubuntu-24.04")
+        self.assertEqual(len(job["steps"]), 1)
+        step = job["steps"][0]
+        self.assertEqual(set(step), {"name", "shell", "run", "env"})
+        self.assertEqual(step["env"]["TYPESAFE_API_KEY"], "${{ secrets.TYPESAFE_API_KEY }}")
+        self.assertEqual(workflow_problems(file, source), [])
+        self.assertIn("a secret is read", " ".join(workflow_problems("copy.yml", source)))
+        for original, replacement in (
+            ("workflow_dispatch", "pull_request"),
+            ("refs/heads/main", "refs/heads/dev"),
+            ("minspec/uxor", "other/repository"),
+            ("contents: none", "contents: read"),
+            ("secrets.TYPESAFE_API_KEY", "secrets.OTHER"),
+            ("api.typesafe.ai", "other.example"),
+            ("python3 -I -S -B", "python3"),
+        ):
+            with self.subTest(change=original):
+                result = " ".join(workflow_problems(file, source.replace(original, replacement)))
+                self.assertIn("manual test review workflow changed", result)
+                self.assertIn("a secret is read", result)
+
     def test_accepts_immutable_action_and_read_only_workflow_permissions(self) -> None:
         self.assertEqual(workflow_problems("safe.yml", WORKFLOW), [])
 
