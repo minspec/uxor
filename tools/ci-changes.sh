@@ -243,6 +243,8 @@ guide_paths=$(jq -er '
 ' website/resources/guides.json) || guide_paths='*'
 while IFS= read -r path; do
     [ -n "$path" ] || continue
+    # Kit PHP checks syntax even for repository helpers and fixtures otherwise covered by Tool tests.
+    if [[ $path == *.php && $path != website/* ]]; then on php; fi
     if [[ $guide_paths == '*' || $'\n'$guide_paths$'\n' == *$'\n'"$path"$'\n'* ]]; then
         on static-site
     fi
@@ -299,7 +301,8 @@ while IFS= read -r path; do
         # Structured repository configuration under config/, classified per domain.
         config/index.json | config/ci/browser-scope.json | config/ci/shard-timings.json) ;;
         config/ci/playwright-image.json) on static-site test-host ;;
-        config/project/project.json | config/project/companions.json | config/project/ontology.json) on static-site contrast ;;
+        config/project/project.json) on static-site contrast test-host ;;
+        config/project/companions.json | config/project/ontology.json) on static-site contrast ;;
         config/project/kit.json) on lint-kit ;;
         config/security/sinks.json) on php ;;
         config/tests/contrast-pairs.json) on contrast ;;
@@ -372,9 +375,9 @@ while IFS= read -r path; do
         tools/check | tools/check_companions.py | tools/check_github_mentions.py | tools/js_duplication.py) ;;
         tools/recipe_contracts.py | tools/recipe_imports.py | tools/security_policy.py) ;;
         tools/doctor | tools/dev | tools/setup-agent | tools/scaffold-recipe.py) ;;
-        tools/plant-fault.py | tools/test-host-router.php) ;;
-        # the PHP binary of the browser tests against a Docker test host (playwright.config.ts, PHP_BINARY)
-        tools/test-host-php) on test-host ;;
+        tools/plant-fault.py) ;;
+        # Playwright's native test server uses the router and project ports. Shard one tests this setup.
+        tools/test-host-php | tools/test-host-router.php) on test-host ;;
         tools/kit/*) on php static-site runtime-export test-host ;;
         tools/*) on php runtime-export test-host ;;
 

@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""CI lane planning and verdict (no artifact-marker reuse, no cross-run pass borrowing).
+"""CI lane planning and verdict.
 
 Every selected lane runs fresh. Release branches (`refs/heads/release/*`), `refs/heads/main`,
 and pull requests targeting `main` run every verification lane unconditionally fresh.
 
+  feature --repo <owner/repo> --branch <branch> --base <sha> --before <sha>
+          --chromium-shards <count> --selection <file> --summary <file>
   plan    --ref <ref> --event <push|pull_request|daily|dispatch|engines> [--base-ref <ref>]
           [--engines-on daily|every-push] [--engines true|false] [--chromium-shards <1-20>]
           --selection <file> [--browser-scope <file>] [--github-output <file>] [--summary <file>]
@@ -12,9 +14,11 @@ and pull requests targeting `main` run every verification lane unconditionally f
 """
 
 from collections.abc import Mapping
+from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 from typing import Any
 
@@ -175,6 +179,118 @@ def build_browser_matrix(
         for browser in _ENGINE_BROWSERS:
             add(_CROSS_BROWSER_JOB, browser, engine_shards, f"--project=smoke-{browser} --project=examples-{browser}", "full")
     return {"matrix": {"label": labels}, "config": config}
+
+
+def _passed(item: Mapping[str, Any]) -> bool:
+    return item.get("status") == "completed" and item.get("conclusion") == "success"
+
+
+def _covered_lanes(run: dict, attempt: dict, shards: int) -> set[str]:
+    """A green verdict alone can include skipped jobs, conditional steps or a targeted browser run."""
+    jobs = attempt["jobs"]
+    if not isinstance(jobs, list) or len(jobs) != attempt["total_count"]:
+        raise ValueError("incomplete attempt")
+    successful = {}
+    names = set()
+    for job in jobs:
+        name = job["name"]
+        if (name in names or job["run_id"] != run["id"] or job["run_attempt"] != run["run_attempt"]
+                or job["head_sha"] != run["head_sha"] or job["head_branch"] != run["head_branch"]):
+            raise ValueError("ambiguous job identity")
+        names.add(name)
+        if _passed(job):
+            successful[name] = {step["name"] for step in job["steps"] if _passed(step)}
+    if not {"Changes", "Quick checks", "CI result"} <= successful.keys():
+        raise ValueError("missing verification jobs")
+
+    covered = set()
+    if {"Lint (locked Toolkit)", "Lint (minimum Toolkit)"} <= successful.get("Lint kit", set()):
+        covered.add("lint-kit")
+    php = successful.get("Kit PHP and Runtime export", set())
+    if {"Syntax", "PHPUnit", "PHPStan"} <= php:
+        covered.add("php")
+    if "Build and check the runtime export" in php:
+        covered.add("runtime-export")
+    if {"Build the website", "Check website navigation in Chromium"} <= successful.get("Static site", set()):
+        covered.add("static-site")
+    native = successful.get("Fresh install", set())
+    docker = successful.get("Fresh install (Symfony Docker, from GitHub)", set())
+    if ("ux:install dashboard-home on a fresh Symfony skeleton" in native
+            and "ux:install from GitHub in a fresh Symfony Docker project" in docker):
+        covered.add("fresh-install")
+
+    # Only a full run can produce this matrix while targeted runs have a smaller cap.
+    if MAX_TARGETED_SHARDS < shards <= 20:
+        full = build_browser_matrix(test_host="run", engines="skip", chromium_shards=shards, engine_shards=0)
+        steps = [successful.get(f"Browser checks ({label})", set()) for label in full["matrix"]["label"]]
+        required = {"Playwright (selected projects)", "Read the results"}
+        if "Playwright helper unit tests" in steps[0] and all(required <= shard for shard in steps):
+            covered.add("test-host")
+    return covered
+
+
+def _command(*args: str, stdin: str | None = None) -> str:
+    return subprocess.run(args, input=stdin, capture_output=True, check=True, text=True, timeout=10).stdout
+
+
+def _feature_selection(opts: dict[str, str]) -> None:
+    """Filter the integration diff only with direct evidence for unchanged inputs on this branch."""
+    path = Path(opts["selection"])
+    selection = parse_selection(path.read_text(encoding="utf-8"))
+    pending = {key for key, selected in selection.items() if selected} - {"contrast", "workflows"}
+    before, base = opts["before"], opts["base"]
+    if not pending or not re.fullmatch("[0-9a-f]{40}", before):
+        return
+    # A sync merge can put dev on the other side of the merge from the previous feature push.
+    history = _command("git", "rev-list", "--first-parent", "--max-count=101", "HEAD", "--not", base).splitlines()
+    if before not in history[1:]:
+        return
+    ancestors = history[history.index(before):]
+    controls = (".github/workflows/ci.yml", "tools/ci-changes.sh", "tools/ci", "tools/lib/workflow_yaml.py", "config/ci")
+    if _command("git", "diff", "--name-only", base, "HEAD", "--", *controls):
+        return
+    repo, branch = opts["repo"], opts["branch"]
+    actions = f"repos/{repo}/actions"
+    response = _loads_strict_json(_command(
+        "gh", "api", "-X", "GET", f"{actions}/workflows/ci.yml/runs", "-f", "event=push",
+        "-f", f"branch={branch}", "-f", "per_page=4",
+    ))
+    # The current run can already be listed. Never look past a failed, missing or unfinished previous push.
+    runs = [run for run in response["workflow_runs"] if run["head_sha"] != history[0]]
+    if not runs or runs[0]["head_sha"] != before:
+        return
+    notes = []
+    for run in runs[:3]:
+        sha = run["head_sha"]
+        if (sha not in ancestors or not _passed(run) or run["event"] != "push"
+                or run["path"] != ".github/workflows/ci.yml" or run["head_branch"] != branch
+                or run["repository"]["full_name"] != repo or run["head_repository"]["full_name"] != repo
+                or not all(_is_valid_int(run[k]) and run[k] > 0 for k in ("id", "run_attempt"))):
+            break
+        ancestors = ancestors[ancestors.index(sha) + 1:]
+        age = datetime.now(timezone.utc) - datetime.fromisoformat(run["created_at"].replace("Z", "+00:00"))
+        if not timedelta() <= age <= timedelta(days=7) or _command("git", "diff", "--name-only", base, sha, "--", *controls):
+            break
+        # The feature commit supplies content for comparison only. Run the exact same trusted classifier both times.
+        changed = _command("git", "diff", "--name-only", "--no-renames", sha, "HEAD")
+        delta = parse_selection(_command("bash", str(path.with_name("ci-changes.sh")), sha, "HEAD", stdin=changed))
+        unchanged = {lane for lane in pending if delta.get(lane) is False}
+        if not unchanged:
+            continue
+        attempt = f"{run['id']}/attempts/{run['run_attempt']}"
+        jobs = _loads_strict_json(_command("gh", "api", f"{actions}/runs/{attempt}/jobs?per_page=100"))
+        verified = unchanged & _covered_lanes(run, jobs, int(opts["chromium-shards"]))
+        if verified:
+            pending -= verified
+            selection.update(dict.fromkeys(verified, False))
+            notes.append(f"- Unchanged since `{sha}` (run {attempt}) — {', '.join(sorted(verified))}")
+        if not pending:
+            break
+    if notes:
+        with open(opts["summary"], "a", encoding="utf-8") as summary:
+            print("### Skipped after verified feature checks", "", *notes, "", sep="\n", file=summary)
+        for lane, selected in selection.items():
+            print(f"{lane}={'true' if selected else 'false'}")
 
 
 def plan_lanes(
@@ -421,6 +537,14 @@ def main(argv: list[str]) -> int:
         return 2
 
     command = opts["command"]
+    if command == "feature":
+        try:
+            _feature_selection(opts)
+        except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, AttributeError):
+            print("Feature history unavailable, keeping the full selection", file=sys.stderr)
+            return 1
+        return 0
+
     if command == "plan":
         selection_path = opts.get("selection")
         if not selection_path:

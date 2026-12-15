@@ -115,6 +115,8 @@ jobs:
                   DAILY: ${{ inputs.daily }}
                   ENGINES_ONLY: ${{ inputs.engines_only }}
                   REF: ${{ github.ref }}
+                  BEFORE: ${{ github.event.before }}
+                  FORCED: ${{ github.event.forced }}
                   PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
                   PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
                   GH_TOKEN: ${{ github.token }}
@@ -204,6 +206,18 @@ jobs:
                       echo "Changed since $from:"
                       git diff --name-only --no-renames "$from" HEAD | tee /dev/stderr > "$RUNNER_TEMP/changed-paths"
                       bash "$RUNNER_TEMP/ci-changes.sh" "$from" HEAD < "$RUNNER_TEMP/changed-paths" > "$RUNNER_TEMP/jobs"
+                      # Only an ordinary push to an open dev PR can narrow the full selection. Keep the integration
+                      # base for policy, README pairing, browser scope and any fallback (including older planners).
+                      if [ "$EVENT" = push ] && [ "${target:-}" = dev ] && [[ "$REF" != refs/heads/work/* ]] \
+                          && [ "$FORCED" = false ] && [ "$ENGINES_ON" = daily ] \
+                          && git show "$from:tools/ci/plan_lanes.py" > "$RUNNER_TEMP/plan_lanes.py" 2>/dev/null \
+                          && python3 -I -S -B "$RUNNER_TEMP/plan_lanes.py" feature \
+                              --repo "$REPO" --branch "${REF#refs/heads/}" --base "$from" --before "$BEFORE" \
+                              --chromium-shards "$CHROMIUM_SHARDS" --selection "$RUNNER_TEMP/jobs" \
+                              --summary "$GITHUB_STEP_SUMMARY" > "$RUNNER_TEMP/feature-jobs" \
+                          && [ -s "$RUNNER_TEMP/feature-jobs" ]; then
+                          mv "$RUNNER_TEMP/feature-jobs" "$RUNNER_TEMP/jobs"
+                      fi
                   else
                       echo "Everything runs fresh ($EVENT on $REF)"
                       : > "$RUNNER_TEMP/jobs"

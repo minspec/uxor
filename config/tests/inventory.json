@@ -2785,6 +2785,11 @@
         "coveredBy": "`tools/tests/test_plan_lanes.py`, `tools/tests/ci-changes.sh`, `tools/tests/test_security_policy.py`"
       },
       {
+        "guarantee": "A feature push to an open PR into `dev` can skip a heavy check only when its inputs stayed unchanged since a verified push on the same branch that ran the check. The integration base still governs policy, browser scope and README pairing. Missing evidence keeps the original selection.",
+        "scope": "process integration",
+        "coveredBy": "`tools/tests/test_feature_checks.py` (the workflow's Changes step with real Git histories and local Actions API responses)"
+      },
+      {
         "guarantee": "Every workflow build reads only caches written by a workflow in this repository, and all registry caches share the single test-host cache package",
         "scope": "static policy",
         "coveredBy": "`tools/tests/test_workflow_cache.py`; `tools/security_policy.py`"
@@ -2845,7 +2850,7 @@
         "coveredBy": "`tools/tests/witnesses.py`, `tools/tests/test_witnesses.py`"
       },
       {
-        "guarantee": "Standalone `./tools/check` runs all fast static checks and executes tracked Python tool tests in parallel isolated (`-I -S -B`) subprocesses via `tools/ci/run_python_tests.py` (shared with CI *Quick checks*, with zero Node.js), and `--changed` mirrors CI's exact lane selection and targeted Playwright hints",
+        "guarantee": "Standalone `./tools/check` runs all fast static checks and executes tracked Python tool tests in parallel isolated (`-I -S -B`) subprocesses via `tools/ci/run_python_tests.py` (shared with CI *Quick checks*, with zero Node.js), and `--changed` mirrors CI's initial lane selection and targeted Playwright hints before any Actions history lookup",
         "scope": "process integration, unit",
         "coveredBy": "`tools/check`, `tools/ci/run_python_tests.py`, `tools/tests/test_check.py`"
       },

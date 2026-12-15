@@ -67,7 +67,7 @@ Use this index to find the canonical guide, local verification command, or task 
 | [`./tools/dev`](tools/dev) | Local workflow launcher (`bootstrap`, `up`, `down`, `check`, `php`, `phpstan`, `mago`, `mate`, `lint-kit`, `site`, `e2e`, `hooks`) |
 | [`./tools/setup-agent`](tools/setup-agent) | Opt-in local Serena + Symfony AI Mate MCP setup (writes gitignored local configs only; `--client=<client> --dry-run` or `--print` to preview) |
 | [`tools/scaffold-recipe.py`](tools/scaffold-recipe.py) | Starter recipe generator (`--type`, `--stimulus`, `--php`, `--dry-run`) creating manifest, Twig, controller, PHP, spec stub, and next-step checklist |
-| [`./tools/check`](tools/check) | Single local entry point: runs all 18 fast static checks + isolated Python tool tests (19 total, zero Node.js), or `--changed` / `--changed --json` to map your diff to exact CI lanes and local commands |
+| [`./tools/check`](tools/check) | Single local entry point: runs all 18 fast static checks + isolated Python tool tests (19 total, zero Node.js), or `--changed` / `--changed --json` to map your full diff to CI lanes and local commands |
 | [`.devcontainer/devcontainer.json`](.devcontainer/devcontainer.json) | Optional digest-pinned PHP 8.4 + Composer + Git devcontainer (no Docker socket forwarding, no automatic lifecycle hooks) |
 | [`docs/CI.md`](docs/CI.md) | Unified CI and workflows reference: all 9 GitHub Actions workflows, change-based lane selection, targeted vs. full browser shards, caches, audits, release checks, and failure diagnosis |
 | [`docs/TESTING.md`](docs/TESTING.md) | Testing patterns cookbook: Playwright, Turbo, Live Components, PHPUnit, Symfony profiler diagnostics, hostile props, CSP, accessibility, Tier 3 mechanics, and fault injection |
@@ -192,8 +192,10 @@ once to publish HTML (`/<slug>/`), portable Markdown (`/<slug>.md`), Schema.org 
 
 ## Checks
 
-Run `./tools/check` for all fast static checks and Python tool unit tests, and `./tools/check --changed` to mirror CI's
-exact lane selection and print matching local commands for heavier PHP, static-site, Docker, and Playwright lanes. See
+Run `./tools/check` for all fast static checks and Python tool unit tests, and `./tools/check --changed` to see the
+lanes for your full diff and local commands for heavier PHP, static-site, Docker, and Playwright checks. On later
+pushes to an open PR into `dev`, the *Changes* summary lists any checks CI skipped because their inputs stayed
+unchanged since a verified run. Local checks work offline without that history. See
 [`docs/CI.md`](docs/CI.md) for all nine GitHub Actions workflows, change-based lane selection, targeted (1-3 shard) vs.
 full (8 shard) browser execution, build caches, locked vs. moving lanes, and image-pin refreshes.
 
