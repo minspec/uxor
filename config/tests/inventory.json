@@ -2030,6 +2030,12 @@
             "coveredBy": "`MarkupPropertyTest`"
           },
           {
+            "recipe": "editor, markdown-editor",
+            "guarantee": "Both form types reject invalid limits, messages and attribute maps, preserve custom error messages and limits, and expose placeholders. Markdown fields expose their row count. Root and nested HTML editor fields generate label IDs and preserve custom IDs and classes.",
+            "scope": "form type",
+            "coveredBy": "`EditorOptionsTest`"
+          },
+          {
             "recipe": "editor",
             "guarantee": "`EditorType` limits: `max_bytes` counts the bytes sent, before sanitizing; `max_chars` the characters of the sanitized text, an entity as one; no text is null; a refused submit keeps what was sent (over the policy's input limit too: 422 with the error)",
             "scope": "form type; functional",

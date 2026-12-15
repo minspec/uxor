@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\UXor\MarkdownEditor;
 
 use Symfony\Component\Form\AbstractType;
@@ -23,18 +25,29 @@ final class MarkdownType extends AbstractType
 {
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
+        // Symfony has resolved the types declared in configureOptions().
+        /** @var array{max_bytes: int, max_chars: int, max_bytes_message: string, max_chars_message: string, ...} $options */
+        $maxBytes = $options['max_bytes'];
+        $maxChars = $options['max_chars'];
+        $bytesMessage = $options['max_bytes_message'];
+        $charsMessage = $options['max_chars_message'];
+
         $builder->addModelTransformer(new CallbackTransformer(
-            static fn (?string $markdown): string => $markdown ?? '',
-            static function (?string $markdown) use ($options): ?string {
-                $markdown = str_replace("\r\n", "\n", $markdown ?? '');
+            static fn(?string $markdown): string => $markdown ?? '',
+            static function (?string $markdown) use ($maxBytes, $maxChars, $bytesMessage, $charsMessage): ?string {
+                $markdown = str_replace("\r\n", replace: "\n", subject: $markdown ?? '');
                 if ('' === trim($markdown)) {
                     return null;
                 }
-                if (\strlen($markdown) > $options['max_bytes']) {
-                    throw new TransformationFailedException('Too many bytes of Markdown.', 0, null, $options['max_bytes_message'], ['{{ limit }}' => $options['max_bytes']]);
+                if (\strlen($markdown) > $maxBytes) {
+                    throw new TransformationFailedException('Too many bytes of Markdown.', 0, null, $bytesMessage, [
+                        '{{ limit }}' => $maxBytes,
+                    ]);
                 }
-                if (mb_strlen($markdown) > $options['max_chars']) {
-                    throw new TransformationFailedException('Too many characters.', 0, null, $options['max_chars_message'], ['{{ limit }}' => $options['max_chars']]);
+                if (mb_strlen($markdown) > $maxChars) {
+                    throw new TransformationFailedException('Too many characters.', 0, null, $charsMessage, [
+                        '{{ limit }}' => $maxChars,
+                    ]);
                 }
 
                 return $markdown;
@@ -44,6 +57,7 @@ final class MarkdownType extends AbstractType
 
     public function buildView(FormView $view, FormInterface $form, array $options): void
     {
+        /** @var array{max_chars: int, attr: array<array-key, mixed>, ...} $options */
         $view->vars['max_chars'] = $options['max_chars'];
         $view->vars['placeholder'] = $options['attr']['placeholder'] ?? null;
         $view->vars['rows'] = $options['attr']['rows'] ?? 8;
@@ -59,7 +73,10 @@ final class MarkdownType extends AbstractType
         ]);
         $resolver->setAllowedTypes('max_bytes', 'int');
         // longer Markdown could not be rendered
-        $resolver->setAllowedValues('max_bytes', static fn (int $bytes): bool => $bytes > 0 && $bytes <= MarkdownRenderer::MAX_INPUT_BYTES);
+        $resolver->setAllowedValues(
+            'max_bytes',
+            static fn(int $bytes): bool => $bytes > 0 && $bytes <= MarkdownRenderer::MAX_INPUT_BYTES,
+        );
         $resolver->setAllowedTypes('max_chars', 'int');
         $resolver->setAllowedTypes('max_bytes_message', 'string');
         $resolver->setAllowedTypes('max_chars_message', 'string');
