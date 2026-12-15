@@ -31,7 +31,7 @@ vulnerability reporting channels:
 
 <!-- companions:start: written by tools/llms_txt.py from config/project/companions.json; edit that file, then run it -->
 - **`minspec/uxor-companion`** ([`minspec/uxor-companion`](https://github.com/minspec/uxor-companion), [Packagist](https://packagist.org/packages/minspec/uxor-companion)) — Composer `library` all-in-one dev starter providing offline kit references, wiring checks, Mate tools & skills, and pulling in `symfony/ux-toolkit`, `symfony/http-client`, and `minspec/symple`. Report vulnerabilities privately at <https://github.com/minspec/uxor-companion/security/advisories/new>.
-- **`minspec/symple`** ([`minspec/symple`](https://github.com/minspec/symple), [Packagist](https://packagist.org/packages/minspec/symple)) — Composer `composer-plugin` providing optional Mago/Serena static analysis and headless browser diagnostics. Report vulnerabilities privately at <https://github.com/minspec/symple/security/advisories/new>.
+- **`minspec/symple`** ([`minspec/symple`](https://github.com/minspec/symple), [Packagist](https://packagist.org/packages/minspec/symple)) — Composer `composer-plugin` that sets up development tools and initializes Mate by default. To opt out, run `composer config --json extra.symple.auto-setup false` before installing or upgrading. Report vulnerabilities privately at <https://github.com/minspec/symple/security/advisories/new>.
 <!-- companions:end -->
 
 See [`INSTALL.md`](INSTALL.md#optional-companion-packages) for tested compatibility and trust boundaries.

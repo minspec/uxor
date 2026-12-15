@@ -7,15 +7,21 @@ application with zero runtime lock-in.
 
 ### Option 1 — Fast start with a coding agent (Recommended, dev-only)
 
-New project? Follow the [Symfony Docker quick start](#symfony-docker-quick-start) from an empty directory to a working page.
-For an existing Symfony application, run the following commands in its PHP environment from the project root.
+Use the application's PHP environment from the Symfony project root. Starting from an empty directory with
+Docker? Follow the [Symfony Docker quick start](#symfony-docker-quick-start) to set the correct host path.
 Review [Optional companion packages](#optional-companion-packages) before authorizing the two Composer plugins.
+
+**Before installing or upgrading**, decide whether to use automatic setup. By default, Symple 0.2.1 writes
+project configuration, initializes Mate and runs discovery on development installs. Mate can update
+`AGENTS.md`, `CLAUDE.md` and installed skills. To opt out, run
+`composer config --json extra.symple.auto-setup false` first. This also skips automatic Mate discovery
+in existing projects. Flex and other plugins can still make their own changes.
 
 ```bash
 composer require symfony/twig-bundle symfony/ux-twig-component symfony/monolog-bundle
 composer config allow-plugins.symfony/ai-mate-composer-plugin true
 composer config allow-plugins.minspec/symple true
-composer require --dev minspec/uxor-companion:^0.2 \
+composer require --dev minspec/uxor-companion:^0.2.1 \
     'symfony/ai-mate:^1.0@beta' 'symfony/ai-mate-composer-plugin:^1.0@beta' \
     'symfony/ai-monolog-mate-extension:^1.0@beta' 'symfony/ai-symfony-mate-extension:^1.0@beta'
 ```
@@ -26,9 +32,21 @@ Install those three as runtime dependencies first. Otherwise the dev install can
 runtime requirements already in place and check `config/bundles.php` before adding Monolog.
 
 The four package-specific beta allowances keep the project's `minimum-stability` at its default of `stable`.
-Companion adds `vendor/bin/uxor`, Symfony AI Mate tools and skills, Symfony UX Toolkit, the HTTP client and
-Symple. A production install with `--no-dev` omits the dev tools. Plugin permissions remain in `composer.json`
-until you unset them. Symple defaults to `auto-setup: false`.
+Companion is a library that adds `vendor/bin/uxor`, Symfony AI Mate tools and skills, Symfony UX Toolkit,
+the HTTP client and Symple. A production install with `--no-dev` omits the dev tools. Plugin permissions
+remain in `composer.json` until you unset them.
+
+Review the changed files. Check the kit revision and, if you used automatic setup, verify Mate discovery.
+
+```bash
+vendor/bin/uxor inspect --format=json
+vendor/bin/mate tools:call uxor_catalog --query=tabs --format=json
+```
+
+Confirm the selected kit and look for Tabs under `untrusted_data` in the Mate result. If you opted out,
+the direct CLI still works. Use `vendor/bin/uxor catalog --query=tabs --format=json` until you enable Mate.
+Automatic setup grants no standing trust to run project code. Review the checkout before using
+`--trust-project-code` for preparation or diagnostics.
 
 Continue with [the application setup](#requirements) and [installation](#installation). The
 [Docker walkthrough](#symfony-docker-quick-start) also shows how to check the selected kit revision,
@@ -102,7 +120,7 @@ See [Choosing a revision](#choosing-a-revision) for a new installation, an updat
 /* @import './theme.css'; */
 ```
 
-2. Choose a recipe from [the toolkit catalog](https://github.com/minspec/uxor/blob/0.4.1/docs/RECIPES.md). After installing it, run
+2. Choose a recipe from [the toolkit catalog](https://github.com/minspec/uxor/blob/0.4.2/docs/RECIPES.md). After installing it, run
    the `composer require` and `importmap:require` commands that Toolkit prints for its dependencies.
 
 ```bash
@@ -115,8 +133,9 @@ Repeat this when your templates use new icons. That lets the application serve t
 ## Symfony Docker quick start
 
 Build a two-tab page on a fresh [Symfony Docker](https://github.com/dunglas/symfony-docker) skeleton.
-This example uses Symfony 8.1, UXor 0.4.1 and the optional Companion and Symple 0.2.0 releases.
-The test ran with PHP 8.4.27 on the host and PHP 8.5.13 and Composer 2.11.4 in the container.
+This example targets Symfony 8.1, UXor 0.4.2 and the optional Companion and Symple 0.2.1 releases.
+If your registry does not yet offer these packages, use [recipes only](#installation) with the same kit tag.
+The original walkthrough used PHP 8.4.27 on the host and PHP 8.5.13 and Composer 2.11.4 in the container.
 Use the container for Composer, Symfony, Mate and Symple preparation, even if PHP is installed on the host.
 For an existing app, keep its own Compose files, permissions, dependency constraints and [kit revision](#choosing-a-revision).
 
@@ -160,24 +179,34 @@ docker compose exec -u "$(id -u):$(id -g)" -e HOME=/tmp -e HOST_ROOT="$PWD" php 
 
 ### Install in the PHP container
 
-Run the [Option 1 commands](#quick-start) above in `/app` after reviewing the plugins. If Composer asks about
-the optional Mago Flex recipe, decline it here so Symple can preview its configuration later.
+Symple normally sets up the project during a development install. In this example Composer sees `/app`,
+but the tools on the host need the path in `$HOST_ROOT`. **Opt out before installing** so you can supply
+that path during [manual setup](#optional-development-tools). Run this first in `/app`.
+
+```bash
+composer config --json extra.symple.auto-setup false
+```
+
+Now run the [Option 1 commands](#quick-start) in the first Composer block after reviewing the plugins.
+If Composer asks about the optional Mago Flex recipe, decline it here so Symple can preview its configuration later.
+
 Choose the kit tag explicitly and check what Companion would install.
 
 ```bash
 composer show minspec/uxor-companion
-composer config extra.uxor.kit-ref 0.4.1
+composer show minspec/symple
+composer config extra.uxor.kit-ref 0.4.2
 vendor/bin/uxor inspect --format=json
 vendor/bin/uxor catalog --query=tabs --format=json
 vendor/bin/uxor plan theme tabs --format=json
 ```
 
 Request both recipes because Tabs leaves the theme choice to the application. Check that `data.root`
-is `/app` and the plan's `data.kit.ref` is `0.4.1`. Companion 0.2.0 bundles 0.4.0 metadata. With this
-pin, `plan` exits 2 and reports `incomplete` with `data.kit_mismatch.type` set to `ref_mismatch`.
-In a shell that stops on errors, run the plan separately and inspect the result before continuing.
-For this specific mismatch, use the explicit commands below and the dependencies printed by Toolkit
-for 0.4.1. Investigate any other failure. Leave the bundled references untouched.
+is `/app`, the plan's `data.kit.ref` is `0.4.2` and `data.kit.metadata_matches` is true. Setting a pin
+does not download a catalog. If the plan exits 2, inspect `data.kit_mismatch` before using its commands.
+For a different bundled release, use matching Companion references or
+[import a verified snapshot](https://minspec.github.io/uxor-companion/docs/#import-a-pinned-snapshot).
+Rerun the plan and review the dependencies printed by Toolkit.
 
 Enable contrib recipes before installing Twig Tailwind Extra. At the interactive Tailwind prompt choose
 **no** for managing the binary yourself and **4** for the major version.
@@ -186,8 +215,8 @@ Enable contrib recipes before installing Twig Tailwind Extra. At the interactive
 composer config extra.symfony.allow-contrib true
 composer require symfony/asset-mapper symfony/stimulus-bundle symfony/ux-turbo symfonycasts/tailwind-bundle
 php bin/console tailwind:init
-php bin/console ux:install theme --kit=https://github.com/minspec/uxor:0.4.1
-php bin/console ux:install tabs --kit=https://github.com/minspec/uxor:0.4.1
+php bin/console ux:install theme --kit=https://github.com/minspec/uxor:0.4.2
+php bin/console ux:install tabs --kit=https://github.com/minspec/uxor:0.4.2
 composer require twig/extra-bundle twig/html-extra:^3.24.0 symfony/ux-twig-component:^3.5 tales-from-a-dev/twig-tailwind-extra:^1.3.0
 ```
 
@@ -245,20 +274,20 @@ Create `templates/start.html.twig`.
 {% endblock %}
 ```
 
-Back in the PHP shell, use the first command only for Companion 0.2.0 with the new Flex filename.
-Skip it if doctor already recognizes the bootstrap. Merge any existing `extra.uxor.paths` entries
-instead of replacing them. Rebuild Tailwind after recreating the container's `var` volume.
+Back in the PHP shell, check the installed files and build the styles. Companion detects either
+`assets/stimulus_bootstrap.js` or `assets/bootstrap.js`. If both exist, set `extra.uxor.paths.bootstrap-js`
+to the file imported by `assets/app.js`. Rebuild Tailwind after recreating the container's `var` volume.
 
 ```bash
-composer config --json extra.uxor.paths '{"bootstrap-js":"assets/stimulus_bootstrap.js"}'
 composer update --lock
 php bin/console cache:clear
 php bin/console tailwind:build
 vendor/bin/uxor doctor --component=tabs --format=json
 ```
 
-Read `data.findings` even when doctor exits with code 2. Resolve failed checks. An `unknown`
-runtime check needs a browser. Leave this shell open for the optional checks below.
+If doctor exits 2, check `data.counts.fail` and read each finding's `unknown_reason` and
+`suggested_action` in `data.findings`. Resolve failures and verify `runtime_pending` checks in
+the browser. Leave this shell open for the optional checks below.
 
 On the **host**, use the HTTPS port reported earlier and Caddy's public local CA certificate.
 
@@ -275,11 +304,14 @@ check that the Stimulus controller reconnected.
 
 ### Optional development tools
 
+This walkthrough opts out of automatic setup in Docker. If Mate is already initialized, skip the
+`init` command. Run discovery manually after adding a Mate extension.
+
 In the **PHP shell**, save the current project instructions before initializing Mate. Discovery can update
 `AGENTS.md`, create or update `CLAUDE.md` and install skills. If the project allows those changes, review the
-diff and keep Mate's managed block alongside the original guidance. In this setup a second `composer install`
-then left both files unchanged. Removing the block can cause a later install to recreate it. If the files
-must stay byte-for-byte identical to the originals, skip initialization and use the direct UXor CLI.
+diff and keep Mate's managed block alongside the original guidance. If the files must stay unchanged, follow
+[Symple's instructions for redirecting Mate output](https://minspec.github.io/symple/onboarding/#discover-mate-tools-without-changing-root-instructions)
+before initialization or use the direct UXor CLI.
 
 ```bash
 vendor/bin/mate init -n
@@ -291,9 +323,9 @@ vendor/bin/mate tools:call uxor_catalog --query=tabs --format=json
 vendor/bin/symple setup --host-project-root="$HOST_ROOT"
 ```
 
-Check for a catalog result and review Symple's proposed files. Companion includes the `uxor-setup`,
-`uxor-build` and `uxor-verify` skills. Some clients reject the YAML descriptions of the setup and verify
-skills in 0.2.0. The CLI commands above work independently of skill loading.
+Read the catalog result under `untrusted_data` in the Mate response and review Symple's proposed files.
+Companion includes the `uxor-setup`, `uxor-build` and `uxor-verify` skills. The direct UXor CLI works
+independently of skill loading.
 If you approve the changes and trust this checkout to execute PHP, apply the plan and prepare the dev container.
 
 ```bash
@@ -303,8 +335,16 @@ vendor/bin/symple prepare --trust-project-code
 
 Expect `ready` and fresh wiring. Repeat preparation after changing services. To check the installed PHP,
 verify that `vendor/bin/mago list-files --command analyzer` includes
-`src/UXor/Attributes/SafeAttributesExtension.php`. With kit 0.4.1 and Mago 1.61.0 that file has
-formatting and complexity findings even when the page works. Run format, lint and analysis separately.
+`src/UXor/Attributes/SafeAttributesExtension.php`. The helper passes the default Mago 1.61.0 format,
+lint and analysis checks. Run all three with your project's configuration.
+
+With Docker available on the **host**, run the following from the trusted checkout. Symple checks
+the host tools locally and uses the PHP service for application probes. Confirm the reported roots
+match the host checkout and `/app`.
+
+```bash
+vendor/bin/symple environment --runtime=symfony-docker --probe --trust-project-code --format=json
+```
 
 Keep bindings that contain absolute host paths local. Start a new client session after changing the binding.
 On the **host**, use
@@ -424,11 +464,11 @@ source and execution model:
 <!-- companions:start: written by tools/llms_txt.py from config/project/companions.json; edit that file, then run it -->
 | Package | Canonical docs, source &amp; registry | Private security disclosure | Type, compatibility &amp; boundaries |
 | --- | --- | --- | --- |
-| `minspec/uxor-companion` | [Docs](https://minspec.github.io/uxor-companion/) · [minspec/uxor-companion](https://github.com/minspec/uxor-companion) · [Packagist](https://packagist.org/packages/minspec/uxor-companion) | [Report privately](https://github.com/minspec/uxor-companion/security/advisories/new) | Composer `library` (all-in-one `require-dev` starter; installs no recipes; requires `symfony/ai-mate-composer-plugin`; pulls in `minspec/symple` with `auto-setup: false` by default). Tested on PHP 8.4+ and Symfony 7.4 LTS / 8.x (`symfony/ux-toolkit` `^3.8`). Pulls in `symfony/ux-toolkit`, `symfony/http-client`, `minspec/symple`, and offline UXor references, wiring checks, and Mate tools & skills; disable or replace `minspec/symple` if you do not want it. `--no-dev` omits the dev packages and binaries from production installs (`allow-plugins` and stability config stay in `composer.json` until unset). |
-| `minspec/symple` | [Docs](https://minspec.github.io/symple/) · [minspec/symple](https://github.com/minspec/symple) · [Packagist](https://packagist.org/packages/minspec/symple) | [Report privately](https://github.com/minspec/symple/security/advisories/new) | Composer `composer-plugin` (standalone for any Symfony app; `extra.symple.auto-setup: false` by default; requires the `symfony/ai-mate-composer-plugin` Composer plugin). Tested on PHP 8.4+ and Symfony 7.4 LTS / 8.x. Provides optional Mago/Serena static analysis and headless browser diagnostics with Symfony Profiler correlation; commands that execute project code require explicit `--trust-project-code`. |
+| `minspec/uxor-companion` | [Docs](https://minspec.github.io/uxor-companion/) · [minspec/uxor-companion](https://github.com/minspec/uxor-companion) · [Packagist](https://packagist.org/packages/minspec/uxor-companion) | [Report privately](https://github.com/minspec/uxor-companion/security/advisories/new) | Composer `library` (all-in-one `require-dev` starter with the `symfony/ai-mate-composer-plugin` and `minspec/symple` plugins). Tested on PHP 8.4+ and Symfony 7.4 LTS / 8.x (`symfony/ux-toolkit` `^3.8`). Companion installs no recipes. Symple configures the project and initializes Mate by default (`extra.symple.auto-setup: true`). Discovery can update project instructions and skills. `--no-dev` omits development packages and binaries. Plugin approvals remain in `composer.json`. |
+| `minspec/symple` | [Docs](https://minspec.github.io/symple/) · [minspec/symple](https://github.com/minspec/symple) · [Packagist](https://packagist.org/packages/minspec/symple) | [Report privately](https://github.com/minspec/symple/security/advisories/new) | Composer `composer-plugin` (standalone for Symfony applications, requires `symfony/ai-mate-composer-plugin`). Tested on PHP 8.4+ and Symfony 7.4 LTS / 8.x. Development installs set up Symple and Mate by default (`extra.symple.auto-setup: true`). Commands that run application code still require explicit `--trust-project-code`. |
 
-- **UXor Companion** (`minspec/uxor-companion`): Recommended all-in-one dev starter (require-dev; packages and binaries omitted by --no-dev) bundling UXor recipe search, offline documentation references, static wiring checks, and Symfony AI Mate tools and skills — pulling in symfony/ux-toolkit, symfony/http-client, and minspec/symple. Guides: [Install & overview](https://minspec.github.io/uxor-companion/install/) · [CLI & operations](https://minspec.github.io/uxor-companion/docs/) · [Coding agent guide](https://minspec.github.io/uxor-companion/instructions/) · [llms.txt](https://minspec.github.io/uxor-companion/llms.txt).
-- **Symple** (`minspec/symple`): Independent dev-only Symfony Composer plugin providing Mago static analysis, Serena PHP LSP/MCP navigation, headless browser diagnostics with Symfony profiler correlation, and Mate workflows for any Symfony application. Guides: [Install & overview](https://minspec.github.io/symple/install/) · [Agent onboarding](https://minspec.github.io/symple/onboarding/) · [CLI & operations](https://minspec.github.io/symple/docs/) · [Configuration](https://minspec.github.io/symple/configuration/) · [Coding agent guide](https://minspec.github.io/symple/instructions/) · [llms.txt](https://minspec.github.io/symple/llms.txt).
+- **UXor Companion** (`minspec/uxor-companion`): Development library for UXor recipe search, offline references, wiring checks and Symfony AI Mate tools and skills. Includes Symfony UX Toolkit, the HTTP client and Symple. Guides: [Install & overview](https://minspec.github.io/uxor-companion/install/) · [CLI & operations](https://minspec.github.io/uxor-companion/docs/) · [Coding agent guide](https://minspec.github.io/uxor-companion/instructions/) · [llms.txt](https://minspec.github.io/uxor-companion/llms.txt).
+- **Symple** (`minspec/symple`): Independent Symfony development plugin for Mago analysis, Serena navigation, browser diagnostics and Symfony profiles. It configures the project and initializes Mate by default. You can opt out before installing or upgrading. Guides: [Install & overview](https://minspec.github.io/symple/install/) · [Agent onboarding](https://minspec.github.io/symple/onboarding/) · [CLI & operations](https://minspec.github.io/symple/docs/) · [Configuration](https://minspec.github.io/symple/configuration/) · [Coding agent guide](https://minspec.github.io/symple/instructions/) · [llms.txt](https://minspec.github.io/symple/llms.txt).
 <!-- companions:end -->
 
 ## Application-owned files and guidance
@@ -440,8 +480,8 @@ normal workflow; review the resulting diff and reconcile customizations.
 When integrating the optional `minspec/uxor-companion` companion package ([Optional companion packages](#optional-companion-packages)),
 preserve the application's own instructions and check `resources/uxor/index.json` in the installed package if you
 need to confirm which kit release its bundled references represent. For kit-only use, adapt the
-[optional project snippet](https://github.com/minspec/uxor/blob/0.4.1/docs/PROJECT-AGENTS-SNIPPET.md)
+[optional project snippet](https://github.com/minspec/uxor/blob/0.4.2/docs/PROJECT-AGENTS-SNIPPET.md)
 if you want to keep UXor guidance alongside your application's existing instructions.
 
 Verify the installed components in their application context using
-[application testing](https://github.com/minspec/uxor/blob/0.4.1/docs/APPLICATION-TESTING.md).
+[application testing](https://github.com/minspec/uxor/blob/0.4.2/docs/APPLICATION-TESTING.md).

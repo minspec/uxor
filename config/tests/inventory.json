@@ -2815,7 +2815,7 @@
         "coveredBy": "`tools/check_kit_archive.py`, `tools/tests/test_check_kit_archive.py`"
       },
       {
-        "guarantee": "Companion-package boundaries, disclosure links, bundled-reference provenance, landing-page Quick Start parity, and live Packagist/Mate readiness stay verified statically without installing or executing companion code",
+        "guarantee": "The quick starts show how to opt out of Symple setup before the install commands. Static checks cover companion boundaries, disclosure links, bundled references, landing-page command parity and live package readiness without installing or executing companion code.",
         "scope": "static policy, unit",
         "coveredBy": "`tools/check_companions.py`, `tools/tests/test_check_companions.py`, `tools/tests/test_verification_docs.py`"
       },
@@ -2972,7 +2972,7 @@
         "coveredBy": "`tests/e2e/a11y.spec.ts`, `tests/e2e/lab.section-nav.spec.ts`, `tests/e2e/editor.spec.ts`, `tests/e2e/markdown-editor.spec.ts`, `website/tests/RecipeDocsTest.php`"
       },
       {
-        "guarantee": "Each registered guide has an HTML page and a portable Markdown file. Guide navigation and the footer group them by product. On a release build the installation commands use its version. Cross-references resolve to the published guide, recipe or catalog, or to a source file at the release. The website tests also publish a fixture guide to prove the registry controls discovery. A phone visitor can follow the Docker guide to the same install commands shown on the home page and return to the theme and Tabs plan.",
+        "guarantee": "Each registered guide has an HTML page and a portable Markdown file. Guide navigation and the footer group them by product. On a release build the installation commands use its version. Cross-references resolve to the published guide, recipe or catalog, or to a source file at the release. The website tests also publish a fixture guide to prove the registry controls discovery. A phone visitor sees the Symple opt-out before the install commands on both the home page and install guide, and can return from those commands to the theme and Tabs plan.",
         "scope": "functional; website browser",
         "coveredBy": "`website/tests/GuidePageTest.php`; `website/tests/browser/website.spec.ts`"
       },
