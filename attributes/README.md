@@ -8,6 +8,10 @@ Shared Twig filters (`uxor_safe_attributes` and `uxor_safe_url`) enforcing UXor'
 
 [Find this recipe in the latest published catalog](https://minspec.github.io/uxor/?recipe=attributes#recipes). To install `attributes` from this revision, follow the [kit installation guide](../INSTALL.md#choosing-a-revision). <!-- recipe-source-note -->
 
+For an existing installation, compare your `src/UXor/Attributes/SafeAttributesExtension.php` with
+`attributes/src/UXor/Attributes/SafeAttributesExtension.php` at the kit revision you chose. Merge the changes
+manually to preserve local edits. The two Twig filters keep the same names and arguments.
+
 ## Usage
 
 Component recipes install this recipe automatically as a dependency. It copies `src/UXor/Attributes/SafeAttributesExtension.php` (namespace `App\UXor\Attributes`), which Symfony's default `services.yaml` auto-registers as a Twig extension with no manual configuration.

@@ -10,6 +10,12 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 
 ## [Unreleased]
 
+### Fixed
+
+- The shared `attributes` recipe now passes default Mago 1.61.0 formatting, lint and analysis in consuming
+  applications. The Twig filters keep their names and arguments. For an existing installation, compare
+  `src/UXor/Attributes/SafeAttributesExtension.php` with the recipe and merge any local changes.
+
 ## [0.4.1]
 
 ### Added

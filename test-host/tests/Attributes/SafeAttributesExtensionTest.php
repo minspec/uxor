@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Tests\Attributes;
 
 use App\UXor\Attributes\SafeAttributesExtension;
@@ -103,19 +105,51 @@ final class SafeAttributesExtensionTest extends TestCase
     {
         $raw = new ComponentAttributes([
             'class' => 'w-full',
-            'as' => 'button',
+            "\x01As" => 'button',
             'href' => 'https://evil.example',
             'data-turbo' => 'true',
-            'data-turbo-frame' => 'modal',
+            ' Data-Turbo-Frame' => 'modal',
+            'data-turbostream' => 'ok',
             'data-keep' => 'ok',
         ], new EscaperRuntime());
 
-        $safe = SafeAttributesExtension::safeAttributes($raw, ['as', 'href', 'data-turbo', 'data-turbo-*']);
+        $safe = SafeAttributesExtension::safeAttributes($raw, [' AS ', 'href', 'data-turbo', ' DATA-Turbo-* ', ' ', '*']);
 
         self::assertSame([
             'class' => 'w-full',
+            'data-turbostream' => 'ok',
             'data-keep' => 'ok',
         ], $safe->all());
+    }
+
+    public function testEmptyAttributesKeepTheirOriginalTypeAndBag(): void
+    {
+        $empty = new ComponentAttributes([], new EscaperRuntime());
+
+        self::assertSame($empty, SafeAttributesExtension::safeAttributes($empty));
+        self::assertSame([], SafeAttributesExtension::safeAttributes([]));
+    }
+
+    public function testUrlAttributesPreserveBooleansAndNull(): void
+    {
+        $raw = ['href' => false, 'formaction' => true, 'src' => null];
+
+        self::assertSame($raw, SafeAttributesExtension::safeAttributes($raw));
+    }
+
+    public function testUrlPoliciesFollowTheNormalizedNameAndPreserveTheOriginalKey(): void
+    {
+        $raw = [
+            "\x01HREF" => 'mailto:hi@example.com',
+            ' FormAction' => 'javascript:alert(1)',
+            'SRC' => 'mailto:hi@example.com',
+        ];
+
+        self::assertSame([
+            "\x01HREF" => 'mailto:hi@example.com',
+            ' FormAction' => '#',
+            'SRC' => null,
+        ], SafeAttributesExtension::safeAttributes($raw));
     }
 
     public function testMarkupValuesAreUnwrappedToPlainStrings(): void
