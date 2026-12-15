@@ -25,6 +25,7 @@ Filters a `ComponentAttributes` bag or plain attribute array before rendering:
 ```
 
 - Drops any attribute whose normalized name (ignoring leading ASCII whitespace/control bytes and case) starts with `on` (inline event handlers) or equals `srcset` or `ping`.
+- Keeps the original keys of retained array entries, including integer keys.
 - Optionally accepts a list of additional exact attribute names or `prefix*` patterns to drop:
 
 ```twig

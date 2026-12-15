@@ -126,5 +126,11 @@ final class DataTableViewTest extends TestCase
         $view = self::view('/shop?tab=b&q=lamp&page=3&size=25&f[status]=active&orders[page]=2');
 
         self::assertSame(['tab' => 'b', 'orders[page]' => '2', 'sort' => 'name', 'dir' => 'desc'], $view->hiddenFields());
+
+        $request = Request::create('/shop?0=zero&42=42&007=bond&-1=minus&tab=&q=lamp');
+        $unsorted = (new ProductsTable(sortedBy: null))->handleRequest($request);
+
+        self::assertSame([0 => 'zero', 42 => '42', '007' => 'bond', -1 => 'minus', 'tab' => ''], $unsorted->hiddenFields());
+        self::assertSame('/shop?0=zero&42=42&007=bond&-1=minus&tab=&q=lamp', $unsorted->url());
     }
 }

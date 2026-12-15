@@ -169,6 +169,9 @@ final class SafeAttributesExtensionTest extends TestCase
     public function testSafeAttributesAlsoSanitizesPlainArrays(): void
     {
         $safe = SafeAttributesExtension::safeAttributes([
+            42 => 'retained',
+            '007' => 'padded',
+            -1 => 'excluded',
             'class' => 'extra',
             'for' => 'ignored',
             'onclick' => 'alert(1)',
@@ -176,9 +179,11 @@ final class SafeAttributesExtensionTest extends TestCase
             'href' => 'javascript:alert(1)',
             'data-note' => 'kept',
             'hidden' => true,
-        ], ['class', 'for']);
+        ], ['class', 'for', '-1']);
 
         self::assertSame([
+            42 => 'retained',
+            '007' => 'padded',
             'href' => '#',
             'data-note' => 'kept',
             'hidden' => true,

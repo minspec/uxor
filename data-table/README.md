@@ -157,6 +157,9 @@ its search form reload only the frame and add a history entry, so Back and Forwa
 page, and a copied URL opens the same state. The URL's other parameters are kept. Without Turbo, the links and the
 form load whole pages and still work.
 
+In PHP, `DataTableView::hiddenFields()` returns string values. Field names follow PHP's array key rules,
+so `?42=blue&007=red` produces an integer key `42` and a string key `'007'`.
+
 The frame takes the width of its parent and never more, even in a flex or grid parent (`min-w-0`): on a phone the
 toolbar and the pager wrap, and a table wider than the screen scrolls sideways in its own bordered box.
 

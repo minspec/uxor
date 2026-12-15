@@ -9,7 +9,7 @@ namespace App\UXor\DataTable;
 final class DataTableView
 {
     /**
-     * @param array<string, mixed> $currentQuery the request's whole query string
+     * @param array<int|string, mixed> $currentQuery the request's whole query string
      */
     public function __construct(
         public readonly AbstractDataTable $table,
@@ -169,7 +169,7 @@ final class DataTableView
     /**
      * The hidden fields the search form submits so that it keeps the sort and the URL's other parameters.
      *
-     * @return array<string, string> field name => value
+     * @return array<int|string, string> field name => value
      */
     public function hiddenFields(): array
     {
@@ -184,8 +184,9 @@ final class DataTableView
                 $fields[$name] = $value;
             }
         }
-        if (null !== $this->query->sort) {
-            $fields[$this->fieldName('sort')] = $this->query->sort;
+        $sort = $this->query->sort;
+        if (null !== $sort) {
+            $fields[$this->fieldName('sort')] = $sort;
             $fields[$this->fieldName('dir')] = $this->query->direction;
         }
 

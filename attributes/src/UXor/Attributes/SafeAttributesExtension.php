@@ -35,10 +35,12 @@ final class SafeAttributesExtension extends AbstractExtension
     }
 
     /**
-     * @param ComponentAttributes|array<int|string, mixed> $attributes
-     * @param list<string>                                 $exclude    Exact lowercase attribute names or `prefix*` patterns to drop.
+     * @template TKey of array-key
      *
-     * @return ($attributes is ComponentAttributes ? ComponentAttributes : array<string, mixed>)
+     * @param ComponentAttributes|array<TKey, mixed> $attributes
+     * @param list<string> $exclude Exact attribute names or `prefix*` patterns to drop.
+     *
+     * @return ($attributes is ComponentAttributes ? ComponentAttributes : array<TKey, mixed>)
      */
     public static function safeAttributes(
         ComponentAttributes|array $attributes,
@@ -57,10 +59,12 @@ final class SafeAttributesExtension extends AbstractExtension
     }
 
     /**
-     * @param array<int|string, mixed> $all
+     * @template TKey of array-key
+     *
+     * @param array<TKey, mixed> $all
      * @param list<string> $exclude
      *
-     * @return array<string, mixed>
+     * @return array<TKey, mixed>
      */
     private static function filterAttributes(array $all, array $exclude): array
     {
@@ -82,8 +86,7 @@ final class SafeAttributesExtension extends AbstractExtension
 
         $sanitized = [];
         foreach (array_keys($all) as $name) {
-            $key = (string) $name;
-            $normalized = strtolower(ltrim($key, characters: "\x00..\x20"));
+            $normalized = strtolower(ltrim((string) $name, characters: "\x00..\x20"));
 
             if (
                 array_key_exists($normalized, $exact)
@@ -92,7 +95,7 @@ final class SafeAttributesExtension extends AbstractExtension
                 continue;
             }
 
-            $sanitized[$key] = self::attributeValue($normalized, $all[$name]);
+            $sanitized[$name] = self::attributeValue($normalized, $all[$name]);
         }
 
         return $sanitized;
