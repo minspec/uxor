@@ -2,7 +2,7 @@
 
 A short text shown while a control is hovered or focused, also announced as its description.
 
-For this example, install the [button](../button/README.md) recipe and run `composer require symfony/ux-icons`.
+For this example, install the [button](../button/README.md) recipe and run `composer require symfony/ux-icons:^3.9`.
 
 ```twig {"preview":true}
 <div class="flex gap-4 pt-12">

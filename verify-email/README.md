@@ -24,7 +24,7 @@ An email verification prompt card with target address, feedback alert, CSRF-prot
 
 ## Usage
 
-Render inside `layouts/auth.html.twig` after registration or when an unverified user visits a protected route. Both resending and signing out submit native POST forms with CSRF tokens (with different default hidden input names: `resendTokenName = '_token'` vs `logoutTokenName = '_csrf_token'`). The logout form sets `data-turbo="false" data-turbo-prefetch="false"`, and its hidden input carries `data-controller="csrf-protection"` so Symfony 7.4/8.x stateless `logout` tokens work out of the box. Pass `path('app_logout')` rather than `logout_path()` or `logout_url()` (which append `?_csrf_token=...` to the URL), and pass `feedback` as a controller variable rather than reading `app.flashes` (since `layouts/base.html.twig` already drains `app.flashes` into toasts).
+Render inside `layouts/auth.html.twig` after registration or when an unverified user visits a protected route. Both resending and signing out submit native POST forms with CSRF tokens (with different default hidden input names: `resendTokenName = '_token'` vs `logoutTokenName = '_csrf_token'`). The logout form sets `data-turbo="false" data-turbo-prefetch="false"`, and its hidden input carries `data-controller="csrf-protection"` so Symfony 8.2 stateless `logout` tokens work out of the box. Pass `path('app_logout')` rather than `logout_path()` or `logout_url()` (which append `?_csrf_token=...` to the URL), and pass `feedback` as a controller variable rather than reading `app.flashes` (since `layouts/base.html.twig` already drains `app.flashes` into toasts).
 
 ```twig
 {% extends 'layouts/auth.html.twig' %}

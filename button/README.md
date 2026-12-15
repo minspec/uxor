@@ -89,7 +89,7 @@ Use these examples if you want to use smaller or larger buttons.
 
 Use the following examples to add a [SVG icons](https://ux.symfony.com/icons) inside the button either on the left or right side.
 
-For this example, install Symfony UX Icons with `composer require symfony/ux-icons`.
+For this example, install Symfony UX Icons with `composer require symfony/ux-icons:^3.9`.
 
 ```twig {"preview":true}
 <div class="flex items-center space-x-2">
@@ -109,7 +109,7 @@ For this example, install Symfony UX Icons with `composer require symfony/ux-ico
 
 Sometimes you need a button to indicate an action using only an icon.
 
-For this example, install Symfony UX Icons with `composer require symfony/ux-icons`.
+For this example, install Symfony UX Icons with `composer require symfony/ux-icons:^3.9`.
 
 ```twig {"preview":true}
 <div class="space-x-2 space-y-2">

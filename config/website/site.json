@@ -4,7 +4,7 @@
   "homeDescription": "Symfony UX Toolkit of Twig components, layouts, Tailwind CSS v4 themes and Stimulus controllers owned directly by your Symfony application.",
   "quickStart": {
     "agentCommands": [
-      "composer require symfony/twig-bundle symfony/ux-twig-component symfony/monolog-bundle",
+      "composer require 'symfony/twig-bundle:^8.2' 'symfony/ux-twig-component:^3.9' symfony/monolog-bundle",
       "composer config allow-plugins.symfony/ai-mate-composer-plugin true",
       "composer config allow-plugins.minspec/symple true",
       "composer require --dev minspec/uxor-companion:^0.2.1 \\",

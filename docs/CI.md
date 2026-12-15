@@ -53,7 +53,7 @@ ci.yml: Changes (ci-changes.sh + select_browser_tests.py + plan_lanes.py)
   +---> Lint kit (locked + minimum)
   +---> Importmap packages ---> Kit PHP and Runtime export / Browser checks (1-3 targeted or 8 full Chromium; + 6x Firefox & WebKit)
   +---> Static site (website PHPUnit + build; + website.spec.ts when static-site-browser=run)
-  +---> Fresh install (Symfony 7.4 skeleton) & Fresh install (Symfony Docker 8.1)
+  +---> Fresh install (Symfony 8.2 skeleton) & Fresh install (Symfony Docker 8.2)
   +---> Build cache (dev/main pushes only; writes ghcr.io/minspec/uxor-cache)
   |
   v
@@ -309,7 +309,7 @@ deterministic checks run ahead of PHPUnit (`!cancelled()` after `test-host` inst
 
 *Lint kit* lints `git archive HEAD` (honoring `.gitattributes` `export-ignore`) on one `ubuntu-24.04-arm` runner in
 isolated scratch directories against both `locked` (the `symfony/ux-toolkit` version in `test-host/composer.lock`) and
-`minimum` (`UX_TOOLKIT_MINIMUM_VERSION: 3.8.0`). Any unexpected top-level directory remaining in the archive fails the
+`minimum` (`UX_TOOLKIT_MINIMUM_VERSION: 3.9.0`). Any unexpected top-level directory remaining in the archive fails the
 lint.
 
 ### Browsers and shard balance
@@ -402,8 +402,8 @@ what a new user hits today. Check resolved dependency versions in a moving lane'
 | *Kit PHP and Runtime export* | `test-host/composer.lock`, PHP 8.4, `tools/ci/phpstan/composer.lock` | PHP 8.4 patch release |
 | *Static site* | `website/composer.lock`, `package-lock.json`, pinned Playwright image digest | PHP 8.4 and Node 26 patch releases |
 | *Browser checks* | `test-host/composer.lock`, `importmap.php`, `package-lock.json`, Playwright image digest, `test-host/Dockerfile` base digest | Debian packages & PHP extensions when build cache misses |
-| *Lint kit* | `locked`: `test-host/composer.lock` Toolkit version; `minimum`: `UX_TOOLKIT_MINIMUM_VERSION` (`3.8.0`) | Transitive Toolkit dependencies |
-| *Fresh install* (skeleton & Docker) | `UX_TOOLKIT_MINIMUM_VERSION` (`3.8.0`), Symfony Docker template commit | Symfony 7.4.\* / 8.1.\*, FrankenPHP template image, Composer packages |
+| *Lint kit* | `locked`: `test-host/composer.lock` Toolkit version; `minimum`: `UX_TOOLKIT_MINIMUM_VERSION` (`3.9.0`) | Transitive Toolkit dependencies |
+| *Fresh install* (skeleton & Docker) | `UX_TOOLKIT_MINIMUM_VERSION` (`3.9.0`), Symfony Docker template commit | Symfony 8.2.\*, FrankenPHP template image, Composer packages |
 
 ### Dependency audits, image pins, CodeQL, and Metadata
 

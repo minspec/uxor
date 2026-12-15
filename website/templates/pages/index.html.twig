@@ -49,6 +49,7 @@
                 <p><strong>Zero dev companion packages:</strong> once your application is <a href="{{ path('app_guide', {name: 'install'}) }}">configured for Symfony UX Toolkit</a>, install recipes directly with <code>ux:install</code>.</p>
                 <pre tabindex="0"><code>php bin/console ux:install theme --kit={{ kit.manifest.homepage }}:{{ ref }}
 php bin/console ux:install button --kit={{ kit.manifest.homepage }}:{{ ref }}</code></pre>
+                <p>The Symfony skeleton already includes FrameworkBundle, the only Composer package Theme needs. Run the Composer command that Button prints to install its Twig dependencies.</p>
                 <p>Agents working without Composer companions can read <a href="{{ base_path }}/llms.txt"><code>llms.txt</code></a> and <a href="{{ base_path }}/recipes.json"><code>recipes.json</code></a> directly.</p>
             </section>
         </div>

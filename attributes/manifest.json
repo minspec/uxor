@@ -7,7 +7,7 @@
     },
     "dependencies": {
         "composer": [
-            "symfony/ux-twig-component:^3.5"
+            "symfony/ux-twig-component:^3.9"
         ]
     }
 }

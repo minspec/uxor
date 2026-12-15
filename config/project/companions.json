@@ -23,7 +23,7 @@
             { "label": "llms.txt", "path": "llms.txt" }
         ],
         "installQualifier": "all-in-one `require-dev` starter with the `symfony/ai-mate-composer-plugin` and `minspec/symple` plugins",
-        "testedCompatibility": "PHP 8.4+ and Symfony 7.4 LTS / 8.x (`symfony/ux-toolkit` `^3.8`)",
+        "testedCompatibility": "PHP 8.4+ and Symfony 8.2 (`symfony/ux-toolkit` `^3.9`)",
         "installSummary": "Companion installs no recipes. Symple configures the project and initializes Mate by default (`extra.symple.auto-setup: true`). Discovery can update project instructions and skills. `--no-dev` omits development packages and binaries. Plugin approvals remain in `composer.json`.",
         "securitySummary": "all-in-one dev starter providing offline kit references, wiring checks, Mate tools & skills, and pulling in `symfony/ux-toolkit`, `symfony/http-client`, and `minspec/symple`",
         "boundaryPatterns": [

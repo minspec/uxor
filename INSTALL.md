@@ -18,7 +18,7 @@ project configuration, initializes Mate and runs discovery on development instal
 in existing projects. Flex and other plugins can still make their own changes.
 
 ```bash
-composer require symfony/twig-bundle symfony/ux-twig-component symfony/monolog-bundle
+composer require 'symfony/twig-bundle:^8.2' 'symfony/ux-twig-component:^3.9' symfony/monolog-bundle
 composer config allow-plugins.symfony/ai-mate-composer-plugin true
 composer config allow-plugins.minspec/symple true
 composer require --dev minspec/uxor-companion:^0.2.1 \
@@ -69,21 +69,24 @@ Agents working without Composer companions can read [`llms.txt`](https://minspec
 
 ## Requirements
 
-The kit needs PHP 8.4 or later with the `zip` extension and Tailwind CSS v4.
-The standard setup uses AssetMapper and TailwindBundle's standalone binary. UXor tests the kit on Symfony 7.4
-LTS and 8.x. For `calendar` and `date-picker` in locales other than `en`, enable PHP's `intl` extension.
+UXor 0.4.2 requires PHP 8.4 or later with `zip`, Symfony `^8.2`, Symfony UX `^3.9` and Tailwind CSS v4.
+The standard setup uses AssetMapper and TailwindBundle's standalone binary. For `calendar` and
+`date-picker` in locales other than `en`, enable PHP's `intl` extension.
 
-For a new Symfony application, create a project (for example `composer create-project symfony/skeleton`),
-then run the *Symfony* steps below from its root. With Symfony Docker, run Composer and Symfony commands in
+For a new project, run `composer create-project 'symfony/skeleton:8.2.*' my-app` and `cd my-app`.
+Run the *Symfony* steps below from the application root. With Symfony Docker, run Composer and Symfony commands in
 the PHP container, for example `docker compose exec php composer …` and `docker compose exec php bin/console …`.
 For an existing application, check which dependencies, asset configuration and components are already in place.
 
 ### Symfony
 
+Every recipe includes `symfony/framework-bundle:^8.2` in the Composer command printed by `ux:install`.
+Install the listed packages as regular dependencies so your application also runs in production.
+
 - Allow Symfony Flex contrib recipes: `composer config extra.symfony.allow-contrib true`. Every component uses the `tailwind_classes` Twig filter of `tales-from-a-dev/twig-tailwind-extra`, and a contrib recipe enables its bundle. Do it before running the `composer require` command that `ux:install` prints, or components fail with `Unknown "tailwind_classes" filter`.
-- Require Twig and Twig components as regular dependencies, before the toolkit: `composer require symfony/twig-bundle symfony/ux-twig-component`. TwigComponentBundle needs TwigBundle, but does not require it. And if Twig components only come in with the toolkit, a dev dependency, `symfony/property-access` is dev-only too, and `cache:clear` fails with "non-existent service property_accessor".
-- Require Symfony UX Toolkit and the HTTP client it uses to fetch kits from GitHub: `composer require --dev symfony/ux-toolkit:^3.8 symfony/http-client`.
-- Require AssetMapper and StimulusBundle: `composer require symfony/asset-mapper symfony/stimulus-bundle`. The layouts load the `app` importmap entrypoint, and StimulusBundle loads the recipes' Stimulus controllers from `assets/controllers/`.
+- Require Twig and Twig components as regular dependencies, before the toolkit: `composer require 'symfony/twig-bundle:^8.2' 'symfony/ux-twig-component:^3.9'`. TwigComponentBundle needs TwigBundle, but does not require it. And if Twig components only come in with the toolkit, a dev dependency, `symfony/property-access` is dev-only too, and `cache:clear` fails with "non-existent service property_accessor".
+- Install Symfony UX Toolkit and the HTTP client it uses to fetch kits from GitHub with `composer require --dev symfony/ux-toolkit:^3.9 symfony/http-client:^8.2`.
+- Require AssetMapper and StimulusBundle: `composer require symfony/asset-mapper:^8.2 symfony/stimulus-bundle:^3.9`. The layouts load the `app` importmap entrypoint, and StimulusBundle loads the recipes' Stimulus controllers from `assets/controllers/`.
 
 ### Tailwind CSS
 
@@ -133,7 +136,7 @@ Repeat this when your templates use new icons. That lets the application serve t
 ## Symfony Docker quick start
 
 Build a two-tab page on a fresh [Symfony Docker](https://github.com/dunglas/symfony-docker) skeleton.
-This example targets Symfony 8.1, UXor 0.4.2 and the optional Companion and Symple 0.2.1 releases.
+This example targets Symfony 8.2, UXor 0.4.2 and the optional Companion and Symple 0.2.1 releases.
 If your registry does not yet offer these packages, use [recipes only](#installation) with the same kit tag.
 The original walkthrough used PHP 8.4.27 on the host and PHP 8.5.13 and Composer 2.11.4 in the container.
 Use the container for Composer, Symfony, Mate and Symple preparation, even if PHP is installed on the host.
@@ -160,7 +163,7 @@ services:
       - ./var/symple:/app/var/symple
 YAML
 export COMPOSE_FILE=compose.yaml:compose.override.yaml:compose.local.yaml
-export SYMFONY_VERSION='8.1.*'
+export SYMFONY_VERSION='8.2.*'
 docker compose build --pull
 docker compose up --wait
 docker compose port php 443
@@ -213,11 +216,11 @@ Enable contrib recipes before installing Twig Tailwind Extra. At the interactive
 
 ```bash
 composer config extra.symfony.allow-contrib true
-composer require symfony/asset-mapper symfony/stimulus-bundle symfony/ux-turbo symfonycasts/tailwind-bundle
+composer require symfony/asset-mapper:^8.2 symfony/stimulus-bundle:^3.9 symfony/ux-turbo:^3.9 symfonycasts/tailwind-bundle
 php bin/console tailwind:init
 php bin/console ux:install theme --kit=https://github.com/minspec/uxor:0.4.2
 php bin/console ux:install tabs --kit=https://github.com/minspec/uxor:0.4.2
-composer require twig/extra-bundle twig/html-extra:^3.24.0 symfony/ux-twig-component:^3.5 tales-from-a-dev/twig-tailwind-extra:^1.3.0
+composer require symfony/framework-bundle:^8.2 twig/extra-bundle twig/html-extra:^3.24.0 symfony/ux-twig-component:^3.9 tales-from-a-dev/twig-tailwind-extra:^1.3.0
 ```
 
 ### Render the page
@@ -411,9 +414,8 @@ php -r 'echo Dom\HTMLDocument::createFromFile("page.html", LIBXML_NOERROR)->quer
 ```
 
 Expect HTTP 200 and both tab labels in `page.html`. Build CSS before compiling assets on each clean deployment.
-Check the compiler output for the manifest and import map locations. In this Symfony 8.1 setup they are in
-`public/assets/`. If your Symfony version exposes `metadata_dir`, check it with
-`php bin/console debug:config framework asset_mapper --env=prod` in the PHP shell.
+By default, AssetMapper writes the manifest and import map to `public/assets/`. To check for a custom
+`metadata_dir`, run `php bin/console debug:config asset_mapper --env=prod` in the PHP shell.
 The PHP server is only for this local smoke test.
 Exit the shell and run `docker compose down` on the host when you finish with the development app.
 
@@ -464,7 +466,7 @@ source and execution model:
 <!-- companions:start: written by tools/llms_txt.py from config/project/companions.json; edit that file, then run it -->
 | Package | Canonical docs, source &amp; registry | Private security disclosure | Type, compatibility &amp; boundaries |
 | --- | --- | --- | --- |
-| `minspec/uxor-companion` | [Docs](https://minspec.github.io/uxor-companion/) · [minspec/uxor-companion](https://github.com/minspec/uxor-companion) · [Packagist](https://packagist.org/packages/minspec/uxor-companion) | [Report privately](https://github.com/minspec/uxor-companion/security/advisories/new) | Composer `library` (all-in-one `require-dev` starter with the `symfony/ai-mate-composer-plugin` and `minspec/symple` plugins). Tested on PHP 8.4+ and Symfony 7.4 LTS / 8.x (`symfony/ux-toolkit` `^3.8`). Companion installs no recipes. Symple configures the project and initializes Mate by default (`extra.symple.auto-setup: true`). Discovery can update project instructions and skills. `--no-dev` omits development packages and binaries. Plugin approvals remain in `composer.json`. |
+| `minspec/uxor-companion` | [Docs](https://minspec.github.io/uxor-companion/) · [minspec/uxor-companion](https://github.com/minspec/uxor-companion) · [Packagist](https://packagist.org/packages/minspec/uxor-companion) | [Report privately](https://github.com/minspec/uxor-companion/security/advisories/new) | Composer `library` (all-in-one `require-dev` starter with the `symfony/ai-mate-composer-plugin` and `minspec/symple` plugins). Tested on PHP 8.4+ and Symfony 8.2 (`symfony/ux-toolkit` `^3.9`). Companion installs no recipes. Symple configures the project and initializes Mate by default (`extra.symple.auto-setup: true`). Discovery can update project instructions and skills. `--no-dev` omits development packages and binaries. Plugin approvals remain in `composer.json`. |
 | `minspec/symple` | [Docs](https://minspec.github.io/symple/) · [minspec/symple](https://github.com/minspec/symple) · [Packagist](https://packagist.org/packages/minspec/symple) | [Report privately](https://github.com/minspec/symple/security/advisories/new) | Composer `composer-plugin` (standalone for Symfony applications, requires `symfony/ai-mate-composer-plugin`). Tested on PHP 8.4+ and Symfony 7.4 LTS / 8.x. Development installs set up Symple and Mate by default (`extra.symple.auto-setup: true`). Commands that run application code still require explicit `--trust-project-code`. |
 
 - **UXor Companion** (`minspec/uxor-companion`): Development library for UXor recipe search, offline references, wiring checks and Symfony AI Mate tools and skills. Includes Symfony UX Toolkit, the HTTP client and Symple. Guides: [Install & overview](https://minspec.github.io/uxor-companion/install/) · [CLI & operations](https://minspec.github.io/uxor-companion/docs/) · [Coding agent guide](https://minspec.github.io/uxor-companion/instructions/) · [llms.txt](https://minspec.github.io/uxor-companion/llms.txt).

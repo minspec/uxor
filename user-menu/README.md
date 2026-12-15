@@ -28,7 +28,7 @@ An application shell account menu: avatar trigger, identity header, navigation l
 
 ## Usage
 
-Place `UserMenu` in your `Navbar` actions slot (for example in `layouts/app.html.twig`). Pass `logoutAction` using your logout route (`path('app_logout')`, not `logout_path()` or `logout_url()` which append `?_csrf_token=...` to the URL) and `logoutToken` so sign-out runs through a native POST request with `data-turbo="false"`, `data-turbo-prefetch="false"`, and Symfony's `csrf-protection` Stimulus controller on the hidden token input (so default Symfony 7.4/8.x stateless `logout` tokens work alongside session-bound tokens).
+Place `UserMenu` in your `Navbar` actions slot (for example in `layouts/app.html.twig`). Pass `logoutAction` using your logout route (`path('app_logout')`, not `logout_path()` or `logout_url()` which append `?_csrf_token=...` to the URL) and `logoutToken` so sign-out runs through a native POST request with `data-turbo="false"`, `data-turbo-prefetch="false"`, and Symfony's `csrf-protection` Stimulus controller on the hidden token input (so default Symfony 8.2 stateless `logout` tokens work alongside session-bound tokens).
 
 ```twig
 <twig:UserMenu
