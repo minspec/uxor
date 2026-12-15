@@ -32,9 +32,6 @@ final class EditorHtmlPolicy
 
     private const ELEMENTS = ['p', 'br', 'strong', 'em', 'u', 's', 'code', 'h2', 'h3', 'ul', 'li', 'blockquote', 'hr'];
 
-    /** The blocks the policy keeps: white space alone next to one of their tags is not text. */
-    private const BLOCKS = ['p', 'h2', 'h3', 'ul', 'ol', 'li', 'blockquote', 'hr'];
-
     /** Tags removed with their text kept (formatting and structure from elsewhere); anything else not allowed is dropped whole. */
     private const UNWRAPPED = ['b', 'i', 'del', 'strike', 'ins', 'mark', 'small', 'sub', 'sup', 'span', 'font', 'div', 'section', 'article', 'header', 'footer', 'main', 'aside', 'nav', 'h1', 'h4', 'h5', 'h6', 'pre', 'kbd', 'samp', 'abbr', 'cite', 'q', 'dl', 'dt', 'dd', 'figure', 'figcaption', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th', 'caption'];
 
@@ -91,7 +88,7 @@ final class EditorHtmlPolicy
             }
             $clean = $again;
         }
-        $clean = trim(self::asTheEditorReadsIt($clean));
+        $clean = trim($this->again->sanitize(EditorWhitespaceNormalizer::normalize($clean)));
 
         return self::isEmpty($clean) ? '' : $clean;
     }
@@ -106,48 +103,5 @@ final class EditorHtmlPolicy
     public static function isEmpty(string $html): bool
     {
         return '' === trim(html_entity_decode(strip_tags($html), \ENT_QUOTES | \ENT_HTML5, 'UTF-8'), " \t\n\r\0\x0B\u{A0}") && !str_contains($html, '<hr');
-    }
-
-    /**
-     * The white space as the editor's parser (ProseMirror, white space not preserved) reads it, so the stored HTML counts
-     * as the editor's counter shows it: each run of HTML white space (no `&nbsp;`) is one space, dropped at the start of
-     * a block, after a line break or after a space, and at the end of a block. Rendering is unchanged: browsers collapse
-     * it the same way. The sanitizer's output encodes `>` in text and attributes, so a `>` ends a tag.
-     */
-    private static function asTheEditorReadsIt(string $html): string
-    {
-        $parts = preg_split('~(<[^>]*>)~', $html, -1, \PREG_SPLIT_DELIM_CAPTURE | \PREG_SPLIT_NO_EMPTY) ?: [];
-        $out = [];
-        $lineStart = true;
-        $lastText = null;
-        foreach ($parts as $part) {
-            if (preg_match('~^</?([a-z][a-z0-9]*)\b~i', $part, $tag)) {
-                $name = strtolower($tag[1]);
-                if (\in_array($name, self::BLOCKS, true)) {
-                    if (null !== $lastText) {
-                        $out[$lastText] = rtrim($out[$lastText], ' ');
-                    }
-                    $lastText = null;
-                    $lineStart = true;
-                } elseif ('br' === $name) {
-                    $lastText = null;
-                    $lineStart = true;
-                }
-                $out[] = $part;
-                continue;
-            }
-            $text = preg_replace('~[ \t\n\r\f]+~', ' ', $part) ?? $part;
-            if ($lineStart) {
-                $text = ltrim($text, ' ');
-            }
-            if ('' === $text) {
-                continue;
-            }
-            $out[] = $text;
-            $lastText = array_key_last($out);
-            $lineStart = str_ends_with($text, ' ');
-        }
-
-        return implode('', $out);
     }
 }

@@ -2009,7 +2009,7 @@
             "recipe": "editor",
             "guarantee": "Server policy (`EditorHtmlPolicy`): the preset kept, everything else removed, white space alone next to a block's tag removed (space between inline tags kept), the same output twice; its text counted as the editor's counter does (a line break one, lines between blocks none)",
             "scope": "unit",
-            "coveredBy": "`EditorHtmlPolicyTest` (moved from hostile-props \"the editor's policy keeps the preset…\"); the Editor given a hostile value, parsed by the browser: hostile-props"
+            "coveredBy": "`EditorHtmlPolicyTest`, `EditorWhitespaceNormalizerTest` (moved from hostile-props \"the editor's policy keeps the preset…\"); the Editor given a hostile value, parsed by the browser: hostile-props"
           },
           {
             "recipe": "markdown-editor",
