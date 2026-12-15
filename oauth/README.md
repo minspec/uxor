@@ -95,7 +95,7 @@ page, put your existing Symfony login form in `SocialLogin`'s `content` block, a
 ## User and account contract
 
 `RemoteIdentity` carries `provider`, stable `subject`, nullable `email`, `emailVerified`, `displayName` and a nullable
-HTTPS `avatarUrl`. Tokens are exchanged and used server-side; they are never handed to Twig or stored as user identity.
+HTTPS `avatarUrl` (set with `withAvatarUrl()`). Tokens are exchanged and used server-side; they are never handed to Twig or stored as user identity.
 The default integration does not retain access or refresh tokens after authentication.
 
 Your `IdentityStoreInterface` implementation provides these methods:

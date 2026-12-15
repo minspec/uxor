@@ -113,6 +113,6 @@ final class MockProvider implements ProviderInterface
             default => $this->provider.'@example.test',
         };
 
-        return new RemoteIdentity($this->provider, $subject, $email, null !== $email, 'Ada Example', null);
+        return new RemoteIdentity($this->provider, $subject, $email, null !== $email, 'Ada Example');
     }
 }

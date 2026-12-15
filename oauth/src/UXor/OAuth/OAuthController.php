@@ -10,9 +10,8 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\Routing\Attribute\Route;
-use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
-use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 use Symfony\Component\Security\Core\Exception\CustomUserMessageAuthenticationException;
+use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Security\Csrf\CsrfToken;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Symfony\Component\Security\Http\SecurityRequestAttributes;
@@ -26,9 +25,6 @@ final class OAuthController
         private readonly OAuthClient $client,
         private readonly IdentityStoreInterface $identities,
         private readonly Security $security,
-        private readonly AuthorizationCheckerInterface $authorization,
-        private readonly CsrfTokenManagerInterface $csrf,
-        private readonly UrlGeneratorInterface $urls,
         private readonly string $defaultTargetRoute = 'app_home',
         private readonly string $loginRoute = 'app_login',
     ) {
@@ -43,7 +39,7 @@ final class OAuthController
             $request->getSession()->set(SecurityRequestAttributes::AUTHENTICATION_ERROR,
                 new CustomUserMessageAuthenticationException('This sign-in provider is unavailable. Please choose another.'));
 
-            return new RedirectResponse($this->urls->generate($this->loginRoute), Response::HTTP_SEE_OTHER);
+            return new RedirectResponse($this->client->routeUrl($this->loginRoute), Response::HTTP_SEE_OTHER);
         }
     }
 
@@ -54,13 +50,10 @@ final class OAuthController
     }
 
     #[Route('/link', name: 'uxor_oauth_link', methods: ['POST'])]
-    public function link(Request $request, string $provider): Response
+    public function link(Request $request, string $provider, CsrfTokenManagerInterface $csrf): Response
     {
-        $user = $this->security->getUser();
-        if (null === $user || !$this->authorization->isGranted('IS_AUTHENTICATED_FULLY')) {
-            throw new AccessDeniedHttpException('Sign in before connecting a provider.');
-        }
-        $this->checkCsrf($request, 'uxor_oauth_link');
+        $user = $this->requireAuthenticatedUser('Sign in before connecting a provider.');
+        self::checkCsrf($csrf, $request, 'uxor_oauth_link');
 
         try {
             return new RedirectResponse($this->client->start($provider, $this->target($request), 'link', $user->getUserIdentifier()), Response::HTTP_SEE_OTHER);
@@ -73,13 +66,10 @@ final class OAuthController
     }
 
     #[Route('/unlink', name: 'uxor_oauth_unlink', methods: ['POST'])]
-    public function unlink(Request $request, string $provider): Response
+    public function unlink(Request $request, string $provider, CsrfTokenManagerInterface $csrf): Response
     {
-        $user = $this->security->getUser();
-        if (null === $user || !$this->authorization->isGranted('IS_AUTHENTICATED_FULLY')) {
-            throw new AccessDeniedHttpException('Sign in before disconnecting a provider.');
-        }
-        $this->checkCsrf($request, 'uxor_oauth_unlink');
+        $user = $this->requireAuthenticatedUser('Sign in before disconnecting a provider.');
+        self::checkCsrf($csrf, $request, 'uxor_oauth_unlink');
         try {
             $this->identities->unlink($user, $provider, $request->request->getString('subject'));
         } catch (CustomUserMessageAuthenticationException $exception) {
@@ -89,32 +79,25 @@ final class OAuthController
         return new RedirectResponse($this->target($request), Response::HTTP_SEE_OTHER);
     }
 
-    private function checkCsrf(Request $request, string $id): void
+    private function requireAuthenticatedUser(string $message): UserInterface
     {
-        if (!$this->csrf->isTokenValid(new CsrfToken($id, $request->request->getString('_csrf_token')))) {
+        $user = $this->security->getUser();
+        if (null === $user || !$this->security->isGranted('IS_AUTHENTICATED_FULLY')) {
+            throw new AccessDeniedHttpException($message);
+        }
+
+        return $user;
+    }
+
+    private static function checkCsrf(CsrfTokenManagerInterface $csrf, Request $request, string $id): void
+    {
+        if (!$csrf->isTokenValid(new CsrfToken($id, $request->request->getString('_csrf_token')))) {
             throw new AccessDeniedHttpException('The account change could not be verified.');
         }
     }
 
     private function target(Request $request): string
     {
-        $target = $request->query->all()['returnTo'] ?? $request->request->all()['returnTo'] ?? null;
-        if (\is_string($target) && OAuthAttemptStore::isSafeTarget($target)) {
-            return $target;
-        }
-        $firewall = $this->security->getFirewallConfig($request)?->getName();
-        $saved = null === $firewall ? null : $request->getSession()->get('_security.'.$firewall.'.target_path');
-        if (\is_string($saved)) {
-            // Symfony records absolute URLs. Accept only this origin, then store a local path for the callback.
-            $origin = $request->getSchemeAndHttpHost();
-            if (str_starts_with($saved, $origin.'/')) {
-                $saved = substr($saved, \strlen($origin));
-            }
-            if (OAuthAttemptStore::isSafeTarget($saved)) {
-                return $saved;
-            }
-        }
-
-        return $this->urls->generate($this->defaultTargetRoute);
+        return OAuthTargetResolver::resolve($request, $this->security, $this->client->routeUrl($this->defaultTargetRoute));
     }
 }

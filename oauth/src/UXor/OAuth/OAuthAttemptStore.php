@@ -32,13 +32,18 @@ final class OAuthAttemptStore
             }
         }
         while (\count($records) >= self::MAX_ATTEMPTS) {
-            array_shift($records);
+            unset($records[array_key_first($records)]);
         }
 
         $attempt = new OAuthAttempt(
-            bin2hex(random_bytes(32)), $provider,
-            rtrim(strtr(base64_encode(random_bytes(64)), '+/', '-_'), '='),
-            bin2hex(random_bytes(32)), $intent, $target, $userIdentifier, $now + 600,
+            $provider,
+            new OAuthChallenge(
+                bin2hex(random_bytes(32)),
+                rtrim(strtr(base64_encode(random_bytes(64)), '+/', '-_'), '='),
+                bin2hex(random_bytes(32)),
+            ),
+            new OAuthIntent($intent, $target, $userIdentifier),
+            $now + 600,
         );
         $records[$attempt->state] = $attempt;
         $this->requests->getSession()->set(self::SESSION_KEY, $records);
@@ -67,7 +72,7 @@ final class OAuthAttemptStore
             && !str_contains($target, '\\') && !preg_match('/[\x00-\x20\x7f]/', $target);
     }
 
-    /** @return array<string, OAuthAttempt> */
+    /** @return array<array-key, OAuthAttempt> */
     private function records(): array
     {
         $records = $this->requests->getSession()->get(self::SESSION_KEY, []);

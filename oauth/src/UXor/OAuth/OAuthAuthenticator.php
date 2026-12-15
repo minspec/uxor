@@ -7,9 +7,7 @@ use Symfony\Component\DependencyInjection\Attribute\Exclude;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
-use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
 use Symfony\Component\Security\Core\Exception\CustomUserMessageAuthenticationException;
 use Symfony\Component\Security\Http\Authenticator\AbstractAuthenticator;
@@ -26,8 +24,6 @@ final class OAuthAuthenticator extends AbstractAuthenticator implements Authenti
         private readonly OAuthClient $client,
         private readonly IdentityStoreInterface $identities,
         private readonly Security $security,
-        private readonly AuthorizationCheckerInterface $authorization,
-        private readonly UrlGeneratorInterface $urls,
         private readonly string $loginRoute = 'app_login',
     ) {
     }
@@ -43,7 +39,7 @@ final class OAuthAuthenticator extends AbstractAuthenticator implements Authenti
             $result = $this->client->complete($request);
             if ('link' === $result->attempt->intent) {
                 $user = $this->security->getUser();
-                if (null === $user || !$this->authorization->isGranted('IS_AUTHENTICATED_FULLY')
+                if (null === $user || !$this->security->isGranted('IS_AUTHENTICATED_FULLY')
                     || !hash_equals($result->attempt->userIdentifier ?? '', $user->getUserIdentifier())) {
                     throw new CustomUserMessageAuthenticationException('Sign in to the same account before connecting a provider.');
                 }
@@ -63,7 +59,7 @@ final class OAuthAuthenticator extends AbstractAuthenticator implements Authenti
         return new SelfValidatingPassport(new UserBadge($user->getUserIdentifier(), static fn () => $user));
     }
 
-    public function onAuthenticationSuccess(Request $request, TokenInterface $token, string $firewallName): Response
+    public function onAuthenticationSuccess(Request $request, #[\SensitiveParameter] TokenInterface $token, string $firewallName): Response
     {
         $request->getSession()->remove('_security.'.$firewallName.'.target_path');
 
@@ -76,16 +72,16 @@ final class OAuthAuthenticator extends AbstractAuthenticator implements Authenti
         $attempt = $request->attributes->get('_uxor_oauth_attempt');
         $user = $this->security->getUser();
         if ($attempt instanceof OAuthAttempt && 'link' === $attempt->intent && null !== $user
-            && $this->authorization->isGranted('IS_AUTHENTICATED_FULLY')
+            && $this->security->isGranted('IS_AUTHENTICATED_FULLY')
             && hash_equals($attempt->userIdentifier ?? '', $user->getUserIdentifier())) {
             return new RedirectResponse($attempt->target, Response::HTTP_SEE_OTHER);
         }
 
-        return new RedirectResponse($this->urls->generate($this->loginRoute), Response::HTTP_SEE_OTHER);
+        return new RedirectResponse($this->client->routeUrl($this->loginRoute), Response::HTTP_SEE_OTHER);
     }
 
     public function start(Request $request, ?AuthenticationException $authException = null): Response
     {
-        return new RedirectResponse($this->urls->generate($this->loginRoute));
+        return new RedirectResponse($this->client->routeUrl($this->loginRoute));
     }
 }
