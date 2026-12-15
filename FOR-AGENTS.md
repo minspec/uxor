@@ -10,6 +10,11 @@ Use the [Symfony Docker quick start](INSTALL.md#symfony-docker-quick-start) for 
 app's runtime dependencies and Flex registrations first. Review [Optional companion packages](INSTALL.md#optional-companion-packages)
 and confirm the app permits both plugins before running these commands in its PHP environment.
 
+**Before installing or upgrading**, check whether the application allows Symple's default setup. It writes project
+configuration, initializes Mate and runs discovery, which can update `AGENTS.md`, `CLAUDE.md` and skills.
+To opt out, run `composer config --json extra.symple.auto-setup false` first. Use this option if you need
+to redirect Mate output or supply a different host path for Docker.
+
 ```bash
 composer require symfony/twig-bundle symfony/ux-twig-component symfony/monolog-bundle
 composer config allow-plugins.symfony/ai-mate-composer-plugin true
@@ -22,8 +27,8 @@ composer require --dev minspec/uxor-companion:^0.2.1 \
 Keep bundles registered for all environments in regular dependencies. The beta allowances apply only to Mate
 packages. Companion supplies Toolkit, the HTTP client and Symple for development. Run `vendor/bin/uxor inspect --format=json`
 and compare the bundled references (including `uxor://reference/FOR-AGENTS.md`) with the project's chosen release before following a catalog command or the
-`uxor-setup`, `uxor-build` and `uxor-verify` skills. Preserve project instructions when enabling Mate. Follow the
-[walkthrough](INSTALL.md#symfony-docker-quick-start) for discovery, verification and a clean `--no-dev` boot.
+`uxor-setup`, `uxor-build` and `uxor-verify` skills. Review the installation diff and preserve project instructions.
+Follow the [walkthrough](INSTALL.md#symfony-docker-quick-start) for manual setup, verification and a clean `--no-dev` boot.
 
 ### Option 2 — Recipes only (Zero dev companion packages)
 
@@ -103,8 +108,8 @@ The independently released [`minspec/uxor-companion`](https://github.com/minspec
 [security advisories](https://github.com/minspec/uxor-companion/security/advisories/new)) is the recommended
 all-in-one `require-dev` starter: it provides UXor Mate skills (`uxor-setup`, `uxor-build`, `uxor-verify`), Mate
 tools, and `vendor/bin/uxor` to search recipes, read bundled references, and check project wiring — and pulls in
-`symfony/ux-toolkit`, `symfony/http-client`, and [`minspec/symple`](https://github.com/minspec/symple)
-(`extra.symple.auto-setup: false` by default). Developers who want UXor Companion without `minspec/symple` can
+`symfony/ux-toolkit`, `symfony/http-client`, and [`minspec/symple`](https://github.com/minspec/symple).
+Automatic setup grants no standing permission to run application code. Developers who want UXor Companion without `minspec/symple` can
 disable or replace the `minspec/symple` plugin; [`minspec/symple`](https://github.com/minspec/symple)
 ([Packagist](https://packagist.org/packages/minspec/symple),
 [security advisories](https://github.com/minspec/symple/security/advisories/new)) also works standalone in any

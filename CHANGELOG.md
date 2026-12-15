@@ -29,8 +29,9 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
   If you wire services manually, remove the authorization checker and URL generator arguments from
   `OAuthAuthenticator` and `OAuthController`. The controller now receives the CSRF token manager in
   `link()` and `unlink()` instead of its constructor.
-- The optional development setup uses UXor Companion 0.2.1 and Symple 0.2.1. The walkthrough explains
-  how to check the selected kit, interpret doctor findings and run probes across the host and PHP container.
+- The optional development setup uses UXor Companion 0.2.1 and Symple 0.2.1. Symple now configures the
+  project and initializes Mate by default. To opt out, run `composer config --json extra.symple.auto-setup false`
+  before installing or upgrading. The Docker walkthrough uses manual setup to supply the host path.
 - Contributors can compare PHPStan and Mago results and inspect test coverage changes on demand.
   Follow-up feature pushes can reuse verified checks. Releases still run the full suite from scratch.
 

@@ -40,6 +40,7 @@
             <section id="quickstart-agent" aria-labelledby="quickstart-agent-heading">
                 <h3 id="quickstart-agent-heading">Option 1 — Fast start with a coding agent</h3>
                 <p>Start with the <a href="{{ path('app_guide', {name: 'install'}) }}#symfony-docker-quick-start">Symfony Docker quick start</a> or run these commands in your Symfony app. Check existing runtime dependencies and review <a href="{{ path('app_guide', {name: 'install'}) }}#optional-companion-packages">Optional companion packages</a> before authorizing the plugins.</p>
+                <p>Symple configures the project and initializes Mate by default. Discovery can update <code>AGENTS.md</code>, <code>CLAUDE.md</code> and skills. <strong>To opt out before installing or upgrading</strong>, run <code>composer config --json extra.symple.auto-setup false</code> first.</p>
                 <pre tabindex="0"><code>{{ quickstart_agent_commands|join("\n") }}</code></pre>
                 <p>The first command keeps the runtime bundles available with <code>--no-dev</code>. Only Mate packages allow beta releases. Companion adds <code>vendor/bin/uxor</code>, Toolkit, the HTTP client and <code>{{ project_repos.symple.packageName }}</code> for development.</p>
             </section>

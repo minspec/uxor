@@ -30,7 +30,12 @@ Choose the lane that fits your workflow — both install the exact same UXor rec
 
 Starting from scratch? The [Symfony Docker quick start](INSTALL.md#symfony-docker-quick-start) takes you through a working Tabs page and a clean production boot.
 
-In an existing application, check your runtime dependencies and review [Optional companion packages](INSTALL.md#optional-companion-packages) before allowing Composer plugins. Run from the Symfony project root in its PHP environment.
+Run these commands in the Symfony project root using the application's PHP environment. Check your runtime
+dependencies and review [Optional companion packages](INSTALL.md#optional-companion-packages) before approving the plugins.
+
+Symple configures the project and initializes Mate by default. Discovery can update `AGENTS.md`, `CLAUDE.md`
+and installed skills. **To opt out before installing or upgrading**, run
+`composer config --json extra.symple.auto-setup false` first.
 
 ```bash
 composer require symfony/twig-bundle symfony/ux-twig-component symfony/monolog-bundle
@@ -41,7 +46,8 @@ composer require --dev minspec/uxor-companion:^0.2.1 \
     'symfony/ai-monolog-mate-extension:^1.0@beta' 'symfony/ai-symfony-mate-extension:^1.0@beta'
 ```
 
-The first command keeps the bundles Flex enables in production available with `--no-dev`. The beta allowances apply only to Mate packages. Companion provides `vendor/bin/uxor`, Symfony UX Toolkit, the HTTP client and Symple for development. [Check the kit version and set up Mate](INSTALL.md#symfony-docker-quick-start) before using the bundled skills.
+The first command keeps the bundles Flex enables in production available with `--no-dev`. The beta allowances
+apply only to Mate packages. [Check the selected kit and verify Mate](INSTALL.md#quick-start) before using the bundled skills.
 
 ### Option 2 — Recipes only (Zero dev companion packages)
 

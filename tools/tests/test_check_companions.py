@@ -12,6 +12,7 @@ from tools.check_companions import (
     COMPANION_CHECKED_TEMPLATES,
     companion_docs_policy_problems,
     load_companion_checked_files,
+    strip_visible_comments,
 )
 from tools.lib.config import WEBSITE_SITE_CONFIG_REL
 from tools.lib.kit import REPO_ROOT
@@ -35,6 +36,15 @@ class CheckCompanionsTemplateAndQuickStartTest(unittest.TestCase):
         self.assertIn("README.md", self.checked_files)
         self.assertIn("FOR-AGENTS.md", self.checked_files)
         self.assertEqual(companion_docs_policy_problems(self.checked_files), [])
+
+    def test_quick_starts_offer_the_symple_opt_out_before_installing(self) -> None:
+        opt_out = "composer config --json extra.symple.auto-setup false"
+        for path in ("README.md", "INSTALL.md", "FOR-AGENTS.md"):
+            with self.subTest(path=path):
+                text = strip_visible_comments(self.checked_files[path], is_template=False)
+                before, install, _ = text.partition("composer require ")
+                self.assertTrue(install)
+                self.assertIn(opt_out, before)
 
     def test_site_config_and_landing_page_reject_stale_plugins_missing_plugin_undeclared_pkg_and_handoff(self) -> None:
         site_cfg = WEBSITE_SITE_CONFIG_REL
