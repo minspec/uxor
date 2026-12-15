@@ -47,6 +47,7 @@ class FreshInstallServerTest(unittest.TestCase):
             """
 require_kit_packages() { :; }
 install_kit_recipes() { :; }
+verify_installed_attributes() { :; }
 add_fresh_app() {
     mkdir -p public
     printf '%s\\n' '<?php http_response_code((int) getenv("UXOR_FIXTURE_STATUS")); echo getenv("UXOR_FIXTURE_ID");' > public/index.php
