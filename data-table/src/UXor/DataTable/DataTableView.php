@@ -140,7 +140,7 @@ final class DataTableView
                 $query[$prefix] = $parameters;
             }
         }
-        $queryString = http_build_query($query, '', '&', \PHP_QUERY_RFC3986);
+        $queryString = self::encodeQuery($query);
 
         return $this->path.('' === $queryString ? '' : '?'.$queryString);
     }
@@ -178,9 +178,9 @@ final class DataTableView
         unset($kept[$prefix]);
 
         $fields = [];
-        foreach (explode('&', http_build_query($kept)) as $pair) {
+        foreach (explode('&', self::encodeQuery($kept)) as $pair) {
             if ('' !== $pair) {
-                [$name, $value] = array_map('urldecode', explode('=', $pair, 2) + [1 => '']);
+                [$name, $value] = array_map('rawurldecode', explode('=', $pair, 2) + [1 => '']);
                 $fields[$name] = $value;
             }
         }
@@ -191,5 +191,13 @@ final class DataTableView
         }
 
         return $fields;
+    }
+
+    /**
+     * @param array<int|string, mixed> $query
+     */
+    private static function encodeQuery(array $query): string
+    {
+        return http_build_query($query, '', '&', \PHP_QUERY_RFC3986);
     }
 }

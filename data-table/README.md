@@ -159,6 +159,7 @@ form load whole pages and still work.
 
 In PHP, `DataTableView::hiddenFields()` returns string values. Field names follow PHP's array key rules,
 so `?42=blue&007=red` produces an integer key `42` and a string key `'007'`.
+Search forms and links preserve the same parameters even when PHP's `arg_separator.output` setting differs.
 
 The frame takes the width of its parent and never more, even in a flex or grid parent (`min-w-0`): on a phone the
 toolbar and the pager wrap, and a table wider than the screen scrolls sideways in its own bordered box.

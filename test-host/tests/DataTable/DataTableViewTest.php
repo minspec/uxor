@@ -5,6 +5,7 @@ namespace App\Tests\DataTable;
 use App\UXor\DataTable\DataTableView;
 use App\Tests\DataTable\Fixtures\ProductsTable;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -119,6 +120,23 @@ final class DataTableViewTest extends TestCase
             'products[sort]' => 'price',
             'products[dir]' => 'asc',
         ], $view->hiddenFields());
+    }
+
+    #[TestWith(['&amp;'])]
+    #[TestWith([';'])]
+    public function testLinksAndHiddenFieldsUseTheSameQueryEncoding(string $separator): void
+    {
+        $previous = ini_set('arg_separator.output', $separator);
+        self::assertNotFalse($previous);
+        try {
+            $url = '/shop?42=blue&007=red&orders%5Bq%5D=a%20b%2Bc%26d';
+            $view = (new ProductsTable(sortedBy: null))->handleRequest(Request::create($url));
+
+            self::assertSame($url, $view->url());
+            self::assertSame([42 => 'blue', '007' => 'red', 'orders[q]' => 'a b+c&d'], $view->hiddenFields());
+        } finally {
+            ini_set('arg_separator.output', $previous);
+        }
     }
 
     public function testATableWithoutPrefixLeavesItsOwnParametersOutOfTheHiddenFields(): void
