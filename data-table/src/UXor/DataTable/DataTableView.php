@@ -9,7 +9,7 @@ namespace App\UXor\DataTable;
 final class DataTableView
 {
     /**
-     * @param array<string, mixed> $currentQuery the request's whole query string
+     * @param array<int|string, mixed> $currentQuery the request's whole query string
      */
     public function __construct(
         public readonly AbstractDataTable $table,
@@ -140,7 +140,7 @@ final class DataTableView
                 $query[$prefix] = $parameters;
             }
         }
-        $queryString = http_build_query($query, '', '&', \PHP_QUERY_RFC3986);
+        $queryString = self::encodeQuery($query);
 
         return $this->path.('' === $queryString ? '' : '?'.$queryString);
     }
@@ -169,7 +169,7 @@ final class DataTableView
     /**
      * The hidden fields the search form submits so that it keeps the sort and the URL's other parameters.
      *
-     * @return array<string, string> field name => value
+     * @return array<int|string, string> field name => value
      */
     public function hiddenFields(): array
     {
@@ -178,17 +178,26 @@ final class DataTableView
         unset($kept[$prefix]);
 
         $fields = [];
-        foreach (explode('&', http_build_query($kept)) as $pair) {
+        foreach (explode('&', self::encodeQuery($kept)) as $pair) {
             if ('' !== $pair) {
-                [$name, $value] = array_map('urldecode', explode('=', $pair, 2) + [1 => '']);
+                [$name, $value] = array_map('rawurldecode', explode('=', $pair, 2) + [1 => '']);
                 $fields[$name] = $value;
             }
         }
-        if (null !== $this->query->sort) {
-            $fields[$this->fieldName('sort')] = $this->query->sort;
+        $sort = $this->query->sort;
+        if (null !== $sort) {
+            $fields[$this->fieldName('sort')] = $sort;
             $fields[$this->fieldName('dir')] = $this->query->direction;
         }
 
         return $fields;
+    }
+
+    /**
+     * @param array<int|string, mixed> $query
+     */
+    private static function encodeQuery(array $query): string
+    {
+        return http_build_query($query, '', '&', \PHP_QUERY_RFC3986);
     }
 }

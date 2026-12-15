@@ -15,6 +15,10 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 - The shared `attributes` recipe now passes default Mago 1.61.0 formatting, lint and analysis in consuming
   applications. The Twig filters keep their names and arguments. For an existing installation, compare
   `src/UXor/Attributes/SafeAttributesExtension.php` with the recipe and merge any local changes.
+- The PHP types for `DataTableView` and `uxor_safe_attributes` now account for integer array keys.
+  Hidden field values remain strings. The attribute filter accepts integer keys in exclusion lists
+  and preserves the keys of retained entries.
+- Data table searches now preserve other query parameters when PHP uses a custom output separator.
 
 ## [0.4.1]
 

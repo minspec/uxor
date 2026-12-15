@@ -1,10 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Tests\DataTable;
 
 use App\UXor\DataTable\DataTableView;
 use App\Tests\DataTable\Fixtures\ProductsTable;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -99,13 +102,6 @@ final class DataTableViewTest extends TestCase
         self::assertSame('/shop?tab=b&orders%5Bpage%5D=2&q=old&sort=name&dir=desc&size=25', $view->url());
     }
 
-    public function testUrlsAreEncodedAsRfc3986(): void
-    {
-        $view = self::view('/shop?tab=a%20b');
-
-        self::assertSame('/shop?tab=a%20b&q=a%20b%2Bc%2F%C3%A9%26&sort=name&dir=desc', $view->url(['search' => 'a b+c/é&']));
-    }
-
     public function testAPrefixedTablesHiddenFieldsHoldTheOtherParametersAndItsSort(): void
     {
         $view = self::view('/shop?tab=b&note=a%2Bb%20c%26d&filter[a][]=x&filter[a][]=y&orders[page]=2&products[q]=lamp&products[page]=3&products[sort]=price&products[dir]=asc', 'products');
@@ -121,10 +117,38 @@ final class DataTableViewTest extends TestCase
         ], $view->hiddenFields());
     }
 
+    #[TestWith(['&'])]
+    #[TestWith(['&amp;'])]
+    #[TestWith([';'])]
+    public function testLinksAndHiddenFieldsUseTheSameQueryEncoding(string $separator): void
+    {
+        $previous = ini_set('arg_separator.output', $separator);
+        self::assertNotFalse($previous);
+        try {
+            $url = '/shop?42=blue&007=red&orders%5Bq%5D=a%20b%2Bc%26d&tab=a%20b';
+            $view = self::view($url);
+
+            self::assertSame($url.'&sort=name&dir=desc', $view->url());
+            self::assertSame($url.'&q=a%20b%2Bc%2F%C3%A9%26&sort=name&dir=desc', $view->url(['search' => 'a b+c/é&']));
+            self::assertSame([
+                42 => 'blue', '007' => 'red', 'orders[q]' => 'a b+c&d', 'tab' => 'a b',
+                'sort' => 'name', 'dir' => 'desc',
+            ], $view->hiddenFields());
+        } finally {
+            ini_set('arg_separator.output', $previous);
+        }
+    }
+
     public function testATableWithoutPrefixLeavesItsOwnParametersOutOfTheHiddenFields(): void
     {
         $view = self::view('/shop?tab=b&q=lamp&page=3&size=25&f[status]=active&orders[page]=2');
 
         self::assertSame(['tab' => 'b', 'orders[page]' => '2', 'sort' => 'name', 'dir' => 'desc'], $view->hiddenFields());
+
+        $request = Request::create('/shop?0=zero&42=42&007=bond&-1=minus&tab=&q=lamp');
+        $unsorted = (new ProductsTable(sortedBy: null))->handleRequest($request);
+
+        self::assertSame([0 => 'zero', 42 => '42', '007' => 'bond', -1 => 'minus', 'tab' => ''], $unsorted->hiddenFields());
+        self::assertSame('/shop?0=zero&42=42&007=bond&-1=minus&tab=&q=lamp', $unsorted->url());
     }
 }

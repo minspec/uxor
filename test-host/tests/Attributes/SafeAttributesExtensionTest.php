@@ -6,8 +6,11 @@ namespace App\Tests\Attributes;
 
 use App\UXor\Attributes\SafeAttributesExtension;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\UX\TwigComponent\ComponentAttributes;
+use Twig\Environment;
+use Twig\Loader\ArrayLoader;
 use Twig\Markup;
 use Twig\Runtime\EscaperRuntime;
 
@@ -130,26 +133,21 @@ final class SafeAttributesExtensionTest extends TestCase
         self::assertSame([], SafeAttributesExtension::safeAttributes([]));
     }
 
-    public function testUrlAttributesPreserveBooleansAndNull(): void
+    /**
+     * @param array<string, mixed> $raw
+     * @param array<string, mixed> $expected
+     */
+    #[TestWith([
+        ['href' => false, 'formaction' => true, 'src' => null],
+        ['href' => false, 'formaction' => true, 'src' => null],
+    ], 'booleans and null pass through')]
+    #[TestWith([
+        ["\x01HREF" => 'mailto:hi@example.com', ' FormAction' => 'javascript:alert(1)', 'SRC' => 'mailto:hi@example.com'],
+        ["\x01HREF" => 'mailto:hi@example.com', ' FormAction' => '#', 'SRC' => null],
+    ], 'normalized names select the policy and original keys survive')]
+    public function testUrlAttributeValues(array $raw, array $expected): void
     {
-        $raw = ['href' => false, 'formaction' => true, 'src' => null];
-
-        self::assertSame($raw, SafeAttributesExtension::safeAttributes($raw));
-    }
-
-    public function testUrlPoliciesFollowTheNormalizedNameAndPreserveTheOriginalKey(): void
-    {
-        $raw = [
-            "\x01HREF" => 'mailto:hi@example.com',
-            ' FormAction' => 'javascript:alert(1)',
-            'SRC' => 'mailto:hi@example.com',
-        ];
-
-        self::assertSame([
-            "\x01HREF" => 'mailto:hi@example.com',
-            ' FormAction' => '#',
-            'SRC' => null,
-        ], SafeAttributesExtension::safeAttributes($raw));
+        self::assertSame($expected, SafeAttributesExtension::safeAttributes($raw));
     }
 
     public function testMarkupValuesAreUnwrappedToPlainStrings(): void
@@ -166,9 +164,27 @@ final class SafeAttributesExtensionTest extends TestCase
         self::assertSame('https://example.com', $attrs->all()['href']);
     }
 
+    public function testTwigCanExcludeKeysTakenFromAnotherArray(): void
+    {
+        $twig = new Environment(new ArrayLoader([
+            'keys' => "{{ attrs|uxor_safe_attributes(omitted|keys)|keys|join(',') }}",
+        ]));
+        $twig->addExtension(new SafeAttributesExtension());
+        $omitted = [42 => true, 'title' => true];
+
+        self::assertSame('007,-1', $twig->render('keys', [
+            'attrs' => [42 => 'blue', '007' => 'red', -1 => 'green', 'title' => 'remove'],
+            'omitted' => $omitted,
+        ]));
+        self::assertSame('', $twig->render('keys', ['attrs' => [], 'omitted' => $omitted]));
+    }
+
     public function testSafeAttributesAlsoSanitizesPlainArrays(): void
     {
         $safe = SafeAttributesExtension::safeAttributes([
+            42 => 'retained',
+            '007' => 'padded',
+            -1 => 'excluded',
             'class' => 'extra',
             'for' => 'ignored',
             'onclick' => 'alert(1)',
@@ -176,9 +192,11 @@ final class SafeAttributesExtensionTest extends TestCase
             'href' => 'javascript:alert(1)',
             'data-note' => 'kept',
             'hidden' => true,
-        ], ['class', 'for']);
+        ], ['class', 'for', '-1']);
 
         self::assertSame([
+            42 => 'retained',
+            '007' => 'padded',
             'href' => '#',
             'data-note' => 'kept',
             'hidden' => true,
