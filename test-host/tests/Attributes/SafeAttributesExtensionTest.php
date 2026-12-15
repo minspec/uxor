@@ -6,6 +6,7 @@ namespace App\Tests\Attributes;
 
 use App\UXor\Attributes\SafeAttributesExtension;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\UX\TwigComponent\ComponentAttributes;
 use Twig\Environment;
@@ -132,26 +133,21 @@ final class SafeAttributesExtensionTest extends TestCase
         self::assertSame([], SafeAttributesExtension::safeAttributes([]));
     }
 
-    public function testUrlAttributesPreserveBooleansAndNull(): void
+    /**
+     * @param array<string, mixed> $raw
+     * @param array<string, mixed> $expected
+     */
+    #[TestWith([
+        ['href' => false, 'formaction' => true, 'src' => null],
+        ['href' => false, 'formaction' => true, 'src' => null],
+    ], 'booleans and null pass through')]
+    #[TestWith([
+        ["\x01HREF" => 'mailto:hi@example.com', ' FormAction' => 'javascript:alert(1)', 'SRC' => 'mailto:hi@example.com'],
+        ["\x01HREF" => 'mailto:hi@example.com', ' FormAction' => '#', 'SRC' => null],
+    ], 'normalized names select the policy and original keys survive')]
+    public function testUrlAttributeValues(array $raw, array $expected): void
     {
-        $raw = ['href' => false, 'formaction' => true, 'src' => null];
-
-        self::assertSame($raw, SafeAttributesExtension::safeAttributes($raw));
-    }
-
-    public function testUrlPoliciesFollowTheNormalizedNameAndPreserveTheOriginalKey(): void
-    {
-        $raw = [
-            "\x01HREF" => 'mailto:hi@example.com',
-            ' FormAction' => 'javascript:alert(1)',
-            'SRC' => 'mailto:hi@example.com',
-        ];
-
-        self::assertSame([
-            "\x01HREF" => 'mailto:hi@example.com',
-            ' FormAction' => '#',
-            'SRC' => null,
-        ], SafeAttributesExtension::safeAttributes($raw));
+        self::assertSame($expected, SafeAttributesExtension::safeAttributes($raw));
     }
 
     public function testMarkupValuesAreUnwrappedToPlainStrings(): void
