@@ -4,6 +4,8 @@ namespace App\Tests\OAuth;
 
 use App\UXor\OAuth\OAuthAttempt;
 use App\UXor\OAuth\OAuthAttemptStore;
+use App\UXor\OAuth\OAuthChallenge;
+use App\UXor\OAuth\OAuthIntent;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
@@ -175,8 +177,10 @@ final class AttemptStoreTest extends TestCase
                 continue;
             }
             $records[$attempt->state] = new OAuthAttempt(
-                $attempt->state, $attempt->provider, $attempt->verifier, $attempt->nonce,
-                $attempt->intent, $attempt->target, $attempt->userIdentifier, time() - 1,
+                $attempt->provider,
+                new OAuthChallenge($attempt->state, $attempt->verifier, $attempt->nonce),
+                new OAuthIntent($attempt->intent, $attempt->target, $attempt->userIdentifier),
+                time() - 1,
             );
             $this->session->set($key, $records);
         }

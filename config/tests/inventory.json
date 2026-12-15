@@ -3014,9 +3014,9 @@
     ],
     "rows": [
       {
-        "guarantee": "Provider-bound, expiring, single-use state; independent tabs and bounded attempts; safe local return paths",
+        "guarantee": "Provider-bound, expiring, single-use state; independent tabs and bounded attempts; safe local return paths; named and numeric state/claim keys preserved without renumbering and HTTPS avatar host validation",
         "scope": "unit",
-        "coveredBy": "`AttemptStoreTest`, `OAuthClientTest`"
+        "coveredBy": "`AttemptStoreTest`, `OAuthClientTest`, `OAuthDataContractsTest`"
       },
       {
         "guarantee": "Codes, nonce, verifier and callback URI retain their binding; malformed, cancelled, reused and mismatched callbacks never exchange an identity",

@@ -630,7 +630,7 @@ States: an anonymous visitor, a pending provider attempt, an authenticated local
 
 | Guarantee | Scope | Covered by |
 |---|---|---|
-| Provider-bound, expiring, single-use state; independent tabs and bounded attempts; safe local return paths | unit | `AttemptStoreTest`, `OAuthClientTest` |
+| Provider-bound, expiring, single-use state; independent tabs and bounded attempts; safe local return paths; named and numeric state/claim keys preserved without renumbering and HTTPS avatar host validation | unit | `AttemptStoreTest`, `OAuthClientTest`, `OAuthDataContractsTest` |
 | Codes, nonce, verifier and callback URI retain their binding; malformed, cancelled, reused and mismatched callbacks never exchange an identity | unit | `OAuthClientTest` |
 | Real League exchanges use PKCE for Google/GitHub, Google validates signed ID-token claims and rotating keys, GitHub selects verified primary email, Facebook uses confidential exchange and app-secret proof | unit with mocked HTTP | `ProviderTest` |
 | Each supported provider establishes a real Symfony session and user-provider refresh on later protected requests; anonymous start and callback remain public ahead of protected OAuth access rules | functional, E2E test host | `OAuthFlowTest`, oauth |
