@@ -45,8 +45,10 @@ def scope() -> set[str]:
 
 def validate(result: subprocess.CompletedProcess, paths: set[str], rows: list[dict]) -> list[dict]:
     for row in rows:
-        if row["file"] not in paths or not row["rule"] or row["level"] not in ("Error", "Warning", "Help", "Note"):
+        if row["file"] not in paths or row["level"] not in ("Error", "Warning", "Help", "Note"):
             raise ValueError("Unexpected diagnostic outside the requested files or levels")
+        if not isinstance(row["rule"], str) or not row["rule"].strip() or type(row["line"]) is not int or row["line"] < 1:
+            raise ValueError("Expected a diagnostic rule and a positive source line")
     if result.returncode != int(any(row["level"] == "Error" for row in rows)):
         raise ValueError("Tool exit status disagrees with the error count")
     return rows
@@ -61,11 +63,21 @@ def phpstan(binary: str, paths: set[str]) -> list[dict]:
     prefix = str(Path.cwd()) + "/"
     check_scope("PHPStan", paths, {line.removeprefix(prefix) for line in trace.splitlines() if line.startswith(prefix)})
     report = json.loads(payload)
-    rows = [
-        dict(file=path.removeprefix(prefix), line=item["line"], level="Error", rule=item["identifier"])
-        for path, detail in report["files"].items() for item in detail["messages"]
-    ]
-    if report["errors"] or report["totals"]["errors"] or report["totals"]["file_errors"] != len(rows):
+    rows = []
+    for path, detail in report["files"].items():
+        path = path.removeprefix(prefix)
+        messages = detail["messages"]
+        if (path not in paths or not isinstance(messages, list)
+                or type(detail["errors"]) is not int or detail["errors"] != len(messages)):
+            raise ValueError(f"Inconsistent PHPStan file report for {path}")
+        for item in messages:
+            row = dict(file=path, line=item["line"], level="Error", rule=item["identifier"])
+            if path == str(FIXTURES / "editor_data.php"):
+                row["message"] = item["message"]
+            rows.append(row)
+    totals = report["totals"]
+    if (report["errors"] != [] or type(totals["errors"]) is not int or totals["errors"] != 0
+            or type(totals["file_errors"]) is not int or totals["file_errors"] != len(rows)):
         raise ValueError("PHPStan reported a global error or incomplete diagnostics")
     return validate(result, paths, rows)
 
@@ -76,8 +88,14 @@ def mago(command: str, paths: set[str]) -> list[dict]:
         target = next(iter(paths)) if len(paths) == 1 else f"{len(paths)} files"
         raise ValueError(f"Mago {command} returned no report for {target}")
     rows = []
-    for issue in json.loads(result.stdout)["issues"]:
-        span = next(a["span"] for a in issue["annotations"] if a["kind"] == "Primary")
+    issues = json.loads(result.stdout)["issues"]
+    if not isinstance(issues, list):
+        raise ValueError("Expected a Mago issue list")
+    for issue in issues:
+        primary = [a["span"] for a in issue["annotations"] if a["kind"] == "Primary"]
+        if len(primary) != 1:
+            raise ValueError("Expected one primary location per Mago issue")
+        span = primary[0]
         rows.append(dict(file=span["file_id"]["name"], line=span["start"]["line"], level=issue["level"], rule=issue["code"]))
     return validate(result, paths, rows)
 
@@ -115,11 +133,23 @@ def score(tool: str, rows: list[dict], lines: dict[str, int]) -> dict[str, bool]
     return detected
 
 
+def check_editor_types(rows: list[dict]) -> list[dict]:
+    # dumpType emits one diagnostic even for the correct type. Require both calls to have run.
+    editor = str(FIXTURES / "editor_data.php")
+    types = [r for r in rows if r["file"] == editor]
+    if (len(types) != 2 or types[0]["line"] == types[1]["line"]
+            or any(r["rule"] != "phpstan.dumpType" or r["message"] != "Dumped type: string|null" for r in types)):
+        raise ValueError("Expected PHPStan to infer string|null for both editor fields")
+    return [r for r in rows if r["file"] != editor]
+
+
 def controls(binary: str) -> dict:
+    if run("php", str(FIXTURES / "verify.php")).stdout != b"OK\n":
+        raise ValueError("The positive PHP controls did not complete")
     pairs = {str(FIXTURES / case / f"{side}.php") for case in CONTROLS for side in ("good", "bad")}
     lines = evaluated_lines(pairs)
     pairs.add(str(FIXTURES / "semver.php"))
-    stan = phpstan(binary, pairs | {str(FIXTURES / "editor_data.php")})
+    stan = check_editor_types(phpstan(binary, pairs | {str(FIXTURES / "editor_data.php")}))
     # Separate calls distinguish a valid empty issues list from an excluded file (no report).
     analysis = [row for path in sorted(pairs) for row in mago("analyze", {path})]
     return {"PHPStan": score("PHPStan", stan, lines), "Mago": score("Mago", analysis, lines)}

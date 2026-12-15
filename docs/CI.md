@@ -256,8 +256,12 @@ deterministic checks run ahead of PHPUnit (`!cancelled()` after `test-host` inst
    Missing reports, scope drift, broken tools and lost control coverage fail Kit PHP. Existing project findings
    in this wider scope are advisory. PHPStan must detect all four deliberate errors. Mago must detect the
    return type, nullable receiver and PHPUnit errors. The report tracks its known miss on an invalid argument
-   to a service resolved by ID. Valid examples also exercise Composer Semver and PHPStan's inferred editor
-   data types. After `./tools/dev php`, run `python3 -I -S -B tools/ci/phpstan/compare.py --output /tmp/php-comparison.json`
+   to a service resolved by ID. `php tools/tests/fixtures/php-analysis/verify.php` runs the four valid examples
+   and checks Composer Semver against supported and unsupported versions. PHPStan must report `string|null`
+   for both editor fields. Changes to the Mago version in the root `mago.toml` select both Kit PHP and Fresh
+   install so the native consumer check can use the same version. Its installed files have a separate scope.
+
+   After `./tools/dev php`, run `python3 -I -S -B tools/ci/phpstan/compare.py --output /tmp/php-comparison.json`
    with the Mago version in `mago.toml`. Compare the affected files and rules with the base revision when
    changing an analyzer, its configuration or a shared PHP contract.
 5. **Runtime export (`runtime-export` lane):** verifies `git diff --quiet HEAD --` before running

@@ -13,6 +13,7 @@ import sys
 import tempfile
 from typing import Any
 import unittest
+from unittest.mock import patch
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
@@ -82,6 +83,52 @@ class ComparisonTest(unittest.TestCase):
             compare.validate(failed, {"a.php"}, [])
         with self.assertRaises(ValueError):
             compare.validate(failed, {"a.php"}, [dict(file="b.php", rule="test", level="Error")])
+
+    def test_mago_requires_an_issue_list_and_one_primary_location(self) -> None:
+        location = {"kind": "Primary", "span": {"file_id": {"name": "a.php"}, "start": {"line": 1}}}
+        issue = {"level": "Warning", "code": "test", "annotations": [location, location]}
+        with patch.object(compare, "run") as run:
+            for issues in ({}, "", [issue]):
+                run.return_value = subprocess.CompletedProcess([], 0, json.dumps({"issues": issues}).encode())
+                with self.subTest(issues=issues), self.assertRaises(ValueError):
+                    compare.mago("analyze", {"a.php"})
+            run.return_value = subprocess.CompletedProcess([], 0, b'{"issues":[]}')
+            self.assertEqual(compare.mago("analyze", {"a.php"}), [])
+
+    def test_diagnostics_require_a_rule_and_positive_source_line(self) -> None:
+        for rule, line in (("test", None), ("test", True), ("test", 0), (" ", 1), (42, 1)):
+            row = dict(file="a.php", rule=rule, line=line, level="Warning")
+            with self.subTest(row=row), self.assertRaises(ValueError):
+                compare.validate(subprocess.CompletedProcess([], 0), {"a.php"}, [row])
+
+    def test_phpstan_per_file_counts_must_agree_with_messages(self) -> None:
+        path = str(Path.cwd() / "a.php")
+        for count, messages in ((1, []), (0, {}), (False, [])):
+            report = {"errors": [], "totals": {"errors": 0, "file_errors": 0},
+                      "files": {path: {"errors": count, "messages": messages}}}
+            result = subprocess.CompletedProcess([], 0, f"{path}\n{json.dumps(report)}".encode())
+            with self.subTest(report=report), patch.object(compare, "run", return_value=result), self.assertRaises(ValueError):
+                compare.phpstan("phpstan", {"a.php"})
+
+    def test_controls_require_runtime_completion_and_both_editor_types(self) -> None:
+        editor = str(compare.FIXTURES / "editor_data.php")
+        first = dict(file=editor, rule="phpstan.dumpType", message="Dumped type: string|null", line=15)
+        second = dict(first, line=16)
+        # Isolate the positive controls from the deliberate errors checked below.
+        with (patch.object(compare, "run") as run, patch.object(compare, "phpstan") as stan,
+              patch.object(compare, "mago", return_value=[]), patch.object(compare, "evaluated_lines"),
+              patch.object(compare, "score", return_value={})):
+            run.return_value = subprocess.CompletedProcess([], 0, b"")
+            stan.return_value = [first, second]
+            with self.assertRaisesRegex(ValueError, "positive PHP controls"):
+                compare.controls("phpstan")
+            run.return_value = subprocess.CompletedProcess([], 0, b"OK\n")
+            for rows in ([], [first], [first, first], [first, dict(second, message="Dumped type: mixed")]):
+                stan.return_value = rows
+                with self.subTest(rows=rows), self.assertRaisesRegex(ValueError, "both editor fields"):
+                    compare.controls("phpstan")
+            stan.return_value = [first, second]
+            compare.controls("phpstan")
 
     def test_controls_require_the_intended_error_at_the_marked_statement(self) -> None:
         lines = {str(compare.FIXTURES / case / "bad.php"): 11 for case in compare.CONTROLS}

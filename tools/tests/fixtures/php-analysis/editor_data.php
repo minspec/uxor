@@ -8,10 +8,11 @@ use App\UXor\Editor\EditorType;
 use App\UXor\MarkdownEditor\MarkdownType;
 use Symfony\Component\Form\FormFactoryInterface;
 
-use function PHPStan\Testing\assertType;
+use function PHPStan\dumpType;
 
 function editorData(FormFactoryInterface $factory): void
 {
-    assertType('string|null', $factory->createNamed('body', EditorType::class)->getData());
-    assertType('string|null', $factory->createNamed('body', MarkdownType::class)->getData());
+    // Require both type observations in the report, including when a fixture disappears.
+    dumpType($factory->createNamed('body', EditorType::class)->getData());
+    dumpType($factory->createNamed('body', MarkdownType::class)->getData());
 }
