@@ -16,7 +16,7 @@
 
 <p align="center">
   <a href="https://minspec.github.io/uxor/">
-    <img src="https://github.com/minspec/uxor/blob/0.4.1/docs/images/demo-dashboard.png?raw=1" width="900" alt="UXor dark-mode demo application on desktop and mobile, showing sidebar navigation, interactive charts, pill tabs, calendar, alerts, and stat cards">
+    <img src="https://github.com/minspec/uxor/blob/0.4.2/docs/images/demo-dashboard.png?raw=1" width="900" alt="UXor dark-mode demo application on desktop and mobile, showing sidebar navigation, interactive charts, pill tabs, calendar, alerts, and stat cards">
   </a>
 </p>
 
@@ -36,7 +36,7 @@ In an existing application, check your runtime dependencies and review [Optional
 composer require symfony/twig-bundle symfony/ux-twig-component symfony/monolog-bundle
 composer config allow-plugins.symfony/ai-mate-composer-plugin true
 composer config allow-plugins.minspec/symple true
-composer require --dev minspec/uxor-companion:^0.2 \
+composer require --dev minspec/uxor-companion:^0.2.1 \
     'symfony/ai-mate:^1.0@beta' 'symfony/ai-mate-composer-plugin:^1.0@beta' \
     'symfony/ai-monolog-mate-extension:^1.0@beta' 'symfony/ai-symfony-mate-extension:^1.0@beta'
 ```
@@ -98,7 +98,7 @@ Install only the recipes your application needs — dependencies are pulled auto
 | **Auth, Layouts &amp; Blocks** | 26 | [`oauth`](oauth/README.md), [`layouts`](layouts/README.md) (`app`, `auth`, `settings`, `error`, `blank`); **CRUD &amp; shell:** [`dashboard-home`](dashboard-home/README.md), [`resource-index`](resource-index/README.md), [`resource-detail`](resource-detail/README.md), [`form-page`](form-page/README.md), [`danger-zone`](danger-zone/README.md), [`user-menu`](user-menu/README.md), [`notification-center`](notification-center/README.md); **Auth:** [`login`](login/README.md), [`social-login`](social-login/README.md), [`signup`](signup/README.md), [`forgot-password`](forgot-password/README.md), [`reset-password`](reset-password/README.md), [`verify-email`](verify-email/README.md); **Settings:** [`settings-profile`](settings-profile/README.md), [`settings-password`](settings-password/README.md), [`settings-notifications`](settings-notifications/README.md), [`team-members`](team-members/README.md), [`settings-api-tokens`](settings-api-tokens/README.md), [`connected-accounts`](connected-accounts/README.md); **SaaS &amp; errors:** [`billing-overview`](billing-overview/README.md), [`pricing-table`](pricing-table/README.md), [`faq-section`](faq-section/README.md), [`onboarding-checklist`](onboarding-checklist/README.md), [`not-found`](not-found/README.md) |
 | **Shared Code** | 5 | [`attributes`](attributes/README.md) (`|uxor_safe_attributes`, `|uxor_safe_url` including `same_origin`), [`dialog`](dialog/README.md) (`DialogController` and transitions), [`floating`](floating/README.md), [`navigation`](navigation/README.md), [`turbo`](turbo/README.md) (`uxor-turbo.js`, `uxor-pending.js`, `uxor-change-cue`, `uxor-ephemeral`) |
 
-Browse the full catalog in [RECIPES.md](https://github.com/minspec/uxor/blob/0.4.1/docs/RECIPES.md) or try every component in light and dark mode in the [live recipe catalog](https://minspec.github.io/uxor/#recipes).
+Browse the full catalog in [RECIPES.md](https://github.com/minspec/uxor/blob/0.4.2/docs/RECIPES.md) or try every component in light and dark mode in the [live recipe catalog](https://minspec.github.io/uxor/#recipes).
 
 ---
 
@@ -116,10 +116,10 @@ See [INSTALL.md](INSTALL.md#requirements) for full version constraints and setup
 | What you want to do | Read |
 | --- | --- |
 | Explore live components &amp; pages | [UXor Docs](https://minspec.github.io/uxor/) · [Live Demo App](https://minspec.github.io/uxor-demo-app/) |
-| Install recipes with UX Toolkit | [Toolkit Setup](INSTALL.md) · [Using &amp; Updating Recipes](https://github.com/minspec/uxor/blob/0.4.1/docs/GUIDE.md) |
-| Browse all 89 recipes | [Recipe Directory](https://github.com/minspec/uxor/blob/0.4.1/docs/RECIPES.md) |
-| Work with coding agents &amp; test an app | [For Agents](https://github.com/minspec/uxor/blob/0.4.1/FOR-AGENTS.md) · [Application Testing](https://github.com/minspec/uxor/blob/0.4.1/docs/APPLICATION-TESTING.md) · [Optional Project Snippet](https://github.com/minspec/uxor/blob/0.4.1/docs/PROJECT-AGENTS-SNIPPET.md) |
-| Contribute to UXor | [Contributor Guide](https://github.com/minspec/uxor/blob/0.4.1/CONTRIBUTING.md) · [Changelog](https://github.com/minspec/uxor/blob/0.4.1/CHANGELOG.md) · [Security Policy](https://github.com/minspec/uxor/blob/0.4.1/SECURITY.md) |
+| Install recipes with UX Toolkit | [Toolkit Setup](INSTALL.md) · [Using &amp; Updating Recipes](https://github.com/minspec/uxor/blob/0.4.2/docs/GUIDE.md) |
+| Browse all 89 recipes | [Recipe Directory](https://github.com/minspec/uxor/blob/0.4.2/docs/RECIPES.md) |
+| Work with coding agents &amp; test an app | [For Agents](https://github.com/minspec/uxor/blob/0.4.2/FOR-AGENTS.md) · [Application Testing](https://github.com/minspec/uxor/blob/0.4.2/docs/APPLICATION-TESTING.md) · [Optional Project Snippet](https://github.com/minspec/uxor/blob/0.4.2/docs/PROJECT-AGENTS-SNIPPET.md) |
+| Contribute to UXor | [Contributor Guide](https://github.com/minspec/uxor/blob/0.4.2/CONTRIBUTING.md) · [Changelog](https://github.com/minspec/uxor/blob/0.4.2/CHANGELOG.md) · [Security Policy](https://github.com/minspec/uxor/blob/0.4.2/SECURITY.md) |
 
 <!-- bundle:omit:start -->
 Published site machine-readable indexes (latest release): [`llms.txt`](https://minspec.github.io/uxor/llms.txt) · [`llms-full.txt`](https://minspec.github.io/uxor/llms-full.txt) · [`recipes.json`](https://minspec.github.io/uxor/recipes.json). Projects using the independent [`minspec/uxor-companion`](https://github.com/minspec/uxor-companion) companion can search recipes and read bundled references offline through its CLI and Symfony AI Mate tools ([Optional companion packages](INSTALL.md#optional-companion-packages)).

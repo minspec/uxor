@@ -24,10 +24,11 @@ Confirm `data.root` in the inspection result. In Symfony Docker, expect the cont
 Compare `reference.uxor.ref` with the release the application selected. A bundled catalog can lag behind the
 installed kit. Check the actual copies in the application before acting on a finding.
 
-Read the doctor's individual `data.findings`. Exit code 2 covers both failures and incomplete checks. If the
-bootstrap appears missing, inspect the import in `assets/app.js`. Companion 0.2.0 may need an explicit
-`extra.uxor.paths.bootstrap-js` for `assets/stimulus_bootstrap.js`. For a custom pipeline, select
-`--asset-profile=custom` and check registration there. Settle `unknown` runtime checks on a served page.
+Read the doctor's individual `data.findings`. Exit code 2 covers both failures and incomplete checks.
+Check `data.counts.fail` first, then `data.unknown_counts` and the suggested actions. Companion 0.2.1
+detects either `assets/bootstrap.js` or `assets/stimulus_bootstrap.js`. If both exist, set
+`extra.uxor.paths.bootstrap-js` to the file imported in `assets/app.js`. For a custom pipeline, select
+`--asset-profile=custom` and check registration there. Verify `runtime_pending` findings on a served page.
 
 ## Verify what changed
 

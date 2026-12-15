@@ -15,7 +15,7 @@ Review [Optional companion packages](#optional-companion-packages) before author
 composer require symfony/twig-bundle symfony/ux-twig-component symfony/monolog-bundle
 composer config allow-plugins.symfony/ai-mate-composer-plugin true
 composer config allow-plugins.minspec/symple true
-composer require --dev minspec/uxor-companion:^0.2 \
+composer require --dev minspec/uxor-companion:^0.2.1 \
     'symfony/ai-mate:^1.0@beta' 'symfony/ai-mate-composer-plugin:^1.0@beta' \
     'symfony/ai-monolog-mate-extension:^1.0@beta' 'symfony/ai-symfony-mate-extension:^1.0@beta'
 ```
@@ -102,7 +102,7 @@ See [Choosing a revision](#choosing-a-revision) for a new installation, an updat
 /* @import './theme.css'; */
 ```
 
-2. Choose a recipe from [the toolkit catalog](https://github.com/minspec/uxor/blob/0.4.1/docs/RECIPES.md). After installing it, run
+2. Choose a recipe from [the toolkit catalog](https://github.com/minspec/uxor/blob/0.4.2/docs/RECIPES.md). After installing it, run
    the `composer require` and `importmap:require` commands that Toolkit prints for its dependencies.
 
 ```bash
@@ -115,8 +115,9 @@ Repeat this when your templates use new icons. That lets the application serve t
 ## Symfony Docker quick start
 
 Build a two-tab page on a fresh [Symfony Docker](https://github.com/dunglas/symfony-docker) skeleton.
-This example uses Symfony 8.1, UXor 0.4.1 and the optional Companion and Symple 0.2.0 releases.
-The test ran with PHP 8.4.27 on the host and PHP 8.5.13 and Composer 2.11.4 in the container.
+This example targets Symfony 8.1, UXor 0.4.2 and the optional Companion and Symple 0.2.1 releases.
+If your registry does not yet offer these packages, use [recipes only](#installation) with the same kit tag.
+The original walkthrough used PHP 8.4.27 on the host and PHP 8.5.13 and Composer 2.11.4 in the container.
 Use the container for Composer, Symfony, Mate and Symple preparation, even if PHP is installed on the host.
 For an existing app, keep its own Compose files, permissions, dependency constraints and [kit revision](#choosing-a-revision).
 
@@ -166,18 +167,19 @@ Choose the kit tag explicitly and check what Companion would install.
 
 ```bash
 composer show minspec/uxor-companion
-composer config extra.uxor.kit-ref 0.4.1
+composer show minspec/symple
+composer config extra.uxor.kit-ref 0.4.2
 vendor/bin/uxor inspect --format=json
 vendor/bin/uxor catalog --query=tabs --format=json
 vendor/bin/uxor plan theme tabs --format=json
 ```
 
 Request both recipes because Tabs leaves the theme choice to the application. Check that `data.root`
-is `/app` and the plan's `data.kit.ref` is `0.4.1`. Companion 0.2.0 bundles 0.4.0 metadata. With this
-pin, `plan` exits 2 and reports `incomplete` with `data.kit_mismatch.type` set to `ref_mismatch`.
-In a shell that stops on errors, run the plan separately and inspect the result before continuing.
-For this specific mismatch, use the explicit commands below and the dependencies printed by Toolkit
-for 0.4.1. Investigate any other failure. Leave the bundled references untouched.
+is `/app`, the plan's `data.kit.ref` is `0.4.2` and `data.kit.metadata_matches` is true. Setting a pin
+does not download a catalog. If the plan exits 2, inspect `data.kit_mismatch` before using its commands.
+For a different bundled release, use matching Companion references or
+[import a verified snapshot](https://minspec.github.io/uxor-companion/docs/#import-a-pinned-snapshot).
+Rerun the plan and review the dependencies printed by Toolkit.
 
 Enable contrib recipes before installing Twig Tailwind Extra. At the interactive Tailwind prompt choose
 **no** for managing the binary yourself and **4** for the major version.
@@ -186,8 +188,8 @@ Enable contrib recipes before installing Twig Tailwind Extra. At the interactive
 composer config extra.symfony.allow-contrib true
 composer require symfony/asset-mapper symfony/stimulus-bundle symfony/ux-turbo symfonycasts/tailwind-bundle
 php bin/console tailwind:init
-php bin/console ux:install theme --kit=https://github.com/minspec/uxor:0.4.1
-php bin/console ux:install tabs --kit=https://github.com/minspec/uxor:0.4.1
+php bin/console ux:install theme --kit=https://github.com/minspec/uxor:0.4.2
+php bin/console ux:install tabs --kit=https://github.com/minspec/uxor:0.4.2
 composer require twig/extra-bundle twig/html-extra:^3.24.0 symfony/ux-twig-component:^3.5 tales-from-a-dev/twig-tailwind-extra:^1.3.0
 ```
 
@@ -245,20 +247,20 @@ Create `templates/start.html.twig`.
 {% endblock %}
 ```
 
-Back in the PHP shell, use the first command only for Companion 0.2.0 with the new Flex filename.
-Skip it if doctor already recognizes the bootstrap. Merge any existing `extra.uxor.paths` entries
-instead of replacing them. Rebuild Tailwind after recreating the container's `var` volume.
+Back in the PHP shell, check the installed files and build the styles. Companion detects either
+`assets/stimulus_bootstrap.js` or `assets/bootstrap.js`. If both exist, set `extra.uxor.paths.bootstrap-js`
+to the file imported by `assets/app.js`. Rebuild Tailwind after recreating the container's `var` volume.
 
 ```bash
-composer config --json extra.uxor.paths '{"bootstrap-js":"assets/stimulus_bootstrap.js"}'
 composer update --lock
 php bin/console cache:clear
 php bin/console tailwind:build
 vendor/bin/uxor doctor --component=tabs --format=json
 ```
 
-Read `data.findings` even when doctor exits with code 2. Resolve failed checks. An `unknown`
-runtime check needs a browser. Leave this shell open for the optional checks below.
+If doctor exits 2, check `data.counts.fail` and read each finding's `unknown_reason` and
+`suggested_action` in `data.findings`. Resolve failures and verify `runtime_pending` checks in
+the browser. Leave this shell open for the optional checks below.
 
 On the **host**, use the HTTPS port reported earlier and Caddy's public local CA certificate.
 
@@ -279,7 +281,9 @@ In the **PHP shell**, save the current project instructions before initializing 
 `AGENTS.md`, create or update `CLAUDE.md` and install skills. If the project allows those changes, review the
 diff and keep Mate's managed block alongside the original guidance. In this setup a second `composer install`
 then left both files unchanged. Removing the block can cause a later install to recreate it. If the files
-must stay byte-for-byte identical to the originals, skip initialization and use the direct UXor CLI.
+must stay byte-for-byte identical to the originals, follow
+[Symple's instructions for redirecting Mate output](https://minspec.github.io/symple/onboarding/#discover-mate-tools-without-changing-root-instructions)
+before initialization or use the direct UXor CLI.
 
 ```bash
 vendor/bin/mate init -n
@@ -291,9 +295,9 @@ vendor/bin/mate tools:call uxor_catalog --query=tabs --format=json
 vendor/bin/symple setup --host-project-root="$HOST_ROOT"
 ```
 
-Check for a catalog result and review Symple's proposed files. Companion includes the `uxor-setup`,
-`uxor-build` and `uxor-verify` skills. Some clients reject the YAML descriptions of the setup and verify
-skills in 0.2.0. The CLI commands above work independently of skill loading.
+Read the catalog result under `untrusted_data` in the Mate response and review Symple's proposed files.
+Companion includes the `uxor-setup`, `uxor-build` and `uxor-verify` skills. The direct UXor CLI works
+independently of skill loading.
 If you approve the changes and trust this checkout to execute PHP, apply the plan and prepare the dev container.
 
 ```bash
@@ -303,8 +307,16 @@ vendor/bin/symple prepare --trust-project-code
 
 Expect `ready` and fresh wiring. Repeat preparation after changing services. To check the installed PHP,
 verify that `vendor/bin/mago list-files --command analyzer` includes
-`src/UXor/Attributes/SafeAttributesExtension.php`. With kit 0.4.1 and Mago 1.61.0 that file has
-formatting and complexity findings even when the page works. Run format, lint and analysis separately.
+`src/UXor/Attributes/SafeAttributesExtension.php`. The helper passes the default Mago 1.61.0 format,
+lint and analysis checks. Run all three with your project's configuration.
+
+With Docker available on the **host**, run the following from the trusted checkout. Symple checks
+the host tools locally and uses the PHP service for application probes. Confirm the reported roots
+match the host checkout and `/app`.
+
+```bash
+vendor/bin/symple environment --runtime=symfony-docker --probe --trust-project-code --format=json
+```
 
 Keep bindings that contain absolute host paths local. Start a new client session after changing the binding.
 On the **host**, use
@@ -440,8 +452,8 @@ normal workflow; review the resulting diff and reconcile customizations.
 When integrating the optional `minspec/uxor-companion` companion package ([Optional companion packages](#optional-companion-packages)),
 preserve the application's own instructions and check `resources/uxor/index.json` in the installed package if you
 need to confirm which kit release its bundled references represent. For kit-only use, adapt the
-[optional project snippet](https://github.com/minspec/uxor/blob/0.4.1/docs/PROJECT-AGENTS-SNIPPET.md)
+[optional project snippet](https://github.com/minspec/uxor/blob/0.4.2/docs/PROJECT-AGENTS-SNIPPET.md)
 if you want to keep UXor guidance alongside your application's existing instructions.
 
 Verify the installed components in their application context using
-[application testing](https://github.com/minspec/uxor/blob/0.4.1/docs/APPLICATION-TESTING.md).
+[application testing](https://github.com/minspec/uxor/blob/0.4.2/docs/APPLICATION-TESTING.md).
