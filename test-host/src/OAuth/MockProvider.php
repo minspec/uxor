@@ -14,9 +14,6 @@ use Symfony\Component\Security\Core\Exception\CustomUserMessageAuthenticationExc
  */
 final class MockProvider implements ProviderInterface
 {
-    private const AUTHORIZATIONS = 'uxor_fixture_oauth_authorizations';
-    private const GRANTS = 'uxor_fixture_oauth_grants';
-
     public function __construct(
         private readonly string $provider,
         private readonly RequestStack $requests,
@@ -31,8 +28,9 @@ final class MockProvider implements ProviderInterface
 
     public function authorizationUrl(string $state, string $verifier, string $nonce, string $redirectUri): string
     {
+        $session = $this->requests->getSession();
         $ticket = bin2hex(random_bytes(24));
-        $authorizations = $this->requests->getSession()->get(self::AUTHORIZATIONS, []);
+        $authorizations = FixtureGrantStore::authorizations($session);
         $authorizations[$ticket] = [
             'provider' => $this->provider,
             'state' => $state,
@@ -41,7 +39,7 @@ final class MockProvider implements ProviderInterface
             'redirect' => $redirectUri,
             'expires' => time() + 300,
         ];
-        $this->requests->getSession()->set(self::AUTHORIZATIONS, $authorizations);
+        $session->set(FixtureGrantStore::AUTHORIZATIONS, $authorizations);
 
         return $this->urls->generate('app_oauth_fixture_authorize', ['provider' => $this->provider, 'ticket' => $ticket]);
     }
@@ -49,64 +47,61 @@ final class MockProvider implements ProviderInterface
     /** @return array{provider: string, state: string, challenge: string, nonce: string, redirect: string, expires: int} */
     public function authorization(string $ticket): array
     {
-        $authorizations = $this->requests->getSession()->get(self::AUTHORIZATIONS, []);
-        $authorization = $authorizations[$ticket] ?? null;
-        if (!\is_array($authorization)) {
-            throw new CustomUserMessageAuthenticationException('This fixture sign-in expired. Start again.');
-        }
-        $provider = $authorization['provider'] ?? null;
-        $state = $authorization['state'] ?? null;
-        $challenge = $authorization['challenge'] ?? null;
-        $nonce = $authorization['nonce'] ?? null;
-        $redirect = $authorization['redirect'] ?? null;
-        $expires = $authorization['expires'] ?? null;
-        if (!\is_string($provider) || $provider !== $this->provider || !\is_string($state) || '' === $state
-            || !\is_string($challenge) || '' === $challenge || !\is_string($nonce) || '' === $nonce
-            || !\is_string($redirect) || '' === $redirect || !\is_int($expires) || $expires < time()) {
+        $authorization = FixtureGrantStore::authorizations($this->requests->getSession())[$ticket] ?? null;
+        if (null === $authorization || $authorization['provider'] !== $this->provider || $authorization['expires'] < time()) {
             throw new CustomUserMessageAuthenticationException('This fixture sign-in expired. Start again.');
         }
 
-        return ['provider' => $provider, 'state' => $state, 'challenge' => $challenge, 'nonce' => $nonce, 'redirect' => $redirect, 'expires' => $expires];
+        return $authorization;
     }
 
     public function finish(string $ticket, bool $approve, string $scenario): string
     {
+        $session = $this->requests->getSession();
         $authorization = $this->authorization($ticket);
-        $authorizations = $this->requests->getSession()->get(self::AUTHORIZATIONS, []);
+        $authorizations = FixtureGrantStore::authorizations($session);
         unset($authorizations[$ticket]);
-        $this->requests->getSession()->set(self::AUTHORIZATIONS, $authorizations);
+        $session->set(FixtureGrantStore::AUTHORIZATIONS, $authorizations);
 
         $parameters = ['state' => $authorization['state']];
         if (!$approve) {
             $parameters['error'] = 'access_denied';
         } else {
             $code = bin2hex(random_bytes(24));
-            $grants = $this->requests->getSession()->get(self::GRANTS, []);
+            $grants = FixtureGrantStore::grants($session);
             $grants[$code] = $authorization + ['scenario' => $scenario];
-            $this->requests->getSession()->set(self::GRANTS, $grants);
+            $session->set(FixtureGrantStore::GRANTS, $grants);
             $parameters['code'] = $code;
         }
 
-        return $authorization['redirect'].'?'.http_build_query($parameters, '', '&', PHP_QUERY_RFC3986);
+        return $authorization['redirect'].'?'.http_build_query($parameters, '', '&', \PHP_QUERY_RFC3986);
     }
 
     public function exchange(string $code, string $verifier, string $nonce, string $redirectUri): RemoteIdentity
     {
-        $grants = $this->requests->getSession()->get(self::GRANTS, []);
+        $session = $this->requests->getSession();
+        $grants = FixtureGrantStore::grants($session);
         $grant = $grants[$code] ?? null;
         unset($grants[$code]);
-        $this->requests->getSession()->set(self::GRANTS, $grants);
-        if (!\is_array($grant) || ($grant['provider'] ?? null) !== $this->provider || ($grant['expires'] ?? 0) < time()
+        $session->set(FixtureGrantStore::GRANTS, $grants);
+
+        if (
+            null === $grant
+            || $grant['provider'] !== $this->provider
+            || $grant['expires'] < time()
             || !hash_equals($grant['challenge'], hash('sha256', $verifier))
-            || !hash_equals($grant['nonce'], $nonce) || $grant['redirect'] !== $redirectUri) {
+            || !hash_equals($grant['nonce'], $nonce)
+            || $grant['redirect'] !== $redirectUri
+        ) {
             throw new CustomUserMessageAuthenticationException('The fixture provider rejected this sign-in. Start again.');
         }
 
         $scenario = $grant['scenario'];
-        $subject = 'other-account' === $scenario ? 'existing-'.$this->provider : 'ada-'.$this->provider;
-        if ('email-collision' === $scenario) {
-            $subject = 'unrelated-'.$this->provider;
-        }
+        $subject = match ($scenario) {
+            'other-account' => 'existing-'.$this->provider,
+            'email-collision' => 'unrelated-'.$this->provider,
+            default => 'ada-'.$this->provider,
+        };
         $email = match ($scenario) {
             'missing-email' => null,
             'email-collision', 'other-account' => 'existing@example.test',

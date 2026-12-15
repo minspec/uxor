@@ -3,7 +3,6 @@
 namespace App\Command;
 
 use App\AssetMapper\CompiledAssets;
-use Symfony\Component\AssetMapper\AssetMapper;
 use Symfony\Component\AssetMapper\ImportMap\ImportMapGenerator;
 use Symfony\Component\Console\Attribute\Argument;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -12,7 +11,6 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Filesystem\Filesystem;
-use Symfony\Component\Filesystem\Path;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\HttpKernel\TerminableInterface;
@@ -47,54 +45,37 @@ final class ExportStaticCommand
         string $basePath = '',
     ): int {
         $basePath = rtrim($basePath, '/');
-        if ('' !== $basePath && !preg_match('#^(/[A-Za-z0-9._-]+)+$#', $basePath)) {
-            $io->error(\sprintf('The base path "%s" is not a URL path like "/uxor".', $basePath));
+        $validation = StaticExportValidator::validate($dir, $basePath, $this->projectDir);
+        if (null !== $validation['error'] || null === $validation['dir']) {
+            $io->error($validation['error'] ?? 'Invalid export directory.');
 
-            return Command::INVALID;
+            return $validation['exitCode'];
         }
 
+        $targetDir = $validation['dir'];
         $public = $this->projectDir.'/public';
-        if (!is_file($public.'/assets/'.AssetMapper::MANIFEST_FILE_NAME)) {
-            $io->error('No compiled assets: run "bin/console tailwind:build" and "bin/console asset-map:compile" first.');
-
-            return Command::FAILURE;
-        }
-
-        $cwd = getcwd();
-        if (false === $cwd) {
-            $io->error('Could not determine the working directory for the runtime export.');
-
-            return Command::FAILURE;
-        }
-        $dir = Path::makeAbsolute($dir, $cwd);
-        if (Path::isBasePath($dir, $this->projectDir)) {
-            $io->error('Choose a dedicated directory for the runtime export.');
-
-            return Command::INVALID;
-        }
-        // The build wrapper stages these two trees before replacing an earlier export.
-        foreach (['assets', 'preview'] as $name) {
-            if (file_exists($dir.'/'.$name) || is_link($dir.'/'.$name)) {
-                $io->error(\sprintf('The runtime export path %s already exists. Choose an empty staging directory.', $dir.'/'.$name));
-
-                return Command::INVALID;
-            }
-        }
-
         $filesystem = new Filesystem();
         foreach (CompiledAssets::paths($filesystem, $public, $this->importMap) as $path) {
-            $filesystem->copy($public.$path, $dir.$path);
+            $filesystem->copy($public.$path, $targetDir.$path);
         }
 
         $pages = 0;
         foreach ($this->getPaths() as $path => $file) {
-            $html = $this->render($basePath, $path);
-            $filesystem->dumpFile($dir.'/'.$file, $html);
+            $filesystem->dumpFile($targetDir.'/'.$file, $this->render($basePath, $path));
             ++$pages;
         }
-        $io->success(\sprintf('%d pages and the compiled assets written to %s.', $pages, $dir));
+        $io->success(\sprintf('%d pages and the compiled assets written to %s.', $pages, $targetDir));
 
         return Command::SUCCESS;
+    }
+
+    /**
+     * A page as the static copy saves it: its preview links per theme, without Live's controller, and its asset URLs
+     * under the base path.
+     */
+    public static function rewrite(string $html, string $basePath, string $path): string
+    {
+        return StaticExportRewriter::rewrite($html, $basePath, $path);
     }
 
     /**
@@ -131,51 +112,5 @@ final class ExportStaticCommand
         }
 
         return self::rewrite((string) $response->getContent(), $basePath, $path);
-    }
-
-    /**
-     * A page as the static copy saves it: its preview links per theme, without Live's controller, and its asset URLs
-     * under the base path.
-     */
-    public static function rewrite(string $html, string $basePath, string $path): string
-    {
-        // A file cannot depend on the query string: the previews are saved per theme, in their own directory. A
-        // preview's own links (a table's sort and page links) carry more parameters after the theme: they follow it.
-        $html = self::checked(preg_replace_callback(
-            '#(/preview/[a-z0-9-]+/[a-z0-9-]+)\?theme=(light|dark)(?:(?:&amp;|&)([^"\'\s<>]*))?#',
-            static fn (array $match): string => $match[1].'/'.$match[2].'/'.(isset($match[3]) && '' !== $match[3] ? '?'.$match[3] : ''),
-            $html,
-        ), 'rewrite the preview links', $path);
-
-        // A preview's own forms (a table's search) point at the preview without its theme, sent as a field instead:
-        // on this page, they submit to the page's own directory
-        if (1 === preg_match('#^(/preview/[a-z0-9-]+/[a-z0-9-]+)\?theme=(light|dark)$#', $path, $preview)) {
-            $html = str_replace(
-                'action="'.$basePath.$preview[1].'"',
-                'action="'.$basePath.$preview[1].'/'.$preview[2].'/"',
-                $html,
-            );
-        }
-
-        // No server answers Live Components here: without their controller, a click does nothing instead of opening
-        // Live's error dialog (the recipe page says what needs the server)
-        $html = self::checked(preg_replace_callback(
-            '#\bdata-controller="([^"]*)"#',
-            static fn (array $match): string => 'data-controller="'.trim(self::checked(preg_replace('#(?:^|\s)live(?=\s|$)#', ' ', $match[1]), "remove Live's controller", $path)).'"',
-            $html,
-        ), "remove Live's controller", $path);
-
-        // AssetMapper prints absolute /assets/ URLs, which no base path changes (the compiled JS and CSS refer to each
-        // other relatively or through the importmap): the links, preloads and the importmap need the base path.
-        return self::checked(preg_replace('#(["\'])/assets/#', '$1'.$basePath.'/assets/', $html), 'prefix the asset URLs', $path);
-    }
-
-    /**
-     * The result of a preg_replace*() call: PCRE gives null on an error (its backtrack limit on a large page, invalid
-     * UTF-8), which would save an empty page or one left unrewritten, so the export fails naming the step instead.
-     */
-    private static function checked(?string $result, string $step, string $path): string
-    {
-        return $result ?? throw new \RuntimeException(\sprintf('The static export could not %s on %s: %s.', $step, $path, preg_last_error_msg()));
     }
 }
