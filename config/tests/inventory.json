@@ -2533,9 +2533,9 @@
         "coveredBy": "`ExportStaticAssetsTest`"
       },
       {
-        "guarantee": "A PCRE error while the static export rewrites a page (each step: preview links, Live's controller, asset URLs) fails the export naming the step and the page, never saving an empty or unrewritten page; within the limit the page is rewritten as before",
+        "guarantee": "Static previews remove only the live controller token, route local links and forms by theme and prefix asset URLs in attributes and import maps. Scripts, comments, example text and external URLs stay intact. Invalid import map JSON fails the export with the preview path.",
         "scope": "unit",
-        "coveredBy": "`ExportStaticRewriteTest` (each case in its own PHP process, JIT off)"
+        "coveredBy": "`ExportStaticRewriteTest`"
       },
       {
         "guarantee": "A PCRE error while reading a recipe README's examples (`KitReader::getExamples()`) fails naming the step, never reading as no examples or giving an example the id `default`; within the limit the same README gives its examples; manifest access matches before and after loading the kit and example heading slugs and numeric option keys stay consistent",
