@@ -9,7 +9,6 @@ use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\AbstractTypeExtension;
 use Symfony\Component\Form\Extension\Core\Type\FormType;
-use Symfony\Component\Form\FormExtensionInterface;
 use Symfony\Component\Form\FormFactory;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Form\FormInterface;
@@ -298,7 +297,7 @@ final class DropzonePlaceholderTest extends KernelTestCase
     {
         $preloaded = new PreloadedExtension($types, [] === $extensions ? [] : [DropzoneType::class => $extensions]);
 
-        return new FormFactory(new FormRegistry([self::hostService(FormExtensionInterface::class, 'form.extension'), $preloaded], new ResolvedFormTypeFactory()));
+        return new FormFactory(new FormRegistry([self::hostFormExtension(), $preloaded], new ResolvedFormTypeFactory()));
     }
 
     /**
@@ -358,7 +357,7 @@ final class DropzonePlaceholderTest extends KernelTestCase
                 $view->vars['attr']['data-app'] = 'kept';
             }
         };
-        $container = self::hostService(FormExtensionInterface::class, 'form.extension');
+        $container = self::hostFormExtension();
         $preloaded = new PreloadedExtension([], [DropzoneType::class => [$app]]);
 
         return new FormFactory(new FormRegistry($appFirst ? [$preloaded, $container] : [$container, $preloaded], new ResolvedFormTypeFactory()));

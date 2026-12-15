@@ -12,7 +12,6 @@ use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\UX\TwigComponent\Test\InteractsWithTwigComponents;
 use Symfony\UX\TwigComponent\Test\RenderedComponent;
 
@@ -176,7 +175,7 @@ final class ComponentsTest extends KernelTestCase
     public function testASectionNavIsANavigationListOfLinksMarkingTheCurrentSection(): void
     {
         // the page of the route `app_settings_account`, as the router leaves it on the request
-        self::hostService(RequestStack::class, 'request_stack')->push(new Request(attributes: ['_route' => 'app_settings_account']));
+        self::hostRequestStack()->push(new Request(attributes: ['_route' => 'app_settings_account']));
 
         $html = self::hostTwig()->createTemplate(<<<'TWIG'
             <twig:SectionNav label="Settings" orientation="sideways">
@@ -237,7 +236,8 @@ final class ComponentsTest extends KernelTestCase
 
     public function testEveryFormBlockRendersRootAndFieldErrorsOnceWithUniqueIds(): void
     {
-        $factory = self::hostService(FormFactoryInterface::class);
+        $factory = self::getContainer()->get(FormFactoryInterface::class);
+        self::checkHostService($factory, FormFactoryInterface::class);
         $twig = self::hostTwig();
 
         foreach (\App\Kit\PreviewForms::formBlocks() as $recipe => $spec) {
@@ -263,7 +263,8 @@ final class ComponentsTest extends KernelTestCase
 
     public function testFormPageRendersRootFormErrorsOnceInCustomFieldLayout(): void
     {
-        $factory = self::hostService(FormFactoryInterface::class);
+        $factory = self::getContainer()->get(FormFactoryInterface::class);
+        self::checkHostService($factory, FormFactoryInterface::class);
         $twig = self::hostTwig();
 
         $form = $factory->createBuilder(FormType::class, null, ['csrf_protection' => false])

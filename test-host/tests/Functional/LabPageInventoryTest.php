@@ -8,7 +8,6 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Exception\MethodNotAllowedException;
 use Symfony\Component\Routing\Exception\ResourceNotFoundException;
 use Symfony\Component\Routing\Matcher\RequestMatcherInterface;
-use Symfony\Component\Routing\RouterInterface;
 
 final class LabPageInventoryTest extends KernelTestCase
 {
@@ -23,7 +22,7 @@ final class LabPageInventoryTest extends KernelTestCase
     public function testEveryRegisteredLabPageIsScanned(): void
     {
         self::bootKernel();
-        $router = self::hostService(RouterInterface::class, 'router');
+        $router = self::hostRouter();
         self::assertInstanceOf(RequestMatcherInterface::class, $router);
 
         $getRoutes = [];

@@ -6,7 +6,6 @@ use App\Tests\Support\HostServices;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\UX\Toolkit\Recipe\Recipe;
-use UXor\Kit\KitReader;
 
 /**
  * Reading a recipe's README examples (KitReader::getExamples()): a PCRE error, such as its backtrack limit on a long
@@ -33,7 +32,7 @@ final class KitReaderPcreTest extends KernelTestCase
     #[DataProvider('failingSteps')]
     public function testAPcreErrorFailsNamingTheStep(string $doc, string $step): void
     {
-        $reader = self::hostService(KitReader::class);
+        $reader = self::hostKitReader();
         $button = $reader->getRecipe('button');
         self::assertNotNull($button);
         $recipe = new Recipe($button->name, $button->absolutePath, $button->manifest, $doc);
@@ -54,7 +53,7 @@ final class KitReaderPcreTest extends KernelTestCase
 
     public function testTheSameReadmeGivesItsExamplesWithinTheLimit(): void
     {
-        $reader = self::hostService(KitReader::class);
+        $reader = self::hostKitReader();
         $button = $reader->getRecipe('button');
         self::assertNotNull($button);
         $doc = "# Button\n\n## Sizes\n\n```x\n".str_repeat(str_repeat('a', 200)."\n", 100)."```\n\n```twig {\"preview\": true}\n<twig:Button/>\n```\n";

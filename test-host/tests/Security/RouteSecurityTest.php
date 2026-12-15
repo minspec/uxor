@@ -4,7 +4,6 @@ namespace App\Tests\Security;
 
 use App\Tests\Support\HostServices;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
-use Symfony\Component\Routing\RouterInterface;
 
 final class RouteSecurityTest extends WebTestCase
 {
@@ -16,7 +15,7 @@ final class RouteSecurityTest extends WebTestCase
     public function testEveryTestHostRouteDeclaresItsTrustBoundaryAndMethods(): void
     {
         self::bootKernel();
-        $router = self::hostService(RouterInterface::class, 'router');
+        $router = self::hostRouter();
 
         $found = [];
         foreach ($router->getRouteCollection() as $name => $route) {
