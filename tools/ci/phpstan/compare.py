@@ -144,7 +144,12 @@ def check_editor_types(rows: list[dict]) -> list[dict]:
 
 
 def controls(binary: str) -> dict:
-    if run("php", str(FIXTURES / "verify.php")).stdout != b"OK\n":
+    verifier = str(FIXTURES / "verify.php")
+    try:
+        result = run("php", verifier)
+    except RuntimeError as error:
+        raise ValueError(f"Positive controls failed. Run php {verifier} for the failing example.") from error
+    if result.stdout != b"OK\n":
         raise ValueError("The positive PHP controls did not complete")
     pairs = {str(FIXTURES / case / f"{side}.php") for case in CONTROLS for side in ("good", "bad")}
     lines = evaluated_lines(pairs)

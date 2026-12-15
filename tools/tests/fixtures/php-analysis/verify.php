@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace UXor\AnalysisEvaluation;
 
-use PHPUnit\Framework\Assert;
 use Symfony\Component\DependencyInjection\Container;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -17,17 +16,24 @@ require __DIR__.'/phpunit_narrowing/good.php';
 require __DIR__.'/symfony_argument/good.php';
 require __DIR__.'/semver.php';
 
-Assert::assertSame(3, Good\ReturnType\countResults());
-Assert::assertNull(Good\NullableReceiver\formatDate(null));
-Assert::assertSame('2026-01-02', Good\NullableReceiver\formatDate(new \DateTimeImmutable('2026-01-02')));
-Assert::assertSame(201, Good\PhpUnitNarrowing\readStatus(new Response(status: 201)));
+function check(bool $passed, string $case): void
+{
+    if (!$passed) {
+        throw new \RuntimeException('Unexpected result from '.$case);
+    }
+}
+
+check(3 === Good\ReturnType\countResults(), 'countResults()');
+check(null === Good\NullableReceiver\formatDate(null), 'formatDate(null)');
+check('2026-01-02' === Good\NullableReceiver\formatDate(new \DateTimeImmutable('2026-01-02')), 'formatDate(date)');
+check(201 === Good\PhpUnitNarrowing\readStatus(new Response(status: 201)), 'readStatus()');
 
 $container = new Container();
 $stack = new RequestStack();
 $container->set('request_stack', $stack);
 Good\SymfonyArgument\pushRequest($container);
-Assert::assertInstanceOf(Request::class, $stack->pop());
+check($stack->pop() instanceof Request, 'pushRequest()');
 
-Assert::assertTrue(supportsVersion('1.2.3'));
-Assert::assertFalse(supportsVersion('2.0.0'));
+check(supportsVersion('1.2.3'), 'supportsVersion(1.2.3)');
+check(!supportsVersion('2.0.0'), 'supportsVersion(2.0.0)');
 echo "OK\n";
