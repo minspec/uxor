@@ -7,13 +7,11 @@ use App\Form\LoginType;
 use App\Form\ProfileType;
 use App\Form\RegistrationType;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Authentication\AuthenticationUtils;
-use Symfony\Component\Security\Http\Event\LogoutEvent;
 
 /**
  * The layout fixture: each page layout of the kit (`layouts/*.html.twig`) as a full page, holding the blocks and
@@ -54,7 +52,11 @@ final class LabLayoutsController extends AbstractController
             return $this->redirectToRoute('app_lab_layouts_settings_profile', [], Response::HTTP_SEE_OTHER);
         }
 
-        return $this->renderSettings('lab/layouts/settings_profile.html.twig', ['form' => $form, 'profile' => self::PROFILE], $form->isSubmitted() ? 422 : 200);
+        return $this->render(
+            'lab/layouts/settings_profile.html.twig',
+            ['sections' => self::SETTINGS_SECTIONS, 'form' => $form, 'profile' => self::PROFILE],
+            new Response(null, $form->isSubmitted() ? 422 : 200),
+        );
     }
 
     /**
@@ -73,13 +75,21 @@ final class LabLayoutsController extends AbstractController
             return $this->redirectToRoute('app_lab_layouts_settings_two', [], Response::HTTP_SEE_OTHER);
         }
 
-        return $this->renderSettings('lab/layouts/settings_section.html.twig', ['section' => self::SETTINGS_SECTIONS[$_route], 'form' => $form], $form->isSubmitted() ? 422 : 200);
+        return $this->render(
+            'lab/layouts/settings_section.html.twig',
+            ['sections' => self::SETTINGS_SECTIONS, 'section' => self::SETTINGS_SECTIONS[$_route], 'form' => $form],
+            new Response(null, $form->isSubmitted() ? 422 : 200),
+        );
     }
 
     #[Route('/settings/three', name: 'app_lab_layouts_settings_three', methods: ['GET'])]
     public function settingsThree(string $_route): Response
     {
-        return $this->renderSettings('lab/layouts/settings_section.html.twig', ['section' => self::SETTINGS_SECTIONS[$_route], 'form' => null]);
+        return $this->render('lab/layouts/settings_section.html.twig', [
+            'sections' => self::SETTINGS_SECTIONS,
+            'section' => self::SETTINGS_SECTIONS[$_route],
+            'form' => null,
+        ]);
     }
 
     #[Route('/auth/login', name: 'app_lab_layouts_login', methods: ['GET', 'POST'], options: ['uxor_csrf' => 'firewall-form'])]
@@ -94,15 +104,6 @@ final class LabLayoutsController extends AbstractController
     public function logout(): never
     {
         throw new \LogicException('The firewall handles the logout.');
-    }
-
-    /**
-     * A flash message for the login page (the auth layout), after the firewall has invalidated the session.
-     */
-    #[AsEventListener(event: LogoutEvent::class, dispatcher: 'security.event_dispatcher.main', priority: -100)]
-    public function onLogout(LogoutEvent $event): void
-    {
-        $event->getRequest()->getSession()->getFlashBag()->add('info', 'You are signed out.');
     }
 
     #[Route('/auth/signup', name: 'app_lab_layouts_signup', methods: ['GET', 'POST'], options: ['uxor_csrf' => 'symfony-form'])]
@@ -142,13 +143,5 @@ final class LabLayoutsController extends AbstractController
     public function error(): Response
     {
         return $this->render('lab/layouts/error.html.twig', [], new Response(null, Response::HTTP_NOT_FOUND));
-    }
-
-    /**
-     * @param array<string, mixed> $parameters
-     */
-    private function renderSettings(string $template, array $parameters, int $status = 200): Response
-    {
-        return $this->render($template, ['sections' => self::SETTINGS_SECTIONS, ...$parameters], new Response(null, $status));
     }
 }
