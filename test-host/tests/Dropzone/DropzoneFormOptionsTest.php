@@ -2,6 +2,7 @@
 
 namespace App\Tests\Dropzone;
 
+use App\Tests\Support\HostServices;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\DomCrawler\Crawler;
@@ -21,6 +22,7 @@ use Twig\Loader\FilesystemLoader;
  */
 final class DropzoneFormOptionsTest extends KernelTestCase
 {
+    use HostServices;
     use InteractsWithTwigComponents;
 
     private const CONTROLLER = '[data-controller~="symfony--ux-dropzone--dropzone"]';
@@ -322,8 +324,8 @@ final class DropzoneFormOptionsTest extends KernelTestCase
     /** @param array<string, mixed> $options */
     private function renderForm(array $options, string $theme = ''): string
     {
-        $form = self::getContainer()->get('form.factory')->createNamed('upload', DropzoneType::class, null, $options);
-        $twig = self::getContainer()->get('twig');
+        $form = self::hostFormFactory()->createNamed('upload', DropzoneType::class, null, $options);
+        $twig = self::hostTwig();
         $source = '{{ form_widget(form) }}';
         if ('' !== $theme) {
             // an app's own form theme: a template of its own, on a namespace of the test's
@@ -351,7 +353,7 @@ final class DropzoneFormOptionsTest extends KernelTestCase
      */
     private function submit(array $options, int $count): FormInterface
     {
-        $form = self::getContainer()->get('form.factory')->createNamed('upload', DropzoneType::class, null, ['csrf_protection' => false] + $options);
+        $form = self::hostFormFactory()->createNamed('upload', DropzoneType::class, null, ['csrf_protection' => false] + $options);
         $files = [];
         for ($i = 0; $i < $count; ++$i) {
             $path = (string) tempnam(sys_get_temp_dir(), 'dropzone-');

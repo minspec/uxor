@@ -2,6 +2,7 @@
 
 namespace App\Tests\Functional;
 
+use App\Tests\Support\HostServices;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Form\FormTypeInterface;
@@ -14,6 +15,8 @@ use Symfony\Component\Form\FormTypeInterface;
  */
 final class FormTypesDeprecationTest extends KernelTestCase
 {
+    use HostServices;
+
     /** @return iterable<string, array{class-string<FormTypeInterface<mixed>>}> */
     public static function formTypes(): iterable
     {
@@ -29,7 +32,7 @@ final class FormTypesDeprecationTest extends KernelTestCase
     #[DataProvider('formTypes')]
     public function testTheFormTypeBuildsWithoutADeprecation(string $class): void
     {
-        $factory = static::getContainer()->get('form.factory');
+        $factory = self::hostFormFactory();
 
         $deprecations = [];
         set_error_handler(static function (int $level, string $message) use (&$deprecations): bool {

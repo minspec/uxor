@@ -3,6 +3,7 @@
 namespace App\Tests\Twig;
 
 use App\Tests\Snapshot\Html5Driver;
+use App\Tests\Support\HostServices;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Snapshots\MatchesSnapshots;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -22,6 +23,7 @@ use Symfony\UX\TwigComponent\Test\RenderedComponent;
  */
 final class ComponentsTest extends KernelTestCase
 {
+    use HostServices;
     use InteractsWithTwigComponents;
     use MatchesSnapshots;
 
@@ -65,7 +67,7 @@ final class ComponentsTest extends KernelTestCase
     public function testBreadcrumb(): void
     {
         // a component with parts: a template in the `<twig:…>` syntax, as a page writes it
-        $html = self::getContainer()->get('twig')->createTemplate(<<<'TWIG'
+        $html = self::hostTwig()->createTemplate(<<<'TWIG'
             <twig:Breadcrumb>
                 <twig:Breadcrumb:Item href="/">Home</twig:Breadcrumb:Item>
                 <twig:Breadcrumb:Item href="/projects">Projects</twig:Breadcrumb:Item>
@@ -153,7 +155,7 @@ final class ComponentsTest extends KernelTestCase
                 </twig:NavMenu:Submenu>
             </twig:NavMenu:Submenu>
             TWIG;
-        $html = self::getContainer()->get('twig')->createTemplate(
+        $html = self::hostTwig()->createTemplate(
             '<twig:NavMenu id="site">'.$items.'</twig:NavMenu><twig:NavMenu id="drawer" orientation="vertical">'.$items.'</twig:NavMenu>'
         )->render(['name' => 'page', 'route' => 'app_page', 'active' => true, 'id' => 'outer']);
         $rendered = new RenderedComponent($html);
@@ -173,9 +175,9 @@ final class ComponentsTest extends KernelTestCase
     public function testASectionNavIsANavigationListOfLinksMarkingTheCurrentSection(): void
     {
         // the page of the route `app_settings_account`, as the router leaves it on the request
-        self::getContainer()->get('request_stack')->push(new Request(attributes: ['_route' => 'app_settings_account']));
+        self::hostRequestStack()->push(new Request(attributes: ['_route' => 'app_settings_account']));
 
-        $html = self::getContainer()->get('twig')->createTemplate(<<<'TWIG'
+        $html = self::hostTwig()->createTemplate(<<<'TWIG'
             <twig:SectionNav label="Settings" orientation="sideways">
                 <twig:SectionNav:Item href="/settings/profile" route="app_settings_profile">Profile</twig:SectionNav:Item>
                 <twig:SectionNav:Item href="/settings/account" route="app_settings_account">Account</twig:SectionNav:Item>
@@ -209,7 +211,7 @@ final class ComponentsTest extends KernelTestCase
             ['id' => 'A/B', 'customer' => 'Linus', 'status' => 'refunded', 'total' => '$30', 'revision' => 1, 'changed' => true],
         ];
 
-        $html = self::getContainer()->get('twig')->createTemplate(
+        $html = self::hostTwig()->createTemplate(
             '<twig:DashboardHome idPrefix="eu" :orders="orders" /><twig:DashboardHome idPrefix="us" :orders="orders" />'
         )->render(['orders' => $orders]);
         $crawler = (new RenderedComponent($html))->crawler();
@@ -234,8 +236,9 @@ final class ComponentsTest extends KernelTestCase
 
     public function testEveryFormBlockRendersRootAndFieldErrorsOnceWithUniqueIds(): void
     {
-        $factory = self::getContainer()->get(\Symfony\Component\Form\FormFactoryInterface::class);
-        $twig = self::getContainer()->get('twig');
+        $factory = self::getContainer()->get(FormFactoryInterface::class);
+        self::checkHostService($factory, FormFactoryInterface::class);
+        $twig = self::hostTwig();
 
         foreach (\App\Kit\PreviewForms::formBlocks() as $recipe => $spec) {
             $form = $factory->create($spec['formType'], null, ['csrf_protection' => false]);
@@ -261,7 +264,8 @@ final class ComponentsTest extends KernelTestCase
     public function testFormPageRendersRootFormErrorsOnceInCustomFieldLayout(): void
     {
         $factory = self::getContainer()->get(FormFactoryInterface::class);
-        $twig = self::getContainer()->get('twig');
+        self::checkHostService($factory, FormFactoryInterface::class);
+        $twig = self::hostTwig();
 
         $form = $factory->createBuilder(FormType::class, null, ['csrf_protection' => false])
             ->add('name', TextType::class)
@@ -276,7 +280,7 @@ final class ComponentsTest extends KernelTestCase
 
     public function testNotificationCenterHandlesNonNumericUnreadCountAndUserMenuWiresCsrfProtection(): void
     {
-        $twig = self::getContainer()->get('twig');
+        $twig = self::hostTwig();
 
         $notifHtml = $twig->createTemplate(
             '<twig:NotificationCenter id="nc-test" :open="true" unreadCount="" :items="[{title: \'Deployed\', unread: true}]" />'
@@ -301,7 +305,7 @@ final class ComponentsTest extends KernelTestCase
     public function testApiTokensUsesEphemeralRevealWithoutDuplicatingSecret(): void
     {
         $secret = 'ux_live_once_only_secret_987654';
-        $html = self::getContainer()->get('twig')->createTemplate(
+        $html = self::hostTwig()->createTemplate(
             '<twig:ApiTokens idPrefix="tok-test" :createdToken="secret" />'
         )->render(['secret' => $secret]);
         $crawler = (new RenderedComponent($html))->crawler();
@@ -327,7 +331,7 @@ final class ComponentsTest extends KernelTestCase
 
     public function testTier2AuthAndSettingsStructuralContracts(): void
     {
-        $twig = self::getContainer()->get('twig');
+        $twig = self::hostTwig();
 
         // ResetPasswordForm renders expired state cleanly when form is omitted (null).
         $expiredHtml = $twig->createTemplate(
@@ -361,7 +365,7 @@ final class ComponentsTest extends KernelTestCase
 
     public function testPricingTableUsesBrandVariantAndBottomAlignedCta(): void
     {
-        $html = self::getContainer()->get('twig')->createTemplate('<twig:PricingTable :plans="plans" />')->render([
+        $html = self::hostTwig()->createTemplate('<twig:PricingTable :plans="plans" />')->render([
             'plans' => [
                 ['name' => 'Starter', 'price' => '$0', 'features' => [], 'ctaLabel' => 'Start free', 'ctaHref' => '/signup'],
                 ['name' => 'Pro', 'price' => '$29', 'featured' => true, 'features' => ['Unlimited'], 'ctaLabel' => 'Start Pro', 'ctaHref' => '/signup?plan=pro'],
@@ -377,7 +381,7 @@ final class ComponentsTest extends KernelTestCase
 
     public function testTier1AndTier3BlockBranchesAndStateContracts(): void
     {
-        $twig = self::getContainer()->get('twig');
+        $twig = self::hostTwig();
 
         // DangerZone: method override renders hidden _method input; confirmLabel propagates past ConfirmDialog; disabled omits form and token and links reason.
         $dzActive = (new RenderedComponent($twig->createTemplate(
@@ -470,7 +474,7 @@ final class ComponentsTest extends KernelTestCase
 
     public function testAccordionItemIdsStayUniqueForDistinctValues(): void
     {
-        $twig = self::getContainer()->get('twig');
+        $twig = self::hostTwig();
         $values = [
             'shipping-cost',
             'shipping cost',
@@ -511,7 +515,7 @@ final class ComponentsTest extends KernelTestCase
 
     public function testResourceIndexSkipsContentSlotEvaluationWhenEmpty(): void
     {
-        $twig = self::getContainer()->get('twig');
+        $twig = self::hostTwig();
         $html = $twig->createTemplate(
             '<twig:ResourceIndex title="Projects" :empty="true" emptyTitle="No projects">'
             .'<twig:block name="content">{{ items[0].name }}</twig:block>'
