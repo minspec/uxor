@@ -37,6 +37,8 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 
 ### Fixed
 
+- Static previews now disable Live components with either style of attribute quotes and preserve
+  example text, inline scripts and links to other sites.
 - OAuth keeps numeric state keys intact when it evicts an older sign-in attempt from the session.
 - The shared `attributes` recipe now passes default Mago 1.61.0 formatting, lint and analysis in consuming
   applications. The Twig filters keep their names and arguments. For an existing installation, compare

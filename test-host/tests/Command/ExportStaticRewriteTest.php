@@ -22,8 +22,10 @@ final class ExportStaticRewriteTest extends TestCase
 
         self::assertSame('other live-search', $page->getElementById('one')?->getAttribute('data-controller'));
         self::assertSame('table', $page->getElementById('two')?->getAttribute('data-controller'));
-        self::assertSame('', $page->getElementById('three')?->getAttribute('data-controller'));
-        self::assertSame('Cart', $page->getElementById('three')?->getAttribute('data-live-name-value'));
+        $cart = $page->getElementById('three');
+        self::assertNotNull($cart);
+        self::assertSame('', $cart->getAttribute('data-controller'));
+        self::assertSame('Cart', $cart->getAttribute('data-live-name-value'));
     }
 
     public function testExampleTextCommentsAndOrdinaryScriptsStayIntact(): void
@@ -36,9 +38,10 @@ final class ExportStaticRewriteTest extends TestCase
         $code = $page->querySelector('code');
 
         self::assertSame("const example = '$example';", $page->querySelector('script')?->textContent);
-        self::assertSame($example, $code?->previousSibling?->nodeValue);
-        self::assertSame($example, $code?->textContent);
-        self::assertSame($example, $code?->getAttribute('title'));
+        self::assertNotNull($code);
+        self::assertSame($example, $code->previousSibling?->nodeValue);
+        self::assertSame($example, $code->textContent);
+        self::assertSame($example, $code->getAttribute('title'));
     }
 
     public function testPreviewLinksPreserveTheQueryAndFragmentAndOnlyTheCurrentFormGetsATheme(): void
@@ -50,8 +53,10 @@ final class ExportStaticRewriteTest extends TestCase
             <form id="search" action="/uxor/search"></form>
             HTML);
 
-        self::assertSame('/uxor/preview/button/default/light/?sort=name&dir=asc#rows', $page->querySelector('a')?->getAttribute('href'));
-        self::assertSame('Étape', $page->querySelector('a')?->textContent);
+        $link = $page->querySelector('a');
+        self::assertNotNull($link);
+        self::assertSame('/uxor/preview/button/default/light/?sort=name&dir=asc#rows', $link->getAttribute('href'));
+        self::assertSame('Étape', $link->textContent);
         self::assertSame('https://example.com/preview/button/default?theme=light', $page->getElementById('other')?->getAttribute('href'));
         self::assertSame('/uxor/preview/data-table/default/dark/', $page->querySelector('form')?->getAttribute('action'));
         self::assertSame('/uxor/search', $page->getElementById('search')?->getAttribute('action'));
@@ -84,7 +89,7 @@ final class ExportStaticRewriteTest extends TestCase
             'scopes' => ['/uxor/assets/lib/' => ['util' => '/uxor/assets/util-123.js']],
             'integrity' => ['/uxor/assets/app.js' => 'sha384-example'],
             'other' => ['text' => '/assets/literal', 'example' => '</script>'],
-        ], json_decode($script->textContent, associative: true, flags: \JSON_THROW_ON_ERROR));
+        ], json_decode($script->textContent ?? '', associative: true, flags: \JSON_THROW_ON_ERROR));
     }
 
     public function testRootExportKeepsAssetUrlsAndMovesTheThemeIntoThePath(): void
@@ -95,10 +100,26 @@ final class ExportStaticRewriteTest extends TestCase
         self::assertSame('/assets/icon.svg', $page->querySelector('img')?->getAttribute('src'));
     }
 
+    public function testAPrefixUnderAssetsIsAppliedOnlyOnce(): void
+    {
+        $page = self::rewrite(<<<'HTML'
+            <a href="/assets/kit/preview/button/default?tag=a%2Bb&amp;theme=light&amp;tag=b#rows">Open</a>
+            <img src="/assets/kit/assets/icon.svg">
+            <script type="importmap">{"imports":{"app":"/assets/kit/assets/app.js"}}</script>
+            HTML, '/assets/kit');
+
+        self::assertSame('/assets/kit/preview/button/default/light/?tag=a%2Bb&tag=b#rows', $page->querySelector('a')?->getAttribute('href'));
+        self::assertSame('/assets/kit/assets/icon.svg', $page->querySelector('img')?->getAttribute('src'));
+        self::assertJsonStringEqualsJsonString(
+            '{"imports":{"app":"/assets/kit/assets/app.js"}}',
+            $page->querySelector('script')->textContent ?? '',
+        );
+    }
+
     public function testInvalidImportMapFailsTheExportWithThePreviewPath(): void
     {
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('import map on '.self::PATH);
+        $this->expectExceptionMessageIsOrContains('import map on '.self::PATH);
 
         self::rewrite('<script type="importmap">{"imports":</script>');
     }

@@ -4,41 +4,46 @@ declare(strict_types=1);
 
 namespace App\Command;
 
+use Dom\HTMLDocument;
 use Symfony\Component\DependencyInjection\Attribute\Exclude;
 
-/**
- * Rewrites rendered preview HTML for static export: per-theme directories, Live removal, and asset base paths.
- */
+/** Adapt a rendered preview to the theme directories and assets served by the static site. */
 #[Exclude]
 final class StaticExportRewriter
 {
     public static function rewrite(string $html, string $basePath, string $path): string
     {
-        $html = self::checked(preg_replace_callback(
-            '#(/preview/[a-z0-9-]+/[a-z0-9-]+)\?theme=(light|dark)(?:(?:&amp;|&)([^"\'\s<>]*))?#',
-            static fn (array $match): string => $match[1].'/'.$match[2].'/'.(isset($match[3]) && '' !== $match[3] ? '?'.$match[3] : ''),
-            $html,
-        ), 'rewrite the preview links', $path);
+        $document = HTMLDocument::createFromString($html, \LIBXML_NOERROR, 'UTF-8');
+        $urls = new StaticPreviewUrls($basePath);
+        $current = $basePath.explode('?', $path, limit: 2)[0];
 
-        if (1 === preg_match('#^(/preview/[a-z0-9-]+/[a-z0-9-]+)\?theme=(light|dark)$#', $path, $preview)) {
-            $html = str_replace(
-                'action="'.$basePath.$preview[1].'"',
-                'action="'.$basePath.$preview[1].'/'.$preview[2].'/"',
-                $html,
-            );
+        foreach ($document->getElementsByTagName('*') as $element) {
+            // Live has no server on the static site. Keep the other controllers on the same element.
+            if ($element->matches('[data-controller~="live"]')) {
+                $controllers = (string) $element->getAttribute('data-controller');
+                $tokens = explode(' ', strtr($controllers, from: "\t\n\f\r", to: '    '));
+                $element->setAttribute('data-controller', implode(' ', array_diff($tokens, ['live', ''])));
+            }
+
+            // Search forms send the theme as a field, but need to submit to the saved page.
+            if ('form' === $element->localName && $current === $element->getAttribute('action')) {
+                $element->setAttribute('action', $urls->preview($basePath.$path));
+            }
+            if ($element->matches('a[href], area[href]')) {
+                $element->setAttribute('href', $urls->preview((string) $element->getAttribute('href')));
+            }
+
+            foreach (['href', 'src', 'poster'] as $attribute) {
+                $value = $element->getAttribute($attribute);
+                if (null !== $value && str_starts_with($value, '/assets/')) {
+                    $element->setAttribute($attribute, $urls->asset($value));
+                }
+            }
+            if ($element->matches('script[type="importmap" i]')) {
+                $element->textContent = StaticImportMap::rewrite($element->textContent ?? '', $urls, $path);
+            }
         }
 
-        $html = self::checked(preg_replace_callback(
-            '#\bdata-controller="([^"]*)"#',
-            static fn (array $match): string => 'data-controller="'.trim(self::checked(preg_replace('#(?:^|\s)live(?=\s|$)#', ' ', $match[1]), "remove Live's controller", $path)).'"',
-            $html,
-        ), "remove Live's controller", $path);
-
-        return self::checked(preg_replace('#(["\'])/assets/#', '$1'.$basePath.'/assets/', $html), 'prefix the asset URLs', $path);
-    }
-
-    private static function checked(?string $result, string $step, string $path): string
-    {
-        return $result ?? throw new \RuntimeException(\sprintf('The static export could not %s on %s: %s.', $step, $path, preg_last_error_msg()));
+        return $document->saveHtml();
     }
 }
