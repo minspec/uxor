@@ -7,31 +7,32 @@ application with zero runtime lock-in.
 
 ### Option 1 — Fast start with a coding agent (Recommended, dev-only)
 
-Review the optional companion repositories linked under [Optional companion packages](#optional-companion-packages)
-before approving their Composer plugins, then run these commands from your Symfony application root:
+New project? Follow the [Symfony Docker quick start](#symfony-docker-quick-start) from an empty directory to a working page.
+For an existing Symfony application, run the following commands in its PHP environment from the project root.
+Review [Optional companion packages](#optional-companion-packages) before authorizing the two Composer plugins.
 
 ```bash
-composer config minimum-stability beta
-composer config prefer-stable true
+composer require symfony/twig-bundle symfony/ux-twig-component symfony/monolog-bundle
 composer config allow-plugins.symfony/ai-mate-composer-plugin true
 composer config allow-plugins.minspec/symple true
-composer require --dev minspec/uxor-companion
+composer require --dev minspec/uxor-companion:^0.2 \
+    'symfony/ai-mate:^1.0@beta' 'symfony/ai-mate-composer-plugin:^1.0@beta' \
+    'symfony/ai-monolog-mate-extension:^1.0@beta' 'symfony/ai-symfony-mate-extension:^1.0@beta'
 ```
 
-`minimum-stability: beta` (paired with `prefer-stable: true` so stable packages still win) is currently required
-because `symfony/ai-mate` and `symfony/ai-mate-composer-plugin` are in `1.0.0-BETA1`. One `require-dev` install
-brings in UXor Companion (`vendor/bin/uxor` plus Symfony AI Mate tools and skills), `symfony/ux-toolkit`,
-`symfony/http-client`, and `minspec/symple` (Mago static analysis, Serena PHP LSP/MCP, and headless browser
-diagnostics with Symfony Profiler correlation; `auto-setup: false` by default). Production installs with `--no-dev`
-omit these dev packages and binaries; the `allow-plugins` entries (and any `minimum-stability` / `prefer-stable`
-settings) stay in `composer.json` — remove them with `composer config --unset` if you later drop the companions.
+On a fresh skeleton, Flex registers TwigBundle, TwigComponentBundle and MonologBundle in every environment.
+Install those three as runtime dependencies first. Otherwise the dev install can fail on a missing
+`property_accessor` or a clean production boot can fail on a missing bundle. In an existing app, keep compatible
+runtime requirements already in place and check `config/bundles.php` before adding Monolog.
 
-Then tell your coding agent: *"Set up UXor in this Symfony app and build [your screen]."* The bundled skills
-(`uxor-setup`, `uxor-build`, `uxor-verify`) handle prerequisites, recipe planning and installation, wiring checks,
-and live verification.
+The four package-specific beta allowances keep the project's `minimum-stability` at its default of `stable`.
+Companion adds `vendor/bin/uxor`, Symfony AI Mate tools and skills, Symfony UX Toolkit, the HTTP client and
+Symple. A production install with `--no-dev` omits the dev tools. Plugin permissions remain in `composer.json`
+until you unset them. Symple defaults to `auto-setup: false`.
 
-See [Optional companion packages](#optional-companion-packages) for repository links, compatibility, plugin controls
-(including how to disable or replace `minspec/symple`), and private vulnerability reporting.
+Continue with [the application setup](#requirements) and [installation](#installation). The
+[Docker walkthrough](#symfony-docker-quick-start) also shows how to check the selected kit revision,
+activate Mate and verify the result in a browser.
 
 ### Option 2 — Recipes only (Zero dev companion packages)
 
@@ -110,6 +111,271 @@ php bin/console ux:install <recipe> --kit=https://github.com/minspec/uxor:<versi
 
 Before deploying a page that uses UX Icons, run `php bin/console ux:icons:lock` and commit the icons it saves.
 Repeat this when your templates use new icons. That lets the application serve the selected icons locally.
+
+## Symfony Docker quick start
+
+Build a two-tab page on a fresh [Symfony Docker](https://github.com/dunglas/symfony-docker) skeleton.
+This example uses Symfony 8.1, UXor 0.4.1 and the optional Companion and Symple 0.2.0 releases.
+The test ran with PHP 8.4.27 on the host and PHP 8.5.13 and Composer 2.11.4 in the container.
+Use the container for Composer, Symfony, Mate and Symple preparation, even if PHP is installed on the host.
+For an existing app, keep its own Compose files, permissions, dependency constraints and [kit revision](#choosing-a-revision).
+
+### Start on the host
+
+Use a POSIX shell and Docker Compose with `!override` support. The local override binds HTTPS and a spare
+diagnostic port to loopback. Symfony Docker keeps `/app/var` in a separate volume, so share just
+`var/symple` for browser captures. Keep this shell open for subsequent host commands.
+
+```bash
+git clone https://github.com/dunglas/symfony-docker.git start
+cd start
+git switch --detach 138993880ccc17bc49d8ea74a0d3449c00465128
+mkdir -p var/symple
+cat > compose.local.yaml <<'YAML'
+services:
+  php:
+    ports: !override
+      - "127.0.0.1:8443:443"
+      - "127.0.0.1:18080:8000"
+    volumes:
+      - ./var/symple:/app/var/symple
+YAML
+export COMPOSE_FILE=compose.yaml:compose.override.yaml:compose.local.yaml
+export SYMFONY_VERSION='8.1.*'
+docker compose build --pull
+docker compose up --wait
+docker compose port php 443
+if command -v php >/dev/null; then php -v; fi
+docker compose exec php php -v
+```
+
+The application root on the host is now `$PWD`. In the PHP service it is `/app`. For the PHP shell, open
+a second terminal in `start/` and repeat the two exports above. On Linux, use the first command below
+only if the **fresh checkout** has root-owned files. The second opens the shell with your host UID and GID.
+
+```bash
+docker compose exec php find /app /app/var -xdev -user root -exec chown -h "$(id -u):$(id -g)" {} +
+docker compose exec -u "$(id -u):$(id -g)" -e HOME=/tmp -e HOST_ROOT="$PWD" php sh
+```
+
+### Install in the PHP container
+
+Run the [Option 1 commands](#quick-start) above in `/app` after reviewing the plugins. If Composer asks about
+the optional Mago Flex recipe, decline it here so Symple can preview its configuration later.
+Choose the kit tag explicitly and check what Companion would install.
+
+```bash
+composer show minspec/uxor-companion
+composer config extra.uxor.kit-ref 0.4.1
+vendor/bin/uxor inspect --format=json
+vendor/bin/uxor catalog --query=tabs --format=json
+vendor/bin/uxor plan theme tabs --format=json
+```
+
+Request both recipes because Tabs leaves the theme choice to the application. Check that `data.root`
+is `/app` and the plan's `data.kit.ref` is `0.4.1`. Companion 0.2.0 bundles 0.4.0 metadata. With this
+pin, `plan` exits 2 and reports `incomplete` with `data.kit_mismatch.type` set to `ref_mismatch`.
+In a shell that stops on errors, run the plan separately and inspect the result before continuing.
+For this specific mismatch, use the explicit commands below and the dependencies printed by Toolkit
+for 0.4.1. Investigate any other failure. Leave the bundled references untouched.
+
+Enable contrib recipes before installing Twig Tailwind Extra. At the interactive Tailwind prompt choose
+**no** for managing the binary yourself and **4** for the major version.
+
+```bash
+composer config extra.symfony.allow-contrib true
+composer require symfony/asset-mapper symfony/stimulus-bundle symfony/ux-turbo symfonycasts/tailwind-bundle
+php bin/console tailwind:init
+php bin/console ux:install theme --kit=https://github.com/minspec/uxor:0.4.1
+php bin/console ux:install tabs --kit=https://github.com/minspec/uxor:0.4.1
+composer require twig/extra-bundle twig/html-extra:^3.24.0 symfony/ux-twig-component:^3.5 tales-from-a-dev/twig-tailwind-extra:^1.3.0
+```
+
+### Render the page
+
+Edit files from the host. Replace the skeleton's sample rules in `assets/styles/app.css` with the two
+imports below. Keep Flex's `{{ importmap('app') }}` in `templates/base.html.twig` and the CSS and
+Stimulus bootstrap imports in `assets/app.js`.
+
+```css
+@import 'tailwindcss';
+@import './uxor.css';
+```
+
+Create `src/Controller/StartController.php`.
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controller;
+
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
+
+final class StartController extends AbstractController
+{
+    #[Route('/start', name: 'start')]
+    public function __invoke(): Response
+    {
+        return $this->render('start.html.twig');
+    }
+}
+```
+
+Create `templates/start.html.twig`.
+
+```twig
+{% extends 'base.html.twig' %}
+
+{% block body %}
+    <main class="bg-neutral-primary p-6 text-body">
+        <twig:Tabs defaultValue="profile">
+            <twig:Tabs:List>
+                <twig:Tabs:Trigger value="profile">Profile</twig:Tabs:Trigger>
+                <twig:Tabs:Trigger value="settings">Settings</twig:Tabs:Trigger>
+            </twig:Tabs:List>
+            <twig:Tabs:Content value="profile">Your profile</twig:Tabs:Content>
+            <twig:Tabs:Content value="settings">Your settings</twig:Tabs:Content>
+        </twig:Tabs>
+        <a href="{{ path('start', {visit: 2}) }}">Visit again</a>
+    </main>
+{% endblock %}
+```
+
+Back in the PHP shell, use the first command only for Companion 0.2.0 with the new Flex filename.
+Skip it if doctor already recognizes the bootstrap. Merge any existing `extra.uxor.paths` entries
+instead of replacing them. Rebuild Tailwind after recreating the container's `var` volume.
+
+```bash
+composer config --json extra.uxor.paths '{"bootstrap-js":"assets/stimulus_bootstrap.js"}'
+composer update --lock
+php bin/console cache:clear
+php bin/console tailwind:build
+vendor/bin/uxor doctor --component=tabs --format=json
+```
+
+Read `data.findings` even when doctor exits with code 2. Resolve failed checks. An `unknown`
+runtime check needs a browser. Leave this shell open for the optional checks below.
+
+On the **host**, use the HTTPS port reported earlier and Caddy's public local CA certificate.
+
+```bash
+docker compose cp php:/data/caddy/pki/authorities/local/root.crt var/caddy.crt
+curl --cacert var/caddy.crt -fsS -o /dev/null -w '%{http_code}\n' https://localhost:8443/start
+```
+
+Expect HTTP 200. Open that URL in a browser that trusts the local CA, or use the loopback URL under
+[Browser diagnostics](#browser-diagnostics). Inspect `main` for a nontransparent background and 24px padding
+at the default font size. Select **Settings** and check for “Your settings” and `aria-selected="true"`.
+Follow **Visit again**. Look for a Turbo fetch to `/start?visit=2`, then select **Settings** again to
+check that the Stimulus controller reconnected.
+
+### Optional development tools
+
+In the **PHP shell**, save the current project instructions before initializing Mate. Discovery can update
+`AGENTS.md`, create or update `CLAUDE.md` and install skills. If the project allows those changes, review the
+diff and keep Mate's managed block alongside the original guidance. In this setup a second `composer install`
+then left both files unchanged. Removing the block can cause a later install to recreate it. If the files
+must stay byte-for-byte identical to the originals, skip initialization and use the direct UXor CLI.
+
+```bash
+vendor/bin/mate init -n
+composer dump-autoload
+vendor/bin/mate discover
+composer update --lock
+vendor/bin/mate tools:list
+vendor/bin/mate tools:call uxor_catalog --query=tabs --format=json
+vendor/bin/symple setup --host-project-root="$HOST_ROOT"
+```
+
+Check for a catalog result and review Symple's proposed files. Companion includes the `uxor-setup`,
+`uxor-build` and `uxor-verify` skills. Some clients reject the YAML descriptions of the setup and verify
+skills in 0.2.0. The CLI commands above work independently of skill loading.
+If you approve the changes and trust this checkout to execute PHP, apply the plan and prepare the dev container.
+
+```bash
+vendor/bin/symple setup --host-project-root="$HOST_ROOT" --apply
+vendor/bin/symple prepare --trust-project-code
+```
+
+Expect `ready` and fresh wiring. Repeat preparation after changing services. To check the installed PHP,
+verify that `vendor/bin/mago list-files --command analyzer` includes
+`src/UXor/Attributes/SafeAttributesExtension.php`. With kit 0.4.1 and Mago 1.61.0 that file has
+formatting and complexity findings even when the page works. Run format, lint and analysis separately.
+
+Keep bindings that contain absolute host paths local. Start a new client session after changing the binding.
+On the **host**, use
+`vendor/bin/symple-mago --trust-project-code serena` as the MCP client's stdio command for this session.
+Check that Mago is the active language server and look up `StartController`. The result should point to
+`src/Controller/StartController.php`. See [Symple operations](https://minspec.github.io/symple/docs/) for provider setup.
+
+### Browser diagnostics
+
+When headless Chromium cannot trust the local CA, use the spare loopback port for a temporary dev server.
+The browser can visit the page directly. The diagnostic commands require the optional tools above.
+In the **PHP shell**, run the server in the foreground and stop it with Ctrl+C after the check.
+
+```bash
+PROFILER_COLLECT=1 php -S 0.0.0.0:8000 -t public
+```
+
+On the **host**, use the packaged browser on Linux with Docker host networking, or omit `--docker` for
+native Node.js 20+ and npm. Read the shared capture with Mate inside the serving container.
+
+```bash
+vendor/bin/symple-browser --docker --wait-for '[role=tab]' http://127.0.0.1:18080/start
+docker compose exec php vendor/bin/mate tools:call symple_browser_diagnostics --format=json
+```
+
+Find the successful `GET /start` in `responses`. Replace `TOKEN` below with **that response's** profiler
+token and verify the method, URL and status match. Keep profiler records local.
+
+```bash
+docker compose exec php vendor/bin/mate tools:call symfony-profiler-get --token=TOKEN --format=json
+```
+
+### Verify a clean production boot
+
+Test the finished application from its lock files without reusing `vendor/`, `var/` or built assets.
+For this fresh skeleton, run the following in the **PHP shell** from `/app`. It creates a temporary copy
+inside the container, leaving your development install intact. For an existing application, use its own
+clean deployment checkout and production configuration.
+
+```bash
+(
+set -e
+dir=$(mktemp -d)
+cp -R bin config src templates composer.json composer.lock symfony.lock importmap.php "$dir/"
+mkdir "$dir/public" "$dir/assets"
+cp public/index.php "$dir/public/"
+cp -R assets/*.js assets/*.json assets/controllers assets/styles "$dir/assets/"
+cd "$dir"
+touch .env
+export APP_ENV=prod APP_DEBUG=0 DEFAULT_URI=http://127.0.0.1:8001
+composer install --no-dev --no-interaction
+php bin/console cache:warmup
+php bin/console lint:container
+php bin/console lint:twig templates
+php bin/console tailwind:build
+php bin/console asset-map:compile
+test ! -e vendor/bin/uxor
+php -d variables_order=EGPCS -S 127.0.0.1:8001 -t public &
+server_pid=$!
+trap 'kill "$server_pid"' EXIT
+curl --retry 3 --retry-connrefused -fs -o page.html -w '%{http_code}\n' http://127.0.0.1:8001/start
+php -r 'echo Dom\HTMLDocument::createFromFile("page.html", LIBXML_NOERROR)->querySelector("main")->textContent;'
+)
+```
+
+Expect HTTP 200 and both tab labels in `page.html`. Build CSS before compiling assets on each clean deployment.
+Check the compiler output for the manifest and import map locations. In this Symfony 8.1 setup they are in
+`public/assets/`. If your Symfony version exposes `metadata_dir`, check it with
+`php bin/console debug:config framework asset_mapper --env=prod` in the PHP shell.
+The PHP server is only for this local smoke test.
+Exit the shell and run `docker compose down` on the host when you finish with the development app.
 
 ## Choosing a revision
 

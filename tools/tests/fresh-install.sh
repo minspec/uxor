@@ -50,6 +50,7 @@ if declare -F verify_standalone_recipes >/dev/null; then
     cp -a "$app" "$work/baseline"
 fi
 install_kit_recipes kit-local "$work"
+verify_installed_attributes "$root" "$work" "$kit"
 add_fresh_app "$root"
 
 server_failed() {
