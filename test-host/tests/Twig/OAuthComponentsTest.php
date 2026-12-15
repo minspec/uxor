@@ -2,6 +2,7 @@
 
 namespace App\Tests\Twig;
 
+use App\Tests\Support\HostServices;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\UX\TwigComponent\Test\InteractsWithTwigComponents;
@@ -10,6 +11,7 @@ use Twig\Markup;
 
 final class OAuthComponentsTest extends KernelTestCase
 {
+    use HostServices;
     use InteractsWithTwigComponents;
 
     public function testTheProviderHandoffCannotBeChangedByCallerAttributes(): void
@@ -72,7 +74,7 @@ final class OAuthComponentsTest extends KernelTestCase
 
     public function testTheOptionalPasswordSlotRendersOnceWithASeparatorOnlyBesideProviders(): void
     {
-        $twig = self::getContainer()->get('twig');
+        $twig = self::hostTwig();
         foreach ([[], [['provider' => 'github', 'href' => '/oauth/github/start']]] as $providers) {
             $html = $twig->createTemplate(<<<'TWIG'
                 <twig:SocialLogin :providers="providers">

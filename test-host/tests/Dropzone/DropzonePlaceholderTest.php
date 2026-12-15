@@ -2,12 +2,14 @@
 
 namespace App\Tests\Dropzone;
 
+use App\Tests\Support\HostServices;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\AbstractTypeExtension;
 use Symfony\Component\Form\Extension\Core\Type\FormType;
+use Symfony\Component\Form\FormExtensionInterface;
 use Symfony\Component\Form\FormFactory;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Form\FormInterface;
@@ -29,6 +31,7 @@ use Symfony\UX\TwigComponent\Test\InteractsWithTwigComponents;
  */
 final class DropzonePlaceholderTest extends KernelTestCase
 {
+    use HostServices;
     use InteractsWithTwigComponents;
 
     private const DEFAULT_PHRASE = 'Drag and drop or browse';
@@ -154,7 +157,7 @@ final class DropzonePlaceholderTest extends KernelTestCase
     public function testEachFieldOfAFormKeepsItsOwnChoiceEveryTimeTheFormIsBuilt(): void
     {
         for ($build = 1; $build <= 2; ++$build) {
-            $form = self::getContainer()->get('form.factory')->createNamedBuilder('upload', FormType::class, null, ['csrf_protection' => false])
+            $form = self::hostFormFactory()->createNamedBuilder('upload', FormType::class, null, ['csrf_protection' => false])
                 ->add('none', DropzoneType::class, ['placeholder' => false])
                 ->add('attr_only', DropzoneType::class, ['attr' => ['accept' => 'image/png']])
                 ->add('plain', DropzoneType::class)
@@ -162,7 +165,7 @@ final class DropzonePlaceholderTest extends KernelTestCase
                 ->add('none_again', DropzoneType::class, ['placeholder' => false, 'attr' => ['accept' => 'image/png']])
                 ->getForm();
             $view = $form->createView();
-            $twig = self::getContainer()->get('twig')->createTemplate('{{ form_widget(field) }}');
+            $twig = self::hostTwig()->createTemplate('{{ form_widget(field) }}');
             foreach (['none' => [], 'attr_only' => [self::DEFAULT_PHRASE], 'plain' => [self::DEFAULT_PHRASE], 'text' => ['Drop a photo'], 'none_again' => []] as $name => $lines) {
                 self::assertSame($lines, $this->mainLines(new Crawler($twig->render(['field' => $view[$name]]))), "build {$build}, {$name}");
             }
@@ -172,13 +175,13 @@ final class DropzonePlaceholderTest extends KernelTestCase
     /** A Dropzone inside a nested form: the same choice as at the top level. */
     public function testADropzoneInANestedFormKeepsItsChoice(): void
     {
-        $form = self::getContainer()->get('form.factory')->createNamedBuilder('outer', FormType::class, null, ['csrf_protection' => false])
-            ->add(self::getContainer()->get('form.factory')->createNamedBuilder('inner', FormType::class)
+        $form = self::hostFormFactory()->createNamedBuilder('outer', FormType::class, null, ['csrf_protection' => false])
+            ->add(self::hostFormFactory()->createNamedBuilder('inner', FormType::class)
                 ->add('none', DropzoneType::class, ['placeholder' => false])
                 ->add('attr_only', DropzoneType::class, ['attr' => ['accept' => 'image/png']]))
             ->getForm();
         $view = $form->createView();
-        $twig = self::getContainer()->get('twig')->createTemplate('{{ form_widget(field) }}');
+        $twig = self::hostTwig()->createTemplate('{{ form_widget(field) }}');
 
         self::assertSame([], $this->mainLines(new Crawler($twig->render(['field' => $view['inner']['none']]))));
         self::assertSame([self::DEFAULT_PHRASE], $this->mainLines(new Crawler($twig->render(['field' => $view['inner']['attr_only']]))));
@@ -242,8 +245,8 @@ final class DropzonePlaceholderTest extends KernelTestCase
     /** Without the main line, the box keeps its icon, and the input keeps its name: the field's label, as always. */
     public function testWithoutAMainLineTheInputIsStillNamedByItsLabel(): void
     {
-        $form = self::getContainer()->get('form.factory')->createNamed('upload', DropzoneType::class, null, ['placeholder' => false, 'label' => 'Photo']);
-        $row = new Crawler(self::getContainer()->get('twig')->createTemplate('{{ form_row(form) }}')->render(['form' => $form->createView()]));
+        $form = self::hostFormFactory()->createNamed('upload', DropzoneType::class, null, ['placeholder' => false, 'label' => 'Photo']);
+        $row = new Crawler(self::hostTwig()->createTemplate('{{ form_row(form) }}')->render(['form' => $form->createView()]));
 
         $input = $row->filter('input[type="file"]');
         self::assertCount(1, $input);
@@ -295,7 +298,7 @@ final class DropzonePlaceholderTest extends KernelTestCase
     {
         $preloaded = new PreloadedExtension($types, [] === $extensions ? [] : [DropzoneType::class => $extensions]);
 
-        return new FormFactory(new FormRegistry([self::getContainer()->get('form.extension'), $preloaded], new ResolvedFormTypeFactory()));
+        return new FormFactory(new FormRegistry([self::hostService(FormExtensionInterface::class, 'form.extension'), $preloaded], new ResolvedFormTypeFactory()));
     }
 
     /**
@@ -325,9 +328,9 @@ final class DropzonePlaceholderTest extends KernelTestCase
      */
     private function renderField(array $options, ?FormFactoryInterface $factory = null, string $name = 'upload', string $type = DropzoneType::class): Crawler
     {
-        $form = ($factory ?? self::getContainer()->get('form.factory'))->createNamed($name, $type, null, $options);
+        $form = ($factory ?? self::hostFormFactory())->createNamed($name, $type, null, $options);
 
-        return new Crawler(self::getContainer()->get('twig')->createTemplate('{{ form_widget(form) }}')->render(['form' => $form->createView()]));
+        return new Crawler(self::hostTwig()->createTemplate('{{ form_widget(form) }}')->render(['form' => $form->createView()]));
     }
 
     /**
@@ -355,7 +358,7 @@ final class DropzonePlaceholderTest extends KernelTestCase
                 $view->vars['attr']['data-app'] = 'kept';
             }
         };
-        $container = self::getContainer()->get('form.extension');
+        $container = self::hostService(FormExtensionInterface::class, 'form.extension');
         $preloaded = new PreloadedExtension([], [DropzoneType::class => [$app]]);
 
         return new FormFactory(new FormRegistry($appFirst ? [$preloaded, $container] : [$container, $preloaded], new ResolvedFormTypeFactory()));

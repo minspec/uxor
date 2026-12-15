@@ -2,6 +2,7 @@
 
 namespace App\Tests\Editor;
 
+use App\Tests\Support\HostServices;
 use App\UXor\Editor\EditorHtmlPolicy;
 use App\UXor\Editor\EditorType;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -14,6 +15,8 @@ use Symfony\Component\Form\FormInterface;
  */
 final class EditorTypeTest extends WebTestCase
 {
+    use HostServices;
+
     /**
      * @param array<string, mixed> $options
      *
@@ -21,7 +24,7 @@ final class EditorTypeTest extends WebTestCase
      */
     private static function submit(?string $html, array $options = []): FormInterface
     {
-        $form = self::getContainer()->get('form.factory')->createNamed('body', EditorType::class, null, $options);
+        $form = self::hostFormFactory()->createNamed('body', EditorType::class, null, $options);
         $form->submit($html);
 
         return $form;

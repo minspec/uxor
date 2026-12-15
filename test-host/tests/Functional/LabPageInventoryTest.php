@@ -2,13 +2,18 @@
 
 namespace App\Tests\Functional;
 
+use App\Tests\Support\HostServices;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Exception\MethodNotAllowedException;
 use Symfony\Component\Routing\Exception\ResourceNotFoundException;
+use Symfony\Component\Routing\Matcher\RequestMatcherInterface;
+use Symfony\Component\Routing\RouterInterface;
 
 final class LabPageInventoryTest extends KernelTestCase
 {
+    use HostServices;
+
     private const INVENTORY = 'config/tests/lab-pages.json';
     private const NON_PAGE_ROUTES = [
         'app_lab_turbo_nav_save' => 'POST only: the form on the Turbo navigation page submits here',
@@ -18,7 +23,8 @@ final class LabPageInventoryTest extends KernelTestCase
     public function testEveryRegisteredLabPageIsScanned(): void
     {
         self::bootKernel();
-        $router = self::getContainer()->get('router');
+        $router = self::hostService(RouterInterface::class, 'router');
+        self::assertInstanceOf(RequestMatcherInterface::class, $router);
 
         $getRoutes = [];
         $nonPageRoutes = [];

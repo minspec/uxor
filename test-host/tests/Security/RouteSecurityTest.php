@@ -2,17 +2,21 @@
 
 namespace App\Tests\Security;
 
+use App\Tests\Support\HostServices;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\Routing\RouterInterface;
 
 final class RouteSecurityTest extends WebTestCase
 {
+    use HostServices;
+
     private const CATEGORIES = ['public-read', 'public-reference', 'trusted-code-preview', 'development-only'];
     private const CSRF = ['symfony-form', 'firewall-form', 'firewall-logout'];
 
     public function testEveryTestHostRouteDeclaresItsTrustBoundaryAndMethods(): void
     {
         self::bootKernel();
-        $router = self::getContainer()->get('router');
+        $router = self::hostService(RouterInterface::class, 'router');
 
         $found = [];
         foreach ($router->getRouteCollection() as $name => $route) {
