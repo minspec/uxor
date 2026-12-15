@@ -20,6 +20,7 @@
         "tools/check_companions.py",
         "tools/ci/with-playwright-browser.sh",
         "playwright.config.ts",
+        "tests/e2e/test-host-playwright-server.test.mjs",
         "website/playwright.config.ts",
         "website/src/ProjectConfig.php",
         "website/src/Website.php"
@@ -29,7 +30,8 @@
       ],
       "ciLanes": [
         "contrast",
-        "static-site"
+        "static-site",
+        "test-host"
       ],
       "tags": [
         "identity",

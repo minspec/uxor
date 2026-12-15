@@ -101,7 +101,8 @@ check ''                          NOTICE
 check 'contrast'                  tools/docs_lint.py tools/llms_txt.py tools/lib/markdown.py
 # The standalone publisher exports llms.txt and Contrast checks its source.
 check 'static-site contrast' llms.txt
-check ''                          tools/test_inventory.py tools/ontology.py tools/lib/php-sinks.php tools/lib/scaffold.py tools/scaffold-recipe.py
+check ''                          tools/test_inventory.py tools/ontology.py tools/lib/scaffold.py tools/scaffold-recipe.py
+check 'php'                       tools/lib/php-sinks.php
 check 'contrast'                  tools/icon_lint.py
 check ''                          tools/tests/test_icon_lint.py
 # What the lints read wherever it lies: a recipe's templates (icon-lint) and any markdown outside test-host/ (docs-lint,
@@ -147,7 +148,8 @@ check 'test-host'                 tests/e2e/leak-detector.mjs tests/e2e/coverage
 # metadata.yml runs on its own events: actionlint; CODEOWNERS, the mentions' allowlist and the AI list: Tool tests
 check 'workflows'                 .github/workflows/metadata.yml
 check ''                          .github/CODEOWNERS .github/mention-allowlist .github/ai-credits
-check ''                          tools/monthly/js_coverage.py tools/monthly/php-scope.php tools/monthly/test_monthly.py
+check ''                          tools/monthly/js_coverage.py tools/monthly/test_monthly.py
+check 'php'                       tools/monthly/php-scope.php
 check 'test-host'                      tests/e2e/coverage.ts
 check "$all"                      .github/workflows/ci.yml
 # the lane planner and browser selector are read from the trusted comparison base in CI and tested by unconditional Tool tests
@@ -233,7 +235,8 @@ check 'php'                            test-host/tests/Editor/EditorTypeTest.php
 check 'php runtime-export test-host' test-host/src/Controller/LabController.php
 check 'static-site test-host'     package.json package-lock.json
 check 'contrast'                  config/tests/contrast-pairs.json tools/contrast/__init__.py tools/contrast/check.py tools/lib/__init__.py tools/lib/companions.py tools/lib/js_ast.py tools/lib/markdown.py tools/lib/ontology.py docs/ONTOLOGY.md
-check 'static-site contrast'      config/project/project.json config/project/companions.json config/project/ontology.json
+check 'static-site contrast'      config/project/companions.json config/project/ontology.json
+check 'static-site contrast test-host' config/project/project.json
 check 'static-site runtime-export contrast' tools/lib/kit.py
 check 'php runtime-export test-host' test-host/src/DataTable/DataTableCollector.php
 check 'php'                       config/tools/phpstan.neon tools/ci/phpstan/composer.json tools/ci/phpstan/composer.lock
@@ -241,7 +244,8 @@ check 'php'                       tools/ci/phpstan/compare.py tools/tests/fixtur
 check 'php fresh-install'         mago.toml
 check 'fresh-install'             tools/tests/fresh-install.sh
 check 'fresh-install'             tools/tests/install-scenario.sh
-check 'fresh-install'             tools/tests/live-action.php
+check 'php fresh-install'         tools/tests/live-action.php
+check 'php fresh-install'         tools/tests/fixtures/fresh-app/src/Controller/ChartsController.php
 check 'fresh-install'             tools/tests/fixtures/fresh-app/templates/home.html.twig
 check ''                          tools/ci/playwright_summary.py tools/ci/run_provenance.py
 # the shard plan and CI scope configs have zero browser-output impact and are covered by unconditional Tool tests
@@ -257,7 +261,8 @@ check ''                          tools/check tools/tests/test_check.py
 check ''                          tools/security_policy.py tools/check_github_mentions.py tools/check_companions.py tools/tests/test_js_ast.py
 check 'php'                       config/security/sinks.json
 check ''                          tools/js_duplication.py tools/recipe_contracts.py tools/recipe_imports.py tools/tests/test_recipe_contracts.py
-check ''                          tools/plant-fault.py tools/setup-agent tools/lib/setup_agent.py tools/test-host-router.php config/tests/planted-faults.json
+check ''                          tools/plant-fault.py tools/setup-agent tools/lib/setup_agent.py config/tests/planted-faults.json
+check 'php test-host'             tools/test-host-router.php
 check ''                          tools/check_kit_archive.py
 check 'test-host'                      tools/test-host-php
 check 'fresh-install test-host' test-host/compose.yaml
@@ -294,7 +299,7 @@ check "$kit_contrast"             alert/docs/README.md
 check "$kit_contrast"                alert/assets/manifest.json
 check_git "$kit_contrast"            'mkdir -p alert/templates && echo a > alert/templates/x.html.twig && git add alert'
 check 'contrast'                  tools/readme_pairing.py tools/readme_versions.py
-check 'contrast'                  tools/php-surface.php
+check 'php contrast'              tools/php-surface.php
 check ''                          tools/tests/test_readme_pairing.py
 check ''                          tools/tests/test_plan_lanes.py
 check ''                          tools/tests/test_select_browser_tests.py
