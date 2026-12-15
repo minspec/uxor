@@ -285,7 +285,7 @@ SETUP_NODE_JOBS: dict[str, frozenset[str]] = {
 # One manually dispatched, checkout-free job sends public descriptions to TypeSafe.
 # Pin the complete reviewed workflow so no other trigger, step, destination or code can inherit this binding.
 TEST_REVIEW_FILE = ".github/workflows/test-review.yml"
-TEST_REVIEW_SHA256 = "0ff24c407a0cb09b02e2e83df9d587ca3c17f9ebcf4162fb3be26a082d725238"
+TEST_REVIEW_SHA256 = "bb9789ff6ce4dcbb97219a826e1357312ed8f81f09e4e54572c9d900e118252a"
 
 # Only these reviewed workflow jobs may mint a GitHub App token, under their exact reviewed environment and inputs.
 APP_TOKEN_CONTRACTS: tuple[dict[str, Any], ...] = (

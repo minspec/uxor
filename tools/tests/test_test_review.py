@@ -20,7 +20,7 @@ INPUTS = dict(BEFORE_SETUP='Submit "café".', BEFORE_OUTCOME="Check the returned
               AFTER_SETUP="Submit an empty name.", AFTER_OUTCOME="Expect a validation message.")
 
 OFFLINE = """
-import http.client, json, runpy, sys
+import http.client, json, os, runpy, signal, sys
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -28,6 +28,8 @@ responses = iter(json.load(sys.stdin))
 
 def respond():
     status, body = next(responses)
+    if os.environ.get("EXPIRE") and signal.getitimer(signal.ITIMER_REAL)[0] > 0:
+        signal.raise_signal(signal.SIGALRM)
     if not status:
         raise OSError(body)
     return Mock(status=status, read=Mock(return_value=body.encode()))
@@ -85,8 +87,16 @@ class TestReviewWorkflow(unittest.TestCase):
         for index in (1, 2, 3):
             self.assertIn(f"| {index} | available | same | changed |", report)
         self.assertIn("Advisory only", report)
+        self.assertIn(MODEL, report)
         self.assertNotIn("disagree", report)
         self.assertNotIn("omitted", report)
+
+    def test_expired_budget_stops_requests_without_a_partial_result(self):
+        result, requests, report = self.run_step(vote() * 3, EXPIRE="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("time limit", result.stderr)
+        self.assertEqual(len(requests), 1)
+        self.assertEqual(report, "")
 
     def test_disagreement_and_missing_context_are_independent(self):
         for votes, split, missing in (

@@ -49,6 +49,7 @@ jobs:
                   import json
                   import os
                   import re
+                  import signal
 
                   model = os.environ["MODEL"].strip()
                   if not re.fullmatch(r"[a-z][a-z0-9-]{0,48}-[0-9]+\.[0-9]+\.[0-9]+", model):
@@ -116,9 +117,18 @@ jobs:
                       finally:
                           connection.close()
 
-                  votes = [tuple(ask(name, question) for name, question in questions.items()) for _ in range(3)]
+                  def expired(signum, frame):
+                      raise SystemExit("TypeSafe review reached its two-minute time limit.")
+
+                  signal.signal(signal.SIGALRM, expired)
+                  signal.alarm(120)
+                  try:
+                      votes = [tuple(ask(name, question) for name, question in questions.items()) for _ in range(3)]
+                  finally:
+                      signal.alarm(0)
                   with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-                      print("### Test change review\n\n| Run | Evidence | Setup and actions | Expected outcome |", file=summary)
+                      print(f"### Test change review\n\nModel `{model}`\n", file=summary)
+                      print("| Run | Evidence | Setup and actions | Expected outcome |", file=summary)
                       print("| --- | --- | --- | --- |", file=summary)
                       for index, vote in enumerate(votes, 1):
                           print(f"| {index} | {' | '.join(vote)} |", file=summary)

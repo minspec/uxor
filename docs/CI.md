@@ -35,7 +35,8 @@ For example, compare a warm asset export that contains retired files with a clea
 the expected output. Only the warm run proves that the exporter leaves retired files behind.
 Each request asks one question. The setup and outcome questions each receive only their two corresponding
 fields. The evidence question needs all four to identify missing context. Three runs make nine requests
-for the same pair. The summary shows each answer. Check differences
+for the same pair. The summary shows the model ID and each answer. If the requests take longer
+than two minutes in total, the job stops without publishing partial results. Check differences
 against the tests themselves. Agreement does not establish coverage.
 
 This workflow has no checkout, job token permissions or pull request trigger. Only its one step uses
