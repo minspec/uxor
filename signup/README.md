@@ -16,7 +16,7 @@ A registration card rendering a Symfony form through the form theme.
 
 ## Usage
 
-`SignupForm` applies the form theme (`form/uxor_layout.html.twig`, from the `form-theme` recipe) to its own form, so you do not need a `twig.form_themes` setting. It renders every field of the form, in order.
+`SignupForm` renders every field of the form in order. Its template, `templates/components/SignupForm.html.twig`, selects the [form theme](../form-theme/README.md) locally with `{% form_theme form 'form/uxor_layout.html.twig' %}`. You can use the block without setting `twig.form_themes`.
 
 ```php
 // src/Form/RegistrationType.php
@@ -62,6 +62,31 @@ The page below extends the `layouts` recipe's `auth.html.twig` (`ux:install layo
     <twig:SignupForm :form="form" loginHref="{{ path('app_login') }}" />
 {% endblock %}
 ```
+
+### Register with a username
+
+For an account identified by username, replace the fields in `RegistrationType::buildForm()` with these two. Keep the same `SignupForm` and controller.
+
+```php
+$builder
+    ->add('username', TextType::class, [
+        'label' => 'Username',
+        'attr' => ['autocomplete' => 'username'],
+        'constraints' => [new NotBlank()],
+    ])
+    ->add('plainPassword', PasswordType::class, [
+        'label' => 'Password',
+        'attr' => ['autocomplete' => 'new-password'],
+        'help' => 'At least 12 characters.',
+        'constraints' => [new NotBlank(), new Length(min: 12)],
+    ]);
+```
+
+Symfony trims the username before `NotBlank` checks it. Your application decides how to store it and enforce uniqueness. The [login form](../login/README.md#sign-in-with-a-username) submits that same identifier under the firewall's default `_username` parameter.
+
+For a [password reveal button](../login/README.md#show-and-hide-the-password), use the same custom widget with `new-password` here so the [form theme](../form-theme/README.md) keeps the help and errors linked to the field.
+
+If the new account opens a dashboard with no repositories yet, use [`EmptyState`](../empty-state/README.md) to offer a first action such as creating a repository.
 
 ## API Reference
 
