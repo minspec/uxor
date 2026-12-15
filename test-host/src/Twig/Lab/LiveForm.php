@@ -24,6 +24,7 @@ final class LiveForm extends AbstractController
     #[LiveProp]
     public bool $saved = false;
 
+    /** @return FormInterface<array<string, mixed>|null> */
     protected function instantiateForm(): FormInterface
     {
         return $this->createForm(ProfileType::class);

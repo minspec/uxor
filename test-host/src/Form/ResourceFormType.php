@@ -12,6 +12,8 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * Sample create/edit form used by the `form-page` block preview.
+ *
+ * @extends AbstractType<array<string, mixed>>
  */
 final class ResourceFormType extends AbstractType
 {

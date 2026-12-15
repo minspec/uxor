@@ -9,6 +9,8 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * The forgot-password block's form.
+ *
+ * @extends AbstractType<array<string, mixed>>
  */
 final class ForgotPasswordType extends AbstractType
 {

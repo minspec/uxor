@@ -189,7 +189,7 @@ final class DropzonePlaceholderTest extends KernelTestCase
     /** A type of the app's whose parent is DropzoneType: the kit's extension applies to it too. */
     public function testATypeWhoseParentIsDropzoneTypeKeepsTheChoice(): void
     {
-        $type = new class extends AbstractType {
+        $type = new /** @extends AbstractType<mixed> */ class extends AbstractType {
             public function getParent(): string
             {
                 return DropzoneType::class;

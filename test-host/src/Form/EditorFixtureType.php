@@ -10,6 +10,8 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * A rich text body for the lab: required, at most 200 characters, so an empty or long submit shows its error.
+ *
+ * @extends AbstractType<array<string, mixed>>
  */
 final class EditorFixtureType extends AbstractType
 {

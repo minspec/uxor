@@ -19,6 +19,8 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * Every field type the form theme styles, with constraints so that an empty submit shows errors.
+ *
+ * @extends AbstractType<array<string, mixed>>
  */
 final class FixtureFormType extends AbstractType
 {
