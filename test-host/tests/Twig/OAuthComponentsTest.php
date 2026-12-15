@@ -2,6 +2,7 @@
 
 namespace App\Tests\Twig;
 
+use App\Tests\Support\FixtureValues;
 use App\Tests\Support\HostServices;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -91,8 +92,8 @@ final class OAuthComponentsTest extends KernelTestCase
     public function testConnectionFormsSeparateTheActionsAndBindDisconnectionToItsSubject(): void
     {
         $rendered = $this->renderTwigComponent('ConnectedAccounts', ['returnTo' => '/account/connections?tab=providers', 'accounts' => [
-            ['provider' => 'github', 'connected' => false, 'connectAction' => '/oauth/github/link', 'connectToken' => 'connect'],
-            ['provider' => 'google', 'connected' => true, 'identity' => 'alex@example.com', 'subject' => 'google-123', 'disconnectAction' => '/oauth/google/unlink', 'disconnectToken' => 'disconnect'],
+            ['provider' => 'github', 'connected' => false, 'connectAction' => '/oauth/github/link', 'connectToken' => FixtureValues::value('connect')],
+            ['provider' => 'google', 'connected' => true, 'identity' => 'alex@example.com', 'subject' => 'google-123', 'disconnectAction' => '/oauth/google/unlink', 'disconnectToken' => FixtureValues::value('disconnect')],
         ]]);
         $forms = $rendered->crawler()->filter('form');
 
@@ -148,7 +149,7 @@ final class OAuthComponentsTest extends KernelTestCase
     #[DataProvider('unavailableActions')]
     public function testUnavailableActionsExposeAnExplanationWithoutAnyMutationForm(array $account, array $props): void
     {
-        $account += ['provider' => 'github', 'connected' => true, 'subject' => '123', 'disconnectAction' => '/oauth/github/unlink', 'disconnectToken' => 'csrf'];
+        $account += ['provider' => 'github', 'connected' => true, 'subject' => '123', 'disconnectAction' => '/oauth/github/unlink', 'disconnectToken' => FixtureValues::value('csrf')];
         $rendered = $this->renderTwigComponent('ConnectedAccounts', ['accounts' => [$account]] + $props);
         $crawler = $rendered->crawler();
         $button = $crawler->filter('button');

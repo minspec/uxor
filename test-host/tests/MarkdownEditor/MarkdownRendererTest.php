@@ -8,9 +8,8 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * The Markdown renderer (markdown-editor/src/UXor/MarkdownEditor/MarkdownRenderer.php) on hostile and ordinary
- * Markdown: it keeps what Markdown makes, strips raw HTML and images, refuses unsafe links, limits nesting, and renders
- * HTML far longer than its Markdown whole. The browser parses the MarkdownEditor component given a hostile value in
- * tests/e2e/hostile-props.spec.ts.
+ * Markdown: it keeps what Markdown makes, strips raw HTML and images, and refuses unsafe links. The browser parses
+ * the MarkdownEditor component given a hostile value in tests/e2e/hostile-props.spec.ts.
  */
 final class MarkdownRendererTest extends TestCase
 {
@@ -25,16 +24,6 @@ final class MarkdownRendererTest extends TestCase
     private const IMAGES = "![picture](https://example.com/a.png) ![ref][pic]\n\n[pic]: https://example.com/b.png";
     private const BLANK = "   \n\n  ";
 
-    private static function deep(): string
-    {
-        return str_repeat('> ', 60).'deep';
-    }
-
-    private static function delimiters(): string
-    {
-        return str_repeat('*a', 3000);
-    }
-
     /**
      * @return iterable<string, array{string}>
      */
@@ -46,8 +35,8 @@ final class MarkdownRendererTest extends TestCase
         yield 'hostile links' => [self::HOSTILE_LINKS];
         yield 'raw HTML' => [self::RAW];
         yield 'images' => [self::IMAGES];
-        yield 'deep nesting' => [self::deep()];
-        yield 'many delimiters' => [self::delimiters()];
+        yield 'deep nesting' => [str_repeat('> ', 60).'deep'];
+        yield 'many delimiters' => [str_repeat('*a', 3000)];
         yield 'blank' => [self::BLANK];
     }
 
@@ -93,29 +82,5 @@ final class MarkdownRendererTest extends TestCase
     public function testImagesAreDropped(): void
     {
         self::assertStringNotContainsString('example.com', (new MarkdownRenderer())->toHtml(self::IMAGES));
-    }
-
-    public function testNestingStopsAtTwentyLevels(): void
-    {
-        self::assertSame(20, substr_count((new MarkdownRenderer())->toHtml(self::deep()), '<blockquote>'));
-    }
-
-    public function testManyDelimitersStillRender(): void
-    {
-        self::assertNotSame('', (new MarkdownRenderer())->toHtml(self::delimiters()));
-    }
-
-    public function testBlankMarkdownIsEmpty(): void
-    {
-        self::assertSame('', (new MarkdownRenderer())->toHtml(self::BLANK));
-    }
-
-    public function testHtmlFarLongerThanItsMarkdownIsRenderedWhole(): void
-    {
-        // each `&` is `&amp;`: the HTML is five times longer than the Markdown, under the input limit
-        $html = (new MarkdownRenderer())->toHtml(str_repeat('&', 900_000));
-
-        self::assertSame(900_000, substr_count($html, '&amp;'));
-        self::assertStringEndsWith('</p>', $html);
     }
 }

@@ -73,12 +73,12 @@ final class SecurityHeadersTest extends WebTestCase
         self::assertNotSame($script, $style, 'the script and style nonces differ');
 
         $document = \Dom\HTMLDocument::createFromString((string) $response->getContent(), \LIBXML_NOERROR);
-        $scripts = array_map(static fn (\Dom\Element $element): ?string => $element->getAttribute('nonce'), iterator_to_array($document->querySelectorAll('script')));
+        $scripts = array_map(self::nonceAttribute(...), iterator_to_array($document->querySelectorAll('script')));
         self::assertNotEmpty($scripts, 'the page has scripts');
         self::assertSame([$script], array_values(array_unique($scripts, \SORT_REGULAR)), 'every script carries the script nonce');
         $meta = $document->querySelectorAll('meta[name="csp-nonce"]');
         self::assertCount(1, $meta, 'one csp-nonce meta');
-        self::assertSame($style, $meta->item(0)?->getAttribute('nonce'), 'the csp-nonce meta carries the style nonce');
+        self::assertSame($style, self::nonceAttribute($meta->item(0)), 'the csp-nonce meta carries the style nonce');
     }
 
     /** @return array<string, list<string>> each directive of the enforced policy, with its sources */
@@ -102,5 +102,14 @@ final class SecurityHeadersTest extends WebTestCase
         self::assertCount(1, $nonces, 'one nonce in '.implode(' ', $sources));
 
         return substr($nonces[0], \strlen("'nonce-"), -1);
+    }
+
+    private static function nonceAttribute(?\Dom\Node $node): ?string
+    {
+        if (!$node instanceof \Dom\Element) {
+            self::fail('Expected a DOM element.');
+        }
+
+        return $node->getAttribute('nonce');
     }
 }

@@ -9,7 +9,7 @@ use PHPUnit\Framework\TestCase;
 final class ProductionConfigurationTest extends TestCase
 {
     #[DataProvider('productionBootCases')]
-    public function testProductionAlwaysRefusesToBoot(bool $debug, ?string $secret): void
+    public function testProductionAlwaysRefusesToBoot(bool $debug, #[\SensitiveParameter] ?string $secret): void
     {
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('development-only');
@@ -45,7 +45,7 @@ final class ProductionConfigurationTest extends TestCase
         }
     }
 
-    private static function withAppSecret(?string $secret, \Closure $callback): void
+    private static function withAppSecret(#[\SensitiveParameter] ?string $secret, \Closure $callback): void
     {
         $name = 'APP_SECRET';
         $previous = [

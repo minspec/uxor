@@ -2,7 +2,7 @@
 
 namespace App\Tests\Live;
 
-use App\DataTable\LiveOrdersTable;
+use App\Tests\Live\Support\OrdersTableHelper;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\UX\LiveComponent\Test\InteractsWithLiveComponents;
@@ -22,19 +22,11 @@ final class OrdersTableTest extends KernelTestCase
         return $this->createLiveComponent('OrdersTable', ['tableId' => 'orders', 'label' => 'Orders']);
     }
 
-    private static function state(TestLiveComponent $component): LiveOrdersTable
-    {
-        $table = $component->component();
-        self::assertInstanceOf(LiveOrdersTable::class, $table);
-
-        return $table;
-    }
-
     public function testAPagePastTheEndShowsTheLastPage(): void
     {
         $component = $this->table()->set('page', 999);
 
-        self::assertSame(6, self::state($component)->page);
+        self::assertSame(6, OrdersTableHelper::state($component)->page);
         self::assertCount(7, $component->render()->crawler()->filter('tbody tr'), '57 rows: the 6th page holds 7');
     }
 
@@ -42,7 +34,7 @@ final class OrdersTableTest extends KernelTestCase
     {
         $component = $this->table()->set('pageSize', 1_000_000);
 
-        self::assertSame(10, self::state($component)->pageSize);
+        self::assertSame(10, OrdersTableHelper::state($component)->pageSize);
         self::assertCount(10, $component->render()->crawler()->filter('tbody tr'));
     }
 
@@ -50,7 +42,7 @@ final class OrdersTableTest extends KernelTestCase
     {
         $component = $this->table()->call('sortBy', ['column' => 'total']);
 
-        $table = self::state($component);
+        $table = OrdersTableHelper::state($component);
         self::assertSame('total', $table->sort);
         self::assertSame('asc', $table->direction);
     }
@@ -69,7 +61,7 @@ final class OrdersTableTest extends KernelTestCase
     public function testOnlyTheSortableColumnsSort(string $sort): void
     {
         foreach ([$this->table()->set('sort', $sort), $this->table()->call('sortBy', ['column' => $sort])] as $component) {
-            $table = self::state($component);
+            $table = OrdersTableHelper::state($component);
             self::assertSame('number', $table->sort, 'the default sort');
             self::assertSame('desc', $table->direction, 'in its default direction');
         }
@@ -79,7 +71,7 @@ final class OrdersTableTest extends KernelTestCase
     {
         $component = $this->table()->set('selectedIds', array_map('strval', range(1, 5_000)));
 
-        $table = self::state($component);
+        $table = OrdersTableHelper::state($component);
         self::assertSame(1_000, $table->maxSelection());
         self::assertCount(1_000, $table->selectedIds);
         self::assertTrue($table->isSelectionFull());
@@ -90,7 +82,7 @@ final class OrdersTableTest extends KernelTestCase
     {
         $component = $this->table()->set('selectedIds', ['7', 7, str_repeat('x', 129), ['nested'], null, '8']);
 
-        self::assertSame(['7', '8'], self::state($component)->selectedIds);
+        self::assertSame(['7', '8'], OrdersTableHelper::state($component)->selectedIds);
     }
 
     public function testSelectThisPageStopsAtMaxSelection(): void
@@ -99,7 +91,7 @@ final class OrdersTableTest extends KernelTestCase
             ->set('selectedIds', array_map('strval', range(1_001, 1_995)))
             ->call('selectPage');
 
-        $table = self::state($component);
+        $table = OrdersTableHelper::state($component);
         self::assertCount(1_000, $table->selectedIds);
         self::assertSame(['57', '56', '55', '54', '53'], \array_slice($table->selectedIds, 995), 'the first rows of the page, in its order');
     }

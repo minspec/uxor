@@ -2,33 +2,11 @@
 
 namespace App\Tests\OAuth;
 
-use App\UXor\OAuth\OAuthAttempt;
-use App\UXor\OAuth\OAuthAttemptStore;
-use App\UXor\OAuth\OAuthChallenge;
-use App\UXor\OAuth\OAuthIntent;
-use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\TestCase;
-use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpFoundation\RequestStack;
-use Symfony\Component\HttpFoundation\Session\Session;
-use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
+use App\Tests\OAuth\Support\AttemptStoreTestCase;
 use Symfony\Component\Security\Core\Exception\CustomUserMessageAuthenticationException;
 
-final class AttemptStoreTest extends TestCase
+final class AttemptStoreTest extends AttemptStoreTestCase
 {
-    private Session $session;
-    private OAuthAttemptStore $attempts;
-
-    protected function setUp(): void
-    {
-        $this->session = new Session(new MockArraySessionStorage());
-        $request = new Request();
-        $request->setSession($this->session);
-        $requests = new RequestStack();
-        $requests->push($request);
-        $this->attempts = new OAuthAttemptStore($requests);
-    }
-
     public function testSeparateTabsAndProvidersKeepTheirOwnReturnPathsAndCredentials(): void
     {
         $first = $this->attempts->begin('github', '/projects/first');
@@ -109,80 +87,5 @@ final class AttemptStoreTest extends TestCase
         self::assertSame('link', $consumed->intent);
         self::assertSame('local-user-42', $consumed->userIdentifier);
         self::assertSame('/settings/accounts', $consumed->target);
-    }
-
-    public function testLinkingCannotStartWithoutAnAuthenticatedAccount(): void
-    {
-        $this->expectException(\InvalidArgumentException::class);
-        $this->attempts->begin('github', '/settings/accounts', 'link');
-    }
-
-    /** @return iterable<string, array{string}> */
-    public static function unsafeTargets(): iterable
-    {
-        yield 'external URL' => ['https://example.com/'];
-        yield 'protocol relative URL' => ['//example.com/'];
-        yield 'relative path' => ['projects'];
-        yield 'empty path' => [''];
-        yield 'backslash authority' => ['/\\example.com/'];
-        yield 'backslash in path' => ['/projects\\other'];
-        yield 'line feed' => ["/projects\nLocation:evil"];
-        yield 'carriage return' => ["/projects\r"];
-        yield 'NUL' => ["/projects\0"];
-        yield 'tab' => ["/projects\t"];
-        yield 'space' => ['/projects other'];
-        yield 'DEL' => ["/projects\x7f"];
-    }
-
-    #[DataProvider('unsafeTargets')]
-    public function testAnUnsafeReturnPathCannotBeSaved(string $target): void
-    {
-        $this->expectException(\InvalidArgumentException::class);
-        $this->attempts->begin('github', $target);
-    }
-
-    /** @return iterable<string, array{string}> */
-    public static function localTargets(): iterable
-    {
-        yield 'root' => ['/'];
-        yield 'path and query' => ['/projects?sort=name&page=2'];
-        yield 'escaped query value' => ['/search?q=two%20words'];
-        yield 'fragment' => ['/settings#accounts'];
-        yield 'Unicode path' => ['/projects/café'];
-    }
-
-    #[DataProvider('localTargets')]
-    public function testALocalReturnPathIsPreserved(string $target): void
-    {
-        $attempt = $this->attempts->begin('github', $target);
-
-        self::assertSame($target, $this->attempts->consume($attempt->state, 'github')->target);
-    }
-
-    private function assertRejected(string $state, string $provider): void
-    {
-        try {
-            $this->attempts->consume($state, $provider);
-            self::fail('A failed or consumed sign-in attempt must not complete.');
-        } catch (CustomUserMessageAuthenticationException $failure) {
-            self::assertNotSame('', $failure->getMessageKey());
-        }
-    }
-
-    private function expire(OAuthAttempt $attempt): void
-    {
-        // Model a session saved before expiry without sleeping or exposing a clock in the installed recipe.
-        foreach ($this->session->all() as $key => $records) {
-            if (!is_array($records) || !isset($records[$attempt->state])) {
-                continue;
-            }
-            $records[$attempt->state] = new OAuthAttempt(
-                $attempt->provider,
-                new OAuthChallenge($attempt->state, $attempt->verifier, $attempt->nonce),
-                new OAuthIntent($attempt->intent, $attempt->target, $attempt->userIdentifier),
-                time() - 1,
-            );
-            $this->session->set($key, $records);
-        }
     }
 }
