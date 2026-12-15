@@ -7,6 +7,7 @@ namespace App\Tests\Command;
 use App\Command\ExportStaticCommand;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\AssetMapper\ImportMap\ImportMapGenerator;
 use Symfony\Component\Console\Command\Command;
@@ -41,9 +42,9 @@ final class ExportStaticAssetsTest extends TestCase
             $this->files->copy($source.'/'.$file, $this->root.'/kit/'.$file);
         }
         $this->files->dumpFile($this->assets.'/manifest.json', '{"styles/app.css":"/assets/styles/app-current.css"}');
-        foreach (['styles/app-current.css', 'entrypoint.app.json', 'importmap.json'] as $file) {
-            $this->files->dumpFile($this->assets.'/'.$file, 'fixture');
-        }
+        $this->files->dumpFile($this->assets.'/styles/app-current.css', 'body {}');
+        $this->files->dumpFile($this->assets.'/importmap.json', '{}');
+        $this->files->dumpFile($this->assets.'/entrypoint.app.json', '[]');
 
         $this->console = new BufferedOutput();
         $this->io = new SymfonyStyle(new ArrayInput([]), $this->console);
@@ -124,6 +125,22 @@ final class ExportStaticAssetsTest extends TestCase
     {
         $this->files->dumpFile($this->assets.'/manifest.json', $manifest);
         $this->assertRejectedBeforeCopy($reason);
+    }
+
+    #[TestWith(['importmap.json', '{'])]
+    #[TestWith(['entrypoint.app.json', '['])]
+    #[TestWith(['importmap.json', 'null'])]
+    #[TestWith(['entrypoint.app.json', '"app"'])]
+    public function testInvalidMetadataLeavesTheOutputReadyForRetry(string $file, string $invalid): void
+    {
+        $path = $this->assets.'/'.$file;
+        $valid = $this->files->readFile($path);
+        $this->files->dumpFile($path, $invalid);
+        $this->assertRejectedBeforeCopy($file);
+
+        $this->files->dumpFile($path, $valid);
+        self::assertSame(Command::SUCCESS, ($this->export)($this->io, $this->output));
+        self::assertFileEquals($path, $this->output.'/assets/'.$file);
     }
 
     public function testMissingEntrypointMetadataFailsBeforeAnyCopy(): void

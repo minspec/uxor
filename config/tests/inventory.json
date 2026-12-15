@@ -2522,7 +2522,7 @@
         "coveredBy": "`FormTypesDeprecationTest`"
       },
       {
-        "guarantee": "`app:export-static` publishes only the current compile's assets, manifest, importmap and entrypoints. It writes only the `assets/` and `preview/` trees and keeps the website's own assets. A malformed manifest, invalid path or missing file fails the export before it copies anything. A missing working directory reports failure",
+        "guarantee": "`app:export-static` publishes only the current compile's assets, manifest, importmap and entrypoints. It writes only the `assets/` and `preview/` trees and keeps the website's own assets. Invalid paths, missing files and malformed metadata fail before copying. Repairing the importmap or an entrypoint allows a retry in the same directory. A missing working directory reports failure",
         "scope": "unit",
         "coveredBy": "`ExportStaticAssetsTest`"
       },
