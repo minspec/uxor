@@ -38,7 +38,7 @@ and installed skills. **To opt out before installing or upgrading**, run
 `composer config --json extra.symple.auto-setup false` first.
 
 ```bash
-composer require symfony/twig-bundle symfony/ux-twig-component:^3.9 symfony/monolog-bundle
+composer require 'symfony/twig-bundle:^8.2' 'symfony/ux-twig-component:^3.9' symfony/monolog-bundle
 composer config allow-plugins.symfony/ai-mate-composer-plugin true
 composer config allow-plugins.minspec/symple true
 composer require --dev minspec/uxor-companion:^0.2.1 \
@@ -111,7 +111,9 @@ Browse the full catalog in [RECIPES.md](https://github.com/minspec/uxor/blob/0.4
 ## Requirements
 
 - **PHP 8.4+** (with `zip`; `intl` for non-English `calendar` / `date-picker` locales)
-- **Symfony 7.4 LTS or 8.x** with Twig, Twig Components, StimulusBundle, AssetMapper, and TailwindBundle (Tailwind CSS v4 standalone compiler — no Node.js required)
+- **Symfony `^8.2`** with Twig and AssetMapper
+- **Symfony UX `^3.9`** with Toolkit, Twig Components and StimulusBundle
+- **Tailwind CSS v4** with TailwindBundle’s standalone compiler
 
 See [INSTALL.md](INSTALL.md#requirements) for full version constraints and setup steps.
 

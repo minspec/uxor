@@ -14,9 +14,9 @@
             "layouts"
         ],
         "composer": [
-            "symfony/security-bundle",
-            "symfony/security-csrf",
-            "symfony/cache",
+            "symfony/security-bundle:^8.2",
+            "symfony/security-csrf:^8.2",
+            "symfony/cache:^8.2",
             "league/oauth2-client:^2.9",
             "league/oauth2-github:^3.1",
             "league/oauth2-google:^5.0",

@@ -114,7 +114,7 @@ test('a new project can follow the Docker guide to the install commands and retu
     const optOut = 'composer config --json extra.symple.auto-setup false';
     expect((await start.innerText()).split('composer require ', 1)[0]).toContain(optOut);
     const commands = (await start.locator('pre code').innerText()).split('\n').map(line => line.trimStart());
-    expect(commands[0]).toContain('composer require symfony/twig-bundle');
+    expect(commands[0]).toBe("composer require 'symfony/twig-bundle:^8.2' 'symfony/ux-twig-component:^3.9' symfony/monolog-bundle");
     await start.getByRole('link', { name: 'Symfony Docker quick start' }).click();
     await expect(page.locator(':target')).toContainText('Symfony Docker quick start');
     const install = page.getByRole('link', { name: 'Option 1 commands' });

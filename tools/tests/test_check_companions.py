@@ -10,6 +10,7 @@ import unittest
 from tools.check_companions import (
     COMPANION_CHECKED_CONFIGS,
     COMPANION_CHECKED_TEMPLATES,
+    COMPANION_POLICY,
     companion_docs_policy_problems,
     load_companion_checked_files,
     strip_visible_comments,
@@ -36,6 +37,14 @@ class CheckCompanionsTemplateAndQuickStartTest(unittest.TestCase):
         self.assertIn("README.md", self.checked_files)
         self.assertIn("FOR-AGENTS.md", self.checked_files)
         self.assertEqual(companion_docs_policy_problems(self.checked_files), [])
+
+    def test_install_checks_compatibility_for_each_package(self) -> None:
+        for entry in COMPANION_POLICY:
+            with self.subTest(package=entry["packageName"]):
+                original = entry["testedCompatibility"]
+                other = next(row["testedCompatibility"] for row in COMPANION_POLICY if row["testedCompatibility"] != original)
+                problems = self._mutate("INSTALL.md", lambda text: text.replace(f"Tested on {original}.", f"Tested on {other}."))
+                self.assertIn(f"INSTALL.md row for {entry['packageName']} missing tested compatibility", problems)
 
     def test_quick_starts_offer_the_symple_opt_out_before_installing(self) -> None:
         opt_out = "composer config --json extra.symple.auto-setup false"

@@ -5,5 +5,10 @@
     "license": "MIT",
     "homepage": "https://github.com/minspec/uxor",
     "color": "hsl(221,79%,48%)",
-    "icon": "icon.svg"
+    "icon": "icon.svg",
+    "dependencies": {
+        "composer": [
+            "symfony/framework-bundle:^8.2"
+        ]
+    }
 }

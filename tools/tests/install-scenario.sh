@@ -27,9 +27,9 @@ require_kit_packages() {
     # shellcheck disable=SC2086 # app_composer may be several words
     {
         app $app_composer config extra.symfony.allow-contrib true
-        app $app_composer require --no-interaction --no-progress symfony/twig-bundle "symfony/ux-twig-component:^3.9"
-        app $app_composer require --no-interaction --no-progress --dev "symfony/ux-toolkit:$toolkit_version" symfony/http-client
-        app $app_composer require --no-interaction --no-progress symfony/asset-mapper symfony/stimulus-bundle:^3.9
+        app $app_composer require --no-interaction --no-progress "symfony/twig-bundle:^8.2" "symfony/ux-twig-component:^3.9"
+        app $app_composer require --no-interaction --no-progress --dev "symfony/ux-toolkit:$toolkit_version" symfony/http-client:^8.2
+        app $app_composer require --no-interaction --no-progress symfony/asset-mapper:^8.2 symfony/stimulus-bundle:^3.9
     }
 }
 
@@ -45,6 +45,10 @@ install_kit_recipes() {
     for recipe in "$@"; do
         app_console ux:install "$recipe" --kit="$kit" --no-interaction > "$logs/install-$recipe.log" 2>&1 \
             || { cat "$logs/install-$recipe.log"; echo "FAIL: ux:install $recipe"; exit 1; }
+        if ! grep -Eq '^ *\$ composer require (.* )?symfony/framework-bundle:\^8\.2( |$)' "$logs/install-$recipe.log"; then
+            echo "FAIL: ux:install $recipe must include the kit's FrameworkBundle requirement"
+            return 1
+        fi
         if grep -E '^ *\$ npm install( |$)' "$logs/install-$recipe.log"; then
             echo "FAIL: ux:install $recipe suggests an npm install"
             return 1

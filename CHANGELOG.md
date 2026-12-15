@@ -21,9 +21,9 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 
 ### Changed
 
-- UXor now requires `^3.9` for Symfony UX Toolkit and the Symfony UX packages used by recipes. Install
-  `symfony/ux-toolkit` as a development dependency and the packages a recipe needs at runtime
-  as regular dependencies.
+- UXor now requires Symfony `^8.2` and Symfony UX `^3.9`. Every recipe includes
+  `symfony/framework-bundle:^8.2` in its install command. Install `symfony/ux-toolkit` as a development
+  dependency and the packages a recipe needs at runtime as regular dependencies.
 - When updating `oauth`, `data-table`, `data-table-live`, `editor` or `markdown-editor`, compare the
   entire recipe with your application. Bring along the new PHP helpers and traits when merging local changes.
 - Custom OAuth providers should replace the sixth `RemoteIdentity` constructor argument with

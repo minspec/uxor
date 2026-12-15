@@ -53,7 +53,7 @@ ci.yml: Changes (ci-changes.sh + select_browser_tests.py + plan_lanes.py)
   +---> Lint kit (locked + minimum)
   +---> Importmap packages ---> Kit PHP and Runtime export / Browser checks (1-3 targeted or 8 full Chromium; + 6x Firefox & WebKit)
   +---> Static site (website PHPUnit + build; + website.spec.ts when static-site-browser=run)
-  +---> Fresh install (Symfony 7.4 skeleton) & Fresh install (Symfony Docker 8.1)
+  +---> Fresh install (Symfony 8.2 skeleton) & Fresh install (Symfony Docker 8.2)
   +---> Build cache (dev/main pushes only; writes ghcr.io/minspec/uxor-cache)
   |
   v
@@ -403,7 +403,7 @@ what a new user hits today. Check resolved dependency versions in a moving lane'
 | *Static site* | `website/composer.lock`, `package-lock.json`, pinned Playwright image digest | PHP 8.4 and Node 26 patch releases |
 | *Browser checks* | `test-host/composer.lock`, `importmap.php`, `package-lock.json`, Playwright image digest, `test-host/Dockerfile` base digest | Debian packages & PHP extensions when build cache misses |
 | *Lint kit* | `locked`: `test-host/composer.lock` Toolkit version; `minimum`: `UX_TOOLKIT_MINIMUM_VERSION` (`3.9.0`) | Transitive Toolkit dependencies |
-| *Fresh install* (skeleton & Docker) | `UX_TOOLKIT_MINIMUM_VERSION` (`3.9.0`), Symfony Docker template commit | Symfony 7.4.\* / 8.1.\*, FrankenPHP template image, Composer packages |
+| *Fresh install* (skeleton & Docker) | `UX_TOOLKIT_MINIMUM_VERSION` (`3.9.0`), Symfony Docker template commit | Symfony 8.2.\*, FrankenPHP template image, Composer packages |
 
 ### Dependency audits, image pins, CodeQL, and Metadata
 

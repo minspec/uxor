@@ -19,7 +19,7 @@
             "turbo"
         ],
         "composer": [
-            "symfony/http-foundation",
+            "symfony/http-foundation:^8.2",
             "symfony/ux-icons:^3.9",
             "symfony/ux-turbo:^3.9",
             "twig/html-extra:^3.24.0",

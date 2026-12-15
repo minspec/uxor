@@ -36,7 +36,7 @@
   "toolchain": {
     "phpMin": "8.4",
     "nodeMajor": 26,
-    "symfonyMin": "7.4",
+    "symfonyMin": "8.2",
     "uxToolkitMin": "3.9.0"
   }
 }

@@ -17,8 +17,8 @@
             "label"
         ],
         "composer": [
-            "symfony/form",
-            "symfony/html-sanitizer",
+            "symfony/form:^8.2",
+            "symfony/html-sanitizer:^8.2",
             "symfony/ux-icons:^3.9",
             "symfony/ux-twig-component:^3.9",
             "twig/html-extra:^3.24.0",

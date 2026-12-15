@@ -15,8 +15,8 @@
         ],
         "composer": [
             "league/commonmark:^2.8",
-            "symfony/form",
-            "symfony/html-sanitizer",
+            "symfony/form:^8.2",
+            "symfony/html-sanitizer:^8.2",
             "symfony/ux-icons:^3.9",
             "symfony/ux-live-component:^3.9",
             "symfony/ux-twig-component:^3.9",

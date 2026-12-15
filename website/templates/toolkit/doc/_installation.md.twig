@@ -1,17 +1,23 @@
 {#- Render the install command from the same repository and ref as this website build. -#}
 {%- set kit_url = kit.manifest.homepage ~ ':' ~ ref -%}
-{% if format == 'markdown' %}
-```shell
-php bin/console ux:install {{ recipe.name }} --kit={{ kit_url }}
-```
-{% else %}
+{% if format != 'markdown' %}
 ::: tabs
 
 :: tab Automatic
+{% endif %}
 
 ```shell
 php bin/console ux:install {{ recipe.name }} --kit={{ kit_url }}
 ```
+{% if php_package_dependencies is not empty %}
+
+Run the suggested Composer command if your application still needs these packages or versions.
+
+```shell
+composer require {{ php_package_dependencies|join(' ') }}
+```
+{% endif %}
+{% if format != 'markdown' %}
 
 :: tab Manual
 {% if php_package_dependencies is not empty %}

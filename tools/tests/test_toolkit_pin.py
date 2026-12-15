@@ -26,7 +26,8 @@ WORKFLOW_PATH = ".github/workflows/ci.yml"
 WORKFLOW_TEXT = (REPO_ROOT / WORKFLOW_PATH).read_text(encoding="utf-8")
 LINES = WORKFLOW_TEXT.split("\n")
 JOBS_MAP = workflow_jobs(WORKFLOW_TEXT, file=WORKFLOW_PATH)
-MINIMUM = load_project_config()["toolchain"]["uxToolkitMin"]
+TOOLCHAIN = load_project_config()["toolchain"]
+MINIMUM = TOOLCHAIN["uxToolkitMin"]
 
 
 def _reject_json_constant(token: str) -> None:
@@ -166,8 +167,11 @@ def _matrix_condition(step: dict[str, Any]) -> re.Match[str] | None:
 
 
 class ToolkitPinTest(unittest.TestCase):
-    def test_symfony_ux_requirements_match_the_supported_release(self) -> None:
+    def test_symfony_requirements_match_the_supported_releases(self) -> None:
+        framework = "^" + TOOLCHAIN["symfonyMin"]
         expected = "^" + MINIMUM.removesuffix(".0")
+        kit = load_strict_json(REPO_ROOT / "manifest.json")
+        self.assertIn(f"symfony/framework-bundle:{framework}", kit.get("dependencies", {}).get("composer", []))
         for app in ("test-host", "website"):
             requirements = load_strict_json(REPO_ROOT / app / "composer.json")["require"]
             self.assertIn("symfony/ux-toolkit", requirements, app)
@@ -179,8 +183,10 @@ class ToolkitPinTest(unittest.TestCase):
             manifest = load_strict_json(REPO_ROOT / recipe / "manifest.json")
             for requirement in manifest.get("dependencies", {}).get("composer", []):
                 package, _, constraint = requirement.partition(":")
-                if package.startswith("symfony/ux-"):
+                if package.startswith("symfony/ux-") or package == "symfony/stimulus-bundle":
                     self.assertEqual(expected, constraint, f"{recipe}: {package}")
+                elif package.startswith("symfony/"):
+                    self.assertEqual(framework, constraint, f"{recipe}: {package}")
 
     def test_ci_installs_toolkit_version_from_lock_pinned_or_read_at_runtime(self) -> None:
         versions = [lane["version"] for lane in _installed_lanes()]

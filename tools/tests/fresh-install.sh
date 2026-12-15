@@ -10,7 +10,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 php="${PHP:-php}"
 composer="${COMPOSER_BIN:-composer}"
-symfony_version="${SYMFONY_VERSION:-7.4.*}"
+symfony_version="${SYMFONY_VERSION:-8.2.*}"
 port="${PORT:-0}"
 if ! [[ $port =~ ^[0-9]{1,5}$ ]] || ((10#$port > 65535)); then
     echo 'PORT must be an integer from 0 (automatic allocation) to 65535' >&2

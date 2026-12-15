@@ -242,6 +242,22 @@ final class SiteMetadataTest extends WebsiteTestCase
         self::assertSame([], $relativeLinks, 'Every Markdown link outside code fences in llms-full.txt must be absolute.');
     }
 
+    public function testTheCatalogAndStructuredDataIncludeKitAndRecipeRequirements(): void
+    {
+        $catalog = json_decode(self::page('recipes.json'), true, flags: \JSON_THROW_ON_ERROR);
+        $byName = array_column($catalog['recipes'], null, 'name');
+        $framework = 'symfony/framework-bundle:^8.2';
+        self::assertSame([$framework], $byName['theme']['dependencies']['composer']);
+        $signup = $byName['signup']['dependencies']['composer'];
+        self::assertContains($framework, $signup);
+        self::assertContains('symfony/validator:^8.2', $signup);
+        // Signup gets Form through the form theme. Only the install command needs the full set.
+        self::assertNotContains('symfony/form:^8.2', $signup);
+        self::assertStringContainsString('symfony/form:^8.2', self::page('r/signup.md'));
+        $themeGraph = $this->jsonLd(self::recipeHtml('theme'));
+        self::assertSame([$framework], $themeGraph[0]['softwareRequirements']);
+    }
+
     public function testRecipesJsonCatalogDescribesEveryGuideAndRecipe(): void
     {
         $catalog = json_decode(self::page('recipes.json'), true, flags: \JSON_THROW_ON_ERROR);
