@@ -12,6 +12,8 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * The signup block's form, as in its README.
+ *
+ * @extends AbstractType<array<string, mixed>>
  */
 final class RegistrationType extends AbstractType
 {

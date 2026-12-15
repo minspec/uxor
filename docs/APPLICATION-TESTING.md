@@ -3,7 +3,7 @@
 Choose one real page in your Symfony application and the result a user should see. Use the app's existing
 checks, or exercise the page in a browser. The same approach works with recipes installed directly through
 Symfony UX Toolkit and with the optional [`minspec/uxor-companion`](../INSTALL.md#optional-companion-packages) Composer
-companion package.
+companion package. For a complete first run, follow the [Symfony Docker quick start](../INSTALL.md#symfony-docker-quick-start).
 
 ## Select the application and contract
 
@@ -20,16 +20,21 @@ vendor/bin/uxor inspect --format=json
 vendor/bin/uxor doctor --component=modal --format=json
 ```
 
-Confirm `data.root` in the inspection result. Read the doctor's individual `data.findings`. A missing controller
-in the conventional asset layout gives you a file to inspect. If the app uses its own asset layout, select
-`--asset-profile=custom` and check registration in that pipeline. The doctor can return exit code 2 for failing
-or incomplete checks. Use a served page to settle runtime findings marked `unknown`.
+Confirm `data.root` in the inspection result. In Symfony Docker, expect the container path (usually `/app`).
+Compare `reference.uxor.ref` with the release the application selected. A bundled catalog can lag behind the
+installed kit. Check the actual copies in the application before acting on a finding.
+
+Read the doctor's individual `data.findings`. Exit code 2 covers both failures and incomplete checks.
+Check `data.counts.fail` first, then `data.unknown_counts` and the suggested actions. Companion 0.2.1
+detects either `assets/bootstrap.js` or `assets/stimulus_bootstrap.js`. If both exist, set
+`extra.uxor.paths.bootstrap-js` to the file imported in `assets/app.js`. For a custom pipeline, select
+`--asset-profile=custom` and check registration there. Verify `runtime_pending` findings on a served page.
 
 ## Verify what changed
 
 | Change | Check in the application | Observable result |
 |---|---|---|
-| A first Twig component | Build the app's styles and open the route using the template. | For a [Kbd](../kbd/README.md) displaying Ctrl, the page shows a styled `<kbd>` with that text. |
+| A first interactive page | Build styles, open the [Tabs](../tabs/README.md) page, switch panels and repeat after a Turbo visit. | The intended background and padding are visible in computed styles. Each selection updates the panel and `aria-selected`. |
 | A dialog's keyboard interaction | Open the [modal](../modal/README.md) from its trigger with the keyboard, close it and open it again. | The intended dialog opens, closing returns focus to the trigger and the next opening still works. |
 | An editor that updates a list | Submit invalid input, correct it, save and reload the list. | The app shows its validation error, then the saved value and its intended feedback. The saved value survives reload. |
 
@@ -46,8 +51,9 @@ does not bring back secrets or unmasked passwords. When testing CSRF-bearing POS
 IDs work on the first click without waiting for JavaScript.
 
 For a first installation or a change to runtime dependencies, verify that a separate installation of the app
-with development dependencies omitted can boot and render the selected component. Keep the project's working
-environment intact. The [installation guide](../INSTALL.md) covers missing dependencies and the
+with development dependencies omitted can boot and render the selected component. Start from the lock files in
+a [clean production copy](../INSTALL.md#verify-a-clean-production-boot). Check that every bundle enabled for
+all environments is available there. The [installation guide](../INSTALL.md) covers missing dependencies and the
 [usage guide](GUIDE.md) covers Turbo, Live Components and the security contracts.
 
 ## Diagnose a failure and report the outcome
@@ -58,7 +64,10 @@ logs or the Symfony profile for that request. If your project uses the optional
 [`minspec/symple`](../INSTALL.md#optional-companion-packages) companion plugin, run
 `vendor/bin/symple-browser http://127.0.0.1:8000/` with your page's URL to capture errors, failed requests
 and available profiler tokens, then read the capture through `vendor/bin/symple browser-diagnostics` or the
-`symple_browser_diagnostics` Mate tool. Use your application's Playwright tests to exercise interactions.
+`symple_browser_diagnostics` Mate tool. For split runtimes, run the browser on the host and Mate in the
+serving PHP container. Both must see the same `var/symple/browser-diagnostics.json`. Match the response by
+method, URL and status, then [read that exact profile](../INSTALL.md#browser-diagnostics) before clearing any
+caches. Use your application's Playwright tests to exercise interactions.
 
 Report the route, runtime, steps, expected result and actual result, including any checks you could not run.
 Review the application diff after a change. Redact sensitive URLs, profiler records and traces before sharing.

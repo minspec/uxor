@@ -39,15 +39,17 @@
         <div class="examples-overview">
             <section id="quickstart-agent" aria-labelledby="quickstart-agent-heading">
                 <h3 id="quickstart-agent-heading">Option 1 — Fast start with a coding agent</h3>
-                <p><strong>Recommended (dev-only):</strong> one <code>require-dev</code> install pulls in UXor Companion (<code>vendor/bin/uxor</code> plus Mate tools and skills), <code>symfony/ux-toolkit</code>, <code>symfony/http-client</code>, and <code>{{ project_repos.symple.packageName }}</code> (<code>auto-setup: false</code> by default). Production installs with <code>--no-dev</code> omit the dev packages and binaries, while <code>allow-plugins</code> and stability settings stay in <code>composer.json</code> (unset them if you later drop the companions).</p>
+                <p>Start with the <a href="{{ path('app_guide', {name: 'install'}) }}#symfony-docker-quick-start">Symfony Docker quick start</a> or run these commands in your Symfony app. Check existing runtime dependencies and review <a href="{{ path('app_guide', {name: 'install'}) }}#optional-companion-packages">Optional companion packages</a> before authorizing the plugins.</p>
+                <p>Symple configures the project and initializes Mate by default. Discovery can update <code>AGENTS.md</code>, <code>CLAUDE.md</code> and skills. <strong>To opt out before installing or upgrading</strong>, run <code>composer config --json extra.symple.auto-setup false</code> first.</p>
                 <pre tabindex="0"><code>{{ quickstart_agent_commands|join("\n") }}</code></pre>
-                <p>Then tell your coding agent: <em>"Set up UXor in this Symfony app and build [your screen]."</em> The bundled skills (<code>uxor-setup</code>, <code>uxor-build</code>, <code>uxor-verify</code>) handle prerequisites, recipe planning and installation, wiring checks, and live verification. Review compatibility, plugin controls, and security boundaries in <a href="{{ path('app_guide', {name: 'install'}) }}#optional-companion-packages">Optional companion packages</a>.</p>
+                <p>The first command keeps the runtime bundles available with <code>--no-dev</code>. Only Mate packages allow beta releases. Companion adds <code>vendor/bin/uxor</code>, Toolkit, the HTTP client and <code>{{ project_repos.symple.packageName }}</code> for development.</p>
             </section>
             <section id="install" aria-labelledby="install-heading">
                 <h3 id="install-heading">Option 2 — Recipes only</h3>
                 <p><strong>Zero dev companion packages:</strong> once your application is <a href="{{ path('app_guide', {name: 'install'}) }}">configured for Symfony UX Toolkit</a>, install recipes directly with <code>ux:install</code>.</p>
                 <pre tabindex="0"><code>php bin/console ux:install theme --kit={{ kit.manifest.homepage }}:{{ ref }}
 php bin/console ux:install button --kit={{ kit.manifest.homepage }}:{{ ref }}</code></pre>
+                <p>The Symfony skeleton already includes FrameworkBundle, the only Composer package Theme needs. Run the Composer command that Button prints to install its Twig dependencies.</p>
                 <p>Agents working without Composer companions can read <a href="{{ base_path }}/llms.txt"><code>llms.txt</code></a> and <a href="{{ base_path }}/recipes.json"><code>recipes.json</code></a> directly.</p>
             </section>
         </div>

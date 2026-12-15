@@ -10,6 +10,7 @@ metadata, agent instructions, skills, and ownership of the policy itself.
 from bisect import bisect_right
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -280,6 +281,11 @@ SETUP_NODE_JOBS: dict[str, frozenset[str]] = {
     ".github/workflows/monthly.yml": frozenset({"browsers"}),
     ".github/workflows/release-checks.yml": frozenset({"checks", "engines"}),
 }
+
+# One manually dispatched, checkout-free job sends public descriptions to TypeSafe.
+# Pin the complete reviewed workflow so no other trigger, step, destination or code can inherit this binding.
+TEST_REVIEW_FILE = ".github/workflows/test-review.yml"
+TEST_REVIEW_SHA256 = "bb9789ff6ce4dcbb97219a826e1357312ed8f81f09e4e54572c9d900e118252a"
 
 # Only these reviewed workflow jobs may mint a GitHub App token, under their exact reviewed environment and inputs.
 APP_TOKEN_CONTRACTS: tuple[dict[str, Any], ...] = (
@@ -869,6 +875,9 @@ def workflow_problems(file: str, source: str) -> list[str]:
     token_counts: dict[str, int] = {}
     allowed_secret_slots: set[tuple[int, int]] = set()
     checked_permission_owners: set[int] = {id(root)}
+    reviewed = file == TEST_REVIEW_FILE and hashlib.sha256(source.encode()).hexdigest() == TEST_REVIEW_SHA256
+    if file == TEST_REVIEW_FILE and not reviewed:
+        problems.append(f"{file}: the manual test review workflow changed. Review the provider binding and workflow digest.")
 
     jobs_entries = mapping_entries(root, "jobs", case_insensitive=True)
     if not jobs_entries:
@@ -927,6 +936,12 @@ def workflow_problems(file: str, source: str) -> list[str]:
                             f"{file}:{node_line(step_node)}: job {job_name or '<unknown>'} step must be a YAML mapping"
                         )
                         continue
+                    if reviewed and job_name == "review":
+                        for _, _, env in mapping_entries(step_node, "env"):
+                            if isinstance(env, MappingNode):
+                                for idx, _, value in mapping_entries(env, "TYPESAFE_API_KEY"):
+                                    if isinstance(value, ScalarNode) and value.value == "${{ secrets.TYPESAFE_API_KEY }}":
+                                        allowed_secret_slots.add((id(env), idx))
                     for _suidx, uses_key, uses_val in mapping_entries(step_node, "uses", case_insensitive=True):
                         problems.extend(
                             _check_uses_entry(
@@ -972,7 +987,8 @@ def workflow_problems(file: str, source: str) -> list[str]:
                     if marker not in reported_expr_lines:
                         reported_expr_lines.add(marker)
                         problems.append(
-                            f"{file}:{expr_line}: a secret is read outside the reviewed GitHub App token inputs"
+                            f"{file}:{expr_line}: a secret is read outside the reviewed GitHub App token inputs "
+                            "and manual test review binding"
                         )
 
         if not remote_pipe_found and _REMOTE_PIPE_SH_RE.search(_SHELL_LINE_CONT_RE.sub(" ", text)):

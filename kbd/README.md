@@ -32,7 +32,7 @@ The KBD (Keyboard) component can be used to indicate a textual user input from t
 
 Use this example to show arrow keys inside the KBD styled element.
 
-For this example, install Symfony UX Icons with `composer require symfony/ux-icons`.
+For this example, install Symfony UX Icons with `composer require symfony/ux-icons:^3.9`.
 
 ```twig {"preview":true}
 <div>

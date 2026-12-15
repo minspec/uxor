@@ -11,6 +11,8 @@ use Symfony\Component\OptionsResolver\OptionsResolver;
 
 /**
  * The login block's form, as in its README: the field names form_login reads.
+ *
+ * @extends AbstractType<array<string, mixed>>
  */
 final class LoginType extends AbstractType
 {

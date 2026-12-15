@@ -2,6 +2,7 @@
 
 namespace App\Tests\MarkdownEditor;
 
+use App\Tests\Support\HostServices;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 /**
@@ -11,9 +12,11 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
  */
 final class MarkdownExtensionTest extends KernelTestCase
 {
+    use HostServices;
+
     public function testFilterRendersSanitizedHtmlWithoutDoubleEscaping(): void
     {
-        $html = self::getContainer()->get('twig')
+        $html = self::hostTwig()
             ->createTemplate('{{ body|uxor_markdown_html }}')
             ->render(['body' => '**Hello** [docs](/pricing)']);
 
@@ -22,7 +25,7 @@ final class MarkdownExtensionTest extends KernelTestCase
 
     public function testFilterStripsUnsafeJavascriptLinksAndRawHtml(): void
     {
-        $html = self::getContainer()->get('twig')
+        $html = self::hostTwig()
             ->createTemplate('{{ body|uxor_markdown_html }}')
             ->render(['body' => '[click](javascript:alert(1)) <script>alert(1)</script> safe']);
 
@@ -34,7 +37,7 @@ final class MarkdownExtensionTest extends KernelTestCase
 
     public function testFilterHandlesNullEmptyAndPlainInput(): void
     {
-        $twig = self::getContainer()->get('twig');
+        $twig = self::hostTwig();
         $template = $twig->createTemplate('{{ body|uxor_markdown_html }}');
 
         self::assertSame('', $template->render(['body' => null]));

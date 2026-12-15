@@ -2,6 +2,7 @@
 
 namespace App\Tests\MarkdownEditor;
 
+use App\Tests\Support\HostServices;
 use App\UXor\MarkdownEditor\MarkdownRenderer;
 use App\UXor\MarkdownEditor\MarkdownType;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -15,6 +16,8 @@ use Symfony\Component\Form\FormInterface;
  */
 final class MarkdownTypeTest extends WebTestCase
 {
+    use HostServices;
+
     /**
      * @param array<string, mixed> $options
      *
@@ -22,7 +25,7 @@ final class MarkdownTypeTest extends WebTestCase
      */
     private static function submit(?string $markdown, array $options = []): FormInterface
     {
-        $form = self::getContainer()->get('form.factory')->createNamed('body', MarkdownType::class, null, $options);
+        $form = self::hostFormFactory()->createNamed('body', MarkdownType::class, null, $options);
         $form->submit($markdown);
 
         return $form;
@@ -76,6 +79,7 @@ final class MarkdownTypeTest extends WebTestCase
         $client->catchExceptions(false);
         $form = $client->request('GET', '/lab/markdown-turbo')->selectButton('Publish')->form();
         $values = $form->getPhpValues();
+        self::assertIsArray($values['markdown_fixture'] ?? null);
         $values['markdown_fixture']['body'] = str_repeat('a', MarkdownRenderer::MAX_INPUT_BYTES + 1);
 
         $client->request('POST', '/lab/markdown-turbo', $values);

@@ -1,72 +1,133 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Tests\Command;
 
 use App\Command\ExportStaticCommand;
-use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\RunInSeparateProcess;
+use Dom\HTMLDocument;
 use PHPUnit\Framework\TestCase;
 
-/**
- * The static export's rewriting of each page (ExportStaticCommand::rewrite()): a PCRE error, such as its backtrack
- * limit on a large page, fails the export naming the step, where it gave null and the export saved an empty page or
- * left the page unrewritten.
- *
- * The patterns are linear (PCRE makes their repeats possessive), so no realistic page reaches the backtrack limit; a
- * PCRE error still gives null, and must not be saved. Each case turns PCRE's JIT off and sets the backtrack limit to 1,
- * so any match attempt fails, and gives a page that only the step's own pattern starts an attempt on: the steps before
- * it lack their first or a required character in it, start no attempt and pass.
- *
- * PCRE's JIT does not count small backtrack limits, and a pattern compiled with JIT on keeps its JIT code in PHP's
- * pattern cache when pcre.jit is turned off later: a case run after any test that rewrote a page (this class's healthy
- * case) would match and pass no error. So each case runs in its own PHP process, where JIT is
- * off before any of the export's patterns is compiled.
- */
 final class ExportStaticRewriteTest extends TestCase
 {
-    /**
-     * @return iterable<string, array{string, string, string}>
-     */
-    public static function failingSteps(): iterable
+    private const PATH = '/preview/data-table/default?theme=dark';
+
+    public function testOnlyTheLiveControllerTokenIsRemoved(): void
     {
-        yield 'the preview links' => ['<a href="/preview/a/b?theme=dark">', '/', 'rewrite the preview links'];
-        // no '/': the preview links' pattern starts no attempt
-        yield 'the Live controllers' => ['<div data-controller="live x">', '/r/x', "remove Live's controller"];
-        // no '=', which the preview links' pattern requires, and no 'd': only the asset pattern starts
-        yield 'the asset URLs' => ['"/assets/a.js"', '/r/x', 'prefix the asset URLs'];
+        $page = self::rewrite(<<<'HTML'
+            <div id="one" data-controller='live other&#9;live live-search'></div>
+            <div id="two" DATA-CONTROLLER="table live"></div>
+            <div id="three" data-controller="live" data-live-name-value="Cart"></div>
+            HTML);
+
+        self::assertSame('other live-search', $page->getElementById('one')?->getAttribute('data-controller'));
+        self::assertSame('table', $page->getElementById('two')?->getAttribute('data-controller'));
+        $cart = $page->getElementById('three');
+        self::assertNotNull($cart);
+        self::assertSame('', $cart->getAttribute('data-controller'));
+        self::assertSame('Cart', $cart->getAttribute('data-live-name-value'));
     }
 
-    #[DataProvider('failingSteps')]
-    #[RunInSeparateProcess]
-    public function testAPcreErrorFailsTheExportNamingTheStep(string $html, string $path, string $step): void
+    public function testExampleTextCommentsAndOrdinaryScriptsStayIntact(): void
     {
-        // restored before PHPUnit's own patterns run in this process (TestDox names the test with preg_replace): at a
-        // limit of 1 they fail too, and PHPUnit asserts that they did not
-        $limit = ini_get('pcre.backtrack_limit');
-        $jit = ini_get('pcre.jit');
-        try {
-            ini_set('pcre.jit', '0');
-            ini_set('pcre.backtrack_limit', '1');
-            self::assertSame('0', ini_get('pcre.jit'));
-            ExportStaticCommand::rewrite($html, '/uxor', $path);
-            self::fail(\sprintf('no exception: the step "%s" passed a PCRE error on', $step));
-        } catch (\RuntimeException $exception) {
-            self::assertSame(\sprintf('The static export could not %s on %s: Backtrack limit exhausted.', $step, $path), $exception->getMessage());
-        } finally {
-            ini_set('pcre.backtrack_limit', (string) $limit);
-            ini_set('pcre.jit', (string) $jit);
-        }
+        $example = 'data-controller="live demo" "/assets/app.js" /preview/a/b?theme=dark';
+        $page = self::rewrite(<<<HTML
+            <script>const example = '$example';</script>
+            <!--$example--><code title='$example'>$example</code>
+            HTML);
+        $code = $page->querySelector('code');
+
+        self::assertSame("const example = '$example';", $page->querySelector('script')?->textContent);
+        self::assertNotNull($code);
+        self::assertSame($example, $code->previousSibling?->nodeValue);
+        self::assertSame($example, $code->textContent);
+        self::assertSame($example, $code->getAttribute('title'));
     }
 
-    public function testAPageIsRewrittenAsBeforeWithinTheLimit(): void
+    public function testPreviewLinksPreserveTheQueryAndFragmentAndOnlyTheCurrentFormGetsATheme(): void
     {
-        $html = '<html><body><main id="main"><a href="/uxor/preview/button/default?theme=dark&amp;page=2">x</a>'
-            .'<div data-controller="live other"></div><script src="/assets/app.js"></script></main></body></html>';
+        $page = self::rewrite(<<<'HTML'
+            <a href="/uxor/preview/button/default?theme=light&amp;sort=name&amp;dir=asc#rows">Étape</a>
+            <a id="other" href="https://example.com/preview/button/default?theme=light">External</a>
+            <form action='/uxor/preview/data-table/default'></form>
+            <form id="search" action="/uxor/search"></form>
+            HTML);
 
-        self::assertSame(
-            '<html><body><main id="main"><a href="/uxor/preview/button/default/dark/?page=2">x</a>'
-            .'<div data-controller="other"></div><script src="/uxor/assets/app.js"></script></main></body></html>',
-            ExportStaticCommand::rewrite($html, '/uxor', '/preview/button/default'),
+        $link = $page->querySelector('a');
+        self::assertNotNull($link);
+        self::assertSame('/uxor/preview/button/default/light/?sort=name&dir=asc#rows', $link->getAttribute('href'));
+        self::assertSame('Étape', $link->textContent);
+        self::assertSame('https://example.com/preview/button/default?theme=light', $page->getElementById('other')?->getAttribute('href'));
+        self::assertSame('/uxor/preview/data-table/default/dark/', $page->querySelector('form')?->getAttribute('action'));
+        self::assertSame('/uxor/search', $page->getElementById('search')?->getAttribute('action'));
+    }
+
+    public function testAssetUrlsInAttributesAndImportMapKeysAndValuesGetTheBasePathOnce(): void
+    {
+        $page = self::rewrite(<<<'HTML'
+            <link rel="modulepreload" href='/assets/app.js'>
+            <script type="importmap" nonce="abc">
+            {
+                "imports": {"app":"\/assets\/app.js","\/assets\/util.js":"/assets/util-123.js","css":"data:text/javascript,"},
+                "scopes": {"/assets/lib/":{"util":"/assets/util-123.js"}},
+                "integrity": {"/assets/app.js":"sha384-example"},
+                "other": {"text":"/assets/literal", "example":"\u003C/script\u003E"}
+            }
+            </script>
+            <script src="/assets/app.js"></script>
+            <img src="/uxor/assets/logo.png" alt="Logo">
+            HTML);
+
+        self::assertSame('/uxor/assets/app.js', $page->querySelector('link')?->getAttribute('href'));
+        self::assertSame('/uxor/assets/app.js', $page->querySelector('script[src]')?->getAttribute('src'));
+        self::assertSame('/uxor/assets/logo.png', $page->querySelector('img')?->getAttribute('src'));
+        $script = $page->querySelector('script[type="importmap"]');
+        self::assertNotNull($script);
+        self::assertSame('abc', $script->getAttribute('nonce'));
+        self::assertSame([
+            'imports' => ['app' => '/uxor/assets/app.js', '/uxor/assets/util.js' => '/uxor/assets/util-123.js', 'css' => 'data:text/javascript,'],
+            'scopes' => ['/uxor/assets/lib/' => ['util' => '/uxor/assets/util-123.js']],
+            'integrity' => ['/uxor/assets/app.js' => 'sha384-example'],
+            'other' => ['text' => '/assets/literal', 'example' => '</script>'],
+        ], json_decode($script->textContent ?? '', associative: true, flags: \JSON_THROW_ON_ERROR));
+    }
+
+    public function testRootExportKeepsAssetUrlsAndMovesTheThemeIntoThePath(): void
+    {
+        $page = self::rewrite('<a href="/preview/button/default?theme=dark"></a><img src="/assets/icon.svg">', '');
+
+        self::assertSame('/preview/button/default/dark/', $page->querySelector('a')?->getAttribute('href'));
+        self::assertSame('/assets/icon.svg', $page->querySelector('img')?->getAttribute('src'));
+    }
+
+    public function testAPrefixUnderAssetsIsAppliedOnlyOnce(): void
+    {
+        $page = self::rewrite(<<<'HTML'
+            <a href="/assets/kit/preview/button/default?tag=a%2Bb&amp;theme=light&amp;tag=b#rows">Open</a>
+            <img src="/assets/kit/assets/icon.svg">
+            <script type="importmap">{"imports":{"app":"/assets/kit/assets/app.js"}}</script>
+            HTML, '/assets/kit');
+
+        self::assertSame('/assets/kit/preview/button/default/light/?tag=a%2Bb&tag=b#rows', $page->querySelector('a')?->getAttribute('href'));
+        self::assertSame('/assets/kit/assets/icon.svg', $page->querySelector('img')?->getAttribute('src'));
+        self::assertJsonStringEqualsJsonString(
+            '{"imports":{"app":"/assets/kit/assets/app.js"}}',
+            $page->querySelector('script')->textContent ?? '',
         );
+    }
+
+    public function testInvalidImportMapFailsTheExportWithThePreviewPath(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessageIsOrContains('import map on '.self::PATH);
+
+        self::rewrite('<script type="importmap">{"imports":</script>');
+    }
+
+    private static function rewrite(string $body, string $basePath = '/uxor'): HTMLDocument
+    {
+        $html = '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>'.$body.'</body></html>';
+
+        return HTMLDocument::createFromString(ExportStaticCommand::rewrite($html, $basePath, self::PATH));
     }
 }

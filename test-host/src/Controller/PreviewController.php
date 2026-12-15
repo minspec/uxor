@@ -24,13 +24,17 @@ final class PreviewController extends AbstractController
 {
     private const THEMES = ['light', 'dark'];
 
+    public function __construct(
+        private readonly KitReader $kit,
+        private readonly PreviewForms $forms,
+        private readonly Environment $twig,
+    ) {
+    }
+
     #[Route('/preview/{recipe}/{example}', name: 'app_preview', requirements: ['recipe' => '[a-z0-9][a-z0-9-]*', 'example' => '[a-z0-9][a-z0-9-]*'], methods: ['GET'])]
     public function __invoke(
         string $recipe,
         string $example,
-        KitReader $kit,
-        PreviewForms $forms,
-        Environment $twig,
         #[MapQueryParameter]
         string $theme = 'light',
     ): Response {
@@ -38,10 +42,10 @@ final class PreviewController extends AbstractController
             throw new NotFoundHttpException(\sprintf('Unknown theme "%s".', $theme));
         }
 
-        $recipeObject = $kit->getRecipe($recipe) ?? throw new NotFoundHttpException(\sprintf('Unknown recipe "%s".', $recipe));
-        $code = $kit->getExample($recipe, $example)['code'] ?? throw new NotFoundHttpException(\sprintf('Unknown example "%s" of recipe "%s".', $example, $recipe));
+        $recipeObject = $this->kit->getRecipe($recipe) ?? throw new NotFoundHttpException(\sprintf('Unknown recipe "%s".', $recipe));
+        $code = $this->kit->getExample($recipe, $example)['code'] ?? throw new NotFoundHttpException(\sprintf('Unknown example "%s" of recipe "%s".', $example, $recipe));
 
-        $template = $twig->createTemplate($code);
+        $template = $this->twig->createTemplate($code);
         // Twig's random() draws from mt_rand(): a fixed seed keeps UXor's screenshots stable.
         mt_srand(0);
 
@@ -49,7 +53,7 @@ final class PreviewController extends AbstractController
             'title' => \sprintf('%s / %s', $recipe, $example),
             'theme' => $theme,
             'is_block' => RecipeType::Block === $recipeObject->manifest->type,
-            'html' => $template->render($forms->contextFor($recipe)),
+            'html' => $template->render($this->forms->contextFor($recipe)),
         ]);
     }
 }

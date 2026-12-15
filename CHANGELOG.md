@@ -10,6 +10,47 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 
 ## [Unreleased]
 
+## [0.4.2]
+
+### Added
+
+- The Symfony Docker quick start in `INSTALL.md` walks through installing Theme and Tabs, checking a
+  Turbo visit in the browser and booting a clean production copy without development dependencies.
+- The `login` and `signup` guides show how to use a username as the account identifier and add
+  an optional password reveal button with the form theme.
+
+### Changed
+
+- UXor now requires Symfony `^8.2` and Symfony UX `^3.9`. Every recipe includes
+  `symfony/framework-bundle:^8.2` in its install command. Install `symfony/ux-toolkit` as a development
+  dependency and the packages a recipe needs at runtime as regular dependencies.
+- When updating `oauth`, `data-table`, `data-table-live`, `editor` or `markdown-editor`, compare the
+  entire recipe with your application. Bring along the new PHP helpers and traits when merging local changes.
+- Custom OAuth providers should replace the sixth `RemoteIdentity` constructor argument with
+  `$identity = $identity->withAvatarUrl($url)`. The method returns a copy. Code that constructs
+  `OAuthAttempt` now passes the provider, an `OAuthChallenge`, an `OAuthIntent` and the expiry time.
+  If you wire services manually, remove the authorization checker and URL generator arguments from
+  `OAuthAuthenticator` and `OAuthController`. The controller now receives the CSRF token manager in
+  `link()` and `unlink()` instead of its constructor.
+- The optional development setup uses UXor Companion 0.2.1 and Symple 0.2.1. Symple now configures the
+  project and initializes Mate by default. To opt out, run `composer config --json extra.symple.auto-setup false`
+  before installing or upgrading. The Docker walkthrough uses manual setup to supply the host path.
+- Contributors can compare PHPStan and Mago results and inspect test coverage changes on demand.
+  Follow-up feature pushes can reuse verified checks. Releases still run the full suite from scratch.
+
+### Fixed
+
+- Static previews now disable Live components with either style of attribute quotes and preserve
+  example text, inline scripts and links to other sites.
+- OAuth keeps numeric state keys intact when it evicts an older sign-in attempt from the session.
+- The shared `attributes` recipe now passes default Mago 1.61.0 formatting, lint and analysis in consuming
+  applications. The Twig filters keep their names and arguments. For an existing installation, compare
+  `src/UXor/Attributes/SafeAttributesExtension.php` with the recipe and merge any local changes.
+- The PHP types for `DataTableView` and `uxor_safe_attributes` now account for integer array keys.
+  Hidden field values remain strings. The attribute filter accepts integer keys in exclusion lists
+  and preserves the keys of retained entries.
+- Data table searches now preserve other query parameters when PHP uses a custom output separator.
+
 ## [0.4.1]
 
 ### Added
@@ -825,7 +866,8 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 - `layouts`: base, app (sidebar, navbar, page header, toasts), auth, settings, error and blank.
 - Blocks: `dashboard-home`, `login`, `signup`, `forgot-password`, `settings-profile`, `not-found`.
 
-[Unreleased]: https://github.com/minspec/uxor/compare/0.4.1...HEAD
+[Unreleased]: https://github.com/minspec/uxor/compare/0.4.2...HEAD
+[0.4.2]: https://github.com/minspec/uxor/compare/0.4.1...0.4.2
 [0.4.1]: https://github.com/minspec/uxor/compare/0.4.0...0.4.1
 [0.4.0]: https://github.com/minspec/uxor/compare/0.3.9...0.4.0
 [0.3.9]: https://github.com/minspec/uxor/compare/0.3.8...0.3.9

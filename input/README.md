@@ -104,7 +104,7 @@ For this example, install the [label](../label/README.md) recipe.
 
 ### With Button
 
-For this example, install the [button](../button/README.md) recipe and run `composer require symfony/ux-icons`.
+For this example, install the [button](../button/README.md) recipe and run `composer require symfony/ux-icons:^3.9`.
 
 ```twig {"preview":true}
 <div class="relative inline-flex">

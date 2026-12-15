@@ -1647,6 +1647,7 @@ class SelectBrowserTestsTest(unittest.TestCase):
             repo = Path(tmp) / "repo"
             subprocess.run(["git", "clone", "--quiet", "--shared", str(REPO_ROOT), str(repo)], check=True)
             (repo / "tools/ci-changes.sh").unlink()
+            shutil.copyfile(REPO_ROOT / "config/ci/browser-scope.json", repo / "config/ci/browser-scope.json")
 
             targeted_direct = compute_scope(
                 repo_root=repo,
@@ -1654,7 +1655,7 @@ class SelectBrowserTestsTest(unittest.TestCase):
                     ("M", ["alert/README.md"]),
                     ("M", ["tools/tests/test_check.py"]),
                     ("M", [".github/CODEOWNERS"]),
-                    ("M", ["config/project/project.json"]),
+                    ("M", ["config/project/companions.json"]),
                     ("M", ["tools/ci-changes.sh"]),
                     ("M", ["tools/ci/select_browser_tests.py"]),
                     ("M", ["config/ci/browser-scope.json"]),
@@ -1668,6 +1669,8 @@ class SelectBrowserTestsTest(unittest.TestCase):
                 ("browser-checkout.patterns", "tools/ci/browser-checkout.patterns"),
                 ("playwright-image.json", "config/ci/playwright-image.json"),
                 ("test-host-php", "tools/test-host-php"),
+                ("test host router", "tools/test-host-router.php"),
+                ("Playwright ports", "config/project/project.json"),
                 ("kit reader", "tools/kit/KitReader.php"),
                 ("unknown tools file", "tools/unknown.py"),
                 ("unknown config file", "config/unknown.json"),

@@ -67,7 +67,7 @@ Use this index to find the canonical guide, local verification command, or task 
 | [`./tools/dev`](tools/dev) | Local workflow launcher (`bootstrap`, `up`, `down`, `check`, `php`, `phpstan`, `mago`, `mate`, `lint-kit`, `site`, `e2e`, `hooks`) |
 | [`./tools/setup-agent`](tools/setup-agent) | Opt-in local Serena + Symfony AI Mate MCP setup (writes gitignored local configs only; `--client=<client> --dry-run` or `--print` to preview) |
 | [`tools/scaffold-recipe.py`](tools/scaffold-recipe.py) | Starter recipe generator (`--type`, `--stimulus`, `--php`, `--dry-run`) creating manifest, Twig, controller, PHP, spec stub, and next-step checklist |
-| [`./tools/check`](tools/check) | Single local entry point: runs all 18 fast static checks + isolated Python tool tests (19 total, zero Node.js), or `--changed` / `--changed --json` to map your diff to exact CI lanes and local commands |
+| [`./tools/check`](tools/check) | Single local entry point: runs all 18 fast static checks + isolated Python tool tests (19 total, zero Node.js), or `--changed` / `--changed --json` to map your full diff to CI lanes and local commands |
 | [`.devcontainer/devcontainer.json`](.devcontainer/devcontainer.json) | Optional digest-pinned PHP 8.4 + Composer + Git devcontainer (no Docker socket forwarding, no automatic lifecycle hooks) |
 | [`docs/CI.md`](docs/CI.md) | Unified CI and workflows reference: all 9 GitHub Actions workflows, change-based lane selection, targeted vs. full browser shards, caches, audits, release checks, and failure diagnosis |
 | [`docs/TESTING.md`](docs/TESTING.md) | Testing patterns cookbook: Playwright, Turbo, Live Components, PHPUnit, Symfony profiler diagnostics, hostile props, CSP, accessibility, Tier 3 mechanics, and fault injection |
@@ -175,7 +175,7 @@ renders ([`docs/TESTING.md`](docs/TESTING.md#browsers)).
   `mcr.microsoft.com/playwright` Docker image (`config/ci/playwright-image.json`) so screenshots match committed baselines;
   after bumping `@playwright/test`, run `node tests/e2e/playwright-image.mjs --refresh` and commit the updated pin
   ([`docs/NOTES.md`](docs/NOTES.md)).
-- **Mago (fast local PHP diagnostics):** PHPStan level 8 (`./tools/dev phpstan`) is the CI gate; install [Mago](https://mago.carthage.software/guide/getting-started/installation) (`mago.toml` and `website/mago.toml` pin `1.61.0`) for fast local lint and analysis via `./tools/dev mago` (kit recipes + `test-host/` + `tools/kit/`) and `./tools/dev mago website` (`website/`).
+- **Mago and PHPStan.** PHPStan level 8 (`./tools/dev phpstan`) remains required. [Kit PHP](docs/CI.md#kit-php-and-lint-kit) also compares the tools on the same files and checks that each still catches known mistakes. Install [Mago](https://mago.carthage.software/guide/getting-started/installation) (`mago.toml` and `website/mago.toml` pin `1.61.0`) for local lint and analysis via `./tools/dev mago` (kit recipes + `test-host/` + `tools/kit/`) and `./tools/dev mago website` (`website/`).
 - **Symfony AI Mate:** run `./tools/dev mate tools:list` from the repository root (auto-routes to the running `test-host` Docker container via `exec -T`, or falls back to native PHP). For request profiler inspection, set `PROFILER_COLLECT=1` in `test-host/.env.dev.local` and restart Docker if using Compose ([`docs/TESTING.md`](docs/TESTING.md#browser-request-profiles)). Coding agents read `test-host/AGENTS.md`.
 - **Optional commit-msg hook:** run `./tools/dev hooks install` (or `status` / `uninstall`) to install a self-contained `.git/hooks/commit-msg` hook that checks commit title format, GitHub mentions, and AI attribution rules locally without mutating `core.hooksPath`.
 - **Devcontainer:** an optional digest-pinned PHP 8.4 + Composer + Git container lives at [`.devcontainer/devcontainer.json`](.devcontainer/devcontainer.json) (manual setup only; run Docker and Playwright directly on the host).
@@ -192,8 +192,10 @@ once to publish HTML (`/<slug>/`), portable Markdown (`/<slug>.md`), Schema.org 
 
 ## Checks
 
-Run `./tools/check` for all fast static checks and Python tool unit tests, and `./tools/check --changed` to mirror CI's
-exact lane selection and print matching local commands for heavier PHP, static-site, Docker, and Playwright lanes. See
+Run `./tools/check` for all fast static checks and Python tool unit tests, and `./tools/check --changed` to see the
+lanes for your full diff and local commands for heavier PHP, static-site, Docker, and Playwright checks. On later
+pushes to an open PR into `dev`, the *Changes* summary lists any checks CI skipped because their inputs stayed
+unchanged since a verified run. Local checks work offline without that history. See
 [`docs/CI.md`](docs/CI.md) for all nine GitHub Actions workflows, change-based lane selection, targeted (1-3 shard) vs.
 full (8 shard) browser execution, build caches, locked vs. moving lanes, and image-pin refreshes.
 
@@ -316,9 +318,10 @@ checks, and discovery indexes:
    (`component` or `block`), `name`, `copy-files` (`templates/`, plus `assets/` and `src/` when present), direct
    `dependencies.recipe` (including `attributes` when calling `uxor_safe_attributes` or `uxor_safe_url`), and
    `dependencies.composer` (`tailwind_classes` needs `tales-from-a-dev/twig-tailwind-extra:^1.3.0`,
-   `twig/html-extra:^3.24.0`, and `symfony/ux-twig-component:^3.5`; `html_cva` needs `twig/html-extra` and
-   `twig/extra-bundle`; icons need `symfony/ux-icons`). Give each package a single constraint (`^3.5`) or none, never
-   `^7.4|^8.0` because shells read `|` as a pipe.
+   `twig/html-extra:^3.24.0`, and `symfony/ux-twig-component:^3.9`; `html_cva` needs `twig/html-extra` and
+   `twig/extra-bundle`. Icons need `symfony/ux-icons:^3.9`). The kit manifest supplies
+   `symfony/framework-bundle:^8.2` for every recipe. Declare each additional Symfony component with
+   `^8.2` and each Symfony UX package with `^3.9`. Use a single range because shells read `|` as a pipe.
 2. **Add source files & optional PHP wiring:** `<recipe>/templates/components/<Name>.html.twig` (parts in
    `<Name>/<Part>.html.twig`), optional `<recipe>/assets/controllers/uxor_<snake>_controller.js`, and optional
    `<recipe>/src/UXor/<Recipe>/` (register PSR-4 autoloading in `test-host/composer.json`, service wiring in

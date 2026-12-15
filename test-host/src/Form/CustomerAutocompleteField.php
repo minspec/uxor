@@ -10,6 +10,8 @@ use Symfony\UX\Autocomplete\Form\AutocompleteChoiceType;
 /**
  * A remote autocomplete field (UX Autocomplete 3.5's AutocompleteChoiceType): the options are searched on the
  * server as the user types, from an in-memory list here.
+ *
+ * @extends AbstractType<string|null>
  */
 #[AsAutocompleteField]
 final class CustomerAutocompleteField extends AbstractType

@@ -107,6 +107,28 @@ test('the index offers Install first, the recipe catalog, and a link to the demo
     await expect(page.locator('main')).toContainText('php bin/console ux:install');
 });
 
+test('a new project can follow the Docker guide to the install commands and return to planning', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('./');
+    const start = page.locator('#quickstart-agent');
+    const optOut = 'composer config --json extra.symple.auto-setup false';
+    expect((await start.innerText()).split('composer require ', 1)[0]).toContain(optOut);
+    const commands = (await start.locator('pre code').innerText()).split('\n').map(line => line.trimStart());
+    expect(commands[0]).toBe("composer require 'symfony/twig-bundle:^8.2' 'symfony/ux-twig-component:^3.9' symfony/monolog-bundle");
+    await start.getByRole('link', { name: 'Symfony Docker quick start' }).click();
+    await expect(page.locator(':target')).toContainText('Symfony Docker quick start');
+    const install = page.getByRole('link', { name: 'Option 1 commands' });
+    await install.click();
+    await expect(page.locator(':target')).toContainText('Quick start');
+    const guide = page.locator('main pre code').filter({ hasText: 'require --dev minspec/uxor-companion' });
+    await expect(guide).toBeVisible();
+    expect((await page.locator('main').innerText()).split('composer require ', 1)[0]).toContain(optOut);
+    expect((await guide.innerText()).trimEnd().split('\n').map(line => line.trimStart())).toEqual(commands);
+    await page.goBack();
+    await expect(page.locator(':target')).toContainText('Symfony Docker quick start');
+    await expect(page.locator('main pre code').filter({ hasText: 'uxor plan theme tabs' })).toBeVisible();
+});
+
 for (const colorScheme of ['light', 'dark'] as const) {
     test.describe(`a phone with the ${colorScheme} theme`, () => {
         test.use({ colorScheme });

@@ -109,7 +109,7 @@ For this example, install the [card](../card/README.md) recipe.
 
 Use this animated spinner component inside a list of steppers elements.
 
-For this example, install Symfony UX Icons with `composer require symfony/ux-icons`.
+For this example, install Symfony UX Icons with `composer require symfony/ux-icons:^3.9`.
 
 ```twig {"preview":true}
 <div>

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\UXor\Attributes;
 
 use Symfony\UX\TwigComponent\ComponentAttributes;
@@ -33,60 +35,83 @@ final class SafeAttributesExtension extends AbstractExtension
     }
 
     /**
-     * @param ComponentAttributes|array<int|string, mixed> $attributes
-     * @param list<string>                                 $exclude    Exact lowercase attribute names or `prefix*` patterns to drop.
+     * @template TKey of array-key
      *
-     * @return ($attributes is ComponentAttributes ? ComponentAttributes : array<string, mixed>)
+     * @param ComponentAttributes|array<TKey, mixed> $attributes
+     * @param list<array-key> $exclude Exact attribute keys or `prefix*` patterns to drop.
+     *
+     * @return ($attributes is ComponentAttributes ? ComponentAttributes : array<TKey, mixed>)
      */
-    public static function safeAttributes(ComponentAttributes|array $attributes, array $exclude = []): ComponentAttributes|array
-    {
-        $isComponentAttributes = $attributes instanceof ComponentAttributes;
-        $all = $isComponentAttributes ? $attributes->all() : $attributes;
-        if ([] === $all) {
-            return $isComponentAttributes ? $attributes : [];
+    public static function safeAttributes(
+        ComponentAttributes|array $attributes,
+        array $exclude = [],
+    ): ComponentAttributes|array {
+        if (\is_array($attributes)) {
+            return self::filterAttributes($attributes, $exclude);
         }
 
-        $exactExcludes = [];
-        $prefixExcludes = [];
+        $all = $attributes->all();
+        return [] === $all
+            ? $attributes
+            : $attributes
+                ->without(...array_map('strval', array_keys($all)))
+                ->defaults(self::filterAttributes($all, $exclude));
+    }
+
+    /**
+     * @template TKey of array-key
+     *
+     * @param array<TKey, mixed> $all
+     * @param list<array-key> $exclude
+     *
+     * @return array<TKey, mixed>
+     */
+    private static function filterAttributes(array $all, array $exclude): array
+    {
+        $exact = ['srcset' => true, 'ping' => true];
+        $prefixes = ['on'];
         foreach ($exclude as $pattern) {
-            $normalized = strtolower(trim($pattern));
-            if ('' === $normalized) {
+            $pattern = strtolower(trim((string) $pattern));
+            if (\in_array($pattern, ['', '*'], strict: true)) {
                 continue;
             }
-            if (str_ends_with($normalized, '*')) {
-                $prefixExcludes[] = substr($normalized, 0, -1);
-            } else {
-                $exactExcludes[$normalized] = true;
+
+            if (str_ends_with($pattern, '*')) {
+                $prefixes[] = substr($pattern, offset: 0, length: -1);
+                continue;
             }
+
+            $exact[$pattern] = true;
         }
 
         $sanitized = [];
-        foreach ($all as $name => $value) {
-            $key = (string) $name;
-            $normalized = strtolower(ltrim($key, "\x00..\x20"));
+        foreach (array_keys($all) as $name) {
+            $normalized = strtolower(ltrim((string) $name, characters: "\x00..\x20"));
 
             if (
-                str_starts_with($normalized, 'on')
-                || 'srcset' === $normalized
-                || 'ping' === $normalized
-                || isset($exactExcludes[$normalized])
-                || self::matchesPrefix($normalized, $prefixExcludes)
+                array_key_exists($normalized, $exact)
+                || array_any($prefixes, static fn(string $prefix): bool => str_starts_with($normalized, $prefix))
             ) {
                 continue;
             }
 
-            if (('href' === $normalized || 'formaction' === $normalized) && null !== $value && !\is_bool($value)) {
-                $value = self::safeUrl($value, 'link', '#');
-            } elseif ('src' === $normalized && null !== $value && !\is_bool($value)) {
-                $value = self::safeUrl($value, 'http', null);
-            }
-
-            $sanitized[$key] = $value;
+            $sanitized[$name] = self::attributeValue($normalized, $all[$name]);
         }
 
-        return $isComponentAttributes
-            ? $attributes->without(...array_map('strval', array_keys($all)))->defaults($sanitized)
-            : $sanitized;
+        return $sanitized;
+    }
+
+    private static function attributeValue(string $name, mixed $value): mixed
+    {
+        if (\is_bool($value)) {
+            return $value;
+        }
+
+        return match ($name) {
+            'href', 'formaction' => self::safeUrl($value),
+            'src' => self::safeUrl($value, 'http', null),
+            default => $value,
+        };
     }
 
     public static function safeUrl(mixed $value, string $policy = 'link', ?string $fallback = '#'): ?string
@@ -99,30 +124,19 @@ final class SafeAttributesExtension extends AbstractExtension
             'link' => self::LINK_PATTERN,
             'http' => self::HTTP_PATTERN,
             'same_origin' => self::SAME_ORIGIN_PATTERN,
-            default => throw new \InvalidArgumentException(\sprintf('Unknown UXor URL policy "%s". Expected "link", "http", or "same_origin".', $policy)),
+            default => throw new \InvalidArgumentException(\sprintf(
+                'Unknown UXor URL policy "%s". Expected "link", "http", or "same_origin".',
+                $policy,
+            )),
         };
 
         $raw = \is_scalar($value) || $value instanceof \Stringable ? (string) $value : '';
-        $normalized = trim(str_replace(["\t", "\n", "\r"], '', $raw), "\x00..\x20");
+        $normalized = trim(str_replace(["\t", "\n", "\r"], replace: '', subject: $raw), characters: "\x00..\x20");
 
         if ('' === $normalized) {
             return $fallback;
         }
 
         return 1 === preg_match($pattern, $normalized) ? $raw : $fallback;
-    }
-
-    /**
-     * @param list<string> $prefixes
-     */
-    private static function matchesPrefix(string $name, array $prefixes): bool
-    {
-        foreach ($prefixes as $prefix) {
-            if ('' !== $prefix && str_starts_with($name, $prefix)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

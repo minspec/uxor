@@ -9,6 +9,8 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * Sample password reset form used by the `reset-password` block preview.
+ *
+ * @extends AbstractType<array<string, mixed>>
  */
 final class ResetPasswordType extends AbstractType
 {

@@ -23,6 +23,7 @@ final class LiveAutocomplete extends AbstractController
     #[LiveProp]
     public int $renders = 0;
 
+    /** @return FormInterface<array<string, mixed>|null> */
     protected function instantiateForm(): FormInterface
     {
         return $this->createForm(AutocompleteFixtureType::class);

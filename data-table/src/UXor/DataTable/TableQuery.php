@@ -12,19 +12,33 @@ final class TableQuery
 {
     public const SEARCH_MAX_LENGTH = 100;
 
-    /**
-     * @param array<string, string> $filters filter key => chosen value
-     */
-    private function __construct(
-        public readonly string $search,
-        public readonly array $filters,
-        public readonly ?string $sort,
-        public readonly ?string $sortField,
-        public readonly string $direction,
-        public readonly int $page,
-        public readonly int $pageSize,
-        public readonly int $maxPage,
-    ) {
+    public readonly string $search;
+
+    /** @var array<string, string> filter key => chosen value */
+    public readonly array $filters;
+
+    public readonly ?string $sort;
+
+    public readonly ?string $sortField;
+
+    public readonly string $direction;
+
+    public readonly int $page;
+
+    public readonly int $pageSize;
+
+    public readonly int $maxPage;
+
+    private function __construct(TableQueryCriteria $criteria, TableQueryPaging $paging)
+    {
+        $this->search = $criteria->search;
+        $this->filters = $criteria->filters;
+        $this->sort = $criteria->sort;
+        $this->sortField = $criteria->sortField;
+        $this->direction = $criteria->direction;
+        $this->page = $paging->page;
+        $this->pageSize = $paging->pageSize;
+        $this->maxPage = $paging->maxPage;
     }
 
     /**
@@ -34,61 +48,18 @@ final class TableQuery
      */
     public static function fromValues(array $values, AbstractDataTable $table): self
     {
-        $search = \is_string($values['search'] ?? null) ? trim($values['search']) : '';
-        $search = mb_substr($search, 0, self::SEARCH_MAX_LENGTH);
-
-        $filters = [];
-        $given = \is_array($values['filters'] ?? null) ? $values['filters'] : [];
-        foreach ($table->filters() as $filter) {
-            $value = $given[$filter->key] ?? null;
-            if ((\is_string($value) || \is_int($value)) && \array_key_exists((string) $value, $filter->choices)) {
-                $filters[$filter->key] = (string) $value;
-            }
-        }
-
-        $columns = [];
-        foreach ($table->columns() as $column) {
-            if ($column->isSortable()) {
-                $columns[$column->key] = $column;
-            }
-        }
-        $sort = \is_string($values['sort'] ?? null) && isset($columns[$values['sort']]) ? $values['sort'] : null;
-        $direction = \is_string($values['direction'] ?? null) ? strtolower($values['direction']) : null;
-        if (null === $sort) {
-            // no sort asked, or one the table does not have: the default sort, in its default direction
-            $sort = isset($columns[$table->defaultSort() ?? '']) ? $table->defaultSort() : null;
-            $direction = $table->defaultDirection();
-        }
-        $direction = \in_array($direction, ['asc', 'desc'], true) ? $direction : 'asc';
-
-        $pageSizes = $table->pageSizes();
-        $pageSize = filter_var($values['pageSize'] ?? null, \FILTER_VALIDATE_INT);
-        $pageSize = \in_array($pageSize, $pageSizes, true) ? $pageSize : $pageSizes[0];
-
-        $maxRows = $table->maxRows();
-        if ($maxRows < 1) {
-            throw new \LogicException(\sprintf('%s::maxRows() must be at least 1.', $table::class));
-        }
-        // the last page whose first row is one of the first maxRows rows
-        $maxPage = intdiv($maxRows - 1, $pageSize) + 1;
-        $page = filter_var($values['page'] ?? null, \FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-        $page = false === $page ? 1 : min($page, $maxPage);
-
         return new self(
-            $search,
-            $filters,
-            $sort,
-            null === $sort ? null : $columns[$sort]->sortField,
-            $direction,
-            $page,
-            $pageSize,
-            $maxPage,
+            TableQueryCriteriaNormalizer::normalize($values, $table),
+            TableQueryPagingNormalizer::normalize($values, $table),
         );
     }
 
     public function withPage(int $page): self
     {
-        return new self($this->search, $this->filters, $this->sort, $this->sortField, $this->direction, max(1, min($page, $this->maxPage)), $this->pageSize, $this->maxPage);
+        return new self(
+            new TableQueryCriteria($this->search, $this->filters, $this->sort, $this->sortField, $this->direction),
+            new TableQueryPaging(max(1, min($page, $this->maxPage)), $this->pageSize, $this->maxPage),
+        );
     }
 
     /**

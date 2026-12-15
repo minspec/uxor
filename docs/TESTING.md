@@ -1170,8 +1170,12 @@ and lab.nav-menu.
 **Catches:** what only a new project shows: a missing dependency, a Flex recipe that changes a file, PHP copied into
 `src/` that does not boot.
 
-The host check creates a fresh Symfony 7.4 app, installs the kit from the last commit's archive, and runs the full
-HTTP scenario. The CI Docker check starts a fresh Symfony Docker project on Symfony 8.1, downloads the kit from
+The host check creates a fresh Symfony 8.2 app, installs the kit from the last commit's archive, and runs the full
+HTTP scenario. It compares the installed attributes helper with the archive and checks Mago's file selection,
+formatting, lint and analysis in the new application. It installs the version declared in `mago.toml` in a
+separate temporary directory and uses stock rules with `src` as source and `vendor` as dependencies.
+
+The CI Docker check starts a fresh Symfony Docker project on Symfony 8.2, downloads the kit from
 GitHub, and exercises the installed dashboard, its JavaScript assets, the signup form, and a Live action over HTTPS
 after restarting the workers. Both follow the installer's Composer and Chart AssetMapper instructions. Run the Docker
 script without `--smoke` for the full HTTP scenario, as the release publication workflow does before tagging.

@@ -58,7 +58,6 @@ _PACKAGE_HEADER_RE = re.compile(r"^Package\Z", re.IGNORECASE)
 _PACKAGE_CELL_RE = re.compile(r"^`([a-z0-9._-]+/[a-z0-9._-]+)`\Z", re.IGNORECASE)
 _SECURITY_ITEM_RE = re.compile(r"^-\s+\*\*`([a-z0-9._-]+/[a-z0-9._-]+)`\*\*(.*)\Z", re.IGNORECASE)
 _COMPAT_PHP_RE = re.compile(rf"PHP\s*{re.escape(PROJECT_CONFIG['toolchain']['phpMin'])}", re.IGNORECASE)
-_COMPAT_SYMFONY_RE = re.compile(rf"Symfony\s*{re.escape(PROJECT_CONFIG['toolchain']['symfonyMin'])}", re.IGNORECASE)
 _NO_PLUGIN_RE = re.compile(r"no install-time Composer plugin", re.IGNORECASE)
 _INACCURATE_NO_DEV_RE = re.compile(
     r"\bdisappears(?:\s+completely)?\s+with\s+`?--no-dev\b",
@@ -711,7 +710,7 @@ def companion_docs_policy_problems(docs_by_path: Mapping[str, str]) -> list[str]
                 problems.append(f"INSTALL.md row for {package_name} missing Composer type `{composer_type}`")
             if (
                 _COMPAT_PHP_RE.search(install_row["detailsCell"]) is None
-                or _COMPAT_SYMFONY_RE.search(install_row["detailsCell"]) is None
+                or f"Tested on {entry['testedCompatibility']}." not in install_row["detailsCell"]
             ):
                 problems.append(f"INSTALL.md row for {package_name} missing tested compatibility")
             for pattern in entry["boundaryFields"]:

@@ -26,8 +26,8 @@ final class GoogleIdTokenVerifier
         }
     }
 
-    /** @return array<string, mixed> */
-    public function verify(string $idToken, string $nonce): array
+    /** @return array<array-key, mixed> */
+    public function verify(#[\SensitiveParameter] string $idToken, string $nonce): array
     {
         if ('' === $idToken || '' === $nonce) {
             throw new \UnexpectedValueException('Google sign-in needs an identity token and its nonce.');
@@ -38,24 +38,28 @@ final class GoogleIdTokenVerifier
         $keys = new CachedKeySet(self::JWKS_URI, $this->httpClient, $this->requestFactory, $this->cache, 3600, true, 'RS256');
         $headers = new \stdClass();
         $claims = (array) JWT::decode($idToken, $keys, $headers);
-        $audience = $claims['aud'] ?? null;
-        $validAudience = \is_string($audience)
-            ? hash_equals($this->clientId, $audience)
-            : (\is_array($audience) && \in_array($this->clientId, $audience, true));
-
-        if ('RS256' !== ($headers->alg ?? null)
-            || !\in_array($claims['iss'] ?? null, ['https://accounts.google.com', 'accounts.google.com'], true)
-            || !$validAudience
-            || (isset($claims['azp']) && (!\is_string($claims['azp']) || !hash_equals($this->clientId, $claims['azp'])))
-            || (\is_array($audience) && \count($audience) > 1 && !isset($claims['azp']))
-            || !\is_int($claims['exp'] ?? null) || $claims['exp'] <= time()
-            || !\is_int($claims['iat'] ?? null) || $claims['iat'] > time()
-            || !\is_string($claims['nonce'] ?? null) || !hash_equals($nonce, $claims['nonce'])
-            || !\is_string($claims['sub'] ?? null) || !preg_match('/^[\x21-\x7e]{1,255}$/D', $claims['sub'])
-        ) {
+        if ('RS256' !== ($headers->alg ?? null) || !$this->matchesAudience($claims)) {
             throw new \UnexpectedValueException('Google returned an invalid identity token.');
         }
+        GoogleIdTokenClaims::assertValid($claims, $nonce);
 
         return $claims;
+    }
+
+    /** @param array<array-key, mixed> $claims */
+    private function matchesAudience(array $claims): bool
+    {
+        $audience = $claims['aud'] ?? null;
+        $valid = \is_string($audience)
+            ? hash_equals($this->clientId, $audience)
+            : (\is_array($audience) && \in_array($this->clientId, $audience, true));
+        if (!$valid || (\is_array($audience) && \count($audience) > 1 && !isset($claims['azp']))) {
+            return false;
+        }
+        if (!isset($claims['azp'])) {
+            return true;
+        }
+
+        return \is_string($claims['azp']) && hash_equals($this->clientId, $claims['azp']);
     }
 }

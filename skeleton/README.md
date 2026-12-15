@@ -38,7 +38,7 @@ Under `prefers-reduced-motion`, the placeholder stays static. Pair placeholders 
 
 Use this example to show a placeholder when loading content inside a card.
 
-For this example, install the [card](../card/README.md) recipe and run `composer require symfony/ux-icons`.
+For this example, install the [card](../card/README.md) recipe and run `composer require symfony/ux-icons:^3.9`.
 
 ```twig {"preview":true}
 <twig:Card role="status">

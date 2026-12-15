@@ -12,7 +12,7 @@
 # Composer packages of its own
 install_recipes=(dashboard-home signup data-table data-table-live autocomplete date-picker chart dropzone editor markdown-editor oauth)
 # the minimum supported Toolkit by default, as CI's fresh installs pass it (UX_TOOLKIT_VERSION=… for another one)
-toolkit_version="${UX_TOOLKIT_VERSION:-3.8.0}"
+toolkit_version="${UX_TOOLKIT_VERSION:-3.9.0}"
 
 # INSTALL.md's install steps, command for command:
 # - contrib recipes: tales-from-a-dev/twig-tailwind-extra (the `tailwind_classes` filter of every recipe) registers
@@ -27,9 +27,9 @@ require_kit_packages() {
     # shellcheck disable=SC2086 # app_composer may be several words
     {
         app $app_composer config extra.symfony.allow-contrib true
-        app $app_composer require --no-interaction --no-progress symfony/twig-bundle "symfony/ux-twig-component:^3.8"
-        app $app_composer require --no-interaction --no-progress --dev "symfony/ux-toolkit:$toolkit_version" symfony/http-client
-        app $app_composer require --no-interaction --no-progress symfony/asset-mapper symfony/stimulus-bundle
+        app $app_composer require --no-interaction --no-progress "symfony/twig-bundle:^8.2" "symfony/ux-twig-component:^3.9"
+        app $app_composer require --no-interaction --no-progress --dev "symfony/ux-toolkit:$toolkit_version" symfony/http-client:^8.2
+        app $app_composer require --no-interaction --no-progress symfony/asset-mapper:^8.2 symfony/stimulus-bundle:^3.9
     }
 }
 
@@ -45,6 +45,10 @@ install_kit_recipes() {
     for recipe in "$@"; do
         app_console ux:install "$recipe" --kit="$kit" --no-interaction > "$logs/install-$recipe.log" 2>&1 \
             || { cat "$logs/install-$recipe.log"; echo "FAIL: ux:install $recipe"; exit 1; }
+        if ! grep -Eq '^ *\$ composer require (.* )?symfony/framework-bundle:\^8\.2( |$)' "$logs/install-$recipe.log"; then
+            echo "FAIL: ux:install $recipe must include the kit's FrameworkBundle requirement"
+            return 1
+        fi
         if grep -E '^ *\$ npm install( |$)' "$logs/install-$recipe.log"; then
             echo "FAIL: ux:install $recipe suggests an npm install"
             return 1
@@ -86,6 +90,31 @@ add_fresh_app() {
     app_console cache:warmup --no-interaction > /dev/null
 }
 
+# The native skeleton checks the PHP the application received. Install the tool separately so it cannot
+# supply missing application dependencies or change Flex configuration.
+verify_installed_attributes() {
+    local root=$1 work=$2 kit=$3 version command failed=0
+    local file=src/UXor/Attributes/SafeAttributesExtension.php
+    local tools="$work/mago"
+    cmp "$kit/attributes/$file" "$file" || return 1
+    version=$(python3 -I -S -B -c 'import sys, tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["version"])' "$root/mago.toml")
+    mkdir "$tools"
+    # shellcheck disable=SC2086 # app_composer may be several words
+    $app_composer --working-dir="$tools" require --no-plugins --no-scripts --no-interaction --no-progress "carthage-software/mago:$version"
+    local -a mago=("$tools/vendor/bin/mago" --config "$tools/consumer.toml")
+    printf '%s\n' '[source]' 'paths = ["src"]' 'includes = ["vendor"]' > "$tools/consumer.toml"
+    for command in formatter linter analyzer; do
+        if ! "${mago[@]}" list-files --command "$command" | grep -Fx -- "$file"; then
+            echo "FAIL: Mago $command did not select the installed $file" >&2
+            return 1
+        fi
+    done
+    "${mago[@]}" format --check "$file" || failed=1
+    "${mago[@]}" lint "$file" || failed=1
+    "${mago[@]}" analyze "$file" || failed=1
+    return "$failed"
+}
+
 # Verify a single recipe in complete isolation from a clean pre-recipe Symfony skeleton snapshot so it cannot borrow
 # bundles or packages from other installed recipes. Exercises: ux:install, replaying emitted `composer require`,
 # optional UX Icons 3.x non-downgrade, dev HTTP 200 render, and `composer install --no-dev` prod HTTP 200 render.
@@ -118,9 +147,9 @@ verify_one_standalone_recipe() {
                 $lock = json_decode((string) file_get_contents("composer.lock"), true, 512, JSON_THROW_ON_ERROR);
                 $pkgs = array_merge($lock["packages"] ?? [], $lock["packages-dev"] ?? []);
                 $icons = array_values(array_filter($pkgs, static fn (array $p): bool => ($p["name"] ?? "") === "symfony/ux-icons"));
-                $ver = $icons[0]["version"] ?? "";
-                if (!preg_match("/^v?3\./", $ver)) {
-                    fwrite(STDERR, "FAIL: symfony/ux-icons drifted from 3.x to {$ver}\n");
+                $ver = ltrim($icons[0]["version"] ?? "", "v");
+                if (!str_starts_with($ver, "3.") || version_compare($ver, "3.9.0", "<")) {
+                    fwrite(STDERR, "FAIL: symfony/ux-icons {$ver} is outside ^3.9\n");
                     exit(1);
                 }
                 echo "standalone ".$argv[1].": symfony/ux-icons stayed at {$ver}\n";
@@ -200,11 +229,11 @@ verify_standalone_recipes() {
     <twig:SegmentedControl:Item value="annual">Annual</twig:SegmentedControl:Item>
 </twig:SegmentedControl>'
 
-    # Accordion: pre-installed symfony/ux-icons:^3.8 must not be downgraded, and html_cva() must render standalone.
+    # Accordion: pre-installed symfony/ux-icons:^3.9 must not be downgraded, and html_cva() must render standalone.
     verify_one_standalone_recipe \
         "$root" "$baseline" "$work" \
         accordion \
-        'symfony/ux-icons:^3.8' \
+        'symfony/ux-icons:^3.9' \
         "$accordion_twig" \
         'uxor-accordion' \
         1

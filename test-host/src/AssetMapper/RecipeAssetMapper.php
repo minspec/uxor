@@ -50,6 +50,9 @@ final class RecipeAssetMapper implements AssetMapperInterface
 
         $normalized = Path::canonicalize($sourcePath);
         foreach ($this->repository->allDirectories() as $directory => $namespace) {
+            if (!\is_string($directory) || !\is_string($namespace)) {
+                continue;
+            }
             $base = Path::canonicalize($directory);
             if (!Path::isBasePath($base, $normalized)) {
                 continue;

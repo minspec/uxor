@@ -15,6 +15,7 @@ use Symfony\UX\Toolkit\Component\PropsDeclarationParser;
 use Symfony\UX\Toolkit\Dependency\ImportmapPackageDependency;
 use Symfony\UX\Toolkit\Dependency\PhpPackageDependency;
 use Symfony\UX\Toolkit\Dependency\RecipeDependency;
+use Symfony\UX\Toolkit\Installer\Pool;
 use Symfony\UX\Toolkit\Recipe\Recipe;
 use Symfony\UX\Toolkit\Recipe\RecipeType;
 use Twig\Environment;
@@ -269,20 +270,24 @@ final class Website
     /** @return array{recipes: list<RecipeDependency>, composer: list<PhpPackageDependency>, importmap: list<ImportmapPackageDependency>} */
     private function dependencies(Recipe $recipe): array
     {
-        $dependencies = ['recipes' => [], 'composer' => [], 'importmap' => []];
-        foreach ($recipe->manifest->dependencies as $dependency) {
-            $group = match (true) {
-                $dependency instanceof RecipeDependency => 'recipes',
-                $dependency instanceof PhpPackageDependency => 'composer',
-                $dependency instanceof ImportmapPackageDependency => 'importmap',
-                default => null,
-            };
-            if (null !== $group) {
-                $dependencies[$group][] = $dependency;
+        // Apply the installer's package selection rules to direct dependencies only.
+        $pool = new Pool();
+        $recipes = [];
+        foreach ([...$this->kit->getManifest()->dependencies, ...$recipe->manifest->dependencies] as $dependency) {
+            if ($dependency instanceof RecipeDependency) {
+                $recipes[] = $dependency;
+            } elseif ($dependency instanceof PhpPackageDependency) {
+                $pool->addPhpPackageDependency($dependency);
+            } elseif ($dependency instanceof ImportmapPackageDependency) {
+                $pool->addImportmapPackageDependency($dependency);
             }
         }
 
-        return $dependencies;
+        return [
+            'recipes' => $recipes,
+            'composer' => array_values($pool->getPhpPackageDependencies()),
+            'importmap' => array_values($pool->getImportmapPackageDependencies()),
+        ];
     }
 
     private function llms(string $site): string

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# On a fresh Symfony Docker project (dunglas/symfony-docker: FrankenPHP in worker mode, its PHP image, the latest
-# Symfony by default), README.md's install steps with the kit downloaded from GitHub, the archive users get
+# On a fresh Symfony Docker project (dunglas/symfony-docker: FrankenPHP in worker mode, its PHP image, Symfony
+# 8.2 by default), README.md's install steps with the kit downloaded from GitHub, the archive users get
 # (`--kit=https://github.com/minspec/uxor:<ref>`), give the same pages as fresh-install.sh.
 # The CI smoke check uses a smaller fixture while still testing installation and HTTPS in the container.
 #
 #   KIT_REF=<tag or full commit SHA> tools/tests/docker-install.sh [--smoke]
-#   (SYMFONY_VERSION=… default 8.1.*, KIT_REPOSITORY=… default the owner/name of manifest.json's
+#   (SYMFONY_VERSION=… default 8.2.*, KIT_REPOSITORY=… default the owner/name of manifest.json's
 #   homepage; needs Docker and git)
 set -euo pipefail
 
@@ -23,7 +23,7 @@ ref="${KIT_REF:?set KIT_REF to a tag or a full commit SHA of the kit}"
 # the repository manifest.json's homepage names (https://github.com/<owner>/<name>)
 repository="${KIT_REPOSITORY:-$(sed -n 's#^ *"homepage": *"https://github\.com/\([^/"]*/[^/"]*\)".*#\1#p' "$root/manifest.json")}"
 [ -n "$repository" ] || { echo "manifest.json has no https://github.com/<owner>/<name> homepage: set KIT_REPOSITORY" >&2; exit 1; }
-export SYMFONY_VERSION="${SYMFONY_VERSION:-8.1.*}"
+export SYMFONY_VERSION="${SYMFONY_VERSION:-8.2.*}"
 # the template commit docs/NOTES.md records for the test host
 template_commit=422756611d61e0108600ed7ec1370ec677d0e8d0
 work="$(mktemp -d)"

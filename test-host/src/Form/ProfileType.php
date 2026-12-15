@@ -11,6 +11,8 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * The form of the live-form lab scenario.
+ *
+ * @extends AbstractType<array<string, mixed>>
  */
 final class ProfileType extends AbstractType
 {

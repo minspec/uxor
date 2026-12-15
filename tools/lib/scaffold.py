@@ -19,9 +19,11 @@ from tools.lib.kit import (
 )
 
 _KIT_CONFIG = load_kit_config(REPO_ROOT)
+_PROJECT_CONFIG = load_project_config(REPO_ROOT)
 
 DEFAULT_RECIPE_SCHEMA: str = _KIT_CONFIG["recipeSchemaUrl"]
-DEFAULT_PAGES_URL: str = load_project_config(REPO_ROOT)["docsUrl"]
+DEFAULT_PAGES_URL: str = _PROJECT_CONFIG["docsUrl"]
+_UX_RANGE = "^" + _PROJECT_CONFIG["toolchain"]["uxToolkitMin"].removesuffix(".0")
 
 RECIPE_TYPES: tuple[str, ...] = ("component", "block", "layout")
 
@@ -272,7 +274,7 @@ def _render_manifest(spec: ScaffoldSpec, schema_url: str) -> str:
         dependencies["composer"] = [
             "twig/extra-bundle",
             "twig/html-extra:^3.24.0",
-            "symfony/ux-twig-component:^3.5",
+            f"symfony/ux-twig-component:{_UX_RANGE}",
             "tales-from-a-dev/twig-tailwind-extra:^1.3.0",
         ]
 

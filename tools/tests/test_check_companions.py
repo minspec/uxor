@@ -4,13 +4,16 @@ Run: python3 -B -m unittest tools/tests/test_check_companions.py
 """
 
 from collections.abc import Callable
+import json
 import unittest
 
 from tools.check_companions import (
     COMPANION_CHECKED_CONFIGS,
     COMPANION_CHECKED_TEMPLATES,
+    COMPANION_POLICY,
     companion_docs_policy_problems,
     load_companion_checked_files,
+    strip_visible_comments,
 )
 from tools.lib.config import WEBSITE_SITE_CONFIG_REL
 from tools.lib.kit import REPO_ROOT
@@ -34,6 +37,23 @@ class CheckCompanionsTemplateAndQuickStartTest(unittest.TestCase):
         self.assertIn("README.md", self.checked_files)
         self.assertIn("FOR-AGENTS.md", self.checked_files)
         self.assertEqual(companion_docs_policy_problems(self.checked_files), [])
+
+    def test_install_checks_compatibility_for_each_package(self) -> None:
+        for entry in COMPANION_POLICY:
+            with self.subTest(package=entry["packageName"]):
+                original = entry["testedCompatibility"]
+                other = next(row["testedCompatibility"] for row in COMPANION_POLICY if row["testedCompatibility"] != original)
+                problems = self._mutate("INSTALL.md", lambda text: text.replace(f"Tested on {original}.", f"Tested on {other}."))
+                self.assertIn(f"INSTALL.md row for {entry['packageName']} missing tested compatibility", problems)
+
+    def test_quick_starts_offer_the_symple_opt_out_before_installing(self) -> None:
+        opt_out = "composer config --json extra.symple.auto-setup false"
+        for path in ("README.md", "INSTALL.md", "FOR-AGENTS.md"):
+            with self.subTest(path=path):
+                text = strip_visible_comments(self.checked_files[path], is_template=False)
+                before, install, _ = text.partition("composer require ")
+                self.assertTrue(install)
+                self.assertIn(opt_out, before)
 
     def test_site_config_and_landing_page_reject_stale_plugins_missing_plugin_undeclared_pkg_and_handoff(self) -> None:
         site_cfg = WEBSITE_SITE_CONFIG_REL
@@ -172,16 +192,11 @@ class CheckCompanionsTemplateAndQuickStartTest(unittest.TestCase):
         )
 
         # Markdown: HTML-commented fenced approval block and HTML-commented handoff link must both fail.
+        commands = json.loads(self.checked_files[WEBSITE_SITE_CONFIG_REL])["quickStart"]["agentCommands"]
         md_commented_fence = self._mutate(
             "README.md",
             lambda s: s.replace(
-                "```bash\n"
-                "composer config minimum-stability beta\n"
-                "composer config prefer-stable true\n"
-                "composer config allow-plugins.symfony/ai-mate-composer-plugin true\n"
-                "composer config allow-plugins.minspec/symple true\n"
-                "composer require --dev minspec/uxor-companion\n"
-                "```",
+                "```bash\n" + "\n".join(commands) + "\n```",
                 "<!--\n```bash\n"
                 "composer config allow-plugins.symfony/ai-mate-composer-plugin true\n"
                 "composer config allow-plugins.minspec/symple true\n"
@@ -210,13 +225,15 @@ class CheckCompanionsTemplateAndQuickStartTest(unittest.TestCase):
         landing = "website/templates/pages/index.html.twig"
         inline_placeholder = '<pre tabindex="0"><code>{{ quickstart_agent_commands|join("\\n") }}</code></pre>'
 
-        reversed_site_cfg = self._mutate(
-            site_cfg,
-            lambda s: s.replace(
-                '      "composer config allow-plugins.minspec/symple true",\n      "composer require --dev minspec/uxor-companion"',
-                '      "composer require --dev minspec/uxor-companion",\n      "composer config allow-plugins.minspec/symple true"',
-            ),
-        )
+        def approve_after_install(source: str) -> str:
+            config = json.loads(source)
+            commands = config["quickStart"]["agentCommands"]
+            approval = "composer config allow-plugins.minspec/symple true"
+            commands.remove(approval)
+            commands.append(approval)
+            return json.dumps(config)
+
+        reversed_site_cfg = self._mutate(site_cfg, approve_after_install)
         self.assertRegex(
             reversed_site_cfg,
             r"config/website/site\.json runs composer require for minspec/uxor-companion without configuring required allow-plugins\.minspec/symple before composer require",

@@ -1,11 +1,16 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Tests\Attributes;
 
 use App\UXor\Attributes\SafeAttributesExtension;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\UX\TwigComponent\ComponentAttributes;
+use Twig\Environment;
+use Twig\Loader\ArrayLoader;
 use Twig\Markup;
 use Twig\Runtime\EscaperRuntime;
 
@@ -103,19 +108,46 @@ final class SafeAttributesExtensionTest extends TestCase
     {
         $raw = new ComponentAttributes([
             'class' => 'w-full',
-            'as' => 'button',
+            "\x01As" => 'button',
             'href' => 'https://evil.example',
             'data-turbo' => 'true',
-            'data-turbo-frame' => 'modal',
+            ' Data-Turbo-Frame' => 'modal',
+            'data-turbostream' => 'ok',
             'data-keep' => 'ok',
         ], new EscaperRuntime());
 
-        $safe = SafeAttributesExtension::safeAttributes($raw, ['as', 'href', 'data-turbo', 'data-turbo-*']);
+        $safe = SafeAttributesExtension::safeAttributes($raw, [' AS ', 'href', 'data-turbo', ' DATA-Turbo-* ', ' ', '*']);
 
         self::assertSame([
             'class' => 'w-full',
+            'data-turbostream' => 'ok',
             'data-keep' => 'ok',
         ], $safe->all());
+    }
+
+    public function testEmptyAttributesKeepTheirOriginalTypeAndBag(): void
+    {
+        $empty = new ComponentAttributes([], new EscaperRuntime());
+
+        self::assertSame($empty, SafeAttributesExtension::safeAttributes($empty));
+        self::assertSame([], SafeAttributesExtension::safeAttributes([]));
+    }
+
+    /**
+     * @param array<string, mixed> $raw
+     * @param array<string, mixed> $expected
+     */
+    #[TestWith([
+        ['href' => false, 'formaction' => true, 'src' => null],
+        ['href' => false, 'formaction' => true, 'src' => null],
+    ], 'booleans and null pass through')]
+    #[TestWith([
+        ["\x01HREF" => 'mailto:hi@example.com', ' FormAction' => 'javascript:alert(1)', 'SRC' => 'mailto:hi@example.com'],
+        ["\x01HREF" => 'mailto:hi@example.com', ' FormAction' => '#', 'SRC' => null],
+    ], 'normalized names select the policy and original keys survive')]
+    public function testUrlAttributeValues(array $raw, array $expected): void
+    {
+        self::assertSame($expected, SafeAttributesExtension::safeAttributes($raw));
     }
 
     public function testMarkupValuesAreUnwrappedToPlainStrings(): void
@@ -132,9 +164,27 @@ final class SafeAttributesExtensionTest extends TestCase
         self::assertSame('https://example.com', $attrs->all()['href']);
     }
 
+    public function testTwigCanExcludeKeysTakenFromAnotherArray(): void
+    {
+        $twig = new Environment(new ArrayLoader([
+            'keys' => "{{ attrs|uxor_safe_attributes(omitted|keys)|keys|join(',') }}",
+        ]));
+        $twig->addExtension(new SafeAttributesExtension());
+        $omitted = [42 => true, 'title' => true];
+
+        self::assertSame('007,-1', $twig->render('keys', [
+            'attrs' => [42 => 'blue', '007' => 'red', -1 => 'green', 'title' => 'remove'],
+            'omitted' => $omitted,
+        ]));
+        self::assertSame('', $twig->render('keys', ['attrs' => [], 'omitted' => $omitted]));
+    }
+
     public function testSafeAttributesAlsoSanitizesPlainArrays(): void
     {
         $safe = SafeAttributesExtension::safeAttributes([
+            42 => 'retained',
+            '007' => 'padded',
+            -1 => 'excluded',
             'class' => 'extra',
             'for' => 'ignored',
             'onclick' => 'alert(1)',
@@ -142,9 +192,11 @@ final class SafeAttributesExtensionTest extends TestCase
             'href' => 'javascript:alert(1)',
             'data-note' => 'kept',
             'hidden' => true,
-        ], ['class', 'for']);
+        ], ['class', 'for', '-1']);
 
         self::assertSame([
+            42 => 'retained',
+            '007' => 'padded',
             'href' => '#',
             'data-note' => 'kept',
             'hidden' => true,

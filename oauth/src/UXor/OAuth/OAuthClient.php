@@ -68,6 +68,11 @@ final class OAuthClient
         return new OAuthResult($identity, $attempt);
     }
 
+    public function routeUrl(string $route): string
+    {
+        return $this->urls->generate($route);
+    }
+
     private function callbackUrl(string $provider): string
     {
         return $this->urls->generate('uxor_oauth_check', ['provider' => $provider], UrlGeneratorInterface::ABSOLUTE_URL);

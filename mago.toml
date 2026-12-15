@@ -20,9 +20,9 @@ paths = [
     "tools/kit",
 ]
 includes = ["test-host/vendor"]
+patches = ["tools/ci/mago/patches"]
 excludes = [
     "test-host/config/reference.php",
     "test-host/config/secrets/**",
     "test-host/src/UXor/**",
-    "test-host/vendor/composer/**",
 ]

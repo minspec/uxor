@@ -14,8 +14,11 @@ if (!is_file(dirname(__DIR__).'/vendor/autoload_runtime.php')) {
 
 require_once dirname(__DIR__).'/vendor/autoload_runtime.php';
 
-return function (array $context) {
-    $kernel = new Kernel($context['APP_ENV'], (bool) $context['APP_DEBUG']);
+return function (array $context): Application {
+    $env = $context['APP_ENV'] ?? null;
+    if (!\is_string($env) || '' === $env) {
+        throw new LogicException('Expected non-empty string APP_ENV in runtime context.');
+    }
 
-    return new Application($kernel);
+    return new Application(new Kernel($env, (bool) ($context['APP_DEBUG'] ?? false)));
 };

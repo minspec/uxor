@@ -44,7 +44,7 @@ env:
     PHP_VERSION: '8.4'
     # The minimum supported Symfony UX Toolkit: the kit must keep linting and installing with it. Lint kit's other lane
     # takes the newest version the test host runs, read at run time; the fresh installs use this one.
-    UX_TOOLKIT_MINIMUM_VERSION: '3.8.0'
+    UX_TOOLKIT_MINIMUM_VERSION: '3.9.0'
     # The browser tests (docs/TESTING.md, *Browsers*): Chromium in CHROMIUM_SHARDS shards on every push that selects them;
     # Firefox and WebKit, six shards each, as ENGINES_ON says. `daily`: on dev's daily run,
     # on main, when a manual run asks for them (the `engines` input), and unconditionally fresh in Release checks on
@@ -115,6 +115,8 @@ jobs:
                   DAILY: ${{ inputs.daily }}
                   ENGINES_ONLY: ${{ inputs.engines_only }}
                   REF: ${{ github.ref }}
+                  BEFORE: ${{ github.event.before }}
+                  FORCED: ${{ github.event.forced }}
                   PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
                   PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
                   GH_TOKEN: ${{ github.token }}
@@ -204,6 +206,18 @@ jobs:
                       echo "Changed since $from:"
                       git diff --name-only --no-renames "$from" HEAD | tee /dev/stderr > "$RUNNER_TEMP/changed-paths"
                       bash "$RUNNER_TEMP/ci-changes.sh" "$from" HEAD < "$RUNNER_TEMP/changed-paths" > "$RUNNER_TEMP/jobs"
+                      # Only an ordinary push to an open dev PR can narrow the full selection. Keep the integration
+                      # base for policy, README pairing, browser scope and any fallback (including older planners).
+                      if [ "$EVENT" = push ] && [ "${target:-}" = dev ] && [[ "$REF" != refs/heads/work/* ]] \
+                          && [ "$FORCED" = false ] && [ "$ENGINES_ON" = daily ] \
+                          && git show "$from:tools/ci/plan_lanes.py" > "$RUNNER_TEMP/plan_lanes.py" 2>/dev/null \
+                          && python3 -I -S -B "$RUNNER_TEMP/plan_lanes.py" feature \
+                              --repo "$REPO" --branch "${REF#refs/heads/}" --base "$from" --before "$BEFORE" \
+                              --chromium-shards "$CHROMIUM_SHARDS" --selection "$RUNNER_TEMP/jobs" \
+                              --summary "$GITHUB_STEP_SUMMARY" > "$RUNNER_TEMP/feature-jobs" \
+                          && [ -s "$RUNNER_TEMP/feature-jobs" ]; then
+                          mv "$RUNNER_TEMP/feature-jobs" "$RUNNER_TEMP/jobs"
+                      fi
                   else
                       echo "Everything runs fresh ($EVENT on $REF)"
                       : > "$RUNNER_TEMP/jobs"
@@ -887,6 +901,29 @@ jobs:
                   # --: a directory starting with a dash (-l/src) is a path to analyse, never PHPStan's options
                   "$RUNNER_TEMP/phpstan/vendor/bin/phpstan" analyse --no-progress --configuration=config/tools/phpstan.neon \
                       --autoload-file=test-host/vendor/autoload.php -- "${dirs[@]}" test-host/src/DataTable test-host/tests
+
+            - name: Compare PHP diagnostics
+              id: php-compare
+              if: ${{ !cancelled() && needs.changes.outputs.php == 'run' && steps.php-test-host-install.outcome == 'success' && steps.php-phpstan-install.outcome == 'success' }}
+              run: |
+                  archive=mago-1.61.0-aarch64-unknown-linux-gnu
+                  dir=$(mktemp -d)
+                  curl -fsSL --retry 3 "https://github.com/carthage-software/mago/releases/download/1.61.0/$archive.tar.gz" -o "$dir/mago.tar.gz"
+                  echo "db5d9c7479edce72c45ae0f9f33cf2aa51fa826e3a7075dbdd7ed262d8969b81  $dir/mago.tar.gz" | sha256sum --check
+                  tar -xzf "$dir/mago.tar.gz" -C "$dir" --strip-components=1 "$archive/mago"
+                  PATH="$dir:$PATH" python3 -I -S -B tools/ci/phpstan/compare.py \
+                      --phpstan "$RUNNER_TEMP/phpstan/vendor/bin/phpstan" --output "$dir/comparison.json" >> "$GITHUB_STEP_SUMMARY"
+                  echo "report=$dir/comparison.json" >> "$GITHUB_OUTPUT"
+
+            - name: Upload PHP comparison
+              id: php-comparison-report
+              if: ${{ !cancelled() && steps.php-compare.outcome == 'success' }}
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: php-comparison
+                  path: ${{ steps.php-compare.outputs.report }}
+                  if-no-files-found: error
+                  retention-days: 30
 
             # Runtime export -------------------------------------------------------------------------------------------
             # Runs after Kit PHP so PHPUnit/PHPStan keep the uncompiled dev asset tree, while reusing test-host/vendor

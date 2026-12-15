@@ -99,6 +99,29 @@ final class RecipeDocsTest extends WebsiteTestCase
         self::assertStringContainsString("```shell\nphp bin/console ux:install badge --kit=https://github.com/minspec/uxor:0.4.0\n```", self::page('r/badge.md'));
     }
 
+    public function testThemeShowsTheKitRequirementInBothInstallTabsAndMarkdown(): void
+    {
+        $page = \Dom\HTMLDocument::createFromString(self::recipeHtml('theme'), LIBXML_NOERROR);
+        $package = 'symfony/framework-bundle:^8.2';
+        $requirements = [];
+        foreach ($page->querySelectorAll('.dependencies dd code') as $item) {
+            $requirements[] = $item->textContent;
+        }
+        self::assertContains($package, $requirements);
+
+        $commands = [];
+        foreach ($page->querySelectorAll('[data-testid="recipe-doc"] code.language-shell') as $block) {
+            $commands[] = trim($block->textContent);
+        }
+        $composer = 'composer require '.$package;
+        self::assertSame([
+            'php bin/console ux:install theme --kit=https://github.com/minspec/uxor:'.self::RELEASE,
+            $composer,
+            $composer,
+        ], $commands);
+        self::assertStringContainsString("```shell\n".$composer."\n```", self::page('r/theme.md'));
+    }
+
     public function testTheManualTabRegistersChartWithAssetMapper(): void
     {
         $dom = \Dom\HTMLDocument::createFromString(self::recipeHtml('chart'), LIBXML_NOERROR);

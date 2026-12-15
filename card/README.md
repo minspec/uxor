@@ -42,7 +42,7 @@ Use these responsive card components to show data entries and information to you
 
 Use the following example of a card element if you also want to have an action button.
 
-For this example, install the [button](../button/README.md) recipe and run `composer require symfony/ux-icons`.
+For this example, install the [button](../button/README.md) recipe and run `composer require symfony/ux-icons:^3.9`.
 
 ```twig {"preview":true}
 <twig:Card class="max-w-sm">
@@ -67,7 +67,7 @@ For this example, install the [button](../button/README.md) recipe and run `comp
 
 Use this alternative styled card with an image for features, blog posts, and more.
 
-For this example, install the [badge](../badge/README.md) and [button](../button/README.md) recipes and run `composer require symfony/ux-icons`.
+For this example, install the [badge](../badge/README.md) and [button](../button/README.md) recipes and run `composer require symfony/ux-icons:^3.9`.
 
 ```twig {"preview":true}
 <twig:Card class="max-w-sm">

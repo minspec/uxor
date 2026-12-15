@@ -243,6 +243,8 @@ guide_paths=$(jq -er '
 ' website/resources/guides.json) || guide_paths='*'
 while IFS= read -r path; do
     [ -n "$path" ] || continue
+    # Kit PHP checks syntax even for repository helpers and fixtures otherwise covered by Tool tests.
+    if [[ $path == *.php && $path != website/* ]]; then on php; fi
     if [[ $guide_paths == '*' || $'\n'$guide_paths$'\n' == *$'\n'"$path"$'\n'* ]]; then
         on static-site
     fi
@@ -282,6 +284,7 @@ while IFS= read -r path; do
         # refresh-images.yml runs on its schedule and by hand, never on a push: actionlint only. Its updater's cases
         # (tools/ci/image_refresh.py) run in Tool tests, on every run
         .github/workflows/refresh-images.yml) on workflows ;;
+        .github/workflows/test-review.yml) on workflows ;;
         # monthly.yml runs on its schedule and by hand on dev, never on a push, and no job here runs what it runs (the
         # browser tests' opt-in coverage, tests/e2e/coverage.ts, is part of the browser tests below)
         .github/workflows/monthly.yml) on workflows ;;
@@ -298,7 +301,8 @@ while IFS= read -r path; do
         # Structured repository configuration under config/, classified per domain.
         config/index.json | config/ci/browser-scope.json | config/ci/shard-timings.json) ;;
         config/ci/playwright-image.json) on static-site test-host ;;
-        config/project/project.json | config/project/companions.json | config/project/ontology.json) on static-site contrast ;;
+        config/project/project.json) on static-site contrast test-host ;;
+        config/project/companions.json | config/project/ontology.json) on static-site contrast ;;
         config/project/kit.json) on lint-kit ;;
         config/security/sinks.json) on php ;;
         config/tests/contrast-pairs.json) on contrast ;;
@@ -348,7 +352,10 @@ while IFS= read -r path; do
         tools/tests/fresh-install.sh | tools/tests/check-fresh-app.sh | tools/tests/docker-install.sh) on fresh-install ;;
         tools/tests/install-scenario.sh) on fresh-install ;;
         tools/tests/live-action.php | tools/tests/fixtures/fresh-app/*) on fresh-install ;;
-        tools/ci/phpstan/composer.json | tools/ci/phpstan/composer.lock) on php ;;
+        tools/ci/phpstan/composer.json | tools/ci/phpstan/composer.lock | tools/ci/phpstan/compare.py) on php ;;
+        tools/ci/phpstan/__init__.py | tools/tests/fixtures/php-analysis/*) on php ;;
+        tools/ci/mago/*) on php ;;
+        mago.toml) on php fresh-install ;;
         # The release checks' tools: no CI push job runs them, so their cases (Tool tests) check them
         tools/ci/release_checks.py | tools/ci/release_evidence.py | tools/ci/release_failure.py | tools/ci/release_timings.py) ;;
         tools/ci/with-playwright-browser.sh) on static-site ;;
@@ -369,9 +376,9 @@ while IFS= read -r path; do
         tools/check | tools/check_companions.py | tools/check_github_mentions.py | tools/js_duplication.py) ;;
         tools/recipe_contracts.py | tools/recipe_imports.py | tools/security_policy.py) ;;
         tools/doctor | tools/dev | tools/setup-agent | tools/scaffold-recipe.py) ;;
-        tools/plant-fault.py | tools/test-host-router.php) ;;
-        # the PHP binary of the browser tests against a Docker test host (playwright.config.ts, PHP_BINARY)
-        tools/test-host-php) on test-host ;;
+        tools/plant-fault.py) ;;
+        # Playwright's native test server uses the router and project ports. Shard one tests this setup.
+        tools/test-host-php | tools/test-host-router.php) on test-host ;;
         tools/kit/*) on php static-site runtime-export test-host ;;
         tools/*) on php runtime-export test-host ;;
 
@@ -403,7 +410,7 @@ while IFS= read -r path; do
         INSTALL.md) on static-site contrast ;;
 
         # Repository metadata and archive-only root files: never need the test host browser shards.
-        .gitignore | .editorconfig | mago.toml | .devcontainer/*) ;;
+        .gitignore | .editorconfig | .devcontainer/*) ;;
         .gitattributes)
             on lint-kit
             if gitattributes_archive_changed; then

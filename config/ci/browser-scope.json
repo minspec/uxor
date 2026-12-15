@@ -11,6 +11,7 @@
   "globalExactPaths": [
     ".github/workflows/ci.yml",
     "config/ci/playwright-image.json",
+    "config/project/project.json",
     "config/tests/lab-pages.json",
     "kit.css",
     "kit.js",
@@ -34,7 +35,8 @@
     "tests/e2e/coverage.ts",
     "tests/e2e/leak-detector.mjs",
     "tools/ci/browser-checkout.patterns",
-    "tools/test-host-php"
+    "tools/test-host-php",
+    "tools/test-host-router.php"
   ],
   "globalPrefixes": [
     "test-host/",
@@ -51,6 +53,8 @@
     "tools/ci/background.py",
     "tools/ci/image_cache.py",
     "tools/ci/image_refresh.py",
+    "tools/ci/phpstan/__init__.py",
+    "tools/ci/phpstan/compare.py",
     "tools/ci/phpstan/composer.json",
     "tools/ci/phpstan/composer.lock",
     "tools/ci/plan_lanes.py",
@@ -86,7 +90,6 @@
     "tools/scaffold-recipe.py",
     "tools/security_policy.py",
     "tools/setup-agent",
-    "tools/test-host-router.php",
     "tools/test_inventory.py"
   ],
   "nonBrowserToolsPrefixes": [
@@ -103,7 +106,6 @@
     "config/project/companions.json",
     "config/project/kit.json",
     "config/project/ontology.json",
-    "config/project/project.json",
     "config/security/sinks.json",
     "config/tests/contrast-pairs.json",
     "config/tests/inventory.json",
@@ -126,6 +128,7 @@
     ".github/workflows/pages.yml",
     ".github/workflows/refresh-images.yml",
     ".github/workflows/release-checks.yml",
-    ".github/workflows/release.yml"
+    ".github/workflows/release.yml",
+    ".github/workflows/test-review.yml"
   ]
 }

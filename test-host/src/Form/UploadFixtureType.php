@@ -11,6 +11,8 @@ use Symfony\UX\Dropzone\Form\DropzoneType;
 
 /**
  * A photo, attachments and a required title, for the lab's Turbo upload form: an empty title sends back valid files.
+ *
+ * @extends AbstractType<array<string, mixed>>
  */
 final class UploadFixtureType extends AbstractType
 {
