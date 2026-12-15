@@ -2603,8 +2603,8 @@
       },
       {
         "rule": "Same-origin POST actions and POST sign-out",
-        "tests": "`tools/recipe_contracts.py`, `TwigAstContractTest`, `tests/e2e/hostile-props.spec.ts`, `SafeAttributesExtensionTest`, `ComponentsTest::testNotificationCenterHandlesNonNumericUnreadCountAndUserMenuWiresCsrfProtection`",
-        "establishes": "`tools/recipe_contracts.py` enforces `uxor_safe_url('same_origin', null)` on every POST `<form>` in recipe templates and rejects `logout_path()`/`logout_url()` in recipe templates and README Twig fences; `TwigAstContractTest` parses every recipe template through real Twig `Environment::parse()` ASTs and proves each POST `<form>` action sits inside a sound enclosing `IfNode` branch (rejecting unconditional, falsy `else`, wrong-polarity, and post-`endif` forms); `SafeAttributesExtensionTest` and `hostile-props` (`HostilePropsCommand::ACTION_PROPS` + `missingActionComponents`) verify external, scheme-relative, and backslash actions omit both `<form>` and hidden token inputs; `ComponentsTest` verifies `UserMenu` wires a CSRF-protected POST sign-out form"
+        "tests": "`tools/recipe_contracts.py`, `TwigAstPostFormContractTest`, `tests/e2e/hostile-props.spec.ts`, `SafeAttributesExtensionTest`, `ComponentsTest::testNotificationCenterHandlesNonNumericUnreadCountAndUserMenuWiresCsrfProtection`",
+        "establishes": "`tools/recipe_contracts.py` enforces `uxor_safe_url('same_origin', null)` on every POST `<form>` in recipe templates and rejects `logout_path()`/`logout_url()` in recipe templates and README Twig fences; `TwigAstPostFormContractTest` parses every recipe template through real Twig `Environment::parse()` ASTs and proves each POST `<form>` action sits inside a sound enclosing `IfNode` branch (rejecting unconditional, falsy `else`, wrong-polarity, and post-`endif` forms); `SafeAttributesExtensionTest` and `hostile-props` (`HostilePropsCommand::ACTION_PROPS` + `missingActionComponents`) verify external, scheme-relative, and backslash actions omit both `<form>` and hidden token inputs; `ComponentsTest` verifies `UserMenu` wires a CSRF-protected POST sign-out form"
       },
       {
         "rule": "Keep secrets out of `CopyButton` `value` and ARIA live regions",
@@ -2807,7 +2807,7 @@
       {
         "guarantee": "Every shipped recipe Twig template parses through real Twig `Environment::parse()` ASTs and UX Toolkit `PropsDeclarationParser`, proving polarity-aware enclosing `IfNode` guards and branch-merged SSA dataflow on POST `<form>` actions and CSRF `<input>`s (across both literal HTML `TextNode`s and `|raw` / `autoescape false` outputs), exact `|raw` filter parity with `config/security/sinks.json` (zero `autoescape false`), full `lucide:*` icon resolution across `ux_icon()` and `<twig:ux:icon>` (including Elvis `a ?: b`, ternaries, SSA variables, and lookup maps), manifest Composer and direct recipe dependency completeness across functions/filters/components/`extends`/`include`/`use`/`embed`/`form_theme`, and clean `{% props %}` declarations, calibrated with positive, negative, and comment/string control AST fixtures",
         "scope": "contract, unit",
-        "coveredBy": "`TwigAstContractTest` (`test-host/tests/Contract/TwigAstContractTest.php`)"
+        "coveredBy": "`TwigAstContractTest`, `TwigAstPostFormContractTest`, `TwigAstIconContractTest`, `TwigAstManifestDependencyContractTest` (`test-host/tests/Contract/`)"
       },
       {
         "guarantee": "The exported `git archive HEAD` kit payload satisfies a fail-closed allowlist of shipped root files plus each recipe's `manifest.json`, `README.md`, and declared `copy-files` sources (excluding `<recipe>/tests/`), rejecting unexpected files, directories, symlinks, hardlinks, non-regular entries, and path traversal",
