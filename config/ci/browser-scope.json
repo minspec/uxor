@@ -51,6 +51,8 @@
     "tools/ci/background.py",
     "tools/ci/image_cache.py",
     "tools/ci/image_refresh.py",
+    "tools/ci/phpstan/__init__.py",
+    "tools/ci/phpstan/compare.py",
     "tools/ci/phpstan/composer.json",
     "tools/ci/phpstan/composer.lock",
     "tools/ci/plan_lanes.py",

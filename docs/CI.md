@@ -247,7 +247,24 @@ deterministic checks run ahead of PHPUnit (`!cancelled()` after `test-host` inst
    and every `<recipe>/templates`.
 3. **PHPUnit & PHPStan:** `CREATE_SNAPSHOTS=false bin/phpunit`, and PHPStan level 8 (`config/tools/phpstan.neon`, installed
    from `tools/ci/phpstan/composer.lock`) across recipe `src/`, `test-host/src/DataTable`, and `test-host/tests`.
-4. **Runtime export (`runtime-export` lane):** verifies `git diff --quiet HEAD --` before running
+4. **PHP comparison.** PHPStan and Mago also inspect the same tracked recipe PHP, test-host sources, tests,
+   configuration, entry points and `tools/kit`. The independent file list must match Mago's analyzer, linter
+   and formatter selections and PHPStan's file trace. The website, managed Mate extension list and PHPUnit
+   launcher are outside this comparison. The `php-comparison` artifact retains the paths, versions, diagnostic
+   locations, rules, formatting differences and control results for 30 days.
+
+   Missing reports, scope drift, broken tools and lost control coverage fail Kit PHP. Existing project findings
+   in this wider scope are advisory. PHPStan must detect all four deliberate errors. Mago must detect the
+   return type, nullable receiver and PHPUnit errors. The report tracks its known miss on an invalid argument
+   to a service resolved by ID. `php tools/tests/fixtures/php-analysis/verify.php` runs the four valid examples
+   and checks Composer Semver against supported and unsupported versions. PHPStan must report `string|null`
+   for both editor fields. Changes to the Mago version in the root `mago.toml` select both Kit PHP and Fresh
+   install so the native consumer check can use the same version. Its installed files have a separate scope.
+
+   After `./tools/dev php`, run `python3 -I -S -B tools/ci/phpstan/compare.py --output /tmp/php-comparison.json`
+   with the Mago version in `mago.toml`. Compare the affected files and rules with the base revision when
+   changing an analyzer, its configuration or a shared PHP contract.
+5. **Runtime export (`runtime-export` lane):** verifies `git diff --quiet HEAD --` before running
    `tools/build-static.sh _site --runtime-only --base-path=/uxor` so `php` steps cannot pollute the exported previews,
    and verifies every README light/dark preview.
 

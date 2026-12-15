@@ -2675,6 +2675,11 @@
         "coveredBy": "`tools/tests/test_kit_php_workflow.py` (reads `ci.yml`, `docs/CI.md`, and `tools/check`)"
       },
       {
+        "guarantee": "Kit PHP compares PHPStan and Mago on the same tracked files. Missing files, incomplete diagnostics and loss of a required control fail the comparison. A different error at another line cannot satisfy a control. The normal PHPStan gate runs independently.",
+        "scope": "process integration",
+        "coveredBy": "`tools/tests/test_kit_php_workflow.py`, `tools/ci/phpstan/compare.py` and the paired examples under `tools/tests/fixtures/php-analysis/`"
+      },
+      {
         "guarantee": "Outbound GitHub text (pull request title, description, every commit message) names no account or team outside `.github/mention-allowlist`, inside code spans too, offline",
         "scope": "static policy",
         "coveredBy": "`tools/tests/test_check_github_mentions.py` (`tools/check_github_mentions.py`; the *Metadata* workflow on every pull request)"

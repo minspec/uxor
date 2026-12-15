@@ -348,7 +348,9 @@ while IFS= read -r path; do
         tools/tests/fresh-install.sh | tools/tests/check-fresh-app.sh | tools/tests/docker-install.sh) on fresh-install ;;
         tools/tests/install-scenario.sh) on fresh-install ;;
         tools/tests/live-action.php | tools/tests/fixtures/fresh-app/*) on fresh-install ;;
-        tools/ci/phpstan/composer.json | tools/ci/phpstan/composer.lock) on php ;;
+        tools/ci/phpstan/composer.json | tools/ci/phpstan/composer.lock | tools/ci/phpstan/compare.py) on php ;;
+        tools/ci/phpstan/__init__.py | tools/tests/fixtures/php-analysis/*) on php ;;
+        mago.toml) on php fresh-install ;;
         # The release checks' tools: no CI push job runs them, so their cases (Tool tests) check them
         tools/ci/release_checks.py | tools/ci/release_evidence.py | tools/ci/release_failure.py | tools/ci/release_timings.py) ;;
         tools/ci/with-playwright-browser.sh) on static-site ;;
@@ -403,7 +405,7 @@ while IFS= read -r path; do
         INSTALL.md) on static-site contrast ;;
 
         # Repository metadata and archive-only root files: never need the test host browser shards.
-        .gitignore | .editorconfig | mago.toml | .devcontainer/*) ;;
+        .gitignore | .editorconfig | .devcontainer/*) ;;
         .gitattributes)
             on lint-kit
             if gitattributes_archive_changed; then
