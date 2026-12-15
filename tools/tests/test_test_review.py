@@ -16,8 +16,8 @@ from tools.tests.workflow_step import load_yaml  # noqa: E402
 WORKFLOW = ROOT / ".github/workflows/test-review.yml"
 STEP = load_yaml(WORKFLOW.read_text(encoding="utf-8"), file=str(WORKFLOW))["jobs"]["review"]["steps"][0]
 MODEL = "fixture-1.2.3"
-BEFORE = 'Submit "café" and check the returned name.'
-AFTER = "Submit an empty name.\nExpect a validation message."
+INPUTS = dict(BEFORE_SETUP='Submit "café".', BEFORE_OUTCOME="Check the returned name.",
+              AFTER_SETUP="Submit an empty name.", AFTER_OUTCOME="Expect a validation message.")
 
 OFFLINE = """
 import http.client, json, runpy, sys
@@ -43,14 +43,15 @@ finally:
 
 
 def vote(evidence="available", setup="same", outcome="changed"):
-    answers = {name: {"type": "choice", "choice": value}
-               for name, value in (("evidence", evidence), ("setup", setup), ("outcome", outcome))}
-    return 200, json.dumps({"model": MODEL, "answers": answers})
+    return [
+        (200, json.dumps({"model": MODEL, "answers": {name: {"type": "choice", "choice": value}}}))
+        for name, value in (("evidence", evidence), ("setup", setup), ("outcome", outcome))
+    ]
 
 
 class TestReviewWorkflow(unittest.TestCase):
     def run_step(self, responses, **inputs):
-        env = dict(MODEL=MODEL, BEFORE=BEFORE, AFTER=AFTER, TYPESAFE_API_KEY="fixture-only", GITHUB_STEP_SUMMARY="summary")
+        env = dict(MODEL=MODEL, **INPUTS, TYPESAFE_API_KEY="fixture-only", GITHUB_STEP_SUMMARY="summary")
         env.update(inputs)
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -62,21 +63,26 @@ class TestReviewWorkflow(unittest.TestCase):
             requests = json.loads((root / "requests.json").read_text())
             summary = root / "summary"
             report = summary.read_text(encoding="utf-8") if summary.exists() else ""
-        for value in (BEFORE, AFTER, "fixture-only", "provider-marker"):
+        for value in (*INPUTS.values(), "fixture-only", "provider-marker"):
             self.assertNotIn(value, result.stdout + result.stderr + report)
         return result, requests, report
 
     def test_three_votes_compare_the_supplied_summaries(self):
-        result, requests, report = self.run_step([vote()] * 3)
+        result, requests, report = self.run_step(vote() * 3)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(len(requests), 3)
+        self.assertEqual(len(requests), 9)
         for index, (method, path, body, headers) in enumerate(requests, 1):
             self.assertEqual((method, path), ("POST", "/v1/systemone"))
             self.assertEqual(headers["Authorization"], "Bearer fixture-only")
             request = json.loads(body)
             self.assertEqual(request["model"], MODEL)
-            self.assertEqual(request["state"], f"Before\n{BEFORE}\n\nAfter\n{AFTER}")
-            self.assertEqual(set(request["questions"]), {"evidence", "setup", "outcome"})
+            name = ("evidence", "setup", "outcome")[(index - 1) % 3]
+            self.assertEqual(list(request["questions"]), [name])
+            fields = ("SETUP", "OUTCOME") if name == "evidence" else (name.upper(),)
+            before = " ".join(INPUTS["BEFORE_" + key] for key in fields)
+            after = " ".join(INPUTS["AFTER_" + key] for key in fields)
+            self.assertEqual(request["state"], f"Before\n{before}\n\nAfter\n{after}")
+        for index in (1, 2, 3):
             self.assertIn(f"| {index} | available | same | changed |", report)
         self.assertIn("Advisory only", report)
         self.assertNotIn("disagree", report)
@@ -84,9 +90,9 @@ class TestReviewWorkflow(unittest.TestCase):
 
     def test_disagreement_and_missing_context_are_independent(self):
         for votes, split, missing in (
-            ([vote(), vote(), vote(setup="changed")], True, False),
-            ([vote("missing", "unknown", "unknown")] * 3, False, True),
-            ([vote(), vote(), vote(outcome="unknown")], True, True),
+            (vote() * 2 + vote(setup="changed"), True, False),
+            (vote("missing", "unknown", "unknown") * 3, False, True),
+            (vote() * 2 + vote(outcome="unknown"), True, True),
         ):
             with self.subTest(split=split, missing=missing):
                 result, _, report = self.run_step(votes)
@@ -95,16 +101,19 @@ class TestReviewWorkflow(unittest.TestCase):
                 self.assertEqual("omitted" in report, missing)
 
     def test_provider_errors_and_unknown_choices_never_publish_partial_results(self):
-        for failure in (vote(outcome="provider-marker"), (503, "provider-marker"), (0, "provider-marker"), (200, "provider-marker")):
+        extra = json.loads(vote()[1][1])
+        extra["answers"]["outcome"] = {"type": "choice", "choice": "changed"}
+        for failure in (vote(setup="provider-marker")[1], (200, json.dumps(extra)), vote()[2],
+                        (503, "provider-marker"), (0, "provider-marker"), (200, "provider-marker")):
             with self.subTest(failure=failure):
-                result, requests, report = self.run_step([vote(), failure])
+                result, requests, report = self.run_step([vote()[0], failure])
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("TypeSafe", result.stderr)
                 self.assertEqual(len(requests), 2)
                 self.assertEqual(report, "")
 
     def test_missing_binding_and_invalid_inputs_stop_before_request(self):
-        for invalid in ({"TYPESAFE_API_KEY": ""}, {"MODEL": "latest"}, {"BEFORE": "  "}, {"AFTER": "x" * 4001}):
+        for invalid in ({"TYPESAFE_API_KEY": ""}, {"MODEL": "latest"}, {"BEFORE_SETUP": "  "}, {"AFTER_OUTCOME": "x" * 501}):
             with self.subTest(field=next(iter(invalid))):
                 result, requests, report = self.run_step([], **invalid)
                 self.assertNotEqual(result.returncode, 0)

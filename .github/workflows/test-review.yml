@@ -7,12 +7,20 @@ on:
                 description: Pinned TypeSafe model ID including the full version
                 required: true
                 type: string
-            before:
-                description: Public summary of the original setup, actions and assertions
+            before_setup:
+                description: Original starting state and actions (public)
                 required: true
                 type: string
-            after:
-                description: Public summary of the new setup, actions and assertions
+            after_setup:
+                description: New starting state and actions (public)
+                required: true
+                type: string
+            before_outcome:
+                description: What the original test required to pass (public)
+                required: true
+                type: string
+            after_outcome:
+                description: What the new test requires to pass (public)
                 required: true
                 type: string
 
@@ -31,8 +39,10 @@ jobs:
               shell: python3 -I -S -B {0}
               env:
                   MODEL: ${{ inputs.model }}
-                  BEFORE: ${{ inputs.before }}
-                  AFTER: ${{ inputs.after }}
+                  BEFORE_SETUP: ${{ inputs.before_setup }}
+                  AFTER_SETUP: ${{ inputs.after_setup }}
+                  BEFORE_OUTCOME: ${{ inputs.before_outcome }}
+                  AFTER_OUTCOME: ${{ inputs.after_outcome }}
                   TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
               run: |
                   import http.client
@@ -40,11 +50,17 @@ jobs:
                   import os
                   import re
 
-                  model, before, after = (os.environ[name].strip() for name in ("MODEL", "BEFORE", "AFTER"))
+                  model = os.environ["MODEL"].strip()
                   if not re.fullmatch(r"[a-z][a-z0-9-]{0,48}-[0-9]+\.[0-9]+\.[0-9]+", model):
                       raise SystemExit("Supply a versioned TypeSafe model ID.")
-                  if not before or not after or max(len(before), len(after)) > 4000:
-                      raise SystemExit("Supply two public summaries of 1 to 4000 characters each.")
+                  def inputs(side):
+                      setup = os.environ[side + "_SETUP"].strip()
+                      outcome = os.environ[side + "_OUTCOME"].strip()
+                      if not setup or not outcome or max(len(setup), len(outcome)) > 500:
+                          raise SystemExit("Supply four public descriptions of 1 to 500 characters each.")
+                      return {"evidence": setup + " " + outcome, "setup": setup, "outcome": outcome}
+
+                  before, after = inputs("BEFORE"), inputs("AFTER")
                   if not os.environ.get("TYPESAFE_API_KEY"):
                       raise SystemExit("The TypeSafe integration is unavailable.")
 
@@ -73,9 +89,12 @@ jobs:
                           changed="A requirement was explicitly removed, weakened, added or changed.",
                           unknown="One or more expectations cannot be determined."),
                   }
-                  body = json.dumps({"model": model, "state": f"Before\n{before}\n\nAfter\n{after}", "questions": questions})
-
-                  def ask():
+                  def ask(name, question):
+                      body = json.dumps({
+                          "model": model,
+                          "state": f"Before\n{before[name]}\n\nAfter\n{after[name]}",
+                          "questions": {name: question},
+                      })
                       connection = http.client.HTTPSConnection("api.typesafe.ai", timeout=20)
                       try:
                           connection.request("POST", "/v1/systemone", body, {
@@ -86,21 +105,18 @@ jobs:
                           if response.status != 200:
                               raise SystemExit(f"TypeSafe returned HTTP {response.status}.")
                           data = json.loads(response.read(65537))
-                          if data["model"] != model or data["answers"].keys() != questions.keys():
+                          if data["model"] != model or list(data["answers"]) != [name]:
                               raise ValueError
-                          results = []
-                          for name, question in questions.items():
-                              answer = data["answers"][name]
-                              if answer["type"] != "choice" or answer["choice"] not in question["criteria"]:
-                                  raise ValueError
-                              results.append(answer["choice"])
-                          return tuple(results)
+                          answer = data["answers"][name]
+                          if answer["type"] != "choice" or answer["choice"] not in question["criteria"]:
+                              raise ValueError
+                          return answer["choice"]
                       except Exception:
                           raise SystemExit("TypeSafe request failed or returned an incomplete decision.") from None
                       finally:
                           connection.close()
 
-                  votes = [ask() for _ in range(3)]
+                  votes = [tuple(ask(name, question) for name, question in questions.items()) for _ in range(3)]
                   with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
                       print("### Test change review\n\n| Run | Evidence | Setup and actions | Expected outcome |", file=summary)
                       print("| --- | --- | --- | --- |", file=summary)

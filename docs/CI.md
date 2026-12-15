@@ -26,13 +26,16 @@ branch (`main`) and dispatches actual checks against `dev` via a *Start on dev* 
 | *Test change review* | [`.github/workflows/test-review.yml`](../.github/workflows/test-review.yml) | Manual on `main` | Optional TypeSafe comparison of two public test descriptions |
 
 To review a moved test, choose **Actions → Test change review → Run workflow** on `main`. Supply a
-[versioned TypeSafe model ID](https://docs.typesafe.ai/models) and two short descriptions. Include the relevant
-fixture state, actions and required outcomes. Use public information only. The inputs can appear in Actions
+[versioned TypeSafe model ID](https://docs.typesafe.ai/models) and four short descriptions. For each version
+of the test, describe the fixture state and actions in one field and the required outcome in the other.
+Each field accepts up to 500 characters. Use public information only. The inputs can appear in Actions
 logs and are sent to TypeSafe. Leave out logs, personal information and private code.
 
 For example, compare a warm asset export that contains retired files with a clean export. Both can produce
 the expected output. Only the warm run proves that the exporter leaves retired files behind.
-The summary shows three assessments of the evidence, setup and expected outcome. Check differences
+Each request asks one question. The setup and outcome questions each receive only their two corresponding
+fields. The evidence question needs all four to identify missing context. Three runs make nine requests
+for the same pair. The summary shows each answer. Check differences
 against the tests themselves. Agreement does not establish coverage.
 
 This workflow has no checkout, job token permissions or pull request trigger. Only its one step uses
