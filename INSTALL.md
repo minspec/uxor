@@ -116,6 +116,8 @@ Repeat this when your templates use new icons. That lets the application serve t
 
 Build a two-tab page on a fresh [Symfony Docker](https://github.com/dunglas/symfony-docker) skeleton.
 This example uses Symfony 8.1, UXor 0.4.1 and the optional Companion and Symple 0.2.0 releases.
+The test ran with PHP 8.4.27 on the host and PHP 8.5.13 and Composer 2.11.4 in the container.
+Use the container for Composer, Symfony, Mate and Symple preparation, even if PHP is installed on the host.
 For an existing app, keep its own Compose files, permissions, dependency constraints and [kit revision](#choosing-a-revision).
 
 ### Start on the host
@@ -143,6 +145,8 @@ export SYMFONY_VERSION='8.1.*'
 docker compose build --pull
 docker compose up --wait
 docker compose port php 443
+if command -v php >/dev/null; then php -v; fi
+docker compose exec php php -v
 ```
 
 The application root on the host is now `$PWD`. In the PHP service it is `/app`. For the PHP shell, open
@@ -161,6 +165,7 @@ the optional Mago Flex recipe, decline it here so Symple can preview its configu
 Choose the kit tag explicitly and check what Companion would install.
 
 ```bash
+composer show minspec/uxor-companion
 composer config extra.uxor.kit-ref 0.4.1
 vendor/bin/uxor inspect --format=json
 vendor/bin/uxor catalog --query=tabs --format=json
@@ -238,9 +243,9 @@ Create `templates/start.html.twig`.
 {% endblock %}
 ```
 
-Back in the PHP shell, point Companion 0.2.0 at the bootstrap file Flex generated. Skip the first
-command if the app already uses `assets/bootstrap.js`. Merge any existing `extra.uxor.paths` entries
-instead of replacing them.
+Back in the PHP shell, use the first command only for Companion 0.2.0 with the new Flex filename.
+Skip it if doctor already recognizes the bootstrap. Merge any existing `extra.uxor.paths` entries
+instead of replacing them. Rebuild Tailwind after recreating the container's `var` volume.
 
 ```bash
 composer config --json extra.uxor.paths '{"bootstrap-js":"assets/stimulus_bootstrap.js"}'
@@ -269,9 +274,10 @@ check that the Stimulus controller reconnected.
 ### Optional development tools
 
 In the **PHP shell**, save the current project instructions before initializing Mate. Discovery can update
-`AGENTS.md`, create or update `CLAUDE.md` and install skills. Later Composer installs can repeat those
-edits. Review the diff each time and preserve application-owned guidance. Skip initialization if those edits
-are outside your scope.
+`AGENTS.md`, create or update `CLAUDE.md` and install skills. If the project allows those changes, review the
+diff and keep Mate's managed block alongside the original guidance. In this setup a second `composer install`
+then left both files unchanged. Removing the block can cause a later install to recreate it. If the files
+must stay byte-for-byte identical to the originals, skip initialization and use the direct UXor CLI.
 
 ```bash
 vendor/bin/mate init -n
@@ -293,7 +299,8 @@ vendor/bin/symple setup --host-project-root="$HOST_ROOT" --apply
 vendor/bin/symple prepare --trust-project-code
 ```
 
-Expect `ready` and fresh wiring. Repeat preparation after changing services. On the **host**, use
+Expect `ready` and fresh wiring. Repeat preparation after changing services. Keep bindings that contain
+absolute host paths local. Start a new client session after changing the binding. On the **host**, use
 `vendor/bin/symple-mago --trust-project-code serena` as the MCP client's stdio command for this session.
 Check that Mago is the active language server and look up `StartController`. The result should point to
 `src/Controller/StartController.php`. See [Symple operations](https://minspec.github.io/symple/docs/) for provider setup.
@@ -356,7 +363,11 @@ php -r 'echo Dom\HTMLDocument::createFromFile("page.html", LIBXML_NOERROR)->quer
 )
 ```
 
-Expect HTTP 200 and both tab labels in `page.html`. The PHP server is only for this local smoke test.
+Expect HTTP 200 and both tab labels in `page.html`. Build CSS before compiling assets on each clean deployment.
+Check the compiler output for the manifest and import map locations. In this Symfony 8.1 setup they are in
+`public/assets/`. If your Symfony version exposes `metadata_dir`, check it with
+`php bin/console debug:config framework asset_mapper --env=prod` in the PHP shell.
+The PHP server is only for this local smoke test.
 Exit the shell and run `docker compose down` on the host when you finish with the development app.
 
 ## Choosing a revision
