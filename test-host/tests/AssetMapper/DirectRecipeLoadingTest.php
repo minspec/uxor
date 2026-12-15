@@ -196,9 +196,16 @@ final class DirectRecipeLoadingTest extends KernelTestCase
 
             // Clean discovery succeeds and ignores .gitkeep under templates/components/
             $paths = RecipePaths::discover($kit, $host);
-            self::assertArrayHasKey(realpath($kit.'/widget/templates'), $paths['twigPaths']);
-            self::assertSame(['' => true], [($paths['assetPaths'][realpath($kit.'/widget/assets')] ?? null) => true]);
-            self::assertContains(realpath($kit.'/widget/assets/controllers'), $paths['controllerPaths']);
+            $templateDir = realpath($kit.'/widget/templates');
+            self::assertIsString($templateDir);
+            self::assertArrayHasKey($templateDir, $paths['twigPaths']);
+            $assetDir = realpath($kit.'/widget/assets');
+            self::assertIsString($assetDir);
+            self::assertArrayHasKey($assetDir, $paths['assetPaths']);
+            self::assertSame('', $paths['assetPaths'][$assetDir]);
+            $controllerDir = realpath($kit.'/widget/assets/controllers');
+            self::assertIsString($controllerDir);
+            self::assertContains($controllerDir, $paths['controllerPaths']);
 
             // A stale copied template under test-host/ fails closed
             $fs->dumpFile($host.'/templates/components/Widget.html.twig', '<div />');

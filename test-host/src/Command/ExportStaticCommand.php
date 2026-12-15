@@ -2,6 +2,7 @@
 
 namespace App\Command;
 
+use App\AssetMapper\CompiledAssets;
 use Symfony\Component\AssetMapper\AssetMapper;
 use Symfony\Component\AssetMapper\ImportMap\ImportMapGenerator;
 use Symfony\Component\Console\Attribute\Argument;
@@ -52,15 +53,20 @@ final class ExportStaticCommand
             return Command::INVALID;
         }
 
-        $assets = $this->projectDir.'/public/assets';
-        if (!is_file($assets.'/manifest.json')) {
+        $public = $this->projectDir.'/public';
+        if (!is_file($public.'/assets/'.AssetMapper::MANIFEST_FILE_NAME)) {
             $io->error('No compiled assets: run "bin/console tailwind:build" and "bin/console asset-map:compile" first.');
 
             return Command::FAILURE;
         }
 
-        $filesystem = new Filesystem();
-        $dir = Path::makeAbsolute($dir, getcwd());
+        $cwd = getcwd();
+        if (false === $cwd) {
+            $io->error('Could not determine the working directory for the runtime export.');
+
+            return Command::FAILURE;
+        }
+        $dir = Path::makeAbsolute($dir, $cwd);
         if (Path::isBasePath($dir, $this->projectDir)) {
             $io->error('Choose a dedicated directory for the runtime export.');
 
@@ -74,21 +80,10 @@ final class ExportStaticCommand
                 return Command::INVALID;
             }
         }
-        // AssetMapper retains old fingerprinted assets on a warm build. Publish only the files
-        // named by this compile, so removed styles and scripts cannot reappear in a release.
-        $manifest = json_decode($filesystem->readFile($assets.'/'.AssetMapper::MANIFEST_FILE_NAME), true, flags: \JSON_THROW_ON_ERROR);
-        foreach ($manifest as $path) {
-            if (!str_starts_with($path, '/assets/') || !Path::isBasePath('/assets', $path)) {
-                throw new \UnexpectedValueException(\sprintf('Compiled asset lies outside /assets/: %s.', $path));
-            }
-            $filesystem->copy($this->projectDir.'/public'.$path, $dir.$path);
-        }
-        $metadata = [AssetMapper::MANIFEST_FILE_NAME, ImportMapGenerator::IMPORT_MAP_CACHE_FILENAME];
-        foreach ($this->importMap->getEntrypointNames() as $entrypoint) {
-            $metadata[] = \sprintf(ImportMapGenerator::ENTRYPOINT_CACHE_FILENAME_PATTERN, $entrypoint);
-        }
-        foreach ($metadata as $file) {
-            $filesystem->copy($assets.'/'.$file, $dir.'/assets/'.$file);
+
+        $filesystem = new Filesystem();
+        foreach (CompiledAssets::paths($filesystem, $public, $this->importMap) as $path) {
+            $filesystem->copy($public.$path, $dir.$path);
         }
 
         $pages = 0;
