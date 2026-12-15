@@ -1234,14 +1234,15 @@ final class TwigAstContractAnalyzer
                 $allStaticKeys = true;
                 /** @var list<array{name: string, value: Node}> $staticEntries */
                 $staticEntries = [];
-                foreach ($varsNode->getKeyValuePairs() as $pair) {
+                foreach (self::arrayKeyValuePairs($varsNode) as $pair) {
                     $keyNode = $pair['key'];
                     $valNode = $pair['value'];
-                    if ($valNode instanceof SpreadUnary || !$keyNode instanceof ConstantExpression || !\is_string($keyNode->getAttribute('value'))) {
+                    $keyValue = $keyNode instanceof ConstantExpression ? $keyNode->getAttribute('value') : null;
+                    if ($valNode instanceof SpreadUnary || !\is_string($keyValue)) {
                         $allStaticKeys = false;
                         break;
                     }
-                    $staticEntries[] = ['name' => $keyNode->getAttribute('value'), 'value' => $valNode];
+                    $staticEntries[] = ['name' => $keyValue, 'value' => $valNode];
                 }
 
                 if ($allStaticKeys) {
@@ -1402,8 +1403,9 @@ final class TwigAstContractAnalyzer
         if ($node instanceof BlockReferenceExpression) {
             if (!$node->hasNode('template') && $node->hasNode('name')) {
                 $nameArg = $node->getNode('name');
-                if ($nameArg instanceof ConstantExpression && \is_string($nameArg->getAttribute('value'))) {
-                    $names[$nameArg->getAttribute('value')] = true;
+                $blockName = $nameArg instanceof ConstantExpression ? $nameArg->getAttribute('value') : null;
+                if (\is_string($blockName)) {
+                    $names[$blockName] = true;
                 }
             }
         } elseif ($node instanceof FunctionExpression && 'block' === (string) $node->getAttribute('name')) {
@@ -1412,8 +1414,9 @@ final class TwigAstContractAnalyzer
             $nameArg = $args->hasNode('0')
                 ? $args->getNode('0')
                 : ($args->hasNode('name') ? $args->getNode('name') : null);
-            if (!$hasTemplateArg && $nameArg instanceof ConstantExpression && \is_string($nameArg->getAttribute('value'))) {
-                $names[$nameArg->getAttribute('value')] = true;
+            $blockName = $nameArg instanceof ConstantExpression ? $nameArg->getAttribute('value') : null;
+            if (!$hasTemplateArg && \is_string($blockName)) {
+                $names[$blockName] = true;
             }
         }
 
@@ -1770,14 +1773,15 @@ final class TwigAstContractAnalyzer
                     $allStaticKeys = true;
                     /** @var list<array{name: string, value: Node}> $staticEntries */
                     $staticEntries = [];
-                    foreach ($varsNode->getKeyValuePairs() as $pair) {
+                    foreach (self::arrayKeyValuePairs($varsNode) as $pair) {
                         $keyNode = $pair['key'];
                         $valNode = $pair['value'];
-                        if ($valNode instanceof SpreadUnary || !$keyNode instanceof ConstantExpression || !\is_string($keyNode->getAttribute('value'))) {
+                        $keyValue = $keyNode instanceof ConstantExpression ? $keyNode->getAttribute('value') : null;
+                        if ($valNode instanceof SpreadUnary || !\is_string($keyValue)) {
                             $allStaticKeys = false;
                             break;
                         }
-                        $staticEntries[] = ['name' => $keyNode->getAttribute('value'), 'value' => $valNode];
+                        $staticEntries[] = ['name' => $keyValue, 'value' => $valNode];
                     }
                     if ($allStaticKeys) {
                         foreach ($staticEntries as $entry) {
@@ -2544,6 +2548,7 @@ final class TwigAstContractAnalyzer
         $n = \count($stream);
         $i = 0;
 
+        /** @param array{kind: 'char', ch: string}|array{kind: 'expr', node: Node, versions: VersionMap}|array{kind: 'dynamic'} $item */
         $isSpace = static fn (array $item): bool => 'char' === $item['kind'] && ctype_space($item['ch']);
 
         while ($i < $n) {
@@ -2554,14 +2559,15 @@ final class TwigAstContractAnalyzer
                 break;
             }
 
-            if ('expr' === $stream[$i]['kind']) {
+            $current = $stream[$i];
+            if ('expr' === $current['kind']) {
                 $hasDynamicAttributeName = true;
-                $dynamicAttributeExpressions[] = $stream[$i]['node'];
+                $dynamicAttributeExpressions[] = $current['node'];
                 ++$i;
                 continue;
             }
 
-            if ('dynamic' === $stream[$i]['kind']) {
+            if ('dynamic' === $current['kind']) {
                 $hasDynamicAttributeName = true;
                 ++$i;
                 continue;
@@ -2571,23 +2577,24 @@ final class TwigAstContractAnalyzer
             $name = '';
             $nameInterruptedByDynamic = false;
             while ($i < $n) {
-                if ('expr' === $stream[$i]['kind']) {
+                $token = $stream[$i];
+                if ('expr' === $token['kind']) {
                     $hasDynamicAttributeName = true;
-                    $dynamicAttributeExpressions[] = $stream[$i]['node'];
+                    $dynamicAttributeExpressions[] = $token['node'];
                     $nameInterruptedByDynamic = true;
                     ++$i;
                     continue;
                 }
-                if ('dynamic' === $stream[$i]['kind']) {
+                if ('dynamic' === $token['kind']) {
                     $hasDynamicAttributeName = true;
                     $nameInterruptedByDynamic = true;
                     ++$i;
                     continue;
                 }
-                if (ctype_space($stream[$i]['ch']) || '=' === $stream[$i]['ch'] || '/' === $stream[$i]['ch']) {
+                if (ctype_space($token['ch']) || '=' === $token['ch'] || '/' === $token['ch']) {
                     break;
                 }
-                $name .= $stream[$i]['ch'];
+                $name .= $token['ch'];
                 ++$i;
             }
             if ('' === $name && !$nameInterruptedByDynamic) {
@@ -2801,10 +2808,13 @@ final class TwigAstContractAnalyzer
 
     private function nodeMentionsAttributePattern(Node $node, string $pattern): bool
     {
-        if ($node instanceof ConstantExpression && \is_string($node->getAttribute('value'))) {
-            $decoded = html_entity_decode($node->getAttribute('value'), \ENT_QUOTES | \ENT_HTML5, 'UTF-8');
-            if (1 === preg_match($pattern, $decoded)) {
-                return true;
+        if ($node instanceof ConstantExpression) {
+            $value = $node->getAttribute('value');
+            if (\is_string($value)) {
+                $decoded = html_entity_decode($value, \ENT_QUOTES | \ENT_HTML5, 'UTF-8');
+                if (1 === preg_match($pattern, $decoded)) {
+                    return true;
+                }
             }
         }
 
@@ -2895,9 +2905,9 @@ final class TwigAstContractAnalyzer
 
         $args = $expr->getNode('arguments');
         foreach ($args as $firstArg) {
-            return $firstArg instanceof ConstantExpression
-                && \is_string($firstArg->getAttribute('value'))
-                && '' !== trim($firstArg->getAttribute('value'));
+            $value = $firstArg instanceof ConstantExpression ? $firstArg->getAttribute('value') : null;
+
+            return \is_string($value) && '' !== trim($value);
         }
 
         return false;
@@ -3675,11 +3685,13 @@ final class TwigAstContractAnalyzer
         $leftUnwrapped = $this->unwrapAutoEscape($left);
         $rightUnwrapped = $this->unwrapAutoEscape($right);
 
-        if ($rightUnwrapped instanceof ConstantExpression && \is_bool($rightUnwrapped->getAttribute('value'))) {
-            return ['expr' => $leftUnwrapped, 'expected' => $rightUnwrapped->getAttribute('value')];
+        $rightValue = $rightUnwrapped instanceof ConstantExpression ? $rightUnwrapped->getAttribute('value') : null;
+        if (\is_bool($rightValue)) {
+            return ['expr' => $leftUnwrapped, 'expected' => $rightValue];
         }
-        if ($leftUnwrapped instanceof ConstantExpression && \is_bool($leftUnwrapped->getAttribute('value'))) {
-            return ['expr' => $rightUnwrapped, 'expected' => $leftUnwrapped->getAttribute('value')];
+        $leftValue = $leftUnwrapped instanceof ConstantExpression ? $leftUnwrapped->getAttribute('value') : null;
+        if (\is_bool($leftValue)) {
+            return ['expr' => $rightUnwrapped, 'expected' => $leftValue];
         }
 
         return null;
@@ -4191,7 +4203,7 @@ final class TwigAstContractAnalyzer
                 /** @var RawExpansion $acc */
                 $acc = ['branches' => [], 'overflow' => false, 'unverifiableReasons' => []];
                 foreach ($arrays as $arrayInfo) {
-                    foreach ($arrayInfo['array']->getKeyValuePairs() as $pair) {
+                    foreach (self::arrayKeyValuePairs($arrayInfo['array']) as $pair) {
                         $sub = $this->expandRawExpression($pair['value'], $arrayInfo['versions'], $versionBindings, $branchAssumptions, $visitedKeys);
                         $acc = $this->mergeRawExpansions($acc, $sub);
                     }
@@ -4289,7 +4301,7 @@ final class TwigAstContractAnalyzer
         /** @var RawExpansion $result */
         $result = ['branches' => [], 'overflow' => $glueExp['overflow'] || (null !== $andExp && $andExp['overflow']), 'unverifiableReasons' => $reasons];
         foreach ($arrays as $arrayInfo) {
-            $pairs = $arrayInfo['array']->getKeyValuePairs();
+            $pairs = self::arrayKeyValuePairs($arrayInfo['array']);
             $pairCount = \count($pairs);
             /** @var RawExpansion $acc */
             $acc = [
@@ -4510,7 +4522,7 @@ final class TwigAstContractAnalyzer
             $candidateMaps = [['map' => [], 'assumptions' => []]];
             $mapStatic = true;
 
-            foreach ($arrayInfo['array']->getKeyValuePairs() as $pair) {
+            foreach (self::arrayKeyValuePairs($arrayInfo['array']) as $pair) {
                 $keyNode = $this->unwrapAutoEscape($pair['key']);
                 $valExp = $this->expandRawExpression($pair['value'], $arrayInfo['versions'], $versionBindings, $branchAssumptions, $visitedKeys);
                 $out['overflow'] = $out['overflow'] || $valExp['overflow'];
@@ -5078,8 +5090,9 @@ final class TwigAstContractAnalyzer
         }
         if ($node instanceof GetAttrExpression && $node->hasNode('attribute')) {
             $attr = $node->getNode('attribute');
-            if ($attr instanceof ConstantExpression && \is_string($attr->getAttribute('value'))) {
-                if (1 === preg_match('/(?:^|_)(?:csrf|token)(?:$|_)|(?:Csrf|Token)(?:Name)?$/', $attr->getAttribute('value'))) {
+            $attrValue = $attr instanceof ConstantExpression ? $attr->getAttribute('value') : null;
+            if (\is_string($attrValue)) {
+                if (1 === preg_match('/(?:^|_)(?:csrf|token)(?:$|_)|(?:Csrf|Token)(?:Name)?$/', $attrValue)) {
                     return true;
                 }
             }
@@ -5253,7 +5266,7 @@ final class TwigAstContractAnalyzer
         $out = [];
         foreach ($arrays as $arrayInfo) {
             $found = null;
-            foreach ($arrayInfo['array']->getKeyValuePairs() as $pair) {
+            foreach (self::arrayKeyValuePairs($arrayInfo['array']) as $pair) {
                 $key = $pair['key'];
                 if ($key instanceof ConstantExpression && $propName === $key->getAttribute('value')) {
                     $found = $pair['value'];
@@ -5466,7 +5479,7 @@ final class TwigAstContractAnalyzer
             /** @var ComponentNameResolution $acc */
             $acc = ['names' => [], 'unresolved' => false, 'reason' => null];
             foreach ($arrays as $arrayInfo) {
-                $pairs = $arrayInfo['array']->getKeyValuePairs();
+                $pairs = self::arrayKeyValuePairs($arrayInfo['array']);
                 if ([] === $pairs) {
                     $acc = $this->mergeComponentNameResolutions($acc, [
                         'names' => [],
@@ -5709,7 +5722,7 @@ final class TwigAstContractAnalyzer
                 return;
             }
             foreach ($arrays as $arrayInfo) {
-                $pairs = $arrayInfo['array']->getKeyValuePairs();
+                $pairs = self::arrayKeyValuePairs($arrayInfo['array']);
                 if ([] === $pairs) {
                     $problems[] = \sprintf('%s:%d: icon lookup map is empty', $templatePath, $line);
                     continue;
@@ -5831,9 +5844,24 @@ final class TwigAstContractAnalyzer
         return $this->resolveStaticArraysFromKey($this->varKey($varName, $versions), $versionBindings, $visitedKeys);
     }
 
+    /**
+     * @return list<array{key: Node, value: Node}>
+     */
+    private static function arrayKeyValuePairs(ArrayExpression $array): array
+    {
+        $pairs = [];
+        foreach ($array->getKeyValuePairs() as $pair) {
+            if (\is_array($pair) && ($pair['key'] ?? null) instanceof Node && ($pair['value'] ?? null) instanceof Node) {
+                $pairs[] = ['key' => $pair['key'], 'value' => $pair['value']];
+            }
+        }
+
+        return $pairs;
+    }
+
     private function arrayContainsSpread(ArrayExpression $array): bool
     {
-        foreach ($array->getKeyValuePairs() as $pair) {
+        foreach (self::arrayKeyValuePairs($array) as $pair) {
             if ($pair['value'] instanceof SpreadUnary) {
                 return true;
             }
@@ -6021,15 +6049,17 @@ final class TwigAstContractAnalyzer
     private function extractStringLiterals(Node $node): array
     {
         $node = $this->unwrapAutoEscape($node);
-        if ($node instanceof ConstantExpression && \is_string($node->getAttribute('value'))) {
-            return [$node->getAttribute('value')];
+        $singleValue = $node instanceof ConstantExpression ? $node->getAttribute('value') : null;
+        if (\is_string($singleValue)) {
+            return [$singleValue];
         }
         if ($node instanceof ArrayExpression) {
             $out = [];
-            foreach ($node->getKeyValuePairs() as $pair) {
+            foreach (self::arrayKeyValuePairs($node) as $pair) {
                 $val = $pair['value'];
-                if ($val instanceof ConstantExpression && \is_string($val->getAttribute('value'))) {
-                    $out[] = $val->getAttribute('value');
+                $itemValue = $val instanceof ConstantExpression ? $val->getAttribute('value') : null;
+                if (\is_string($itemValue)) {
+                    $out[] = $itemValue;
                 }
             }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Contract;
 
+use App\Tests\Support\HostServices;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\UX\Toolkit\Component\PropsDeclarationParser;
@@ -15,6 +16,7 @@ use Twig\Error\SyntaxError;
  */
 final class TwigAstContractTest extends KernelTestCase
 {
+    use HostServices;
     public function testEveryRecipePostFormIsSanitizedAndEnclosedInASoundIfNodeGuard(): void
     {
         $analyzer = $this->analyzer();
@@ -1380,10 +1382,12 @@ final class TwigAstContractTest extends KernelTestCase
             self::assertIsArray($decoded);
             $deps = $decoded['dependencies'] ?? [];
             self::assertIsArray($deps);
-            /** @var list<string> $composerDeps */
-            $composerDeps = array_values(array_filter($deps['composer'] ?? [], 'is_string'));
-            /** @var list<string> $recipeDeps */
-            $recipeDeps = array_values(array_filter($deps['recipe'] ?? [], 'is_string'));
+            $rawComposer = $deps['composer'] ?? [];
+            self::assertIsArray($rawComposer);
+            $composerDeps = array_values(array_filter($rawComposer, 'is_string'));
+            $rawRecipe = $deps['recipe'] ?? [];
+            self::assertIsArray($rawRecipe);
+            $recipeDeps = array_values(array_filter($rawRecipe, 'is_string'));
             $recipeDeclaredDeps[$recipeName] = [
                 'composer' => $composerDeps,
                 'recipe' => $recipeDeps,
@@ -1738,7 +1742,7 @@ final class TwigAstContractTest extends KernelTestCase
     {
         self::bootKernel();
 
-        return new TwigAstContractAnalyzer(self::getContainer()->get('twig'));
+        return new TwigAstContractAnalyzer(self::hostTwig());
     }
 
     private function repoRoot(): string
@@ -1812,7 +1816,7 @@ final class TwigAstContractTest extends KernelTestCase
                     $iterator = new \RecursiveIteratorIterator(
                         new \RecursiveCallbackFilterIterator(
                             new \RecursiveDirectoryIterator($sourceAbs, \FilesystemIterator::SKIP_DOTS),
-                            static fn (\SplFileInfo $file): bool => !str_starts_with($file->getFilename(), '.'),
+                            static fn (mixed $file): bool => $file instanceof \SplFileInfo && !str_starts_with($file->getFilename(), '.'),
                         ),
                     );
                     foreach ($iterator as $file) {
@@ -1871,7 +1875,7 @@ final class TwigAstContractTest extends KernelTestCase
             $iterator = new \RecursiveIteratorIterator(
                 new \RecursiveCallbackFilterIterator(
                     new \RecursiveDirectoryIterator($templatesDir, \FilesystemIterator::SKIP_DOTS),
-                    static fn (\SplFileInfo $file): bool => !str_starts_with($file->getFilename(), '.'),
+                    static fn (mixed $file): bool => $file instanceof \SplFileInfo && !str_starts_with($file->getFilename(), '.'),
                 ),
             );
             foreach ($iterator as $file) {
