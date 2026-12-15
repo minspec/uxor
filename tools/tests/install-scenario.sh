@@ -86,6 +86,31 @@ add_fresh_app() {
     app_console cache:warmup --no-interaction > /dev/null
 }
 
+# The native skeleton checks the PHP the application received. Install the tool separately so it cannot
+# supply missing application dependencies or change Flex configuration.
+verify_installed_attributes() {
+    local root=$1 work=$2 kit=$3 version command failed=0
+    local file=src/UXor/Attributes/SafeAttributesExtension.php
+    local tools="$work/mago"
+    cmp "$kit/attributes/$file" "$file" || return 1
+    version=$(python3 -I -S -B -c 'import sys, tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["version"])' "$root/mago.toml")
+    mkdir "$tools"
+    # shellcheck disable=SC2086 # app_composer may be several words
+    $app_composer --working-dir="$tools" require --no-plugins --no-scripts --no-interaction --no-progress "carthage-software/mago:$version"
+    local -a mago=("$tools/vendor/bin/mago" --config "$tools/consumer.toml")
+    printf '%s\n' '[source]' 'paths = ["src"]' 'includes = ["vendor"]' > "$tools/consumer.toml"
+    for command in formatter linter analyzer; do
+        if ! "${mago[@]}" list-files --command "$command" | grep -Fx -- "$file"; then
+            echo "FAIL: Mago $command did not select the installed $file" >&2
+            return 1
+        fi
+    done
+    "${mago[@]}" format --check "$file" || failed=1
+    "${mago[@]}" lint "$file" || failed=1
+    "${mago[@]}" analyze "$file" || failed=1
+    return "$failed"
+}
+
 # Verify a single recipe in complete isolation from a clean pre-recipe Symfony skeleton snapshot so it cannot borrow
 # bundles or packages from other installed recipes. Exercises: ux:install, replaying emitted `composer require`,
 # optional UX Icons 3.x non-downgrade, dev HTTP 200 render, and `composer install --no-dev` prod HTTP 200 render.
