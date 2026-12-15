@@ -53,17 +53,25 @@ jobs:
 
                   questions = {
                       "evidence": choice(
-                          "Is the pair sufficiently described to compare? A missing helper body can hide a check.",
-                          available="Both descriptions establish the relevant steps and checks.",
-                          missing="An important step or assertion is hidden or ambiguous."),
+                          "Is there enough information to compare what these two checks exercise? "
+                          "A named helper or fixture whose relevant behavior is missing leaves a gap. "
+                          "Never assume that a hidden assertion was removed.",
+                          available="Relevant conditions, actions and outcomes can be compared from the text. "
+                                    "An explicitly dropped condition or check counts as known.",
+                          missing="At least one relevant fact is hidden, unspecified or ambiguous, "
+                                  "so a reviewer must look up more information."),
                       "setup": choice(
-                          "Compare starting conditions, inputs and actions. Ignore the final expectations.",
-                          same="Same conditions and actions.", changed="A condition or action differs.",
-                          unknown="The steps cannot be determined."),
+                          "Compare only the starting state and actions. Would the checks exercise the same "
+                          "conditions and steps? Ignore wording, names and what the final expectations say.",
+                          same="Material setup, inputs and user actions are preserved.",
+                          changed="A material precondition, input, action or order differs.",
+                          unknown="Required setup or steps are hidden or unspecified."),
                       "outcome": choice(
-                          "Compare only what each test requires to pass. Never guess what a hidden helper asserts.",
-                          same="The same properties and values are required.",
-                          changed="An expectation is added, removed or changed.", unknown="An expectation is unclear."),
+                          "Compare only what the check requires to pass. Does it verify the same outcome? "
+                          "If a helper's behavior is unknown, do not infer what it checks from its name.",
+                          same="The same observable properties, constraints and values are required.",
+                          changed="A requirement was explicitly removed, weakened, added or changed.",
+                          unknown="One or more expectations cannot be determined."),
                   }
                   body = json.dumps({"model": model, "state": f"Before\n{before}\n\nAfter\n{after}", "questions": questions})
 
