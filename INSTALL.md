@@ -305,8 +305,9 @@ Expect `ready` and fresh wiring. Repeat preparation after changing services. To 
 verify that `vendor/bin/mago list-files --command analyzer` includes
 `src/UXor/Attributes/SafeAttributesExtension.php`. With kit 0.4.1 and Mago 1.61.0 that file has
 formatting and complexity findings even when the page works. Run format, lint and analysis separately.
-Keep bindings that contain
-absolute host paths local. Start a new client session after changing the binding. On the **host**, use
+
+Keep bindings that contain absolute host paths local. Start a new client session after changing the binding.
+On the **host**, use
 `vendor/bin/symple-mago --trust-project-code serena` as the MCP client's stdio command for this session.
 Check that Mago is the active language server and look up `StartController`. The result should point to
 `src/Controller/StartController.php`. See [Symple operations](https://minspec.github.io/symple/docs/) for provider setup.
