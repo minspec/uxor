@@ -169,13 +169,15 @@ composer show minspec/uxor-companion
 composer config extra.uxor.kit-ref 0.4.1
 vendor/bin/uxor inspect --format=json
 vendor/bin/uxor catalog --query=tabs --format=json
-vendor/bin/uxor plan tabs --format=json
+vendor/bin/uxor plan theme tabs --format=json
 ```
 
-Expect `data.root` to be `/app` and the plan's `data.kit.ref` to be `0.4.1`. Companion 0.2.0 bundles
-0.4.0 metadata. Its catalog can still print the older repository and tag, and the plan can report
-`incomplete` with a revision mismatch. Use the explicit commands below and the dependencies printed
-by Toolkit for the selected tag. Leave the bundled references untouched.
+Request both recipes because Tabs leaves the theme choice to the application. Check that `data.root`
+is `/app` and the plan's `data.kit.ref` is `0.4.1`. Companion 0.2.0 bundles 0.4.0 metadata. With this
+pin, `plan` exits 2 and reports `incomplete` with `data.kit_mismatch.type` set to `ref_mismatch`.
+In a shell that stops on errors, run the plan separately and inspect the result before continuing.
+For this specific mismatch, use the explicit commands below and the dependencies printed by Toolkit
+for 0.4.1. Investigate any other failure. Leave the bundled references untouched.
 
 Enable contrib recipes before installing Twig Tailwind Extra. At the interactive Tailwind prompt choose
 **no** for managing the binary yourself and **4** for the major version.
@@ -299,7 +301,11 @@ vendor/bin/symple setup --host-project-root="$HOST_ROOT" --apply
 vendor/bin/symple prepare --trust-project-code
 ```
 
-Expect `ready` and fresh wiring. Repeat preparation after changing services. Keep bindings that contain
+Expect `ready` and fresh wiring. Repeat preparation after changing services. To check the installed PHP,
+verify that `vendor/bin/mago list-files --command analyzer` includes
+`src/UXor/Attributes/SafeAttributesExtension.php`. With kit 0.4.1 and Mago 1.61.0 that file has
+formatting and complexity findings even when the page works. Run format, lint and analysis separately.
+Keep bindings that contain
 absolute host paths local. Start a new client session after changing the binding. On the **host**, use
 `vendor/bin/symple-mago --trust-project-code serena` as the MCP client's stdio command for this session.
 Check that Mago is the active language server and look up `StartController`. The result should point to
