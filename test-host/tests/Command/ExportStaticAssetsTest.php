@@ -131,22 +131,20 @@ final class ExportStaticAssetsTest extends TestCase
     #[TestWith(['entrypoint.app.json', '['])]
     #[TestWith(['importmap.json', 'null'])]
     #[TestWith(['entrypoint.app.json', '"app"'])]
-    public function testInvalidMetadataLeavesTheOutputReadyForRetry(string $file, string $invalid): void
+    #[TestWith(['entrypoint.app.json', null], 'missing entrypoint')]
+    public function testInvalidMetadataLeavesTheOutputReadyForRetry(string $file, ?string $invalid): void
     {
         $path = $this->assets.'/'.$file;
         $valid = $this->files->readFile($path);
-        $this->files->dumpFile($path, $invalid);
+        match ($invalid) {
+            null => $this->files->remove($path),
+            default => $this->files->dumpFile($path, $invalid),
+        };
         $this->assertRejectedBeforeCopy($file);
 
         $this->files->dumpFile($path, $valid);
         self::assertSame(Command::SUCCESS, ($this->export)($this->io, $this->output));
         self::assertFileEquals($path, $this->output.'/assets/'.$file);
-    }
-
-    public function testMissingEntrypointMetadataFailsBeforeAnyCopy(): void
-    {
-        $this->files->remove($this->assets.'/entrypoint.app.json');
-        $this->assertRejectedBeforeCopy('entrypoint.app.json');
     }
 
     #[RunInSeparateProcess]
