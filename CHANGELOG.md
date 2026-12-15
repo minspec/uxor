@@ -10,6 +10,11 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 
 ## [Unreleased]
 
+### Added
+
+- The `login` and `signup` guides show how to use a username as the account identifier and add
+  an optional password reveal button with the form theme.
+
 ### Fixed
 
 - The shared `attributes` recipe now passes default Mago 1.61.0 formatting, lint and analysis in consuming
