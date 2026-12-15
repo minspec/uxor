@@ -11,6 +11,8 @@ use Symfony\Component\Validator\Constraints as Assert;
 /**
  * Two dates through the date-picker opt-in: the end's earliest day follows the start (`end_min`). Both end in March
  * 2026, so the empty calendars open on that month (today's, clamped to the bounds) whatever the date.
+ *
+ * @extends AbstractType<array<string, mixed>>
  */
 final class StayType extends AbstractType
 {

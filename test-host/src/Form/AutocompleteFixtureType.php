@@ -9,6 +9,8 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * The autocomplete recipe in a Symfony form: one choice, several choices with tags, and a remote search.
+ *
+ * @extends AbstractType<array<string, mixed>>
  */
 final class AutocompleteFixtureType extends AbstractType
 {

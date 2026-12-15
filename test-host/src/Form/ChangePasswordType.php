@@ -9,6 +9,8 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * Sample change-password form used by the `settings-password` block preview.
+ *
+ * @extends AbstractType<array<string, mixed>>
  */
 final class ChangePasswordType extends AbstractType
 {

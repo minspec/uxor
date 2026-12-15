@@ -55,6 +55,7 @@ final class LiveValues extends AbstractController
     #[LiveProp]
     public int $renders = 0;
 
+    /** @return FormInterface<array{fruit: string}|null> */
     protected function instantiateForm(): FormInterface
     {
         return $this->createFormBuilder(['fruit' => $this->fruit])

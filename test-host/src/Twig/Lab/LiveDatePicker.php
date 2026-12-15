@@ -18,6 +18,7 @@ final class LiveDatePicker extends AbstractController
     use ComponentWithFormTrait;
     use DefaultActionTrait;
 
+    /** @return FormInterface<array<string, mixed>|null> */
     protected function instantiateForm(): FormInterface
     {
         $start = $this->formValues['start'] ?? null;

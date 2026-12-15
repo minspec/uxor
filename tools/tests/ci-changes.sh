@@ -240,7 +240,7 @@ check 'static-site contrast test-host' config/project/project.json
 check 'static-site runtime-export contrast' tools/lib/kit.py
 check 'php runtime-export test-host' test-host/src/DataTable/DataTableCollector.php
 check 'php'                       config/tools/phpstan.neon tools/ci/phpstan/composer.json tools/ci/phpstan/composer.lock
-check 'php'                       tools/ci/phpstan/compare.py tools/tests/fixtures/php-analysis/return_type/bad.php
+check 'php'                       tools/ci/phpstan/compare.py tools/ci/mago/patches/symfony-form.php tools/tests/fixtures/php-analysis/return_type/bad.php
 check 'php fresh-install'         mago.toml
 check 'fresh-install'             tools/tests/fresh-install.sh
 check 'fresh-install'             tools/tests/install-scenario.sh
