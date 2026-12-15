@@ -16,6 +16,7 @@ use Symfony\UX\LiveComponent\DefaultActionTrait;
 final class MarkdownEditor
 {
     use DefaultActionTrait;
+    use MarkdownEditorLabelsTrait;
 
     /** The textarea's id: a `FormField` label's `for` and the help and error ids (`<id>_help`, `<id>_error`) derive from it. */
     #[LiveProp]
@@ -29,14 +30,6 @@ final class MarkdownEditor
     #[LiveProp(writable: true)]
     public string $value = '';
 
-    /** The textarea's accessible name, when no label points at it. */
-    #[LiveProp]
-    public ?string $label = null;
-
-    /** A text shown while the textarea is empty. */
-    #[LiveProp]
-    public ?string $placeholder = null;
-
     /** The textarea's height, in lines. */
     #[LiveProp]
     public int $rows = 8;
@@ -44,18 +37,6 @@ final class MarkdownEditor
     /** The most characters the server accepts; a counter shows them. */
     #[LiveProp]
     public int $maxChars = MarkdownRenderer::MAX_CHARS;
-
-    /** The counter's text: `%count%` and `%max%` are replaced. */
-    #[LiveProp]
-    public string $counterText = '%count% / %max% characters';
-
-    /** The toolbar's accessible name. */
-    #[LiveProp]
-    public string $toolbarLabel = 'Formatting';
-
-    /** Local status text revealed while a preview request exceeds `--uxor-loading-delay`. */
-    #[LiveProp]
-    public string $pendingText = 'Preparing preview…';
 
     #[LiveProp]
     public bool $readonly = false;
