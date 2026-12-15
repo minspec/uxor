@@ -24,5 +24,4 @@ excludes = [
     "test-host/config/reference.php",
     "test-host/config/secrets/**",
     "test-host/src/UXor/**",
-    "test-host/vendor/composer/**",
 ]

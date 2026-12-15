@@ -19,6 +19,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from tools.tests.workflow_step import workflow_jobs  # noqa: E402
+from tools.ci.phpstan import compare  # noqa: E402
 
 WORKFLOW = (REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
 JOB = workflow_jobs(WORKFLOW, file=".github/workflows/ci.yml").get("php")
@@ -65,6 +66,40 @@ def _script(step: dict[str, Any]) -> str:
     return script
 
 
+class ComparisonTest(unittest.TestCase):
+    def test_scope_requires_evidence_for_every_file(self) -> None:
+        files = {"test-host/bin/console", "test-host/src/Kernel.php"}
+        compare.check_scope("trace", files, files)
+        for actual in (set(), {"test-host/src/Kernel.php"}, files | {"other.php"}):
+            with self.assertRaises(ValueError):
+                compare.check_scope("trace", files, actual)
+        with self.assertRaises(ValueError):
+            compare.check_scope("trace", set(), set())
+
+    def test_failed_tool_cannot_report_a_clean_run(self) -> None:
+        failed = subprocess.CompletedProcess(["tool"], 1)
+        with self.assertRaises(ValueError):
+            compare.validate(failed, {"a.php"}, [])
+        with self.assertRaises(ValueError):
+            compare.validate(failed, {"a.php"}, [dict(file="b.php", rule="test", level="Error")])
+
+    def test_controls_require_the_intended_error_at_the_marked_statement(self) -> None:
+        lines = {str(compare.FIXTURES / case / "bad.php"): 11 for case in compare.CONTROLS}
+        errors = [
+            dict(file=path, line=11, level="Error", rule=rules[1])
+            for path, rules in zip(lines, compare.CONTROLS.values(), strict=True)
+        ]
+        self.assertTrue(all(compare.score("Mago", errors, lines).values()))
+        errors[-1]["rule"] = "unrelated"
+        self.assertFalse(compare.score("Mago", errors, lines)["symfony_argument"])
+        errors[0]["line"] = 20
+        with self.assertRaises(ValueError):
+            compare.score("Mago", errors, lines)
+        errors[0]["file"] = "good.php"
+        with self.assertRaisesRegex(ValueError, "valid control"):
+            compare.score("Mago", errors, lines)
+
+
 class KitPhpWorkflowTest(unittest.TestCase):
     def _repository(self, files: dict[str, str]) -> tuple[Path, Path]:
         directory = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="kit-php-dash-")))
@@ -86,6 +121,15 @@ class KitPhpWorkflowTest(unittest.TestCase):
                 source,
             )
         self.assertIn('composer install --working-dir="$RUNNER_TEMP/phpstan"', source)
+
+    def test_comparison_keeps_phpstan_independent_and_reports_missing_evidence(self) -> None:
+        comparison = _named("Compare PHP diagnostics")
+        self.assertEqual(comparison["if"], _named("PHPStan")["if"])
+        self.assertLess(_named("PHPStan")["index"], comparison["index"])
+        self.assertIn("tools/ci/phpstan/compare.py", comparison["run"])
+        upload = _named("Upload PHP comparison")
+        self.assertIn("steps.php-compare.outcome == 'success'", upload["if"])
+        self.assertEqual(upload["step"]["with"]["if-no-files-found"], "error")
 
     def test_checks_tracked_php_outside_website_including_extensionless_scripts_before_phpunit(self) -> None:
         syntax = _named("Syntax")

@@ -182,7 +182,7 @@ check "$kit_contrast"                        NEW-ROOT-FILE.md
 check "$kit"                                 NEW-ROOT-FILE.txt
 check 'lint-kit php runtime-export fresh-install test-host' kit.js
 check 'lint-kit'                             icon.svg
-check ''                                     .gitignore .editorconfig mago.toml website/mago.toml website/.gitignore .devcontainer/devcontainer.json
+check ''                                     .gitignore .editorconfig website/mago.toml website/.gitignore .devcontainer/devcontainer.json
 check_git "$kit_contrast"                    'mkdir -p old-top-dir && echo x > old-top-dir/file.txt && git add old-top-dir && git -c user.name=t -c user.email=t@t commit -qm old && git rm -q -r old-top-dir'
 check_git "$kit_contrast"                    'mkdir -p added-recipe/templates && echo "{}" > added-recipe/manifest.json && echo x > added-recipe/templates/X.html.twig && git add added-recipe'
 # a README in a directory that is not a recipe is a new directory too; an existing recipe's README is not
@@ -236,6 +236,7 @@ check 'static-site contrast'      config/project/project.json config/project/com
 check 'static-site runtime-export contrast' tools/lib/kit.py
 check 'php runtime-export test-host' test-host/src/DataTable/DataTableCollector.php
 check 'php'                       config/tools/phpstan.neon tools/ci/phpstan/composer.json tools/ci/phpstan/composer.lock
+check 'php'                       mago.toml tools/ci/phpstan/compare.py tools/tests/fixtures/php-analysis/return_type/bad.php
 check 'fresh-install'             tools/tests/fresh-install.sh
 check 'fresh-install'             tools/tests/install-scenario.sh
 check 'fresh-install'             tools/tests/live-action.php
