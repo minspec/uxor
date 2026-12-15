@@ -130,6 +130,61 @@ final class TwigAstContractTest extends KernelTestCase
         self::assertGreaterThan(80, $parsedWithProps, 'Expected to verify props declarations across component recipes.');
     }
 
+    public function testAQuotedGreaterThanAcrossTwigNodesKeepsTheStartTagOpen(): void
+    {
+        $analyzer = $this->analyzer();
+        $source = <<<'TWIG'
+            <form title='before {{ label }} > after' {% if post %}method="post"{% endif %} action="{{ target }}"></form>
+            <form title="before {{ label }} > after" method="post" action="{{ path('save') }}"></form>
+            TWIG;
+        $ast = $analyzer->parse($source, 'quotes.twig');
+
+        $audit = $analyzer->auditPostForms($ast, 'quotes.twig');
+
+        self::assertSame(2, $audit['checked']);
+        self::assertCount(1, $audit['problems']);
+        self::assertStringContainsString('quotes.twig:1: POST <form> action must be sanitized', $audit['problems'][0]);
+    }
+
+    public function testClosingAQuotedTagInOneRawBranchLeavesItsSiblingOpen(): void
+    {
+        $analyzer = $this->analyzer();
+        $source = <<<'TWIG'
+            <form title="{{ (ok ? 'a">' : 'b>')|raw }}" method="post" action="{{ target }}"></form>
+            TWIG;
+        $ast = $analyzer->parse($source, 'split.twig');
+
+        $audit = $analyzer->auditPostForms($ast, 'split.twig');
+
+        self::assertSame(1, $audit['checked']);
+        self::assertCount(3, $audit['problems']);
+        self::assertStringContainsString('unclosed/split <form>', $audit['problems'][0]);
+        self::assertStringContainsString('inconsistent <form> nesting', $audit['problems'][1]);
+        self::assertStringContainsString('POST <form> action must be sanitized', $audit['problems'][2]);
+    }
+
+    public function testAnUnfinishedTagCannotEscapeIntoAnotherTemplateOrBlockVisit(): void
+    {
+        $analyzer = $this->analyzer();
+        $partial = $analyzer->parse('<form title="open {{ label }}', 'partial.twig');
+        $source = <<<'TWIG'
+            {% block example %}
+                <form method="get"><form title="{{ value }} >" method="post" action="{{ target }}"></form></form>
+            {% endblock %}
+            {{ block('example') }}
+            TWIG;
+        $ast = $analyzer->parse($source, 'nested.twig');
+
+        $audit = $analyzer->auditPostForms($ast, 'nested.twig');
+        self::assertSame(2, $audit['checked']);
+        self::assertCount(2, $audit['problems']);
+        self::assertSame($audit['problems'][0], $audit['problems'][1]);
+        self::assertStringContainsString('nested.twig:2: POST <form> action must be sanitized', $audit['problems'][0]);
+
+        $analyzer->auditPostForms($partial, 'partial.twig');
+        self::assertSame($audit, $analyzer->auditPostForms($ast, 'nested.twig'));
+    }
+
     #[DataProvider('unsafePostFormFixtures')]
     public function testPostFormAstValidatorRejectsUnsafeOrUnguardedForms(string $template, string $expectedMessageFragment): void
     {

@@ -66,7 +66,6 @@ use Twig\Source;
  * @phpstan-type TagPart array{kind: 'text', text: string}|array{kind: 'expr', node: Node, versions: VersionMap}|array{kind: 'dynamic'}
  * @phpstan-type ParsedAttributes array{attributes: array<string, list<list<TagPart>>>, hasDynamicAttributeName: bool, dynamicAttributeExpressions: list<Node>}
  * @phpstan-type InlineBranch array{attributes: array<string, list<list<TagPart>>>, hasDynamicAttributeName: bool, dynamicAttributeExpressions: list<Node>, assumptions: list<Assumption>}
- * @phpstan-type OpenTag array{tag: 'form'|'button'|'input', line: int, parts: list<TagPart>, quote: ?string, conditionalGroups: list<list<InlineBranch>>}
  * @phpstan-type FormActionVariant array{actions: list<list<TagPart>>, inlineAssumptions: list<Assumption>}
  * @phpstan-type FormContext array{line: int, isPostCapable: bool, unconditionallyOpen: bool, id: ?string, actionVariants: list<FormActionVariant>, postActionVariants: list<FormActionVariant>, hasActionProblems: bool}
  * @phpstan-type RawBranch array{parts: list<TagPart>, assumptions: list<Assumption>}
@@ -715,7 +714,6 @@ final class TwigAstContractAnalyzer
         int &$checked,
         array &$problems,
     ): void {
-        /** @var OpenTag|null $openTag */
         $openTag = null;
 
         foreach ($statements as $stmt) {
@@ -742,11 +740,11 @@ final class TwigAstContractAnalyzer
                         $problems,
                     );
                     if (!$handledAsRaw && null !== $openTag) {
-                        $openTag['parts'][] = [
+                        $openTag->appendPart([
                             'kind' => 'expr',
                             'node' => $this->unwrapAutoEscape($stmt->getNode('expr')),
                             'versions' => $versions,
-                        ];
+                        ]);
                     }
                     $this->walkLocalBlockCalls($stmt->getNode('expr'), $currentModule, $templatePath, $versions, $versionBindings, $assumptions, $formStack, $embeddedByIndex, $visitedEmbedded, $visitedBlocks, $checked, $problems);
                 } else {
@@ -1525,7 +1523,6 @@ final class TwigAstContractAnalyzer
      * Scan a `TextNode`'s HTML content for `<form>`, `</form>`, `<button>`, and `<input>` tags
      * (which may span multiple sibling `TextNode`, `PrintNode`, and conditional Twig statements).
      *
-     * @param OpenTag|null $openTag
      * @param VersionBindings $versionBindings
      * @param list<Assumption> $assumptions
      * @param list<FormContext> $formStack
@@ -1534,7 +1531,7 @@ final class TwigAstContractAnalyzer
     private function consumeHtmlText(
         string $text,
         int $line,
-        ?array &$openTag,
+        ?OpenTag &$openTag,
         string $templatePath,
         array $versionBindings,
         array $assumptions,
@@ -1567,48 +1564,17 @@ final class TwigAstContractAnalyzer
                     continue;
                 }
                 $lineOffset = substr_count(substr($text, 0, $matchStart), "\n");
-                $openTag = [
-                    'tag' => $tagName,
-                    'line' => $line + $lineOffset,
-                    'parts' => [],
-                    'quote' => null,
-                    'conditionalGroups' => [],
-                ];
+                $openTag = new OpenTag($tagName, $line + $lineOffset);
                 continue;
             }
 
-            $chunkStart = $offset;
-            $closed = false;
-            while ($offset < $len) {
-                $ch = $text[$offset];
-                if (null !== $openTag['quote']) {
-                    if ($ch === $openTag['quote']) {
-                        $openTag['quote'] = null;
-                    }
-                    ++$offset;
-                    continue;
-                }
-                if ('"' === $ch || "'" === $ch) {
-                    $openTag['quote'] = $ch;
-                    ++$offset;
-                    continue;
-                }
-                if ('>' === $ch) {
-                    if ($offset > $chunkStart) {
-                        $openTag['parts'][] = ['kind' => 'text', 'text' => substr($text, $chunkStart, $offset - $chunkStart)];
-                    }
-                    $this->finishOpenTag($openTag, $templatePath, $versionBindings, $assumptions, $formStack, $checked, $problems);
-                    $openTag = null;
-                    ++$offset;
-                    $closed = true;
-                    break;
-                }
-                ++$offset;
+            $next = $openTag->consumeText($text, $offset);
+            if (null === $next) {
+                return;
             }
-
-            if (!$closed && $offset > $chunkStart) {
-                $openTag['parts'][] = ['kind' => 'text', 'text' => substr($text, $chunkStart, $offset - $chunkStart)];
-            }
+            $this->finishOpenTag($openTag, $templatePath, $versionBindings, $assumptions, $formStack, $checked, $problems);
+            $openTag = null;
+            $offset = $next;
         }
     }
 
@@ -1617,25 +1583,24 @@ final class TwigAstContractAnalyzer
      * or `<input>` start tag (for example `<form {% if isPost %}method="post"{% endif %} ...>` or
      * `<form method="{% if isPost %}post{% else %}get{% endif %}">`).
      *
-     * @param OpenTag $openTag
      * @param VersionMap $versions
      * @param VersionBindings $versionBindings
      */
     private function consumeStatementInsideOpenTag(
         Node $stmt,
-        array &$openTag,
+        OpenTag $openTag,
         ModuleNode $currentModule,
         array &$versions,
         array &$versionBindings,
     ): void {
-        if (null !== $openTag['quote'] || $this->isInsideUnquotedAttributeValue($openTag['parts'])) {
-            $openTag['parts'][] = ['kind' => 'dynamic'];
+        if ($openTag->isQuoted() || $this->isInsideUnquotedAttributeValue($openTag->parts)) {
+            $openTag->appendPart(['kind' => 'dynamic']);
             $this->invalidateInlineAssignments($stmt, $versions, $versionBindings);
 
             return;
         }
 
-        $precedingEndsMidWord = $this->partsEndMidWord($openTag['parts']);
+        $precedingEndsMidWord = $this->partsEndMidWord($openTag->parts);
         $branches = $this->collectInlineTagBranches($stmt, $currentModule, $versions, $versionBindings, [], $precedingEndsMidWord);
 
         if (!$stmt instanceof WithNode) {
@@ -1644,8 +1609,8 @@ final class TwigAstContractAnalyzer
             $this->invalidateInlineAssignments($stmt->getNode('variables'), $versions, $versionBindings);
         }
 
-        if ($this->isConditionalGroupRelevant($openTag['tag'], $branches)) {
-            $openTag['conditionalGroups'][] = $branches;
+        if ($this->isConditionalGroupRelevant($openTag->tag, $branches)) {
+            $openTag->appendConditionalGroup($branches);
         }
     }
 
@@ -2125,14 +2090,13 @@ final class TwigAstContractAnalyzer
     /**
      * Finalize a closed `<form>`, `<button>`, or `<input>` start tag.
      *
-     * @param OpenTag $openTag
      * @param VersionBindings $versionBindings
      * @param list<Assumption> $assumptions
      * @param list<FormContext> $formStack
      * @param list<string> $problems
      */
     private function finishOpenTag(
-        array $openTag,
+        OpenTag $openTag,
         string $templatePath,
         array $versionBindings,
         array $assumptions,
@@ -2140,7 +2104,7 @@ final class TwigAstContractAnalyzer
         int &$checked,
         array &$problems,
     ): void {
-        $base = $this->parseHtmlAttributes($openTag['parts']);
+        $base = $this->parseHtmlAttributes($openTag->parts);
         /** @var InlineBranch $baseBranch */
         $baseBranch = [
             'attributes' => $base['attributes'],
@@ -2148,17 +2112,17 @@ final class TwigAstContractAnalyzer
             'dynamicAttributeExpressions' => $base['dynamicAttributeExpressions'],
             'assumptions' => [],
         ];
-        $combinations = $this->expandConditionalCombinations($baseBranch, $openTag['conditionalGroups']);
+        $combinations = $this->expandConditionalCombinations($baseBranch, $openTag->conditionalGroups);
 
-        if ('form' === $openTag['tag']) {
-            $this->validateFormCombinations($combinations, $base['attributes'], $openTag['line'], $templatePath, $versionBindings, $assumptions, $formStack, $checked, $problems);
+        if ('form' === $openTag->tag) {
+            $this->validateFormCombinations($combinations, $base['attributes'], $openTag->line, $templatePath, $versionBindings, $assumptions, $formStack, $checked, $problems);
 
             return;
         }
 
-        $this->validateSubmitControlCombinations($openTag['tag'], $combinations, $openTag['line'], $templatePath, $versionBindings, $assumptions, $formStack, $checked, $problems);
-        if ('input' === $openTag['tag']) {
-            $this->validateCsrfInputCombinations($combinations, $openTag['line'], $templatePath, $versionBindings, $assumptions, $formStack, $problems);
+        $this->validateSubmitControlCombinations($openTag->tag, $combinations, $openTag->line, $templatePath, $versionBindings, $assumptions, $formStack, $checked, $problems);
+        if ('input' === $openTag->tag) {
+            $this->validateCsrfInputCombinations($combinations, $openTag->line, $templatePath, $versionBindings, $assumptions, $formStack, $problems);
         }
     }
 
@@ -3800,7 +3764,6 @@ final class TwigAstContractAnalyzer
      * - static branch expansion exceeds `MAX_RAW_BRANCHES`, or
      * - an output-producing filter feeding `|raw` cannot be verified statically.
      *
-     * @param OpenTag|null $openTag
      * @param VersionMap $versions
      * @param VersionBindings $versionBindings
      * @param list<Assumption> $assumptions
@@ -3810,7 +3773,7 @@ final class TwigAstContractAnalyzer
     private function auditRawPrintExpression(
         Node $expr,
         int $line,
-        ?array &$openTag,
+        ?OpenTag &$openTag,
         string $templatePath,
         array $versions,
         array $versionBindings,
@@ -3882,14 +3845,15 @@ final class TwigAstContractAnalyzer
             }
 
             $handledAny = true;
-            $entryOpenTag = $openTag;
-            $entryFormStack = $formStack;
-            /** @var list<array{openTag: OpenTag|null, formStack: list<FormContext>}> $exitStates */
-            $exitStates = [];
+            // Each branch starts with the same unfinished tag. Keep the first
+            // unfinished exit for the diagnostic and subsequent sibling nodes.
+            $unclosedTag = null;
+            /** @var list<list<FormContext>> $exitStacks */
+            $exitStacks = [];
 
             foreach ($branches as $branch) {
-                $branchOpenTag = $entryOpenTag;
-                $branchFormStack = $entryFormStack;
+                $branchOpenTag = null === $openTag ? null : clone $openTag;
+                $branchFormStack = $formStack;
                 $branchAssumptions = array_merge($assumptions, $branch['assumptions']);
                 $this->consumeHtmlParts(
                     $branch['parts'],
@@ -3902,64 +3866,36 @@ final class TwigAstContractAnalyzer
                     $checked,
                     $problems,
                 );
-                $exitStates[] = [
-                    'openTag' => $branchOpenTag,
-                    'formStack' => $branchFormStack,
-                ];
+                $unclosedTag ??= $branchOpenTag;
+                $exitStacks[] = $branchFormStack;
             }
             if ($target['conditional'] || [] !== $target['assumptions']) {
-                $exitStates[] = [
-                    'openTag' => $entryOpenTag,
-                    'formStack' => $entryFormStack,
-                ];
+                $unclosedTag ??= $openTag;
+                $exitStacks[] = $formStack;
             }
 
-            /** @var OpenTag|null $anyUnclosedOpenTag */
-            $anyUnclosedOpenTag = null;
-            $firstOpenTag = $exitStates[0]['openTag'];
-            $firstFormStack = $exitStates[0]['formStack'];
-            $openTagsMatch = true;
-            $formStacksMatch = true;
-            /** @var list<list<FormContext>> $exitStacks */
-            $exitStacks = [];
-
-            foreach ($exitStates as $state) {
-                if (null === $anyUnclosedOpenTag && null !== $state['openTag']) {
-                    $anyUnclosedOpenTag = $state['openTag'];
-                }
-                if ($state['openTag'] !== $firstOpenTag) {
-                    $openTagsMatch = false;
-                }
-                if ($state['formStack'] !== $firstFormStack) {
-                    $formStacksMatch = false;
-                }
-                $exitStacks[] = $state['formStack'];
-            }
-
-            if (null !== $anyUnclosedOpenTag) {
+            if (null !== $unclosedTag) {
                 $problems[] = \sprintf(
                     '%s:%d: conditional |raw expression leaves an unclosed/split <%s> tag state across branches',
                     $templatePath,
                     $targetLine,
-                    $anyUnclosedOpenTag['tag'],
+                    $unclosedTag->tag,
                 );
             }
-            if (!$formStacksMatch) {
+            foreach ($exitStacks as $stack) {
+                if ($stack === $exitStacks[0]) {
+                    continue;
+                }
                 $problems[] = \sprintf(
                     '%s:%d: conditional |raw expression leaves inconsistent <form> nesting state across branches',
                     $templatePath,
                     $targetLine,
                 );
+                break;
             }
 
-            $formStack = $this->mergeBranchFormStacks($entryFormStack, $exitStacks);
-            if ($openTagsMatch) {
-                $openTag = $firstOpenTag;
-            } elseif (null !== $anyUnclosedOpenTag) {
-                $openTag = $anyUnclosedOpenTag;
-            } else {
-                $openTag = null;
-            }
+            $formStack = $this->mergeBranchFormStacks($formStack, $exitStacks);
+            $openTag = $unclosedTag;
         }
 
         return $handledAny;
@@ -4904,7 +4840,6 @@ final class TwigAstContractAnalyzer
      * the HTML tag scanner and POST-form / CSRF validator.
      *
      * @param list<TagPart> $parts
-     * @param OpenTag|null $openTag
      * @param VersionBindings $versionBindings
      * @param list<Assumption> $assumptions
      * @param list<FormContext> $formStack
@@ -4913,7 +4848,7 @@ final class TwigAstContractAnalyzer
     private function consumeHtmlParts(
         array $parts,
         int $line,
-        ?array &$openTag,
+        ?OpenTag &$openTag,
         string $templatePath,
         array $versionBindings,
         array $assumptions,
@@ -4942,7 +4877,7 @@ final class TwigAstContractAnalyzer
                 continue;
             }
             if (null !== $openTag) {
-                $openTag['parts'][] = $part;
+                $openTag->appendPart($part);
             }
         }
     }
