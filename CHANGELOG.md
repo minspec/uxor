@@ -10,6 +10,11 @@ versions and when each was published. See the [release policy](CONTRIBUTING.md#r
 
 ## [Unreleased]
 
+### Added
+
+- Contributors can [generate a versioned context snapshot](CONTRIBUTING.md#generating-kit-context)
+  from a UXor release tag for offline recipe lookup, install planning and diagnostics in Companion.
+
 ## [0.4.2]
 
 ### Added

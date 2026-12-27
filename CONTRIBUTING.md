@@ -190,6 +190,37 @@ once to publish HTML (`/<slug>/`), portable Markdown (`/<slug>.md`), Schema.org 
 `recipes.json` metadata. Edit recipe groupings in [`docs/RECIPES.md`](docs/RECIPES.md), then run
 `python3 -I -S -B tools/llms_txt.py` to refresh generated indexes and `python3 -I -S -B tools/llms_txt.py --check` to verify.
 
+### Generating kit context
+
+A release snapshot lets Companion inspect one kit version offline. With PHP 8.4, Git, Composer and the release
+tag available locally, run this from a trusted UXor checkout. Supply the expected release commit independently
+of the local tag. For example, to generate a snapshot for the 0.4.2 sources, run
+
+```sh
+composer install --working-dir=website
+php website/bin/export-context 0.4.2 8083e2bae47d842d55961d11cad8d94faacc550e /tmp/uxor-0.4.2.json
+```
+
+The command checks the tag against the full commit ID and stages its tracked regular files in a private directory.
+The generator, templates, schemas and locked dependencies come from the checkout running the command. Use the same
+generator revision for byte-for-byte comparisons. It writes a new file and prints its SHA-256 digest. It never
+publishes a release or updates a Companion installation.
+
+- [Snapshot format 1](config/tools/kit-context-v1.schema.json) is UTF-8 JSON containing the commit and a map of
+  text files. The only payloads are `index.json` and the indexed Markdown and attribution files under `docs/`.
+  Keep the raw JSON within Companion's 16 MiB limit. Verify its complete SHA-256 against an independently trusted
+  pin before consuming the contents.
+- Decode `files["index.json"]` as JSON and validate it against [index version 3](config/tools/kit-context-index-v3.schema.json).
+  Look up a recipe by directory name in `components`. Its `documentation` key selects a record in `documents`,
+  whose `path` points back into `files`. A document's `sha256` covers the rendered text and `source_sha256` covers
+  the original file. Recipe file hashes use repository paths and `files` on each recipe lists install destinations.
+- The index separates installable Twig components from templates that require application registration. It
+  distinguishes controllers supplied by a recipe from behavior supplied by its dependencies. Optional `examples`
+  and `interaction.controller_docs` extend the existing index. Consumers can ignore unknown fields within a version.
+- `source.inputs_sha256` covers the manifests, recipe category list, copied sources and source documents. Hash the
+  concatenation of their SHA-256 checksums, two spaces, repository-relative path and LF, sorted by path. This
+  identifies kit inputs. The complete file digest also covers the generated metadata, rendered text and commit.
+
 ## Checks
 
 Run `./tools/check` for all fast static checks and Python tool unit tests, and `./tools/check --changed` to see the

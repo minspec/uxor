@@ -310,6 +310,7 @@ while IFS= read -r path; do
         config/tests/lab-pages.json) on php test-host ;;
         config/tests/inventory.json | config/tests/perf-baseline.json | config/tests/planted-faults.json) ;;
         config/tools/agent-setup.json) ;;
+        config/tools/kit-context-v1.schema.json | config/tools/kit-context-index-v3.schema.json) on static-site ;;
         config/tools/phpstan.neon) on php ;;
         config/website/site.json) on static-site ;;
         config/*) all ;;

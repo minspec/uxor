@@ -56,6 +56,13 @@
         "reason": "MarkdownRenderer disables raw HTML and images, then sanitizes the CommonMark output before this template receives it."
     },
     {
+        "path": "website/src/Context/ReleaseSource.php",
+        "rule": "php-process-execution",
+        "contains": "new Process(['git', '--no-replace-objects', ...$args], $this->repository);",
+        "count": 1,
+        "reason": "The release exporter runs fixed read-only Git commands through an argument array in the UXor checkout. The tag is numeric X.Y.Z, the expected commit is 40 lowercase hex digits and blob IDs come from Git's tree listing."
+    },
+    {
         "path": "website/templates/pages/base.html.twig",
         "rule": "twig-raw",
         "contains": "{{ json_ld|raw }}",
