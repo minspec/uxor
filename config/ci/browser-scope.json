@@ -112,6 +112,8 @@
     "config/tests/perf-baseline.json",
     "config/tests/planted-faults.json",
     "config/tools/agent-setup.json",
+    "config/tools/kit-context-v1.schema.json",
+    "config/tools/kit-context-index-v3.schema.json",
     "config/tools/phpstan.neon",
     "config/website/site.json"
   ],

@@ -1,0 +1,55 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use Symfony\Component\Console\Application;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Input\InputArgument;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Filesystem\Filesystem;
+use UXor\Website\Context\ContextSnapshot;
+use UXor\Website\Context\ReleaseSource;
+
+require dirname(__DIR__).'/vendor/autoload.php';
+
+$command = (new Command('export-context'))
+    ->setDescription('Generate and validate a Companion context snapshot for a local UXor release tag.')
+    ->addArgument('ref', InputArgument::REQUIRED, 'Release tag X.Y.Z')
+    ->addArgument('commit', InputArgument::REQUIRED, 'Expected full release commit ID')
+    ->addArgument('output', InputArgument::REQUIRED, 'New local JSON file')
+    ->setCode(static function (InputInterface $input, OutputInterface $output): int {
+        $ref = $input->getArgument('ref');
+        $commit = $input->getArgument('commit');
+        $path = $input->getArgument('output');
+        if (!stream_is_local($path) || str_contains($path, '://')) {
+            throw new InvalidArgumentException('Choose a local file path.');
+        }
+
+        $directory = sys_get_temp_dir().'/uxor-context-'.bin2hex(random_bytes(12));
+        try {
+            (new ReleaseSource(dirname(__DIR__, 2)))->extract($ref, $commit, $directory);
+            $bytes = ContextSnapshot::build($directory, $ref, $commit);
+        } finally {
+            (new Filesystem())->remove($directory);
+        }
+
+        $handle = @fopen($path, 'xb');
+        if (false === $handle) {
+            throw new RuntimeException('Choose a new file in a writable directory.');
+        }
+        $written = fwrite($handle, $bytes);
+        if (!fclose($handle) || $written !== strlen($bytes)) {
+            unlink($path);
+            throw new RuntimeException('Could not write the complete snapshot.');
+        }
+        $output->writeln(hash('sha256', $bytes).'  '.$path, OutputInterface::OUTPUT_RAW);
+
+        return Command::SUCCESS;
+    });
+
+$application = new Application();
+$application->addCommand($command);
+$application->setDefaultCommand($command->getName(), true);
+$application->run();

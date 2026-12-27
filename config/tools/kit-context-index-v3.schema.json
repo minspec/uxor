@@ -1,0 +1,229 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "UXor kit context index (version 3)",
+  "type": "object",
+  "required": ["schema_version", "source", "kit", "components", "documents"],
+  "properties": {
+    "schema_version": { "const": 3 },
+    "source": {
+      "type": "object",
+      "required": ["repository", "ref", "inputs_sha256", "manifest_sha256", "license"],
+      "properties": {
+        "repository": { "const": "https://github.com/minspec/uxor" },
+        "ref": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?![\\s\\S])" },
+        "inputs_sha256": { "$ref": "#/$defs/hash" },
+        "manifest_sha256": { "$ref": "#/$defs/hash" },
+        "license": { "$ref": "#/$defs/text" }
+      }
+    },
+    "kit": {
+      "type": "object",
+      "required": ["name", "license", "homepage"],
+      "properties": {
+        "name": { "$ref": "#/$defs/text" },
+        "license": { "$ref": "#/$defs/text" },
+        "homepage": { "$ref": "#/$defs/url" },
+        "dependencies": { "$ref": "#/$defs/dependencies" }
+      }
+    },
+    "components": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "$ref": "#/$defs/slug" },
+      "additionalProperties": { "$ref": "#/$defs/recipe" }
+    },
+    "documents": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "pattern": "^(?:[A-Za-z0-9_-]+/)*(?:[A-Za-z0-9_-]+\\.md|LICENSE|NOTICE)(?![\\s\\S])" },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["path", "sha256", "source_sha256", "source_url"],
+        "properties": {
+          "path": { "type": "string", "pattern": "^docs/(?:[A-Za-z0-9_-]+/)*(?:[A-Za-z0-9_-]+\\.md|LICENSE|NOTICE)(?![\\s\\S])" },
+          "sha256": { "$ref": "#/$defs/hash" },
+          "source_sha256": { "$ref": "#/$defs/hash" },
+          "source_url": { "$ref": "#/$defs/url" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "text": { "type": "string", "minLength": 1 },
+    "hash": { "type": "string", "pattern": "^[0-9a-f]{64}$", "maxLength": 64 },
+    "url": { "type": "string", "pattern": "^https://\\S+(?![\\s\\S])" },
+    "slug": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?![\\s\\S])" },
+    "file": { "type": "string", "pattern": "^(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*(?![\\s\\S])" },
+    "directory": { "type": "string", "pattern": "^(?:[A-Za-z0-9_-]+/)+(?![\\s\\S])" },
+    "strings": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/text" } },
+    "slugs": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/slug" } },
+    "files": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/file" } },
+    "recipeType": { "enum": ["component", "block"] },
+    "recipe": {
+      "type": "object",
+      "required": [
+        "summary", "category", "type", "interactive", "install_command", "twig_components",
+        "files", "source_files_sha256", "interaction", "resolved_dependencies", "used_in_blocks",
+        "manifest", "manifest_sha256", "documentation", "source_url"
+      ],
+      "properties": {
+        "summary": { "$ref": "#/$defs/text" },
+        "category": { "$ref": "#/$defs/text" },
+        "type": { "$ref": "#/$defs/recipeType" },
+        "interactive": { "type": "boolean" },
+        "install_command": { "$ref": "#/$defs/text" },
+        "twig_components": { "type": "array", "items": { "$ref": "#/$defs/twigComponent" } },
+        "app_templates": { "type": "array", "items": { "$ref": "#/$defs/appTemplate" } },
+        "examples": { "type": "array", "items": { "$ref": "#/$defs/example" } },
+        "files": { "$ref": "#/$defs/files" },
+        "source_files_sha256": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/file" },
+          "additionalProperties": { "$ref": "#/$defs/hash" }
+        },
+        "interaction": { "$ref": "#/$defs/interaction" },
+        "resolved_dependencies": {
+          "type": "object",
+          "required": ["recipes", "composer", "importmap"],
+          "properties": {
+            "recipes": { "$ref": "#/$defs/slugs" },
+            "composer": { "$ref": "#/$defs/strings" },
+            "importmap": { "$ref": "#/$defs/strings" }
+          }
+        },
+        "used_in_blocks": { "$ref": "#/$defs/slugs" },
+        "manifest": {
+          "type": "object",
+          "required": ["type", "name", "copy-files"],
+          "properties": {
+            "type": { "$ref": "#/$defs/recipeType" },
+            "name": { "$ref": "#/$defs/text" },
+            "copy-files": {
+              "type": "object",
+              "propertyNames": { "$ref": "#/$defs/directory" },
+              "additionalProperties": { "$ref": "#/$defs/directory" }
+            },
+            "dependencies": { "$ref": "#/$defs/dependencies" }
+          }
+        },
+        "manifest_sha256": { "$ref": "#/$defs/hash" },
+        "documentation": { "type": "string", "pattern": "^[a-z0-9-]+/README\\.md(?![\\s\\S])" },
+        "source_url": { "$ref": "#/$defs/url" }
+      }
+    },
+    "dependencies": {
+      "type": "object",
+      "properties": {
+        "recipe": { "$ref": "#/$defs/slugs" },
+        "composer": { "$ref": "#/$defs/strings" },
+        "importmap": { "$ref": "#/$defs/strings" }
+      }
+    },
+    "template": {
+      "type": "object",
+      "required": ["template", "props", "blocks"],
+      "properties": {
+        "template": { "$ref": "#/$defs/file" },
+        "props": { "type": "array", "items": { "$ref": "#/$defs/prop" } },
+        "blocks": { "$ref": "#/$defs/members" }
+      }
+    },
+    "twigComponent": {
+      "$ref": "#/$defs/template",
+      "required": ["name"],
+      "properties": {
+        "name": { "$ref": "#/$defs/text" },
+        "php_class": { "$ref": "#/$defs/text" }
+      }
+    },
+    "appTemplate": {
+      "$ref": "#/$defs/template",
+      "required": ["kind", "base_class"],
+      "properties": {
+        "kind": { "$ref": "#/$defs/text" },
+        "base_class": { "$ref": "#/$defs/text" }
+      }
+    },
+    "prop": {
+      "type": "object",
+      "required": ["name", "type", "description", "required"],
+      "properties": {
+        "name": { "$ref": "#/$defs/text" },
+        "type": { "$ref": "#/$defs/text" },
+        "description": { "type": "string" },
+        "required": { "type": "boolean" },
+        "default": { "type": "string" },
+        "default_generated": { "const": true },
+        "source": { "$ref": "#/$defs/text" },
+        "writable": { "type": "boolean" }
+      },
+      "if": { "properties": { "required": { "const": true } } },
+      "then": { "not": { "anyOf": [{ "required": ["default"] }, { "required": ["default_generated"] }] } },
+      "else": { "oneOf": [{ "required": ["default"] }, { "required": ["default_generated"] }] }
+    },
+    "example": {
+      "type": "object",
+      "required": ["id", "language", "preview"],
+      "properties": {
+        "id": { "$ref": "#/$defs/slug" },
+        "language": { "$ref": "#/$defs/text" },
+        "preview": { "type": "boolean" }
+      }
+    },
+    "interaction": {
+      "type": "object",
+      "required": [
+        "ships_controller", "delegated_interactive_recipes", "controllers",
+        "controller_files", "stylesheets", "php_classes", "capabilities"
+      ],
+      "properties": {
+        "ships_controller": { "type": "boolean" },
+        "delegated_interactive_recipes": { "$ref": "#/$defs/slugs" },
+        "controllers": { "$ref": "#/$defs/slugs" },
+        "controller_files": { "$ref": "#/$defs/files" },
+        "stylesheets": { "$ref": "#/$defs/files" },
+        "php_classes": { "$ref": "#/$defs/files" },
+        "capabilities": {
+          "$ref": "#/$defs/slugs",
+          "examples": [["form", "icons", "interactive", "live", "php-classes", "stylesheets", "turbo"]]
+        },
+        "controller_docs": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/slug" },
+          "additionalProperties": {
+            "type": "object",
+            "required": ["actions", "targets", "values", "classes", "outlets"],
+            "properties": {
+              "actions": { "$ref": "#/$defs/members" },
+              "targets": { "$ref": "#/$defs/members" },
+              "values": { "$ref": "#/$defs/controllerMembers" },
+              "classes": { "$ref": "#/$defs/controllerMembers" },
+              "outlets": { "$ref": "#/$defs/controllerMembers" }
+            }
+          }
+        }
+      }
+    },
+    "controllerMembers": {
+      "$ref": "#/$defs/members",
+      "items": {
+        "properties": {
+          "attribute": { "$ref": "#/$defs/text" },
+          "type": { "$ref": "#/$defs/text" },
+          "default": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "members": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "description"],
+        "properties": {
+          "name": { "$ref": "#/$defs/text" },
+          "description": { "type": "string" }
+        }
+      }
+    }
+  }
+}

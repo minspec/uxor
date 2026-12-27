@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "UXor kit context snapshot (format 1)",
+  "type": "object",
+  "required": ["format", "commit", "files"],
+  "properties": {
+    "format": { "const": 1 },
+    "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$", "maxLength": 40 },
+    "files": {
+      "type": "object",
+      "required": ["index.json"],
+      "minProperties": 2,
+      "properties": {
+        "index.json": {
+          "description": "Decode this string and validate the result against kit-context-index-v3.schema.json.",
+          "type": "string",
+          "contentMediaType": "application/json",
+          "minLength": 2
+        }
+      },
+      "patternProperties": {
+        "^docs/(?:[A-Za-z0-9_-]+/)*(?:[A-Za-z0-9_-]+\\.md|LICENSE|NOTICE)(?![\\s\\S])": { "type": "string" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

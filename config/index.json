@@ -442,6 +442,62 @@
       "public": false
     },
     {
+      "id": "config.tools.kit-context-v1",
+      "path": "config/tools/kit-context-v1.schema.json",
+      "domain": "tools",
+      "format": "json",
+      "title": "UXor kit context format 1",
+      "description": "Defines the release commit and the embedded index and documentation files in a UXor kit context snapshot.",
+      "docs": [
+        "CONTRIBUTING.md"
+      ],
+      "consumers": [
+        "website/src/Context/ContextSnapshot.php"
+      ],
+      "enforcedBy": [
+        "website/tests/ContextSnapshotTest.php"
+      ],
+      "ciLanes": [
+        "static-site"
+      ],
+      "tags": [
+        "kit",
+        "context",
+        "schema",
+        "companions"
+      ],
+      "exportsToKit": false,
+      "public": true
+    },
+    {
+      "id": "config.tools.kit-context-index-v3",
+      "path": "config/tools/kit-context-index-v3.schema.json",
+      "domain": "tools",
+      "format": "json",
+      "title": "UXor kit context index version 3",
+      "description": "Defines recipe dependencies, copied files, Twig and Live Component inputs, interaction metadata, examples and documentation records.",
+      "docs": [
+        "CONTRIBUTING.md"
+      ],
+      "consumers": [
+        "website/src/Context/ContextSnapshot.php"
+      ],
+      "enforcedBy": [
+        "website/tests/ContextSnapshotTest.php"
+      ],
+      "ciLanes": [
+        "static-site"
+      ],
+      "tags": [
+        "kit",
+        "context",
+        "schema",
+        "companions"
+      ],
+      "exportsToKit": false,
+      "public": true
+    },
+    {
       "id": "config.tools.phpstan",
       "path": "config/tools/phpstan.neon",
       "domain": "tools",

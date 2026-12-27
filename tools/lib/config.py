@@ -25,6 +25,8 @@ LAB_PAGES_CONFIG_REL = "config/tests/lab-pages.json"
 PERF_BASELINE_CONFIG_REL = "config/tests/perf-baseline.json"
 PLANTED_FAULTS_CONFIG_REL = "config/tests/planted-faults.json"
 AGENT_SETUP_CONFIG_REL = "config/tools/agent-setup.json"
+KIT_CONTEXT_SCHEMA_REL = "config/tools/kit-context-v1.schema.json"
+KIT_CONTEXT_INDEX_SCHEMA_REL = "config/tools/kit-context-index-v3.schema.json"
 PHPSTAN_CONFIG_REL = "config/tools/phpstan.neon"
 WEBSITE_SITE_CONFIG_REL = "config/website/site.json"
 
@@ -43,6 +45,8 @@ ALL_CONFIG_RELS: tuple[str, ...] = (
     PERF_BASELINE_CONFIG_REL,
     PLANTED_FAULTS_CONFIG_REL,
     AGENT_SETUP_CONFIG_REL,
+    KIT_CONTEXT_SCHEMA_REL,
+    KIT_CONTEXT_INDEX_SCHEMA_REL,
     PHPSTAN_CONFIG_REL,
     WEBSITE_SITE_CONFIG_REL,
 )

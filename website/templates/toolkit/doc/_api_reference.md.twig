@@ -1,7 +1,17 @@
 {#- Toolkit's `::: api-reference` tables, with each description in a column of its own in HTML too, where Toolkit's
     own puts it in a popover -#}
+{% if context_app_templates is defined and api_reference is empty and stimulus_reference is empty %}
+No documented Twig props or blocks. Pass HTML attributes as shown in the usage examples.
+{% endif %}
 {% for component_name, ref in api_reference %}
+{% set app_template = context_app_templates[recipe.name]['templates/components/' ~ component_name|replace({':': '/'}) ~ '.html.twig'] ?? null %}
+{% if app_template %}
+### App-bound template `{{ app_template.template }}`
+
+Extend `{{ app_template.base_class }}` and register your own Live Component name as shown in the usage example.
+{% else %}
 ### `{{ '<' }}twig:{{ component_name }}{{ '>' }}`
+{% endif %}
 {% if ref.props is not empty %}
 
 | Prop | Type | Default | Description |

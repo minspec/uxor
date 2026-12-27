@@ -251,6 +251,8 @@ check ''                          tools/ci/playwright_summary.py tools/ci/run_pr
 # the shard plan and CI scope configs have zero browser-output impact and are covered by unconditional Tool tests
 check ''                          tools/ci/shard_plan.py
 check 'lint-kit'                  config/project/kit.json
+check 'static-site'               config/tools/kit-context-v1.schema.json
+check 'static-site'               config/tools/kit-context-index-v3.schema.json
 check 'static-site'               config/website/site.json
 check ''                          config/ci/browser-scope.json config/ci/shard-timings.json
 check ''                          tools/tests/test_shard_plan.py
