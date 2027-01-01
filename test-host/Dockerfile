@@ -2,7 +2,7 @@
 
 # Versions
 # UXor: base image pinned by digest (the tag's multi-platform index), bumped by Dependabot (docs/NOTES.md)
-FROM dunglas/frankenphp:1-php8.5@sha256:5d79780df5aabf790f6812481b2515a209a5a9a16d6a9515b7e727f3a1dc30f7 AS frankenphp_upstream
+FROM dunglas/frankenphp:1-php8.5@sha256:844173728f930a0d5ce86a2b75255b32966b57842f2a302c63fa2c13db687ffb AS frankenphp_upstream
 
 # The different stages of this Dockerfile are meant to be built into separate images
 # https://docs.docker.com/build/building/multi-stage/#stop-at-a-specific-build-stage

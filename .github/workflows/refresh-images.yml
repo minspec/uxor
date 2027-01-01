@@ -87,7 +87,7 @@ jobs:
                   artifact-ids: ${{ needs.discover.outputs.plan-id }}
                   path: ${{ runner.temp }}/image-refresh
             - id: app-token
-              uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
+              uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
               with:
                   client-id: ${{ vars.UXOR_IMAGE_REFRESH_APP_CLIENT_ID }}
                   private-key: ${{ secrets.UXOR_IMAGE_REFRESH_APP_PRIVATE_KEY }}
